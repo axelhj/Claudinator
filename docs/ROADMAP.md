@@ -45,7 +45,10 @@ Status: [x] done, [ ] todo.
   the 4 m slope so far cliffs keep rock; `Island::ground` levels the plaza; pads = lot grown to
   whole tiles at the highest corner + concrete sides, no lot below 1.8 m or dropping > 4 m;
   views are heights above the ground; `grid::groundHeight` removed, the walk camera reads the
-  island; fog 7e-4; `beach` and `cliffs` views)
+  island; `beach` and `cliffs` views. Follow-up: range back to 5 km, fog 5.5e-4;
+  rock threshold wanders with noise (coarse LODs cut patches along their triangles), rock
+  cracks on Voronoi plate edges + a second rock scale (value-noise contours and the 6 m
+  repeat made axis-aligned loops and lattices), terrain noises rotated per octave; `rock` view)
 - [x] **5c** Ocean: a plane round the camera, normal-mapped waves, Fresnel + sky reflection, shore
   foam from depth. Files: `src/ocean.*`, `shaders/ocean.*`, renderer
   (quad from gl_VertexID; 20 sines with deep-water speeds + noise chop, faded by pixel

@@ -29,7 +29,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, beach, cliffs, industry, farms, aerial, top; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, beach, cliffs, rock, industry, farms, aerial, top; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -63,7 +63,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `addQuad`/`addBox`, `buildTestScene()` (pure): brick 8 m cube, concrete 2 m box, material panel +
   sphere row at z 14/16.5 (sits in the empty plaza; ground comes from cells)
 - `src/workers.hpp` — `Workers` jthread pool; runs the queued job nearest `setFocus` first; `cancel(key)`
-- `src/world.hpp/.cpp` — owns the `terrain::Island`; `world::chooseLod` (rings 250/1000/3000 m to the cell's nearest point,
+- `src/world.hpp/.cpp` — owns the `terrain::Island`; `world::chooseLod` (rings 250/1000/5000 m to the cell's nearest point,
   64 m hysteresis on coarsening), `World::update(cameraXZ, budget)` → `Changes{uploads, evictions}`,
   `idle()`, `stats()`. Pure; meshes generated on workers, uploaded nearest-first within budget
 - `src/gen/cell.hpp/.cpp` — `gen::planCell(seed, cell)` → `Placement{type, lot, front, seed}`

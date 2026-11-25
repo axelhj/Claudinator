@@ -23,8 +23,7 @@ namespace world {
 inline constexpr int kNone = -1;  // no LOD: not resident / not wanted
 // Outer distance of each LOD ring, from the camera to the nearest point of the cell (m).
 // A built-up LOD0 cell is 30-50 MB (LOD1 2-4, LOD2 < 1), so LOD0 covers about 3×3 cells.
-// The player is mostly on the ground, so the last ring stops at 3 km; fog hides its edge.
-inline constexpr std::array<double, gen::kLodCount> kLodRange{250.0, 1000.0, 3000.0};
+inline constexpr std::array<double, gen::kLodCount> kLodRange{250.0, 1000.0, 5000.0};
 inline constexpr double kHysteresis = 64.0;  // m past a ring before a cell coarsens
 
 double cellDistance(grid::CellCoord c, glm::dvec2 p);

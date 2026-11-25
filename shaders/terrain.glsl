@@ -44,8 +44,12 @@ vec3 tangentNormal(vec4 detail) {
 // fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp).
 TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) {
     vec2 world = pos.xz + uRenderOrigin;
-    float n1 = terrainNoise(world / 9.0), n2 = terrainNoise(world / 2.3);
-    float n3 = terrainNoise(world / 70.0);
+    // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
+    // borders drawn along them (rock, sand) would wind in axis-aligned loops.
+    const mat2 r1 = mat2(0.8, 0.6, -0.6, 0.8), r2 = mat2(0.28, 0.96, -0.96, 0.28);
+    const mat2 r3 = mat2(0.6, -0.8, 0.8, 0.6), r4 = mat2(-0.96, 0.28, -0.28, -0.96);
+    float n1 = terrainNoise(r1 * world / 9.0), n2 = terrainNoise(r2 * world / 2.3);
+    float n3 = terrainNoise(r3 * world / 70.0);
     float wobble = 0.65 * n1 + 0.35 * n2 - 0.5;  // about [-0.5, 0.5]
     float h = pos.y, slope = max(1.0 - geomN.y, fineSlope);
 
@@ -54,11 +58,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) 
     float sandTop = 2.0 + 1.2 * wobble + 0.8 * (n3 - 0.5);
     float sand = 1.0 - smoothstep(sandTop - 0.25, sandTop + 0.25, h);
     float dune = 1.0 - smoothstep(sandTop, sandTop + 1.8, h);
-    float tufts = smoothstep(0.4, 0.6, terrainNoise(world / 0.8) + 0.4 * (n2 - 0.5));
+    float tufts = smoothstep(0.4, 0.6, terrainNoise(r3 * world / 0.8) + 0.4 * (n2 - 0.5));
     sand = max(sand, dune * (1.0 - tufts));
     float wet = 1.0 - smoothstep(0.2, 0.7, h + 0.3 * wobble);
-    // Rock on steep ground (cliff risers, rocky coast) and on the high peaks.
-    float rock = smoothstep(0.26, 0.4, slope + 0.12 * wobble);
+    // Rock on steep ground (cliff risers, rocky coast) and on the high peaks. The slope
+    // threshold wanders with ~25 m noise: on coarse LODs the slope hint is interpolated
+    // linearly over 16-32 m triangles, and a fixed threshold would cut rock patches along them.
+    float n4 = terrainNoise(r4 * world / 25.0 + 17.0);
+    float threshold = 0.33 + 0.26 * (n4 - 0.5) + 0.12 * wobble;
+    float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
     rock = max(rock, 0.85 * smoothstep(250.0, 320.0, h + 80.0 * wobble));
 
     // Top-down layers; the render origin is a whole number of cells, so pos.xz tiles like world.
@@ -85,6 +93,16 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) 
         vec3 uz = vec3(pos.xy * s, float(kRockLayer));
         vec4 a = w.x * texture(uAlbedo, ux) + w.y * texture(uAlbedo, uy) +
                  w.z * texture(uAlbedo, uz);
+        // From a few hundred metres the 6 m repeat stacks into a dotted lattice: average with a
+        // second sample at an unrelated scale (~23 m) and angle, and vary the tone with world
+        // noise, so no period survives.
+        const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
+        const float s2 = 1.0 / 23.3;
+        vec4 a2 = w.x * texture(uAlbedo, vec3(turn * pos.zy * s2, float(kRockLayer))) +
+                  w.y * texture(uAlbedo, vec3(turn * pos.xz * s2, float(kRockLayer))) +
+                  w.z * texture(uAlbedo, vec3(turn * pos.xy * s2, float(kRockLayer)));
+        a = mix(a, a2, 0.5);
+        a.rgb *= 0.8 + 0.4 * n4;
         vec4 dx = texture(uDetail, ux), dy = texture(uDetail, uy), dz = texture(uDetail, uz);
         vec2 tx = dx.xy * 2.0 - 1.0, ty = dy.xy * 2.0 - 1.0, tz = dz.xy * 2.0 - 1.0;
         vec3 rn = normalize(geomN + w.x * vec3(0.0, tx.y, tx.x) + w.y * vec3(ty.x, 0.0, ty.y) +
