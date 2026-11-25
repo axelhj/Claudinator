@@ -3,8 +3,9 @@
 //   --view NAME    start at a named camera pose (see kViews)
 //   --shot PATH    render a few frames, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
-// Controls: hold right mouse + WASD to move, Q/E down/up, Shift fast,
-//           Tab fly/walk, F5 reload shaders, Esc quit.
+// Controls: left-click the scene to capture the mouse for looking (Esc releases;
+//           Esc again quits), or hold the right button to look. WASD move, Q/E down/up,
+//           Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
 #include "camera.hpp"
 #include "gl.hpp"
 #include "renderer.hpp"
@@ -96,9 +97,10 @@ void drawOverlay(const FrameStats& stats, const Camera& cam) {
         ImGui::Text("%.2f ms  (%.0f fps)", 1000.0f / io.Framerate, io.Framerate);
         ImGui::PlotLines("##ms", stats.ms, FrameStats::kCount, stats.next, "frame ms", 0.0f,
                          33.3f, {240, 50});
-        ImGui::Text("%s  pos %.1f %.1f %.1f", cam.walk ? "walk" : "fly", cam.pos.x, cam.pos.y,
-                    cam.pos.z);
-        ImGui::TextDisabled("RMB+WASD move, Q/E, Shift, Tab, F5");
+        ImGui::Text("%s  x%.2f  pos %.1f %.1f %.1f", cam.walk ? "walk" : "fly", cam.speedScale,
+                    cam.pos.x, cam.pos.y, cam.pos.z);
+        ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
+        ImGui::TextDisabled("wheel: speed  Tab: walk  F5: shaders");
     }
     ImGui::End();
 }
@@ -166,7 +168,9 @@ bool run(const Options& opt) {
     camera.lookAt(view->target);
 
     FrameStats stats;
-    bool running = true, looking = false, shotOk = true;
+    bool running = true, shotOk = true;
+    bool captured = false;   // mouse captured by a left click; Esc releases
+    bool rightHeld = false;  // right button held over the scene
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         glm::vec2 mouseDelta{0.0f};
         SDL_Event event;
@@ -176,22 +180,32 @@ bool run(const Options& opt) {
             switch (event.type) {
                 case SDL_EVENT_QUIT: running = false; break;
                 case SDL_EVENT_KEY_DOWN:
-                    if (event.key.key == SDLK_ESCAPE) running = false;
+                    if (event.key.key == SDLK_ESCAPE) {
+                        if (captured) captured = false;
+                        else running = false;
+                    }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (event.key.key == SDLK_TAB) camera.walk = !camera.walk;
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                    if (event.button.button == SDL_BUTTON_RIGHT && !uiMouse) looking = true;
+                    if (uiMouse && !captured) break;
+                    if (event.button.button == SDL_BUTTON_LEFT) captured = true;
+                    if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_UP:
-                    if (event.button.button == SDL_BUTTON_RIGHT) looking = false;
+                    if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = false;
                     break;
+                case SDL_EVENT_MOUSE_WHEEL:
+                    if (!uiMouse || captured) camera.scaleSpeed(event.wheel.y);
+                    break;
+                case SDL_EVENT_WINDOW_FOCUS_LOST: captured = rightHeld = false; break;
                 case SDL_EVENT_MOUSE_MOTION:
                     mouseDelta += glm::vec2(event.motion.xrel, event.motion.yrel);
                     break;
                 default: break;
             }
         }
+        const bool looking = captured || rightHeld;
         if (looking != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, looking);
 

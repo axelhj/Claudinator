@@ -19,8 +19,8 @@ struct CameraInput {
 
 struct Camera {
     static constexpr float kEyeHeight = 1.7f;  // metres above ground in walk mode
-    static constexpr float kWalkSpeed = 4.0f;  // m/s, x2.5 when fast
-    static constexpr float kFlySpeed = 25.0f;  // m/s, x6 when fast
+    static constexpr float kWalkSpeed = 5.0f;  // m/s, x2 when fast
+    static constexpr float kFlySpeed = 50.0f;  // m/s, x6 when fast, x speedScale (mouse wheel)
     static constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
     static constexpr float kMaxPitch = 1.55f;
 
@@ -29,6 +29,12 @@ struct Camera {
     float pitch = 0.0f;  // radians, + looks up
     float fovY = glm::radians(60.0f);
     bool walk = false;
+    float speedScale = 1.0f;  // fly speed multiplier
+
+    // Mouse-wheel notches scale fly speed by 1.25 each, kept within [1/20, 50].
+    void scaleSpeed(float notches) {
+        speedScale = std::clamp(speedScale * std::pow(1.25f, notches), 0.05f, 50.0f);
+    }
 
     glm::vec3 forward() const {
         return {std::cos(pitch) * std::sin(yaw), std::sin(pitch),
@@ -54,10 +60,10 @@ struct Camera {
         if (walk) {
             const glm::vec3 flatForward{std::sin(yaw), 0.0f, -std::cos(yaw)};
             v = flatForward * in.move.z + right() * in.move.x;
-            speed = kWalkSpeed * (in.fast ? 2.5f : 1.0f);
+            speed = kWalkSpeed * (in.fast ? 2.0f : 1.0f);
         } else {
             v = forward() * in.move.z + right() * in.move.x + glm::vec3(0, in.move.y, 0);
-            speed = kFlySpeed * (in.fast ? 6.0f : 1.0f);
+            speed = kFlySpeed * speedScale * (in.fast ? 6.0f : 1.0f);
         }
         const float len = glm::length(v);
         if (len > 1.0f) v /= len;  // diagonals are not faster

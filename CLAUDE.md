@@ -18,7 +18,8 @@ ctest --preset debug                                       # doctest unit tests 
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # then Read the PNG
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
 ```
-Controls: hold RMB + WASD, Q/E down/up, Shift fast, Tab fly/walk, F5 reload shaders, Esc quit.
+Controls: left-click scene = capture mouse to look (Esc frees, Esc again quits) or hold RMB;
+WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
 
 ## File map
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).

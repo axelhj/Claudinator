@@ -31,6 +31,16 @@ TEST_CASE("walk mode stays at eye height and ignores pitch") {
     CHECK(c.pos.z == doctest::Approx(-Camera::kWalkSpeed));
 }
 
+TEST_CASE("wheel speed scaling compounds and is clamped") {
+    Camera c;
+    c.scaleSpeed(2.0f);
+    CHECK(c.speedScale == doctest::Approx(1.5625f));
+    c.scaleSpeed(-100.0f);
+    CHECK(c.speedScale == doctest::Approx(0.05f));
+    c.scaleSpeed(1000.0f);
+    CHECK(c.speedScale == doctest::Approx(50.0f));
+}
+
 TEST_CASE("diagonal movement is not faster") {
     Camera c;
     CameraInput in;
