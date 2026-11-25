@@ -59,7 +59,7 @@ endfunction()
 
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/mesh.cpp src/world.cpp
-                           src/terrain.cpp
+                           src/terrain.cpp src/neighbourhood.cpp src/plan.cpp
                            src/gen/cell.cpp src/gen/terrain_mesh.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
@@ -82,7 +82,8 @@ add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_s
                           tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
                           tests/test_grid.cpp tests/test_world.cpp tests/test_cull.cpp
                           tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
-                          tests/test_terrain.cpp tests/test_terrain_mesh.cpp)
+                          tests/test_terrain.cpp tests/test_terrain_mesh.cpp
+                          tests/test_neighbourhood.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)

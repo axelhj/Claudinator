@@ -3,7 +3,7 @@
 //   --view NAME    start at a named camera pose (see kViews)
 //   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
-//   --map PATH     write the seed's island map (terrain::debugMap, 1024 px) as PNG and exit
+//   --map PATH     write the seed's island + town plan map (town::debugMap, 1024 px) as PNG and exit
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
 //   --building T   put a building of type T (office, highrise, ...) on the showcase lot
 //   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
@@ -17,6 +17,7 @@
 #include "flyover.hpp"
 #include "gen/building.hpp"
 #include "gl.hpp"
+#include "plan.hpp"
 #include "renderer.hpp"
 #include "showcase.hpp"
 #include "terrain.hpp"
@@ -184,7 +185,7 @@ CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
 
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
-        const std::vector<std::uint8_t> rgb = terrain::debugMap(terrain::Island(opt.seed), 1024);
+        const std::vector<std::uint8_t> rgb = town::debugMap(town::Plan(opt.seed), 1024);
         return gl::writePng(opt.map, 1024, 1024, rgb.data());
     }
     const View* view = findView(opt.view);

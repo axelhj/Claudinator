@@ -1,0 +1,52 @@
+// Neighbourhoods (pure, doubles, metres). Downtown sits on the town centre; the others are
+// seeded on dry, gentle land at least kHoodSpacing apart. Each has a zone (its building mix), a
+// street-grid frame turned in 15° steps, a reach (noisy radius) and a building density.
+// A point belongs to the nearest neighbourhood whose reach covers it (else to the countryside).
+// Greenbelts are the strips along every region border, the beach and steep ground: nothing is
+// built there (stage 7 plants forest on them).
+#pragma once
+
+#include "grid.hpp"
+#include "terrain.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cmath>
+#include <vector>
+
+namespace town {
+
+inline constexpr double kHoodSpacing = 820.0;  // m between neighbourhood centres, at least
+inline constexpr double kGreenbelt = 22.0;     // m each side of a region border
+inline constexpr double kMaxBuildSlope = 0.14;  // rise per metre; steeper is greenbelt
+inline constexpr double kBeachBelt = 60.0;     // m inland from the waterline kept green
+inline constexpr double kDowntownReach = 380.0;
+
+struct Neighbourhood {
+    glm::dvec2 centre{0.0};
+    grid::Zone zone = grid::Zone::Residential;  // never Rural
+    double angle = 0.0;   // street-grid frame, radians, a multiple of 15°
+    double reach = 400.0;  // mean radius; the border wobbles round it
+    float density = 0.85f;  // chance a plot is built
+    glm::dvec2 u() const { return {std::cos(angle), std::sin(angle)}; }
+    glm::dvec2 v() const { return {-std::sin(angle), std::cos(angle)}; }
+};
+
+// Downtown first (index 0, on grid::kTownCentre), then the others in seeded order.
+std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island);
+
+struct Region {
+    int hood = -1;         // index into the neighbourhoods; -1 = countryside
+    double edge = 0.0;     // m inside the region's border (neighbours, reach, beach)
+    bool green = false;    // greenbelt: border strip, beach or steep; never built on
+};
+
+// Cheap: nearest neighbourhood, border distance and the beach (no slope).
+Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+              glm::dvec2 p);
+// Also marks steep ground green (samples the height three times).
+Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                glm::dvec2 p);
+double slopeAt(const terrain::Island& island, glm::dvec2 p);
+
+}  // namespace town

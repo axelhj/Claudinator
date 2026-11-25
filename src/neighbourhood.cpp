@@ -1,0 +1,125 @@
+#include "neighbourhood.hpp"
+
+#include "noise.hpp"
+#include "rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace town {
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kStep = kPi / 12.0;  // 15°
+constexpr double kCandidatePitch = 700.0;
+constexpr double kMaxHoodHeight = 100.0;  // m; higher land stays countryside
+constexpr double kMaxFieldHeight = 160.0;
+
+double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+               std::size_t i, glm::dvec2 p) {
+    if (i == 0) return hoods[0].reach;  // downtown: round, the ring road runs outside it
+    return hoods[i].reach *
+           (1.0 + 0.22 * noise::fbm(rng::hash(island.seed(), 0x2EAC, i), p / 450.0, 3));
+}
+
+}  // namespace
+
+double slopeAt(const terrain::Island& island, glm::dvec2 p) {
+    const double h = island.ground(p);
+    const glm::dvec2 g(island.ground(p + glm::dvec2(6.0, 0.0)) - h,
+                       island.ground(p + glm::dvec2(0.0, 6.0)) - h);
+    return glm::length(g) / 6.0;
+}
+
+std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
+    std::vector<Neighbourhood> out;
+    const glm::dvec2 beach = island.beachDir();
+    Neighbourhood down;
+    down.zone = grid::Zone::Downtown;
+    down.angle = std::round(std::atan2(beach.y, beach.x) / kStep) * kStep;
+    down.reach = kDowntownReach;
+    down.density = 0.95f;
+    out.push_back(down);
+
+    // Jittered candidates over the island, tried in a seeded order.
+    struct Candidate {
+        glm::dvec2 pos;
+        std::uint64_t order;
+    };
+    std::vector<Candidate> candidates;
+    const int n = int(std::ceil((terrain::kIslandRadius * 1.3) / kCandidatePitch));
+    for (int j = -n; j <= n; ++j)
+        for (int i = -n; i <= n; ++i) {
+            Rng r(rng::hash(island.seed(), 0x400D, i, j));
+            const double jx = r.uniform(0.1f, 0.9f), jz = r.uniform(0.1f, 0.9f);
+            candidates.push_back(
+                {island.centre() + (glm::dvec2(i, j) + glm::dvec2(jx, jz)) * kCandidatePitch,
+                 r.next()});
+        }
+    std::sort(candidates.begin(), candidates.end(),
+              [](const Candidate& a, const Candidate& b) { return a.order < b.order; });
+
+    Rng r(rng::hash(island.seed(), 0x400E));
+    int offices = 0, industry = 0;
+    for (const Candidate& c : candidates) {
+        bool apart = true;
+        for (const Neighbourhood& h : out) apart = apart && glm::length(c.pos - h.centre) >= kHoodSpacing;
+        if (!apart || island.shore(c.pos) < 300.0) continue;
+        const double h0 = island.ground(c.pos);
+        if (h0 < 3.0 || h0 > kMaxHoodHeight) continue;
+        double rise = 0.0;  // flat enough across ~100 m
+        for (const glm::dvec2 d : {glm::dvec2(90, 0), glm::dvec2(-90, 0), glm::dvec2(0, 90),
+                                   glm::dvec2(0, -90)})
+            rise = std::max(rise, std::abs(island.ground(c.pos + d) - h0));
+        if (rise > 7.0) continue;
+
+        Neighbourhood h;
+        h.centre = c.pos;
+        h.angle = double(r.below(6)) * kStep;
+        const double d = glm::length(c.pos - grid::kTownCentre);
+        if (d < 1400.0 && offices < 2) {
+            h.zone = grid::Zone::Office, h.reach = 360.0, h.density = 0.85f, ++offices;
+        } else if (industry < 2 && r.chance(0.3f)) {
+            h.zone = grid::Zone::Industrial, h.reach = 380.0, h.density = 0.7f, ++industry;
+        } else {
+            h.zone = grid::Zone::Residential, h.reach = 440.0, h.density = 0.85f;
+        }
+        out.push_back(h);
+    }
+    return out;
+}
+
+Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+              glm::dvec2 p) {
+    std::size_t near = 0;
+    double best = std::numeric_limits<double>::max();
+    for (std::size_t i = 0; i < hoods.size(); ++i) {
+        const double d = glm::length(p - hoods[i].centre);
+        if (d < best) best = d, near = i;
+    }
+    // Inside: the distance to the nearest of the reach border and the bisectors with the
+    // other neighbourhoods. Outside every reach: the distance to the reach border.
+    double edge = reachAt(island, hoods, near, p) - best;
+    for (std::size_t j = 0; j < hoods.size(); ++j) {
+        if (j == near) continue;
+        const glm::dvec2 a = hoods[near].centre, b = hoods[j].centre;
+        const double dj = glm::length(p - b);
+        edge = std::min(edge, (dj * dj - best * best) / (2.0 * glm::length(b - a)));
+    }
+    Region out;
+    out.hood = edge >= 0.0 ? int(near) : -1;
+    out.edge = std::min(std::abs(edge), island.shore(p) - kBeachBelt);
+    out.green = out.edge < kGreenbelt;
+    return out;
+}
+
+Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                glm::dvec2 p) {
+    Region out = hoodAt(island, hoods, p);
+    if (!out.green && out.hood < 0 && island.ground(p) > kMaxFieldHeight) out.green = true;
+    if (!out.green && slopeAt(island, p) > kMaxBuildSlope) out.green = true;
+    return out;
+}
+
+}  // namespace town
