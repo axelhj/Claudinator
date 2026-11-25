@@ -47,7 +47,10 @@ Status: [x] done, [ ] todo.
 - [x] **3a** MeshBuilder kit + validity tests. Files: `src/mesh.*`, `tests/test_mesh.cpp`
   (also: `Vertex::windowId` (attr 5, flat to pbr.frag), `Frame`/`Rect`/`footprintWalls`, archedInset,
   shared checks in `tests/mesh_checks.hpp`: winding vs normal, closed, divergence volume, outward)
-- [ ] **3b ⚠** Window library + showcase wall. Files: `src/gen/windows.*`
+- [x] **3b ⚠** Window library + showcase wall. Files: `src/gen/windows.*`
+  (also: `windows_compound.cpp` (addBay, addDormer, showcase wall at z −34 in the test scene),
+  `shaders/window.glsl` (per-windowId blinds/curtains, lit rooms, coating), views `windows`,
+  `windows-close`, `windows-right`; `tests/test_gen.cpp`)
 - [ ] **3c** Facade layout (rhythm, ground/top floors, LOD1/LOD2). Files: `src/gen/facade.*`
 - [ ] **3d** Office. `src/gen/office.cpp`
 - [ ] **3e** High-rise. `src/gen/highrise.cpp`

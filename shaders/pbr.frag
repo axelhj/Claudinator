@@ -3,12 +3,14 @@
 // SH sky irradiance + environment cubemap reflections, baked material textures, height fog.
 // Output is linear HDR; tonemap.frag maps it to the display.
 #include "common.glsl"
+#include "window.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUv;
 in vec3 vColor;
 flat in uint vMaterial;
+flat in uint vWindowId;
 
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
@@ -122,10 +124,13 @@ void main() {
     float roughness = clamp(albedoRough.a, 0.04, 1.0);
     float metallic = detail.a;
     float occlusion = detail.b;
-    float a = roughness * roughness;
 
     vec3 base = vColor * albedoRough.rgb;
     vec3 f0 = mix(vec3(0.04), base, metallic);
+    vec3 emissive = vec3(0.0);
+    if (vMaterial == kGlassMaterial && vWindowId != 0u)
+        emissive = windowLook(vWindowId, vUv, vColor, base, roughness, f0);
+    float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
     float NdotV = max(dot(n, v), 1e-4);
 
@@ -144,6 +149,7 @@ void main() {
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envBRDF(f0, roughness, NdotV));
+    color += emissive;
 
     oColor = vec4(applyFog(color, uCameraPos, vWorldPos), 1.0);
 }
