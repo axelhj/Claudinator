@@ -5,7 +5,7 @@
 namespace {
 
 Vertex vert(glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& s) {
-    return {p, n, uv, s.tint, static_cast<std::uint32_t>(s.material)};
+    return {p, n, uv, s.tint, static_cast<std::uint32_t>(s.material), 0};
 }
 
 // UV sphere with smooth normals; uv is longitude/latitude arc length in metres.

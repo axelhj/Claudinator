@@ -47,7 +47,10 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `bake_material.frag`), `kMaterialTile` = 2 m per texture repeat
 - `src/materials.hpp/.cpp` — bakes `bake_material.frag` into two 512² mipmapped arrays:
   albedo (sRGB rgb + roughness a), detail (normal xy, AO, metallic). Rebaked on F5
-- `src/scene.hpp/.cpp` — `Vertex` (pos, normal, uv in metres, tint, material id), `Surface`,
+- `src/mesh.hpp/.cpp` — `MeshBuilder` (pure; carries `surface` + `windowId`): tri/quad/box, and in a
+  `Frame` (wall axes; uv = frame xy so walls tile seamlessly): face, polygon, block, insetFrame,
+  archedInset; gable/hip roofs, cylinder, cone, trimBand; `footprintWalls`, `repeatAlong`
+- `src/scene.hpp/.cpp` — `Vertex` (pos, normal, uv in metres, tint, material id, windowId), `Surface`,
   `addQuad`/`addBox`, `buildTestScene()` (pure): brick 8 m cube, concrete 2 m box, material panel +
   sphere row at z 14/16.5 (sits in the empty plaza; ground comes from cells)
 - `src/workers.hpp` — `Workers` jthread pool; runs the queued job nearest `setFocus` first; `cancel(key)`
@@ -69,4 +72,5 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `shadow.vert/.frag` (depth only), `fullscreen.vert`, `sky.frag` (sky + sun disc),
   `bake_sky.frag`, `bake_material.frag` (tileable procedural materials, height → normal),
   `tonemap.frag` (per-sample ACES, sRGB, dither)
-- `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`, `test_rng.cpp`, `test_grid.cpp`, `test_world.cpp` (LOD rings, order-independent cell hashes, threaded settle + move/evict), `test_cull.cpp`
+- `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`, `test_rng.cpp`, `test_grid.cpp`, `test_world.cpp` (LOD rings, order-independent cell hashes, threaded settle + move/evict), `test_cull.cpp`,
+  `test_mesh.cpp` + `mesh_checks.hpp` (valid / closed / volume / outward checks)

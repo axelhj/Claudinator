@@ -12,9 +12,9 @@ using namespace world;
 
 namespace {
 
-// FNV-1a over the vertex bytes (Vertex has no padding: 11 floats + 1 uint).
+// FNV-1a over the vertex bytes (Vertex has no padding: 11 floats + 2 uints).
 std::uint64_t meshHash(const std::vector<Vertex>& v) {
-    static_assert(sizeof(Vertex) == 12 * 4);
+    static_assert(sizeof(Vertex) == 13 * 4);
     std::uint64_t h = 0xcbf29ce484222325ull;
     const auto* p = reinterpret_cast<const unsigned char*>(v.data());
     for (std::size_t i = 0; i < v.size() * sizeof(Vertex); ++i) h = (h ^ p[i]) * 0x100000001b3ull;

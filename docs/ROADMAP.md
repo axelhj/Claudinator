@@ -44,7 +44,9 @@ Status: [x] done, [ ] todo.
   vsync off, prints frame stats: release ~690 fps avg, p99 2.8 ms, max pending 4)
 
 ## Stage 3 — Buildings with varied windows (priority)
-- [ ] **3a** MeshBuilder kit + validity tests. Files: `src/mesh.*`, `tests/test_mesh.cpp`
+- [x] **3a** MeshBuilder kit + validity tests. Files: `src/mesh.*`, `tests/test_mesh.cpp`
+  (also: `Vertex::windowId` (attr 5, flat to pbr.frag), `Frame`/`Rect`/`footprintWalls`, archedInset,
+  shared checks in `tests/mesh_checks.hpp`: winding vs normal, closed, divergence volume, outward)
 - [ ] **3b ⚠** Window library + showcase wall. Files: `src/gen/windows.*`
 - [ ] **3c** Facade layout (rhythm, ground/top floors, LOD1/LOD2). Files: `src/gen/facade.*`
 - [ ] **3d** Office. `src/gen/office.cpp`

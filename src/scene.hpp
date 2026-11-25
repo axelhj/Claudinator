@@ -14,6 +14,7 @@ struct Vertex {
     glm::vec2 uv;           // metres along the surface (material textures repeat every 2 m)
     glm::vec3 color;        // linear tint, multiplies the material's albedo
     std::uint32_t material;  // Material id = texture array layer
+    std::uint32_t windowId = 0;  // per-window variation seed in pbr.frag; 0 = not a window
 };
 
 struct Surface {

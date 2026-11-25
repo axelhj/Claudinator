@@ -104,10 +104,11 @@ bool Renderer::init(const std::string& shaderDir) {
                           {3, offsetof(Vertex, normal)},
                           {2, offsetof(Vertex, uv)},
                           {3, offsetof(Vertex, color)},
-                          {1, offsetof(Vertex, material)}};
-    for (GLuint a = 0; a < 5; ++a) {
+                          {1, offsetof(Vertex, material)},
+                          {1, offsetof(Vertex, windowId)}};
+    for (GLuint a = 0; a < 6; ++a) {
         glEnableVertexArrayAttrib(id, a);
-        if (a == 4) glVertexArrayAttribIFormat(id, a, 1, GL_UNSIGNED_INT, attrs[a].offset);
+        if (a >= 4) glVertexArrayAttribIFormat(id, a, 1, GL_UNSIGNED_INT, attrs[a].offset);
         else glVertexArrayAttribFormat(id, a, attrs[a].size, GL_FLOAT, GL_FALSE, attrs[a].offset);
         glVertexArrayAttribBinding(id, a, 0);
     }

@@ -6,6 +6,7 @@ layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUv;        // metres along the surface
 layout(location = 3) in vec3 aColor;     // linear tint
 layout(location = 4) in uint aMaterial;  // material array layer
+layout(location = 5) in uint aWindowId;  // 0 = not a window
 
 // Camera-relative rendering: positions are mesh-local; uOffset moves the mesh's origin to
 // render space (world minus the render origin, which follows the camera's cell in xz; y stays
@@ -19,8 +20,10 @@ out vec3 vNormal;
 out vec2 vUv;
 out vec3 vColor;
 flat out uint vMaterial;
+flat out uint vWindowId;
 
 void main() {
+    vWindowId = aWindowId;
     vWorldPos = aPos + uOffset;
     vNormal = aNormal;
     vUv = aUv;
