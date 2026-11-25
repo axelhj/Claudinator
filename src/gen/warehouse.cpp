@@ -1,0 +1,129 @@
+// Warehouse: a corrugated steel hall on a concrete plinth with dock-high roll-up doors (seals,
+// bumpers, canopy) along the front, a 2-storey office annex with a ribbon window band at one
+// front corner, and rows of skylights on the flat roof.
+#include "gen/building.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace gen {
+namespace {
+
+constexpr float kPlinth = 1.0f;
+constexpr float kDockSill = 1.2f;  // truck bed height
+constexpr std::array<glm::vec3, 5> kCladding{{{0.85f, 0.86f, 0.88f}, {0.55f, 0.62f, 0.72f},
+                                              {0.85f, 0.8f, 0.68f}, {0.55f, 0.6f, 0.5f},
+                                              {0.75f, 0.32f, 0.26f}}};
+const Surface kConcrete{Material::Concrete, {0.75f, 0.74f, 0.7f}};
+
+// Sub-rectangle of f in front-relative coordinates: u along the front wall (left to right seen
+// from the street), d inward from it.
+Footprint sub(const Footprint& f, int front, float u0, float u1, float d0, float d1) {
+    const Frame w = footprintWalls(f.min, f.max, 0.0f)[std::size_t(front)].frame;
+    const glm::vec3 a = w.at(u0, 0, -d0), b = w.at(u1, 0, -d1);
+    return {glm::min(glm::vec2(a.x, a.z), glm::vec2(b.x, b.z)),
+            glm::max(glm::vec2(a.x, a.z), glm::vec2(b.x, b.z))};
+}
+
+}  // namespace
+
+WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t seed) {
+    WarehouseParams p;
+    p.seed = seed;
+    p.front = front;
+    const Footprint f = lot.inset(r.uniform(0.5f, 1.5f));
+    const float W = footprintWalls(f.min, f.max, 0.0f)[std::size_t(front)].width;
+    const float D = (front == 0 || front == 2) ? f.size().y : f.size().x;
+    const float apron = 2.2f;  // room for the dock canopy in front
+    const float depth = apron + (D - apron) * r.uniform(0.75f, 1.0f);
+    const float aw = r.chance(0.75f) ? r.uniform(7.0f, 10.0f) : 0.0f;  // annex width
+    const bool annexLeft = r.chance(0.5f);
+    p.hall = annexLeft ? sub(f, front, aw, W, apron, depth) : sub(f, front, 0.0f, W - aw, apron, depth);
+    if (aw > 0.0f) {
+        const float ad = std::min(depth, apron + r.uniform(7.0f, 11.0f));
+        p.annex = annexLeft ? sub(f, front, 0.0f, aw, apron, ad) : sub(f, front, W - aw, W, apron, ad);
+    }
+    p.height = r.uniform(7.0f, 10.0f);
+    const float hallW = W - aw;
+    p.docks = std::clamp(int((hallW - 2.0f) / 4.5f), 1, 4);
+    p.cladding = {Material::CorrugatedSteel, r.pick(kCladding)};
+    p.skylights = r.chance(0.7f);
+
+    FacadeSpec& a = p.annexFacade;
+    a.floors = 2;
+    a.groundHeight = 3.8f;
+    a.floorHeight = 3.5f;
+    a.a = a.b = randomWindow(r, WindowKind::Ribbon);
+    a.bay = 3.0f;
+    a.wall = a.groundWall = r.chance(0.5f) ? kConcrete : Surface{Material::Brick, {0.8f, 0.72f, 0.66f}};
+    a.door = true;
+    a.doorSpec = defaultWindow(WindowKind::Storefront);
+    a.doorSpec.door = true;
+    a.seed = rng::hash(seed, 3);
+    return p;
+}
+
+void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
+    const auto walls = footprintWalls(p.hall.min, p.hall.max, 0.0f);
+    const Wall& fw = walls[std::size_t(p.front)];
+    WindowSpec dock = defaultWindow(WindowKind::RollUp);
+    dock.width = 3.0f, dock.height = 3.2f, dock.sill = kDockSill;
+    const float cellTop = kDockSill + dock.height + 0.6f;
+    const float step = (fw.width - 2.0f) / float(p.docks);  // >= 4.5 m (randomWarehouse)
+    std::vector<float> doorX;
+    for (int i = 0; i < p.docks; ++i) doorX.push_back(1.0f + step * (float(i) + 0.5f));
+
+    for (int i = 0; i < 4; ++i) {
+        const Wall& w = walls[std::size_t(i)];
+        std::vector<Opening> openings;
+        if (i == p.front && lod < 2)
+            for (const float x : doorX)
+                openings.push_back({{{x - 2.0f, 0.0f}, {x + 2.0f, cellTop}}, dock, 0});
+        wallWithOpenings(m, w, p.height, openings, p.cladding, lod);
+        if (lod < 2) {  // concrete plinth, under the doors too (dock height)
+            m.surface = kConcrete;
+            m.block(w.frame, {{0, 0}, {w.width, kPlinth}}, 0.0f, 0.06f, kFront | kTop);
+        }
+    }
+    flatRoof(m, p.hall, p.height, 0.7f, p.cladding, lod);
+
+    if (lod == 2) {
+        m.surface = {Material::CorrugatedSteel, {0.4f, 0.42f, 0.45f}};  // doors as flat panels
+        for (const float x : doorX)
+            m.face(fw.frame, {{x - dock.width * 0.5f, kDockSill}, {x + dock.width * 0.5f, kDockSill + dock.height}}, 0.03f);
+    } else {
+        const Frame& f = fw.frame;
+        m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};  // canopy over the docks
+        m.block(f, {{doorX.front() - 2.2f, cellTop + 0.1f}, {doorX.back() + 2.2f, cellTop + 0.3f}}, 0.0f, 2.0f);
+        if (lod == 0) {
+            for (const float x : doorX) {
+                m.surface = {Material::Asphalt, {0.5f, 0.5f, 0.5f}};  // rubber bumpers
+                m.block(f, {{x - 1.35f, 0.7f}, {x - 1.1f, 1.15f}}, 0.06f, 0.2f);
+                m.block(f, {{x + 1.1f, 0.7f}, {x + 1.35f, 1.15f}}, 0.06f, 0.2f);
+                m.surface = {Material::TrimPaint, {0.12f, 0.12f, 0.13f}};  // dock seal
+                m.block(f, {{x - 1.75f, kDockSill}, {x - 1.5f, kDockSill + dock.height}}, 0.0f, 0.25f);
+                m.block(f, {{x + 1.5f, kDockSill}, {x + 1.75f, kDockSill + dock.height}}, 0.0f, 0.25f);
+            }
+        }
+        if (p.skylights) {  // curbed glass boxes in a grid
+            const Footprint roof = p.hall.inset(3.0f);
+            const Repeat rx = repeatAlong(roof.size().x, 7.0f), rz = repeatAlong(roof.size().y, 9.0f);
+            for (int i = 0; i < rx.count; ++i)
+                for (int j = 0; j < rz.count; ++j) {
+                    const glm::vec2 c = roof.min + glm::vec2(rx.centre(i), rz.centre(j));
+                    m.surface = {Material::Aluminum, {0.7f, 0.7f, 0.7f}};
+                    m.box({c.x, p.height + 0.2f, c.y}, {0.7f, 0.2f, 1.3f}, kNoBottom & ~kTop);
+                    m.surface = {Material::Glass, {0.7f, 0.8f, 0.85f}};
+                    m.quad({c.x, p.height + 0.4f, c.y}, {0, 0, 1.3f}, {0.7f, 0, 0});
+                }
+        }
+    }
+
+    if (p.annex.size().x <= 0.0f) return;
+    facadeAround(m, p.annex, p.annexFacade, p.front, lod);
+    const float ah = facadeHeight(p.annexFacade);
+    flatRoof(m, p.annex, ah, 0.8f, p.annexFacade.wall, lod);
+    if (lod < 2) hvacUnit(m, p.annex.centre(), {1.0f, 0.8f}, ah, lod);
+}
+
+}  // namespace gen

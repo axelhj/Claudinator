@@ -105,6 +105,9 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
         case BuildingType::Victorian:
             generateVictorian(m, randomVictorian(r, lot, front, seed), lod);
             break;
+        case BuildingType::Warehouse:
+            generateWarehouse(m, randomWarehouse(r, lot, front, seed), lod);
+            break;
         case BuildingType::Barn: generateBarn(m, randomBarn(r, lot, front, seed), lod); break;
         case BuildingType::HighRise:
             generateHighRise(m, randomHighRise(r, lot, front, seed), lod);

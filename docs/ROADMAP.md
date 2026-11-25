@@ -71,7 +71,11 @@ Status: [x] done, [ ] todo.
 - [x] **3g** Barn-house. `src/gen/barn.cpp`
   (gambrel (own closed solid) or gable, gable end to the street, braced sliding doors + track,
   loft door + hay hood, sparse four-pane windows, cupola; shared `wallWithOpenings` in building.cpp)
-- [ ] **3h** Warehouse. `src/gen/warehouse.cpp`
+- [x] **3h** Warehouse. `src/gen/warehouse.cpp`
+  (corrugated hall on a plinth, 1-4 dock-high roll-ups with seals/bumpers/canopy, 2-storey
+  ribbon-window annex at a front corner, skylight grid; 2.2 m apron for the canopy)
+  Next (3i): `cell.cpp` still makes placeholder boxes — replace them with `generateBuilding`
+  by zone (consider 2×2-lot downtown footprints; watch MB/cell in the overlay), showcase panel.
 - [ ] **3i** Zone placement, showcase view, reroll. **Tag stage-3.** `src/gen/cell.cpp`
 
 ## Later (re-plan briefly when reached)

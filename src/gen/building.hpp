@@ -103,6 +103,22 @@ struct BarnParams {
 BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateBarn(MeshBuilder& m, const BarnParams& p, int lod);
 
+// ---- Warehouse: corrugated steel hall on a concrete plinth, dock-high roll-up doors with
+// bumpers and a canopy on the front, a 2-storey office annex with a ribbon window band at one
+// end, skylights on the flat roof. ------------------------------------------------------
+struct WarehouseParams {
+    Footprint hall, annex;  // annex sits at one front corner (empty size = none)
+    int front = 0;
+    float height = 8.0f;  // hall wall height
+    int docks = 3;
+    Surface cladding{Material::CorrugatedSteel};
+    FacadeSpec annexFacade;
+    bool skylights = true;
+    std::uint64_t seed = 0;
+};
+WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod);
+
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);
