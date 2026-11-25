@@ -56,6 +56,10 @@ void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Verte
 
 void Renderer::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
 
+void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
+    showcase_ = makeMesh(vertices, glm::dvec3(0.0), 0);
+}
+
 void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
                           glm::dvec3 renderOrigin, bool tint, bool lodTint) {
     const cull::Frustum frustum = cull::frustum(viewProj);
@@ -79,6 +83,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glDrawArrays(GL_TRIANGLES, 0, m.count);
     };
     drawOne(testScene_);
+    drawOne(showcase_);
     for (const auto& [key, m] : cells_) drawOne(m);
     stats_.meshes[pass] = drawn;
     stats_.triangles[pass] = triangles;
@@ -236,7 +241,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     Camera camera = worldCamera;
     camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
 
-    stats_.total = testScene_.count > 0;
+    stats_.total = (testScene_.count > 0) + (showcase_.count > 0);
     for (const auto& [key, m] : cells_) stats_.total += m.count > 0;
 
     const float aspect = float(width) / float(height);

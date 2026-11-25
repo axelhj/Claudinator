@@ -19,6 +19,7 @@ ctest --preset debug                                       # doctest unit tests 
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
 ./build/release/town.exe --flyover --shot out.png          # perf run: prints frame stats, shoots end pose
+./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
 ```
 Controls: left-click scene = capture mouse to look (Esc frees, Esc again quits) or hold RMB;
 WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
@@ -27,7 +28,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover`), named views `kViews` (default, closeup, materials, windows*, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
@@ -67,6 +68,10 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/gen/facade.hpp/.cpp` — `FacadeSpec` (floors, bay, A/B rhythm, ground/top/door), `windowAt`,
   `buildFacade(m, wall, spec, face, lod)` (LOD1 flat wall + glass, LOD2 painted via
   `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
+- `src/gen/building.hpp/.cpp` — `BuildingType`, `Footprint`, per-type `XParams` + `randomX(Rng&, lot,
+  front, seed)` + `generateX(m, params, lod)`, dispatch `generateBuilding(m, type, seed, lot, front,
+  lod)`, shared parts (`facadeAround`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
+- `src/gen/office.cpp` — office (curtain / ribbon / punched), parapet, penthouse, HVAC, canopy
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).

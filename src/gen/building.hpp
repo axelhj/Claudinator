@@ -1,0 +1,63 @@
+// Building generators (pure, no GL). Each type has Params with `randomize(Rng&, lot)` and
+// `generate(MeshBuilder&, const Params&, lod)`; generateBuilding dispatches on the type.
+// Buildings stand on y = 0 inside their lot (cell-local xz) and face `front` (an index into
+// footprintWalls: 0 = +z, 1 = +x, 2 = -z, 3 = -x).
+#pragma once
+
+#include "gen/facade.hpp"
+#include "mesh.hpp"
+#include "rng.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace gen {
+
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Count };
+inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
+const char* buildingTypeName(BuildingType t);
+std::optional<BuildingType> parseBuildingType(std::string_view name);
+
+struct Footprint {
+    glm::vec2 min{0.0f}, max{0.0f};
+    glm::vec2 size() const { return max - min; }
+    glm::vec2 centre() const { return (min + max) * 0.5f; }
+    Footprint inset(float d) const { return {min + d, max - d}; }
+};
+
+// ---- Office: 2-5 floors; curtain wall, ribbon windows over spandrels or punched precast;
+// parapet, rooftop plant (HVAC), stair penthouse, entrance canopy. -------------------------
+enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched };
+struct OfficeParams {
+    Footprint box;  // the building's footprint
+    int front = 0;
+    OfficeStyle style = OfficeStyle::Ribbon;
+    FacadeSpec facade;
+    float parapet = 1.0f;  // height above the roof
+    int hvac = 2;          // rooftop units
+    bool canopy = true;
+    std::uint64_t seed = 0;
+};
+OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
+// Rebuilds the facade from the style and the other fields (after editing them).
+void styleOffice(Rng& r, OfficeParams& p);
+void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod);
+
+// Dispatch: seeded params for `type` on `lot`, then its mesh.
+void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
+                      int front, int lod);
+
+// The showcase lot on the plaza's west side (`building` views), front facing +z.
+inline const Footprint kShowcaseLot{{-60.0f, -12.0f}, {-36.0f, 12.0f}};
+
+// ---- Shared parts ----------------------------------------------------------------------
+// Facade on all four walls; wall i gets face index (i - front) mod 4, so face 0 is the front.
+void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod);
+// Flat roof at y with a parapet of the given height (LOD2: just the outer band and a lid).
+void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
+              int lod);
+// A rooftop plant unit: casing + fan (LOD0) on the roof at y.
+void hvacUnit(MeshBuilder& m, glm::vec2 centre, glm::vec2 half, float y, int lod);
+
+}  // namespace gen

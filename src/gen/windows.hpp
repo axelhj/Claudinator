@@ -40,7 +40,7 @@ struct WindowSpec {
     int cols = 1, rows = 1;             // panes; for Sash per sash
     bool arch = false;                  // round head (always on for Arched)
     bool shutters = false, lintel = false, sillTrim = false;
-    bool door = false;  // a painted door leaf over the lower part (glass lite above)
+    bool door = false;  // a painted door leaf (glass lite above); Storefront: a glass door
     Surface frameSurface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
     Surface trimSurface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};  // sill, lintel, keystone
     glm::vec3 shutterTint{0.12f, 0.22f, 0.16f};

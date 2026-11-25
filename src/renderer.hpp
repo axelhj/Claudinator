@@ -36,6 +36,8 @@ public:
     // Replaces / frees one streamed cell's mesh (cell-local vertices).
     void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices);
     void evictCell(grid::CellCoord cell);
+    // Replaces the showcase building mesh (world-space vertices; empty = none).
+    void setShowcase(const std::vector<Vertex>& vertices);
     // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
     // cells by LOD (red 0, green 1, blue 2).
     void draw(const Camera& camera, int width, int height, bool lodTint = false);
@@ -79,7 +81,7 @@ private:
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
-    Mesh testScene_;
+    Mesh testScene_, showcase_;
     std::unordered_map<std::uint64_t, Mesh> cells_;
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)

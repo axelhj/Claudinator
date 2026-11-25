@@ -1,0 +1,76 @@
+#include "gen/building.hpp"
+
+#include <array>
+#include <cmath>
+
+namespace gen {
+namespace {
+
+constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
+                                                         "barn", "warehouse"};
+
+// Four boxes round the edge of f between y0 and y1, `t` thick, `out` proud of the walls.
+void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float out) {
+    const glm::vec2 lo = f.min - out, hi = f.max + out;
+    const float cy = (y0 + y1) * 0.5f, hy = (y1 - y0) * 0.5f, w = t + out;
+    const float cx = (lo.x + hi.x) * 0.5f, hx = (hi.x - lo.x) * 0.5f;
+    const float cz = (lo.y + hi.y) * 0.5f, hz = (hi.y - lo.y) * 0.5f - w;
+    m.box({cx, cy, lo.y + w * 0.5f}, {hx, hy, w * 0.5f}, kNoBottom);
+    m.box({cx, cy, hi.y - w * 0.5f}, {hx, hy, w * 0.5f}, kNoBottom);
+    m.box({lo.x + w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
+    m.box({hi.x - w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
+}
+
+}  // namespace
+
+const char* buildingTypeName(BuildingType t) { return kNames[static_cast<std::size_t>(t)]; }
+
+std::optional<BuildingType> parseBuildingType(std::string_view name) {
+    for (int i = 0; i < kBuildingTypes; ++i)
+        if (name == kNames[std::size_t(i)]) return static_cast<BuildingType>(i);
+    return std::nullopt;
+}
+
+void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod) {
+    const auto walls = footprintWalls(f.min, f.max, 0.0f);
+    for (int i = 0; i < 4; ++i) buildFacade(m, walls[std::size_t(i)], s, (i - front + 4) % 4, lod);
+}
+
+void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
+              int lod) {
+    const glm::vec2 c = f.centre(), h = f.size() * 0.5f;
+    const Surface roof{Material::Concrete, {0.6f, 0.6f, 0.58f}};
+    if (lod >= 2) {  // outer band + lid
+        m.surface = wall;
+        for (const Wall& w : footprintWalls(f.min, f.max, y)) m.face(w.frame, {{0, 0}, {w.width, parapet}});
+        m.surface = roof;
+        m.quad({c.x, y + parapet, c.y}, {0, 0, h.y}, {h.x, 0, 0});
+        return;
+    }
+    m.surface = roof;
+    m.quad({c.x, y, c.y}, {0, 0, h.y}, {h.x, 0, 0});
+    m.surface = wall;
+    ring(m, f, y, y + parapet, 0.3f, 0.0f);
+    m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};  // coping
+    ring(m, f, y + parapet, y + parapet + 0.08f, 0.3f, 0.05f);
+}
+
+void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {
+    const float h = 1.4f;
+    m.surface = {Material::Aluminum, {0.75f, 0.76f, 0.75f}};
+    m.box({c.x, y + h * 0.5f, c.y}, {half.x, h * 0.5f, half.y}, kNoBottom);
+    if (lod > 0) return;
+    m.surface = {Material::Aluminum, {0.2f, 0.2f, 0.21f}};
+    const float r = std::min(half.x, half.y) * 0.6f;
+    m.cylinder({c.x, y + h, c.y}, r, 0.25f, 12, true);
+}
+
+void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
+                      int front, int lod) {
+    Rng r(seed);
+    switch (type) {
+        default: generateOffice(m, randomOffice(r, lot, front, seed), lod); break;
+    }
+}
+
+}  // namespace gen

@@ -55,7 +55,10 @@ Status: [x] done, [ ] todo.
   (also: `FacadeSpec` (A/B rhythm bits, symmetric, swapEvery, groundOwn, door, topOwn, corner),
   LOD2 = flat regions whose windowId bit 31 packs the module → `paintedWindow()` in window.glsl
   (box-filtered, fades to mean far away); `defaultDoor()`; `facade` view: LOD 0/1/2 side by side)
-- [ ] **3d** Office. `src/gen/office.cpp`
+- [x] **3d** Office. `src/gen/office.cpp`
+  (also: `src/gen/building.*` (types, `Footprint`, dispatch `generateBuilding`, `facadeAround`,
+  `flatRoof` + parapet, `hvacUnit`), showcase lot west of the plaza: `--building T --bseed N
+  --blod L`, views `building`/`building-far`; styles curtain / ribbon / punched precast)
 - [ ] **3e** High-rise. `src/gen/highrise.cpp`
 - [ ] **3f** Victorian. `src/gen/victorian.cpp`
 - [ ] **3g** Barn-house. `src/gen/barn.cpp`

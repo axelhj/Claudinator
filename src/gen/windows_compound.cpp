@@ -89,7 +89,8 @@ void buildWindowShowcase(std::vector<Vertex>& out, float zWall) {
     const Surface roof{Material::Shingles};
     for (int k = 0; k < kWindowKinds; ++k) {
         const auto kind = static_cast<WindowKind>(k);
-        const WindowSpec s = defaultWindow(kind);
+        WindowSpec s = defaultWindow(kind);
+        s.door = kind == WindowKind::Storefront;
         const float cx0 = x0 + kCol * float(k);
         Surface wall = walls[k % 3];
         if (kind == WindowKind::CurtainWall) wall = {Material::Glass, {0.35f, 0.4f, 0.45f}};

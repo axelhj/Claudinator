@@ -160,3 +160,48 @@ TEST_CASE("painted facade id packs the module") {
     const float wFrac = float((id >> 11) & 31u) / 31.0f;
     CHECK(wFrac * 3.0f == doctest::Approx(w.width).epsilon(0.05));
 }
+
+#include "gen/building.hpp"
+
+TEST_CASE("every building type: valid at every LOD, coarser is smaller, deterministic, in its lot") {
+    const Footprint lot{{8, 8}, {32, 32}};
+    for (int t = 0; t < kBuildingTypes; ++t) {
+        for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+            CAPTURE(t);
+            CAPTURE(seed);
+            std::size_t last = ~std::size_t(0);
+            for (int lod = 0; lod < 3; ++lod) {
+                CAPTURE(lod);
+                std::vector<Vertex> v, again;
+                MeshBuilder m(v), m2(again);
+                generateBuilding(m, BuildingType(t), seed, lot, int(seed % 4), lod);
+                generateBuilding(m2, BuildingType(t), seed, lot, int(seed % 4), lod);
+                checkValid(v, 0.5f);
+                CHECK(v.size() < last);
+                last = v.size();
+                REQUIRE(v.size() == again.size());
+                CHECK(std::equal(v.begin(), v.end(), again.begin(), [](const Vertex& a, const Vertex& b) {
+                    return a.pos == b.pos && a.windowId == b.windowId;
+                }));
+                int outside = 0;
+                for (const Vertex& x : v)
+                    outside += x.pos.x < lot.min.x - 0.5f || x.pos.x > lot.max.x + 0.5f ||
+                               x.pos.z < lot.min.y - 0.5f || x.pos.z > lot.max.y + 0.5f ||
+                               x.pos.y < -1e-3f;
+                CHECK(outside == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("office styles all occur") {
+    int count[3] = {};
+    for (std::uint64_t seed = 1; seed <= 300; ++seed) {
+        Rng r(seed);
+        ++count[int(randomOffice(r, {{0, 0}, {24, 24}}, 0, seed).style)];
+    }
+    CAPTURE(count[0]);
+    CAPTURE(count[1]);
+    CAPTURE(count[2]);
+    for (int c : count) CHECK(c > 45);
+}

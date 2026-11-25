@@ -103,7 +103,7 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
             const Repeat r = repeatAlong(in.w(), 1.6f);
             barGrid(m, f, {in.min, {in.max.x, transom}}, r.count, 1, fw, zb, zf);
             barGrid(m, f, {{in.min.x, transom}, in.max}, r.count, 1, fw, zb, zf);
-            const int door = r.count / 2;
+            const int door = s.door ? r.count / 2 : -1;
             for (int i = 0; i < r.count; ++i) {
                 const Rect pane{{in.min.x + r.step * float(i) + fw * 0.5f, in.min.y},
                                 {in.min.x + r.step * float(i + 1) - fw * 0.5f, transom}};
@@ -332,7 +332,7 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
         glassPoly(m, f, outline, o, z);
         m.windowId = 0;
     }
-    if (s.door) {  // leaf over the lower 70 %, painted like the frame
+    if (s.door && s.kind != WindowKind::Storefront) {  // leaf over the lower 70 %, painted like the frame
         m.surface = s.frameSurface;
         const Rect leaf{o.min, {o.max.x, o.min.y + 0.7f * o.h()}};
         if (lod >= 1) m.face(f, leaf, z + 0.005f);
