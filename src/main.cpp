@@ -4,6 +4,8 @@
 //   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
+//   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
+//                  shoots its last pose
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
 //           Esc again quits), or hold the right button to look. WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
@@ -24,6 +26,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
@@ -60,6 +63,7 @@ struct Options {
     std::string shot;  // empty = interactive
     long frames = -1;  // -1 = run until closed
     bool lodTint = false;
+    bool flyover = false;
 };
 
 Options parseArgs(int argc, char** argv) {
@@ -68,6 +72,7 @@ Options parseArgs(int argc, char** argv) {
         const char* a = argv[i];
         const bool hasValue = i + 1 < argc;
         if (!std::strcmp(a, "--lod-tint")) o.lodTint = true;
+        else if (!std::strcmp(a, "--flyover")) o.flyover = true;
         else if (!hasValue) break;
         else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--view")) o.view = argv[++i];
@@ -99,8 +104,51 @@ struct FrameStats {
     }
 };
 
+// --flyover: waits at the start until streaming is idle, then flies a straight pass over
+// downtown at kFlySpeed of real time with vsync off (a benchmark: streaming has to keep up)
+// and prints frame-time stats. The path, and so the last pose, is the same every run.
+constexpr glm::vec3 kFlyFrom{-2400.0f, 160.0f, 1800.0f}, kFlyTo{480.0f, 160.0f, -360.0f};
+constexpr float kFlySpeed = 180.0f;      // m/s; 3.6 km takes 20 s
+constexpr float kFlyLookAhead = 500.0f;  // looks at the ground this far ahead
+enum class Fly { Off, Warmup, Flying, Done };
+
+// Returns true once `metres` reaches the end of the path.
+bool flyoverPose(Camera& cam, float metres) {
+    const float t = std::min(metres / glm::length(kFlyTo - kFlyFrom), 1.0f);
+    cam.pos = glm::mix(kFlyFrom, kFlyTo, t);
+    const glm::vec3 dir = glm::normalize(kFlyTo - kFlyFrom);
+    cam.lookAt(glm::vec3(cam.pos.x, 0.0f, cam.pos.z) + dir * kFlyLookAhead);
+    return t >= 1.0f;
+}
+
+struct FlyoverReport {
+    std::vector<float> ms;
+    long long cells = 0, shadowCells = 0, triangles = 0;
+    int maxPending = 0;
+    void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
+        ms.push_back(frameMs);
+        cells += rs.meshes[0];
+        for (int p = 1; p < Renderer::kPasses; ++p) shadowCells += rs.meshes[p];
+        triangles += rs.triangles[0];
+        maxPending = std::max(maxPending, ws.pending);
+    }
+    void print() {
+        if (ms.empty()) return;
+        const double n = double(ms.size());
+        double sum = 0.0;
+        for (float v : ms) sum += v;
+        std::sort(ms.begin(), ms.end());
+        std::printf("flyover: %zu frames  avg %.2f ms (%.0f fps)  p99 %.2f ms  max %.2f ms\n"
+                    "         avg drawn %.0f cells, %.2f Mtri, shadow casters %.0f; max pending %d\n",
+                    ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
+                    double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
+                    maxPending);
+        std::fflush(stdout);
+    }
+};
+
 void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats& ws,
-                 bool& lodTint) {
+                 const Renderer::Stats& rs, bool& lodTint) {
     ImGui::SetNextWindowPos({10, 10});
     ImGui::SetNextWindowBgAlpha(0.4f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
@@ -117,6 +165,10 @@ void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats&
                     cam.pos.x, cam.pos.y, cam.pos.z);
         ImGui::Text("cells L0 %d  L1 %d  L2 %d  pending %d  %.0f MB", ws.resident[0],
                     ws.resident[1], ws.resident[2], ws.pending, double(ws.bytes) / (1 << 20));
+        ImGui::Text("drawn %d / %d meshes  %.2f Mtri", rs.meshes[0], rs.total,
+                    double(rs.triangles[0]) * 1e-6);
+        ImGui::Text("shadow casters %d + %d  %.2f Mtri", rs.meshes[1], rs.meshes[2],
+                    double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
         ImGui::Checkbox("tint by LOD", &lodTint);
         ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
         ImGui::TextDisabled("wheel: speed  Tab: walk  F5: shaders");
@@ -171,7 +223,7 @@ bool run(const Options& opt) {
     std::printf("OpenGL %d.%d  %s  seed %lu\n", GLAD_VERSION_MAJOR(version),
                 GLAD_VERSION_MINOR(version), gl::rendererName(), opt.seed);
     std::fflush(stdout);
-    SDL_GL_SetSwapInterval(1);
+    SDL_GL_SetSwapInterval(opt.flyover ? 0 : 1);
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR)) return false;
@@ -194,7 +246,11 @@ bool run(const Options& opt) {
     bool captured = false;   // mouse captured by a left click; Esc releases
     bool rightHeld = false;  // right button held over the scene
     bool lodTint = opt.lodTint;
-    long settled = 0;  // consecutive frames with streaming idle
+    long settled = 0;  // consecutive frames with streaming idle (after the flyover)
+    long shotFrom = 0;  // first frame the shot may be taken in
+    Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
+    float flown = 0.0f;  // metres
+    FlyoverReport report;
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         glm::vec2 mouseDelta{0.0f};
         SDL_Event event;
@@ -238,21 +294,36 @@ bool run(const Options& opt) {
         ImGui::NewFrame();
         const float dt = ImGui::GetIO().DeltaTime;
         stats.add(dt * 1000.0f);
-        camera.update(readCameraInput(looking, mouseDelta), dt);
+        if (fly == Fly::Warmup) {
+            flyoverPose(camera, 0.0f);
+            if (world.idle()) fly = Fly::Flying;  // idle as of the previous frame's update
+        } else if (fly == Fly::Flying) {
+            flown += kFlySpeed * dt;
+            report.add(dt * 1000.0f, renderer.stats(), world.stats());
+            if (flyoverPose(camera, flown)) {
+                report.print();
+                fly = Fly::Done;
+                shotFrom = frame + 1;
+            }
+        } else {
+            camera.update(readCameraInput(looking, mouseDelta), dt);
+        }
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
         for (const CellMesh& m : changes.uploads) renderer.uploadCell(m.cell, m.lod, m.vertices);
-        settled = world.idle() ? settled + 1 : 0;
+        const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
+        settled = shotPhase && world.idle() ? settled + 1 : 0;
 
-        if (opt.shot.empty()) drawOverlay(stats, camera, world.stats(), lodTint);
+        if (opt.shot.empty()) drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint);
         ImGui::Render();
 
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.draw(camera, w, h, lodTint);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        if (!opt.shot.empty() && (settled == kShotSettleFrames || frame == kShotTimeoutFrames)) {
+        const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames;
+        if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {
             if (settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = gl::saveScreenshot(opt.shot, w, h);
             std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"

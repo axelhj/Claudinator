@@ -40,6 +40,7 @@ Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec
     m.origin = origin;
     m.lod = lod;
     if (vertices.empty()) return m;
+    m.bounds = cull::bounds(vertices);
     GLuint id = 0;
     glCreateBuffers(1, &id);
     m.vertices = gl::Buffer(id);
@@ -55,14 +56,20 @@ void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Verte
 
 void Renderer::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
 
-void Renderer::drawMeshes(const gl::Program& program, glm::dvec3 renderOrigin, bool tint,
-                          bool lodTint) {
+void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
+                          glm::dvec3 renderOrigin, bool tint, bool lodTint) {
+    const cull::Frustum frustum = cull::frustum(viewProj);
     const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
+    int drawn = 0;
+    long long triangles = 0;
     glBindVertexArray(vao_.get());
     auto drawOne = [&](const Mesh& m) {
         if (m.count == 0) return;
         const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
+        if (!cull::visible(frustum, m.bounds.offset(offset))) return;
+        ++drawn;
+        triangles += m.count / 3;
         glUniform3fv(offsetLoc, 1, glm::value_ptr(offset));
         if (tint) {
             const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
@@ -73,6 +80,8 @@ void Renderer::drawMeshes(const gl::Program& program, glm::dvec3 renderOrigin, b
     };
     drawOne(testScene_);
     for (const auto& [key, m] : cells_) drawOne(m);
+    stats_.meshes[pass] = drawn;
+    stats_.triangles[pass] = triangles;
 }
 
 bool Renderer::init(const std::string& shaderDir) {
@@ -206,7 +215,7 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
         glClearNamedFramebufferfv(shadowFbos_[i].get(), GL_DEPTH, 0, &clearDepth);
         setMat4(shadow_, "uLightViewProj", cascades[i].viewProj);
         // Both faces: the ground is a single-sided receiver, and closed meshes cast either way.
-        drawMeshes(shadow_, renderOrigin, false, false);
+        drawMeshes(shadow_, cascades[i].viewProj, 1 + i, renderOrigin, false, false);
         toTexture[i] = kClipToTexture * cascades[i].viewProj;
         shadowTexel_[i] = cascades[i].texelWorld;
     }
@@ -225,6 +234,9 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
     Camera camera = worldCamera;
     camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
+
+    stats_.total = testScene_.count > 0;
+    for (const auto& [key, m] : cells_) stats_.total += m.count > 0;
 
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
@@ -259,7 +271,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());
     glBindTextureUnit(4, materials_.detail());
-    drawMeshes(pbr_, renderOrigin, true, lodTint);
+    drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
     glDisable(GL_DEPTH_TEST);
 

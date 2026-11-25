@@ -3,9 +3,12 @@
 // height fog), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
 // test scene (scene.hpp). Rendering is camera-relative: each mesh keeps a double-precision
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
+// Every pass culls meshes by their bounding box against its own frustum; for the shadow
+// cascades that frustum is the light's ortho box, so only cells near the camera cast shadows.
 #pragma once
 
 #include "camera.hpp"
+#include "cull.hpp"
 #include "gl.hpp"
 #include "grid.hpp"
 #include "materials.hpp"
@@ -37,16 +40,28 @@ public:
     // cells by LOD (red 0, green 1, blue 2).
     void draw(const Camera& camera, int width, int height, bool lodTint = false);
 
+    // What the last draw() submitted. Pass 0 = camera, 1.. = shadow cascades.
+    static constexpr int kPasses = 1 + shadow::kCascades;
+    struct Stats {
+        std::array<int, kPasses> meshes{};          // drawn after frustum culling
+        std::array<long long, kPasses> triangles{};
+        int total = 0;                              // non-empty meshes resident
+    };
+    const Stats& stats() const { return stats_; }
+
 private:
     struct Mesh {
         gl::Buffer vertices;
         GLsizei count = 0;
         glm::dvec3 origin{0.0};  // world position of the mesh's local origin
+        cull::Aabb bounds;       // mesh-local
         int lod = 0;
     };
     static Mesh makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin, int lod);
-    // Draws every mesh with `program` (which has uOffset, and uTint if tint is used).
-    void drawMeshes(const gl::Program& program, glm::dvec3 renderOrigin, bool tint, bool lodTint);
+    // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
+    // uTint if tint is used); counts them in stats_ under `pass`.
+    void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
+                    glm::dvec3 renderOrigin, bool tint, bool lodTint);
 
     void resizeTarget(glm::ivec2 size);
     void createShadowMap();
@@ -63,6 +78,7 @@ private:
     gl::Texture shadowMap_;
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
     std::array<float, shadow::kCascades> shadowTexel_{};
+    Stats stats_;
     Mesh testScene_;
     std::unordered_map<std::uint64_t, Mesh> cells_;
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0

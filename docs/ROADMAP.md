@@ -37,7 +37,11 @@ Status: [x] done, [ ] todo.
   (also: renderer draws per-cell meshes with `uOffset` from the camera's cell origin; test scene
   lost its big ground + fog pillars (cells have ground, plaza r 64 m kept empty); `--shot` waits
   for idle; `--lod-tint`, `aerial` + `top` views. ~87 fps release in `aerial`, no culling yet)
-- [ ] **2c** Per-cell frustum culling, near-only shadows, stats, flyover shot. **Tag stage-2.**
+- [x] **2c** Per-cell frustum culling, near-only shadows, stats, flyover shot. **Tag stage-2.**
+  Files: `src/cull.hpp`, `tests/test_cull.cpp`, `src/renderer.*`, `src/main.cpp`
+  (every pass culls mesh AABBs against its own frustum; shadow cascades use the light's ortho
+  box, so ~12 cells cast. `--flyover` = scripted 3.6 km pass at 180 m/s after streaming idles,
+  vsync off, prints frame stats: release ~690 fps avg, p99 2.8 ms, max pending 4)
 
 ## Stage 3 — Buildings with varied windows (priority)
 - [ ] **3a** MeshBuilder kit + validity tests. Files: `src/mesh.*`, `tests/test_mesh.cpp`
