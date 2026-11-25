@@ -1,0 +1,46 @@
+# Roadmap
+
+Full plan with rationale: `~/.claude/plans/opus-i-m-on-windows-twinkly-dolphin.md`.
+Steps take about 20–30 min each (⚠ = likely to run over). Every step: debug build green with
+zero warnings, tests pass, `--shot` screenshot reviewed, commit. Tag at each stage end.
+
+Key decisions: 8 m tiles, 256 m cells (32×32 tiles), 64×64 cells world; flat ground (y = 0)
+until stage 6 via `groundHeight(tile)`; generators are `randomize(Rng&)` → `generate(Params, Lod)`,
+seeded by `hash(seed, cellX, cellZ, idx)`.
+
+Status: [x] done, [ ] todo.
+
+## Stage 0 — Build gate
+- [x] **0a** git, presets, SDL3/GLM fetched, glad vendored, GL 4.6 core debug context, clear colour.
+  Files: `CMakeLists.txt`, `CMakePresets.json`, `src/main.cpp`, `third_party/glad/`
+- [ ] **0b** ImGui overlay (frame time, `GL_RENDERER`), GL debug callback that asserts, `NvOptimusEnablement`.
+  Files: `CMakeLists.txt`, `src/main.cpp`, `src/gl.hpp/.cpp`
+- [ ] **0c** Fly/walk camera, shader hot reload (F5) + `#include`, `--shot`, doctest + ctest, lit cube on a plane. **Tag stage-0.**
+  Files: `src/main.cpp`, `src/camera.hpp`, `src/renderer.hpp/.cpp`, `shaders/`, `tests/`, `third_party/stb/`
+
+## Stage 1 — Lighting
+- [ ] **1a** PBR forward, sun, tonemap, fog. Files: `src/renderer.*`, `shaders/pbr.*`, `shaders/common.glsl`
+- [ ] **1b ⚠** Sun shadows, 2 cascades, PCF. Files: `src/renderer.*`, `shaders/shadow.vert`, `shaders/pbr.frag`
+- [ ] **1c** Analytic sky, reflection cubemap, SH ambient, baked material array + test row. **Tag stage-1.**
+  Files: `src/sky.cpp`, `src/materials.cpp`, `shaders/sky.frag`, `shaders/bake_*.frag`
+
+## Stage 2 — Grid + streaming
+- [ ] **2a** `grid.hpp`, `rng.hpp`, tests. Files: `src/grid.hpp`, `src/rng.hpp`, `tests/test_rng.cpp`, `tests/test_grid.cpp`
+- [ ] **2b ⚠** Workers, residency, LOD rings + hysteresis, upload budget, eviction, placeholder boxes, camera-relative.
+  Files: `src/workers.hpp`, `src/world.*`, `src/gen/cell.cpp`, `tests/test_world.cpp`
+- [ ] **2c** Per-cell frustum culling, near-only shadows, stats, flyover shot. **Tag stage-2.**
+
+## Stage 3 — Buildings with varied windows (priority)
+- [ ] **3a** MeshBuilder kit + validity tests. Files: `src/mesh.*`, `tests/test_mesh.cpp`
+- [ ] **3b ⚠** Window library + showcase wall. Files: `src/gen/windows.*`
+- [ ] **3c** Facade layout (rhythm, ground/top floors, LOD1/LOD2). Files: `src/gen/facade.*`
+- [ ] **3d** Office. `src/gen/office.cpp`
+- [ ] **3e** High-rise. `src/gen/highrise.cpp`
+- [ ] **3f** Victorian. `src/gen/victorian.cpp`
+- [ ] **3g** Barn-house. `src/gen/barn.cpp`
+- [ ] **3h** Warehouse. `src/gen/warehouse.cpp`
+- [ ] **3i** Zone placement, showcase view, reroll. **Tag stage-3.** `src/gen/cell.cpp`
+
+## Later (re-plan briefly when reached)
+4 roads/lots/fences · 5 polish (SSAO, LOD fade, interior mapping) · 6 terrain + water ·
+7 vegetation · 8 third person + Jolt · 9 animation · 10 clouds, vehicles, missions
