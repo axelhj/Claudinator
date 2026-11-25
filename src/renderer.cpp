@@ -24,7 +24,56 @@ void setFloats(const gl::Program& p, const char* name, const float* v, int count
 // Light clip space [-1,1]^3 -> shadow-map texture coordinates and depth [0,1]^3.
 const glm::mat4 kClipToTexture{0.5f, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0.5f, 0, 0.5f, 0.5f, 0.5f, 1};
 
+std::uint64_t cellKey(grid::CellCoord c) {
+    return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
+}
+
+constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
+                                   {0.45f, 0.6f, 1.0f}};
+
 }  // namespace
+
+Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin,
+                                  int lod) {
+    Mesh m;
+    m.count = static_cast<GLsizei>(vertices.size());
+    m.origin = origin;
+    m.lod = lod;
+    if (vertices.empty()) return m;
+    GLuint id = 0;
+    glCreateBuffers(1, &id);
+    m.vertices = gl::Buffer(id);
+    glNamedBufferStorage(id, static_cast<GLsizeiptr>(vertices.size() * sizeof(Vertex)),
+                         vertices.data(), 0);
+    return m;
+}
+
+void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices) {
+    const glm::dvec2 o = grid::cellOrigin(cell);
+    cells_[cellKey(cell)] = makeMesh(vertices, {o.x, 0.0, o.y}, lod);
+}
+
+void Renderer::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
+
+void Renderer::drawMeshes(const gl::Program& program, glm::dvec3 renderOrigin, bool tint,
+                          bool lodTint) {
+    const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
+    const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
+    glBindVertexArray(vao_.get());
+    auto drawOne = [&](const Mesh& m) {
+        if (m.count == 0) return;
+        const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
+        glUniform3fv(offsetLoc, 1, glm::value_ptr(offset));
+        if (tint) {
+            const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
+            glUniform3fv(tintLoc, 1, glm::value_ptr(t));
+        }
+        glVertexArrayVertexBuffer(vao_.get(), 0, m.vertices.get(), 0, sizeof(Vertex));
+        glDrawArrays(GL_TRIANGLES, 0, m.count);
+    };
+    drawOne(testScene_);
+    for (const auto& [key, m] : cells_) drawOne(m);
+}
 
 bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
@@ -33,19 +82,11 @@ bool Renderer::init(const std::string& shaderDir) {
     if (!pbr_ || !sky_ || !tonemap_ || !shadow_ || !skyBake_.ready() || !materials_.ready())
         return false;
     createShadowMap();
-
-    const std::vector<Vertex> verts = buildTestScene();
-    vertexCount_ = static_cast<GLsizei>(verts.size());
+    testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
 
     GLuint id = 0;
-    glCreateBuffers(1, &id);
-    vertices_ = gl::Buffer(id);
-    glNamedBufferStorage(id, static_cast<GLsizeiptr>(verts.size() * sizeof(Vertex)),
-                         verts.data(), 0);
-
     glCreateVertexArrays(1, &id);
     vao_ = gl::VertexArray(id);
-    glVertexArrayVertexBuffer(id, 0, vertices_.get(), 0, sizeof(Vertex));
     struct Attr {
         GLint size;
         GLuint offset;
@@ -149,7 +190,8 @@ void Renderer::createShadowMap() {
 }
 
 std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& camera,
-                                                               float aspect) {
+                                                               float aspect,
+                                                               glm::dvec3 renderOrigin) {
     const auto cascades = shadow::fitCascades(camera.pos, camera.forward(), camera.fovY, aspect);
     std::array<glm::mat4, shadow::kCascades> toTexture{};
 
@@ -158,14 +200,13 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.5f, 2.0f);  // slope-scaled bias; pbr.frag adds a normal offset too
     glUseProgram(shadow_.get());
-    glBindVertexArray(vao_.get());
     for (int i = 0; i < shadow::kCascades; ++i) {
         const float clearDepth = 1.0f;
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbos_[i].get());
         glClearNamedFramebufferfv(shadowFbos_[i].get(), GL_DEPTH, 0, &clearDepth);
         setMat4(shadow_, "uLightViewProj", cascades[i].viewProj);
         // Both faces: the ground is a single-sided receiver, and closed meshes cast either way.
-        glDrawArrays(GL_TRIANGLES, 0, vertexCount_);
+        drawMeshes(shadow_, renderOrigin, false, false);
         toTexture[i] = kClipToTexture * cascades[i].viewProj;
         shadowTexel_[i] = cascades[i].texelWorld;
     }
@@ -174,13 +215,21 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     return toTexture;
 }
 
-void Renderer::draw(const Camera& camera, int width, int height) {
+void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint) {
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
 
+    // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
+    // Snapping to cells keeps the shadow texel snap stable except when crossing a cell.
+    const glm::dvec2 o = grid::cellOrigin(grid::cellAt(worldCamera.pos.x, worldCamera.pos.z));
+    const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
+    Camera camera = worldCamera;
+    camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
+
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
-    const std::array<glm::mat4, shadow::kCascades> shadowMatrix = drawShadows(camera, aspect);
+    const std::array<glm::mat4, shadow::kCascades> shadowMatrix =
+        drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
 
     // HDR pass: sky fills the background, geometry draws over it.
@@ -210,8 +259,7 @@ void Renderer::draw(const Camera& camera, int width, int height) {
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());
     glBindTextureUnit(4, materials_.detail());
-    glBindVertexArray(vao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, vertexCount_);
+    drawMeshes(pbr_, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
     glDisable(GL_DEPTH_TEST);
 

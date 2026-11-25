@@ -32,8 +32,11 @@ Status: [x] done, [ ] todo.
 ## Stage 2 — Grid + streaming
 - [x] **2a** `grid.hpp`, `rng.hpp`, tests. Files: `src/grid.hpp`, `src/rng.hpp`, `tests/test_rng.cpp`, `tests/test_grid.cpp`
   (world centred on origin: cells −32..31; zones = radial rings; `groundHeight` moved out of camera)
-- [ ] **2b ⚠** Workers, residency, LOD rings + hysteresis, upload budget, eviction, placeholder boxes, camera-relative.
-  Files: `src/workers.hpp`, `src/world.*`, `src/gen/cell.cpp`, `tests/test_world.cpp`
+- [x] **2b ⚠** Workers, residency, LOD rings + hysteresis, upload budget, eviction, placeholder boxes, camera-relative.
+  Files: `src/workers.hpp`, `src/world.*`, `src/gen/cell.*`, `tests/test_world.cpp`
+  (also: renderer draws per-cell meshes with `uOffset` from the camera's cell origin; test scene
+  lost its big ground + fog pillars (cells have ground, plaza r 64 m kept empty); `--shot` waits
+  for idle; `--lod-tint`, `aerial` + `top` views. ~87 fps release in `aerial`, no culling yet)
 - [ ] **2c** Per-cell frustum culling, near-only shadows, stats, flyover shot. **Tag stage-2.**
 
 ## Stage 3 — Buildings with varied windows (priority)

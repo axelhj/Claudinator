@@ -4,34 +4,8 @@
 
 namespace {
 
-struct Surface {
-    Material material;
-    glm::vec3 tint{1.0f};
-};
-
 Vertex vert(glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& s) {
     return {p, n, uv, s.tint, static_cast<std::uint32_t>(s.material)};
-}
-
-// One quad centred at c spanning ±u, ±v. Counter-clockwise seen from n = u×v.
-// uv runs from (0, 0) at c - u - v along u and v, in metres.
-void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, const Surface& s) {
-    const glm::vec3 n = glm::normalize(glm::cross(u, v));
-    const glm::vec3 p[4] = {c - u - v, c + u - v, c + u + v, c - u + v};
-    const float lu = 2.0f * glm::length(u), lv = 2.0f * glm::length(v);
-    const glm::vec2 uv[4] = {{0, 0}, {lu, 0}, {lu, lv}, {0, lv}};
-    for (int i : {0, 1, 2, 0, 2, 3}) out.push_back(vert(p[i], n, uv[i], s));
-}
-
-// Axis-aligned box from its centre and half extents. Side faces have uv v pointing up.
-void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s) {
-    const glm::vec3 x{h.x, 0, 0}, y{0, h.y, 0}, z{0, 0, h.z};
-    addQuad(out, c + x, -z, y, s);  // +X
-    addQuad(out, c - x, z, y, s);   // -X
-    addQuad(out, c + y, z, x, s);   // +Y
-    addQuad(out, c - y, x, z, s);   // -Y
-    addQuad(out, c + z, x, y, s);   // +Z
-    addQuad(out, c - z, -x, y, s);  // -Z
 }
 
 // UV sphere with smooth normals; uv is longitude/latitude arc length in metres.
@@ -55,10 +29,26 @@ void addSphere(std::vector<Vertex>& out, glm::vec3 c, float r, const Surface& s)
 
 }  // namespace
 
+void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, const Surface& s) {
+    const glm::vec3 n = glm::normalize(glm::cross(u, v));
+    const glm::vec3 p[4] = {c - u - v, c + u - v, c + u + v, c - u + v};
+    const float lu = 2.0f * glm::length(u), lv = 2.0f * glm::length(v);
+    const glm::vec2 uv[4] = {{0, 0}, {lu, 0}, {lu, lv}, {0, lv}};
+    for (int i : {0, 1, 2, 0, 2, 3}) out.push_back(vert(p[i], n, uv[i], s));
+}
+
+void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s, bool bottom) {
+    const glm::vec3 x{h.x, 0, 0}, y{0, h.y, 0}, z{0, 0, h.z};
+    addQuad(out, c + x, -z, y, s);  // +X
+    addQuad(out, c - x, z, y, s);   // -X
+    addQuad(out, c + y, z, x, s);   // +Y
+    if (bottom) addQuad(out, c - y, x, z, s);  // -Y
+    addQuad(out, c + z, x, y, s);   // +Z
+    addQuad(out, c - z, -x, y, s);  // -Z
+}
+
 std::vector<Vertex> buildTestScene() {
     std::vector<Vertex> v;
-    // Ground reaches past the 5 km far plane so the horizon is fog, not an edge.
-    addQuad(v, {0, 0, 0}, {0, 0, 6000}, {6000, 0, 0}, {Material::Ground});
     addBox(v, {0, 4, 0}, {4, 4, 4}, {Material::Brick});            // one 8 m tile
     addBox(v, {10, 1, 6}, {1, 1, 1}, {Material::Concrete});        // 2 m scale reference
 
@@ -72,13 +62,6 @@ std::vector<Vertex> buildTestScene() {
         const float x = -12.5f + 2.5f * float(i);
         addBox(v, {x, 1.0f, 14.0f}, {1.0f, 1.0f, 0.1f}, {m, tint});
         addSphere(v, {x, 0.7f, 16.5f}, 0.7f, {m, tint});
-    }
-
-    // Fog markers: 20 m pillars fanning out across the default view, 60 m to 3.2 km away.
-    float d = 60.0f, angle = 0.25f;  // radians from +X toward -Z
-    for (int i = 0; i < 7; ++i, d *= 1.95f, angle += 0.12f) {
-        const glm::vec3 at{std::cos(angle) * d, 10.0f, -std::sin(angle) * d};
-        addBox(v, at, {4, 10, 4}, {Material::Concrete});
     }
     return v;
 }

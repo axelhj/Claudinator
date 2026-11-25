@@ -1,0 +1,118 @@
+#include "gen/cell.hpp"
+#include "world.hpp"
+
+#include <doctest.h>
+
+#include <cstring>
+#include <map>
+#include <thread>
+#include <utility>
+
+using namespace world;
+
+namespace {
+
+// FNV-1a over the vertex bytes (Vertex has no padding: 11 floats + 1 uint).
+std::uint64_t meshHash(const std::vector<Vertex>& v) {
+    static_assert(sizeof(Vertex) == 12 * 4);
+    std::uint64_t h = 0xcbf29ce484222325ull;
+    const auto* p = reinterpret_cast<const unsigned char*>(v.data());
+    for (std::size_t i = 0; i < v.size() * sizeof(Vertex); ++i) h = (h ^ p[i]) * 0x100000001b3ull;
+    return h;
+}
+
+using Resident = std::map<std::pair<int, int>, std::pair<int, std::uint64_t>>;  // lod, hash
+
+// Runs the world at `camera` until idle, applying its changes to `res` like the renderer does.
+void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 << 20) {
+    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {  // idle() is from the last update
+        World::Changes ch = w.update(camera, budget);
+        for (const grid::CellCoord c : ch.evictions) REQUIRE(res.erase({c.x, c.z}) == 1);
+        for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, meshHash(m.vertices)};
+        if (ch.uploads.empty()) std::this_thread::yield();
+    }
+    REQUIRE(w.idle());
+}
+
+}  // namespace
+
+TEST_CASE("LOD rings with hysteresis") {
+    CHECK(chooseLod(0.0, kNone) == 0);
+    CHECK(chooseLod(400.0, kNone) == 0);
+    CHECK(chooseLod(401.0, kNone) == 1);
+    CHECK(chooseLod(3000.0, kNone) == 2);
+    CHECK(chooseLod(5001.0, kNone) == kNone);
+    // Coarsening waits for the margin; refining does not.
+    CHECK(chooseLod(400.0 + kHysteresis - 1.0, 0) == 0);
+    CHECK(chooseLod(400.0 + kHysteresis + 1.0, 0) == 1);
+    CHECK(chooseLod(401.0, 1) == 1);
+    CHECK(chooseLod(399.0, 1) == 0);
+    CHECK(chooseLod(5000.0 + kHysteresis - 1.0, 2) == 2);
+    CHECK(chooseLod(5000.0 + kHysteresis + 1.0, 2) == kNone);
+    CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
+}
+
+TEST_CASE("cell distance is to the nearest point of the cell") {
+    CHECK(cellDistance({0, 0}, {100.0, 100.0}) == 0.0);
+    CHECK(cellDistance({1, 0}, {0.0, 100.0}) == doctest::Approx(256.0));
+    CHECK(cellDistance({-1, -1}, {3.0, 4.0}) == doctest::Approx(5.0));
+}
+
+TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order") {
+    const grid::CellCoord cells[] = {{0, 0}, {-1, 0}, {3, -2}, {-20, 17}, {31, -32}};
+    std::vector<std::uint64_t> forward, backward;
+    for (int lod = 0; lod < gen::kLodCount; ++lod)
+        for (const grid::CellCoord c : cells) forward.push_back(meshHash(gen::generateCell(7, c, lod)));
+    for (int lod = gen::kLodCount - 1; lod >= 0; --lod)
+        for (int i = 4; i >= 0; --i)
+            backward.insert(backward.begin(), meshHash(gen::generateCell(7, cells[i], lod)));
+    CHECK(forward == backward);
+    CHECK(meshHash(gen::generateCell(7, {3, -2}, 0)) != meshHash(gen::generateCell(8, {3, -2}, 0)));
+    CHECK(meshHash(gen::generateCell(7, {3, -2}, 0)) != meshHash(gen::generateCell(7, {3, -1}, 0)));
+}
+
+TEST_CASE("coarser LODs have fewer vertices") {
+    const grid::CellCoord downtown{0, -2};
+    const std::size_t n0 = gen::generateCell(1, downtown, 0).size();
+    const std::size_t n1 = gen::generateCell(1, downtown, 1).size();
+    const std::size_t n2 = gen::generateCell(1, downtown, 2).size();
+    CHECK(n0 > n1);
+    CHECK(n1 > n2);
+    CHECK(n2 > 6);  // more than the ground quad
+}
+
+TEST_CASE("threaded streaming matches direct generation; moving evicts and refines") {
+    World w(42, 4);
+    Resident res;
+    const glm::dvec2 start{100.0, -50.0};
+    settle(w, start, res, 64 * 1024);  // small budget: many frames, nearest first
+
+    std::size_t inRange = 0;
+    for (int z = grid::kMinCell; z <= grid::kMaxCell; ++z)
+        for (int x = grid::kMinCell; x <= grid::kMaxCell; ++x) {
+            const grid::CellCoord c{x, z};
+            const int want = chooseLod(cellDistance(c, start), kNone);
+            const auto it = res.find({x, z});
+            if (want == kNone) {
+                CHECK(it == res.end());
+                continue;
+            }
+            ++inRange;
+            REQUIRE(it != res.end());
+            CHECK(it->second.first == want);
+            CHECK(w.residentLod(c) == want);
+            CHECK(it->second.second == meshHash(gen::generateCell(42, c, want)));
+        }
+    CHECK(res.size() == inRange);
+
+    // Fly 4 km east: the west edge goes, the east fills in, the new centre is LOD0.
+    const glm::dvec2 east = start + glm::dvec2(4000.0, 0.0);
+    settle(w, east, res);
+    for (const auto& [xz, lodHash] : res) {
+        const grid::CellCoord c{xz.first, xz.second};
+        CHECK(cellDistance(c, east) <= kLodRange.back() + kHysteresis);
+    }
+    const grid::CellCoord here = grid::cellAt(east.x, east.y);
+    CHECK(res.at({here.x, here.z}).first == 0);
+    CHECK(w.stats().pending == 0);
+}

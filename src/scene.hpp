@@ -16,6 +16,20 @@ struct Vertex {
     std::uint32_t material;  // Material id = texture array layer
 };
 
-// Ground to 6 km, an 8 m brick cube (one tile), a 2 m concrete box, a row of 2 m material
-// panels with a sphere of each material in front, and concrete fog-marker pillars to 3 km.
+struct Surface {
+    Material material;
+    glm::vec3 tint{1.0f};
+};
+
+// One quad centred at c spanning ±u, ±v. Counter-clockwise seen from n = u×v.
+// uv runs from (0, 0) at c - u - v along u and v, in metres.
+void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, const Surface& s);
+// Axis-aligned box from its centre and half extents. Side faces have uv v pointing up.
+// `bottom` = false skips the -Y face (boxes standing on the ground never show it).
+void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s,
+            bool bottom = true);
+
+// Material test scene around the town-centre plaza (the world generator leaves it empty):
+// an 8 m brick cube (one tile), a 2 m concrete box, and a row of 2 m material panels with a
+// sphere of each material in front. The ground comes from the streamed cells.
 std::vector<Vertex> buildTestScene();

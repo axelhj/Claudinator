@@ -1,18 +1,25 @@
 // Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
 // a 4x MSAA HDR target (sky first, then textured geometry lit by sun + baked sky light, with
-// height fog), then tonemap to the window. The test scene is buildTestScene() (scene.hpp).
+// height fog), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
+// test scene (scene.hpp). Rendering is camera-relative: each mesh keeps a double-precision
+// origin, and the shaders get it relative to the camera's cell, so floats stay small.
 #pragma once
 
 #include "camera.hpp"
 #include "gl.hpp"
+#include "grid.hpp"
 #include "materials.hpp"
+#include "scene.hpp"
 #include "shadow.hpp"
 #include "sky.hpp"
 
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cstdint>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 class Renderer {
 public:
@@ -23,14 +30,29 @@ public:
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
     // if a new one fails.
     void reloadShaders();
-    // Leaves the window framebuffer bound with the tonemapped image in it.
-    void draw(const Camera& camera, int width, int height);
+    // Replaces / frees one streamed cell's mesh (cell-local vertices).
+    void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices);
+    void evictCell(grid::CellCoord cell);
+    // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
+    // cells by LOD (red 0, green 1, blue 2).
+    void draw(const Camera& camera, int width, int height, bool lodTint = false);
 
 private:
+    struct Mesh {
+        gl::Buffer vertices;
+        GLsizei count = 0;
+        glm::dvec3 origin{0.0};  // world position of the mesh's local origin
+        int lod = 0;
+    };
+    static Mesh makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin, int lod);
+    // Draws every mesh with `program` (which has uOffset, and uTint if tint is used).
+    void drawMeshes(const gl::Program& program, glm::dvec3 renderOrigin, bool tint, bool lodTint);
+
     void resizeTarget(glm::ivec2 size);
     void createShadowMap();
-    // Renders every cascade; returns world -> [0,1]^3 shadow-map matrices for pbr.frag.
-    std::array<glm::mat4, shadow::kCascades> drawShadows(const Camera& camera, float aspect);
+    // Renders every cascade; returns render space -> [0,1]^3 shadow-map matrices for pbr.frag.
+    std::array<glm::mat4, shadow::kCascades> drawShadows(const Camera& camera, float aspect,
+                                                         glm::dvec3 renderOrigin);
 
     std::string shaderDir_;
     gl::Program pbr_, sky_, tonemap_, shadow_;
@@ -41,10 +63,10 @@ private:
     gl::Texture shadowMap_;
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
     std::array<float, shadow::kCascades> shadowTexel_{};
-    gl::Buffer vertices_;
-    gl::VertexArray vao_;
+    Mesh testScene_;
+    std::unordered_map<std::uint64_t, Mesh> cells_;
+    gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)
-    GLsizei vertexCount_ = 0;
 
     // Multisampled linear HDR colour + depth.
     gl::Texture hdrColor_, hdrDepth_;
