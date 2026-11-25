@@ -5,38 +5,24 @@
 #include "rng.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 
 namespace gen {
 namespace {
 
-constexpr float kTile = static_cast<float>(grid::kTileSize);
-
-// Per zone: chance a lot is built, chance a 2×2 group is one building, type weights.
+// Per zone: chance a plot is built, building type weights.
 struct Mix {
-    float build, merge;
+    float build;
     std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, 0.70f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f}},    // Downtown
-    {0.85f, 0.15f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f}},   // Office
-    {0.80f, 0.00f, {0.04f, 0.0f, 0.90f, 0.06f, 0.0f}},   // Residential
-    {0.70f, 0.40f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f}},    // Industrial
-    {0.10f, 0.00f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f}},   // Downtown
+    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f}},  // Office
+    {0.85f, {0.04f, 0.0f, 0.90f, 0.06f, 0.0f}},  // Residential
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f}},   // Industrial
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f}},    // Rural
 }};
-
-const Mix& mixAt(const town::Plan& plan, grid::CellCoord cell, glm::vec2 local) {
-    return kMixes[std::size_t(plan.zoneAt(grid::cellOrigin(cell) + glm::dvec2(local)))];
-}
-
-bool onGreen(const town::Plan& plan, grid::CellCoord cell, glm::vec2 local) {
-    return plan.region(grid::cellOrigin(cell) + glm::dvec2(local)).green;
-}
-
-bool inPlaza(grid::CellCoord cell, glm::vec2 local) {
-    const glm::dvec2 p = grid::cellOrigin(cell) + glm::dvec2(local);
-    return glm::length(p - grid::kTownCentre) < kPlazaRadius;
-}
 
 BuildingType pickType(Rng& r, const Mix& mix) {
     float total = 0.0f;
@@ -49,39 +35,21 @@ BuildingType pickType(Rng& r, const Mix& mix) {
     return BuildingType::Office;
 }
 
-// Lot (lx, lz) covers tiles [4lx + 1, 4lx + 4) × [4lz + 1, 4lz + 4) of the cell.
-Footprint lotFootprint(int lx, int lz, int span) {
-    const glm::vec2 mn = glm::vec2(lx * kLotPitch + 1, lz * kLotPitch + 1) * kTile;
-    return {mn, mn + glm::vec2(float(span * kLotPitch - 1) * kTile)};
-}
-
-// Ground at the cell's tile corners (= its LOD0 terrain vertices), (kCellTiles + 1)² of them.
-struct CornerHeights {
-    std::array<float, (grid::kCellTiles + 1) * (grid::kCellTiles + 1)> h;
-    float at(int x, int z) const { return h[std::size_t(z * (grid::kCellTiles + 1) + x)]; }
-};
-
-CornerHeights cornerHeights(const terrain::Island& island, grid::CellCoord cell) {
-    CornerHeights c{};
-    const glm::dvec2 o = grid::cellOrigin(cell);
-    for (int z = 0; z <= grid::kCellTiles; ++z)
-        for (int x = 0; x <= grid::kCellTiles; ++x)
-            c.h[std::size_t(z * (grid::kCellTiles + 1) + x)] =
-                float(island.ground(o + glm::dvec2(x, z) * grid::kTileSize));
-    return c;
-}
-
-// Fills the placement's pad from the lot; false if the ground there can't take a building.
-bool fitPad(const CornerHeights& c, Placement& p) {
-    const glm::ivec2 mn(glm::floor(p.lot.min / kTile)), mx(glm::ceil(p.lot.max / kTile));
+// The ground under the lot (sampled every <= 8 m): fills base and footing, false if the
+// ground there can't take a building.
+bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
+    const glm::vec2 h = p.lot.size() * 0.5f;
+    const glm::vec2 right(p.forward.y, -p.forward.x);
+    const glm::ivec2 n(glm::ceil(p.lot.size() / float(grid::kTileSize)));
     float lo = 1e9f, hi = -1e9f;
-    for (int z = mn.y; z <= mx.y; ++z)
-        for (int x = mn.x; x <= mx.x; ++x) {
-            lo = std::min(lo, c.at(x, z));
-            hi = std::max(hi, c.at(x, z));
+    for (int j = 0; j <= n.y; ++j)
+        for (int i = 0; i <= n.x; ++i) {
+            const glm::vec2 q = (glm::vec2(i, j) / glm::vec2(n) * 2.0f - 1.0f) * h;
+            const glm::vec2 xz = p.centre + right * q.x + p.forward * q.y;
+            const float g = float(island.ground(origin + glm::dvec2(xz)));
+            lo = std::min(lo, g), hi = std::max(hi, g);
         }
     if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
-    p.pad = {glm::vec2(mn) * kTile, glm::vec2(mx) * kTile};
     p.base = hi + 0.08f;
     p.footing = lo - 0.5f;
     return true;
@@ -114,42 +82,28 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
 }
 
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
-    const std::uint64_t seed = plan.seed();
-    const CornerHeights corners = cornerHeights(plan.island(), cell);
+    const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
-    const auto place = [&](Placement p) {
-        if (!onGreen(plan, cell, p.lot.centre()) && fitPad(corners, p)) out.push_back(p);
-    };
-    for (int gz = 0; gz < kLotsPerSide; gz += 2)
-        for (int gx = 0; gx < kLotsPerSide; gx += 2) {
-            // One building on the whole group? Not if any of its lots is in the plaza.
-            const Footprint group = lotFootprint(gx, gz, 2);
-            Rng g(rng::hash(seed, cell.x, cell.z, 1000 + gz * kLotsPerSide + gx));
-            bool merge = g.chance(mixAt(plan, cell, group.centre()).merge);
-            for (int i = 0; i < 4; ++i)
-                merge = merge && !inPlaza(cell, lotFootprint(gx + i % 2, gz + i / 2, 1).centre());
-            const BuildingType groupType = pickType(g, mixAt(plan, cell, group.centre()));
-            const int groupFront = int(g.below(4));
-            const std::uint64_t groupSeed = g.next();
-            if (merge) {
-                // Big buildings stand back from the group edge a little.
-                const Footprint lot = group.inset(g.uniform(1.0f, 6.0f));
-                place({groupType, lot, groupFront, groupSeed, {}, 0.0f, 0.0f});
-                continue;
-            }
-            for (int i = 0; i < 4; ++i) {
-                const int lx = gx + i % 2, lz = gz + i / 2;
-                Rng r(rng::hash(seed, cell.x, cell.z, lz * kLotsPerSide + lx));
-                const Footprint lot = lotFootprint(lx, lz, 1);
-                const Mix& mix = mixAt(plan, cell, lot.centre());
-                const bool build = r.chance(mix.build) && !inPlaza(cell, lot.centre());
-                const BuildingType type = pickType(r, mix);
-                const std::uint64_t s = r.next();
-                // Rows face each other in pairs across the gap between them: a street, with
-                // back yards on the gaps in between.
-                if (build) place({type, lot, lz % 2 == 0 ? 0 : 2, s, {}, 0.0f, 0.0f});
-            }
+    for (const std::uint32_t i : plan.plotsIn(cell)) {
+        const town::Plot& plot = plan.plots()[i];
+        Rng r(plot.seed);
+        const Mix& mix = kMixes[std::size_t(plot.zone)];
+        if (!r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
+        Placement p;
+        p.type = pickType(r, mix);
+        p.seed = r.next();
+        const glm::vec2 half(plot.size * 0.5);
+        p.lot = {-half, half};
+        p.centre = glm::vec2(plot.centre - origin);
+        p.forward = glm::vec2(plot.front);
+        if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn) {
+            // Houses and barns sit a little askew and off centre.
+            const float a = r.uniform(-0.06f, 0.06f), c = std::cos(a), s = std::sin(a);
+            p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
+            p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
+        if (fitPad(plan.island(), origin, p)) out.push_back(p);
+    }
     return out;
 }
 
@@ -164,10 +118,18 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     MeshBuilder m(v);
     for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
-        generateBuilding(m, p.type, p.seed, p.lot, p.front, lod);  // stands on y = 0
+        generateBuilding(m, p.type, p.seed, p.lot, 0, lod);  // on y = 0, street at +z
         const std::size_t end = v.size();
         addFoundation(v, first, p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
+        // Turn the lot's +z to face the street and move it to its place.
+        const glm::vec2 f = p.forward, r(f.y, -f.x);
+        for (std::size_t i = first; i < v.size(); ++i) {
+            const glm::vec3 q = v[i].pos, n = v[i].normal;
+            const glm::vec2 xz = p.centre + r * q.x + f * q.z;
+            v[i].pos = {xz.x, q.y, xz.y};
+            v[i].normal = {r.x * n.x + f.x * n.z, n.y, r.y * n.x + f.y * n.z};
+        }
     }
     return v;
 }

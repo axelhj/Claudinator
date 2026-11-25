@@ -96,13 +96,12 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                 const glm::dvec2 o = grid::cellOrigin(c);
                 for (const Placement& p : planCell(plan, c)) {
                     ++placed;
-                    CHECK(p.pad.min.x <= p.lot.min.x);
-                    CHECK(p.pad.min.y <= p.lot.min.y);
-                    CHECK(p.pad.max.x >= p.lot.max.x);
-                    CHECK(p.pad.max.y >= p.lot.max.y);
                     CHECK(p.base - p.footing <= kMaxPadDrop + 0.7f);
-                    for (const glm::vec2 corner : {p.pad.min, p.pad.max, p.lot.centre()}) {
-                        const double g = island.ground(o + glm::dvec2(corner));
+                    const glm::vec2 r(p.forward.y, -p.forward.x), h = p.lot.size() * 0.5f;
+                    for (const glm::vec2 q : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1),
+                                              glm::vec2(-1, 1), glm::vec2(0, 0)}) {
+                        const glm::vec2 xz = p.centre + r * (q.x * h.x) + p.forward * (q.y * h.y);
+                        const double g = island.ground(o + glm::dvec2(xz));
                         CHECK(g >= kMinPadGround - 0.5);  // centre is between samples
                         CHECK(g <= p.base);
                         CHECK(g >= p.footing);

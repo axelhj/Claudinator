@@ -1,13 +1,9 @@
-// Cell detail generator (pure, thread-safe). Until roads exist (stage 6) a cell is its terrain
-// (gen/terrain_mesh.hpp) plus a grid of 3×3-tile lots with a 1-tile gap between them. Each 2×2
-// group of lots is either one big building (a downtown tower block, a big warehouse) or up to
-// four buildings, one per lot; the neighbourhood zone (town::Plan) picks the types; nothing is
-// built on greenbelt. The plaza round the town centre stays
-// empty for the test scene and the building showcase.
-// Every building stands at the highest ground of its pad (the lot grown to whole tiles, the
-// same at every LOD), with a foundation skirt round its ground-floor outline down into the
-// terrain. Lots on the beach, in the sea, or on ground that drops more than kMaxPadDrop across
-// the pad stay empty.
+// Cell detail generator (pure, thread-safe). A cell is its terrain (gen/terrain_mesh.hpp), the
+// roads it owns (gen/road_mesh.hpp) and a building on most plots (town::Plot) whose centre lies
+// in it: the zone picks the type, the plot's front faces its street, and houses and barns are
+// a little askew. Every building stands at the highest ground under its lot, with a foundation
+// skirt round its ground-floor outline down to the lowest; lots on the beach or on ground that
+// drops more than kMaxPadDrop stay empty.
 #pragma once
 
 #include "gen/building.hpp"
@@ -22,20 +18,17 @@
 namespace gen {
 
 inline constexpr int kLodCount = 3;       // 0 = full detail .. 2 = far skyline
-inline constexpr int kLotPitch = 4;       // tiles: 1 gap + 3 lot
-inline constexpr int kLotsPerSide = grid::kCellTiles / kLotPitch;
-inline constexpr double kPlazaRadius = 64.0;  // m around grid::kTownCentre with no buildings
 inline constexpr float kMinPadGround = 1.8f;  // m above the sea: lower is beach
 inline constexpr float kMaxPadDrop = 4.0f;    // m between the highest and lowest pad corner
 
-// One building in a cell: cell-local lot, the wall facing the street, its own seed, and the
-// pad it stands on (absolute y of the top, where the building starts, and of the footing).
+// One building in a cell: its lot centred on the origin with the street side at +z (front 0),
+// placed at `centre` (cell-local xz) with +z turned to `forward`; its own seed; the absolute y of
+// the pad top (where the building starts) and of the footing.
 struct Placement {
     BuildingType type = BuildingType::Office;
     Footprint lot;
-    int front = 0;
+    glm::vec2 centre{0.0f}, forward{0.0f, 1.0f};
     std::uint64_t seed = 0;
-    Footprint pad;
     float base = 0.0f, footing = 0.0f;
 };
 

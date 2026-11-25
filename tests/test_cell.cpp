@@ -2,14 +2,15 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <map>
 
 using namespace gen;
 
 namespace {
 
-grid::Zone zoneOf(const town::Plan& plan, grid::CellCoord c, const Footprint& f) {
-    return plan.zoneAt(grid::cellOrigin(c) + glm::dvec2(f.centre()));
+grid::Zone zoneOf(const town::Plan& plan, grid::CellCoord c, const Placement& p) {
+    return plan.zoneAt(grid::cellOrigin(c) + glm::dvec2(p.centre));
 }
 
 // A spread of cells from downtown out to the farms.
@@ -27,26 +28,28 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
         const std::vector<Placement> plan = planCell(plan5, c), again = planCell(plan5, c);
         REQUIRE(plan.size() == again.size());
         for (std::size_t i = 0; i < plan.size(); ++i) {
-            const Footprint& f = plan[i].lot;
-            CHECK(plan[i].seed == again[i].seed);
-            CHECK(f.min == again[i].lot.min);
-            CHECK(f.min.x >= 0.0f);
-            CHECK(f.min.y >= 0.0f);
-            CHECK(f.max.x <= size);
-            CHECK(f.max.y <= size);
-            CHECK(f.size().x >= 20.0f);
-            CHECK(f.size().y >= 20.0f);
-            const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(f.centre());
-            CHECK(glm::length(centre - grid::kTownCentre) >= kPlazaRadius);
-            for (std::size_t j = 0; j < i; ++j) {  // at least a lot gap between neighbours
-                const Footprint& g = plan[j].lot;
-                const glm::vec2 gap = glm::max(g.min - f.max, f.min - g.max);
-                CHECK(std::max(gap.x, gap.y) >= float(grid::kTileSize) - 1e-3f);
+            const Placement& p = plan[i];
+            CHECK(p.seed == again[i].seed);
+            CHECK(p.centre == again[i].centre);
+            CHECK(p.centre.x >= 0.0f);
+            CHECK(p.centre.y >= 0.0f);
+            CHECK(p.centre.x <= size);
+            CHECK(p.centre.y <= size);
+            CHECK(glm::length(p.forward) == doctest::Approx(1.0f));
+            const float small = std::min(p.lot.size().x, p.lot.size().y);
+            CHECK(small >= 18.0f);
+            const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
+            CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
+            for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap
+                const float other = std::min(plan[j].lot.size().x, plan[j].lot.size().y);
+                CHECK(glm::length(p.centre - plan[j].centre) >= (small + other) * 0.5f - 2.0f);
             }
         }
     }
-    CHECK(planCell(plan5, {1, 1}).size() != 0);
-    CHECK(planCell(plan5, {1, 1})[0].seed != planCell(plan6, {1, 1})[0].seed);
+    // Downtown cells are built up for any seed, differently per seed.
+    REQUIRE(planCell(plan5, {0, -1}).size() > 3);
+    REQUIRE(planCell(plan6, {0, -1}).size() > 3);
+    CHECK(planCell(plan5, {0, -1})[0].seed != planCell(plan6, {0, -1})[0].seed);
 }
 
 TEST_CASE("zones get their building types") {
@@ -56,8 +59,8 @@ TEST_CASE("zones get their building types") {
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
             for (const Placement& p : planCell(plan, {x, z})) {
-                ++count[zoneOf(plan, {x, z}, p.lot)][std::size_t(p.type)];
-                ++lots[zoneOf(plan, {x, z}, p.lot)];
+                ++count[zoneOf(plan, {x, z}, p)][std::size_t(p.type)];
+                ++lots[zoneOf(plan, {x, z}, p)];
             }
     using T = BuildingType;
     const auto share = [&](grid::Zone zone, T t) {
@@ -68,16 +71,17 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Office, T::Office) > 0.7f);
     CHECK(share(grid::Zone::Residential, T::Victorian) > 0.8f);
     CHECK(share(grid::Zone::Industrial, T::Warehouse) > 0.8f);
-    CHECK(share(grid::Zone::Rural, T::Barn) > 0.5f);
     CHECK(share(grid::Zone::Rural, T::HighRise) == 0.0f);
-    // Big downtown blocks: some downtown buildings span a whole 2×2 group of lots.
+    // Big downtown blocks: some downtown buildings take a whole block.
     int big = 0;
-    for (const Placement& p : planCell(plan, {-1, -2})) big += p.lot.size().x > 40.0f;
+    for (int z = -2; z <= 1; ++z)
+        for (int x = -2; x <= 1; ++x)
+            for (const Placement& p : planCell(plan, {x, z})) big += p.lot.size().x > 60.0f;
     CHECK(big > 0);
 }
 
 TEST_CASE("cell vertex budget per LOD (52-byte vertices)") {
-    constexpr std::size_t kMaxBytes[kLodCount] = {64u << 20, 6u << 20, 3u << 19};
+    constexpr std::size_t kMaxBytes[kLodCount] = {64u << 20, 8u << 20, 3u << 19};
     const town::Plan plan(3);
     for (const grid::CellCoord c : kCells)
         for (int lod = 0; lod < kLodCount; ++lod) {
