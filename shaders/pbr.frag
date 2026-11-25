@@ -172,7 +172,7 @@ void main() {
 
     vec3 base = vColor * albedoRough.rgb;
     if (vMaterial == kGroundMaterial) {
-        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vColor);
+        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vUv.y, vColor);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;

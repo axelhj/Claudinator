@@ -2,6 +2,7 @@
 // island, its neighbourhoods, the zone of every point, the road network and the building plots.
 #pragma once
 
+#include "fields.hpp"
 #include "grid.hpp"
 #include "neighbourhood.hpp"
 #include "plots.hpp"
@@ -28,6 +29,12 @@ public:
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
     // The building mix at p: its neighbourhood's zone, or Rural in the countryside.
     grid::Zone zoneAt(glm::dvec2 p) const;
+    // Countryside off the greenbelt; `steep` also rules out steep ground (3 more samples).
+    bool farmland(glm::dvec2 p, bool steep = true) const {
+        const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
+        return r.hood < 0 && !r.green;
+    }
+    Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
 
 private:
     terrain::Island island_;

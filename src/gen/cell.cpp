@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 
 #include "gen/road_mesh.hpp"
+#include "gen/rural.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/yard.hpp"
 #include "rng.hpp"
@@ -106,6 +107,21 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         }
         if (fitPad(plan.island(), origin, p)) out.push_back(p);
     }
+    // Farmsteads: a barn and a farmhouse side by side in the farmyard.
+    for (const Farmstead& f : farmsteadsIn(plan, cell)) {
+        Rng r(f.seed);
+        for (const BuildingType type : {BuildingType::Barn, BuildingType::Victorian}) {
+            Placement p;
+            p.type = type;
+            p.seed = r.next();
+            const glm::vec2 half = type == BuildingType::Barn ? glm::vec2(12.0f, 15.0f) : glm::vec2(10.0f, 11.0f);
+            p.lot = {-half, half};
+            const double offset = type == BuildingType::Barn ? -16.0 : 14.0;
+            p.centre = glm::vec2(f.site + f.side * offset - origin);
+            p.forward = glm::vec2(f.front);
+            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+        }
+    }
     return out;
 }
 
@@ -115,9 +131,10 @@ std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int l
 
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
-    addTerrain(v, plan.island(), cell, lod);
+    addTerrain(v, plan.island(), cell, lod, [&](glm::dvec2 p) { return cropAt(plan, p); });
     addRoads(v, plan, cell, lod);
     MeshBuilder m(v);
+    addRuralFences(m, plan, cell, lod);
     for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
         generateBuilding(m, p.type, p.seed, p.lot, 0, lod);  // on y = 0, street at +z

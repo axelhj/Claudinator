@@ -60,26 +60,34 @@ Status: [x] done, [ ] todo.
   quantised the water thickness into stripes. Known: long swells still streak at grazing angles)
 
 ## Stage 6 — Neighbourhoods, roads, plots, fences
-- [ ] **6a1** Neighbourhood sites: seeded centres on dry, gentle land; type, 15° frame angle,
-  density. Files: new `src/neighbourhood.hpp/.cpp`, `tests/test_neighbourhood.cpp`
-- [ ] **6a2** Region per tile (nearest centre) + greenbelt mask (borders, steep ground).
-  Files: `src/neighbourhood.*`, overlay in `terrain::debugMap`
-- [ ] **6a3** Zones from the neighbourhood type instead of radial rings; nothing on greenbelt.
-  Files: `src/grid.hpp` (`zoneAt`), `src/gen/cell.cpp`
-- [ ] **6b1** Road graph: ring arc round downtown ending near the shore, arterials between
-  centres (straight-segment polylines); connectivity test, map overlay. Files: new `src/roads.*`
-- [ ] **6b2** Local street grids in each neighbourhood frame, clipped to its region. Files: `src/roads.*`
-- [ ] **6c1** Road ribbons draped on smoothed heights, clipped per cell. Files: new `src/gen/road_mesh.*`
-- [ ] **6c2** Junction patches + lane markings. Files: `src/gen/road_mesh.*`, `shaders/bake_material.frag`
-- [ ] **6c3** Sidewalks + kerbs. Files: `src/gen/road_mesh.*`
-- [ ] **6d1** Plots from street blocks, each facing a street (pure + tests). Files: new `src/plots.*`
-- [ ] **6d2** Buildings on plots facing their street, jitter on houses and barns; replaces
-  `planCell`'s lot grid. Files: `src/gen/cell.*`
-- [ ] **6e1** `fenceRun(polyline, style, lod)`: picket, board, chain-link. Files: new `src/gen/fence.*`
-- [ ] **6e2** Iron, hedge, low brick wall; per-neighbourhood palettes, gates, gaps, leaning sections.
-- [ ] **6e3** Panels stepping down slopes; LOD1 alpha strip.
-- [ ] **6f1** Rural fields subdivided outside the neighbourhoods. Files: `src/plots.*`
-- [ ] **6f2** Post-and-rail fences + dry-stone walls along fields and roads. Tag stage-6.
+- [x] **6a** Neighbourhoods (`src/neighbourhood.*`, `src/plan.*`): downtown on the origin, others
+  on jittered candidates (dry, flat across ~100 m, 820 m apart), zone by distance (≤ 2 office,
+  ≤ 2 industrial), 15° frames, noisy reach; regions = nearest centre within its reach;
+  greenbelt = 22 m each side of every border, 60 m off the beach, slope > 0.14. Zones come from
+  `Plan::zoneAt` (radial rings gone). `--map` overlay.
+- [x] **6b** Roads (`src/roads.*`): street grid per neighbourhood (pitch and widths by zone,
+  a block centred on the hood), nodes/streets kept where the region allows, largest connected
+  piece only, no nodes within 75 m of the plaza; ring arc (radius 425 m) open to the beach with
+  straight runs down to the shore, 3 spokes, MST arterials of two straight segments.
+- [x] **6c** Road meshes (`src/gen/road_mesh.*`): 8 m ownership lattice per road (a cell owns the
+  pieces whose middle it holds; coarser LODs merge them, so neighbours meet at any LOD); height =
+  highest ground within 4 m + 0.12; junction squares, sidewalk corners and mouths, kerbs,
+  skirts, round joints on polylines, yellow/white lines (LOD0). Ring/arterials sit 4-6 cm above
+  streets where they overlap.
+- [x] **6d** Plots (`src/plots.*`): house rows (20 m fronts) back to back, corner plots or a whole
+  block elsewhere; all corners in the hood, off greenbelt, plaza and main roads. Buildings are
+  generated with the street at +z and turned to the plot (houses/barns ±3.4° + shift).
+- [x] **6e** Fences (`src/gen/fence.*`, `src/gen/yard.*`, `shaders/fence.glsl`): cut-out panels
+  (`Material::Fence`, pattern + height in windowId, discarded in the PBR and shadow pass,
+  dithered where finer than a pixel), posts, top rail + barbed wire, hedges/brick/dry-stone
+  blocks, panels step down slopes, missing/leaning panels, LOD1 strip, none at LOD2.
+  Yard palette per neighbourhood; each shared lot line drawn once (left side; the back only by
+  the plot facing +z/+x); warehouses chain-link all round.
+- [x] **6f** Countryside (`src/fields.*`, `src/gen/rural.*`): farms on a jittered 600 m grid,
+  per-farm field grid (15° steps), crops as premultiplied terrain vertex colour (uv.y = weight),
+  post-and-rail or dry-stone field edges (some open), post-and-rail along arterials, farmsteads.
+  Known: crop borders are as coarse as the terrain grid (8/16/32 m staircase).
+  Flyover (release): 207 fps avg, p99 12.6 ms.
 
 ## Stage 7 — Vegetation
 - [ ] **7a1** Instanced renderer: per-cell instance buffers, one mesh per kind and LOD.

@@ -18,7 +18,7 @@ ctest --preset debug                                       # doctest unit tests 
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
-./build/debug/town.exe --seed 42 --map out.png             # island map (terrain::debugMap), no window
+./build/debug/town.exe --seed 42 --map out.png             # island + plan map (town::debugMap), no window
 ./build/release/town.exe --flyover --shot out.png          # perf run: prints frame stats, shoots end pose
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
 ```
@@ -29,7 +29,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, beach, cliffs, hillside, rock, industry, farms, aerial, top; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, rock, streets, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -44,8 +44,17 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   plaza levelled (`kPadRadius`); island slid so the coast is
   `kBeachInland` 600 m from the origin along `beachDir`. `debugMap(island, size)` RGB for `--map`
 - `src/grid.hpp` — `grid::` 8 m tiles, 32-tile (256 m) cells, 64×64-cell world centred on the
-  origin (doubles); `TileCoord/CellCoord`, floor-div conversions, `Tile{use, zone, lotId}`,
-  `zoneAt` (radial rings from `kTownCentre`), `planTile`
+  origin (doubles); `TileCoord/CellCoord`, floor-div conversions, `Zone` enum, `kTownCentre`
+- `src/neighbourhood.hpp/.cpp` — `town::Neighbourhood` (zone, 15° frame `u/v`, reach, density),
+  `placeNeighbourhoods` (downtown = index 0), `Region{hood, edge, green}`, `hoodAt` (cheap) /
+  `regionAt` (+ steep), `slopeAt`
+- `src/roads.hpp/.cpp` — `StreetGrid` (nodes/streets bits, `pos/local`, widths), `Road` polylines
+  (roads[0] = ring), `RoadNet`, `buildRoads`, `segments`, `distanceToMainRoad`
+- `src/plots.hpp/.cpp` — `Plot{centre, front, size, hood, zone, seed}`, `buildPlots`
+- `src/fields.hpp/.cpp` — `Farm` (site, field grid, stone), `farm/farmAt`, `Crop`, `cropOf/cropColour`
+- `src/plan.hpp/.cpp` — `town::Plan(seed)`: island + hoods + roads + plots (+ per-cell plot
+  index `plotsIn`), `region/zoneAt/farmland/farmAt`; `town::debugMap` = terrain map + overlay.
+  Built once in `World`; tests build one per seed and pass it to `planCell/generateCell`
 - `src/shadow.hpp` — sun shadow cascades (pure): 2 cascades split at 30/180 m, sphere-fit + texel-snapped
   ortho, 2048² each. `shadow::kSunDir` must match `kSunDir` in `common.glsl`
 - `src/sh.hpp` — SH9 (pure): `cubeDir` (GL cube-face convention), project cubemap texels, cosine
@@ -53,7 +62,8 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/sky.hpp/.cpp` — bakes `bake_sky.frag` into a 128² RGBA16F cubemap (box-filtered mips = blur),
   reads back mip 2 → `sh::` irradiance. Rebaked on F5
 - `src/material_id.hpp` — `enum class Material` (pure; = texture array layer, order matches
-  `bake_material.frag`; Ground = terrain, blended with the Sand and Rock layers), `kMaterialTile` = 2 m per texture repeat
+  `bake_material.frag`; Ground = terrain, blended with the Sand and Rock layers; Fence = cut-out
+  panels, Hedge), `kMaterialTile` = 2 m per texture repeat
 - `src/materials.hpp/.cpp` — bakes `bake_material.frag` into two 512² mipmapped arrays:
   albedo (sRGB rgb + roughness a), detail (normal xy, AO, metallic). Rebaked on F5
 - `src/mesh.hpp/.cpp` — `MeshBuilder` (pure; carries `surface` + `windowId`): tri/quad/box, and in a
@@ -63,18 +73,22 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `addQuad`/`addBox`, `buildTestScene()` (pure): brick 8 m cube, concrete 2 m box, material panel +
   sphere row at z 14/16.5 (sits in the empty plaza; ground comes from cells)
 - `src/workers.hpp` — `Workers` jthread pool; runs the queued job nearest `setFocus` first; `cancel(key)`
-- `src/world.hpp/.cpp` — owns the `terrain::Island`; `world::chooseLod` (rings 250/1000/5000 m to the cell's nearest point,
+- `src/world.hpp/.cpp` — owns the `town::Plan` (island inside); `world::chooseLod` (rings 250/1000/5000 m to the cell's nearest point,
   64 m hysteresis on coarsening), `World::update(cameraXZ, budget)` → `Changes{uploads, evictions}`,
   `idle()`, `stats()`. Pure; meshes generated on workers, uploaded nearest-first within budget
-- `src/gen/cell.hpp/.cpp` — `gen::planCell(seed, cell)` → `Placement{type, lot, front, seed}`
-  (3×3-tile lots, 4-tile pitch; per 2×2 lot group one big building or one per lot; zone `Mix` =
-  build/merge chance + type weights; plaza r 64 m empty), `generateCell(seed, cell, lod)` = ground
-  quad + `generateBuilding` per placement. Rng per lot `hash(seed, cellX, cellZ, lotIdx)`, per group
-  `hash(..., 1000 + firstLotIdx)`. Pads: lot grown to whole tiles; the building stands at its highest tile
-  corner with a foundation skirt (round its ground-level outline) down to the lowest; lots below `kMinPadGround` or dropping > `kMaxPadDrop` stay empty; buildings shifted up
-  by `Placement::base`. Overloads taking a seed build the `Island` (tests)
-- `src/gen/terrain_mesh.hpp/.cpp` — `addTerrain(out, island, cell, lod)`: 32/16/8 quads per side of
-  `Island::ground`, edge skirts 3/10/30 m, uv.x = 4 m slope (rock hint); cells deeper than 30 m skipped
+- `src/gen/cell.hpp/.cpp` — `gen::planCell(plan, cell)` → `Placement{type, lot (centred, street
+  at +z), centre, forward, seed, base, footing, plot}`: one per plot in the cell (zone `Mix` = build
+  chance + type weights, Rng from `Plot::seed`) + farmsteads; `generateCell(plan, cell, lod)` =
+  terrain (with crops) + roads + rural fences + buildings (built at +z, foundation skirt, turned
+  to `forward`) + yard fences. Pads: ground sampled ≤ 8 m apart under the turned lot; below
+  `kMinPadGround` or dropping > `kMaxPadDrop` stays empty. Overloads taking a seed build a Plan
+- `src/gen/road_mesh.hpp/.cpp` — `addRoads(out, plan, cell, lod)`, `roadHeight`; see ROADMAP 6c
+- `src/gen/fence.hpp/.cpp` — `FenceStyle`, `FenceSpec`, `fenceId`, `fenceRun(m, pts, spec, ground, lod)`
+- `src/gen/yard.hpp/.cpp` — `addPlotFences` (per-hood palettes, gates, shared lines once)
+- `src/gen/rural.hpp/.cpp` — `cropAt`, `farmsteadsIn`, `addRuralFences` (field edges, arterial sides)
+- `src/gen/terrain_mesh.hpp/.cpp` — `addTerrain(out, island, cell, lod, crop)`: 32/16/8 quads per side of
+  `Island::ground`, edge skirts 3/10/30 m, uv.x = 4 m slope (rock hint), uv.y = crop weight with the
+  crop colour premultiplied in the vertex colour; cells deeper than 30 m skipped
 - `src/gen/windows.hpp/.cpp` — `WindowKind` (10 kinds), `WindowSpec`, `defaultWindow/randomWindow`,
   `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 30 = `kWindowStrip`, 28..29 glass class), `openingIn`,
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
@@ -101,8 +115,9 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   scene + showcase sit at the plaza height. Texture units: 1 shadow, 2 env, 3 albedo, 4 detail, 5 scene depth
 - `src/ocean.hpp/.cpp` — `Ocean`: copies the MSAA depth (sample 0) to a texture, draws the sea quad with
   dual-source blending (final = colour + (1 − opacity) · scene)
-- `shaders/` — `terrain.glsl` (Ground: grass / dune / dry + wet sand / triplanar rock by height, slope,
-  world noise via `uRenderOrigin`), `ocean.vert/.frag` (sine + noise waves faded by footprint, Fresnel env
+- `shaders/` — `terrain.glsl` (Ground: grass / crops / dune / dry + wet sand / triplanar rock by height, slope,
+  world noise via `uRenderOrigin`), `fence.glsl` (cut-out fence patterns, used by pbr.frag and
+  shadow.frag; shadow.vert passes uv/material/windowId), `ocean.vert/.frag` (sine + noise waves faded by footprint, Fresnel env
   reflection + sun glint, extinction by water thickness, rim + surf foam, fog), `window.glsl` (per-window glass look from windowId: interior-mapped room behind
   the glass, blinds, lights; LOD2 `paintedWindow`; strips (bit 30) get painted mullions in pbr.frag), `common.glsl` (sun, Preetham sky `skyRadiance()`, ground, fog, exposure; tune + F5),
   `pbr.vert/.frag` (GGX + Lambert, 3×3 bilinear PCF with normal offset + cascade blend,
@@ -114,4 +129,6 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `test_mesh.cpp` + `mesh_checks.hpp` (valid / closed / volume / outward checks), `test_gen.cpp`,
   `test_cell.cpp` (plans in the cell / apart / off the plaza, zone type shares, MB budget per LOD),
   `test_terrain.cpp` (determinism, coast closes, town behind a gentle beach, mountains + cliffs, continuity),
-  `test_terrain_mesh.cpp` (level plaza, shared edges, deep sea empty, pads on dry gentle ground)
+  `test_terrain_mesh.cpp` (level plaza, shared edges, deep sea empty, pads on dry gentle ground),
+  `test_neighbourhood.cpp` (sites, regions, farms), `test_roads.cpp` (grids, ring, connectivity),
+  `test_road_mesh.cpp` (above ground, same area at LOD0/1)

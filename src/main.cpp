@@ -62,12 +62,11 @@ constexpr View kViews[] = {
     {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
     {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
-    // Zones. Streets run in the lot gaps: z in [64j, 64j + 8) between groups of 2×2 lots,
-    // and z = 64j + 36 between rows of single lots facing each other.
+    // Zones (seed 42: neighbourhood positions from the --map).
     {"downtown", {-260.0f, 3.0f, -124.0f}, {60.0f, 50.0f, -124.0f}},
     {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
-    {"farms", {2700.0f, 50.0f, 2300.0f}, {2900.0f, 0.0f, 2500.0f}},
+    {"farms", {-1144.0f, 160.0f, 1150.0f}, {-1144.0f, 0.0f, 1450.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
     {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope

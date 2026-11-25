@@ -42,7 +42,9 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 // fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp).
-TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) {
+// crop (0..1): how much a field's crop replaces the grass. Its colour comes premultiplied in
+// tint as 1 - crop * (1 - colour), so it blends to fields of weight 0 without a white rim.
+TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float crop, vec3 tint) {
     vec2 world = pos.xz + uRenderOrigin;
     // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
     // borders drawn along them (rock, sand) would wind in axis-aligned loops.
@@ -77,6 +79,10 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) 
     vec4 sD = texture(uDetail, vec3(uv, float(kSandLayer)));
     // Grass: large dry / lush patches, a little yellower in the dunes.
     vec3 grass = gA.rgb * mix(vec3(0.85, 1.0, 0.8), vec3(1.35, 1.2, 0.75), n3 * 0.8 + 0.2 * dune);
+    // Fields: the crop colour, varied by the grass texture's light and dark.
+    vec3 cropColour = 1.0 - (1.0 - tint) / max(crop, 1e-3);
+    vec3 field = cropColour * (0.8 + 0.4 * n1) * (0.9 + 0.2 * n2);
+    grass = mix(grass, field, crop);
     vec3 sandC = sA.rgb * mix(1.0, 0.55, wet);
     float sandR = mix(sA.a, 0.35, wet);
 
@@ -113,6 +119,6 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) 
         t.occlusion = mix(t.occlusion, ao, rock);
         t.n = normalize(mix(t.n, rn, rock));
     }
-    t.albedo *= tint;
+    t.albedo *= crop > 0.0 ? vec3(1.0) : tint;
     return t;
 }

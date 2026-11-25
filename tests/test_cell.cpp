@@ -72,6 +72,8 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Residential, T::Victorian) > 0.8f);
     CHECK(share(grid::Zone::Industrial, T::Warehouse) > 0.8f);
     CHECK(share(grid::Zone::Rural, T::HighRise) == 0.0f);
+    CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);  // farmsteads: a barn and a house
+    CHECK(lots[grid::Zone::Rural] > 4);
     // Big downtown blocks: some downtown buildings take a whole block.
     int big = 0;
     for (int z = -2; z <= 1; ++z)

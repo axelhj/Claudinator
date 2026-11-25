@@ -53,3 +53,24 @@ TEST_CASE("regions: centres own themselves, borders and the beach are green") {
     // Far out at sea and on the peaks nothing is a neighbourhood.
     CHECK(plan.zoneAt({7000.0, 7000.0}) == grid::Zone::Rural);
 }
+
+TEST_CASE("farms: nearest site owns a point, field grid round the farmyard") {
+    const Plan plan(42);
+    for (const glm::dvec2 p : {glm::dvec2(-1144.0, 1416.0), glm::dvec2(2500.0, -900.0), glm::dvec2(-30.0, 4000.0)}) {
+        const Farm f = plan.farmAt(p);
+        CHECK(f == plan.farmAt(p));
+        for (int j = f.j - 1; j <= f.j + 1; ++j)
+            for (int i = f.i - 1; i <= f.i + 1; ++i)
+                CHECK(glm::length(p - f.site) <= glm::length(p - farm(plan.seed(), i, j).site) + 1e-9);
+        CHECK(f.fieldOf(f.site) == glm::ivec2(0));
+        CHECK(cropOf(f, {0, 0}) == Crop::Pasture);
+        const glm::dvec2 l = f.local(f.pos(2.0, -1.0));
+        CHECK(l.x == doctest::Approx(2.0));
+        CHECK(l.y == doctest::Approx(-1.0));
+        CHECK(cropOf(f, {3, 2}) == cropOf(farm(plan.seed(), f.i, f.j), {3, 2}));
+    }
+    // Downtown and the sea are never farmland; the countryside between towns is.
+    CHECK_FALSE(plan.farmland(grid::kTownCentre));
+    CHECK_FALSE(plan.farmland({7000.0, 7000.0}));
+    CHECK(plan.farmland({-1144.0, 1416.0}));
+}
