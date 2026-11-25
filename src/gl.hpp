@@ -67,5 +67,7 @@ Program compileProgram(const std::string& dir, const std::string& vertFile,
 
 // Reads the current back buffer (width x height pixels) and writes it as a PNG.
 bool saveScreenshot(const std::string& path, int width, int height);
+// Writes tightly packed RGB rows (row 0 = top) as a PNG; no GL needed.
+bool writePng(const std::string& path, int width, int height, const unsigned char* rgb);
 
 }  // namespace gl

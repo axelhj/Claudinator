@@ -3,6 +3,7 @@
 //   --view NAME    start at a named camera pose (see kViews)
 //   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
+//   --map PATH     write the seed's island map (terrain::debugMap, 1024 px) as PNG and exit
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
 //   --building T   put a building of type T (office, highrise, ...) on the showcase lot
 //   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
@@ -17,6 +18,7 @@
 #include "gl.hpp"
 #include "renderer.hpp"
 #include "showcase.hpp"
+#include "terrain.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -45,11 +47,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 namespace {
 
-struct View {
-    const char* name;
-    glm::vec3 pos;
-    glm::vec3 target;
-};
+struct View { const char* name; glm::vec3 pos, target; };
 constexpr View kViews[] = {
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
     {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
@@ -78,10 +76,9 @@ constexpr long kShotTimeoutFrames = 3000;
 struct Options {
     unsigned long seed = 42;
     std::string view = "default";
-    std::string shot;  // empty = interactive
+    std::string shot, map;  // empty = interactive / no island map
     long frames = -1;  // -1 = run until closed
-    bool lodTint = false;
-    bool flyover = false;
+    bool lodTint = false, flyover = false;
     std::string building;  // showcase type, empty = none
     unsigned long bseed = 1;
     int blod = 0;
@@ -98,6 +95,7 @@ Options parseArgs(int argc, char** argv) {
         else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--view")) o.view = argv[++i];
         else if (!std::strcmp(a, "--shot")) o.shot = argv[++i];
+        else if (!std::strcmp(a, "--map")) o.map = argv[++i];
         else if (!std::strcmp(a, "--frames")) o.frames = std::strtol(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--building")) o.building = argv[++i];
         else if (!std::strcmp(a, "--bseed")) o.bseed = std::strtoul(argv[++i], nullptr, 10);
@@ -213,6 +211,10 @@ CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
 }
 
 bool run(const Options& opt) {
+    if (!opt.map.empty()) {
+        const std::vector<std::uint8_t> rgb = terrain::debugMap(terrain::Island(opt.seed), 1024);
+        return gl::writePng(opt.map, 1024, 1024, rgb.data());
+    }
     const View* view = findView(opt.view);
     if (!view) {
         std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());

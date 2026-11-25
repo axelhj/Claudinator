@@ -18,6 +18,7 @@ ctest --preset debug                                       # doctest unit tests 
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
+./build/debug/town.exe --seed 42 --map out.png             # island map (terrain::debugMap), no window
 ./build/release/town.exe --flyover --shot out.png          # perf run: prints frame stats, shoots end pose
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
 ```
@@ -28,13 +29,18 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
-- `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
+- `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
 - `src/camera.hpp` — fly/walk camera (pure); walk mode reads `grid::groundHeight`
 - `src/rng.hpp` — `rng::hash(seed, ints...)` (order-sensitive) and `Rng` (SplitMix64: `next`,
   `below`, `range` inclusive, `uniform`, `chance`, `pick`). Never use std distributions (not portable)
+- `src/noise.hpp` — `noise::gradient/fbm/ridged` (pure, doubles; gradients from `rng::hash` + 8-direction table, bit-exact)
+- `src/terrain.hpp/.cpp` — `terrain::Island(seed)` (pure): noisy-disc coast (`shore` = signed m), soft-Voronoi
+  landscapes (Plain/Hills/Mountains; plain site on the origin = town), ridge + terraced cliffs, per-landscape
+  shore ramp (gentle beach vs cliff), shelf + sea floor; `sample/height`; island slid so the coast is
+  `kBeachInland` 600 m from the origin along `beachDir`. `debugMap(island, size)` RGB for `--map`
 - `src/grid.hpp` — `grid::` 8 m tiles, 32-tile (256 m) cells, 64×64-cell world centred on the
   origin (doubles); `TileCoord/CellCoord`, floor-div conversions, `Tile{use, zone, lotId}`,
   `zoneAt` (radial rings from `kTownCentre`), `planTile`, `groundHeight` (flat 0 until stage 6)
@@ -95,4 +101,5 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `tonemap.frag` (per-sample ACES, sRGB, dither)
 - `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`, `test_rng.cpp`, `test_grid.cpp`, `test_world.cpp` (LOD rings, order-independent cell hashes, threaded settle + move/evict), `test_cull.cpp`,
   `test_mesh.cpp` + `mesh_checks.hpp` (valid / closed / volume / outward checks), `test_gen.cpp`,
-  `test_cell.cpp` (plans in the cell / apart / off the plaza, zone type shares, MB budget per LOD)
+  `test_cell.cpp` (plans in the cell / apart / off the plaza, zone type shares, MB budget per LOD),
+  `test_terrain.cpp` (determinism, coast closes, town behind a gentle beach, mountains + cliffs, continuity)

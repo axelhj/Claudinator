@@ -126,7 +126,13 @@ bool saveScreenshot(const std::string& path, int width, int height) {
     glReadBuffer(GL_BACK);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
     stbi_flip_vertically_on_write(1);  // GL rows start at the bottom
-    return stbi_write_png(path.c_str(), width, height, 3, pixels.data(), width * 3) != 0;
+    const bool ok = stbi_write_png(path.c_str(), width, height, 3, pixels.data(), width * 3);
+    stbi_flip_vertically_on_write(0);
+    return ok;
+}
+
+bool writePng(const std::string& path, int width, int height, const unsigned char* rgb) {
+    return stbi_write_png(path.c_str(), width, height, 3, rgb, width * 3) != 0;
 }
 
 }  // namespace gl

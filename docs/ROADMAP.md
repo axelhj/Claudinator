@@ -32,9 +32,12 @@ Status: [x] done, [ ] todo.
   aluminium/bronze mullions with a rounded normal + groove; `interior` view)
 
 ## Stage 5 — Island terrain + sea
-- [ ] **5a** World maps: island mask, landscape regions, blended height, ridge + cliffs, a beach
-  stretch with the town centre behind it. Debug map in the `top` view. Tests: determinism, coast
-  closes, continuity at landscape borders.
+- [x] **5a** World maps: island mask, landscape regions, blended height, ridge + cliffs, a beach
+  stretch with the town centre behind it. Files: `src/noise.hpp`, `src/terrain.hpp/.cpp`,
+  `tests/test_terrain.cpp`, `--map` in main
+  (own hash-based gradient noise instead of FastNoiseLite: bit-exact, no dependency; the town
+  stays at the origin and the island slides so its coast is 600 m away; debug map is a 1024²
+  PNG via `--map PATH`, not the `top` view, which only sees ~4 km)
 - [ ] **5b** Terrain mesh per cell and LOD (skirts), beach/grass/rock blend, real `groundHeight`,
   building pads + foundation skirts. Range retune (LOD2 to ~3 km, denser fog).
 - [ ] **5c** Ocean: a plane round the camera, normal-mapped waves, Fresnel + sky reflection, shore
