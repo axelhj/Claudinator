@@ -2,14 +2,13 @@
 // Conventions: +Y up, yaw 0 looks along -Z, positive yaw turns right (toward +X).
 #pragma once
 
+#include "grid.hpp"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <cmath>
-
-// Flat ground until terrain (stage 6). Moves to grid.hpp in step 2a.
-inline float groundHeight(float /*x*/, float /*z*/) { return 0.0f; }
 
 struct CameraInput {
     glm::vec3 move{0.0f};  // x right, y up, z forward; each in [-1, 1]
@@ -68,6 +67,6 @@ struct Camera {
         const float len = glm::length(v);
         if (len > 1.0f) v /= len;  // diagonals are not faster
         pos += v * speed * dt;
-        if (walk) pos.y = groundHeight(pos.x, pos.z) + kEyeHeight;
+        if (walk) pos.y = grid::groundHeight(pos.x, pos.z) + kEyeHeight;
     }
 };

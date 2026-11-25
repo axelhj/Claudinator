@@ -30,7 +30,8 @@ Status: [x] done, [ ] todo.
   `src/scene.*` with uv + material id per vertex, `materials` view)
 
 ## Stage 2 — Grid + streaming
-- [ ] **2a** `grid.hpp`, `rng.hpp`, tests. Files: `src/grid.hpp`, `src/rng.hpp`, `tests/test_rng.cpp`, `tests/test_grid.cpp`
+- [x] **2a** `grid.hpp`, `rng.hpp`, tests. Files: `src/grid.hpp`, `src/rng.hpp`, `tests/test_rng.cpp`, `tests/test_grid.cpp`
+  (world centred on origin: cells −32..31; zones = radial rings; `groundHeight` moved out of camera)
 - [ ] **2b ⚠** Workers, residency, LOD rings + hysteresis, upload budget, eviction, placeholder boxes, camera-relative.
   Files: `src/workers.hpp`, `src/world.*`, `src/gen/cell.cpp`, `tests/test_world.cpp`
 - [ ] **2c** Per-cell frustum culling, near-only shadows, stats, flyover shot. **Tag stage-2.**

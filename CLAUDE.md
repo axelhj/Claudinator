@@ -28,7 +28,12 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/main.cpp` — args (`--seed --view --shot --frames`), named views `kViews` (default, closeup, materials), window/context (debug flag in Debug only), input, overlay, loop, Optimus export
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
-- `src/camera.hpp` — fly/walk camera (pure), `groundHeight()` stub (→ grid.hpp in 2a)
+- `src/camera.hpp` — fly/walk camera (pure); walk mode reads `grid::groundHeight`
+- `src/rng.hpp` — `rng::hash(seed, ints...)` (order-sensitive) and `Rng` (SplitMix64: `next`,
+  `below`, `range` inclusive, `uniform`, `chance`, `pick`). Never use std distributions (not portable)
+- `src/grid.hpp` — `grid::` 8 m tiles, 32-tile (256 m) cells, 64×64-cell world centred on the
+  origin (doubles); `TileCoord/CellCoord`, floor-div conversions, `Tile{use, zone, lotId}`,
+  `zoneAt` (radial rings from `kTownCentre`), `planTile`, `groundHeight` (flat 0 until stage 6)
 - `src/shadow.hpp` — sun shadow cascades (pure): 2 cascades split at 30/180 m, sphere-fit + texel-snapped
   ortho, 2048² each. `shadow::kSunDir` must match `kSunDir` in `common.glsl`
 - `src/sh.hpp` — SH9 (pure): `cubeDir` (GL cube-face convention), project cubemap texels, cosine
@@ -50,4 +55,4 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `shadow.vert/.frag` (depth only), `fullscreen.vert`, `sky.frag` (sky + sun disc),
   `bake_sky.frag`, `bake_material.frag` (tileable procedural materials, height → normal),
   `tonemap.frag` (per-sample ACES, sRGB, dither)
-- `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`
+- `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`, `test_rng.cpp`, `test_grid.cpp`
