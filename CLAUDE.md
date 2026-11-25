@@ -28,7 +28,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, facade, downtown, suburb, industry, farms, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
@@ -55,12 +55,14 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `addQuad`/`addBox`, `buildTestScene()` (pure): brick 8 m cube, concrete 2 m box, material panel +
   sphere row at z 14/16.5 (sits in the empty plaza; ground comes from cells)
 - `src/workers.hpp` — `Workers` jthread pool; runs the queued job nearest `setFocus` first; `cancel(key)`
-- `src/world.hpp/.cpp` — `world::chooseLod` (rings 400/1500/5000 m to the cell's nearest point,
+- `src/world.hpp/.cpp` — `world::chooseLod` (rings 250/1000/5000 m to the cell's nearest point,
   64 m hysteresis on coarsening), `World::update(cameraXZ, budget)` → `Changes{uploads, evictions}`,
   `idle()`, `stats()`. Pure; meshes generated on workers, uploaded nearest-first within budget
-- `src/gen/cell.hpp/.cpp` — `gen::generateCell(seed, cell, lod)` (pure, cell-local): ground quad +
-  placeholder box per 3×3-tile lot (4-tile pitch), zone-styled; LOD0 adds penthouses, LOD2 merges
-  2×2 lots. Rng per lot = `hash(seed, cellX, cellZ, lotIdx)`
+- `src/gen/cell.hpp/.cpp` — `gen::planCell(seed, cell)` → `Placement{type, lot, front, seed}`
+  (3×3-tile lots, 4-tile pitch; per 2×2 lot group one big building or one per lot; zone `Mix` =
+  build/merge chance + type weights; plaza r 64 m empty), `generateCell(seed, cell, lod)` = ground
+  quad + `generateBuilding` per placement. Rng per lot `hash(seed, cellX, cellZ, lotIdx)`, per group
+  `hash(..., 1000 + firstLotIdx)`
 - `src/gen/windows.hpp/.cpp` — `WindowKind` (10 kinds), `WindowSpec`, `defaultWindow/randomWindow`,
   `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 28..30 glass class), `openingIn`,
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
@@ -69,13 +71,15 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `buildFacade(m, wall, spec, face, lod)` (curtain/ribbon upper floors as per-storey strips,
   `detailFloors`; LOD1 flat wall + glass, LOD2 painted via `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
 - `src/gen/building.hpp/.cpp` — `BuildingType`, `Footprint`, per-type `XParams` + `randomX(Rng&, lot,
-  front, seed)` + `generateX(m, params, lod)`, dispatch `generateBuilding(m, type, seed, lot, front,
-  lod)`, shared parts (`frontBox`, `facadeAround`, `wallWithOpenings`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
+  front, seed)` + `generateX(m, params, lod)`, `BuildingParams` (all five) + `randomBuilding`,
+  dispatch `generateBuilding(m, type, seed, lot, front, lod)` / `(m, params, lod)`, shared parts (`frontBox`, `facadeAround`, `wallWithOpenings`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
 - `src/gen/office.cpp` — office (curtain / ribbon / punched), parapet, penthouse, HVAC, canopy
 - `src/gen/highrise.cpp` — podium + setback tiers + crown (`Crown`), detail only near the street
 - `src/gen/victorian.cpp` — house: sash + bay windows, porch, dormers, turret, pastel siding
 - `src/gen/barn.cpp` — barn-house: gambrel/gable, sliding doors, loft door, cupola
 - `src/gen/warehouse.cpp` — corrugated hall, dock doors, office annex, skylights
+- `src/showcase.hpp/.cpp` — `Showcase`: ImGui panel for the showcase lot (show, type, seed + reroll,
+  LOD, main params per type); main pushes `mesh()` to `Renderer::setShowcase` on change
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).
@@ -89,4 +93,5 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `bake_sky.frag`, `bake_material.frag` (tileable procedural materials, height → normal),
   `tonemap.frag` (per-sample ACES, sRGB, dither)
 - `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`, `test_shadow.cpp`, `test_sh.cpp`, `test_rng.cpp`, `test_grid.cpp`, `test_world.cpp` (LOD rings, order-independent cell hashes, threaded settle + move/evict), `test_cull.cpp`,
-  `test_mesh.cpp` + `mesh_checks.hpp` (valid / closed / volume / outward checks), `test_gen.cpp`
+  `test_mesh.cpp` + `mesh_checks.hpp` (valid / closed / volume / outward checks), `test_gen.cpp`,
+  `test_cell.cpp` (plans in the cell / apart / off the plaza, zone type shares, MB budget per LOD)

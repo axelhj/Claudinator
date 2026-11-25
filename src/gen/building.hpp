@@ -119,6 +119,17 @@ struct WarehouseParams {
 WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod);
 
+// Params of any type (only the one matching `type` is used), so they can be edited and rebuilt.
+struct BuildingParams {
+    BuildingType type = BuildingType::Office;
+    OfficeParams office;
+    HighRiseParams highRise;
+    VictorianParams victorian;
+    BarnParams barn;
+    WarehouseParams warehouse;
+};
+BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
+void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);

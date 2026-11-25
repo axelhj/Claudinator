@@ -5,7 +5,8 @@
 //   --frames N     quit after N frames (for automated checks)
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
 //   --building T   put a building of type T (office, highrise, ...) on the showcase lot
-//   --bseed N      its seed (default 1); --blod L its LOD (default 0)
+//   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
+//                  changes type, seed (reroll), LOD and the main params live
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
@@ -15,6 +16,7 @@
 #include "gen/building.hpp"
 #include "gl.hpp"
 #include "renderer.hpp"
+#include "showcase.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -56,8 +58,14 @@ constexpr View kViews[] = {
     {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
     {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
     {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
-    {"building-far", {80.0f, 175.0f, 130.0f}, {-48.0f, 95.0f, 0.0f}},  // ... for tall ones
+    {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
+    // Zones. Streets run in the lot gaps: z in [64j, 64j + 8) between groups of 2×2 lots,
+    // and z = 64j + 36 between rows of single lots facing each other.
+    {"downtown", {-260.0f, 3.0f, -124.0f}, {60.0f, 50.0f, -124.0f}},
+    {"suburb", {1200.0f, 2.5f, 1060.0f}, {1300.0f, 3.5f, 1060.0f}},
+    {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
+    {"farms", {2700.0f, 50.0f, 2300.0f}, {2900.0f, 0.0f, 2500.0f}},
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town
 };
@@ -242,15 +250,14 @@ bool run(const Options& opt) {
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR)) return false;
-    if (!opt.building.empty()) {
-        const auto type = gen::parseBuildingType(opt.building);
-        if (!type) {
-            std::fprintf(stderr, "unknown --building %s\n", opt.building.c_str());
-            return false;
-        }
-        std::vector<Vertex> v;
-        MeshBuilder m(v);
-        gen::generateBuilding(m, *type, opt.bseed, gen::kShowcaseLot, 0, opt.blod);
+    const auto type = gen::parseBuildingType(opt.building);
+    if (!opt.building.empty() && !type) {
+        std::fprintf(stderr, "unknown --building %s\n", opt.building.c_str());
+        return false;
+    }
+    Showcase showcase(type ? &*type : nullptr, opt.bseed, std::clamp(opt.blod, 0, 2));
+    if (type) {
+        const std::vector<Vertex> v = showcase.mesh();
         std::printf("building %s seed %lu lod %d: %zu vertices\n", opt.building.c_str(),
                     opt.bseed, opt.blod, v.size());
         renderer.setShowcase(v);
@@ -343,7 +350,10 @@ bool run(const Options& opt) {
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         settled = shotPhase && world.idle() ? settled + 1 : 0;
 
-        if (opt.shot.empty()) drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint);
+        if (opt.shot.empty()) {
+            drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint);
+            if (showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
+        }
         ImGui::Render();
 
         int w = 0, h = 0;
@@ -357,6 +367,13 @@ bool run(const Options& opt) {
             std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"
                                : "FAILED to save %s (%dx%d, frame %ld)\n",
                         opt.shot.c_str(), w, h, frame);
+            const World::Stats& ws = world.stats();
+            const Renderer::Stats& rs = renderer.stats();
+            std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes %.2f Mtri, "
+                        "shadow %.2f Mtri\n",
+                        ws.resident[0], ws.resident[1], ws.resident[2],
+                        double(ws.bytes) / (1 << 20), rs.meshes[0], double(rs.triangles[0]) * 1e-6,
+                        double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
             running = false;
         }
         SDL_GL_SwapWindow(window);

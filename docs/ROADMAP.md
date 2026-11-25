@@ -74,9 +74,17 @@ Status: [x] done, [ ] todo.
 - [x] **3h** Warehouse. `src/gen/warehouse.cpp`
   (corrugated hall on a plinth, 1-4 dock-high roll-ups with seals/bumpers/canopy, 2-storey
   ribbon-window annex at a front corner, skylight grid; 2.2 m apron for the canopy)
-  Next (3i): `cell.cpp` still makes placeholder boxes — replace them with `generateBuilding`
-  by zone (consider 2×2-lot downtown footprints; watch MB/cell in the overlay), showcase panel.
-- [ ] **3i** Zone placement, showcase view, reroll. **Tag stage-3.** `src/gen/cell.cpp`
+- [x] **3i** Zone placement, showcase view, reroll. **Tag stage-3.** `src/gen/cell.cpp`
+  (`planCell` → `Placement`s: per 2×2 lot group one big building (downtown 70%, industrial 40%)
+  or one per lot; zone mixes high-rise/office → office → Victorian → warehouse → sparse barns;
+  single-lot rows face each other in pairs (street at z = 64j + 36). `BuildingParams` +
+  `randomBuilding`; `src/showcase.*` ImGui panel: type, seed + reroll, LOD, main params.
+  Views `downtown`, `suburb`, `industry`, `farms`; `--shot` prints residency/MB.
+  Memory: LOD0 town cell 30-50 MB, LOD1 2-4, LOD2 < 1 (52-byte non-indexed vertices), so LOD
+  rings shrank to 250/1000/5000 m: ~720 MB resident, flyover 132 fps avg, p99 25 ms (was 690
+  with boxes; spikes = one whole LOD0 cell uploaded in a frame).
+  Next: if memory/upload spikes bite, pack vertices (~24 B: half pos offsets, oct normals,
+  unorm tint) + index buffers, and split big uploads across frames.)
 
 ## Later (re-plan briefly when reached)
 4 roads/lots/fences · 5 polish (SSAO, LOD fade, interior mapping) · 6 terrain + water ·

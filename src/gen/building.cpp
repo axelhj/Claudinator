@@ -98,22 +98,33 @@ void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {
     m.cylinder({c.x, y + h, c.y}, r, 0.25f, 12, true);
 }
 
+BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front) {
+    Rng r(seed);
+    BuildingParams p;
+    p.type = type;
+    switch (type) {
+        case BuildingType::Victorian: p.victorian = randomVictorian(r, lot, front, seed); break;
+        case BuildingType::Warehouse: p.warehouse = randomWarehouse(r, lot, front, seed); break;
+        case BuildingType::Barn: p.barn = randomBarn(r, lot, front, seed); break;
+        case BuildingType::HighRise: p.highRise = randomHighRise(r, lot, front, seed); break;
+        default: p.type = BuildingType::Office, p.office = randomOffice(r, lot, front, seed); break;
+    }
+    return p;
+}
+
+void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
+    switch (p.type) {
+        case BuildingType::Victorian: generateVictorian(m, p.victorian, lod); break;
+        case BuildingType::Warehouse: generateWarehouse(m, p.warehouse, lod); break;
+        case BuildingType::Barn: generateBarn(m, p.barn, lod); break;
+        case BuildingType::HighRise: generateHighRise(m, p.highRise, lod); break;
+        default: generateOffice(m, p.office, lod); break;
+    }
+}
+
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod) {
-    Rng r(seed);
-    switch (type) {
-        case BuildingType::Victorian:
-            generateVictorian(m, randomVictorian(r, lot, front, seed), lod);
-            break;
-        case BuildingType::Warehouse:
-            generateWarehouse(m, randomWarehouse(r, lot, front, seed), lod);
-            break;
-        case BuildingType::Barn: generateBarn(m, randomBarn(r, lot, front, seed), lod); break;
-        case BuildingType::HighRise:
-            generateHighRise(m, randomHighRise(r, lot, front, seed), lod);
-            break;
-        default: generateOffice(m, randomOffice(r, lot, front, seed), lod); break;
-    }
+    generateBuilding(m, randomBuilding(type, seed, lot, front), lod);
 }
 
 }  // namespace gen

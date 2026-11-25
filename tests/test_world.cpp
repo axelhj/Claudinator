@@ -38,15 +38,16 @@ void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 <
 
 TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(0.0, kNone) == 0);
-    CHECK(chooseLod(400.0, kNone) == 0);
-    CHECK(chooseLod(401.0, kNone) == 1);
+    CHECK(chooseLod(250.0, kNone) == 0);
+    CHECK(chooseLod(251.0, kNone) == 1);
+    CHECK(chooseLod(1001.0, kNone) == 2);
     CHECK(chooseLod(3000.0, kNone) == 2);
     CHECK(chooseLod(5001.0, kNone) == kNone);
     // Coarsening waits for the margin; refining does not.
-    CHECK(chooseLod(400.0 + kHysteresis - 1.0, 0) == 0);
-    CHECK(chooseLod(400.0 + kHysteresis + 1.0, 0) == 1);
-    CHECK(chooseLod(401.0, 1) == 1);
-    CHECK(chooseLod(399.0, 1) == 0);
+    CHECK(chooseLod(250.0 + kHysteresis - 1.0, 0) == 0);
+    CHECK(chooseLod(250.0 + kHysteresis + 1.0, 0) == 1);
+    CHECK(chooseLod(251.0, 1) == 1);
+    CHECK(chooseLod(249.0, 1) == 0);
     CHECK(chooseLod(5000.0 + kHysteresis - 1.0, 2) == 2);
     CHECK(chooseLod(5000.0 + kHysteresis + 1.0, 2) == kNone);
     CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
