@@ -47,6 +47,28 @@ void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int f
     for (int i = 0; i < 4; ++i) buildFacade(m, walls[std::size_t(i)], s, (i - front + 4) % 4, lod);
 }
 
+void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
+                      const std::vector<Opening>& openings, const Surface& wall, int lod) {
+    const Frame& f = w.frame;
+    m.surface = wall;
+    if (lod >= 1) {
+        m.face(f, {{0, 0}, {w.width, height}});
+        for (const Opening& o : openings) addWindowModule(m, f, o.cell, o.spec, wall, o.id, lod);
+        return;
+    }
+    float x = 0.0f;
+    for (const Opening& o : openings) {
+        m.surface = wall;
+        m.face(f, {{x, 0}, {o.cell.min.x, height}});                      // gap to the left
+        m.face(f, {{o.cell.min.x, 0}, {o.cell.max.x, o.cell.min.y}});     // below
+        m.face(f, {{o.cell.min.x, o.cell.max.y}, {o.cell.max.x, height}});  // above
+        addWindowModule(m, f, o.cell, o.spec, wall, o.id, lod);
+        x = o.cell.max.x;
+    }
+    m.surface = wall;
+    m.face(f, {{x, 0}, {w.width, height}});
+}
+
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
               int lod) {
     const glm::vec2 c = f.centre(), h = f.size() * 0.5f;
@@ -83,6 +105,7 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
         case BuildingType::Victorian:
             generateVictorian(m, randomVictorian(r, lot, front, seed), lod);
             break;
+        case BuildingType::Barn: generateBarn(m, randomBarn(r, lot, front, seed), lod); break;
         case BuildingType::HighRise:
             generateHighRise(m, randomHighRise(r, lot, front, seed), lod);
             break;

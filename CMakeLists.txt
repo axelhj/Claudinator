@@ -62,7 +62,8 @@ add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/mesh.cpp src/wor
                            src/gen/cell.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
-                           src/gen/highrise.cpp src/gen/victorian.cpp)
+                           src/gen/highrise.cpp src/gen/victorian.cpp
+                           src/gen/barn.cpp)
 target_include_directories(townlib PUBLIC src)
 target_link_libraries(townlib PUBLIC glm::glm)
 town_options(townlib)

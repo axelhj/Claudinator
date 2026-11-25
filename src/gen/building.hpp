@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace gen {
 
@@ -85,6 +86,23 @@ struct VictorianParams {
 VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod);
 
+// ---- Barn-house: a tall single-volume shell, gable end to the street with big sliding doors
+// and a loft door, gambrel or gable roof, sparse small windows, optional cupola. -----------
+struct BarnParams {
+    Footprint box;
+    int front = 0;
+    float eave = 5.0f;    // wall height
+    bool gambrel = true;  // else a plain gable
+    float pitch = 1.0f;   // gable: rise / half span
+    Surface wall{Material::Clapboard, {0.62f, 0.2f, 0.16f}}, trim{Material::TrimPaint};
+    Surface roof{Material::StandingSeam, {0.45f, 0.62f, 0.52f}};
+    int sideWindows = 3;  // per long wall
+    bool cupola = false;
+    std::uint64_t seed = 0;
+};
+BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateBarn(MeshBuilder& m, const BarnParams& p, int lod);
+
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);
@@ -99,6 +117,16 @@ Footprint frontBox(Footprint lot, int front, float width, float depth, float set
 // Facade on all four walls; wall i gets face index (i - front) mod 4, so face 0 is the front.
 void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod,
                   float y = 0.0f);
+// A plain wall `height` tall with window modules in a few non-overlapping cells (sorted by x;
+// each inside [0, width] × [0, height]): LOD0 fills the wall round the cells, LOD1+ draws the
+// whole wall and flat glass.
+struct Opening {
+    Rect cell;
+    WindowSpec spec;
+    std::uint32_t id = 0;
+};
+void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
+                      const std::vector<Opening>& openings, const Surface& wall, int lod);
 // Flat roof at y with a parapet of the given height (LOD2: just the outer band and a lid).
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
               int lod);

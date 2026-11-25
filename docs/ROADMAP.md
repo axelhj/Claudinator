@@ -68,7 +68,9 @@ Status: [x] done, [ ] todo.
   (front/side/hip roofs with gable siding, bay windows + door on the front only, porch with
   posts/rail/steps, dormers on the front slope, attic window in a front gable, turret with cone,
   chimney, corner boards; `frontBox()` in building.cpp places a box relative to its street side)
-- [ ] **3g** Barn-house. `src/gen/barn.cpp`
+- [x] **3g** Barn-house. `src/gen/barn.cpp`
+  (gambrel (own closed solid) or gable, gable end to the street, braced sliding doors + track,
+  loft door + hay hood, sparse four-pane windows, cupola; shared `wallWithOpenings` in building.cpp)
 - [ ] **3h** Warehouse. `src/gen/warehouse.cpp`
 - [ ] **3i** Zone placement, showcase view, reroll. **Tag stage-3.** `src/gen/cell.cpp`
 

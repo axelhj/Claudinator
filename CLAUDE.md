@@ -70,10 +70,11 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `detailFloors`; LOD1 flat wall + glass, LOD2 painted via `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
 - `src/gen/building.hpp/.cpp` — `BuildingType`, `Footprint`, per-type `XParams` + `randomX(Rng&, lot,
   front, seed)` + `generateX(m, params, lod)`, dispatch `generateBuilding(m, type, seed, lot, front,
-  lod)`, shared parts (`facadeAround`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
+  lod)`, shared parts (`frontBox`, `facadeAround`, `wallWithOpenings`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
 - `src/gen/office.cpp` — office (curtain / ribbon / punched), parapet, penthouse, HVAC, canopy
 - `src/gen/highrise.cpp` — podium + setback tiers + crown (`Crown`), detail only near the street
 - `src/gen/victorian.cpp` — house: sash + bay windows, porch, dormers, turret, pastel siding
+- `src/gen/barn.cpp` — barn-house: gambrel/gable, sliding doors, loft door, cupola
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).
