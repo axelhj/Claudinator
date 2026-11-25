@@ -31,8 +31,9 @@ std::optional<BuildingType> parseBuildingType(std::string_view name) {
     return std::nullopt;
 }
 
-void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod) {
-    const auto walls = footprintWalls(f.min, f.max, 0.0f);
+void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod,
+                  float y) {
+    const auto walls = footprintWalls(f.min, f.max, y);
     for (int i = 0; i < 4; ++i) buildFacade(m, walls[std::size_t(i)], s, (i - front + 4) % 4, lod);
 }
 
@@ -69,6 +70,9 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
                       int front, int lod) {
     Rng r(seed);
     switch (type) {
+        case BuildingType::HighRise:
+            generateHighRise(m, randomHighRise(r, lot, front, seed), lod);
+            break;
         default: generateOffice(m, randomOffice(r, lot, front, seed), lod); break;
     }
 }

@@ -56,7 +56,7 @@ constexpr View kViews[] = {
     {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
     {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
     {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
-    {"building-far", {-2.0f, 40.0f, 110.0f}, {-48.0f, 45.0f, 0.0f}}, // ... for tall ones
+    {"building-far", {80.0f, 175.0f, 130.0f}, {-48.0f, 95.0f, 0.0f}},  // ... for tall ones
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town

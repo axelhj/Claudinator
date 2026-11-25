@@ -128,8 +128,15 @@ void main() {
     vec3 base = vColor * albedoRough.rgb;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vMaterial == kGlassMaterial && vWindowId != 0u)
-        emissive = windowLook(vWindowId, vUv, vColor, base, roughness, f0);
+    if (vMaterial == kGlassMaterial && vWindowId != 0u) {
+        // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id itself);
+        // bits 20..27 (the "tenant" of that floor) stay shared.
+        float pane = max(floor(vUv.x - 1e-3), 0.0);
+        uint id = vWindowId;
+        if (pane > 0.0)
+            id = (id & 0xFFF00000u) | ((id ^ windowHash(uint(pane))) & 0x000FFFFFu) | 1u;
+        emissive = windowLook(id, vec2(vUv.x - pane, vUv.y), vColor, base, roughness, f0);
+    }
     if ((vWindowId >> 31) != 0u) {  // LOD2 wall with painted windows: blend in glass
         uint winId;
         vec2 winUv;

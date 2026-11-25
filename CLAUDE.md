@@ -66,12 +66,13 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
 - `src/gen/windows_compound.cpp` — `addBay`, `addDormer`, `buildWindowShowcase` (in the test scene)
 - `src/gen/facade.hpp/.cpp` — `FacadeSpec` (floors, bay, A/B rhythm, ground/top/door), `windowAt`,
-  `buildFacade(m, wall, spec, face, lod)` (LOD1 flat wall + glass, LOD2 painted via
-  `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
+  `buildFacade(m, wall, spec, face, lod)` (curtain/ribbon upper floors as per-storey strips,
+  `detailFloors`; LOD1 flat wall + glass, LOD2 painted via `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
 - `src/gen/building.hpp/.cpp` — `BuildingType`, `Footprint`, per-type `XParams` + `randomX(Rng&, lot,
   front, seed)` + `generateX(m, params, lod)`, dispatch `generateBuilding(m, type, seed, lot, front,
   lod)`, shared parts (`facadeAround`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
 - `src/gen/office.cpp` — office (curtain / ribbon / punched), parapet, penthouse, HVAC, canopy
+- `src/gen/highrise.cpp` — podium + setback tiers + crown (`Crown`), detail only near the street
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).

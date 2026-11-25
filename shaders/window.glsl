@@ -26,8 +26,13 @@ const vec3 kBlindColors[5] = vec3[](vec3(0.85, 0.82, 0.74), vec3(0.9, 0.9, 0.88)
 vec3 windowLook(uint id, vec2 uv, vec3 tint, inout vec3 base, inout float roughness,
                 inout vec3 f0) {
     uint cls = (id >> 28) & 7u;
-    float lightChance = cls == kGlassShop ? 1.0 : (cls == kGlassHome ? 0.15 : 0.3);
-    float lit = step(windowRand(id, 1u), lightChance);
+    // Offices are let floor by floor: lights and blinds follow the tenant (id bits 20..27,
+    // shared by the panes of a glass strip) with a little variation per pane.
+    bool commercial = cls == kGlassOffice || cls == kGlassCurtain;
+    uint tenant = (id >> 20) & 0xFFFu;
+    float lit = cls == kGlassShop ? 1.0
+              : commercial ? step(windowRand(tenant, 1u), 0.3) * step(windowRand(id, 1u), 0.85)
+                           : step(windowRand(id, 1u), 0.15);
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
     float room = mix(0.5, 1.0, uv.y);  // ceiling lights: brighter toward the top
     vec3 emissive = lit * lamp * (cls == kGlassShop ? 0.3 : 0.45) * room;
@@ -46,11 +51,12 @@ vec3 windowLook(uint id, vec2 uv, vec3 tint, inout vec3 base, inout float roughn
             float side = mix(0.12, 0.3, windowRand(id, 9u));
             cover = max(cover, step(uv.x, side) + step(1.0 - side, uv.x));
         }
-    } else if (cls == kGlassOffice || cls == kGlassCurtain) {
-        blind = vec3(0.8, 0.8, 0.78);
-        if (windowRand(id, 6u) < 0.5) {  // venetian blinds: slats with dark gaps
+    } else if (commercial) {
+        blind = vec3(0.6, 0.6, 0.58);
+        if (windowRand(tenant, 6u) < 0.4 && windowRand(id, 6u) < 0.75) {  // venetian blinds
             float slat = 0.7 + 0.3 * step(0.3, fract(uv.y * 36.0));
-            cover = step(1.0 - mix(0.15, 1.0, windowRand(id, 7u)), uv.y) * slat;
+            float drop = mix(0.15, 0.9, windowRand(tenant, 7u)) + 0.2 * (windowRand(id, 7u) - 0.5);
+            cover = step(1.0 - drop, uv.y) * slat;
         }
     }
     base = mix(base, blind, cover);
@@ -76,7 +82,8 @@ float paintedWindow(uint id, vec2 uv, out uint winId, out vec2 winUv) {
     uint cls = (id >> 29) & 3u;
     uint seed = windowHash(uint(int(cell.x) + 4096) * 73856093u ^ uint(int(cell.y) + 4096) * 19349663u
                            ^ (id & 3u) * 83492791u);
-    winId = ((seed & 0x0FFFFFFFu) | 1u) | (cls << 28);
+    uint tenant = windowHash(uint(int(cell.y) + 4096) ^ (id & 3u) * 83492791u) & 0xFFu;  // per floor
+    winId = (seed & 0x000FFFFFu) | 1u | (tenant << 20) | (cls << 28);
     winUv = clamp((local - lo) / max(size, vec2(1e-3)), 0.0, 1.0);
     return mix(c.x * c.y, mean, far);
 }

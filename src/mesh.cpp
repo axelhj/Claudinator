@@ -43,7 +43,7 @@ void MeshBuilder::tri(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec2 ta, glm::
                       glm::vec2 tc) {
     const glm::vec3 x = glm::cross(b - a, c - a);
     const float len = glm::length(x);
-    if (len < 1e-8f) return;  // degenerate: emits nothing
+    if (len < 1e-6f) return;  // degenerate (under ~1 mm²): emits nothing
     const glm::vec3 n = x / len;
     push(a, n, ta);
     push(b, n, tb);

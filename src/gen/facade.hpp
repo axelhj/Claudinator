@@ -2,6 +2,8 @@
 // Bays come from a seeded rhythm of two window types (e.g. A B A A B A), optionally mirrored;
 // the ground floor can have its own type (shops, a door) and the top floor too (attic); solid
 // corner strips frame the bays; every n-th upper floor may swap A and B.
+//   Curtain walls and ribbons on the upper floors are strips: one glass quad per storey whose
+//   uv.x counts panes (window.glsl gives each pane its own look), fins per bay line.
 //   LOD0: full modules.  LOD1: one flat wall quad per region + flat glass quads.
 //   LOD2: flat wall quads whose windowId (bit 31) tells window.glsl to paint the same grid.
 #pragma once
@@ -31,6 +33,7 @@ struct FacadeSpec {
     WindowSpec doorSpec = defaultDoor();
     bool topOwn = false;  // the top floor (if above the ground) uses `top`
     WindowSpec top;
+    int detailFloors = 1000;  // LOD0: floors from this one up get flat (LOD1) windows
     Surface wall{Material::Brick}, groundWall{Material::Brick};
     std::uint64_t seed = 0;  // window ids
 };

@@ -44,6 +44,26 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void styleOffice(Rng& r, OfficeParams& p);
 void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod);
 
+// ---- High-rise: 20-45 floors; optional podium, 1-3 setback tiers of curtain wall, ribbon or
+// punched grid, and a crown that shapes the skyline at every LOD. ---------------------------
+enum class Crown : std::uint8_t { Flat, Spire, Pyramid, Stepped, Mast };
+struct HighRiseParams {
+    Footprint box;  // podium (or tower base) footprint
+    int front = 0;
+    bool podium = true;
+    FacadeSpec podiumFacade;
+    float towerInset = 3.0f;  // tower inside the podium edge
+    int floors = 30;          // tower storeys above the podium
+    int tiers = 2;            // setbacks
+    float setback = 2.0f;     // inset per tier
+    FacadeSpec tower;         // floors / seed are set per tier
+    Crown crown = Crown::Flat;
+    float crownHeight = 12.0f;
+    std::uint64_t seed = 0;
+};
+HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod);
+
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);
@@ -53,7 +73,8 @@ inline const Footprint kShowcaseLot{{-60.0f, -12.0f}, {-36.0f, 12.0f}};
 
 // ---- Shared parts ----------------------------------------------------------------------
 // Facade on all four walls; wall i gets face index (i - front) mod 4, so face 0 is the front.
-void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod);
+void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod,
+                  float y = 0.0f);
 // Flat roof at y with a parapet of the given height (LOD2: just the outer band and a lid).
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
               int lod);

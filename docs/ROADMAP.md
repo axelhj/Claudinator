@@ -59,7 +59,11 @@ Status: [x] done, [ ] todo.
   (also: `src/gen/building.*` (types, `Footprint`, dispatch `generateBuilding`, `facadeAround`,
   `flatRoof` + parapet, `hvacUnit`), showcase lot west of the plaza: `--building T --bseed N
   --blod L`, views `building`/`building-far`; styles curtain / ribbon / punched precast)
-- [ ] **3e** High-rise. `src/gen/highrise.cpp`
+- [x] **3e** High-rise. `src/gen/highrise.cpp`
+  (also: facade strips for curtain/ribbon upper floors (one glass quad per storey, uv.x = pane
+  count, pbr.frag derives a per-pane id keeping the floor's "tenant" bits 20..27), full-height
+  fins, `detailFloors` (LOD0 detail only ~30 m up, counted from the street); podium, 1-3
+  setback tiers, crowns flat/spire/pyramid/stepped/mast; 10-40k vertices per tower at LOD0)
 - [ ] **3f** Victorian. `src/gen/victorian.cpp`
 - [ ] **3g** Barn-house. `src/gen/barn.cpp`
 - [ ] **3h** Warehouse. `src/gen/warehouse.cpp`
