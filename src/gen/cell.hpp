@@ -1,7 +1,8 @@
 // Cell detail generator (pure, thread-safe). Until roads exist (stage 6) a cell is its terrain
 // (gen/terrain_mesh.hpp) plus a grid of 3×3-tile lots with a 1-tile gap between them. Each 2×2
 // group of lots is either one big building (a downtown tower block, a big warehouse) or up to
-// four buildings, one per lot; the zone picks the types. The plaza round the town centre stays
+// four buildings, one per lot; the neighbourhood zone (town::Plan) picks the types; nothing is
+// built on greenbelt. The plaza round the town centre stays
 // empty for the test scene and the building showcase.
 // Every building stands at the highest ground of its pad (the lot grown to whole tiles, the
 // same at every LOD), with a foundation skirt round its ground-floor outline down into the
@@ -11,6 +12,7 @@
 
 #include "gen/building.hpp"
 #include "grid.hpp"
+#include "plan.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
 
@@ -38,12 +40,12 @@ struct Placement {
 };
 
 // The buildings of a cell (same for every LOD). Depends only on (island seed, cell).
-std::vector<Placement> planCell(const terrain::Island& island, grid::CellCoord cell);
+std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell);
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell);
 
 // Vertices are cell-local: x, z in [0, kCellSize] from the cell's minimum corner, y absolute.
 // The result depends only on (seed, cell, lod), never on what was generated before.
-std::vector<Vertex> generateCell(const terrain::Island& island, grid::CellCoord cell, int lod);
+std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod);
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod);
 
 }  // namespace gen

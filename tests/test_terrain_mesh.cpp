@@ -72,10 +72,11 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
 }
 
 TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
-    const terrain::Island island(42);
+    const town::Plan plan(42);
+    const terrain::Island& island = plan.island();
     for (int lod = 0; lod < kLodCount; ++lod) {
-        CHECK(generateCell(island, {grid::kMinCell, grid::kMinCell}, lod).empty());
-        CHECK(generateCell(island, {grid::kMaxCell, 0}, lod).empty());
+        CHECK(generateCell(plan, {grid::kMinCell, grid::kMinCell}, lod).empty());
+        CHECK(generateCell(plan, {grid::kMaxCell, 0}, lod).empty());
     }
     std::vector<Vertex> l0, l2;
     addTerrain(l0, island, {0, 0}, 0);
@@ -85,14 +86,15 @@ TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
 
 TEST_CASE("buildings stand on level pads on dry, gentle ground") {
     for (const std::uint64_t seed : {1ull, 42ull, 1234567ull}) {
-        const terrain::Island island(seed);
+        const town::Plan plan(seed);
+        const terrain::Island& island = plan.island();
         CAPTURE(seed);
         int placed = 0;
         for (int z = -6; z <= 6; z += 2)
             for (int x = -6; x <= 6; x += 2) {
                 const grid::CellCoord c{x, z};
                 const glm::dvec2 o = grid::cellOrigin(c);
-                for (const Placement& p : planCell(island, c)) {
+                for (const Placement& p : planCell(plan, c)) {
                     ++placed;
                     CHECK(p.pad.min.x <= p.lot.min.x);
                     CHECK(p.pad.min.y <= p.lot.min.y);
@@ -110,6 +112,6 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
         CHECK(placed > 100);
         // Nothing at all is built in the sea in front of the beach.
         const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
-        CHECK(planCell(island, grid::cellAt(sea.x, sea.y)).empty());
+        CHECK(planCell(plan, grid::cellAt(sea.x, sea.y)).empty());
     }
 }

@@ -62,21 +62,23 @@ TEST_CASE("cell distance is to the nearest point of the cell") {
 TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order") {
     const grid::CellCoord cells[] = {{0, 0}, {-1, 0}, {3, -2}, {-20, 17}, {31, -32}};
     std::vector<std::uint64_t> forward, backward;
+    const town::Plan p7(7);
     for (int lod = 0; lod < gen::kLodCount; ++lod)
-        for (const grid::CellCoord c : cells) forward.push_back(meshHash(gen::generateCell(7, c, lod)));
+        for (const grid::CellCoord c : cells) forward.push_back(meshHash(gen::generateCell(p7, c, lod)));
     for (int lod = gen::kLodCount - 1; lod >= 0; --lod)
         for (int i = 4; i >= 0; --i)
-            backward.insert(backward.begin(), meshHash(gen::generateCell(7, cells[i], lod)));
+            backward.insert(backward.begin(), meshHash(gen::generateCell(p7, cells[i], lod)));
     CHECK(forward == backward);
-    CHECK(meshHash(gen::generateCell(7, {3, -2}, 0)) != meshHash(gen::generateCell(8, {3, -2}, 0)));
-    CHECK(meshHash(gen::generateCell(7, {3, -2}, 0)) != meshHash(gen::generateCell(7, {3, -1}, 0)));
+    CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(8, {3, -2}, 0)));
+    CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(p7, {3, -1}, 0)));
 }
 
 TEST_CASE("coarser LODs have fewer vertices") {
     const grid::CellCoord downtown{0, -2};
-    const std::size_t n0 = gen::generateCell(1, downtown, 0).size();
-    const std::size_t n1 = gen::generateCell(1, downtown, 1).size();
-    const std::size_t n2 = gen::generateCell(1, downtown, 2).size();
+    const town::Plan plan(1);
+    const std::size_t n0 = gen::generateCell(plan, downtown, 0).size();
+    const std::size_t n1 = gen::generateCell(plan, downtown, 1).size();
+    const std::size_t n2 = gen::generateCell(plan, downtown, 2).size();
     CHECK(n0 > n1);
     CHECK(n1 > n2);
     CHECK(n2 > 8 * 8 * 6 + 4 * 8 * 6);  // more than the terrain
@@ -102,7 +104,7 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             REQUIRE(it != res.end());
             CHECK(it->second.first == want);
             CHECK(w.residentLod(c) == want);
-            CHECK(it->second.second == meshHash(gen::generateCell(42, c, want)));
+            CHECK(it->second.second == meshHash(gen::generateCell(w.plan(), c, want)));
         }
     CHECK(res.size() == inRange);
 

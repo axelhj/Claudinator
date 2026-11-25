@@ -24,9 +24,12 @@ constexpr std::array<Mix, 5> kMixes{{
     {0.10f, 0.00f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f}},    // Rural
 }};
 
-const Mix& mixAt(grid::CellCoord cell, glm::vec2 local) {
-    const glm::dvec2 p = grid::cellOrigin(cell) + glm::dvec2(local);
-    return kMixes[static_cast<std::size_t>(grid::zoneAt(grid::tileAt(p.x, p.y)))];
+const Mix& mixAt(const town::Plan& plan, grid::CellCoord cell, glm::vec2 local) {
+    return kMixes[std::size_t(plan.zoneAt(grid::cellOrigin(cell) + glm::dvec2(local)))];
+}
+
+bool onGreen(const town::Plan& plan, grid::CellCoord cell, glm::vec2 local) {
+    return plan.region(grid::cellOrigin(cell) + glm::dvec2(local)).green;
 }
 
 bool inPlaza(grid::CellCoord cell, glm::vec2 local) {
@@ -106,25 +109,25 @@ void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p
 }  // namespace
 
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
-    return planCell(terrain::Island(seed), cell);
+    return planCell(town::Plan(seed), cell);
 }
 
-std::vector<Placement> planCell(const terrain::Island& island, grid::CellCoord cell) {
-    const std::uint64_t seed = island.seed();
-    const CornerHeights corners = cornerHeights(island, cell);
+std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
+    const std::uint64_t seed = plan.seed();
+    const CornerHeights corners = cornerHeights(plan.island(), cell);
     std::vector<Placement> out;
     const auto place = [&](Placement p) {
-        if (fitPad(corners, p)) out.push_back(p);
+        if (!onGreen(plan, cell, p.lot.centre()) && fitPad(corners, p)) out.push_back(p);
     };
     for (int gz = 0; gz < kLotsPerSide; gz += 2)
         for (int gx = 0; gx < kLotsPerSide; gx += 2) {
             // One building on the whole group? Not if any of its lots is in the plaza.
             const Footprint group = lotFootprint(gx, gz, 2);
             Rng g(rng::hash(seed, cell.x, cell.z, 1000 + gz * kLotsPerSide + gx));
-            bool merge = g.chance(mixAt(cell, group.centre()).merge);
+            bool merge = g.chance(mixAt(plan, cell, group.centre()).merge);
             for (int i = 0; i < 4; ++i)
                 merge = merge && !inPlaza(cell, lotFootprint(gx + i % 2, gz + i / 2, 1).centre());
-            const BuildingType groupType = pickType(g, mixAt(cell, group.centre()));
+            const BuildingType groupType = pickType(g, mixAt(plan, cell, group.centre()));
             const int groupFront = int(g.below(4));
             const std::uint64_t groupSeed = g.next();
             if (merge) {
@@ -137,7 +140,7 @@ std::vector<Placement> planCell(const terrain::Island& island, grid::CellCoord c
                 const int lx = gx + i % 2, lz = gz + i / 2;
                 Rng r(rng::hash(seed, cell.x, cell.z, lz * kLotsPerSide + lx));
                 const Footprint lot = lotFootprint(lx, lz, 1);
-                const Mix& mix = mixAt(cell, lot.centre());
+                const Mix& mix = mixAt(plan, cell, lot.centre());
                 const bool build = r.chance(mix.build) && !inPlaza(cell, lot.centre());
                 const BuildingType type = pickType(r, mix);
                 const std::uint64_t s = r.next();
@@ -150,14 +153,14 @@ std::vector<Placement> planCell(const terrain::Island& island, grid::CellCoord c
 }
 
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
-    return generateCell(terrain::Island(seed), cell, lod);
+    return generateCell(town::Plan(seed), cell, lod);
 }
 
-std::vector<Vertex> generateCell(const terrain::Island& island, grid::CellCoord cell, int lod) {
+std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
-    addTerrain(v, island, cell, lod);
+    addTerrain(v, plan.island(), cell, lod);
     MeshBuilder m(v);
-    for (const Placement& p : planCell(island, cell)) {
+    for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
         generateBuilding(m, p.type, p.seed, p.lot, p.front, lod);  // stands on y = 0
         const std::size_t end = v.size();

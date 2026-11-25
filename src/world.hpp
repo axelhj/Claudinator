@@ -52,7 +52,7 @@ public:
         std::size_t bytes = 0;      // vertex bytes resident
     };
 
-    World(std::uint64_t seed, int threads) : island_(seed), workers_(threads) {}
+    World(std::uint64_t seed, int threads) : plan_(seed), workers_(threads) {}
 
     // camera = world xz. At least one mesh is uploaded per call even if it exceeds the budget.
     Changes update(glm::dvec2 camera, std::size_t uploadBudget);
@@ -60,7 +60,8 @@ public:
     bool idle() const { return idle_; }
     int residentLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
-    const terrain::Island& island() const { return island_; }
+    const town::Plan& plan() const { return plan_; }
+    const terrain::Island& island() const { return plan_.island(); }
 
 private:
     struct State {
@@ -70,7 +71,7 @@ private:
     };
     void request(State& s);
 
-    const terrain::Island island_;  // read by the workers
+    const town::Plan plan_;  // read by the workers
     std::unordered_map<std::uint64_t, State> cells_;
     std::mutex doneMutex_;
     std::vector<CellMesh> done_;   // written by workers under doneMutex_

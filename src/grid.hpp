@@ -6,7 +6,6 @@
 
 #include <glm/glm.hpp>
 
-#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -62,29 +61,10 @@ constexpr bool inWorld(CellCoord c) {
 }
 constexpr bool inWorld(TileCoord t) { return inWorld(cellOf(t)); }
 
-// ---- World plan ------------------------------------------------------------------------------
-enum class Use : std::uint8_t { Lot, Road, Path, Park, Water };
-// Ordered from the centre outward.
+// ---- Zones ----------------------------------------------------------------------------------
+// The building mix of a place; town::Plan::zoneAt says which applies where (neighbourhoods).
 enum class Zone : std::uint8_t { Downtown, Office, Residential, Industrial, Rural };
 
-struct Tile {
-    Use use = Use::Lot;
-    Zone zone = Zone::Rural;
-    std::uint32_t lotId = 0;  // 0 = none
-};
-
-// Zones are radial rings around the town centre for now (roads and coast reshape them later).
-inline constexpr glm::dvec2 kTownCentre{0.0, 0.0};
-inline constexpr std::array<double, 4> kZoneOuterRadius{400.0, 900.0, 2200.0, 3200.0};  // m
-
-inline Zone zoneAt(TileCoord t) {
-    const double r = glm::length(tileCentre(t) - kTownCentre);
-    for (std::size_t i = 0; i < kZoneOuterRadius.size(); ++i)
-        if (r < kZoneOuterRadius[i]) return static_cast<Zone>(i);
-    return Zone::Rural;
-}
-
-// Every tile is a bare lot until roads and water exist (stage 6).
-inline Tile planTile(TileCoord t) { return {Use::Lot, zoneAt(t), 0}; }
+inline constexpr glm::dvec2 kTownCentre{0.0, 0.0};  // downtown's plaza
 
 }  // namespace grid

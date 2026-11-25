@@ -67,17 +67,3 @@ TEST_CASE("world bounds") {
     CHECK(inWorld(TileCoord{-1024, 1023}));
     CHECK_FALSE(inWorld(TileCoord{1024, 0}));
 }
-
-TEST_CASE("zones are rings from downtown outward") {
-    CHECK(zoneAt(TileCoord{0, 0}) == Zone::Downtown);
-    Zone prev = Zone::Downtown;
-    for (int x = 0; x < 1024; ++x) {  // walk out along +X: zones never step back inward
-        const Zone z = zoneAt(TileCoord{x, 0});
-        CHECK(static_cast<int>(z) >= static_cast<int>(prev));
-        prev = z;
-    }
-    CHECK(prev == Zone::Rural);
-    CHECK(zoneAt(tileAt(0.0, 1500.0)) == Zone::Residential);
-    CHECK(planTile(TileCoord{-3, 4}).use == Use::Lot);
-    CHECK(planTile(TileCoord{-3, 4}).zone == Zone::Downtown);
-}
