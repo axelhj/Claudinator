@@ -51,7 +51,10 @@ Status: [x] done, [ ] todo.
   (also: `windows_compound.cpp` (addBay, addDormer, showcase wall at z −34 in the test scene),
   `shaders/window.glsl` (per-windowId blinds/curtains, lit rooms, coating), views `windows`,
   `windows-close`, `windows-right`; `tests/test_gen.cpp`)
-- [ ] **3c** Facade layout (rhythm, ground/top floors, LOD1/LOD2). Files: `src/gen/facade.*`
+- [x] **3c** Facade layout (rhythm, ground/top floors, LOD1/LOD2). Files: `src/gen/facade.*`
+  (also: `FacadeSpec` (A/B rhythm bits, symmetric, swapEvery, groundOwn, door, topOwn, corner),
+  LOD2 = flat regions whose windowId bit 31 packs the module → `paintedWindow()` in window.glsl
+  (box-filtered, fades to mean far away); `defaultDoor()`; `facade` view: LOD 0/1/2 side by side)
 - [ ] **3d** Office. `src/gen/office.cpp`
 - [ ] **3e** High-rise. `src/gen/highrise.cpp`
 - [ ] **3f** Victorian. `src/gen/victorian.cpp`

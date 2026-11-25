@@ -130,6 +130,21 @@ void main() {
     vec3 emissive = vec3(0.0);
     if (vMaterial == kGlassMaterial && vWindowId != 0u)
         emissive = windowLook(vWindowId, vUv, vColor, base, roughness, f0);
+    if ((vWindowId >> 31) != 0u) {  // LOD2 wall with painted windows: blend in glass
+        uint winId;
+        vec2 winUv;
+        float cover = paintedWindow(vWindowId, vUv, winId, winUv);
+        vec3 gBase = vec3(0.0), gF0 = vec3(0.04);
+        float gRough = 0.05;
+        vec3 gEmit = windowLook(winId, winUv, vec3(1.0), gBase, gRough, gF0);
+        base = mix(base, gBase, cover);
+        roughness = mix(roughness, gRough, cover);
+        f0 = mix(f0, gF0, cover);
+        metallic *= 1.0 - cover;
+        occlusion = mix(occlusion, 1.0, cover);
+        n = normalize(mix(n, geomN, cover));
+        emissive = gEmit * cover;
+    }
     float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
     float NdotV = max(dot(n, v), 1e-4);

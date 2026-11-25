@@ -1,4 +1,5 @@
 // Building-generator tests: every window kind and building type makes a valid mesh.
+#include "gen/facade.hpp"
 #include "gen/windows.hpp"
 #include "mesh_checks.hpp"
 
@@ -84,4 +85,78 @@ TEST_CASE("window showcase builds") {
     std::vector<Vertex> v;
     buildWindowShowcase(v, -30.0f);
     checkValid(v);
+}
+
+namespace {
+
+FacadeSpec testFacade() {
+    FacadeSpec s;
+    s.floors = 4;
+    s.corner = 0.5f;
+    s.a = defaultWindow(WindowKind::Sash);
+    s.b = defaultWindow(WindowKind::Arched);
+    s.rhythm = 0b0110;  // A B B A
+    s.rhythmLength = 4;
+    s.symmetric = false;
+    s.door = true;
+    s.seed = 3;
+    return s;
+}
+
+float frontArea(const std::vector<Vertex>& v, const Frame& f) {
+    float a = 0.0f;
+    forEachTriangle(v, [&](const Vertex& x, const Vertex& y, const Vertex& z) {
+        if (glm::dot(x.normal, f.out) > 0.999f && std::abs(glm::dot(x.pos - f.origin, f.out)) < 1e-3f)
+            a += triArea(x, y, z);
+    });
+    return a;
+}
+
+}  // namespace
+
+TEST_CASE("facade rhythm: repeats, mirrors, swaps floors, door on the front only") {
+    FacadeSpec s = testFacade();
+    CHECK(rhythmString(s) == "ABBA");
+    CHECK(&windowAt(s, 1, 0, 9, true) == &s.a);
+    CHECK(&windowAt(s, 1, 1, 9, true) == &s.b);
+    CHECK(&windowAt(s, 1, 4, 9, true) == &s.a);  // wraps
+    CHECK(&windowAt(s, 0, 4, 9, true) == &s.doorSpec);
+    CHECK(&windowAt(s, 0, 4, 9, false) == &s.a);
+    s.symmetric = true;
+    for (int i = 0; i < 9; ++i) CHECK(&windowAt(s, 2, i, 9, true) == &windowAt(s, 2, 8 - i, 9, true));
+    s.swapEvery = 2;
+    CHECK(&windowAt(s, 2, 0, 9, true) == &s.b);
+    CHECK(&windowAt(s, 3, 0, 9, true) == &s.a);
+    s.topOwn = true;
+    CHECK(&windowAt(s, 3, 0, 9, true) == &s.top);
+}
+
+TEST_CASE("facade at every LOD: valid, fewer vertices, LOD1/2 walls cover the whole wall") {
+    const FacadeSpec s = testFacade();
+    const Wall wall = footprintWalls({0, 0}, {20, 14}, 0.0f)[2];
+    std::size_t last = ~std::size_t(0);
+    for (int lod = 0; lod < 3; ++lod) {
+        CAPTURE(lod);
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        buildFacade(m, wall, s, 0, lod);
+        checkValid(v);
+        CHECK(v.size() < last);
+        last = v.size();
+        // LOD0 walls have holes; LOD1/2 have one flat plane (glass sits in front of it).
+        const float full = wall.width * facadeHeight(s);
+        if (lod == 0) CHECK(frontArea(v, wall.frame) < full * 0.9f);
+        else CHECK(frontArea(v, wall.frame) == doctest::Approx(full));
+    }
+}
+
+TEST_CASE("painted facade id packs the module") {
+    const WindowSpec w = defaultWindow(WindowKind::Punched);
+    const std::uint32_t id = paintedFacadeId(3.0f, 3.3f, w, 2);
+    CHECK((id >> 31) == 1u);
+    CHECK(((id >> 22) & 127u) == 30u);
+    CHECK(((id >> 16) & 63u) == 33u);
+    CHECK((id & 3u) == 2u);
+    const float wFrac = float((id >> 11) & 31u) / 31.0f;
+    CHECK(wFrac * 3.0f == doctest::Approx(w.width).epsilon(0.05));
 }

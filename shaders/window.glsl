@@ -31,8 +31,6 @@ vec3 windowLook(uint id, vec2 uv, vec3 tint, inout vec3 base, inout float roughn
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
     float room = mix(0.5, 1.0, uv.y);  // ceiling lights: brighter toward the top
     vec3 emissive = lit * lamp * (cls == kGlassShop ? 0.3 : 0.45) * room;
-    if (cls == kGlassShop)  // shelves and displays: darker blocks inside
-        emissive *= 0.6 + 0.4 * step(0.5, fract(uv.x * 3.0 + windowRand(id, 10u))) * step(0.35, uv.y);
 
     base = tint * vec3(0.035, 0.033, 0.03) * mix(0.6, 1.5, windowRand(id, 2u)) * room;
     roughness = mix(0.02, 0.08, windowRand(id, 3u));
@@ -57,4 +55,28 @@ vec3 windowLook(uint id, vec2 uv, vec3 tint, inout vec3 base, inout float roughn
     }
     base = mix(base, blind, cover);
     return emissive * (1.0 - 0.7 * cover);
+}
+
+// LOD2 painted facade (windowId bit 31; layout in src/gen/facade.cpp paintedFacadeId): uv
+// repeats a module of the given size with one window in it. Returns the window's coverage of
+// this pixel, box-filtered and fading to the mean when modules shrink below a few pixels (no
+// shimmer on the far skyline), and the window's own id and uv for windowLook().
+float paintedWindow(uint id, vec2 uv, out uint winId, out vec2 winUv) {
+    vec2 module = vec2(float((id >> 22) & 127u), float((id >> 16) & 63u)) * 0.1;
+    vec2 size = vec2(float((id >> 11) & 31u), float((id >> 6) & 31u)) / 31.0 * module;
+    float sill = float((id >> 2) & 15u) / 15.0 * module.y;
+    vec2 cell = floor(uv / module);
+    vec2 local = uv - cell * module;
+    vec2 lo = vec2(0.5 * (module.x - size.x), sill), hi = lo + size;
+
+    vec2 fw = max(fwidth(uv), vec2(1e-4));
+    vec2 c = clamp((min(local + 0.5 * fw, hi) - max(local - 0.5 * fw, lo)) / fw, 0.0, 1.0);
+    float mean = size.x * size.y / (module.x * module.y);
+    float far = smoothstep(0.25, 0.8, max(fw.x / module.x, fw.y / module.y));
+    uint cls = (id >> 29) & 3u;
+    uint seed = windowHash(uint(int(cell.x) + 4096) * 73856093u ^ uint(int(cell.y) + 4096) * 19349663u
+                           ^ (id & 3u) * 83492791u);
+    winId = ((seed & 0x0FFFFFFFu) | 1u) | (cls << 28);
+    winUv = clamp((local - lo) / max(size, vec2(1e-3)), 0.0, 1.0);
+    return mix(c.x * c.y, mean, far);
 }

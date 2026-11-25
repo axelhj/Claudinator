@@ -40,6 +40,7 @@ struct WindowSpec {
     int cols = 1, rows = 1;             // panes; for Sash per sash
     bool arch = false;                  // round head (always on for Arched)
     bool shutters = false, lintel = false, sillTrim = false;
+    bool door = false;  // a painted door leaf over the lower part (glass lite above)
     Surface frameSurface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
     Surface trimSurface{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};  // sill, lintel, keystone
     glm::vec3 shutterTint{0.12f, 0.22f, 0.16f};
@@ -50,6 +51,8 @@ struct WindowSpec {
 // Typical proportions and trim for a kind, then seeded variation of the same.
 WindowSpec defaultWindow(WindowKind k);
 WindowSpec randomWindow(Rng& r, WindowKind k);
+// A front door: a punched opening from the floor with a painted leaf and a glass lite.
+WindowSpec defaultDoor();
 
 // windowId bit layout (shared with shaders/window.glsl):
 //   bit 31 = 0: a real window. Bits 28..30 = Glass class, bits 0..27 = per-window seed (≠ 0).

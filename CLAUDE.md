@@ -64,13 +64,16 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 28..30 glass class), `openingIn`,
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
 - `src/gen/windows_compound.cpp` — `addBay`, `addDormer`, `buildWindowShowcase` (in the test scene)
+- `src/gen/facade.hpp/.cpp` — `FacadeSpec` (floors, bay, A/B rhythm, ground/top/door), `windowAt`,
+  `buildFacade(m, wall, spec, face, lod)` (LOD1 flat wall + glass, LOD2 painted via
+  `paintedFacadeId`), `buildFacadeShowcase` (plaza east, `facade` view)
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → tonemap to window. Texture units: 1 shadow, 2 env, 3 albedo, 4 detail
-- `shaders/` — `window.glsl` (per-window glass look from windowId), `common.glsl` (sun, Preetham sky `skyRadiance()`, ground, fog, exposure; tune + F5),
+- `shaders/` — `window.glsl` (per-window glass look from windowId, LOD2 `paintedWindow`), `common.glsl` (sun, Preetham sky `skyRadiance()`, ground, fog, exposure; tune + F5),
   `pbr.vert/.frag` (GGX + Lambert, 3×3 bilinear PCF with normal offset + cascade blend,
   SH ambient, env cubemap with lod = roughness·6, normal maps via cotangent frame, height fog),
   `shadow.vert/.frag` (depth only), `fullscreen.vert`, `sky.frag` (sky + sun disc),

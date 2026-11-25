@@ -1,5 +1,6 @@
 #include "scene.hpp"
 
+#include "gen/facade.hpp"
 #include "gen/windows.hpp"
 
 #include <cmath>
@@ -66,5 +67,6 @@ std::vector<Vertex> buildTestScene() {
         addSphere(v, {x, 0.7f, 16.5f}, 0.7f, {m, tint});
     }
     gen::buildWindowShowcase(v, kWindowShowcaseZ);
+    gen::buildFacadeShowcase(v);
     return v;
 }

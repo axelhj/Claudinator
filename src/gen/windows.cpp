@@ -286,6 +286,14 @@ WindowSpec randomWindow(Rng& r, WindowKind k) {
     return s;
 }
 
+WindowSpec defaultDoor() {
+    WindowSpec s;
+    s.width = 1.1f, s.height = 2.4f, s.sill = 0.0f, s.depth = 0.18f, s.frame = 0.09f;
+    s.door = s.lintel = true;
+    s.frameSurface = {Material::TrimPaint, {0.2f, 0.3f, 0.45f}};
+    return s;
+}
+
 Rect openingIn(Rect cell, const WindowSpec& s) {
     const float y0 = cell.min.y + s.sill;
     switch (s.kind) {
@@ -307,7 +315,7 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
                      const Surface& wall, std::uint32_t id, int lod) {
     const Rect o = openingIn(cell, s);
     const bool arch = s.arch || s.kind == WindowKind::Arched;
-    const bool door = s.kind == WindowKind::RollUp;
+    const bool rollUp = s.kind == WindowKind::RollUp;
     const auto outline = arch ? MeshBuilder::archOutline(o, kArcSegments) : corners(o);
     const float z = lod >= 1 ? kLod1Lift : -s.depth + kGlassIn;
     if (lod == 0) {
@@ -315,7 +323,7 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
         if (arch) m.archedInset(f, cell, o, s.depth, kArcSegments);
         else m.insetFrame(f, cell, o, s.depth);
     }
-    if (door) {
+    if (rollUp) {
         m.surface = {Material::CorrugatedSteel, {0.8f, 0.82f, 0.85f}};
         steelPanel(m, f, o, z);
     } else {
@@ -323,6 +331,12 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
         m.windowId = id;
         glassPoly(m, f, outline, o, z);
         m.windowId = 0;
+    }
+    if (s.door) {  // leaf over the lower 70 %, painted like the frame
+        m.surface = s.frameSurface;
+        const Rect leaf{o.min, {o.max.x, o.min.y + 0.7f * o.h()}};
+        if (lod >= 1) m.face(f, leaf, z + 0.005f);
+        else m.block(f, leaf, z, z + 0.04f);
     }
     if (lod >= 1) return;
     frameAndBars(m, f, cell, o, s, arch);
