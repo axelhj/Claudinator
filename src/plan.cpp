@@ -5,7 +5,8 @@
 
 namespace town {
 
-Plan::Plan(std::uint64_t seed) : island_(seed), hoods_(placeNeighbourhoods(island_)) {}
+Plan::Plan(std::uint64_t seed)
+    : island_(seed), hoods_(placeNeighbourhoods(island_)), roads_(buildRoads(island_, hoods_)) {}
 
 grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     const Region r = hoodAt(island_, hoods_, p);
@@ -38,6 +39,19 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
             if (r.green) blend(x, y, {0.1, 0.3, 0.1}, 0.35);
             else if (r.hood >= 0) blend(x, y, kZone[std::size_t(plan.hoods()[std::size_t(r.hood)].zone)], 0.45);
         }
+    for (const Segment& s : segments(plan.roads())) {
+        const double len = glm::length(s.b - s.a);
+        const double r = s.kind == RoadKind::Street ? 0.0 : 0.8;
+        const glm::dvec3 c = s.kind == RoadKind::Street ? glm::dvec3(0.25) : glm::dvec3(0.08);
+        for (double t = 0.0; t <= len; t += texel * 0.5) {
+            const glm::dvec2 q = (s.a + (s.b - s.a) * (t / len) + grid::kWorldHalf) / texel;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const glm::ivec2 k(glm::floor(q + glm::dvec2(dx, dy) * r));
+                    if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, c, 0.9);
+                }
+        }
+    }
     for (const Neighbourhood& h : plan.hoods()) {
         const glm::ivec2 c((h.centre + grid::kWorldHalf) / texel);
         for (int dy = -3; dy <= 3; ++dy)
