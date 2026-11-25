@@ -2,7 +2,7 @@
 // Conventions: +Y up, yaw 0 looks along -Z, positive yaw turns right (toward +X).
 #pragma once
 
-#include "grid.hpp"
+#include "terrain.hpp"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -22,6 +22,7 @@ struct Camera {
     static constexpr float kFlySpeed = 50.0f;  // m/s, x6 when fast, x speedScale (mouse wheel)
     static constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
     static constexpr float kMaxPitch = 1.55f;
+    static constexpr float kNear = 0.1f, kFar = 5000.0f;
 
     glm::vec3 pos{0.0f, kEyeHeight, 0.0f};
     float yaw = 0.0f;    // radians
@@ -29,6 +30,7 @@ struct Camera {
     float fovY = glm::radians(60.0f);
     bool walk = false;
     float speedScale = 1.0f;  // fly speed multiplier
+    const terrain::Island* ground = nullptr;  // walk mode follows its ground; null = y 0
 
     // Mouse-wheel notches scale fly speed by 1.25 each, kept within [1/20, 50].
     void scaleSpeed(float notches) {
@@ -48,7 +50,11 @@ struct Camera {
     }
 
     glm::mat4 view() const { return glm::lookAt(pos, pos + forward(), {0.0f, 1.0f, 0.0f}); }
-    glm::mat4 proj(float aspect) const { return glm::perspective(fovY, aspect, 0.1f, 5000.0f); }
+    // Reversed Z for float depth (near -> 1, far -> 0): the renderer draws the camera pass with
+    // glClipControl(ZERO_TO_ONE) and GL_GREATER, which keeps far depths precise.
+    glm::mat4 proj(float aspect) const {
+        return glm::perspectiveRH_ZO(fovY, aspect, kFar, kNear);
+    }
 
     void update(const CameraInput& in, float dt) {
         yaw += in.look.x * kMouseSensitivity;
@@ -67,6 +73,10 @@ struct Camera {
         const float len = glm::length(v);
         if (len > 1.0f) v /= len;  // diagonals are not faster
         pos += v * speed * dt;
-        if (walk) pos.y = grid::groundHeight(pos.x, pos.z) + kEyeHeight;
+        if (walk) pos.y = groundAt(pos.x, pos.z) + kEyeHeight;
+    }
+
+    float groundAt(double x, double z) const {
+        return ground ? float(ground->ground({x, z})) : 0.0f;
     }
 };

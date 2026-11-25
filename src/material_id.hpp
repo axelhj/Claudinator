@@ -6,7 +6,7 @@
 #include <cstdint>
 
 enum class Material : std::uint32_t {
-    Ground,
+    Ground,  // terrain: grass, blended with Sand and Rock per pixel
     Asphalt,
     Concrete,
     Brick,
@@ -17,6 +17,8 @@ enum class Material : std::uint32_t {
     StandingSeam,  // light grey paint: tint with the vertex colour
     Aluminum,
     Glass,
+    Sand,  // terrain layers: shaders/terrain.glsl blends Ground, Sand and Rock
+    Rock,
     Count
 };
 

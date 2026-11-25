@@ -11,7 +11,8 @@ layout(location = 0) out vec4 oAlbedo;  // sRGB target: rgb albedo, a roughness
 layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metallic
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
-          SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10;
+          SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
+          ROCK = 12;
 
 struct Surface {
     vec3 albedo;
@@ -147,6 +148,23 @@ Surface material(int id, vec2 p) {
     } else if (id == GLASS) {
         s.albedo = vec3(0.03, 0.045, 0.05);  // dark interior seen through it
         s.roughness = 0.04;
+    } else if (id == SAND) {
+        // Fine grains plus soft wind ripples (8 across the tile, slightly wavy).
+        float grains = noise(p, 256, 160), patches = fbm(p, 4, 170);
+        float ripple = sin(2.0 * PI * (p.y / kMaterialTile * 8.0 + 1.5 * noise(p, 4, 180)));
+        ripple *= smoothstep(0.3, 0.8, noise(p, 3, 185));  // in patches, not everywhere
+        s.albedo = vec3(0.45, 0.39, 0.29) * (0.88 + 0.16 * patches) * (0.92 + 0.16 * grains);
+        s.roughness = 0.9;
+        s.height = 0.0015 * ripple + 0.0008 * grains;
+    } else if (id == ROCK) {
+        // Weathered grey-brown stone: big blotches, cracks along value-noise ridges, grit.
+        float big = fbm(p, 4, 190), fine = fbm(p, 64, 200);
+        float crack = 1.0 - smoothstep(0.0, 0.035, abs(noise(p, 8, 210) - 0.5));
+        s.albedo = mix(vec3(0.12, 0.11, 0.1), vec3(0.21, 0.19, 0.16), big) * (0.85 + 0.3 * fine);
+        s.albedo *= 1.0 - 0.45 * crack;
+        s.roughness = 0.85;
+        s.height = 0.05 * big + 0.01 * fine - 0.02 * crack;
+        s.ao = 1.0 - 0.4 * crack;
     }
     return s;
 }

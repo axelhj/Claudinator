@@ -14,6 +14,7 @@
 //           Esc again quits), or hold the right button to look. WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
 #include "camera.hpp"
+#include "flyover.hpp"
 #include "gen/building.hpp"
 #include "gl.hpp"
 #include "renderer.hpp"
@@ -47,6 +48,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 namespace {
 
+// Heights are above the ground under each point (see placeView).
 struct View { const char* name; glm::vec3 pos, target; };
 constexpr View kViews[] = {
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
@@ -65,6 +67,8 @@ constexpr View kViews[] = {
     {"suburb", {1200.0f, 2.5f, 1060.0f}, {1300.0f, 3.5f, 1060.0f}},
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
     {"farms", {2700.0f, 50.0f, 2300.0f}, {2900.0f, 0.0f, 2500.0f}},
+    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
+    {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town
 };
@@ -126,48 +130,14 @@ struct FrameStats {
     }
 };
 
-// --flyover: waits at the start until streaming is idle, then flies a straight pass over
-// downtown at kFlySpeed of real time with vsync off (a benchmark: streaming has to keep up)
-// and prints frame-time stats. The path, and so the last pose, is the same every run.
-constexpr glm::vec3 kFlyFrom{-2400.0f, 160.0f, 1800.0f}, kFlyTo{480.0f, 160.0f, -360.0f};
-constexpr float kFlySpeed = 180.0f;      // m/s; 3.6 km takes 20 s
-constexpr float kFlyLookAhead = 500.0f;  // looks at the ground this far ahead
-enum class Fly { Off, Warmup, Flying, Done };
-
-// Returns true once `metres` reaches the end of the path.
-bool flyoverPose(Camera& cam, float metres) {
-    const float t = std::min(metres / glm::length(kFlyTo - kFlyFrom), 1.0f);
-    cam.pos = glm::mix(kFlyFrom, kFlyTo, t);
-    const glm::vec3 dir = glm::normalize(kFlyTo - kFlyFrom);
-    cam.lookAt(glm::vec3(cam.pos.x, 0.0f, cam.pos.z) + dir * kFlyLookAhead);
-    return t >= 1.0f;
+// A view's heights are above the ground below pos and target, so views survive terrain changes.
+void placeView(Camera& cam, const View& v, const terrain::Island& island) {
+    const auto lift = [&](glm::vec3 p) {
+        return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
+    };
+    cam.pos = lift(v.pos);
+    cam.lookAt(lift(v.target));
 }
-
-struct FlyoverReport {
-    std::vector<float> ms;
-    long long cells = 0, shadowCells = 0, triangles = 0;
-    int maxPending = 0;
-    void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
-        ms.push_back(frameMs);
-        cells += rs.meshes[0];
-        for (int p = 1; p < Renderer::kPasses; ++p) shadowCells += rs.meshes[p];
-        triangles += rs.triangles[0];
-        maxPending = std::max(maxPending, ws.pending);
-    }
-    void print() {
-        if (ms.empty()) return;
-        const double n = double(ms.size());
-        double sum = 0.0;
-        for (float v : ms) sum += v;
-        std::sort(ms.begin(), ms.end());
-        std::printf("flyover: %zu frames  avg %.2f ms (%.0f fps)  p99 %.2f ms  max %.2f ms\n"
-                    "         avg drawn %.0f cells, %.2f Mtri, shadow casters %.0f; max pending %d\n",
-                    ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
-                    double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
-                    maxPending);
-        std::fflush(stdout);
-    }
-};
 
 void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats& ws,
                  const Renderer::Stats& rs, bool& lodTint) {
@@ -272,12 +242,15 @@ bool run(const Options& opt) {
     ImGui_ImplSDL3_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 460 core");
 
-    Camera camera;
-    camera.pos = view->pos;
-    camera.lookAt(view->target);
-
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     World world(opt.seed, threads);
+    const terrain::Island& island = world.island();
+    const float plaza = float(island.plazaHeight());
+    renderer.setPlazaHeight(plaza);
+
+    Camera camera;
+    camera.ground = &island;
+    placeView(camera, *view, island);
 
     FrameStats stats;
     bool running = true, shotOk = true;
@@ -333,12 +306,12 @@ bool run(const Options& opt) {
         const float dt = ImGui::GetIO().DeltaTime;
         stats.add(dt * 1000.0f);
         if (fly == Fly::Warmup) {
-            flyoverPose(camera, 0.0f);
+            flyoverPose(camera, 0.0f, plaza);
             if (world.idle()) fly = Fly::Flying;  // idle as of the previous frame's update
         } else if (fly == Fly::Flying) {
             flown += kFlySpeed * dt;
             report.add(dt * 1000.0f, renderer.stats(), world.stats());
-            if (flyoverPose(camera, flown)) {
+            if (flyoverPose(camera, flown, plaza)) {
                 report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;
@@ -361,7 +334,7 @@ bool run(const Options& opt) {
 
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        renderer.draw(camera, w, h, lodTint);
+        renderer.draw(camera, w, h, lodTint, double(SDL_GetTicks()) / 1000.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames;
         if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {

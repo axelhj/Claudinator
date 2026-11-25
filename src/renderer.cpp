@@ -4,6 +4,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -57,7 +58,12 @@ void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Verte
 void Renderer::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
 
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
-    showcase_ = makeMesh(vertices, glm::dvec3(0.0), 0);
+    showcase_ = makeMesh(vertices, {0.0, plazaY_, 0.0}, 0);
+}
+
+void Renderer::setPlazaHeight(double y) {
+    plazaY_ = y;
+    testScene_.origin.y = showcase_.origin.y = y;
 }
 
 void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
@@ -93,7 +99,8 @@ bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !sky_ || !tonemap_ || !shadow_ || !skyBake_.ready() || !materials_.ready())
+    if (!pbr_ || !sky_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+        !materials_.ready())
         return false;
     createShadowMap();
     testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
@@ -132,7 +139,8 @@ void Renderer::reloadShaders() {
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
-                             {shadow_, "shadow.vert", "shadow.frag"}};
+                             {shadow_, "shadow.vert", "shadow.frag"},
+                             {ocean_.program, "ocean.vert", "ocean.frag"}};
     for (const Entry& e : entries) {
         std::string log;
         gl::Program p = gl::compileProgram(shaderDir_, e.vert, e.frag, log);
@@ -230,7 +238,8 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     return toTexture;
 }
 
-void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint) {
+void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
+                    double seconds) {
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
 
@@ -250,9 +259,12 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
 
-    // HDR pass: sky fills the background, geometry draws over it.
+    // HDR pass: sky fills the background, geometry draws over it. Reversed Z (Camera::proj):
+    // depth 0 is far.
     glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
-    const float clearDepth = 1.0f;
+    glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
+    glDepthFunc(GL_GREATER);
+    const float clearDepth = 0.0f;
     glClearNamedFramebufferfv(hdrFbo_.get(), GL_DEPTH, 0, &clearDepth);
 
     glUseProgram(sky_.get());
@@ -267,6 +279,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setMat4(pbr_, "uViewProj", viewProj);
     setVec3(pbr_, "uCameraPos", camera.pos);
     setVec3(pbr_, "uCameraForward", camera.forward());
+    glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));
     glUniformMatrix4fv(glGetUniformLocation(pbr_.get(), "uShadowMatrix"), shadow::kCascades,
                        GL_FALSE, glm::value_ptr(shadowMatrix[0]));
     setFloats(pbr_, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
@@ -280,6 +293,13 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
     glDisable(GL_DEPTH_TEST);
+
+    // The sea, over the opaque scene (it reads that scene's depth).
+    ocean_.copyDepth(hdrFbo_.get(), {width, height});
+    ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), skyBake_.envMap(),
+                emptyVao_.get());
+    glDepthFunc(GL_LESS);
+    glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
     // Tonemap to the window.
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

@@ -81,8 +81,3 @@ TEST_CASE("zones are rings from downtown outward") {
     CHECK(planTile(TileCoord{-3, 4}).use == Use::Lot);
     CHECK(planTile(TileCoord{-3, 4}).zone == Zone::Downtown);
 }
-
-TEST_CASE("ground is flat until terrain") {
-    CHECK(groundHeight(TileCoord{5, -9}) == 0.0f);
-    CHECK(groundHeight(-1234.5, 777.0) == 0.0f);
-}

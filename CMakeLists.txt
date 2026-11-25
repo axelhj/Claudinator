@@ -60,7 +60,7 @@ endfunction()
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/mesh.cpp src/world.cpp
                            src/terrain.cpp
-                           src/gen/cell.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
+                           src/gen/cell.cpp src/gen/terrain_mesh.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
                            src/gen/highrise.cpp src/gen/victorian.cpp
@@ -69,7 +69,7 @@ target_include_directories(townlib PUBLIC src)
 target_link_libraries(townlib PUBLIC glm::glm)
 town_options(townlib)
 
-add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/sky.cpp src/materials.cpp
+add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/ocean.cpp src/sky.cpp src/materials.cpp
                     src/showcase.cpp)
 target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -82,7 +82,7 @@ add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_s
                           tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
                           tests/test_grid.cpp tests/test_world.cpp tests/test_cull.cpp
                           tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
-                          tests/test_terrain.cpp)
+                          tests/test_terrain.cpp tests/test_terrain_mesh.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)

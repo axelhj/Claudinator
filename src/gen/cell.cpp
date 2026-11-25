@@ -1,7 +1,9 @@
 #include "gen/cell.hpp"
 
+#include "gen/terrain_mesh.hpp"
 #include "rng.hpp"
 
+#include <algorithm>
 #include <array>
 
 namespace gen {
@@ -49,10 +51,64 @@ Footprint lotFootprint(int lx, int lz, int span) {
     return {mn, mn + glm::vec2(float(span * kLotPitch - 1) * kTile)};
 }
 
+// Ground at the cell's tile corners (= its LOD0 terrain vertices), (kCellTiles + 1)² of them.
+struct CornerHeights {
+    std::array<float, (grid::kCellTiles + 1) * (grid::kCellTiles + 1)> h;
+    float at(int x, int z) const { return h[std::size_t(z * (grid::kCellTiles + 1) + x)]; }
+};
+
+CornerHeights cornerHeights(const terrain::Island& island, grid::CellCoord cell) {
+    CornerHeights c{};
+    const glm::dvec2 o = grid::cellOrigin(cell);
+    for (int z = 0; z <= grid::kCellTiles; ++z)
+        for (int x = 0; x <= grid::kCellTiles; ++x)
+            c.h[std::size_t(z * (grid::kCellTiles + 1) + x)] =
+                float(island.ground(o + glm::dvec2(x, z) * grid::kTileSize));
+    return c;
+}
+
+// Fills the placement's pad from the lot; false if the ground there can't take a building.
+bool fitPad(const CornerHeights& c, Placement& p) {
+    const glm::ivec2 mn(glm::floor(p.lot.min / kTile)), mx(glm::ceil(p.lot.max / kTile));
+    float lo = 1e9f, hi = -1e9f;
+    for (int z = mn.y; z <= mx.y; ++z)
+        for (int x = mn.x; x <= mx.x; ++x) {
+            lo = std::min(lo, c.at(x, z));
+            hi = std::max(hi, c.at(x, z));
+        }
+    if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
+    p.pad = {glm::vec2(mn) * kTile, glm::vec2(mx) * kTile};
+    p.base = hi + 0.08f;
+    p.footing = lo - 0.5f;
+    return true;
+}
+
+// Pad top (terrain material, so it reads as a levelled garden or yard) and concrete sides.
+void addPad(std::vector<Vertex>& v, const Placement& p) {
+    const glm::vec2 c = p.pad.centre(), h = p.pad.size() * 0.5f;
+    const float hh = (p.base - p.footing) * 0.5f, y = p.footing + hh;
+    const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};  // stone-ish retaining wall
+    addQuad(v, {c.x, p.base, c.y}, {0, 0, h.y}, {h.x, 0, 0}, {Material::Ground});
+    for (std::size_t i = v.size() - 6; i < v.size(); ++i) v[i].uv = {};  // level: no rock hint
+    addQuad(v, {p.pad.max.x, y, c.y}, {0, hh, 0}, {0, 0, h.y}, side);  // +x
+    addQuad(v, {p.pad.min.x, y, c.y}, {0, 0, h.y}, {0, hh, 0}, side);  // -x
+    addQuad(v, {c.x, y, p.pad.max.y}, {h.x, 0, 0}, {0, hh, 0}, side);  // +z
+    addQuad(v, {c.x, y, p.pad.min.y}, {0, hh, 0}, {h.x, 0, 0}, side);  // -z
+}
+
 }  // namespace
 
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
+    return planCell(terrain::Island(seed), cell);
+}
+
+std::vector<Placement> planCell(const terrain::Island& island, grid::CellCoord cell) {
+    const std::uint64_t seed = island.seed();
+    const CornerHeights corners = cornerHeights(island, cell);
     std::vector<Placement> out;
+    const auto place = [&](Placement p) {
+        if (fitPad(corners, p)) out.push_back(p);
+    };
     for (int gz = 0; gz < kLotsPerSide; gz += 2)
         for (int gx = 0; gx < kLotsPerSide; gx += 2) {
             // One building on the whole group? Not if any of its lots is in the plaza.
@@ -67,7 +123,7 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
             if (merge) {
                 // Big buildings stand back from the group edge a little.
                 const Footprint lot = group.inset(g.uniform(1.0f, 6.0f));
-                out.push_back({groupType, lot, groupFront, groupSeed});
+                place({groupType, lot, groupFront, groupSeed, {}, 0.0f, 0.0f});
                 continue;
             }
             for (int i = 0; i < 4; ++i) {
@@ -80,19 +136,26 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
                 const std::uint64_t s = r.next();
                 // Rows face each other in pairs across the gap between them: a street, with
                 // back yards on the gaps in between.
-                if (build) out.push_back({type, lot, lz % 2 == 0 ? 0 : 2, s});
+                if (build) place({type, lot, lz % 2 == 0 ? 0 : 2, s, {}, 0.0f, 0.0f});
             }
         }
     return out;
 }
 
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
+    return generateCell(terrain::Island(seed), cell, lod);
+}
+
+std::vector<Vertex> generateCell(const terrain::Island& island, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
-    const float half = static_cast<float>(grid::kCellSize) * 0.5f;
-    addQuad(v, {half, 0, half}, {0, 0, half}, {half, 0, 0}, {Material::Ground});
+    addTerrain(v, island, cell, lod);
     MeshBuilder m(v);
-    for (const Placement& p : planCell(seed, cell))
-        generateBuilding(m, p.type, p.seed, p.lot, p.front, lod);
+    for (const Placement& p : planCell(island, cell)) {
+        addPad(v, p);
+        const std::size_t first = v.size();
+        generateBuilding(m, p.type, p.seed, p.lot, p.front, lod);  // stands on y = 0
+        for (std::size_t i = first; i < v.size(); ++i) v[i].pos.y += p.base;
+    }
     return v;
 }
 

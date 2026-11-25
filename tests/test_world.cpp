@@ -42,15 +42,15 @@ TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(251.0, kNone) == 1);
     CHECK(chooseLod(1001.0, kNone) == 2);
     CHECK(chooseLod(3000.0, kNone) == 2);
-    CHECK(chooseLod(5001.0, kNone) == kNone);
+    CHECK(chooseLod(3001.0, kNone) == kNone);
     // Coarsening waits for the margin; refining does not.
     CHECK(chooseLod(250.0 + kHysteresis - 1.0, 0) == 0);
     CHECK(chooseLod(250.0 + kHysteresis + 1.0, 0) == 1);
     CHECK(chooseLod(251.0, 1) == 1);
     CHECK(chooseLod(249.0, 1) == 0);
-    CHECK(chooseLod(5000.0 + kHysteresis - 1.0, 2) == 2);
-    CHECK(chooseLod(5000.0 + kHysteresis + 1.0, 2) == kNone);
-    CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
+    CHECK(chooseLod(3000.0 + kHysteresis - 1.0, 2) == 2);
+    CHECK(chooseLod(3000.0 + kHysteresis + 1.0, 2) == kNone);
+    CHECK(chooseLod(2000.0, 0) == 2);  // far jumps skip straight to the right ring
 }
 
 TEST_CASE("cell distance is to the nearest point of the cell") {
@@ -79,7 +79,7 @@ TEST_CASE("coarser LODs have fewer vertices") {
     const std::size_t n2 = gen::generateCell(1, downtown, 2).size();
     CHECK(n0 > n1);
     CHECK(n1 > n2);
-    CHECK(n2 > 6);  // more than the ground quad
+    CHECK(n2 > 8 * 8 * 6 + 4 * 8 * 6);  // more than the terrain
 }
 
 TEST_CASE("threaded streaming matches direct generation; moving evicts and refines") {

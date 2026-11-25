@@ -79,9 +79,17 @@ Island::Island(std::uint64_t seed) : seed_(seed) {
     const glm::dvec2 ridgeDir = side * std::cos(ridgeAngle) + beachDir_ * std::sin(ridgeAngle);
     ridgeA_ = mountains - ridgeDir * (0.45 * kIslandRadius);
     ridgeB_ = mountains + ridgeDir * (0.45 * kIslandRadius);
+    plaza_ = height(grid::kTownCentre);
 }
 
 double Island::shore(glm::dvec2 xz) const { return shoreRelative(seed_, xz - centre_); }
+
+double Island::ground(glm::dvec2 xz) const {
+    const double r = glm::length(xz - grid::kTownCentre);
+    if (r <= kPadRadius) return plaza_;
+    const double h = height(xz);
+    return glm::mix(plaza_, h, glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
+}
 
 // Soft Voronoi on a warped position: each site's weight falls from 1 at the nearest site's
 // distance to 0 at kBlend further, so far landscapes are exactly 0 and can be skipped.

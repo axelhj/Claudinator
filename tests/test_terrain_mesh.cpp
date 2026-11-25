@@ -1,0 +1,115 @@
+#include "gen/cell.hpp"
+#include "gen/terrain_mesh.hpp"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+using namespace gen;
+
+namespace {
+
+// Highest vertex at each z along the cell edge x = edgeX (skirts hang below the surface).
+std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
+    std::map<float, float> out;
+    for (const Vertex& p : v)
+        if (p.pos.x == edgeX) {
+            auto [it, fresh] = out.try_emplace(p.pos.z, p.pos.y);
+            if (!fresh) it->second = std::max(it->second, p.pos.y);
+        }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("ground: the plaza is level and joins the terrain smoothly") {
+    const terrain::Island island(42);
+    const double y = island.plazaHeight();
+    CHECK(y > 0.0);
+    for (double a = 0.0; a < 6.28; a += 0.5) {
+        const glm::dvec2 d(std::cos(a), std::sin(a));
+        CHECK(island.ground(d * 30.0) == y);
+        CHECK(island.ground(d * terrain::kPadRadius) == y);
+        for (double r = terrain::kPadRadius; r < 150.0; r += 1.0)  // no step anywhere
+            CHECK(std::abs(island.ground(d * (r + 0.5)) - island.ground(d * r)) < 0.1);
+        CHECK(island.ground(d * 200.0) == island.height(d * 200.0));
+    }
+}
+
+TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge heights") {
+    const terrain::Island island(42);
+    const float size = float(grid::kCellSize);
+    for (int lod = 0; lod < kLodCount; ++lod) {
+        CAPTURE(lod);
+        for (const grid::CellCoord c : {grid::CellCoord{0, 0}, grid::CellCoord{-3, 2},
+                                        grid::CellCoord{2, -1}}) {
+            CAPTURE(c.x);
+            CAPTURE(c.z);
+            std::vector<Vertex> a, b;
+            addTerrain(a, island, c, lod);
+            addTerrain(b, island, {c.x + 1, c.z}, lod);
+            const int n = terrainQuads(lod);
+            CHECK(a.size() == std::size_t(n * n * 6 + 4 * n * 6));
+            for (const Vertex& v : a) {
+                CHECK(std::isfinite(v.pos.y));
+                CHECK(v.pos.x >= 0.0f);
+                CHECK(v.pos.x <= size);
+                CHECK(v.normal.y > 0.0f);
+                CHECK(v.material == std::uint32_t(Material::Ground));
+            }
+            const auto east = edgeHeights(a, size), west = edgeHeights(b, 0.0f);
+            CHECK(east.size() == std::size_t(n + 1));
+            CHECK(east == west);
+        }
+    }
+    // Ground triangles face up.
+    std::vector<Vertex> v;
+    addTerrain(v, island, {1, 1}, 0);
+    for (std::size_t i = 0; i < std::size_t(32 * 32 * 6); i += 3)
+        CHECK(glm::cross(v[i + 1].pos - v[i].pos, v[i + 2].pos - v[i].pos).y > 0.0f);
+}
+
+TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
+    const terrain::Island island(42);
+    for (int lod = 0; lod < kLodCount; ++lod) {
+        CHECK(generateCell(island, {grid::kMinCell, grid::kMinCell}, lod).empty());
+        CHECK(generateCell(island, {grid::kMaxCell, 0}, lod).empty());
+    }
+    std::vector<Vertex> l0, l2;
+    addTerrain(l0, island, {0, 0}, 0);
+    addTerrain(l2, island, {0, 0}, 2);
+    CHECK(l2.size() * 10 < l0.size());
+}
+
+TEST_CASE("buildings stand on level pads on dry, gentle ground") {
+    for (const std::uint64_t seed : {1ull, 42ull, 1234567ull}) {
+        const terrain::Island island(seed);
+        CAPTURE(seed);
+        int placed = 0;
+        for (int z = -6; z <= 6; z += 2)
+            for (int x = -6; x <= 6; x += 2) {
+                const grid::CellCoord c{x, z};
+                const glm::dvec2 o = grid::cellOrigin(c);
+                for (const Placement& p : planCell(island, c)) {
+                    ++placed;
+                    CHECK(p.pad.min.x <= p.lot.min.x);
+                    CHECK(p.pad.min.y <= p.lot.min.y);
+                    CHECK(p.pad.max.x >= p.lot.max.x);
+                    CHECK(p.pad.max.y >= p.lot.max.y);
+                    CHECK(p.base - p.footing <= kMaxPadDrop + 0.7f);
+                    for (const glm::vec2 corner : {p.pad.min, p.pad.max, p.lot.centre()}) {
+                        const double g = island.ground(o + glm::dvec2(corner));
+                        CHECK(g >= kMinPadGround - 0.5);  // centre is between samples
+                        CHECK(g <= p.base);
+                        CHECK(g >= p.footing);
+                    }
+                }
+            }
+        CHECK(placed > 100);
+        // Nothing at all is built in the sea in front of the beach.
+        const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
+        CHECK(planCell(island, grid::cellAt(sea.x, sea.y)).empty());
+    }
+}

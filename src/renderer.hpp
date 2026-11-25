@@ -1,6 +1,6 @@
 // Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
 // a 4x MSAA HDR target (sky first, then textured geometry lit by sun + baked sky light, with
-// height fog), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
+// height fog), then the sea over it (ocean.hpp), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
 // test scene (scene.hpp). Rendering is camera-relative: each mesh keeps a double-precision
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
 // Every pass culls meshes by their bounding box against its own frustum; for the shadow
@@ -12,6 +12,7 @@
 #include "gl.hpp"
 #include "grid.hpp"
 #include "materials.hpp"
+#include "ocean.hpp"
 #include "scene.hpp"
 #include "shadow.hpp"
 #include "sky.hpp"
@@ -36,11 +37,14 @@ public:
     // Replaces / frees one streamed cell's mesh (cell-local vertices).
     void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices);
     void evictCell(grid::CellCoord cell);
-    // Replaces the showcase building mesh (world-space vertices; empty = none).
+    // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
+    // World y of the levelled plaza: the test scene and the showcase stand on it.
+    void setPlazaHeight(double y);
     // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
-    // cells by LOD (red 0, green 1, blue 2).
-    void draw(const Camera& camera, int width, int height, bool lodTint = false);
+    // cells by LOD (red 0, green 1, blue 2); seconds animates the sea.
+    void draw(const Camera& camera, int width, int height, bool lodTint = false,
+              double seconds = 0.0);
 
     // What the last draw() submitted. Pass 0 = camera, 1.. = shadow cascades.
     static constexpr int kPasses = 1 + shadow::kCascades;
@@ -75,6 +79,7 @@ private:
     gl::Program pbr_, sky_, tonemap_, shadow_;
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
+    Ocean ocean_;
 
     // Sun shadow cascades: one layer of a depth array each, one FBO per layer.
     gl::Texture shadowMap_;
@@ -82,6 +87,7 @@ private:
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     Mesh testScene_, showcase_;
+    double plazaY_ = 0.0;
     std::unordered_map<std::uint64_t, Mesh> cells_;
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)

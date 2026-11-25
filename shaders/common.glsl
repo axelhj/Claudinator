@@ -14,7 +14,7 @@ const float kTurbidity = 3.2;
 const float kSkyScale = 0.055;  // Preetham luminance (kcd/m^2) -> our radiance units
 const vec3 kGroundAlbedo = vec3(0.14, 0.14, 0.11);  // below the horizon in the sky bake
 
-const float kFogDensity = 4.5e-4;  // per metre at y = 0
+const float kFogDensity = 7.0e-4;  // per metre at y = 0; hides the 3 km edge of the cells
 const float kFogFalloff = 1.0 / 150.0;  // density halves every ~104 m of height
 
 const float kExposure = 1.0;

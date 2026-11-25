@@ -38,10 +38,21 @@ Status: [x] done, [ ] todo.
   (own hash-based gradient noise instead of FastNoiseLite: bit-exact, no dependency; the town
   stays at the origin and the island slides so its coast is 600 m away; debug map is a 1024²
   PNG via `--map PATH`, not the `top` view, which only sees ~4 km)
-- [ ] **5b** Terrain mesh per cell and LOD (skirts), beach/grass/rock blend, real `groundHeight`,
+- [x] **5b** Terrain mesh per cell and LOD (skirts), beach/grass/rock blend, real `groundHeight`,
   building pads + foundation skirts. Range retune (LOD2 to ~3 km, denser fog).
-- [ ] **5c** Ocean: a plane round the camera, normal-mapped waves, Fresnel + sky reflection, shore
-  foam from depth.
+  Files: `src/gen/terrain_mesh.*`, `src/gen/cell.*`, `shaders/terrain.glsl`, `Island::ground`
+  (33/17/9 heights per cell side, skirts 3/10/30 m; deep-sea cells skip terrain; uv.x carries
+  the 4 m slope so far cliffs keep rock; `Island::ground` levels the plaza; pads = lot grown to
+  whole tiles at the highest corner + concrete sides, no lot below 1.8 m or dropping > 4 m;
+  views are heights above the ground; `grid::groundHeight` removed, the walk camera reads the
+  island; fog 7e-4; `beach` and `cliffs` views)
+- [x] **5c** Ocean: a plane round the camera, normal-mapped waves, Fresnel + sky reflection, shore
+  foam from depth. Files: `src/ocean.*`, `shaders/ocean.*`, renderer
+  (quad from gl_VertexID; 20 sines with deep-water speeds + noise chop, faded by pixel
+  footprint into roughness; scene depth copied (sample 0) to a texture, water thickness →
+  red-first extinction, dual-source blending; rim foam + surf bands of equal depth. The camera
+  pass is now reversed Z (`glClipControl` 0..1, `GL_GREATER`): with 0.1 m near, standard depth
+  quantised the water thickness into stripes. Known: long swells still streak at grazing angles)
 
 ## Stage 6 — Neighbourhoods, roads, plots, fences
 - [ ] **6a** Neighbourhoods: seeded centres → regions on land, type, frame angle, density;

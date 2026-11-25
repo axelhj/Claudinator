@@ -7,6 +7,7 @@
 #include "gen/cell.hpp"
 #include "grid.hpp"
 #include "scene.hpp"
+#include "terrain.hpp"
 #include "workers.hpp"
 
 #include <glm/glm.hpp>
@@ -22,7 +23,8 @@ namespace world {
 inline constexpr int kNone = -1;  // no LOD: not resident / not wanted
 // Outer distance of each LOD ring, from the camera to the nearest point of the cell (m).
 // A built-up LOD0 cell is 30-50 MB (LOD1 2-4, LOD2 < 1), so LOD0 covers about 3×3 cells.
-inline constexpr std::array<double, gen::kLodCount> kLodRange{250.0, 1000.0, 5000.0};
+// The player is mostly on the ground, so the last ring stops at 3 km; fog hides its edge.
+inline constexpr std::array<double, gen::kLodCount> kLodRange{250.0, 1000.0, 3000.0};
 inline constexpr double kHysteresis = 64.0;  // m past a ring before a cell coarsens
 
 double cellDistance(grid::CellCoord c, glm::dvec2 p);
@@ -51,7 +53,7 @@ public:
         std::size_t bytes = 0;      // vertex bytes resident
     };
 
-    World(std::uint64_t seed, int threads) : seed_(seed), workers_(threads) {}
+    World(std::uint64_t seed, int threads) : island_(seed), workers_(threads) {}
 
     // camera = world xz. At least one mesh is uploaded per call even if it exceeds the budget.
     Changes update(glm::dvec2 camera, std::size_t uploadBudget);
@@ -59,6 +61,7 @@ public:
     bool idle() const { return idle_; }
     int residentLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
+    const terrain::Island& island() const { return island_; }
 
 private:
     struct State {
@@ -68,7 +71,7 @@ private:
     };
     void request(State& s);
 
-    const std::uint64_t seed_;
+    const terrain::Island island_;  // read by the workers
     std::unordered_map<std::uint64_t, State> cells_;
     std::mutex doneMutex_;
     std::vector<CellMesh> done_;   // written by workers under doneMutex_

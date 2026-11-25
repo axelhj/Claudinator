@@ -22,6 +22,9 @@ inline constexpr int kLandscapes = 3;
 inline constexpr double kIslandRadius = 3500.0;  // mean, before coast noise
 inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
+// The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
+// blends back into the terrain over kPadBlend (the test scene and showcase stand on it).
+inline constexpr double kPadRadius = 70.0, kPadBlend = 40.0;
 
 struct Sample {
     double height = 0.0;  // m above sea level; < 0 is sea
@@ -36,7 +39,11 @@ public:
     Sample sample(glm::dvec2 xz) const;
     double height(glm::dvec2 xz) const { return sample(xz).height; }
     double shore(glm::dvec2 xz) const;
+    // The walkable ground: height() with the plaza levelled to plazaHeight().
+    double ground(glm::dvec2 xz) const;
+    double plazaHeight() const { return plaza_; }
 
+    std::uint64_t seed() const { return seed_; }
     glm::dvec2 centre() const { return centre_; }
     glm::dvec2 beachDir() const { return beachDir_; }  // unit, town centre -> sea
     glm::dvec2 ridgeA() const { return ridgeA_; }
@@ -54,6 +61,7 @@ private:
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     glm::dvec2 ridgeA_{0.0}, ridgeB_{0.0};  // mountain ridge crest line
     std::array<Site, 4> sites_{};
+    double plaza_ = 0.0;
 };
 
 // Top-down RGB map of the whole world (size × size, row 0 = -z, column 0 = -x): sea by depth,

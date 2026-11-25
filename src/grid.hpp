@@ -84,11 +84,7 @@ inline Zone zoneAt(TileCoord t) {
     return Zone::Rural;
 }
 
-// Every tile is a bare lot until roads (stage 4) and water (stage 6) exist.
+// Every tile is a bare lot until roads and water exist (stage 6).
 inline Tile planTile(TileCoord t) { return {Use::Lot, zoneAt(t), 0}; }
-
-// Flat ground until terrain (stage 6); placement and the walk camera read only this.
-constexpr float groundHeight(TileCoord) { return 0.0f; }
-inline float groundHeight(double x, double z) { return groundHeight(tileAt(x, z)); }
 
 }  // namespace grid

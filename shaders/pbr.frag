@@ -109,6 +109,8 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     return mat3(t * invMax, b * invMax, n);
 }
 
+#include "terrain.glsl"
+
 // World-space change of position per unit of uv (exact on flat, affinely mapped faces).
 void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     vec3 dp1 = dFdx(p), dp2 = dFdy(p);
@@ -167,6 +169,13 @@ void main() {
     float occlusion = detail.b;
 
     vec3 base = vColor * albedoRough.rgb;
+    if (vMaterial == kGroundMaterial) {
+        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vColor);
+        base = t.albedo;
+        roughness = clamp(t.roughness, 0.04, 1.0);
+        occlusion = t.occlusion;
+        n = t.n;
+    }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (vWindowId != 0u) {
