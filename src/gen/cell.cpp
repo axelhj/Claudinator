@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 
+#include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "rng.hpp"
 
@@ -159,6 +160,7 @@ std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int l
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
     addTerrain(v, plan.island(), cell, lod);
+    addRoads(v, plan, cell, lod);
     MeshBuilder m(v);
     for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
