@@ -58,12 +58,12 @@ function(town_options target)
 endfunction()
 
 # Pure code (no GL, no SDL): shared by the app and the tests.
-add_library(townlib STATIC src/shader_src.cpp)
+add_library(townlib STATIC src/shader_src.cpp src/scene.cpp)
 target_include_directories(townlib PUBLIC src)
 target_link_libraries(townlib PUBLIC glm::glm)
 town_options(townlib)
 
-add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp)
+add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/sky.cpp src/materials.cpp)
 target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
 target_link_options(town PRIVATE -static)
@@ -72,7 +72,7 @@ town_options(town)
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
 add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_shader_src.cpp
-                          tests/test_shadow.cpp)
+                          tests/test_shadow.cpp tests/test_sh.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)

@@ -1,0 +1,166 @@
+#version 460 core
+// Bakes one layer of the material arrays (src/materials.cpp). Each layer is a tileable
+// kMaterialTile x kMaterialTile metre patch; p below is the position on it in metres.
+// Every pattern repeats a whole number of times per tile so the texture wraps seamlessly.
+#include "common.glsl"
+
+uniform int uMaterial;  // order of Material in src/material_id.hpp
+uniform int uSize;      // texels per side
+
+layout(location = 0) out vec4 oAlbedo;  // sRGB target: rgb albedo, a roughness
+layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metallic
+
+const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
+          SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10;
+
+struct Surface {
+    vec3 albedo;
+    float roughness;
+    float height;  // metres; 0 = front face, negative = recessed
+    float ao;
+    float metallic;
+};
+
+uint mixBits(uint x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+// Random value in [0, 1) for an integer cell (wrapped to `period`) and a salt.
+float hash(ivec2 cell, ivec2 period, int salt) {
+    uvec2 c = uvec2((cell % period + period) % period);
+    return float(mixBits(c.x + mixBits(c.y + mixBits(uint(salt))))) / 4294967296.0;
+}
+
+// Smooth value noise in [0, 1) with `cells` lattice cells across the tile on each axis.
+float noise(vec2 p, ivec2 cells, int salt) {
+    vec2 q = p / kMaterialTile * vec2(cells);
+    ivec2 i = ivec2(floor(q));
+    vec2 f = fract(q);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i, cells, salt), b = hash(i + ivec2(1, 0), cells, salt);
+    float c = hash(i + ivec2(0, 1), cells, salt), d = hash(i + ivec2(1, 1), cells, salt);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float noise(vec2 p, int cells, int salt) { return noise(p, ivec2(cells), salt); }
+
+// Four octaves, coarsest `cells` across the tile.
+float fbm(vec2 p, int cells, int salt) {
+    float sum = 0.0, amp = 0.5;
+    for (int o = 0; o < 4; ++o, cells *= 2, amp *= 0.5) sum += amp * noise(p, cells, salt + o);
+    return sum / 0.9375;
+}
+
+// Running-bond units (bricks, shingle tabs): returns (unit col, row) and fills `local` with the
+// position inside the unit in metres. Odd rows shift half a unit; rows must be even.
+ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
+    vec2 size = kMaterialTile / vec2(cols, rows);
+    int row = int(floor(p.y / size.y));
+    float x = p.x / size.x + 0.5 * float(row & 1);
+    local = vec2(fract(x), fract(p.y / size.y)) * size;
+    return ivec2(int(floor(x)), row);
+}
+
+Surface material(int id, vec2 p) {
+    p = mod(p, kMaterialTile);
+    Surface s = Surface(vec3(0.8), 0.5, 0.0, 1.0, 0.0);
+    if (id == GROUND) {
+        // Low contrast at the tile scale: a 2 m repeat shows across a whole field otherwise.
+        float patches = fbm(p, 8, 1), fine = fbm(p, 64, 10);
+        vec3 grass = vec3(0.10, 0.16, 0.05), dirt = vec3(0.15, 0.14, 0.08);
+        s.albedo = mix(grass, dirt, 0.4 * smoothstep(0.3, 0.8, patches)) * (0.8 + 0.4 * fine);
+        s.roughness = 0.95;
+        s.height = 0.006 * fine;
+    } else if (id == ASPHALT) {
+        float n = fbm(p, 16, 20), grit = noise(p, 512, 30);
+        float stone = step(0.85, grit);
+        s.albedo = vec3(0.045 + 0.025 * n + 0.07 * stone);
+        s.roughness = 0.9 - 0.15 * stone;
+        s.height = 0.0015 * grit;
+    } else if (id == CONCRETE) {
+        float blotch = fbm(p, 4, 40), fine = fbm(p, 128, 50);
+        s.albedo = vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * blotch) * (0.9 + 0.2 * fine);
+        s.roughness = 0.85;
+        s.height = 0.001 * fine;
+    } else if (id == BRICK) {
+        vec2 local;
+        ivec2 unit = bond(p, 9, 26, local);  // 222 x 77 mm courses
+        vec2 size = kMaterialTile / vec2(9, 26);
+        vec2 edge = min(local, size - local);
+        float brick = smoothstep(0.004, 0.007, min(edge.x, edge.y));  // ~10 mm mortar joints
+        float r = hash(unit, ivec2(9, 26), 60), fine = fbm(p, 128, 70);
+        vec3 face = mix(vec3(0.28, 0.08, 0.045), vec3(0.45, 0.17, 0.09), r);
+        face *= 0.85 + 0.3 * fine;
+        vec3 mortar = vec3(0.42, 0.40, 0.37) * (0.9 + 0.2 * fine);
+        s.albedo = mix(mortar, face, brick);
+        s.roughness = mix(0.95, 0.8, brick);
+        s.height = mix(-0.008, 0.0, brick) + 0.0006 * fine;
+        s.ao = mix(0.65, 1.0, brick);
+    } else if (id == CLAPBOARD) {
+        float f = fract(p.y / (kMaterialTile / 16.0));  // 125 mm boards, 0 = bottom edge
+        float grain = noise(p, ivec2(4, 128), 80);
+        s.albedo = vec3(0.82) * (0.96 + 0.06 * grain);
+        s.roughness = 0.55;
+        s.height = -0.012 * f;  // each board leans back under the one above
+        s.ao = 1.0 - 0.3 * smoothstep(0.7, 1.0, f);
+    } else if (id == TRIM_PAINT) {
+        float n = noise(p, 64, 90);
+        s.albedo = vec3(0.85) * (0.98 + 0.04 * n);
+        s.roughness = 0.4;
+        s.height = 0.0002 * n;
+    } else if (id == SHINGLES) {
+        vec2 local;
+        ivec2 unit = bond(p, 6, 14, local);  // 333 mm tabs, 143 mm exposure
+        float w = kMaterialTile / 6.0, f = local.y / (kMaterialTile / 14.0);
+        float slot = 1.0 - smoothstep(0.002, 0.005, min(local.x, w - local.x));
+        float granules = noise(p, 512, 100);
+        float shade = 0.75 + 0.5 * hash(unit, ivec2(6, 14), 110);
+        s.albedo = vec3(0.10, 0.10, 0.105) * shade * (0.75 + 0.5 * granules) * (1.0 - 0.6 * slot);
+        s.roughness = 0.92;
+        s.height = -0.006 * f - 0.004 * slot;
+        s.ao = 1.0 - 0.3 * smoothstep(0.75, 1.0, f) - 0.4 * slot;
+    } else if (id == CORRUGATED) {
+        float rib = cos(2.0 * PI * p.x / (kMaterialTile / 26.0));  // 77 mm pitch
+        float spangle = noise(p, 64, 120), streak = noise(p, ivec2(32, 2), 130);
+        s.albedo = vec3(0.56, 0.57, 0.58) * (0.85 + 0.15 * spangle) * (0.9 + 0.1 * streak);
+        s.metallic = 1.0;
+        s.roughness = 0.35 + 0.2 * spangle;
+        s.height = 0.009 * (rib - 1.0);  // 18 mm deep
+        s.ao = 0.85 + 0.15 * (0.5 + 0.5 * rib);
+    } else if (id == STANDING_SEAM) {
+        float x = fract(p.x / (kMaterialTile / 4.0)) * (kMaterialTile / 4.0);  // 500 mm pans
+        float d = min(x, kMaterialTile / 4.0 - x);
+        float seam = 1.0 - smoothstep(0.006, 0.014, d);
+        float rib = 1.0 - smoothstep(0.0, 0.01, abs(abs(x - 0.25) - 0.08));  // two stiffeners
+        s.albedo = vec3(0.6) * (0.97 + 0.06 * noise(p, 16, 140));
+        s.roughness = 0.35;
+        s.height = 0.02 * seam + 0.0015 * rib;
+    } else if (id == ALUMINUM) {
+        float brushed = noise(p, ivec2(2, 1024), 150);
+        s.albedo = vec3(0.91, 0.92, 0.92);
+        s.metallic = 1.0;
+        s.roughness = 0.25 + 0.1 * brushed;
+    } else if (id == GLASS) {
+        s.albedo = vec3(0.03, 0.045, 0.05);  // dark interior seen through it
+        s.roughness = 0.04;
+    }
+    return s;
+}
+
+void main() {
+    vec2 p = gl_FragCoord.xy / float(uSize) * kMaterialTile;
+    Surface s = material(uMaterial, p);
+
+    // Normal from the height field by central differences, one texel apart.
+    float e = kMaterialTile / float(uSize);
+    float dx = material(uMaterial, p + vec2(e, 0)).height - material(uMaterial, p - vec2(e, 0)).height;
+    float dy = material(uMaterial, p + vec2(0, e)).height - material(uMaterial, p - vec2(0, e)).height;
+    vec3 n = normalize(vec3(-dx, -dy, 2.0 * e));
+
+    oAlbedo = vec4(s.albedo, s.roughness);
+    oDetail = vec4(n.xy * 0.5 + 0.5, s.ao, s.metallic);
+}

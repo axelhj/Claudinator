@@ -1,91 +1,15 @@
 #include "renderer.hpp"
 
+#include "scene.hpp"
+
 #include <glm/gtc/type_ptr.hpp>
 
-#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 
 namespace {
-
-struct Vertex {
-    glm::vec3 pos;
-    glm::vec3 normal;
-    glm::vec3 color;     // linear RGB base colour
-    glm::vec2 material;  // x roughness, y metallic
-};
-
-struct Material {
-    glm::vec3 color;
-    float roughness;
-    float metallic;
-};
-
-Vertex vert(glm::vec3 p, glm::vec3 n, const Material& m) {
-    return {p, n, m.color, {m.roughness, m.metallic}};
-}
-
-// One quad centred at c spanning ±u, ±v. Counter-clockwise seen from n = u×v.
-void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, const Material& m) {
-    const glm::vec3 n = glm::normalize(glm::cross(u, v));
-    const glm::vec3 p[4] = {c - u - v, c + u - v, c + u + v, c - u + v};
-    for (int i : {0, 1, 2, 0, 2, 3}) out.push_back(vert(p[i], n, m));
-}
-
-// Axis-aligned box from its centre and half extents.
-void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Material& m) {
-    const glm::vec3 x{h.x, 0, 0}, y{0, h.y, 0}, z{0, 0, h.z};
-    addQuad(out, c + x, -z, y, m);  // +X
-    addQuad(out, c - x, z, y, m);   // -X
-    addQuad(out, c + y, z, x, m);   // +Y
-    addQuad(out, c - y, x, z, m);   // -Y
-    addQuad(out, c + z, x, y, m);   // +Z
-    addQuad(out, c - z, -x, y, m);  // -Z
-}
-
-// UV sphere with smooth normals.
-void addSphere(std::vector<Vertex>& out, glm::vec3 c, float r, const Material& m) {
-    constexpr int kSlices = 32, kStacks = 16;
-    auto point = [](int slice, int stack) {
-        const float theta = float(stack) / kStacks * 3.14159265f;  // from +Y down
-        const float phi = float(slice) / kSlices * 6.28318531f;
-        return glm::vec3(std::sin(theta) * std::cos(phi), std::cos(theta),
-                         -std::sin(theta) * std::sin(phi));
-    };
-    for (int st = 0; st < kStacks; ++st) {
-        for (int sl = 0; sl < kSlices; ++sl) {
-            const glm::vec3 q[4] = {point(sl, st), point(sl, st + 1), point(sl + 1, st + 1),
-                                    point(sl + 1, st)};
-            for (int i : {0, 1, 2, 0, 2, 3}) out.push_back(vert(c + r * q[i], q[i], m));
-        }
-    }
-}
-
-std::vector<Vertex> buildTestScene() {
-    std::vector<Vertex> v;
-    // Ground reaches past the 5 km far plane so the horizon is fog, not an edge.
-    addQuad(v, {0, 0, 0}, {0, 0, 6000}, {6000, 0, 0}, {{0.13f, 0.20f, 0.07f}, 0.9f, 0});
-    addBox(v, {0, 4, 0}, {4, 4, 4}, {{0.60f, 0.22f, 0.12f}, 0.7f, 0});  // one 8 m tile
-    addBox(v, {10, 1, 6}, {1, 1, 1}, {{0.70f, 0.70f, 0.68f}, 0.5f, 0});  // 2 m scale ref
-
-    // Material test row: dielectric (front) and metal (back), roughness 0.1 → 0.9.
-    for (int i = 0; i < 5; ++i) {
-        const float rough = 0.1f + 0.2f * float(i);
-        const float x = -9.0f + 2.5f * float(i);
-        addSphere(v, {x, 1.0f, 9.0f}, 1.0f, {{0.75f, 0.12f, 0.10f}, rough, 0});
-        addSphere(v, {x, 1.0f, 12.0f}, 1.0f, {{0.95f, 0.80f, 0.45f}, rough, 1});
-    }
-
-    // Fog markers: 20 m pillars fanning out across the default view, 60 m to 3.2 km away.
-    float d = 60.0f, angle = 0.25f;  // radians from +X toward -Z
-    for (int i = 0; i < 7; ++i, d *= 1.95f, angle += 0.12f) {
-        const glm::vec3 at{std::cos(angle) * d, 10.0f, -std::sin(angle) * d};
-        addBox(v, at, {4, 10, 4}, {{0.65f, 0.65f, 0.65f}, 0.8f, 0});
-    }
-    return v;
-}
 
 void setMat4(const gl::Program& p, const char* name, const glm::mat4& m) {
     glUniformMatrix4fv(glGetUniformLocation(p.get(), name), 1, GL_FALSE, glm::value_ptr(m));
@@ -104,8 +28,10 @@ const glm::mat4 kClipToTexture{0.5f, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0.5f, 0, 0.5f
 
 bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !sky_ || !tonemap_ || !shadow_) return false;
+    if (!pbr_ || !sky_ || !tonemap_ || !shadow_ || !skyBake_.ready() || !materials_.ready())
+        return false;
     createShadowMap();
 
     const std::vector<Vertex> verts = buildTestScene();
@@ -126,11 +52,13 @@ bool Renderer::init(const std::string& shaderDir) {
     };
     const Attr attrs[] = {{3, offsetof(Vertex, pos)},
                           {3, offsetof(Vertex, normal)},
+                          {2, offsetof(Vertex, uv)},
                           {3, offsetof(Vertex, color)},
-                          {2, offsetof(Vertex, material)}};
-    for (GLuint a = 0; a < 4; ++a) {
+                          {1, offsetof(Vertex, material)}};
+    for (GLuint a = 0; a < 5; ++a) {
         glEnableVertexArrayAttrib(id, a);
-        glVertexArrayAttribFormat(id, a, attrs[a].size, GL_FLOAT, GL_FALSE, attrs[a].offset);
+        if (a == 4) glVertexArrayAttribIFormat(id, a, 1, GL_UNSIGNED_INT, attrs[a].offset);
+        else glVertexArrayAttribFormat(id, a, attrs[a].size, GL_FLOAT, GL_FALSE, attrs[a].offset);
         glVertexArrayAttribBinding(id, a, 0);
     }
 
@@ -159,6 +87,9 @@ void Renderer::reloadShaders() {
         }
         e.program = std::move(p);
     }
+    // Bakes read shaders too, so F5 re-bakes the sky and materials.
+    skyBake_.bake(shaderDir_);
+    materials_.bake(shaderDir_);
     std::printf("shaders loaded\n");
     std::fflush(stdout);
 }
@@ -273,7 +204,12 @@ void Renderer::draw(const Camera& camera, int width, int height) {
                        GL_FALSE, glm::value_ptr(shadowMatrix[0]));
     setFloats(pbr_, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
     setFloats(pbr_, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
+    glUniform3fv(glGetUniformLocation(pbr_.get(), "uSkySH"), 9,
+                 glm::value_ptr(skyBake_.irradiance()[0]));
     glBindTextureUnit(1, shadowMap_.get());
+    glBindTextureUnit(2, skyBake_.envMap());
+    glBindTextureUnit(3, materials_.albedo());
+    glBindTextureUnit(4, materials_.detail());
     glBindVertexArray(vao_.get());
     glDrawArrays(GL_TRIANGLES, 0, vertexCount_);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects

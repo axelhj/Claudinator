@@ -1,11 +1,13 @@
 // Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
-// a 4x MSAA HDR target (sky first, then geometry with height fog), then tonemap to the window.
-// Test scene: an 8 m cube, a 2 m box, a roughness/metal sphere row, distant fog markers.
+// a 4x MSAA HDR target (sky first, then textured geometry lit by sun + baked sky light, with
+// height fog), then tonemap to the window. The test scene is buildTestScene() (scene.hpp).
 #pragma once
 
 #include "camera.hpp"
 #include "gl.hpp"
+#include "materials.hpp"
 #include "shadow.hpp"
+#include "sky.hpp"
 
 #include <glm/glm.hpp>
 
@@ -18,7 +20,8 @@ public:
 
     // Loads shaders from `shaderDir` and uploads the test scene. False if shaders fail.
     bool init(const std::string& shaderDir);
-    // Recompiles shaders (F5). Keeps the previous program if a new one fails.
+    // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
+    // if a new one fails.
     void reloadShaders();
     // Leaves the window framebuffer bound with the tonemapped image in it.
     void draw(const Camera& camera, int width, int height);
@@ -31,6 +34,8 @@ private:
 
     std::string shaderDir_;
     gl::Program pbr_, sky_, tonemap_, shadow_;
+    Sky skyBake_;  // environment cubemap + SH irradiance
+    Materials materials_;
 
     // Sun shadow cascades: one layer of a depth array each, one FBO per layer.
     gl::Texture shadowMap_;

@@ -1,16 +1,24 @@
 #version 460 core
 // Forward PBR: GGX specular + Lambert diffuse from the sun (with cascaded PCF shadows),
-// hemisphere ambient, height fog.
+// SH sky irradiance + environment cubemap reflections, baked material textures, height fog.
 // Output is linear HDR; tonemap.frag maps it to the display.
 #include "common.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
+in vec2 vUv;
 in vec3 vColor;
-in vec2 vMaterial;
+flat in uint vMaterial;
 
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
+
+// Sky light baked by src/sky.cpp, materials by src/materials.cpp.
+layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
+layout(binding = 3) uniform sampler2DArray uAlbedo;  // rgb albedo (sRGB), a roughness
+layout(binding = 4) uniform sampler2DArray uDetail;  // rg normal xy, b occlusion, a metallic
+uniform vec3 uSkySH[9];  // irradiance / pi in SH, see src/sh.hpp
+const float kEnvMaxLod = 6.0;  // mip for roughness 1 (2 x 2 texels per face)
 
 // Sun shadows: 2 cascades in one depth array with hardware depth compare.
 const int kCascades = 2;
@@ -77,20 +85,51 @@ vec3 envBRDF(vec3 f0, float roughness, float NdotV) {
     return f0 * ab.x + ab.y;
 }
 
+// Sky irradiance / pi for a surface facing n. Basis order and constants = sh::basis.
+vec3 skyIrradiance(vec3 n) {
+    vec3 e = uSkySH[0] * 0.282095
+           + 0.488603 * (uSkySH[1] * n.y + uSkySH[2] * n.z + uSkySH[3] * n.x)
+           + 1.092548 * (uSkySH[4] * n.x * n.y + uSkySH[5] * n.y * n.z + uSkySH[7] * n.x * n.z)
+           + 0.315392 * uSkySH[6] * (3.0 * n.z * n.z - 1.0)
+           + 0.546274 * uSkySH[8] * (n.x * n.x - n.y * n.y);
+    return max(e, vec3(0.0));
+}
+
+// Tangent frame from screen-space derivatives (Schuler, "Followup: Normal Mapping Without
+// Precomputed Tangents"): T follows +u, B follows +v, so no tangents in the vertex data.
+mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
+    vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+    vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+    vec3 dp2perp = cross(dp2, n), dp1perp = cross(n, dp1);
+    vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 b = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invMax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-30));
+    return mat3(t * invMax, b * invMax, n);
+}
+
 void main() {
-    vec3 n = normalize(vNormal);
+    vec3 geomN = normalize(vNormal);
+    if (!gl_FrontFacing) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
-    if (!gl_FrontFacing) n = -n;
-    float roughness = clamp(vMaterial.x, 0.04, 1.0);
-    float metallic = clamp(vMaterial.y, 0.0, 1.0);
+
+    vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
+    vec4 albedoRough = texture(uAlbedo, tc);
+    vec4 detail = texture(uDetail, tc);
+    vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);
+    tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));
+    vec3 n = normalize(cotangentFrame(geomN, vWorldPos, vUv) * tn);
+
+    float roughness = clamp(albedoRough.a, 0.04, 1.0);
+    float metallic = detail.a;
+    float occlusion = detail.b;
     float a = roughness * roughness;
 
-    vec3 base = vColor;
+    vec3 base = vColor * albedoRough.rgb;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 diffuseColor = base * (1.0 - metallic);
     float NdotV = max(dot(n, v), 1e-4);
 
-    // Sun.
+    // Sun. The shadow lookup uses the geometric normal: normal maps don't move shadow maps.
     vec3 l = kSunDir;
     vec3 h = normalize(l + v);
     float NdotL = max(dot(n, l), 0.0);
@@ -98,14 +137,13 @@ void main() {
     vec3 F = fresnelSchlick(max(dot(v, h), 0.0), f0);
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
-    float shadow = NdotL > 0.0 ? sunShadow(vWorldPos, n) : 0.0;
+    float shadow = dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
     vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
 
-    // Ambient: hemisphere diffuse, sky colour along the reflection for specular.
+    // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.
     vec3 r = reflect(-v, n);
-    vec3 envSpec = r.y >= 0.0 ? skyColor(r) : kGroundBounce;
-    envSpec = mix(envSpec, ambientIrradiance(r), roughness);  // rough = blurry
-    color += diffuseColor * ambientIrradiance(n) + envSpec * envBRDF(f0, roughness, NdotV);
+    vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
+    color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envBRDF(f0, roughness, NdotV));
 
     oColor = vec4(applyFog(color, uCameraPos, vWorldPos), 1.0);
 }

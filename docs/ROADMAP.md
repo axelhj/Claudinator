@@ -23,9 +23,11 @@ Status: [x] done, [ ] todo.
   (also: 4× MSAA HDR target + `tonemap.frag` (ACES), placeholder gradient `sky.frag` that fog shares)
 - [x] **1b ⚠** Sun shadows, 2 cascades, PCF. Files: `src/renderer.*`, `shaders/shadow.vert`, `shaders/pbr.frag`
   (also: pure cascade fitting in `src/shadow.hpp` + `tests/test_shadow.cpp`, `shaders/shadow.frag`, `closeup` view)
-- [ ] **1c** Analytic sky (replaces `skyColor()` in `common.glsl`), reflection cubemap, SH ambient
+- [x] **1c** Analytic sky (replaces `skyColor()` in `common.glsl`), reflection cubemap, SH ambient
   (replaces `ambientIrradiance()`), baked material array + test row. **Tag stage-1.**
   Files: `src/sky.cpp`, `src/materials.cpp`, `shaders/sky.frag`, `shaders/bake_*.frag`
+  (also: pure `src/sh.hpp` + `tests/test_sh.cpp`, `src/material_id.hpp`, test scene moved to
+  `src/scene.*` with uv + material id per vertex, `materials` view)
 
 ## Stage 2 — Grid + streaming
 - [ ] **2a** `grid.hpp`, `rng.hpp`, tests. Files: `src/grid.hpp`, `src/rng.hpp`, `tests/test_rng.cpp`, `tests/test_grid.cpp`
