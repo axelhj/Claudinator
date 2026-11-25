@@ -1,0 +1,86 @@
+#include "gen/yard.hpp"
+
+#include "gen/fence.hpp"
+#include "rng.hpp"
+
+#include <array>
+
+namespace gen {
+namespace {
+
+using S = FenceStyle;
+
+constexpr std::array<S, 5> kFronts{S::Picket, S::Iron, S::BrickWall, S::Hedge, S::Picket};
+constexpr std::array<S, 4> kBacks{S::Board, S::Hedge, S::ChainLink, S::Board};
+constexpr std::array<glm::vec3, 5> kPaints{{{0.95f, 0.95f, 0.92f},
+                                            {0.95f, 0.95f, 0.92f},
+                                            {0.85f, 0.9f, 0.95f},
+                                            {0.95f, 0.88f, 0.8f},
+                                            {0.7f, 0.82f, 0.72f}}};
+
+glm::vec3 colourOf(S style, Rng& r) {
+    switch (style) {
+        case S::Picket: return r.pick(kPaints);
+        case S::Board: return r.chance(0.6f) ? glm::vec3(0.62f, 0.46f, 0.32f) : glm::vec3(0.58f, 0.56f, 0.52f);
+        case S::Iron: return glm::vec3(0.05f);
+        case S::ChainLink: return glm::vec3(0.7f, 0.7f, 0.68f);
+        case S::BrickWall: return {0.85f, 0.75f, 0.7f};
+        default: return glm::vec3(r.uniform(0.85f, 1.15f));
+    }
+}
+
+FenceSpec spec(S style, bool front, Rng& r) {
+    FenceSpec s;
+    s.style = style;
+    s.color = colourOf(style, r);
+    s.height = style == S::Hedge      ? (front ? r.uniform(0.9f, 1.3f) : r.uniform(1.6f, 2.1f))
+               : style == S::BrickWall ? r.uniform(0.6f, 0.9f)
+               : style == S::ChainLink ? 1.5f
+               : front                 ? r.uniform(0.85f, 1.1f)
+                                       : r.uniform(1.7f, 1.95f);
+    s.missing = r.chance(0.15f) ? 0.12f : 0.01f;  // some owners let it go
+    s.lean = r.chance(0.2f) ? 0.15f : 0.02f;
+    s.seed = r.next();
+    return s;
+}
+
+}  // namespace
+
+void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
+                   const town::Plot& plot, int lod) {
+    if (lod >= 2) return;
+    const glm::dvec2 origin = grid::cellOrigin(cell);
+    const GroundFn ground = [&](glm::vec2 xz) {
+        return float(plan.island().ground(origin + glm::dvec2(xz)));
+    };
+    // The lot line (the plot plus the gap round it), cell-local.
+    const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
+    const glm::vec2 h = glm::vec2(plot.size * 0.5) + 0.5f;
+    const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
+    const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 0.6f) / h.x;  // half, as x
+
+    if (plot.zone == grid::Zone::Industrial) {
+        Rng rr(rng::hash(plot.seed, 0xFE11));
+        FenceSpec s = spec(S::ChainLink, false, rr);
+        s.height = 2.1f, s.barbed = true;
+        fenceRun(m, {at(-gate, 1), at(-1, 1), at(-1, -1), at(1, -1), at(1, 1), at(gate, 1)}, s, ground, lod);
+        return;
+    }
+    if (plot.zone != grid::Zone::Residential) return;
+
+    Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));  // the neighbourhood's palette
+    const S frontA = hood.pick(kFronts), frontB = hood.pick(kFronts), back = hood.pick(kBacks);
+    Rng rr(rng::hash(plot.seed, 0xFE12));
+    if (!rr.chance(0.2f)) {  // a few front yards stay open
+        const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
+        fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod);
+        fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod);
+    }
+    const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
+    const float frontYard = 1.0f - 5.0f / h.y;
+    const bool drawBack = plot.front.y > 1e-6 || (plot.front.y > -1e-6 && plot.front.x > 0.0);
+    if (drawBack) fenceRun(m, {at(-1, frontYard), at(-1, -1), at(1, -1)}, s, ground, lod);
+    else fenceRun(m, {at(-1, frontYard), at(-1, -1)}, s, ground, lod);
+}
+
+}  // namespace gen

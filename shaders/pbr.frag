@@ -4,6 +4,7 @@
 // Output is linear HDR; tonemap.frag maps it to the display.
 #include "common.glsl"
 #include "window.glsl"
+#include "fence.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -153,6 +154,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 }
 
 void main() {
+    if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
     vec3 geomN = normalize(vNormal);
     if (!gl_FrontFacing) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
@@ -178,7 +180,7 @@ void main() {
     }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vWindowId != 0u) {
+    if (vWindowId != 0u && vMaterial != kFenceMaterial) {
         // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);

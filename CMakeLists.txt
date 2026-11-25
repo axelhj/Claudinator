@@ -60,7 +60,7 @@ endfunction()
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/mesh.cpp src/world.cpp
                            src/terrain.cpp src/neighbourhood.cpp src/roads.cpp src/plots.cpp src/plan.cpp
-                           src/gen/cell.cpp src/gen/road_mesh.cpp src/gen/terrain_mesh.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
+                           src/gen/cell.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/road_mesh.cpp src/gen/terrain_mesh.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
                            src/gen/highrise.cpp src/gen/victorian.cpp

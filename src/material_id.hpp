@@ -19,6 +19,8 @@ enum class Material : std::uint32_t {
     Glass,
     Sand,  // terrain layers: shaders/terrain.glsl blends Ground, Sand and Rock
     Rock,
+    Fence,  // painted wood: tint with the vertex colour; cut-out pattern in shaders/fence.glsl
+    Hedge,
     Count
 };
 

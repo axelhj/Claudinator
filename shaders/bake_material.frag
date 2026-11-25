@@ -12,7 +12,7 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
-          ROCK = 12;
+          ROCK = 12, FENCE = 13, HEDGE = 14;
 
 struct Surface {
     vec3 albedo;
@@ -192,6 +192,21 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.85;
         s.height = 0.05 * big + 0.01 * fine - 0.02 * crack;
         s.ao = 1.0 - 0.4 * crack;
+    } else if (id == FENCE) {
+        // Painted timber: paint over a grain running along x (the fence's length).
+        float grain = noise(vec2(p.x, p.y * 24.0), ivec2(4, 96), 250), n = noise(p, 32, 255);
+        s.albedo = vec3(0.8) * (0.93 + 0.08 * grain + 0.03 * n);
+        s.roughness = 0.6;
+        s.height = 0.0004 * grain;
+    } else if (id == HEDGE) {
+        // Clipped leaves: dark gaps between small leaf clusters, lighter tips.
+        float leaves = 1.0 - voronoiEdge(p, 24, 260), clumps = fbm(p, 6, 265);
+        float tips = noise(p, 96, 270);
+        s.albedo = mix(vec3(0.03, 0.06, 0.02), vec3(0.12, 0.2, 0.06), smoothstep(0.55, 0.95, leaves));
+        s.albedo *= 0.75 + 0.5 * clumps + 0.15 * tips;
+        s.roughness = 0.8;
+        s.height = 0.03 * leaves + 0.02 * clumps;
+        s.ao = 0.55 + 0.45 * smoothstep(0.4, 0.9, leaves);
     }
     return s;
 }

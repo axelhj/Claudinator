@@ -2,6 +2,7 @@
 
 #include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "gen/yard.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -90,6 +91,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         const Mix& mix = kMixes[std::size_t(plot.zone)];
         if (!r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
         Placement p;
+        p.plot = int(i);
         p.type = pickType(r, mix);
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
@@ -130,6 +132,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
             v[i].pos = {xz.x, q.y, xz.y};
             v[i].normal = {r.x * n.x + f.x * n.z, n.y, r.y * n.x + f.y * n.z};
         }
+        if (p.plot >= 0) addPlotFences(m, plan, cell, plan.plots()[std::size_t(p.plot)], lod);
     }
     return v;
 }

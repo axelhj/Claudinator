@@ -65,7 +65,7 @@ constexpr View kViews[] = {
     // Zones. Streets run in the lot gaps: z in [64j, 64j + 8) between groups of 2×2 lots,
     // and z = 64j + 36 between rows of single lots facing each other.
     {"downtown", {-260.0f, 3.0f, -124.0f}, {60.0f, 50.0f, -124.0f}},
-    {"suburb", {1200.0f, 2.5f, 1060.0f}, {1300.0f, 3.5f, 1060.0f}},
+    {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
     {"farms", {2700.0f, 50.0f, 2300.0f}, {2900.0f, 0.0f, 2500.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town

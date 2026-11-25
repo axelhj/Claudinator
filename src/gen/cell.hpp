@@ -30,6 +30,7 @@ struct Placement {
     glm::vec2 centre{0.0f}, forward{0.0f, 1.0f};
     std::uint64_t seed = 0;
     float base = 0.0f, footing = 0.0f;
+    int plot = -1;  // index into town::Plan::plots(); -1 = none (farmsteads)
 };
 
 // The buildings of a cell (same for every LOD). Depends only on (island seed, cell).
