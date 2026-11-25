@@ -3,9 +3,10 @@
 // group of lots is either one big building (a downtown tower block, a big warehouse) or up to
 // four buildings, one per lot; the zone picks the types. The plaza round the town centre stays
 // empty for the test scene and the building showcase.
-// Every building stands on a pad: its lot grown to whole tiles, levelled at the highest ground
-// under it, with concrete sides down into the terrain. Lots on the beach, in the sea, or on
-// ground that drops more than kMaxPadDrop across the pad stay empty.
+// Every building stands at the highest ground of its pad (the lot grown to whole tiles, the
+// same at every LOD), with a foundation skirt round its ground-floor outline down into the
+// terrain. Lots on the beach, in the sea, or on ground that drops more than kMaxPadDrop across
+// the pad stay empty.
 #pragma once
 
 #include "gen/building.hpp"

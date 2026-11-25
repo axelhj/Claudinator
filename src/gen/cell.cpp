@@ -83,17 +83,24 @@ bool fitPad(const CornerHeights& c, Placement& p) {
     return true;
 }
 
-// Pad top (terrain material, so it reads as a levelled garden or yard) and concrete sides.
-void addPad(std::vector<Vertex>& v, const Placement& p) {
-    const glm::vec2 c = p.pad.centre(), h = p.pad.size() * 0.5f;
+// Foundation skirt: stone-coloured walls round the outline of the building's ground-level
+// vertices [first, end) (still at y ~ 0), from p.footing up to p.base. The terrain around the
+// building stays as it is; only the building's own base shows where the ground falls away.
+void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
+    glm::vec2 mn(1e9f), mx(-1e9f);
+    for (std::size_t i = first; i < v.size(); ++i)
+        if (v[i].pos.y <= 0.3f) {
+            mn = glm::min(mn, glm::vec2(v[i].pos.x, v[i].pos.z));
+            mx = glm::max(mx, glm::vec2(v[i].pos.x, v[i].pos.z));
+        }
+    if (mn.x > mx.x) return;
+    const glm::vec2 c = (mn + mx) * 0.5f, h = (mx - mn) * 0.5f;
     const float hh = (p.base - p.footing) * 0.5f, y = p.footing + hh;
-    const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};  // stone-ish retaining wall
-    addQuad(v, {c.x, p.base, c.y}, {0, 0, h.y}, {h.x, 0, 0}, {Material::Ground});
-    for (std::size_t i = v.size() - 6; i < v.size(); ++i) v[i].uv = {};  // level: no rock hint
-    addQuad(v, {p.pad.max.x, y, c.y}, {0, hh, 0}, {0, 0, h.y}, side);  // +x
-    addQuad(v, {p.pad.min.x, y, c.y}, {0, 0, h.y}, {0, hh, 0}, side);  // -x
-    addQuad(v, {c.x, y, p.pad.max.y}, {h.x, 0, 0}, {0, hh, 0}, side);  // +z
-    addQuad(v, {c.x, y, p.pad.min.y}, {0, hh, 0}, {h.x, 0, 0}, side);  // -z
+    const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
+    addQuad(v, {mx.x, y, c.y}, {0, hh, 0}, {0, 0, h.y}, side);  // +x
+    addQuad(v, {mn.x, y, c.y}, {0, 0, h.y}, {0, hh, 0}, side);  // -x
+    addQuad(v, {c.x, y, mx.y}, {h.x, 0, 0}, {0, hh, 0}, side);  // +z
+    addQuad(v, {c.x, y, mn.y}, {0, hh, 0}, {h.x, 0, 0}, side);  // -z
 }
 
 }  // namespace
@@ -151,10 +158,11 @@ std::vector<Vertex> generateCell(const terrain::Island& island, grid::CellCoord 
     addTerrain(v, island, cell, lod);
     MeshBuilder m(v);
     for (const Placement& p : planCell(island, cell)) {
-        addPad(v, p);
         const std::size_t first = v.size();
         generateBuilding(m, p.type, p.seed, p.lot, p.front, lod);  // stands on y = 0
-        for (std::size_t i = first; i < v.size(); ++i) v[i].pos.y += p.base;
+        const std::size_t end = v.size();
+        addFoundation(v, first, p);
+        for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
     }
     return v;
 }

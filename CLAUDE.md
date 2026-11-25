@@ -29,7 +29,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, beach, cliffs, rock, industry, farms, aerial, top; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, beach, cliffs, hillside, rock, industry, farms, aerial, top; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -70,8 +70,8 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   (3×3-tile lots, 4-tile pitch; per 2×2 lot group one big building or one per lot; zone `Mix` =
   build/merge chance + type weights; plaza r 64 m empty), `generateCell(seed, cell, lod)` = ground
   quad + `generateBuilding` per placement. Rng per lot `hash(seed, cellX, cellZ, lotIdx)`, per group
-  `hash(..., 1000 + firstLotIdx)`. Pads: lot grown to whole tiles, top at the highest tile corner, concrete
-  sides to the lowest; lots below `kMinPadGround` or dropping > `kMaxPadDrop` stay empty; buildings shifted up
+  `hash(..., 1000 + firstLotIdx)`. Pads: lot grown to whole tiles; the building stands at its highest tile
+  corner with a foundation skirt (round its ground-level outline) down to the lowest; lots below `kMinPadGround` or dropping > `kMaxPadDrop` stay empty; buildings shifted up
   by `Placement::base`. Overloads taking a seed build the `Island` (tests)
 - `src/gen/terrain_mesh.hpp/.cpp` — `addTerrain(out, island, cell, lod)`: 32/16/8 quads per side of
   `Island::ground`, edge skirts 3/10/30 m, uv.x = 4 m slope (rock hint); cells deeper than 30 m skipped
