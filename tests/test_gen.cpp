@@ -150,6 +150,29 @@ TEST_CASE("facade at every LOD: valid, fewer vertices, LOD1/2 walls cover the wh
     }
 }
 
+TEST_CASE("glass strips carry the strip bit and count panes in uv.x; single windows don't") {
+    FacadeSpec s = testFacade();
+    s.a = s.b = defaultWindow(WindowKind::Ribbon);
+    s.a.glass = s.b.glass = Glass::Office;
+    const Wall wall = footprintWalls({0, 0}, {20, 14}, 0.0f)[2];
+    for (int lod = 0; lod < 2; ++lod) {
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        buildFacade(m, wall, s, 0, lod);
+        int strips = 0, singles = 0;
+        for (const Vertex& x : v) {
+            if (x.windowId == 0) continue;
+            const bool strip = (x.windowId & kWindowStrip) != 0;
+            strips += strip;
+            singles += !strip;
+            if (strip) CHECK(((x.windowId >> 28) & 3u) == std::uint32_t(Glass::Office));
+            else CHECK(x.uv.x <= 1.0001f);
+        }
+        CHECK(strips > 0);    // upper floors
+        CHECK(singles > 0);   // ground floor modules
+    }
+}
+
 TEST_CASE("painted facade id packs the module") {
     const WindowSpec w = defaultWindow(WindowKind::Punched);
     const std::uint32_t id = paintedFacadeId(3.0f, 3.3f, w, 2);

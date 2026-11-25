@@ -36,7 +36,7 @@ void stripFloor(MeshBuilder& m, const Frame& f, Rect band, const WindowSpec& a,
     const Rect o = openingIn(band, a);
     const float d = a.depth, zg = lod >= 1 ? 0.02f : -d + 0.03f;
     m.surface = {Material::Glass, a.glassTint};
-    m.windowId = id;
+    m.windowId = id | kWindowStrip;
     m.quad(f.at(o.min.x, o.min.y, zg), f.at(o.max.x, o.min.y, zg), f.at(o.max.x, o.max.y, zg),
            f.at(o.min.x, o.max.y, zg), {0, 0}, {float(panes), 0}, {float(panes), 1}, {0, 1});
     m.windowId = 0;

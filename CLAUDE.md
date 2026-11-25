@@ -28,7 +28,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, facade, downtown, suburb, industry, farms, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, aerial, top), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), flyover benchmark (`Fly` states, `FlyoverReport`), Optimus export
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
@@ -64,7 +64,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   quad + `generateBuilding` per placement. Rng per lot `hash(seed, cellX, cellZ, lotIdx)`, per group
   `hash(..., 1000 + firstLotIdx)`
 - `src/gen/windows.hpp/.cpp` — `WindowKind` (10 kinds), `WindowSpec`, `defaultWindow/randomWindow`,
-  `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 28..30 glass class), `openingIn`,
+  `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 30 = `kWindowStrip`, 28..29 glass class), `openingIn`,
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
 - `src/gen/windows_compound.cpp` — `addBay`, `addDormer`, `buildWindowShowcase` (in the test scene)
 - `src/gen/facade.hpp/.cpp` — `FacadeSpec` (floors, bay, A/B rhythm, ground/top/door), `windowAt`,
@@ -86,7 +86,8 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → tonemap to window. Texture units: 1 shadow, 2 env, 3 albedo, 4 detail
-- `shaders/` — `window.glsl` (per-window glass look from windowId, LOD2 `paintedWindow`), `common.glsl` (sun, Preetham sky `skyRadiance()`, ground, fog, exposure; tune + F5),
+- `shaders/` — `window.glsl` (per-window glass look from windowId: interior-mapped room behind
+  the glass, blinds, lights; LOD2 `paintedWindow`; strips (bit 30) get painted mullions in pbr.frag), `common.glsl` (sun, Preetham sky `skyRadiance()`, ground, fog, exposure; tune + F5),
   `pbr.vert/.frag` (GGX + Lambert, 3×3 bilinear PCF with normal offset + cascade blend,
   SH ambient, env cubemap with lod = roughness·6, normal maps via cotangent frame, height fog),
   `shadow.vert/.frag` (depth only), `fullscreen.vert`, `sky.frag` (sky + sun disc),

@@ -109,6 +109,47 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     return mat3(t * invMax, b * invMax, n);
 }
 
+// World-space change of position per unit of uv (exact on flat, affinely mapped faces).
+void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
+    vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+    vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+    float det = duv1.x * duv2.y - duv2.x * duv1.y;
+    float inv = abs(det) > 1e-14 ? 1.0 / det : 0.0;
+    dpdu = (dp1 * duv2.y - dp2 * duv1.y) * inv;
+    dpdv = (dp2 * duv1.x - dp1 * duv2.x) * inv;
+}
+
+// Aluminium mullions painted on flat glass strips (LOD1, and floors above detailFloors, where
+// there is no frame geometry; at LOD0 the real bars cover them): one on every pane line, rails
+// along the top and bottom, a transom at a curtain wall's ceiling line. A rounded profile in
+// the normal and a dark groove on the glass beside each bar give the relief.
+void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, vec3 tint,
+                   inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
+                   inout float occlusion, inout vec3 n, inout vec3 emissive) {
+    const float hw = 0.035;  // half width, metres
+    vec2 fw = fwidth(uv) * metres + 1e-4;  // metres per pixel
+    float sx = (uv.x - round(uv.x)) * metres.x;
+    float y = uv.y * metres.y;
+    float sy = y < 0.5 * metres.y ? y : y - metres.y;
+    float transom = metres.y - 0.75;
+    if (((id >> 28) & 3u) == kGlassCurtain && abs(y - transom) < abs(sy)) sy = y - transom;
+    vec2 d = abs(vec2(sx, sy));
+    vec2 m = 1.0 - smoothstep(vec2(hw) - fw, vec2(hw) + fw, d);
+    float mask = max(m.x, m.y);
+    occlusion *= mix(0.55, 1.0, smoothstep(hw, hw + 0.06, min(d.x, d.y)));  // groove
+    if (mask <= 0.0) return;
+    vec3 profile = m.x >= m.y ? t * clamp(sx / hw, -1.0, 1.0) : b * clamp(sy / hw, -1.0, 1.0);
+    bool bronze = windowRand(floatBitsToUint(dot(tint, vec3(1.0, 3.0, 7.0))), 22u) < 0.35;
+    vec3 metal = bronze ? vec3(0.16, 0.13, 0.1) : vec3(0.6, 0.61, 0.63);
+    base = mix(base, metal, mask);
+    f0 = mix(f0, metal, mask);
+    metallic = mix(metallic, 1.0, mask);
+    roughness = mix(roughness, 0.35, mask);
+    occlusion = mix(occlusion, 1.0, mask);
+    n = normalize(mix(n, normalize(geomN + 0.8 * profile), mask));
+    emissive *= 1.0 - mask;
+}
+
 void main() {
     vec3 geomN = normalize(vNormal);
     if (!gl_FrontFacing) geomN = -geomN;
@@ -128,29 +169,54 @@ void main() {
     vec3 base = vColor * albedoRough.rgb;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vMaterial == kGlassMaterial && vWindowId != 0u) {
-        // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id itself);
-        // bits 20..27 (the "tenant" of that floor) stay shared.
-        float pane = max(floor(vUv.x - 1e-3), 0.0);
-        uint id = vWindowId;
-        if (pane > 0.0)
-            id = (id & 0xFFF00000u) | ((id ^ windowHash(uint(pane))) & 0x000FFFFFu) | 1u;
-        emissive = windowLook(id, vec2(vUv.x - pane, vUv.y), vColor, base, roughness, f0);
-    }
-    if ((vWindowId >> 31) != 0u) {  // LOD2 wall with painted windows: blend in glass
-        uint winId;
-        vec2 winUv;
-        float cover = paintedWindow(vWindowId, vUv, winId, winUv);
-        vec3 gBase = vec3(0.0), gF0 = vec3(0.04);
-        float gRough = 0.05;
-        vec3 gEmit = windowLook(winId, winUv, vec3(1.0), gBase, gRough, gF0);
-        base = mix(base, gBase, cover);
-        roughness = mix(roughness, gRough, cover);
-        f0 = mix(f0, gF0, cover);
-        metallic *= 1.0 - cover;
-        occlusion = mix(occlusion, 1.0, cover);
-        n = normalize(mix(n, geomN, cover));
-        emissive = gEmit * cover;
+    if (vWindowId != 0u) {
+        // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
+        vec3 dpdu, dpdv;
+        uvTangents(vWorldPos, vUv, dpdu, dpdv);
+        vec2 metres = max(vec2(length(dpdu), length(dpdv)), vec2(1e-4));
+        vec3 ray = -v;
+        vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
+        if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u) {
+            // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id
+            // itself); bits 20..27 (the "tenant" of that floor) stay shared. Rooms span a few
+            // panes, or the whole floor when open plan.
+            float pane = max(floor(vUv.x - 1e-3), 0.0);
+            uint id = vWindowId & ~kWindowStrip;
+            uint room = id;
+            vec2 span = vec2(0.0);
+            if ((vWindowId & kWindowStrip) != 0u) {
+                if (pane > 0.0)
+                    id = (id & 0xFFF00000u) | ((id ^ windowHash(uint(pane))) & 0x000FFFFFu) | 1u;
+                uint tenant = (id >> 20) & 0xFFu;
+                float n = windowRand(tenant, 20u) < 0.35
+                              ? 64.0
+                              : max(round(mix(3.5, 7.0, windowRand(tenant, 21u)) / metres.x), 1.0);
+                float k = floor(vUv.x / n);
+                room = windowHash(vWindowId ^ uint(k + 1.0));
+                span = (vec2(k, k + 1.0) * n - pane) * metres.x;
+            }
+            emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
+                                  base, roughness, f0);
+            if ((vWindowId & kWindowStrip) != 0u)
+                stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
+                              base, roughness, metallic, f0, occlusion, n, emissive);
+        }
+        if ((vWindowId >> 31) != 0u) {  // LOD2 wall with painted windows: blend in glass
+            uint winId;
+            vec2 winUv, winSize;
+            float cover = paintedWindow(vWindowId, vUv, winId, winUv, winSize);
+            vec3 gBase = vec3(0.0), gF0 = vec3(0.04);
+            float gRough = 0.05;
+            vec3 gEmit = windowLook(winId, winId, winUv, winSize, dir, vec2(0.0), vec3(1.0), gBase,
+                                    gRough, gF0);
+            base = mix(base, gBase, cover);
+            roughness = mix(roughness, gRough, cover);
+            f0 = mix(f0, gF0, cover);
+            metallic *= 1.0 - cover;
+            occlusion = mix(occlusion, 1.0, cover);
+            n = normalize(mix(n, geomN, cover));
+            emissive = gEmit * cover;
+        }
     }
     float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
@@ -170,8 +236,9 @@ void main() {
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
-    color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envBRDF(f0, roughness, NdotV));
-    color += emissive;
+    vec3 envF = envBRDF(f0, roughness, NdotV);
+    color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
+    color += emissive * (1.0 - envF);  // light from rooms: less gets out at grazing angles
 
     oColor = vec4(applyFog(color, uCameraPos, vWorldPos), 1.0);
 }

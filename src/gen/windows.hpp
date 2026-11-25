@@ -55,8 +55,11 @@ WindowSpec randomWindow(Rng& r, WindowKind k);
 WindowSpec defaultDoor();
 
 // windowId bit layout (shared with shaders/window.glsl):
-//   bit 31 = 0: a real window. Bits 28..30 = Glass class, bits 0..27 = per-window seed (≠ 0).
+//   bit 31 = 0: a real window. Bits 28..29 = Glass class, bit 30 = kWindowStrip (a glass strip
+//   whose uv.x counts panes; the shader paints mullions and spans rooms over several panes),
+//   bits 0..27 = per-window seed (≠ 0).
 //   bit 31 = 1: a LOD2 painted facade (see facade.hpp).
+inline constexpr std::uint32_t kWindowStrip = 0x40000000u;
 std::uint32_t windowId(std::uint64_t seed, Glass g);
 
 // The opening for `spec` inside one module `cell` (wall-frame rect: one bay × one storey):
