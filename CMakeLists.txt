@@ -45,15 +45,35 @@ target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
 add_library(glad STATIC third_party/glad/src/gl.c)
 target_include_directories(glad SYSTEM PUBLIC third_party/glad/include)
 
-# ---- Our code --------------------------------------------------------------
-add_executable(town src/main.cpp src/gl.cpp)
-target_link_libraries(town PRIVATE SDL3::SDL3-static glm::glm glad imgui)
-target_compile_options(town PRIVATE -Wall -Wextra -Werror)
-target_link_options(town PRIVATE -static)
+add_library(stb STATIC third_party/stb/stb_impl.c)
+target_include_directories(stb SYSTEM PUBLIC third_party/stb)
 
-# Debug: undefined-behaviour checks that trap (no runtime library needed),
-# plus bounds-checked standard containers.
-target_compile_options(town PRIVATE
-  $<$<CONFIG:Debug>:-fsanitize=undefined -fsanitize-trap=undefined>)
-target_compile_definitions(town PRIVATE
-  $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+# ---- Our code --------------------------------------------------------------
+# Flags for every target we write: zero warnings; Debug adds undefined-behaviour
+# checks that trap (no runtime library needed) and bounds-checked std containers.
+function(town_options target)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror
+    $<$<CONFIG:Debug>:-fsanitize=undefined -fsanitize-trap=undefined>)
+  target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+endfunction()
+
+# Pure code (no GL, no SDL): shared by the app and the tests.
+add_library(townlib STATIC src/shader_src.cpp)
+target_include_directories(townlib PUBLIC src)
+target_link_libraries(townlib PUBLIC glm::glm)
+town_options(townlib)
+
+add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp)
+target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
+target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
+target_link_options(town PRIVATE -static)
+town_options(town)
+
+# ---- Tests -----------------------------------------------------------------
+enable_testing()
+add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_shader_src.cpp)
+target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
+target_link_libraries(town_tests PRIVATE townlib)
+target_link_options(town_tests PRIVATE -static)
+town_options(town_tests)
+add_test(NAME unit COMMAND town_tests)

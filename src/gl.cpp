@@ -1,9 +1,14 @@
 #include "gl.hpp"
 
-#include <glad/gl.h>
+#include "shader_src.hpp"
+
+#include <stb_image_write.h>
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <vector>
 
 namespace gl {
 namespace {
@@ -19,8 +24,9 @@ const char* typeName(GLenum type) {
     }
 }
 
-void GLAPIENTRY onDebugMessage(GLenum, GLenum type, GLuint id, GLenum severity, GLsizei,
+void GLAPIENTRY onDebugMessage(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei,
                                const GLchar* message, const void*) {
+    if (source == GL_DEBUG_SOURCE_SHADER_COMPILER) return;  // compileProgram reports these
     const bool fatal = type == GL_DEBUG_TYPE_ERROR || type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR ||
                        severity == GL_DEBUG_SEVERITY_HIGH;
     std::fprintf(stderr, "[GL %s #%u] %s\n", typeName(type), id, message);
@@ -28,6 +34,42 @@ void GLAPIENTRY onDebugMessage(GLenum, GLenum type, GLuint id, GLenum severity, 
         std::fflush(stderr);
         std::abort();
     }
+}
+
+std::optional<std::string> readFile(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return std::nullopt;
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+// Compiles one stage; returns 0 and appends to `log` on failure.
+GLuint compileStage(GLenum stage, const std::string& dir, const std::string& file,
+                    std::string& log) {
+    std::string error;
+    const auto src = expandIncludes(
+        file, [&](const std::string& name) { return readFile(dir + "/" + name); }, error);
+    if (!src) {
+        log += error + "\n";
+        return 0;
+    }
+    const GLuint shader = glCreateShader(stage);
+    const char* text = src->text.c_str();
+    glShaderSource(shader, 1, &text, nullptr);
+    glCompileShader(shader);
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (ok) return shader;
+
+    char buf[4096];
+    glGetShaderInfoLog(shader, sizeof buf, nullptr, buf);
+    log += file + " failed to compile";
+    for (size_t i = 0; i < src->files.size(); ++i)
+        log += (i ? ", " : "  [source ") + std::to_string(i) + "=" + src->files[i];
+    log += "]\n" + std::string(buf);
+    glDeleteShader(shader);
+    return 0;
 }
 
 }  // namespace
@@ -43,8 +85,48 @@ void installDebugCallback() {
     // Drivers (NVIDIA especially) chat about buffer placement; keep only real issues.
     glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr,
                           GL_FALSE);
+    // Known-harmless NVIDIA performance notes: 131218 = shader recompiled for GL state,
+    // 131154 = glReadPixels syncs with rendering (only --shot does that).
+    const GLuint mutedPerf[] = {131218, 131154};
+    glDebugMessageControl(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_PERFORMANCE, GL_DONT_CARE, 2,
+                          mutedPerf, GL_FALSE);
 }
 
 const char* rendererName() { return reinterpret_cast<const char*>(glGetString(GL_RENDERER)); }
+
+Program compileProgram(const std::string& dir, const std::string& vertFile,
+                       const std::string& fragFile, std::string& log) {
+    const GLuint vs = compileStage(GL_VERTEX_SHADER, dir, vertFile, log);
+    const GLuint fs = compileStage(GL_FRAGMENT_SHADER, dir, fragFile, log);
+    if (!vs || !fs) {
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
+        return {};
+    }
+    Program program(glCreateProgram());
+    glAttachShader(program.get(), vs);
+    glAttachShader(program.get(), fs);
+    glLinkProgram(program.get());
+    glDeleteShader(vs);  // flagged for deletion; freed with the program
+    glDeleteShader(fs);
+    GLint ok = 0;
+    glGetProgramiv(program.get(), GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char buf[4096];
+        glGetProgramInfoLog(program.get(), sizeof buf, nullptr, buf);
+        log += vertFile + " + " + fragFile + " failed to link\n" + buf;
+        return {};
+    }
+    return program;
+}
+
+bool saveScreenshot(const std::string& path, int width, int height) {
+    std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 3);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    stbi_flip_vertically_on_write(1);  // GL rows start at the bottom
+    return stbi_write_png(path.c_str(), width, height, 3, pixels.data(), width * 3) != 0;
+}
 
 }  // namespace gl

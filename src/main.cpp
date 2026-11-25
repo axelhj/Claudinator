@@ -1,10 +1,16 @@
-// town: window, GL 4.6 core context, ImGui overlay, main loop.
-//   --frames N   quit after N frames (for automated checks)
+// town: window, GL 4.6 core context, input, ImGui overlay, main loop.
+//   --seed N       world seed (unused until stage 2)
+//   --view NAME    start at a named camera pose (see kViews)
+//   --shot PATH    render a few frames, save PATH as PNG (no overlay), exit
+//   --frames N     quit after N frames (for automated checks)
+// Controls: hold right mouse + WASD to move, Q/E down/up, Shift fast,
+//           Tab fly/walk, F5 reload shaders, Esc quit.
+#include "camera.hpp"
 #include "gl.hpp"
+#include "renderer.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
-#include <glad/gl.h>
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
@@ -12,6 +18,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+
+#ifndef TOWN_SHADER_DIR
+#error "TOWN_SHADER_DIR must be defined by the build"
+#endif
 
 // Ask Optimus / PowerXpress laptops to run us on the discrete GPU.
 extern "C" {
@@ -21,17 +32,39 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 namespace {
 
+struct View {
+    const char* name;
+    glm::vec3 pos;
+    glm::vec3 target;
+};
+constexpr View kViews[] = {
+    {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
+};
+
 struct Options {
+    unsigned long seed = 42;
+    std::string view = "default";
+    std::string shot;  // empty = interactive
     long frames = -1;  // -1 = run until closed
 };
 
 Options parseArgs(int argc, char** argv) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc)
-            o.frames = std::strtol(argv[++i], nullptr, 10);
+    for (int i = 1; i + 1 < argc; ++i) {
+        const char* a = argv[i];
+        if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
+        else if (!std::strcmp(a, "--view")) o.view = argv[++i];
+        else if (!std::strcmp(a, "--shot")) o.shot = argv[++i];
+        else if (!std::strcmp(a, "--frames")) o.frames = std::strtol(argv[++i], nullptr, 10);
     }
+    if (!o.shot.empty()) o.frames = 3;  // let the window settle, then capture the last frame
     return o;
+}
+
+const View* findView(const std::string& name) {
+    for (const View& v : kViews)
+        if (name == v.name) return &v;
+    return nullptr;
 }
 
 bool fail(const char* what) {
@@ -50,7 +83,7 @@ struct FrameStats {
     }
 };
 
-void drawOverlay(const FrameStats& stats) {
+void drawOverlay(const FrameStats& stats, const Camera& cam) {
     ImGui::SetNextWindowPos({10, 10});
     ImGui::SetNextWindowBgAlpha(0.4f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
@@ -63,11 +96,33 @@ void drawOverlay(const FrameStats& stats) {
         ImGui::Text("%.2f ms  (%.0f fps)", 1000.0f / io.Framerate, io.Framerate);
         ImGui::PlotLines("##ms", stats.ms, FrameStats::kCount, stats.next, "frame ms", 0.0f,
                          33.3f, {240, 50});
+        ImGui::Text("%s  pos %.1f %.1f %.1f", cam.walk ? "walk" : "fly", cam.pos.x, cam.pos.y,
+                    cam.pos.z);
+        ImGui::TextDisabled("RMB+WASD move, Q/E, Shift, Tab, F5");
     }
     ImGui::End();
 }
 
+CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
+    CameraInput in;
+    if (ImGui::GetIO().WantCaptureKeyboard) return in;
+    const bool* k = SDL_GetKeyboardState(nullptr);
+    in.move.x = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
+    in.move.y = float(k[SDL_SCANCODE_E]) - float(k[SDL_SCANCODE_Q]);
+    in.move.z = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
+    in.fast = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
+    if (looking) in.look = mouseDelta;
+    return in;
+}
+
 bool run(const Options& opt) {
+    const View* view = findView(opt.view);
+    if (!view) {
+        std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());
+        for (const View& v : kViews) std::fprintf(stderr, " %s", v.name);
+        std::fprintf(stderr, "\n");
+        return false;
+    }
     if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -92,10 +147,13 @@ bool run(const Options& opt) {
         return false;
     }
     gl::installDebugCallback();
-    std::printf("OpenGL %d.%d  %s\n", GLAD_VERSION_MAJOR(version),
-                GLAD_VERSION_MINOR(version), gl::rendererName());
+    std::printf("OpenGL %d.%d  %s  seed %lu\n", GLAD_VERSION_MAJOR(version),
+                GLAD_VERSION_MINOR(version), gl::rendererName(), opt.seed);
     std::fflush(stdout);
     SDL_GL_SetSwapInterval(1);
+
+    Renderer renderer;
+    if (!renderer.init(TOWN_SHADER_DIR)) return false;
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -103,40 +161,69 @@ bool run(const Options& opt) {
     ImGui_ImplSDL3_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 460 core");
 
+    Camera camera;
+    camera.pos = view->pos;
+    camera.lookAt(view->target);
+
     FrameStats stats;
-    bool running = true;
+    bool running = true, looking = false, shotOk = true;
     for (long frame = 0; running && frame != opt.frames; ++frame) {
+        glm::vec2 mouseDelta{0.0f};
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
-            if (event.type == SDL_EVENT_QUIT) running = false;
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)
-                running = false;
+            const bool uiMouse = ImGui::GetIO().WantCaptureMouse;
+            switch (event.type) {
+                case SDL_EVENT_QUIT: running = false; break;
+                case SDL_EVENT_KEY_DOWN:
+                    if (event.key.key == SDLK_ESCAPE) running = false;
+                    if (event.key.key == SDLK_F5) renderer.reloadShaders();
+                    if (event.key.key == SDLK_TAB) camera.walk = !camera.walk;
+                    break;
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                    if (event.button.button == SDL_BUTTON_RIGHT && !uiMouse) looking = true;
+                    break;
+                case SDL_EVENT_MOUSE_BUTTON_UP:
+                    if (event.button.button == SDL_BUTTON_RIGHT) looking = false;
+                    break;
+                case SDL_EVENT_MOUSE_MOTION:
+                    mouseDelta += glm::vec2(event.motion.xrel, event.motion.yrel);
+                    break;
+                default: break;
+            }
         }
+        if (looking != SDL_GetWindowRelativeMouseMode(window))
+            SDL_SetWindowRelativeMouseMode(window, looking);
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        stats.add(ImGui::GetIO().DeltaTime * 1000.0f);
-        drawOverlay(stats);
+        const float dt = ImGui::GetIO().DeltaTime;
+        stats.add(dt * 1000.0f);
+        camera.update(readCameraInput(looking, mouseDelta), dt);
+        if (opt.shot.empty()) drawOverlay(stats, camera);
         ImGui::Render();
 
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        glViewport(0, 0, w, h);
-        glClearColor(0.53f, 0.74f, 0.92f, 1.0f);  // sunny sky blue
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        renderer.draw(camera, w, h);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (!opt.shot.empty() && frame == opt.frames - 1) {
+            shotOk = gl::saveScreenshot(opt.shot, w, h);
+            std::printf(shotOk ? "saved %s (%dx%d)\n" : "FAILED to save %s (%dx%d)\n",
+                        opt.shot.c_str(), w, h);
+        }
         SDL_GL_SwapWindow(window);
     }
 
+    renderer = Renderer();  // free GL objects while the context still exists
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return true;
+    return shotOk;
 }
 
 }  // namespace

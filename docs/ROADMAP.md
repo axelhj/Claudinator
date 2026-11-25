@@ -15,8 +15,8 @@ Status: [x] done, [ ] todo.
   Files: `CMakeLists.txt`, `CMakePresets.json`, `src/main.cpp`, `third_party/glad/`
 - [x] **0b** ImGui overlay (frame time, `GL_RENDERER`), GL debug callback that asserts, `NvOptimusEnablement`.
   Files: `CMakeLists.txt`, `src/main.cpp`, `src/gl.hpp/.cpp`
-- [ ] **0c** Fly/walk camera, shader hot reload (F5) + `#include`, `--shot`, doctest + ctest, lit cube on a plane. **Tag stage-0.**
-  Files: `src/main.cpp`, `src/camera.hpp`, `src/renderer.hpp/.cpp`, `shaders/`, `tests/`, `third_party/stb/`
+- [x] **0c** Fly/walk camera, shader hot reload (F5) + `#include`, `--shot`, doctest + ctest, lit cube on a plane. **Tag stage-0.**
+  Files: `src/main.cpp`, `src/camera.hpp`, `src/renderer.hpp/.cpp`, `src/shader_src.*`, `shaders/`, `tests/`, `third_party/stb/`, `third_party/doctest/`
 
 ## Stage 1 — Lighting
 - [ ] **1a** PBR forward, sun, tonemap, fog. Files: `src/renderer.*`, `shaders/pbr.*`, `shaders/common.glsl`
