@@ -64,6 +64,27 @@ struct HighRiseParams {
 HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod);
 
+// ---- Victorian: 2-3 storeys of tall sash windows, bay windows on the front, porch, steep
+// gabled or hipped shingle roof with dormers or an attic window, optional corner turret,
+// pastel siding with contrasting trim (or brick). -----------------------------------------
+enum class VictorianRoof : std::uint8_t { SideGable, FrontGable, Hip };
+struct VictorianParams {
+    Footprint box;
+    int front = 0;
+    FacadeSpec facade;  // the front (bay window + door); the other walls drop the bay
+    VictorianRoof roof = VictorianRoof::FrontGable;
+    float pitch = 1.0f;  // rise / half span
+    Surface roofSurface{Material::Shingles};
+    int dormers = 0;     // on the front slope (side gable / hip)
+    bool turret = false;
+    int turretCorner = 0;  // 0 = front-left, 1 = front-right
+    bool porch = true;
+    float porchDepth = 2.2f;
+    std::uint64_t seed = 0;
+};
+VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod);
+
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);
@@ -72,6 +93,9 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
 inline const Footprint kShowcaseLot{{-60.0f, -12.0f}, {-36.0f, 12.0f}};
 
 // ---- Shared parts ----------------------------------------------------------------------
+// A box `width` along the front wall and `depth` deep, centred along the front, its front wall
+// `setback` behind the lot's front edge.
+Footprint frontBox(Footprint lot, int front, float width, float depth, float setback);
 // Facade on all four walls; wall i gets face index (i - front) mod 4, so face 0 is the front.
 void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod,
                   float y = 0.0f);

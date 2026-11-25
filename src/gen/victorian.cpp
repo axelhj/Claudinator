@@ -1,0 +1,231 @@
+// Victorian house: foundation, 2-3 storeys of tall sash windows with trim, bay windows and a
+// door on the front, porch with posts and rail, steep shingle roof with dormers or an attic
+// window, chimney, optional corner turret with a conical roof. Pastel siding, contrasting trim.
+#include "gen/building.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+namespace gen {
+namespace {
+
+constexpr float kFoundation = 0.5f;
+constexpr float kOverhang = 0.4f;
+constexpr float kTurretR = 1.8f;
+constexpr float kPi = 3.14159265f;
+
+constexpr std::array<glm::vec3, 8> kPastels{{{0.95f, 0.78f, 0.76f}, {0.74f, 0.85f, 0.95f},
+                                             {0.96f, 0.91f, 0.68f}, {0.76f, 0.91f, 0.78f},
+                                             {0.88f, 0.8f, 0.94f}, {0.97f, 0.95f, 0.9f},
+                                             {0.6f, 0.72f, 0.66f}, {0.95f, 0.85f, 0.7f}}};
+constexpr std::array<glm::vec3, 5> kTrims{{{0.95f, 0.95f, 0.92f}, {0.95f, 0.92f, 0.8f},
+                                           {0.35f, 0.18f, 0.25f}, {0.2f, 0.32f, 0.3f},
+                                           {0.55f, 0.25f, 0.2f}}};
+constexpr std::array<glm::vec3, 4> kRoofs{{{1.0f, 1.0f, 1.0f}, {0.7f, 0.8f, 1.1f},
+                                           {1.3f, 0.85f, 0.75f}, {0.8f, 1.1f, 0.85f}}};
+
+int segments(int lod) { return lod == 0 ? 16 : lod == 1 ? 10 : 6; }
+
+// Glass quad on a cylinder wall facing `d`, uv 0..1 (window.glsl), with a trim surround.
+void turretWindow(MeshBuilder& m, glm::vec3 c, glm::vec3 d, float r, float y0, float w, float h,
+                  const Surface& trim, std::uint32_t id, int lod) {
+    const glm::vec3 t{d.z, 0.0f, -d.x}, up{0, 1, 0};
+    auto at = [&](float x, float y, float out) { return c + d * (r + out) + t * x + up * y; };
+    if (lod == 0) {
+        m.surface = trim;
+        const float e = 0.12f;
+        m.quad(at(-w * 0.5f - e, y0 - e, 0.01f), at(w * 0.5f + e, y0 - e, 0.01f),
+               at(w * 0.5f + e, y0 + h + e, 0.01f), at(-w * 0.5f - e, y0 + h + e, 0.01f), {0, 0},
+               {w + 2 * e, 0}, {w + 2 * e, h + 2 * e}, {0, h + 2 * e});
+    }
+    m.surface = {Material::Glass};
+    m.windowId = id;
+    m.quad(at(-w * 0.5f, y0, 0.02f), at(w * 0.5f, y0, 0.02f), at(w * 0.5f, y0 + h, 0.02f),
+           at(-w * 0.5f, y0 + h, 0.02f), {0, 0}, {1, 0}, {1, 1}, {0, 1});
+    m.windowId = 0;
+}
+
+}  // namespace
+
+VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t seed) {
+    VictorianParams p;
+    p.seed = seed;
+    p.front = front;
+    p.porch = r.chance(0.8f);
+    p.porchDepth = r.uniform(2.0f, 2.6f);
+    const float width = r.uniform(9.0f, 12.0f), depth = r.uniform(10.5f, 13.5f);
+    p.box = frontBox(lot, front, width, depth, p.porchDepth + 1.4f + r.uniform(0.0f, 2.0f));
+
+    const Surface trim{Material::TrimPaint, r.pick(kTrims)};
+    FacadeSpec& f = p.facade;
+    f.seed = seed;
+    f.floors = r.chance(0.35f) ? 3 : 2;
+    f.groundHeight = 3.4f;
+    f.floorHeight = 3.1f;
+    f.bay = r.uniform(2.5f, 3.0f);
+    f.corner = 0.25f;
+    f.wall = r.chance(0.8f) ? Surface{Material::Clapboard, r.pick(kPastels)}
+                            : Surface{Material::Brick, {0.85f, 0.75f, 0.7f}};
+    f.groundWall = f.wall;
+    f.a = randomWindow(r, WindowKind::Sash);
+    f.a.trimSurface = trim;
+    f.a.lintel = f.a.sillTrim = true;
+    f.b = randomWindow(r, WindowKind::Bay);
+    f.b.frameSurface = f.a.frameSurface;
+    f.b.trimSurface = trim;
+    const float bayRoll = r.uniform();
+    f.rhythm = bayRoll < 0.3f ? 0u : 1u;  // bay window in bay 0 (or none)
+    f.rhythmLength = 16;
+    f.symmetric = bayRoll > 0.75f;  // twin bays
+    f.door = true;
+    f.doorSpec = defaultDoor();
+    f.doorSpec.trimSurface = trim;
+    f.doorSpec.frameSurface = {Material::TrimPaint, r.pick(kTrims) * 0.8f};
+    f.topOwn = f.floors == 3;
+    f.top = f.a;
+    f.top.height = 1.2f;
+    f.top.shutters = false;
+
+    const float u = r.uniform();
+    p.roof = u < 0.45f ? VictorianRoof::FrontGable : u < 0.75f ? VictorianRoof::SideGable
+                                                    : VictorianRoof::Hip;
+    p.pitch = r.uniform(0.8f, 1.2f);
+    p.roofSurface = {Material::Shingles, r.pick(kRoofs)};
+    p.dormers = p.roof == VictorianRoof::FrontGable ? 0 : r.range(0, 2);
+    p.turret = r.chance(0.35f);
+    p.turretCorner = r.range(0, 1);
+    return p;
+}
+
+void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
+    const Footprint& b = p.box;
+    const FacadeSpec& f = p.facade;
+    const float H = facadeHeight(f), top = kFoundation + H;
+    const glm::vec2 c = b.centre(), size = b.size();
+    const Surface trim = f.a.trimSurface;
+
+    m.surface = {Material::Concrete, {0.7f, 0.68f, 0.64f}};  // foundation
+    m.box({c.x, kFoundation * 0.5f, c.y}, {size.x * 0.5f + 0.05f, kFoundation * 0.5f, size.y * 0.5f + 0.05f},
+          kNoBottom);
+    FacadeSpec side = f;
+    side.rhythm = 0;
+    const auto walls = footprintWalls(b.min, b.max, kFoundation);
+    for (int i = 0; i < 4; ++i) {
+        const int face = (i - p.front + 4) % 4;
+        buildFacade(m, walls[std::size_t(i)], face == 0 ? f : side, face, lod);
+        if (lod == 0) {  // corner boards
+            const Wall& w = walls[std::size_t(i)];
+            m.surface = trim;
+            m.block(w.frame, {{0, 0}, {0.16f, H}}, 0.0f, 0.03f, kFront | kRight);
+            m.block(w.frame, {{w.width - 0.16f, 0}, {w.width, H}}, 0.0f, 0.03f, kFront | kLeft);
+        }
+    }
+
+    // Roof. Front walls run along x for fronts 0 and 2.
+    const bool frontAlongX = p.front == 0 || p.front == 2;
+    const float depthHalf = (frontAlongX ? size.y : size.x) * 0.5f;
+    const float widthHalf = (frontAlongX ? size.x : size.y) * 0.5f;
+    float run = 0.0f, rise = 0.0f;  // of the front slope / the front gable
+    m.surface = p.roofSurface;
+    switch (p.roof) {
+        case VictorianRoof::SideGable:
+            run = depthHalf + kOverhang, rise = depthHalf * p.pitch;
+            m.gableRoof(b.min, b.max, top, rise, frontAlongX, kOverhang, &f.wall);
+            break;
+        case VictorianRoof::FrontGable:
+            run = widthHalf + kOverhang, rise = widthHalf * p.pitch;
+            m.gableRoof(b.min, b.max, top, rise, !frontAlongX, kOverhang, &f.wall);
+            break;
+        case VictorianRoof::Hip:
+            run = std::min(depthHalf, widthHalf) + kOverhang, rise = (run - kOverhang) * p.pitch;
+            m.hipRoof(b.min, b.max, top, rise, kOverhang);
+            break;
+    }
+    // Chimney through the roof near one end.
+    const glm::vec2 along = frontAlongX ? glm::vec2(1, 0) : glm::vec2(0, 1);
+    const glm::vec2 cc = c + along * (widthHalf * 0.6f);
+    m.surface = {Material::Brick, {0.8f, 0.7f, 0.65f}};
+    m.box({cc.x, top + (rise + 1.2f) * 0.5f, cc.y}, {0.45f, (rise + 1.2f) * 0.5f, 0.45f}, kNoBottom);
+
+    const Wall fw = footprintWalls(b.min, b.max, 0.0f)[std::size_t(p.front)];
+    const float W = fw.width;
+    if (lod <= 1 && p.roof == VictorianRoof::FrontGable) {  // attic window in the gable
+        const float y0 = top + 0.3f, h = 2.0f;
+        const float half = run * (1.0f - (y0 + h - top) / rise);
+        if (half > 0.9f) {
+            Frame g = fw.frame;
+            g.origin = g.at(0, 0, 0.2f);  // proud of the gable (its glass is recessed)
+            WindowSpec a = defaultWindow(WindowKind::Arched);
+            a.width = 0.9f, a.height = 1.4f, a.sill = 0.3f, a.trimSurface = trim;
+            a.frameSurface = f.a.frameSurface;
+            addWindowModule(m, g, {{W * 0.5f - 0.9f, y0}, {W * 0.5f + 0.9f, y0 + h}}, a, f.wall,
+                            windowId(rng::hash(p.seed, 40), Glass::Home), lod);
+        }
+    }
+    if (lod <= 1 && p.dormers > 0) {  // on the front slope
+        const float s = 0.9f, base = top + rise * (s + kOverhang) / run;
+        WindowSpec d = defaultWindow(WindowKind::Dormer);
+        d.frameSurface = f.a.frameSurface;
+        d.trimSurface = trim;
+        const float h = 0.25f + d.height + 0.3f, back = (h + 0.8f) * run / rise + 0.3f;
+        Frame df = fw.frame;
+        df.origin = df.at(0, 0, -s);
+        for (int i = 0; i < p.dormers; ++i)
+            addDormer(m, df, W * float(i + 1) / float(p.dormers + 1), base, back, d, f.wall,
+                      p.roofSurface, windowId(rng::hash(p.seed, 50 + i), Glass::Home), lod);
+    }
+
+    const float sideSign = p.turretCorner == 0 ? -1.0f : 1.0f;
+    if (p.turret) {
+        const glm::vec3 corner = fw.frame.at(p.turretCorner == 0 ? 0.0f : W, 0, 0);
+        const glm::vec3 diag = glm::normalize(fw.frame.out + sideSign * fw.frame.right);
+        const glm::vec3 tc = corner + diag * (kTurretR * 0.55f);
+        const float th = top + 0.6f;
+        m.surface = f.wall;
+        m.cylinder(tc, kTurretR, th, segments(lod), false);
+        for (int floor = 0; floor < f.floors && lod <= 1; ++floor) {
+            const float y0 = kFoundation + (floor == 0 ? 0.0f : f.groundHeight + float(floor - 1) * f.floorHeight);
+            for (int k = -1; k <= 1; ++k) {
+                const float a = float(k) * kPi / 3.0f, ca = std::cos(a), sa = std::sin(a);
+                const glm::vec3 d{diag.x * ca - diag.z * sa, 0.0f, diag.x * sa + diag.z * ca};
+                turretWindow(m, tc, d, kTurretR, y0 + 0.8f, 0.7f, 1.5f, trim,
+                             windowId(rng::hash(p.seed, 60, floor, k), Glass::Home), lod);
+            }
+        }
+        m.surface = trim;
+        m.cylinder(tc + glm::vec3(0, th, 0), kTurretR + 0.15f, 0.25f, segments(lod), true);
+        m.surface = p.roofSurface;
+        m.cone(tc + glm::vec3(0, th + 0.25f, 0), kTurretR + 0.3f, kTurretR * 2.8f, segments(lod), true);
+    }
+
+    if (!p.porch) return;
+    // Porch on the door bay, clear of bay windows and the turret.
+    const float cw = std::min(f.corner, W * 0.25f);
+    const Repeat rep = repeatAlong(W - 2.0f * cw, f.bay);
+    const float xd = cw + rep.step * (float(rep.count / 2) + 0.5f);
+    float lo = f.rhythm ? cw + rep.step : 0.3f, hi = f.symmetric && f.rhythm ? W - cw - rep.step : W - 0.3f;
+    if (p.turret && p.turretCorner == 0) lo = std::max(lo, kTurretR * 1.7f);
+    if (p.turret && p.turretCorner == 1) hi = std::min(hi, W - kTurretR * 1.7f);
+    const float x0 = std::max(lo, xd - 2.8f), x1 = std::min(hi, xd + 2.8f), d = p.porchDepth;
+    const float roofY = kFoundation + f.groundHeight - 0.25f;
+    const Frame& pf = fw.frame;
+    m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};  // deck and steps
+    m.block(pf, {{x0, 0}, {x1, kFoundation}}, 0.0f, d, kNoBack);
+    m.block(pf, {{xd - 0.8f, 0}, {xd + 0.8f, kFoundation * 0.66f}}, d, d + 0.3f, kNoBack);
+    m.block(pf, {{xd - 0.8f, 0}, {xd + 0.8f, kFoundation * 0.33f}}, d + 0.3f, d + 0.6f, kNoBack);
+    m.surface = trim;
+    m.block(pf, {{x0 - 0.15f, roofY}, {x1 + 0.15f, roofY + 0.25f}}, 0.0f, d + 0.2f, kNoBack);
+    if (lod == 2) return;
+    const Repeat posts = repeatAlong(x1 - x0, 2.2f);
+    for (int i = 0; i <= posts.count; ++i) {
+        const float x = std::clamp(x0 + posts.step * float(i), x0 + 0.1f, x1 - 0.1f);
+        m.block(pf, {{x - 0.08f, kFoundation}, {x + 0.08f, roofY}}, d - 0.25f, d - 0.09f, kNoBack);
+    }
+    if (lod == 0)  // top rail, open at the steps
+        for (const auto& [a, e] : {std::pair{x0, xd - 0.8f}, std::pair{xd + 0.8f, x1}})
+            if (e > a) m.block(pf, {{a, kFoundation + 0.85f}, {e, kFoundation + 0.95f}}, d - 0.2f, d - 0.12f, kNoBack);
+}
+
+}  // namespace gen

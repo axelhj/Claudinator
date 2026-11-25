@@ -31,6 +31,16 @@ std::optional<BuildingType> parseBuildingType(std::string_view name) {
     return std::nullopt;
 }
 
+Footprint frontBox(Footprint lot, int front, float width, float depth, float setback) {
+    const glm::vec2 c = lot.centre();
+    switch (front) {
+        case 0: return {{c.x - width * 0.5f, lot.max.y - setback - depth}, {c.x + width * 0.5f, lot.max.y - setback}};
+        case 1: return {{lot.max.x - setback - depth, c.y - width * 0.5f}, {lot.max.x - setback, c.y + width * 0.5f}};
+        case 2: return {{c.x - width * 0.5f, lot.min.y + setback}, {c.x + width * 0.5f, lot.min.y + setback + depth}};
+        default: return {{lot.min.x + setback, c.y - width * 0.5f}, {lot.min.x + setback + depth, c.y + width * 0.5f}};
+    }
+}
+
 void facadeAround(MeshBuilder& m, const Footprint& f, const FacadeSpec& s, int front, int lod,
                   float y) {
     const auto walls = footprintWalls(f.min, f.max, y);
@@ -70,6 +80,9 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
                       int front, int lod) {
     Rng r(seed);
     switch (type) {
+        case BuildingType::Victorian:
+            generateVictorian(m, randomVictorian(r, lot, front, seed), lod);
+            break;
         case BuildingType::HighRise:
             generateHighRise(m, randomHighRise(r, lot, front, seed), lod);
             break;

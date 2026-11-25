@@ -73,6 +73,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   lod)`, shared parts (`facadeAround`, `flatRoof`, `hvacUnit`), `kShowcaseLot`
 - `src/gen/office.cpp` — office (curtain / ribbon / punched), parapet, penthouse, HVAC, canopy
 - `src/gen/highrise.cpp` — podium + setback tiers + crown (`Crown`), detail only near the street
+- `src/gen/victorian.cpp` — house: sash + bay windows, porch, dormers, turret, pastel siding
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass).
