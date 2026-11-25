@@ -26,9 +26,12 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
 - `src/main.cpp` — args (`--seed --view --shot --frames`), named views `kViews`, window/context (debug flag in Debug only), input, overlay, loop, Optimus export
-- `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
+- `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
 - `src/camera.hpp` — fly/walk camera (pure), `groundHeight()` stub (→ grid.hpp in 2a)
-- `src/renderer.hpp/.cpp` — test scene (8 m cube, 2 m box, 200 m ground), draws with `pbr.*`
-- `shaders/` — `common.glsl` (sun, display transform), `pbr.vert/.frag` (Lambert placeholder until 1a)
+- `src/renderer.hpp/.cpp` — 4× MSAA RGBA16F target: sky pass → PBR geometry → tonemap to window.
+  Test scene: 8 m cube, 2 m box, roughness/metal sphere rows, fog marker pillars to 3 km, 12 km ground
+- `shaders/` — `common.glsl` (sun, sky/ambient/fog functions, exposure; tune + F5),
+  `pbr.vert/.frag` (GGX + Lambert, hemisphere ambient, height fog), `fullscreen.vert`,
+  `sky.frag` (gradient placeholder until 1c), `tonemap.frag` (per-sample ACES, sRGB, dither)
 - `tests/` — `test_main.cpp` (doctest main), `test_camera.cpp`, `test_shader_src.cpp`

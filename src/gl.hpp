@@ -9,7 +9,7 @@
 namespace gl {
 
 // Move-only owner of one GL object name; deletes it when destroyed.
-enum class Kind { Buffer, VertexArray, Program };
+enum class Kind { Buffer, VertexArray, Program, Texture, Framebuffer };
 
 template <Kind K>
 class Handle {
@@ -36,6 +36,8 @@ public:
         if constexpr (K == Kind::Buffer) glDeleteBuffers(1, &id_);
         if constexpr (K == Kind::VertexArray) glDeleteVertexArrays(1, &id_);
         if constexpr (K == Kind::Program) glDeleteProgram(id_);
+        if constexpr (K == Kind::Texture) glDeleteTextures(1, &id_);
+        if constexpr (K == Kind::Framebuffer) glDeleteFramebuffers(1, &id_);
         id_ = 0;
     }
 
@@ -46,6 +48,8 @@ private:
 using Buffer = Handle<Kind::Buffer>;
 using VertexArray = Handle<Kind::VertexArray>;
 using Program = Handle<Kind::Program>;
+using Texture = Handle<Kind::Texture>;
+using Framebuffer = Handle<Kind::Framebuffer>;
 
 // Routes GL debug messages to stderr. Errors and high-severity messages abort,
 // so a bad GL call fails at the call site (run under a debugger to see the stack).

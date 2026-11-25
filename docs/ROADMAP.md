@@ -19,9 +19,11 @@ Status: [x] done, [ ] todo.
   Files: `src/main.cpp`, `src/camera.hpp`, `src/renderer.hpp/.cpp`, `src/shader_src.*`, `shaders/`, `tests/`, `third_party/stb/`, `third_party/doctest/`
 
 ## Stage 1 — Lighting
-- [ ] **1a** PBR forward, sun, tonemap, fog. Files: `src/renderer.*`, `shaders/pbr.*`, `shaders/common.glsl`
+- [x] **1a** PBR forward, sun, tonemap, fog. Files: `src/renderer.*`, `shaders/pbr.*`, `shaders/common.glsl`
+  (also: 4× MSAA HDR target + `tonemap.frag` (ACES), placeholder gradient `sky.frag` that fog shares)
 - [ ] **1b ⚠** Sun shadows, 2 cascades, PCF. Files: `src/renderer.*`, `shaders/shadow.vert`, `shaders/pbr.frag`
-- [ ] **1c** Analytic sky, reflection cubemap, SH ambient, baked material array + test row. **Tag stage-1.**
+- [ ] **1c** Analytic sky (replaces `skyColor()` in `common.glsl`), reflection cubemap, SH ambient
+  (replaces `ambientIrradiance()`), baked material array + test row. **Tag stage-1.**
   Files: `src/sky.cpp`, `src/materials.cpp`, `shaders/sky.frag`, `shaders/bake_*.frag`
 
 ## Stage 2 — Grid + streaming
