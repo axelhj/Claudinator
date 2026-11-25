@@ -1,5 +1,6 @@
 #version 460 core
-// Forward PBR: GGX specular + Lambert diffuse from the sun, hemisphere ambient, height fog.
+// Forward PBR: GGX specular + Lambert diffuse from the sun (with cascaded PCF shadows),
+// hemisphere ambient, height fog.
 // Output is linear HDR; tonemap.frag maps it to the display.
 #include "common.glsl"
 
@@ -9,8 +10,44 @@ in vec3 vColor;
 in vec2 vMaterial;
 
 uniform vec3 uCameraPos;
+uniform vec3 uCameraForward;
+
+// Sun shadows: 2 cascades in one depth array with hardware depth compare.
+const int kCascades = 2;
+layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
+uniform mat4 uShadowMatrix[kCascades];  // world -> [0,1]^3 shadow-map coordinates
+uniform float uShadowFar[kCascades];     // view depth where each cascade ends
+uniform float uShadowTexel[kCascades];   // world size of one texel
 
 out vec4 oColor;
+
+// 3x3 taps of bilinear 2x2 compares: a smooth ~4-texel-wide penumbra.
+float sampleCascade(int i, vec3 pos, vec3 n) {
+    // Normal offset scaled by texel size keeps flat and sloped surfaces free of acne.
+    vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i]), 1.0)).xyz;
+    vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
+    float lit = 0.0;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+            lit += texture(uShadowMap, vec4(p.xy + vec2(x, y) * texel, float(i), p.z));
+    return lit / 9.0;
+}
+
+// 1 = fully lit by the sun. Blends cascades near the split and fades out past the last one.
+float sunShadow(vec3 pos, vec3 n) {
+    float depth = dot(pos - uCameraPos, uCameraForward);
+    for (int i = 0; i < kCascades; ++i) {
+        float far = uShadowFar[i];
+        if (depth > far) continue;
+        float band = 0.15 * far;
+        float s = sampleCascade(i, pos, n);
+        float t = smoothstep(far - band, far, depth);
+        if (t <= 0.0) return s;
+        float next = i + 1 < kCascades ? sampleCascade(i + 1, pos, n) : 1.0;
+        return mix(s, next, t);
+    }
+    return 1.0;
+}
 
 float distributionGGX(float NdotH, float a) {
     float a2 = a * a;
@@ -61,7 +98,8 @@ void main() {
     vec3 F = fresnelSchlick(max(dot(v, h), 0.0), f0);
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
-    vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL;
+    float shadow = NdotL > 0.0 ? sunShadow(vWorldPos, n) : 0.0;
+    vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
 
     // Ambient: hemisphere diffuse, sky colour along the reflection for specular.
     vec3 r = reflect(-v, n);

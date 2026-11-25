@@ -40,6 +40,7 @@ struct View {
 };
 constexpr View kViews[] = {
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
+    {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base + spheres: shadows
 };
 
 struct Options {

@@ -1,13 +1,15 @@
-// Draws the scene. Stage 1a: forward PBR into a 4x MSAA HDR target (sky first, then
-// geometry with height fog), then a tonemap pass to the window.
+// Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
+// a 4x MSAA HDR target (sky first, then geometry with height fog), then tonemap to the window.
 // Test scene: an 8 m cube, a 2 m box, a roughness/metal sphere row, distant fog markers.
 #pragma once
 
 #include "camera.hpp"
 #include "gl.hpp"
+#include "shadow.hpp"
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <string>
 
 class Renderer {
@@ -23,9 +25,17 @@ public:
 
 private:
     void resizeTarget(glm::ivec2 size);
+    void createShadowMap();
+    // Renders every cascade; returns world -> [0,1]^3 shadow-map matrices for pbr.frag.
+    std::array<glm::mat4, shadow::kCascades> drawShadows(const Camera& camera, float aspect);
 
     std::string shaderDir_;
-    gl::Program pbr_, sky_, tonemap_;
+    gl::Program pbr_, sky_, tonemap_, shadow_;
+
+    // Sun shadow cascades: one layer of a depth array each, one FBO per layer.
+    gl::Texture shadowMap_;
+    std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
+    std::array<float, shadow::kCascades> shadowTexel_{};
     gl::Buffer vertices_;
     gl::VertexArray vao_;
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)

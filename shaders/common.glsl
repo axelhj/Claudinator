@@ -3,7 +3,9 @@
 
 const float PI = 3.14159265;
 
-const vec3 kSunDir = normalize(vec3(0.45, 0.8, 0.3));  // direction toward the sun
+// Direction toward the sun. Shadow cascades are fitted on the CPU: keep shadow::kSunDir
+// (src/shadow.hpp) in sync.
+const vec3 kSunDir = normalize(vec3(0.45, 0.8, 0.3));
 const vec3 kSunColor = vec3(1.0, 0.95, 0.85);
 const float kSunIlluminance = 7.0;  // irradiance on a surface facing the sun
 

@@ -71,7 +71,8 @@ town_options(town)
 
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
-add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_shader_src.cpp)
+add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_shader_src.cpp
+                          tests/test_shadow.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)
