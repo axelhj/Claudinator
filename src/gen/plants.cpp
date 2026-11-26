@@ -1,6 +1,6 @@
 #include "gen/plants.hpp"
 
-#include "mesh.hpp"
+#include "gen/tree.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,17 +8,6 @@
 
 namespace gen {
 namespace {
-
-std::vector<Vertex> testTree(int lod) {
-    std::vector<Vertex> v;
-    MeshBuilder m(v);
-    const int sides = lod == 0 ? 10 : 5;
-    m.surface = {Material::Concrete, {0.35f, 0.25f, 0.15f}};
-    m.cylinder({0, -0.3f, 0}, 0.18f, 3.3f, sides, false);
-    m.surface = {Material::Hedge, {1.0f, 1.0f, 1.0f}};
-    m.cone({0, 2.0f, 0}, 1.6f, 4.5f, sides, true);
-    return v;
-}
 
 glm::ivec2 chunkOf(glm::vec3 p) {
     return {int(std::floor(p.x / kPlantChunk)), int(std::floor(p.z / kPlantChunk))};
@@ -28,7 +17,9 @@ glm::ivec2 chunkOf(glm::vec3 p) {
 
 std::vector<Vertex> plantMesh(Model m, int lod) {
     switch (m) {
-        case Model::TestTree: return testTree(lod);
+        case Model::BroadleafA: return broadleafTree(11, lod);
+        case Model::BroadleafB: return broadleafTree(12, lod);
+        case Model::BroadleafC: return broadleafTree(13, lod);
         default: return {};
     }
 }
@@ -62,12 +53,11 @@ Instances packPlants(std::vector<Plant> plants) {
 
 std::vector<Plant> plantShowcase() {
     std::vector<Plant> out;
-    for (int m = 0; m < kModelCount; ++m)
-        for (int k = 0; k < 3; ++k) {
-            const float x = (float(m) - 0.5f * float(kModelCount - 1)) * 9.0f + float(k - 1) * 2.6f;
-            out.push_back({Model(m), {x, 0.0f, 46.0f + 3.0f * float(k % 2)}, float(k) * 1.3f,
-                           0.85f + 0.15f * float(k), glm::vec3(1.0f)});
-        }
+    for (int m = 0; m < kModelCount; ++m) {
+        const float x = (float(m) - 0.5f * float(kModelCount - 1)) * 11.0f;
+        out.push_back({Model(m), {x, 0.0f, 44.0f + 2.0f * float(m % 2)}, 0.7f * float(m), 1.0f,
+                       glm::vec3(1.0f)});
+    }
     return out;
 }
 

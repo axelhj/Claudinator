@@ -5,6 +5,7 @@
 #include "common.glsl"
 #include "window.glsl"
 #include "fence.glsl"
+#include "foliage.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -172,8 +173,12 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 
 void main() {
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
+    bool leaf = vMaterial == kLeavesMaterial;
+    float leafShade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
+    if (leafShade <= 0.0) discard;
     vec3 geomN = normalize(vNormal);
-    if (!gl_FrontFacing) geomN = -geomN;
+    // Foliage normals point out of the crown (plant_parts.hpp) on both sides of a card.
+    if (!gl_FrontFacing && !leaf) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
 
     vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
@@ -187,7 +192,7 @@ void main() {
     float metallic = detail.a;
     float occlusion = detail.b;
 
-    vec3 base = vColor * albedoRough.rgb;
+    vec3 base = vColor * albedoRough.rgb * leafShade;
     if (vMaterial == kGroundMaterial) {
         TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vColor);
         base = t.albedo;
@@ -197,7 +202,7 @@ void main() {
     }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vWindowId != 0u && vMaterial != kFenceMaterial) {
+    if (vWindowId != 0u && vMaterial != kFenceMaterial && !leaf) {
         // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);
@@ -253,12 +258,13 @@ void main() {
     // Sun. The shadow lookup uses the geometric normal: normal maps don't move shadow maps.
     vec3 l = kSunDir;
     vec3 h = normalize(l + v);
-    float NdotL = max(dot(n, l), 0.0);
+    // Leaves let light through: wrapped diffuse, and the shadow map decides what is lit.
+    float NdotL = leaf ? max((dot(n, l) + 0.5) / 1.5, 0.0) : max(dot(n, l), 0.0);
     float NdotH = max(dot(n, h), 0.0);
     vec3 F = fresnelSchlick(max(dot(v, h), 0.0), f0);
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
-    float shadow = dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
+    float shadow = leaf || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
 

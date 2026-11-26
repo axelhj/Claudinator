@@ -14,7 +14,7 @@
 namespace gen {
 
 enum class Model : std::uint8_t {
-    TestTree,  // a cone on a stick (stage 8a1, until the real trees exist)
+    BroadleafA, BroadleafB, BroadleafC,  // round-crowned deciduous trees (gen/tree.hpp)
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);
@@ -28,7 +28,7 @@ bool castsShadow(Model m);
 
 // What a generator places: a model at a cell-local position.
 struct Plant {
-    Model model = Model::TestTree;
+    Model model = Model::BroadleafA;
     glm::vec3 pos{0.0f};  // cell-local base (y absolute)
     float yaw = 0.0f;     // radians about +y
     float scale = 1.0f;
@@ -46,7 +46,7 @@ static_assert(sizeof(Instance) == 32);
 
 // A run of instances of one model in one chunk: [first, first + count) of Instances::data.
 struct InstanceGroup {
-    Model model = Model::TestTree;
+    Model model = Model::BroadleafA;
     std::uint32_t first = 0, count = 0;
     glm::vec3 lo{0.0f}, hi{0.0f};  // box of the instance positions (cell-local)
     float maxScale = 0.0f;

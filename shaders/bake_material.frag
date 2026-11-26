@@ -12,7 +12,7 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
-          ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15;
+          ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17;
 
 struct Surface {
     vec3 albedo;
@@ -217,6 +217,25 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.9;
         s.height = 0.05 * row + 0.02 * tufts * row;
         s.ao = 0.6 + 0.4 * row;
+    } else if (id == LEAVES) {
+        // Leaf colour: mottled green, small lighter leaves over darker depth.
+        float leaves = 1.0 - voronoiEdge(p, 16, 290), patches = fbm(p, 4, 295);
+        float n = noise(p, 64, 298);
+        s.albedo = mix(vec3(0.035, 0.07, 0.02), vec3(0.09, 0.15, 0.035), smoothstep(0.5, 0.95, leaves));
+        s.albedo *= 0.8 + 0.35 * patches + 0.1 * n;
+        s.roughness = 0.88;
+        s.height = 0.01 * leaves;
+        s.ao = 0.75 + 0.25 * leaves;
+    } else if (id == BARK) {
+        // Furrowed bark: ridges along y (the branch), broken every so often, lichen patches.
+        float ridge = noise(vec2(p.x, p.y), ivec2(10, 3), 300), fine = fbm(p, 32, 305);
+        float furrow = smoothstep(0.35, 0.6, ridge);
+        float lichen = smoothstep(0.62, 0.8, fbm(p, 4, 308));
+        s.albedo = mix(vec3(0.05, 0.04, 0.03), vec3(0.16, 0.13, 0.1), furrow) * (0.85 + 0.3 * fine);
+        s.albedo = mix(s.albedo, vec3(0.22, 0.24, 0.17), 0.5 * lichen);
+        s.roughness = 0.9;
+        s.height = 0.012 * furrow + 0.002 * fine;
+        s.ao = 0.6 + 0.4 * furrow;
     }
     return s;
 }
