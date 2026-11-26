@@ -27,7 +27,8 @@ constexpr View kViews[] = {
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     // Zones (seed 42: neighbourhood positions from the --map).
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},
-    {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
+    {"suburb", {-1690.0f, 40.0f, -890.0f}, {-1600.0f, 0.0f, -790.0f}},
+    {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},  // a front yard
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town

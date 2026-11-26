@@ -1,4 +1,5 @@
 #include "gen/plants.hpp"
+#include "gen/cell.hpp"
 #include "gen/vegetation.hpp"
 
 #include <doctest.h>
@@ -46,4 +47,21 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         CHECK(hi > 0.3f);
         CHECK(v.size() % 3 == 0);
     }
+}
+
+TEST_CASE("garden plants are deterministic and keep off buildings") {
+    const town::Plan plan(42);
+    const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);  // a residential street
+    const gen::Instances a = gen::plantCell(plan, cell, 0), b = gen::plantCell(plan, cell, 0);
+    REQUIRE(a.data.size() > 10);
+    REQUIRE(a.data.size() == b.data.size());
+    for (std::size_t k = 0; k < a.data.size(); ++k) CHECK(a.data[k].pos == b.data[k].pos);
+    for (const gen::Placement& p : gen::planCell(plan, cell))
+        for (const gen::Instance& in : a.data) {
+            const glm::vec2 d = glm::vec2(in.pos.x, in.pos.z) - p.centre;
+            const glm::vec2 l(glm::dot(d, glm::vec2(p.forward.y, -p.forward.x)), glm::dot(d, p.forward));
+            CHECK_FALSE((glm::all(glm::greaterThan(l, p.footprint.min)) &&
+                         glm::all(glm::lessThan(l, p.footprint.max))));
+        }
+    CHECK(gen::plantCell(plan, cell, 2).empty());
 }
