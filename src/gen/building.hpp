@@ -65,7 +65,7 @@ struct HighRiseParams {
 HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod);
 
-// ---- Victorian: 2-3 storeys of tall sash windows, bay windows on the front, porch, steep
+// ---- Victorian: 1-3 storeys, 2-3 (rarely 4) tall sash windows across, bay windows on the front, porch, steep
 // gabled or hipped shingle roof with dormers or an attic window, optional corner turret,
 // pastel siding with contrasting trim (or brick). -----------------------------------------
 enum class VictorianRoof : std::uint8_t { SideGable, FrontGable, Hip };
@@ -130,6 +130,8 @@ struct BuildingParams {
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);
+// The ground the building stands on (its box, plus porch / annex).
+Footprint footprintOf(const BuildingParams& p);
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);

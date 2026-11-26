@@ -55,13 +55,18 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.front = front;
     p.porch = r.chance(0.8f);
     p.porchDepth = r.uniform(2.0f, 2.6f);
-    const float width = r.uniform(9.0f, 12.0f), depth = r.uniform(10.5f, 13.5f);
-    p.box = frontBox(lot, front, width, depth, p.porchDepth + 1.4f + r.uniform(0.0f, 2.0f));
+    // Mostly 2-3 windows across (bays of 2.5-3 m); a wide 4-window house now and then.
+    const float width = r.chance(0.1f) ? r.uniform(11.0f, 12.5f) : r.uniform(6.8f, 9.8f);
+    const float depth = r.uniform(8.5f, 12.0f);
+    const float lotDepth = front == 0 || front == 2 ? lot.size().y : lot.size().x;
+    const float room = std::max(0.0f, lotDepth - depth - p.porchDepth - 9.0f);  // keep a back yard
+    p.box = frontBox(lot, front, width, depth, p.porchDepth + 1.4f + r.uniform(0.0f, std::min(room, 7.0f)));
 
     const Surface trim{Material::TrimPaint, r.pick(kTrims)};
     FacadeSpec& f = p.facade;
     f.seed = seed;
-    f.floors = r.chance(0.35f) ? 3 : 2;
+    const float storeys = r.uniform();
+    f.floors = storeys < 0.25f ? 1 : storeys < 0.8f ? 2 : 3;
     f.groundHeight = 3.4f;
     f.floorHeight = 3.1f;
     f.bay = r.uniform(2.5f, 3.0f);
@@ -78,7 +83,7 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     const float bayRoll = r.uniform();
     f.rhythm = bayRoll < 0.3f ? 0u : 1u;  // bay window in bay 0 (or none)
     f.rhythmLength = 16;
-    f.symmetric = bayRoll > 0.75f;  // twin bays
+    f.symmetric = bayRoll > 0.75f && width > 9.0f;  // twin bays
     f.door = true;
     f.doorSpec = defaultDoor();
     f.doorSpec.trimSurface = trim;
@@ -94,7 +99,7 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.pitch = r.uniform(0.8f, 1.2f);
     p.roofSurface = {Material::Shingles, r.pick(kRoofs)};
     p.dormers = p.roof == VictorianRoof::FrontGable ? 0 : r.range(0, 2);
-    p.turret = r.chance(0.35f);
+    p.turret = f.floors >= 2 && width > 8.5f && r.chance(0.2f);
     p.turretCorner = r.range(0, 1);
     return p;
 }
@@ -209,6 +214,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     if (p.turret && p.turretCorner == 0) lo = std::max(lo, kTurretR * 1.7f);
     if (p.turret && p.turretCorner == 1) hi = std::min(hi, W - kTurretR * 1.7f);
     const float x0 = std::max(lo, xd - 2.8f), x1 = std::min(hi, xd + 2.8f), d = p.porchDepth;
+    if (x1 - x0 < 2.0f) return;  // a narrow front with a bay or turret: no room for a porch
     const float roofY = kFoundation + f.groundHeight - 0.25f;
     const Frame& pf = fw.frame;
     m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};  // deck and steps

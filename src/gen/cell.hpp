@@ -1,9 +1,10 @@
 // Cell detail generator (pure, thread-safe). A cell is its terrain (gen/terrain_mesh.hpp), the
 // roads it owns (gen/road_mesh.hpp) and a building on most plots (town::Plot) whose centre lies
 // in it: the zone picks the type, the plot's front faces its street, and houses and barns are
-// a little askew. Every building stands at the highest ground under its lot, with a foundation
-// skirt round its ground-floor outline down to the lowest; lots on the beach or on ground that
-// drops more than kMaxPadDrop stay empty.
+// a little askew. Offices and warehouses take a front part of their plot, houses stand at a
+// seeded setback with a back yard. Every building stands at the highest ground under its own
+// footprint (not the plot), with a foundation skirt round its ground-floor outline down to the
+// lowest; buildings on the beach or on ground that drops more than kMaxPadDrop stay unbuilt.
 #pragma once
 
 #include "gen/building.hpp"
@@ -26,7 +27,8 @@ inline constexpr float kMaxPadDrop = 4.0f;    // m between the highest and lowes
 // the pad top (where the building starts) and of the footing.
 struct Placement {
     BuildingType type = BuildingType::Office;
-    Footprint lot;
+    Footprint lot;        // what the building is generated in (a plot, or a part of one)
+    Footprint footprint;  // the ground it covers, same frame as lot
     glm::vec2 centre{0.0f}, forward{0.0f, 1.0f};
     std::uint64_t seed = 0;
     float base = 0.0f, footing = 0.0f;

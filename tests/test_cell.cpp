@@ -37,7 +37,7 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
             CHECK(p.centre.y <= size);
             CHECK(glm::length(p.forward) == doctest::Approx(1.0f));
             const float small = std::min(p.lot.size().x, p.lot.size().y);
-            CHECK(small >= 14.0f);
+            CHECK(small >= 9.0f);
             const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
             CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
             for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap

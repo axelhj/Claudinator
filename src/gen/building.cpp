@@ -112,6 +112,33 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
     return p;
 }
 
+Footprint footprintOf(const BuildingParams& p) {
+    switch (p.type) {
+        case BuildingType::Victorian: {
+            Footprint f = p.victorian.box;
+            if (p.victorian.porch) {  // the porch stands in front of the box
+                const float d = p.victorian.porchDepth;
+                switch (p.victorian.front) {
+                    case 0: f.max.y += d; break;
+                    case 1: f.max.x += d; break;
+                    case 2: f.min.y -= d; break;
+                    default: f.min.x -= d; break;
+                }
+            }
+            return f;
+        }
+        case BuildingType::Warehouse: {
+            Footprint f = p.warehouse.hall;
+            if (p.warehouse.annex.size().x > 0.0f)
+                f = {glm::min(f.min, p.warehouse.annex.min), glm::max(f.max, p.warehouse.annex.max)};
+            return f;
+        }
+        case BuildingType::Barn: return p.barn.box;
+        case BuildingType::HighRise: return p.highRise.box;
+        default: return p.office.box;
+    }
+}
+
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
     switch (p.type) {
         case BuildingType::Victorian: generateVictorian(m, p.victorian, lod); break;

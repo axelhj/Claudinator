@@ -97,10 +97,11 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                 for (const Placement& p : planCell(plan, c)) {
                     ++placed;
                     CHECK(p.base - p.footing <= kMaxPadDrop + 0.7f);
-                    const glm::vec2 r(p.forward.y, -p.forward.x), h = p.lot.size() * 0.5f;
-                    for (const glm::vec2 q : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1),
-                                              glm::vec2(-1, 1), glm::vec2(0, 0)}) {
-                        const glm::vec2 xz = p.centre + r * (q.x * h.x) + p.forward * (q.y * h.y);
+                    const glm::vec2 r(p.forward.y, -p.forward.x);
+                    for (const glm::vec2 q : {glm::vec2(0, 0), glm::vec2(1, 0), glm::vec2(1, 1),
+                                              glm::vec2(0, 1), glm::vec2(0.5f)}) {
+                        const glm::vec2 l = glm::mix(p.footprint.min, p.footprint.max, q);
+                        const glm::vec2 xz = p.centre + r * l.x + p.forward * l.y;
                         const double g = island.ground(o + glm::dvec2(xz));
                         CHECK(g >= kMinPadGround - 0.5);  // centre is between samples
                         CHECK(g <= p.base);

@@ -21,7 +21,7 @@ struct Mix {
 constexpr std::array<Mix, 5> kMixes{{
     {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f}},   // Downtown
     {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f}},  // Office
-    {0.85f, {0.04f, 0.0f, 0.90f, 0.06f, 0.0f}},  // Residential
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f}},  // Residential
     {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f}},   // Industrial
     {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f}},    // Rural
 }};
@@ -37,16 +37,32 @@ BuildingType pickType(Rng& r, const Mix& mix) {
     return BuildingType::Office;
 }
 
-// The ground under the lot (sampled every <= 8 m): fills base and footing, false if the
+// The part of a plot (centred lot, street at +z) a building of this type takes: offices and
+// warehouses a front part with room round it; the others the whole plot (houses and barns
+// place themselves in it).
+Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
+    float fw = 1.0f, fd = 1.0f, set = 0.0f;
+    switch (t) {
+        case BuildingType::Office: fw = r.uniform(0.55f, 0.9f), fd = r.uniform(0.5f, 0.85f), set = r.uniform(2.0f, 8.0f); break;
+        case BuildingType::Warehouse: fw = r.uniform(0.65f, 0.95f), fd = r.uniform(0.6f, 0.9f), set = r.uniform(3.0f, 8.0f); break;
+        case BuildingType::HighRise: fw = r.uniform(0.8f, 1.0f), fd = r.uniform(0.8f, 1.0f), set = r.uniform(0.0f, 2.0f); break;
+        default: return plot;
+    }
+    const glm::vec2 size = plot.size();
+    const float w = size.x * fw, d = std::min(size.y * fd, size.y - set);
+    return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
+}
+
+// The ground under the footprint (sampled every <= 8 m): fills base and footing, false if the
 // ground there can't take a building.
 bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
-    const glm::vec2 h = p.lot.size() * 0.5f;
+    const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
-    const glm::ivec2 n(glm::ceil(p.lot.size() / float(grid::kTileSize)));
+    const glm::ivec2 n(glm::ceil(f.size() / float(grid::kTileSize)));
     float lo = 1e9f, hi = -1e9f;
     for (int j = 0; j <= n.y; ++j)
         for (int i = 0; i <= n.x; ++i) {
-            const glm::vec2 q = (glm::vec2(i, j) / glm::vec2(n) * 2.0f - 1.0f) * h;
+            const glm::vec2 q = glm::mix(f.min, f.max, glm::vec2(i, j) / glm::vec2(n));
             const glm::vec2 xz = p.centre + right * q.x + p.forward * q.y;
             const float g = float(island.ground(origin + glm::dvec2(xz)));
             lo = std::min(lo, g), hi = std::max(hi, g);
@@ -96,7 +112,8 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         p.type = pickType(r, mix);
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
-        p.lot = {-half, half};
+        p.lot = buildingLot(p.type, {-half, half}, r);
+        p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn) {
@@ -116,6 +133,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             p.seed = r.next();
             const glm::vec2 half = type == BuildingType::Barn ? glm::vec2(12.0f, 15.0f) : glm::vec2(10.0f, 11.0f);
             p.lot = {-half, half};
+            p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             const double offset = type == BuildingType::Barn ? -16.0 : 14.0;
             p.centre = glm::vec2(f.site + f.side * offset - origin);
             p.forward = glm::vec2(f.front);
