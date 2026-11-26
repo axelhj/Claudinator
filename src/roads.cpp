@@ -41,12 +41,41 @@ Road ringRoad(const terrain::Island& island, const std::vector<Neighbourhood>& h
     return ring;
 }
 
+constexpr double kRingJoin = 140.0;  // m a street end may run on to meet the ring
+
+// Runs the street end `end` (coming from `prev`) straight on to the ring if it meets it within
+// kRingJoin at a fair angle without crossing another street; the meeting point becomes a ring
+// vertex. Returns it, or nothing.
+std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 prev, glm::dvec2 end) {
+    const glm::dvec2 dir = glm::normalize(end - prev), far = end + dir * kRingJoin;
+    std::vector<glm::dvec2>& ring = net.roads[0].pts;
+    std::optional<glm::dvec2> best;
+    std::size_t seg = 0;
+    for (std::size_t k = 1; k < ring.size(); ++k) {
+        const auto x = segmentCross(end, far, ring[k - 1], ring[k]);
+        if (!x || (best && x->x >= best->x)) continue;
+        const glm::dvec2 along = glm::normalize(ring[k] - ring[k - 1]);
+        if (std::abs(glm::dot(along, dir)) > 0.6) continue;  // too shallow: no junction
+        best = x, seg = k - 1;
+    }
+    if (!best) return std::nullopt;
+    glm::dvec2 at = end + (far - end) * best->x;
+    for (std::size_t i = 1; i < net.roads.size(); ++i)
+        for (std::size_t k = 1; i != self && k < net.roads[i].pts.size(); ++k) {
+            const auto x = segmentCross(end, at, net.roads[i].pts[k - 1], net.roads[i].pts[k]);
+            if (x && x->x > 1e-3) return std::nullopt;
+        }
+    if (glm::length(at - ring[seg]) < 3.0) return ring[seg];
+    if (glm::length(at - ring[seg + 1]) < 3.0) return ring[seg + 1];
+    ring.insert(ring.begin() + std::ptrdiff_t(seg + 1), at);
+    return at;
+}
+
 }  // namespace
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
     RoadNet net;
     net.roads.push_back(ringRoad(island, hoods));
-    const std::vector<glm::dvec2> ring = net.roads[0].pts;  // a copy: roads grows below
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());
     for (int h = 0; h < int(hoods.size()); ++h)
@@ -56,11 +85,33 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         }
     if (verts[0].empty()) return net;  // no downtown streets: nothing to join
 
-    // Spokes from the ring's inland side and its two flanks into downtown.
-    for (const double deg : {90.0, 180.0, 270.0}) {  // ring.pts[0] is the shore end
-        const std::size_t k = 1 + std::size_t(std::lround((deg - kRingArc0) / kRingStep));
+    // Street ends near the ring run on to it.
+    std::vector<double> joins;  // ringDegrees of each junction
+    for (std::size_t i = 1; i < net.roads.size(); ++i) {
+        Road& r = net.roads[i];
+        const std::size_t n = r.pts.size();
+        if (const auto at = joinRing(net, i, r.pts[1], r.pts[0])) {
+            r.pts.insert(r.pts.begin(), *at);
+            joins.push_back(ringDegrees(island, *at));
+        }
+        if (const auto at = joinRing(net, i, r.pts[n - 2], r.pts[n - 1])) {
+            r.pts.push_back(*at);
+            r.deadEnd = false;
+            joins.push_back(ringDegrees(island, *at));
+        }
+    }
+    const std::vector<glm::dvec2> ring = net.roads[0].pts;  // a copy: roads grows below
+
+    // Spokes from the ring's inland side and its two flanks into downtown, where no street
+    // joins the ring within 30°.
+    for (const double deg : {90.0, 180.0, 270.0}) {
+        if (std::any_of(joins.begin(), joins.end(), [&](double j) { return std::abs(j - deg) < 30.0; }))
+            continue;
+        const glm::dvec2 p = *std::min_element(ring.begin(), ring.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+            return std::abs(ringDegrees(island, a) - deg) < std::abs(ringDegrees(island, b) - deg);
+        });
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false,
-                             {ring[k], nearestPoint(verts[0], ring[k])}});
+                             {p, nearestPoint(verts[0], p)}});
     }
 
     // Arterials along a minimum spanning tree (Prim) of the neighbourhoods that have streets.

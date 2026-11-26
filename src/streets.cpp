@@ -48,17 +48,6 @@ struct Ctx {
     }
 };
 
-// Where p-q crosses a-b: t along p-q and s along a-b, both in [0, 1].
-std::optional<glm::dvec2> intersect(glm::dvec2 p, glm::dvec2 q, glm::dvec2 a, glm::dvec2 b) {
-    const glm::dvec2 r = q - p, s = b - a;
-    const double den = r.x * s.y - r.y * s.x;
-    if (std::abs(den) < 1e-9) return std::nullopt;
-    const glm::dvec2 ap = a - p;
-    const double t = (ap.x * s.y - ap.y * s.x) / den, u = (ap.x * r.y - ap.y * r.x) / den;
-    if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0) return std::nullopt;
-    return glm::dvec2(t, u);
-}
-
 struct Hit {
     std::size_t road, seg;
     glm::dvec2 at;
@@ -70,7 +59,7 @@ std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec
     double bestT = 2.0;
     for (std::size_t i = 0; i < rs.size(); ++i)
         for (std::size_t k = 1; k < rs[i].pts.size(); ++k) {
-            const auto x = intersect(p, q, rs[i].pts[k - 1], rs[i].pts[k]);
+            const auto x = segmentCross(p, q, rs[i].pts[k - 1], rs[i].pts[k]);
             if (!x || (fresh && x->x < 1e-3) || x->x >= bestT) continue;
             bestT = x->x;
             best = Hit{i, k - 1, p + (q - p) * x->x};

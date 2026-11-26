@@ -63,6 +63,13 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
             lo = std::min(lo, r), hi = std::max(hi, r);
         }
         CHECK(hi - lo > 120.0);  // it wanders, not a circle
+        // Streets run on to the ring and end on its vertices.
+        std::set<std::pair<long long, long long>> ringPts;
+        for (const glm::dvec2 p : ring.pts) ringPts.insert(key(p));
+        int joins = 0;
+        for (const Road& r : plan.roads().roads)
+            if (r.hood >= 0) joins += int(ringPts.count(key(r.pts.front())) + ringPts.count(key(r.pts.back())));
+        CHECK(joins >= 8);
         CHECK(plan.island().shore(ring.pts.front()) < 110.0);
         CHECK(plan.island().shore(ring.pts.back()) < 110.0);
 

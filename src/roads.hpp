@@ -5,7 +5,8 @@
 // few branches off those. Junctions are shared vertices (a joining street's end point is also
 // inserted into the street it meets), so the network is a graph on exact points.
 // A ring road arcs round downtown from beach to beach, its radius wandering with noise
-// (kRingMinRadius..kRingMaxRadius); spokes join it to the downtown streets.
+// (kRingMinRadius..kRingMaxRadius, ringRadius). Street ends near it run on to it and meet it on
+// a shared ring vertex; spokes join it to downtown only where no street does.
 // Arterials (two straight segments each, along a minimum spanning tree of the neighbourhood
 // centres) join the neighbourhoods' streets to each other, so everything is connected.
 #pragma once
@@ -16,7 +17,9 @@
 #include <glm/glm.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace town {
@@ -54,6 +57,17 @@ struct Segment {
 std::vector<Segment> segments(const RoadNet& net);
 // Metres from p to the nearest ring road / arterial centreline (streets not counted).
 double distanceToMainRoad(const RoadNet& net, glm::dvec2 p);
+
+// Where p-q crosses a-b: (t along p-q, u along a-b), both in [0, 1]; none if parallel or apart.
+inline std::optional<glm::dvec2> segmentCross(glm::dvec2 p, glm::dvec2 q, glm::dvec2 a, glm::dvec2 b) {
+    const glm::dvec2 r = q - p, s = b - a;
+    const double den = r.x * s.y - r.y * s.x;
+    if (std::abs(den) < 1e-9) return std::nullopt;
+    const glm::dvec2 ap = a - p;
+    const double t = (ap.x * s.y - ap.y * s.x) / den, u = (ap.x * r.y - ap.y * r.x) / den;
+    if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0) return std::nullopt;
+    return glm::dvec2(t, u);
+}
 
 // Point of segment a-b nearest to p.
 inline glm::dvec2 closestOnSegment(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {

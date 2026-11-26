@@ -48,7 +48,7 @@ and corners (keep them, they make the scenes interesting — just join them).
   ring, no greenbelt along it.
 - [x] **7b3** Plots line the ring (`src/plots.cpp`): frontage on both sides where it runs
   through a neighbourhood, with a verge.
-- [ ] **7b4** Streets join the ring (`src/streets.cpp`, `src/roads.cpp`): street ends near it
+- [x] **7b4** Streets join the ring (`src/streets.cpp`, `src/roads.cpp`): street ends near it
   become shared ring vertices; spokes only where no street joins.
 - [ ] **7c1** Sidewalks join at bends (`src/gen/road_mesh.cpp`): a wedge of sidewalk and kerb
   on the outside of each bend, the overlap trimmed on the inside.

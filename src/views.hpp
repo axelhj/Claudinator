@@ -32,6 +32,7 @@ constexpr View kViews[] = {
     {"field", {-3960.0f, 2.0f, -330.0f}, {-3900.0f, 0.0f, -290.0f}},     // crop rows up close
     {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
+    {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     // One high-rise on the showcase lot (--building highrise) from its 4 sides, near and far:
     // the sun is from +x +z, so the east and south faces are lit.
