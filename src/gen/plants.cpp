@@ -43,7 +43,19 @@ ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
     return f;
 }
 
-std::vector<Vertex> plantMesh(Model m, int lod) {
+bool isCutout(const Vertex& v) {
+    return v.material == std::uint32_t(Material::Impostor) ||
+           (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) != 0u);
+}
+
+std::size_t opaqueCount(const std::vector<Vertex>& mesh) {
+    std::size_t k = 0;
+    while (k + 2 < mesh.size() && !isCutout(mesh[k])) k += 3;
+    return std::min(k, mesh.size());
+}
+
+namespace {
+std::vector<Vertex> modelMesh(Model m, int lod) {
     if (lod > 0 && hasImpostor(m)) return billboard(m);
     switch (m) {
         case Model::BroadleafA: return broadleafTree(11, lod);
@@ -68,6 +80,17 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         case Model::GrassB: return grassTuft(82, lod);
         default: return {};
     }
+}
+}  // namespace
+
+std::vector<Vertex> plantMesh(Model m, int lod) {
+    std::vector<Vertex> v = modelMesh(m, lod);
+    std::vector<std::array<Vertex, 3>> tris(v.size() / 3);
+    for (std::size_t t = 0; t < tris.size(); ++t) tris[t] = {v[3 * t], v[3 * t + 1], v[3 * t + 2]};
+    std::stable_partition(tris.begin(), tris.end(), [](const std::array<Vertex, 3>& t) { return !isCutout(t[0]); });
+    for (std::size_t t = 0; t < tris.size(); ++t)
+        for (std::size_t k = 0; k < 3; ++k) v[3 * t + k] = tris[t][k];
+    return v;
 }
 
 bool castsShadow(Model m) { return !isGrass(m); }

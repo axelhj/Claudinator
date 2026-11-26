@@ -43,7 +43,13 @@ inline constexpr float kShadowNear = 40.0f;
 // pbr.vert turns to face the camera (shadow.vert: the sun), and a level quad at
 // kImpostorTopAt of its height showing its top impostor. (Crossed quads showed the crown twice,
 // side by side, from most angles.)
+// Opaque triangles come first, cut-out ones (isCutout) after, so the renderer can draw every
+// plant's opaque part before any cards and let the depth test reject cards hidden behind them.
 std::vector<Vertex> plantMesh(Model m, int lod);
+// Leaf cards and billboards: their fragment shader may discard.
+bool isCutout(const Vertex& v);
+// Vertices before the first cut-out triangle of a plantMesh.
+std::size_t opaqueCount(const std::vector<Vertex>& mesh);
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
 // What an impostor image covers (from the LOD 0 mesh): the side view x in [-radius, radius]
 // and y in [bottom, top]; the top view x and z in [-radius, radius] (image up = -z).
