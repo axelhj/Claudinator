@@ -227,7 +227,7 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
 }
 
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
-                    double seconds) {
+                    double seconds, double cloudSeconds) {
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
     gpuTimer_.begin();
@@ -250,20 +250,13 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
 
-    // HDR pass: sky fills the background, geometry draws over it. Reversed Z (Camera::proj):
+    // HDR pass: geometry, then the sky where nothing was drawn. Reversed Z (Camera::proj):
     // depth 0 is far.
     glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
     glDepthFunc(GL_GREATER);
     const float clearDepth = 0.0f;
     glClearNamedFramebufferfv(hdrFbo_.get(), GL_DEPTH, 0, &clearDepth);
-
-    glUseProgram(sky_.get());
-    setMat4(sky_, "uInvViewProj", glm::inverse(viewProj));
-    setVec3(sky_, "uCameraPos", camera.pos);
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    gpuTimer_.mark(kGpuSky);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -288,7 +281,22 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindTextureUnit(7, impostors_.normal());
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
+
+    // Sky: the fullscreen triangle is at depth 0 (far), so GEQUAL passes only empty pixels.
+    glDepthFunc(GL_GEQUAL);
+    glDepthMask(GL_FALSE);
+    glUseProgram(sky_.get());
+    setMat4(sky_, "uInvViewProj", glm::inverse(viewProj));
+    setVec3(sky_, "uCameraPos", camera.pos);
+    glUniform2f(glGetUniformLocation(sky_.get(), "uRenderOrigin"), float(o.x), float(o.y));
+    glUniform1f(glGetUniformLocation(sky_.get(), "uCloudTime"),
+                float(std::fmod(cloudSeconds, 86400.0)));
+    glBindTextureUnit(8, skyBake_.cloudMap());
+    glBindVertexArray(emptyVao_.get());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
+    gpuTimer_.mark(kGpuSky);
 
     // The sea, over the opaque scene (it reads that scene's depth).
     ocean_.copyDepth(hdrFbo_.get(), {width, height});

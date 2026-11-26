@@ -50,7 +50,8 @@ constexpr View kViews[] = {
     {"hr-east-far", {202.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
     {"hr-south-far", {-48.0f, 150.0f, 250.0f}, {-48.0f, 60.0f, 0.0f}},
     {"hr-west-far", {-298.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
-    {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town
+    {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},
+    {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},  // the cloud layer from the beach          // straight down on the town
 };
 
 // A view's heights are above the ground below pos and target, so views survive terrain changes.

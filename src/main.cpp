@@ -331,7 +331,9 @@ bool run(const Options& opt) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDebugOff(debugOff);
-        renderer.draw(camera, w, h, lodTint, double(SDL_GetTicks()) / 1000.0);
+        // Shots freeze the cloud clock, so the sky is the same every run.
+        const double now = double(SDL_GetTicks()) / 1000.0;
+        renderer.draw(camera, w, h, lodTint, now, opt.shot.empty() ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames;
         if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {

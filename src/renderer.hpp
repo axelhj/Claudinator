@@ -1,6 +1,6 @@
 // Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
-// a 4x MSAA HDR target (sky first, then textured geometry lit by sun + baked sky light, with
-// height fog), then the sea over it (ocean.hpp), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
+// a 4x MSAA HDR target (textured geometry lit by sun + baked sky light, with height fog, then
+// the sky and clouds into the pixels left empty), then the sea over it (ocean.hpp), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
 // test scene (scene.hpp). Rendering is camera-relative: each mesh keeps a double-precision
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
 // Every pass culls meshes by their bounding box against its own frustum; for the shadow
@@ -60,17 +60,17 @@ public:
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };
     void setDebugOff(unsigned mask) { debugOff_ = mask; }
     // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
-    // cells by LOD (red 0, green 1, blue 2); seconds animates the sea.
+    // cells by LOD (red 0, green 1, blue 2); seconds animates the sea, cloudSeconds the clouds.
     void draw(const Camera& camera, int width, int height, bool lodTint = false,
-              double seconds = 0.0);
+              double seconds = 0.0, double cloudSeconds = 0.0);
 
     // What the last draw() submitted. Pass 0 = camera, 1.. = shadow cascades.
     static constexpr int kPasses = 1 + shadow::kCascades;
     // GPU timing (GpuTimer): sections of a frame, in the order they are drawn.
-    enum GpuSection { kGpuShadowMeshes, kGpuShadowPlants, kGpuSky, kGpuMeshes, kGpuPlants, kGpuOcean,
+    enum GpuSection { kGpuShadowMeshes, kGpuShadowPlants, kGpuMeshes, kGpuPlants, kGpuSky, kGpuOcean,
                       kGpuTonemap, kGpuSections };
-    static constexpr const char* kGpuNames[kGpuSections] = {"shadow meshes", "shadow plants", "sky",
-                                                            "meshes", "plants", "ocean", "tonemap"};
+    static constexpr const char* kGpuNames[kGpuSections] = {"shadow meshes", "shadow plants", "meshes",
+                                                            "plants", "sky", "ocean", "tonemap"};
     struct Stats {
         std::array<int, kPasses> meshes{};          // drawn after frustum culling
         std::array<long long, kPasses> triangles{};  // meshes + instanced plants

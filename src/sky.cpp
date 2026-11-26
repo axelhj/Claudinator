@@ -4,7 +4,41 @@
 #include <cstdlib>
 #include <vector>
 
+bool Sky::bakeClouds(const std::string& shaderDir) {
+    std::string log;
+    const gl::Program program = gl::compileProgram(shaderDir, "fullscreen.vert", "bake_clouds.frag", log);
+    if (!program) {
+        std::fprintf(stderr, "bake_clouds.frag failed, keeping previous clouds:\n%s\n", log.c_str());
+        return false;
+    }
+    GLuint id = 0;
+    if (!cloudMap_) {
+        glCreateTextures(GL_TEXTURE_2D, 1, &id);
+        cloudMap_ = gl::Texture(id);
+        glTextureStorage2D(id, 10, GL_R16F, kCloudSize, kCloudSize);
+        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    }
+    glCreateFramebuffers(1, &id);
+    const gl::Framebuffer fbo(id);
+    glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, cloudMap_.get(), 0);
+    glCreateVertexArrays(1, &id);
+    const gl::VertexArray emptyVao(id);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo.get());
+    glViewport(0, 0, kCloudSize, kCloudSize);
+    glUseProgram(program.get());
+    glBindVertexArray(emptyVao.get());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glGenerateTextureMipmap(cloudMap_.get());
+    return true;
+}
+
 bool Sky::bake(const std::string& shaderDir) {
+    bakeClouds(shaderDir);
     std::string log;
     const gl::Program program = gl::compileProgram(shaderDir, "fullscreen.vert", "bake_sky.frag", log);
     if (!program) {

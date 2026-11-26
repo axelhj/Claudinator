@@ -3,6 +3,7 @@
 // kMaterialTile x kMaterialTile metre patch; p below is the position on it in metres.
 // Every pattern repeats a whole number of times per tile so the texture wraps seamlessly.
 #include "common.glsl"
+#include "noise.glsl"
 
 uniform int uMaterial;  // order of Material in src/material_id.hpp
 uniform int uSize;      // texels per side
@@ -22,30 +23,9 @@ struct Surface {
     float metallic;
 };
 
-uint mixBits(uint x) {
-    x ^= x >> 16;
-    x *= 0x7feb352du;
-    x ^= x >> 15;
-    x *= 0x846ca68bu;
-    x ^= x >> 16;
-    return x;
-}
-
-// Random value in [0, 1) for an integer cell (wrapped to `period`) and a salt.
-float hash(ivec2 cell, ivec2 period, int salt) {
-    uvec2 c = uvec2((cell % period + period) % period);
-    return float(mixBits(c.x + mixBits(c.y + mixBits(uint(salt))))) / 4294967296.0;
-}
-
 // Smooth value noise in [0, 1) with `cells` lattice cells across the tile on each axis.
 float noise(vec2 p, ivec2 cells, int salt) {
-    vec2 q = p / kMaterialTile * vec2(cells);
-    ivec2 i = ivec2(floor(q));
-    vec2 f = fract(q);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash(i, cells, salt), b = hash(i + ivec2(1, 0), cells, salt);
-    float c = hash(i + ivec2(0, 1), cells, salt), d = hash(i + ivec2(1, 1), cells, salt);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    return periodicNoise(p / kMaterialTile * vec2(cells), cells, salt);
 }
 float noise(vec2 p, int cells, int salt) { return noise(p, ivec2(cells), salt); }
 
