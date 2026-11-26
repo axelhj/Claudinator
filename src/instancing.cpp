@@ -26,7 +26,6 @@ void Instancing::init() {
             const std::vector<Vertex> v = gen::plantMesh(gen::Model(m), lod);
             ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
             mm.count = GLsizei(v.size());
-            mm.opaque = GLsizei(gen::opaqueCount(v));
             if (v.empty()) continue;
             mm.bounds = cull::bounds(v);
             mm.vertices = makeBuffer(v.data(), v.size() * sizeof(Vertex));
@@ -97,9 +96,11 @@ void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin)
     showcase_ = makeSet(instances, origin, 0);
 }
 
-void Instancing::collect(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
-                         glm::vec3 eye, bool shadowPass, std::vector<Draw>& out) const {
+void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
+                         glm::vec3 eye, bool shadowPass, GLint offsetLoc, Counts& counts) const {
+    if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
+    bool bound = false;
     for (const gen::InstanceGroup& g : s.instances.groups) {
         if (shadowPass && !gen::castsShadow(g.model)) continue;
         const glm::vec3 nearest = glm::clamp(eye, g.lo + offset, g.hi + offset);
@@ -116,7 +117,15 @@ void Instancing::collect(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
                              g.hi + glm::vec3(r, mm.bounds.max.y * g.maxScale, r)};
         if (!cull::visible(f, box.offset(offset))) continue;
-        out.push_back({&s, &g, &mm, offset, d});
+        if (!bound) {
+            glUniform3fv(offsetLoc, 1, glm::value_ptr(offset));
+            glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
+            bound = true;
+        }
+        glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
+        glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, mm.count, GLsizei(g.count), g.first);
+        counts.instances += g.count;
+        counts.triangles += (long long)(mm.count / 3) * g.count;
     }
 }
 
@@ -128,29 +137,8 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     const GLint instancedLoc = glGetUniformLocation(program.get(), "uInstanced");
     glUniform1i(instancedLoc, 1);
     glBindVertexArray(vao_.get());
-    std::vector<Draw> draws;
-    collect(showcase_, f, renderOrigin, eye, shadowPass, draws);
-    for (const auto& [key, s] : cells_) collect(s, f, renderOrigin, eye, shadowPass, draws);
-    std::sort(draws.begin(), draws.end(), [](const Draw& a, const Draw& b) { return a.distance < b.distance; });
-    for (const bool cutout : {false, true}) {
-        const Set* bound = nullptr;
-        for (const Draw& d : draws) {
-            const GLint first = cutout ? d.mesh->opaque : 0;
-            const GLsizei n = cutout ? d.mesh->count - d.mesh->opaque : d.mesh->opaque;
-            if (n == 0) continue;
-            if (d.set != bound) {
-                glUniform3fv(offsetLoc, 1, glm::value_ptr(d.offset));
-                glVertexArrayVertexBuffer(vao_.get(), 1, d.set->buffer.get(), 0, sizeof(gen::Instance));
-                bound = d.set;
-            }
-            glVertexArrayVertexBuffer(vao_.get(), 0, d.mesh->vertices.get(), 0, sizeof(Vertex));
-            glDrawArraysInstancedBaseInstance(GL_TRIANGLES, first, n, GLsizei(d.group->count), d.group->first);
-        }
-    }
-    for (const Draw& d : draws) {
-        counts.instances += d.group->count;
-        counts.triangles += (long long)(d.mesh->count / 3) * d.group->count;
-    }
+    drawSet(showcase_, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
+    for (const auto& [key, s] : cells_) drawSet(s, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
     glUniform1i(instancedLoc, 0);
     return counts;
 }

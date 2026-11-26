@@ -88,9 +88,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         for (int i = 0; i < n; ++i) {
             const glm::ivec2 g = base + glm::ivec2(i, j);
             Rng r(rng::hash(plan.seed(), 0xF0, g.x, g.y));
-            // Trees take kForestKeep of the density: fewer, larger trees read as the same
-            // forest with fewer overlapping cut-out layers to shade.
-            const float u = r.uniform() / kForestKeep;
+            const float u = r.uniform();
             if (u > 0.85f) continue;  // cheap early out before any terrain sampling
             const glm::dvec2 p = (glm::dvec2(g) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kForestPitch;
             if (u > forestDensity(plan, p) || !clear(p)) continue;
@@ -98,9 +96,9 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const Model m = forestTree(plan, p, h, r);
             const float tone = r.uniform(0.85f, 1.1f);
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.9f, 1.4f),
+                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.8f, 1.25f),
                            glm::vec3(tone * r.uniform(0.9f, 1.05f), tone, tone * r.uniform(0.85f, 1.0f))});
-            if (lod > 0 || !r.chance(0.4f)) continue;
+            if (lod > 0 || !r.chance(0.3f)) continue;
             // Understorey: a bush beside the tree (palmettos by the coast and under pines).
             const float a = r.uniform(0.0f, 2.0f * kPi);
             const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.5f));

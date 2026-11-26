@@ -1,9 +1,7 @@
 // Instanced plants (GL): one vertex buffer per plant model and LOD (gen::plantMesh), one
 // instance buffer per streamed cell (gen::Instances). Each instance group (one model in one
-// chunk) is culled by its box and drawn with glDrawArraysInstancedBaseInstance, its mesh LOD
-// chosen by the distance from the camera. Visible groups are drawn near to far, first every
-// group's opaque triangles, then every group's cut-out cards, so the depth test rejects cards
-// hidden behind nearer crowns before their (costly) shader runs. pbr.vert / shadow.vert apply the instance transform when
+// chunk) is culled by its box and drawn with one glDrawArraysInstancedBaseInstance call, LOD
+// mesh chosen by the cell's LOD. pbr.vert / shadow.vert apply the instance transform when
 // uInstanced is set.
 #pragma once
 
@@ -17,7 +15,6 @@
 #include <array>
 #include <cstdint>
 #include <unordered_map>
-#include <vector>
 
 class Instancing {
 public:
@@ -50,19 +47,12 @@ private:
     };
     struct ModelMesh {
         gl::Buffer vertices;
-        GLsizei count = 0, opaque = 0;  // [0, opaque) opaque, [opaque, count) cut-out
+        GLsizei count = 0;
         cull::Aabb bounds;
     };
-    struct Draw {  // a visible group
-        const Set* set;
-        const gen::InstanceGroup* group;
-        const ModelMesh* mesh;
-        glm::vec3 offset;
-        float distance;
-    };
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
-    void collect(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
-                 bool shadowPass, std::vector<Draw>& out) const;
+    void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
+                 bool shadowPass, GLint offsetLoc, Counts& counts) const;
 
     std::array<std::array<ModelMesh, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;
