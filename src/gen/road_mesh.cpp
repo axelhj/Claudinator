@@ -49,16 +49,24 @@ struct Ctx {
     }
 };
 
-// A straight piece of road: from o along a (unit) for len metres; b = left of a.
+// A straight piece of road: from o along a (unit) for len metres; b = left of a. Its ends may
+// be mitred: at offset s across, the start lies at t = mitre[0] * s and the end at
+// len + mitre[1] * s, so two strips meet exactly on the bisector of a bend.
 struct Strip {
     glm::dvec2 o, a;
     double len;
     std::vector<double> offsets;  // across, ascending
     std::vector<Band> bands;      // offsets.size() - 1
     double lift = 0.0;
-    bool caps = false;  // walls across both ends (sidewalk corners and ends)
+    bool caps = false;  // walls across both ends (sidewalk corners and ends), unless joined
+    std::array<double, 2> mitre{};
+    std::array<bool, 2> joined{};  // the end meets the next strip of the same road: no cap
     glm::dvec2 b() const { return {-a.y, a.x}; }
-    glm::dvec2 at(double t, double s) const { return o + a * t + b() * s; }
+    glm::dvec2 at(double t, double s) const {
+        if (t <= 1e-9) t += mitre[0] * s;
+        else if (t >= len - 1e-9) t += mitre[1] * s;
+        return o + a * t + b() * s;
+    }
 };
 
 struct Line {
@@ -106,7 +114,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     }
     if (s.caps)
         for (const auto& [t, h, facing] : {std::tuple{t0, &h0, -s.a}, std::tuple{t1, &h1, s.a}}) {
-            if (t > 1e-6 && t < s.len - 1e-6) continue;
+            if ((t > 1e-6 && t < s.len - 1e-6) || s.joined[t > 1e-6]) continue;
             c.m.surface = kKerb;
             const glm::vec3 f(float(facing.x), 0.0f, float(facing.y));
             for (std::size_t i = 0; i + 1 < n; ++i) {
@@ -223,9 +231,23 @@ struct Near {
     }
 };
 
-// Sidewalks along both sides of a segment, cut where other roads cross them (1 m steps).
-void sidewalks(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 p, glm::dvec2 q) {
+// tan of half the signed turn at r.pts[i] (positive = towards the left); 0 at the ends.
+double halfTurn(const town::Road& r, std::size_t i) {
+    if (i == 0 || i + 1 >= r.pts.size()) return 0.0;
+    const glm::dvec2 a = glm::normalize(r.pts[i] - r.pts[i - 1]);
+    const glm::dvec2 b = glm::normalize(r.pts[i + 1] - r.pts[i]);
+    const double turn = std::atan2(a.x * b.y - a.y * b.x, glm::dot(a, b));
+    return std::clamp(std::tan(turn * 0.5), -1.0, 1.0);  // sharper than 90°: mitre capped
+}
+
+// Sidewalks along both sides of segment i (pts[i] to pts[i + 1]), cut where other roads cross
+// them (1 m steps), mitred to the neighbouring segments at bends.
+void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
+    const glm::dvec2 p = r.pts[i], q = r.pts[i + 1];
     const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
+    // The inside of a bend starts later / ends sooner: t shifts by -tan(turn / 2) * s.
+    const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
+    const bool in0 = i > 0, in1 = i + 2 < r.pts.size();  // a segment of this road continues
     const glm::dvec2 a = (q - p) / len, b(-a.y, a.x);
     for (const double s : {-1.0, 1.0}) {
         const auto free = [&](double t) {
@@ -243,7 +265,10 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 p, glm:
             const double t0 = k, t1 = std::min(double(e), len);
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
-            emitStrip(c, {p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true});
+            Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
+            if (k == 0 && in0) w.mitre[0] = m0, w.joined[0] = true;
+            if (e == n && in1) w.mitre[1] = m1, w.joined[1] = true;
+            emitStrip(c, w);
             k = e;
         }
     }
@@ -290,7 +315,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
             continue;
         const double len = glm::length(q - p);
         emitStrip(c, {p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift}, lines);
-        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, p, q);
+        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
     if (r.deadEnd && c.owns(r.pts.back())) {
         disc(c, r.pts.back(), bulbRadius(r), lift - 0.005);
