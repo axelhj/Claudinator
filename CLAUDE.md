@@ -82,7 +82,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/mesh.hpp/.cpp` — `MeshBuilder` (pure; carries `surface` + `windowId`): tri/quad/box, and in a
   `Frame` (wall axes; uv = frame xy so walls tile seamlessly): face, polygon, block, insetFrame,
   archedInset; gable/hip roofs, cylinder, cone, trimBand; `footprintWalls`, `repeatAlong`
-- `src/vertex_pack.hpp/.cpp` — `PackedVertex` (32 B GPU format: pos, uv floats; oct normal 2×12 bits + material << 24; R11G11B10F tint; windowId), `pack::vertices` (workers pack cells; renderer packs test scene/showcase, instancing the plant models; `setPackedVertexFormat` in instancing.cpp), `pack::unpack` for tests
+- `src/vertex_pack.hpp/.cpp` — `PackedVertex` (32 B GPU format: pos, uv floats; oct normal 2×12 bits + material << 24; R11G11B10F tint; windowId), `pack::vertices` (workers pack cells; renderer packs test scene/showcase, instancing the plant models; `setPackedVertexFormat` in instancing.cpp), `pack::Mesh` + `pack::indexed` (merges equal packed vertices, uint32 indices; one GL buffer per mesh: vertices then indices), `pack::unpack` for tests
 - `src/scene.hpp/.cpp` — `Vertex` (what generators build: pos, normal, uv in metres, tint, material id, windowId), `Surface`,
   `addQuad`/`addBox`, `buildTestScene()` (pure): brick 8 m cube, concrete 2 m box, material panel +
   sphere row at z 14/16.5 (sits in the empty plaza; ground comes from cells)
@@ -174,5 +174,5 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `test_terrain.cpp` (determinism, coast closes, town behind a gentle beach, mountains + cliffs, continuity),
   `test_terrain_mesh.cpp` (level plaza, shared edges, deep sea empty, pads on dry gentle ground),
   `test_neighbourhood.cpp` (sites, regions, farms), `test_roads.cpp` (grids, ring, connectivity),
-  `test_road_mesh.cpp` (above ground, same area at LOD0/1), `test_vertex.cpp` (small floats, oct normals, packed cells round-trip), `test_plants.cpp` (packing, meshes on
+  `test_road_mesh.cpp` (above ground, same area at LOD0/1), `test_vertex.cpp` (small floats, oct normals, packed cells round-trip, indexed = same triangles), `test_plants.cpp` (packing, meshes on
   the origin, gardens off buildings, forest off roads/beach, grass on LOD0 lawns)
