@@ -16,7 +16,9 @@
 namespace gen::plant {
 
 // Foliage patterns (windowId bits 0..3 on Material::Leaves; 0 = opaque leaf mass).
-enum Pattern : std::uint32_t { kSolid = 0, kBroadleaf = 1, kFrond = 2, kNeedles = 3, kBlades = 4 };
+enum Pattern : std::uint32_t {
+    kSolid = 0, kBroadleaf = 1, kFrond = 2, kNeedles = 3, kBlades = 4, kMoss = 5, kSmallLeaves = 6
+};
 
 struct Brush {
     Material material = Material::Bark;

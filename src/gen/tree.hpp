@@ -14,5 +14,12 @@ namespace gen {
 
 // Round-crowned deciduous tree, 8-12 m.
 std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod);
+// Southern live oak: short thick trunk, great limbs reaching out low and wide under a flat,
+// broad crown of small leaves, Spanish moss hanging from the limbs. 9-12 m high, ~20 m across.
+std::vector<Vertex> liveOak(std::uint64_t seed, int lod);
+// Feather palm: slender curved trunk 7-12 m, a boot of old leaf bases, drooping fronds.
+std::vector<Vertex> palmTree(std::uint64_t seed, int lod);
+// Conifer: straight trunk, tiers of needle masses narrowing to the tip, 12-18 m.
+std::vector<Vertex> pineTree(std::uint64_t seed, int lod);
 
 }  // namespace gen

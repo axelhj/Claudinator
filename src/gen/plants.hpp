@@ -14,7 +14,11 @@
 namespace gen {
 
 enum class Model : std::uint8_t {
-    BroadleafA, BroadleafB, BroadleafC,  // round-crowned deciduous trees (gen/tree.hpp)
+    // Trees (gen/tree.hpp)
+    BroadleafA, BroadleafB, BroadleafC,
+    LiveOakA, LiveOakB,
+    PalmA, PalmB, PalmC,
+    PineA, PineB, PineC,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

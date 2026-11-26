@@ -20,6 +20,14 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         case Model::BroadleafA: return broadleafTree(11, lod);
         case Model::BroadleafB: return broadleafTree(12, lod);
         case Model::BroadleafC: return broadleafTree(13, lod);
+        case Model::LiveOakA: return liveOak(21, lod);
+        case Model::LiveOakB: return liveOak(22, lod);
+        case Model::PalmA: return palmTree(31, lod);
+        case Model::PalmB: return palmTree(32, lod);
+        case Model::PalmC: return palmTree(33, lod);
+        case Model::PineA: return pineTree(41, lod);
+        case Model::PineB: return pineTree(42, lod);
+        case Model::PineC: return pineTree(43, lod);
         default: return {};
     }
 }
@@ -54,8 +62,10 @@ Instances packPlants(std::vector<Plant> plants) {
 std::vector<Plant> plantShowcase() {
     std::vector<Plant> out;
     for (int m = 0; m < kModelCount; ++m) {
-        const float x = (float(m) - 0.5f * float(kModelCount - 1)) * 11.0f;
-        out.push_back({Model(m), {x, 0.0f, 44.0f + 2.0f * float(m % 2)}, 0.7f * float(m), 1.0f,
+        // Two rows (z 34 and 54), 14 m apart along x.
+        const int row = m * 2 / kModelCount, i = m - row * ((kModelCount + 1) / 2);
+        const float x = (float(i) - 2.5f) * 14.0f + 7.0f * float(row);
+        out.push_back({Model(m), {x, 0.0f, 34.0f + 20.0f * float(row)}, 0.7f * float(m), 1.0f,
                        glm::vec3(1.0f)});
     }
     return out;
