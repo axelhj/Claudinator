@@ -20,41 +20,41 @@ gl::Buffer makeBuffer(const void* data, std::size_t bytes) {
 
 }  // namespace
 
+void setPackedVertexFormat(GLuint vao) {
+    glEnableVertexArrayAttrib(vao, 0);
+    glVertexArrayAttribFormat(vao, 0, 3, GL_FLOAT, GL_FALSE, offsetof(PackedVertex, pos));
+    glEnableVertexArrayAttrib(vao, 1);
+    glVertexArrayAttribIFormat(vao, 1, 1, GL_UNSIGNED_INT, offsetof(PackedVertex, normalMaterial));
+    glEnableVertexArrayAttrib(vao, 2);
+    glVertexArrayAttribFormat(vao, 2, 2, GL_FLOAT, GL_FALSE, offsetof(PackedVertex, uv));
+    glEnableVertexArrayAttrib(vao, 3);
+    glVertexArrayAttribFormat(vao, 3, 3, GL_UNSIGNED_INT_10F_11F_11F_REV, GL_FALSE,
+                              offsetof(PackedVertex, color));
+    glEnableVertexArrayAttrib(vao, 5);
+    glVertexArrayAttribIFormat(vao, 5, 1, GL_UNSIGNED_INT, offsetof(PackedVertex, windowId));
+    for (GLuint a : {0u, 1u, 2u, 3u, 5u}) glVertexArrayAttribBinding(vao, a, 0);
+}
+
 void Instancing::init() {
     for (int m = 0; m < gen::kModelCount; ++m)
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
-            const std::vector<Vertex> v = gen::plantMesh(gen::Model(m), lod);
+            const std::vector<PackedVertex> v = pack::vertices(gen::plantMesh(gen::Model(m), lod));
             ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
             mm.count = GLsizei(v.size());
             if (v.empty()) continue;
             mm.bounds = cull::bounds(v);
-            mm.vertices = makeBuffer(v.data(), v.size() * sizeof(Vertex));
+            mm.vertices = makeBuffer(v.data(), v.size() * sizeof(PackedVertex));
         }
 
     GLuint id = 0;
     glCreateVertexArrays(1, &id);
     vao_ = gl::VertexArray(id);
-    struct Attr {
-        GLint size;
-        GLuint offset;
-        GLuint binding;
-        bool integer;
-    };
-    const Attr attrs[] = {{3, offsetof(Vertex, pos), 0, false},
-                          {3, offsetof(Vertex, normal), 0, false},
-                          {2, offsetof(Vertex, uv), 0, false},
-                          {3, offsetof(Vertex, color), 0, false},
-                          {1, offsetof(Vertex, material), 0, true},
-                          {1, offsetof(Vertex, windowId), 0, true},
-                          {4, offsetof(gen::Instance, pos), 1, false},
-                          {4, offsetof(gen::Instance, tint), 1, false}};
-    for (GLuint a = 0; a < 8; ++a) {
+    setPackedVertexFormat(id);
+    for (GLuint a : {6u, 7u}) {  // gen::Instance: xyz + yaw, tint + scale
         glEnableVertexArrayAttrib(id, a);
-        if (attrs[a].integer)
-            glVertexArrayAttribIFormat(id, a, 1, GL_UNSIGNED_INT, attrs[a].offset);
-        else
-            glVertexArrayAttribFormat(id, a, attrs[a].size, GL_FLOAT, GL_FALSE, attrs[a].offset);
-        glVertexArrayAttribBinding(id, a, attrs[a].binding);
+        glVertexArrayAttribFormat(id, a, 4, GL_FLOAT, GL_FALSE,
+                                  a == 6 ? offsetof(gen::Instance, pos) : offsetof(gen::Instance, tint));
+        glVertexArrayAttribBinding(id, a, 1);
     }
     glVertexArrayBindingDivisor(id, 1, 1);
     const gen::Instance unit{glm::vec3(0.0f), 0.0f, glm::vec3(1.0f), 1.0f};
@@ -66,7 +66,7 @@ void Instancing::drawModel(gen::Model m, int lod, const gl::Program& program) co
     if (mm.count == 0) return;
     glUniform1i(glGetUniformLocation(program.get(), "uInstanced"), 1);
     glBindVertexArray(vao_.get());
-    glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
+    glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(PackedVertex));
     glVertexArrayVertexBuffer(vao_.get(), 1, unitInstance_.get(), 0, sizeof(gen::Instance));
     glDrawArraysInstanced(GL_TRIANGLES, 0, mm.count, 1);
     glBindVertexArray(0);
@@ -159,7 +159,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
             glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);
-            glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
+            glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(PackedVertex));
             glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, mm.count, GLsizei(g.count), g.first);
             counts.instances += g.count;
             counts.triangles += (long long)(mm.count / 3) * g.count;

@@ -1,0 +1,82 @@
+#include "vertex_pack.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace pack {
+
+namespace {
+constexpr int kOctBits = 12;
+constexpr float kOctMax = float((1 << kOctBits) - 1);
+}  // namespace
+
+std::uint32_t smallFloat(float v, int mantissa) {
+    if (!(v > 0.0f)) return 0;  // also NaN
+    const std::uint32_t one = 1u << mantissa;
+    const std::uint32_t largest = (30u << mantissa) | (one - 1);
+    int e = 0;
+    const float m = std::frexp(v, &e);  // v = m 2^e, m in [0.5, 1)
+    int exponent = e - 1 + 15;          // v = (2m) 2^(e - 1), 2m in [1, 2)
+    if (exponent <= 0)  // denormal: v = 2^-14 M / 2^mantissa (M = 2^mantissa = smallest normal)
+        return std::uint32_t(std::lround(std::ldexp(v, 14 + mantissa)));
+    std::uint32_t frac = std::uint32_t(std::lround((2.0f * m - 1.0f) * float(one)));
+    if (frac == one) {
+        frac = 0;
+        ++exponent;
+    }
+    if (exponent >= 31) return largest;
+    return std::uint32_t(exponent) << mantissa | frac;
+}
+
+float unSmallFloat(std::uint32_t bits, int mantissa) {
+    const std::uint32_t frac = bits & ((1u << mantissa) - 1), exponent = bits >> mantissa;
+    if (exponent == 0) return std::ldexp(float(frac), -14 - mantissa);
+    return std::ldexp(1.0f + std::ldexp(float(frac), -mantissa), int(exponent) - 15);
+}
+
+std::uint32_t octNormal(glm::vec3 n) {
+    const float sum = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
+    if (!(sum > 0.0f)) n = {0.0f, 0.0f, 1.0f};
+    else n /= sum;
+    glm::vec2 p(n.x, n.y);
+    if (n.z < 0.0f)
+        p = (1.0f - glm::abs(glm::vec2(p.y, p.x))) *
+            glm::vec2(p.x >= 0.0f ? 1.0f : -1.0f, p.y >= 0.0f ? 1.0f : -1.0f);
+    const auto q = [](float f) {
+        return std::uint32_t(std::lround(std::clamp(f * 0.5f + 0.5f, 0.0f, 1.0f) * kOctMax));
+    };
+    return q(p.x) | q(p.y) << kOctBits;
+}
+
+glm::vec3 unOctNormal(std::uint32_t bits) {  // = pbr.vert's octNormal
+    const glm::vec2 f = glm::vec2(float(bits & 0xfffu), float(bits >> kOctBits & 0xfffu)) /
+                            kOctMax * 2.0f - 1.0f;
+    glm::vec3 n(f, 1.0f - std::abs(f.x) - std::abs(f.y));
+    const float t = std::max(-n.z, 0.0f);
+    n.x += n.x >= 0.0f ? -t : t;
+    n.y += n.y >= 0.0f ? -t : t;
+    return glm::normalize(n);
+}
+
+PackedVertex vertex(const Vertex& v) {
+    return {v.pos, v.uv, octNormal(v.normal) | std::min(v.material, 255u) << 24,
+            smallFloat(v.color.r, 6) | smallFloat(v.color.g, 6) << 11 |
+                smallFloat(v.color.b, 5) << 22,
+            v.windowId};
+}
+
+Vertex unpack(const PackedVertex& p) {
+    const glm::vec3 color(unSmallFloat(p.color & 0x7ffu, 6), unSmallFloat(p.color >> 11 & 0x7ffu, 6),
+                          unSmallFloat(p.color >> 22, 5));
+    return {p.pos, unOctNormal(p.normalMaterial & 0xffffffu), p.uv, color, p.normalMaterial >> 24,
+            p.windowId};
+}
+
+std::vector<PackedVertex> vertices(const std::vector<Vertex>& v) {
+    std::vector<PackedVertex> out;
+    out.reserve(v.size());
+    for (const Vertex& x : v) out.push_back(vertex(x));
+    return out;
+}
+
+}  // namespace pack

@@ -12,12 +12,14 @@ using namespace world;
 
 namespace {
 
-// FNV-1a over the vertex bytes (Vertex has no padding: 11 floats + 2 uints).
-std::uint64_t meshHash(const std::vector<Vertex>& v) {
-    static_assert(sizeof(Vertex) == 13 * 4);
+// FNV-1a over the vertex bytes (Vertex: 11 floats + 2 uints, PackedVertex: 5 floats + 3
+// uints; neither has padding).
+template <class V>
+std::uint64_t meshHash(const std::vector<V>& v) {
+    static_assert(sizeof(Vertex) == 13 * 4 && sizeof(PackedVertex) == 8 * 4);
     std::uint64_t h = 0xcbf29ce484222325ull;
     const auto* p = reinterpret_cast<const unsigned char*>(v.data());
-    for (std::size_t i = 0; i < v.size() * sizeof(Vertex); ++i) h = (h ^ p[i]) * 0x100000001b3ull;
+    for (std::size_t i = 0; i < v.size() * sizeof(V); ++i) h = (h ^ p[i]) * 0x100000001b3ull;
     return h;
 }
 
@@ -104,7 +106,7 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             REQUIRE(it != res.end());
             CHECK(it->second.first == want);
             CHECK(w.residentLod(c) == want);
-            CHECK(it->second.second == meshHash(gen::generateCell(w.plan(), c, want)));
+            CHECK(it->second.second == meshHash(pack::vertices(gen::generateCell(w.plan(), c, want))));
         }
     CHECK(res.size() == inRange);
 

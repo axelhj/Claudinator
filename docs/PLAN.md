@@ -115,7 +115,8 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   `Island::ground`, so tufts neither float nor sink between vertices.
 
 ## Lessons
-- A built-up LOD0 cell is 30–50 MB (52 B vertices, no indices), hence the 250 m LOD0 ring.
+- A built-up LOD0 cell was 30–50 MB with 52 B vertices and no indices, hence the 250 m LOD0
+  ring; packed 32 B vertices (stage 9b) cut that by 38 %.
 - Whole-cell uploads cause ~25 ms frames in the worst 1 %; split them later (stage 9).
 - With 0.1 m near and standard depth, water thickness quantised into stripes: reversed Z.
 - Alpha-tested foliage is fill-bound in the shadow maps (no early-z with discard): keep the

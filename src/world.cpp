@@ -49,7 +49,8 @@ void World::request(State& s) {
     const grid::CellCoord c = s.cell;
     const int lod = s.target;
     workers_.submit(key(c, lod), cellCentre(c), [this, c, lod] {
-        CellMesh m{c, lod, gen::generateCell(plan_, c, lod), gen::plantCell(plan_, c, lod)};
+        CellMesh m{c, lod, pack::vertices(gen::generateCell(plan_, c, lod)),
+                    gen::plantCell(plan_, c, lod)};
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));
     });

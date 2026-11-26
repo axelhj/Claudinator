@@ -11,12 +11,16 @@
 #include "gen/plants.hpp"
 #include "gl.hpp"
 #include "grid.hpp"
+#include "vertex_pack.hpp"
 
 #include <glm/glm.hpp>
 
 #include <array>
 #include <cstdint>
 #include <unordered_map>
+
+// PackedVertex attributes at binding 0 (pbr.vert locations 0-3 and 5).
+void setPackedVertexFormat(GLuint vao);
 
 inline constexpr double kLodFadeSeconds = 0.6;  // cell LOD changes dither over this long
 
@@ -74,6 +78,6 @@ private:
     std::unordered_map<std::uint64_t, Set> cells_;
     std::unordered_map<std::uint64_t, Set> leaving_;  // old sets fading out
     Set showcase_;
-    gl::VertexArray vao_;  // Vertex at binding 0, Instance at binding 1 (divisor 1)
+    gl::VertexArray vao_;  // PackedVertex at binding 0, Instance at binding 1 (divisor 1)
     gl::Buffer unitInstance_;  // one instance: origin, no turn, scale 1
 };

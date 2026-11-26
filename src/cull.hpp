@@ -21,9 +21,11 @@ struct Aabb {
     Aabb offset(glm::vec3 d) const { return {min + d, max + d}; }
 };
 
-inline Aabb bounds(const std::vector<Vertex>& vertices) {
+// Any vertex type with a vec3 `pos` (Vertex, PackedVertex).
+template <class V>
+Aabb bounds(const std::vector<V>& vertices) {
     Aabb b;
-    for (const Vertex& v : vertices) {
+    for (const V& v : vertices) {
         b.min = glm::min(b.min, v.pos);
         b.max = glm::max(b.max, v.pos);
     }

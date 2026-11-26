@@ -35,7 +35,7 @@ constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
 
 }  // namespace
 
-Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin,
+Renderer::Mesh Renderer::makeMesh(const std::vector<PackedVertex>& vertices, glm::dvec3 origin,
                                   int lod) {
     Mesh m;
     m.count = static_cast<GLsizei>(vertices.size());
@@ -46,12 +46,12 @@ Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec
     GLuint id = 0;
     glCreateBuffers(1, &id);
     m.vertices = gl::Buffer(id);
-    glNamedBufferStorage(id, static_cast<GLsizeiptr>(vertices.size() * sizeof(Vertex)),
+    glNamedBufferStorage(id, static_cast<GLsizeiptr>(vertices.size() * sizeof(PackedVertex)),
                          vertices.data(), 0);
     return m;
 }
 
-void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices,
+void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<PackedVertex>& vertices,
                           const gen::Instances& plants) {
     const glm::dvec2 o = grid::cellOrigin(cell);
     const std::uint64_t key = cellKey(cell);
@@ -75,7 +75,7 @@ void Renderer::evictCell(grid::CellCoord cell) {
 }
 
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
-    showcase_ = makeMesh(vertices, {0.0, plazaY_, 0.0}, 0);
+    showcase_ = makeMesh(pack::vertices(vertices), {0.0, plazaY_, 0.0}, 0);
 }
 
 void Renderer::setPlazaHeight(double y) {
@@ -108,7 +108,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUniform1i(ditherLoc, dither);
         glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
-        glVertexArrayVertexBuffer(vao_.get(), 0, m.vertices.get(), 0, sizeof(Vertex));
+        glVertexArrayVertexBuffer(vao_.get(), 0, m.vertices.get(), 0, sizeof(PackedVertex));
         glDrawArrays(GL_TRIANGLES, 0, m.count);
     };
     drawOne(testScene_);
@@ -137,7 +137,7 @@ bool Renderer::init(const std::string& shaderDir) {
         !materials_.ready())
         return false;
     createShadowMap();
-    testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
+    testScene_ = makeMesh(pack::vertices(buildTestScene()), glm::dvec3(0.0), 0);
     plants_.init();
     gpuTimer_.init();
     plantsReady_ = true;
@@ -147,22 +147,7 @@ bool Renderer::init(const std::string& shaderDir) {
     GLuint id = 0;
     glCreateVertexArrays(1, &id);
     vao_ = gl::VertexArray(id);
-    struct Attr {
-        GLint size;
-        GLuint offset;
-    };
-    const Attr attrs[] = {{3, offsetof(Vertex, pos)},
-                          {3, offsetof(Vertex, normal)},
-                          {2, offsetof(Vertex, uv)},
-                          {3, offsetof(Vertex, color)},
-                          {1, offsetof(Vertex, material)},
-                          {1, offsetof(Vertex, windowId)}};
-    for (GLuint a = 0; a < 6; ++a) {
-        glEnableVertexArrayAttrib(id, a);
-        if (a >= 4) glVertexArrayAttribIFormat(id, a, 1, GL_UNSIGNED_INT, attrs[a].offset);
-        else glVertexArrayAttribFormat(id, a, attrs[a].size, GL_FLOAT, GL_FALSE, attrs[a].offset);
-        glVertexArrayAttribBinding(id, a, 0);
-    }
+    setPackedVertexFormat(id);
 
     glCreateVertexArrays(1, &id);
     emptyVao_ = gl::VertexArray(id);

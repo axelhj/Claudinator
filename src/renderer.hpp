@@ -41,7 +41,7 @@ public:
     // if a new one fails.
     void reloadShaders();
     // Replaces / frees one streamed cell's mesh (cell-local vertices) and plants.
-    void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices,
+    void uploadCell(grid::CellCoord cell, int lod, const std::vector<PackedVertex>& vertices,
                     const gen::Instances& plants);
     void evictCell(grid::CellCoord cell);
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
@@ -83,7 +83,7 @@ private:
         int lod = 0;
         double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
     };
-    static Mesh makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin, int lod);
+    static Mesh makeMesh(const std::vector<PackedVertex>& vertices, glm::dvec3 origin, int lod);
     // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
     // uTint if tint is used); counts them in stats_ under `pass`.
     void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
@@ -118,7 +118,7 @@ private:
     Impostors impostors_;  // tree billboards, baked from plants_ (units 6 and 7)
     bool plantsReady_ = false;
     glm::vec3 eye_{0.0f};  // camera in render space (plant LODs follow it in every pass)
-    gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
+    gl::VertexArray vao_;       // PackedVertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)
 
     // Multisampled linear HDR colour + depth.

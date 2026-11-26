@@ -22,7 +22,7 @@ TEST_CASE("bounds of vertices") {
     const cull::Aabb b = cull::bounds(v);
     CHECK(b.min == glm::vec3(0.5f, 1.0f, 1.0f));
     CHECK(b.max == glm::vec3(1.5f, 3.0f, 5.0f));
-    CHECK(cull::bounds({}).empty());
+    CHECK(cull::bounds(std::vector<Vertex>{}).empty());
     CHECK(!b.empty());
 }
 

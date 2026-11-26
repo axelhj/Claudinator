@@ -50,7 +50,9 @@ frames near the plaza; the canopy shell reads as smooth lumps from low angles.
 - [x] **9a** LOD dither fade: trees fade mesh <-> billboard per instance over 110-130 m (shadows
   36-44 m), bushes fade out there; a cell changing LOD dithers old -> new mesh over 0.6 s (plant
   sets too at LOD 1 <-> 2). Flyover 142 fps, p99 25.0 ms (was 137 / 27.0), max 45 ms (was 121).
-- [ ] **9b** Packed ~24 B vertices.
+- [x] **9b** Packed 32 B vertices (was 52): oct normal + material in one uint, R11G11B10 float
+  tint; uv stays float (metres to ±374, too far for halves, so not 24 B). Packed on the workers.
+  Flyover resident 194 -> 120 MB, 146 fps, p99 24.6 ms.
 - [ ] **9c** Index buffers.
 - [ ] **9d** Uploads split across frames. Tag `stage-9`.
 

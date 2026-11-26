@@ -4,7 +4,7 @@
 
 layout(location = 0) in vec3 aPos;
 layout(location = 2) in vec2 aUv;
-layout(location = 4) in uint aMaterial;
+layout(location = 1) in uint aNormalMaterial;  // material in the top 8 bits
 layout(location = 5) in uint aWindowId;
 layout(location = 6) in vec4 iPosYaw;     // instanced plants, as in pbr.vert
 layout(location = 7) in vec4 iTintScale;
@@ -25,6 +25,7 @@ flat out float vFade;
 
 void main() {
     vUv = aUv;
+    uint aMaterial = aNormalMaterial >> 24;
     vMaterial = aMaterial;
     vWindowId = aWindowId;
     vec3 pos = aPos;

@@ -7,8 +7,8 @@
 #include "gen/cell.hpp"
 #include "gen/plants.hpp"
 #include "grid.hpp"
-#include "scene.hpp"
 #include "terrain.hpp"
+#include "vertex_pack.hpp"
 #include "workers.hpp"
 
 #include <glm/glm.hpp>
@@ -38,9 +38,9 @@ int chooseLod(double d, int current);
 struct CellMesh {
     grid::CellCoord cell;
     int lod;
-    std::vector<Vertex> vertices;  // cell-local, see gen::generateCell
+    std::vector<PackedVertex> vertices;  // cell-local, see gen::generateCell
     gen::Instances plants;         // see gen::plantCell
-    std::size_t bytes() const { return vertices.size() * sizeof(Vertex) + plants.bytes(); }
+    std::size_t bytes() const { return vertices.size() * sizeof(PackedVertex) + plants.bytes(); }
 };
 
 class World {

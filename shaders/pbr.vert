@@ -1,11 +1,10 @@
 #version 460 core
-// Vertex layout = struct Vertex in src/scene.hpp.
+// Vertex layout = struct PackedVertex in src/vertex_pack.hpp.
 
 layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNormal;
+layout(location = 1) in uint aNormalMaterial;  // octahedral normal 2 x 12 bits, material << 24
 layout(location = 2) in vec2 aUv;        // metres along the surface
-layout(location = 3) in vec3 aColor;     // linear tint
-layout(location = 4) in uint aMaterial;  // material array layer
+layout(location = 3) in vec3 aColor;     // linear tint (R11G11B10 float)
 layout(location = 5) in uint aWindowId;  // 0 = not a window
 // Instanced plants (src/instancing.hpp, gen::Instance): xyz position, w yaw; rgb tint, w scale.
 layout(location = 6) in vec4 iPosYaw;
@@ -34,9 +33,19 @@ flat out uint vMaterial;
 flat out uint vWindowId;
 flat out float vFade;
 
+// = pack::unOctNormal in src/vertex_pack.cpp.
+vec3 octNormal(uint bits) {
+    vec2 f = vec2(float(bits & 0xfffu), float((bits >> 12) & 0xfffu)) / 4095.0 * 2.0 - 1.0;
+    vec3 n = vec3(f, 1.0 - abs(f.x) - abs(f.y));
+    float t = max(-n.z, 0.0);
+    n.xy += mix(vec2(t), vec2(-t), greaterThanEqual(n.xy, vec2(0.0)));
+    return normalize(n);
+}
+
 void main() {
     vWindowId = aWindowId;
-    vec3 pos = aPos, normal = aNormal, color = aColor;
+    uint aMaterial = aNormalMaterial >> 24;
+    vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     vFade = uFade;
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {

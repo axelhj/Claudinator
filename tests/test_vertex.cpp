@@ -1,0 +1,52 @@
+#include "gen/cell.hpp"
+#include "gen/plants.hpp"
+#include "plan.hpp"
+#include "vertex_pack.hpp"
+
+#include <doctest.h>
+
+#include <cmath>
+
+TEST_CASE("small floats: exact for 0 and 1, ~1.5 % steps, clamped") {
+    for (int m : {6, 5}) {
+        CHECK(pack::smallFloat(0.0f, m) == 0u);
+        CHECK(pack::smallFloat(-3.0f, m) == 0u);
+        CHECK(pack::unSmallFloat(pack::smallFloat(1.0f, m), m) == 1.0f);
+        CHECK(pack::unSmallFloat(pack::smallFloat(1e9f, m), m) > 60000.0f);
+        const float step = m == 6 ? 1.0f / 128.0f : 1.0f / 64.0f;  // half a mantissa step
+        for (float v = 0.01f; v < 10.0f; v *= 1.37f)
+            CHECK(std::abs(pack::unSmallFloat(pack::smallFloat(v, m), m) - v) <= v * step * 1.01f);
+        CHECK(pack::unSmallFloat(pack::smallFloat(1e-6f, m), m) < 1e-5f);  // denormals
+    }
+}
+
+TEST_CASE("oct normals: within 0.1 degree, zero -> +z") {
+    for (float a = 0.1f; a < 6.3f; a += 0.37f)
+        for (float b = -1.5f; b < 1.6f; b += 0.29f) {
+            const glm::vec3 n(std::cos(a) * std::cos(b), std::sin(b), std::sin(a) * std::cos(b));
+            CHECK(glm::dot(pack::unOctNormal(pack::octNormal(n)), glm::normalize(n)) > 0.999998f);
+        }
+    for (glm::vec3 n : {glm::vec3(0, 1, 0), glm::vec3(0, -1, 0), glm::vec3(0, 0, -1), glm::vec3(-1, 0, 0)})
+        CHECK(glm::dot(pack::unOctNormal(pack::octNormal(n)), n) > 0.999999f);
+    CHECK(pack::unOctNormal(pack::octNormal(glm::vec3(0.0f))).z > 0.99999f);
+}
+
+TEST_CASE("packed cells and plants keep position, uv, material and window exactly") {
+    const town::Plan plan(42);
+    std::vector<Vertex> v = gen::generateCell(plan, {0, 0}, 0);
+    const std::vector<Vertex> tree = gen::plantMesh(gen::Model(0), 0);
+    v.insert(v.end(), tree.begin(), tree.end());
+    REQUIRE(v.size() > 1000);
+    const std::vector<PackedVertex> p = pack::vertices(v);
+    REQUIRE(p.size() == v.size());
+    for (std::size_t i = 0; i < v.size(); i += 7) {
+        const Vertex u = pack::unpack(p[i]);
+        CHECK(u.pos == v[i].pos);
+        CHECK(u.uv == v[i].uv);
+        CHECK(u.material == v[i].material);
+        CHECK(u.windowId == v[i].windowId);
+        if (glm::length(v[i].normal) > 0.5f)
+            CHECK(glm::dot(u.normal, glm::normalize(v[i].normal)) > 0.99999f);
+        CHECK(glm::all(glm::lessThanEqual(glm::abs(u.color - v[i].color), v[i].color * 0.017f)));
+    }
+}
