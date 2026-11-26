@@ -66,6 +66,9 @@ mostly on the ground: what the street shows matters most.
 - **Plants:** LOD by camera distance per 64 m group, not the cell ring. A tree billboard is one
   quad turned to the viewer (to the sun for shadows) plus a top quad; impostors are baked
   premultiplied. Foliage normals are crown-shaped and never flipped.
+- **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL), so the
+  cloud march never runs behind buildings. Shots freeze the cloud clock; the env cubemap is
+  re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

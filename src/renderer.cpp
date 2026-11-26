@@ -244,6 +244,13 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     stats_.total = (testScene_.count > 0) + (showcase_.count > 0);
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
 
+    // The environment cubemap follows the drifting clouds (reflections in glass and sea).
+    const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
+    if (std::abs(seconds - envRefreshed_) >= kEnvRefreshSeconds) {
+        skyBake_.refresh(worldCamera.pos, cloudTime);
+        envRefreshed_ = seconds;
+    }
+
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =
@@ -266,7 +273,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setVec3(pbr_, "uEye", camera.pos);
     setVec3(pbr_, "uCameraForward", camera.forward());
     glUniform1ui(glGetUniformLocation(pbr_.get(), "uDebugOff"), debugOff_);
-    const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
     glUniform1f(glGetUniformLocation(pbr_.get(), "uCloudTime"), cloudTime);
     glBindTextureUnit(8, skyBake_.cloudMap());
     glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));

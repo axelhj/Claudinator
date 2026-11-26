@@ -15,6 +15,8 @@ details of finished steps are in git history (tags `stage-N`).
 - **8** Vegetation: instanced trees, bushes and grass, gardens, forests, impostors, canopy shell.
 - **9** Memory + smoothness: LOD dither fades, 32 B vertices, index buffers, uploads spread over
   frames. Flyover 155 fps, p99 23.6 ms, resident 80 MB.
+- **10** Clouds: baked tiling coverage, marched cumulus slab in the sky pass, cloud shadows,
+  clouds in the env cubemap. Flyover 134 fps, p99 25.4 ms, sky 0.5 ms.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -35,19 +37,6 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached (10 is); the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **10 Clouds:** light fair-weather cumulus in a thin layer (base ~1.2 km, a few hundred m thick)
-  that reads as volume at range. The camera stays below it, so only sky pixels shade it.
-  - **10a** Coverage: `bake_clouds.frag` bakes a tiling 2D map (the periodic noise moves from
-    `bake_material.frag` to `noise.glsl`), again on F5. The sky pass moves after the opaque
-    scene (depth test: sky pixels only) and draws the layer flat, drifting with the wind and
-    fading into the horizon haze. Shots freeze the cloud clock.
-  - **10b** Volume look: ~12 steps through the slab (tops from coverage, so domes), two taps
-    toward the sun (Beer + powder), forward-scatter silver lining, sky-lit tops, darker bases.
-    Half resolution only if the GPU sky section passes ~1.5 ms.
-  - **10c** Cloud shadows: the sun term in `pbr.frag` and `ocean.frag` times the layer's
-    transmittance where the sun ray crosses it (one fetch, shared in `common.glsl`).
-  - **10d** Clouds in the environment cubemap (glass and sea reflect them), re-baked every
-    ~0.5 s without the SH readback. Stage end.
 - **11 Third person + Jolt:** Jolt via FetchContent, fixed-step `physics` world → colliders near
   the player (terrain heightfield, road triangles, building boxes) → `CharacterVirtual` capsule
   (walk, run, jump, ~45° slope limit, kerbs as steps; capsule drawn; Tab = free fly) → follow

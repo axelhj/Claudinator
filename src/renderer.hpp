@@ -112,6 +112,8 @@ private:
     unsigned debugOff_ = 0;
     CellMeshes cells_;
     double now_ = 0.0;  // fade clock (s), from stream()
+    double envRefreshed_ = -1e9;  // draw() seconds of the last cloud refresh of the cubemap
+    static constexpr double kEnvRefreshSeconds = 0.5;
     Instancing plants_;
     Impostors impostors_;  // tree billboards, baked from plants_ (units 6 and 7)
     bool plantsReady_ = false;
