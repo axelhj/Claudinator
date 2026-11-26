@@ -57,6 +57,19 @@ void Instancing::init() {
         glVertexArrayAttribBinding(id, a, attrs[a].binding);
     }
     glVertexArrayBindingDivisor(id, 1, 1);
+    const gen::Instance unit{glm::vec3(0.0f), 0.0f, glm::vec3(1.0f), 1.0f};
+    unitInstance_ = makeBuffer(&unit, sizeof(unit));
+}
+
+void Instancing::drawModel(gen::Model m, int lod, const gl::Program& program) const {
+    const ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
+    if (mm.count == 0) return;
+    glUniform1i(glGetUniformLocation(program.get(), "uInstanced"), 1);
+    glBindVertexArray(vao_.get());
+    glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
+    glVertexArrayVertexBuffer(vao_.get(), 1, unitInstance_.get(), 0, sizeof(gen::Instance));
+    glDrawArraysInstanced(GL_TRIANGLES, 0, mm.count, 1);
+    glBindVertexArray(0);
 }
 
 Instancing::Set Instancing::makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod) {

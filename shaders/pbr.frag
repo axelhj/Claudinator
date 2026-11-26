@@ -6,6 +6,7 @@
 #include "window.glsl"
 #include "fence.glsl"
 #include "foliage.glsl"
+#include "impostor.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -173,12 +174,17 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 
 void main() {
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
-    bool leaf = vMaterial == kLeavesMaterial;
-    float leafShade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
+    bool impostor = vMaterial == kImpostorMaterial;
+    vec4 impostorAlbedo = vec4(0.0);
+    if (impostor && (!impostorKeep(vWindowId, vUv, impostorAlbedo) ||
+                     !impostorFacing(vWindowId, normalize(uCameraPos - vWorldPos), foliageDither())))
+        discard;
+    bool leaf = vMaterial == kLeavesMaterial || impostor;  // lit like leaves
+    float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
     vec3 geomN = normalize(vNormal);
     // Foliage normals point out of the crown (plant_parts.hpp) on both sides of a card.
-    if (!gl_FrontFacing && !leaf) geomN = -geomN;
+    if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
 
     vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
@@ -200,6 +206,19 @@ void main() {
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;
         n = t.n;
+    }
+    if (impostor) {
+        // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
+        vec3 dpdu, dpdv;
+        uvTangents(vWorldPos, vUv, dpdu, dpdv);
+        vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
+        if (dot(o, v) < 0.0) o = -o;
+        vec3 nb = texture(uImpostorNormal, vec3(vUv, float(vWindowId))).xyz * 2.0 - 1.0;
+        n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
+        base = impostorAlbedo.rgb;
+        roughness = 0.85;
+        metallic = 0.0;
+        occlusion = 1.0;
     }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);

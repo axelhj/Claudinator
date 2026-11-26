@@ -34,6 +34,8 @@ public:
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
                 glm::vec3 eye, bool shadowPass) const;
     std::size_t cells() const { return cells_.size(); }
+    // Draws one model's mesh as a single instance at the origin (impostor bakes).
+    void drawModel(gen::Model m, int lod, const gl::Program& program) const;
 
 private:
     struct Set {
@@ -55,4 +57,5 @@ private:
     std::unordered_map<std::uint64_t, Set> cells_;
     Set showcase_;
     gl::VertexArray vao_;  // Vertex at binding 0, Instance at binding 1 (divisor 1)
+    gl::Buffer unitInstance_;  // one instance: origin, no turn, scale 1
 };

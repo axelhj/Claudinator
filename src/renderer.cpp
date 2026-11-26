@@ -117,6 +117,8 @@ bool Renderer::init(const std::string& shaderDir) {
     createShadowMap();
     testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
     plants_.init();
+    plantsReady_ = true;
+    impostors_.bake(shaderDir_, plants_, materials_.albedo());
     plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
 
     GLuint id = 0;
@@ -168,6 +170,7 @@ void Renderer::reloadShaders() {
     // Bakes read shaders too, so F5 re-bakes the sky and materials.
     skyBake_.bake(shaderDir_);
     materials_.bake(shaderDir_);
+    if (plantsReady_) impostors_.bake(shaderDir_, plants_, materials_.albedo());
     std::printf("shaders loaded\n");
     std::fflush(stdout);
 }
@@ -237,6 +240,9 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.5f, 2.0f);  // slope-scaled bias; pbr.frag adds a normal offset too
     glUseProgram(shadow_.get());
+    setVec3(shadow_, "uFacing", shadow::kSunDir);
+    glBindTextureUnit(6, impostors_.albedo());
+    glBindTextureUnit(7, impostors_.normal());
     for (int i = 0; i < shadow::kCascades; ++i) {
         const float clearDepth = 1.0f;
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbos_[i].get());
@@ -293,6 +299,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glUseProgram(pbr_.get());
     setMat4(pbr_, "uViewProj", viewProj);
     setVec3(pbr_, "uCameraPos", camera.pos);
+    setVec3(pbr_, "uEye", camera.pos);
     setVec3(pbr_, "uCameraForward", camera.forward());
     glUniform1ui(glGetUniformLocation(pbr_.get(), "uDebugOff"), debugOff_);
     glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));
@@ -306,6 +313,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());
     glBindTextureUnit(4, materials_.detail());
+    glBindTextureUnit(6, impostors_.albedo());
+    glBindTextureUnit(7, impostors_.normal());
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
     glDisable(GL_DEPTH_TEST);

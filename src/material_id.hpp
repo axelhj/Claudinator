@@ -24,6 +24,7 @@ enum class Material : std::uint32_t {
     Crop,  // rows of a field crop (furrows across uv.x): tint with the vertex colour
     Leaves,  // foliage: cut-out pattern in shaders/foliage.glsl (windowId), 0 = solid leaf mass
     Bark,    // trunks and branches: uv x round, y along
+    Impostor,  // tree billboards: uv 0..1, windowId = impostor layer (src/impostors.hpp)
     Count
 };
 

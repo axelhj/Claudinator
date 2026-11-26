@@ -1,9 +1,11 @@
 #include "gen/plants.hpp"
 
 #include "gen/bush.hpp"
+#include "gen/plant_parts.hpp"
 #include "gen/tree.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <tuple>
 
@@ -14,9 +16,35 @@ glm::ivec2 chunkOf(glm::vec3 p) {
     return {int(std::floor(p.x / kPlantChunk)), int(std::floor(p.z / kPlantChunk))};
 }
 
+std::vector<Vertex> billboard(Model m) {
+    const ImpostorFrame f = impostorFrame(plantMesh(m, 0));
+    const float r = f.radius, b = f.bottom, t = f.top, y = b + kImpostorTopAt * (t - b);
+    std::vector<Vertex> v;
+    const auto quad = [&](const std::array<glm::vec3, 4>& q, glm::vec3 n, std::uint32_t layer) {
+        const plant::Brush brush{Material::Impostor, glm::vec3(1.0f), layer};
+        const glm::vec2 uv[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (int i : {0, 1, 2, 0, 2, 3}) plant::vertex(v, q[std::size_t(i)], n, uv[i], brush);
+    };
+    const std::uint32_t side = 2u * std::uint32_t(m);
+    quad({{{-r, b, 0}, {r, b, 0}, {r, t, 0}, {-r, t, 0}}}, {0, 0, 1}, side);
+    quad({{{-r, y, r}, {r, y, r}, {r, y, -r}, {-r, y, -r}}}, {0, 1, 0}, side + 1u);
+    return v;
+}
+
 }  // namespace
 
+ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
+    ImpostorFrame f{0.0f, 1e9f, -1e9f};
+    for (const Vertex& v : lod0) {
+        f.radius = std::max({f.radius, std::abs(v.pos.x), std::abs(v.pos.z)});
+        f.bottom = std::min(f.bottom, v.pos.y);
+        f.top = std::max(f.top, v.pos.y);
+    }
+    return f;
+}
+
 std::vector<Vertex> plantMesh(Model m, int lod) {
+    if (lod > 0 && hasImpostor(m)) return billboard(m);
     switch (m) {
         case Model::BroadleafA: return broadleafTree(11, lod);
         case Model::BroadleafB: return broadleafTree(12, lod);

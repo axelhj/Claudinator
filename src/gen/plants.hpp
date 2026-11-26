@@ -33,8 +33,21 @@ inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chu
 // box (and its cell is at LOD 0); further away the LOD 1 mesh, so bushes vanish there.
 inline constexpr float kPlantNear = 120.0f;
 
-// The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD.
+// The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD. A tree's
+// LOD 1 is a billboard (Material::Impostor): a vertical quad showing its side impostor, which
+// pbr.vert turns to face the camera (shadow.vert: the sun), and a level quad at
+// kImpostorTopAt of its height showing its top impostor. (Crossed quads showed the crown twice,
+// side by side, from most angles.)
 std::vector<Vertex> plantMesh(Model m, int lod);
+inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
+// What an impostor image covers (from the LOD 0 mesh): the side view x in [-radius, radius]
+// and y in [bottom, top]; the top view x and z in [-radius, radius] (image up = -z).
+// Layers: side = 2 * model, top = 2 * model + 1.
+struct ImpostorFrame {
+    float radius = 1.0f, bottom = 0.0f, top = 1.0f;
+};
+ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0);
+inline constexpr float kImpostorTopAt = 0.62f;
 // False for models too small to matter in the sun shadow maps (grass).
 bool castsShadow(Model m);
 

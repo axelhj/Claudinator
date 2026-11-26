@@ -18,6 +18,7 @@ uniform mat4 uViewProj;
 uniform vec3 uOffset;
 uniform vec3 uTint;  // debug LOD tint, 1 = off
 uniform bool uInstanced;
+uniform vec3 uEye;  // camera, render space: side billboards turn to face it
 
 out vec3 vWorldPos;  // render space
 out vec3 vNormal;
@@ -30,7 +31,12 @@ void main() {
     vWindowId = aWindowId;
     vec3 pos = aPos, normal = aNormal, color = aColor;
     if (uInstanced) {
-        float c = cos(iPosYaw.w), s = sin(iPosYaw.w);
+        float yaw = iPosYaw.w;
+        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {  // Material::Impostor, side view
+            vec2 d = normalize((uEye - iPosYaw.xyz - uOffset).xz + vec2(1e-6, 0.0));
+            yaw = atan(d.x, d.y);
+        }
+        float c = cos(yaw), s = sin(yaw);
         mat2 turn = mat2(c, -s, s, c);  // +x towards -z for positive yaw (about +y)
         pos = vec3(turn * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz;
         normal = vec3(turn * normal.xz, normal.y).xzy;
