@@ -44,7 +44,7 @@ and corners (keep them, they make the scenes interesting — just join them).
 - [x] **7b1** Ring road shape (`src/roads.cpp`, `tests/test_roads.cpp`): radius wanders with noise
   (about 330–650 m), bending in and out round the neighbourhoods; open to the beach, both ends
   running down to the shore.
-- [ ] **7b2** Built land along the ring (`src/neighbourhood.cpp`): downtown reaches past the
+- [x] **7b2** Built land along the ring (`src/neighbourhood.cpp`): downtown reaches past the
   ring, no greenbelt along it.
 - [ ] **7b3** Plots line the ring (`src/plots.cpp`): frontage on both sides where it runs
   through a neighbourhood, with a verge.

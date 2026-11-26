@@ -20,7 +20,10 @@ inline constexpr double kHoodSpacing = 820.0;  // m between neighbourhood centre
 inline constexpr double kGreenbelt = 22.0;     // m each side of a region border
 inline constexpr double kMaxBuildSlope = 0.14;  // rise per metre; steeper is greenbelt
 inline constexpr double kBeachBelt = 60.0;     // m inland from the waterline kept green
-inline constexpr double kDowntownReach = 380.0;
+inline constexpr double kDowntownReach = 380.0;  // nominal; the real reach follows the ring
+inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;
+inline constexpr double kRingArc0 = 45.0, kRingArc1 = 315.0;  // degrees from the beach direction
+inline constexpr double kPastRing = 100.0;  // m downtown reaches beyond the ring road
 
 struct Neighbourhood {
     glm::dvec2 centre{0.0};
@@ -31,6 +34,12 @@ struct Neighbourhood {
     glm::dvec2 u() const { return {std::cos(angle), std::sin(angle)}; }
     glm::dvec2 v() const { return {-std::sin(angle), std::cos(angle)}; }
 };
+
+// The ring road's radius (round grid::kTownCentre) at `deg` degrees from the beach direction,
+// in [kRingArc0, kRingArc1] (callers clamp to it on the open beach side): wanders with 1D noise between the min and max radius.
+double ringRadius(const terrain::Island& island, double deg);
+// Degrees of p from the beach direction round the town centre, in [0, 360).
+double ringDegrees(const terrain::Island& island, glm::dvec2 p);
 
 // Downtown first (index 0, on grid::kTownCentre), then the others in seeded order.
 std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island);

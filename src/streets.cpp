@@ -2,6 +2,7 @@
 #include "roads.hpp"
 #include "rng.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 
@@ -11,6 +12,7 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kStep = 16.0;  // m per grown street segment
 constexpr double kJoin = 22.0;  // m: a growing street this close to another one joins it
+constexpr double kRingInside = 40.0;  // m: downtown grid nodes stay this far inside the ring
 
 struct Style {
     double width, sidewalk;
@@ -37,8 +39,12 @@ struct Ctx {
 
     bool ok(glm::dvec2 p) const {
         const Region g = regionAt(island, hoods, p);
-        return g.hood == hood && !g.green &&
-               (hood != 0 || glm::length(p - grid::kTownCentre) >= kPlazaClear);
+        if (g.hood != hood || g.green) return false;
+        if (hood != 0) return true;
+        // Downtown's grid: off the plaza and inside the ring road (plots line its outside).
+        const double r = glm::length(p - grid::kTownCentre);
+        const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
+        return r >= kPlazaClear && r < ringRadius(island, deg) - kRingInside;
     }
 };
 

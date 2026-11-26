@@ -24,7 +24,6 @@ namespace town {
 // Ring and arterials are main roads; a collector is a neighbourhood's spine; streets the rest.
 enum class RoadKind : std::uint8_t { Ring, Arterial, Collector, Street };
 inline constexpr double kRingWidth = 13.0, kArterialWidth = 10.0;
-inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;
 inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no streets
 
 struct Road {

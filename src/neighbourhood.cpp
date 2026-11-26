@@ -18,12 +18,30 @@ constexpr double kMaxFieldHeight = 160.0;
 
 double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                std::size_t i, glm::dvec2 p) {
-    if (i == 0) return hoods[0].reach;  // downtown: round, the ring road runs outside it
+    if (i == 0) {  // downtown: past the ring road, so it runs through built land
+        const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
+        return ringRadius(island, deg) + kPastRing;
+    }
     return hoods[i].reach *
            (1.0 + 0.22 * noise::fbm(rng::hash(island.seed(), 0x2EAC, i), p / 450.0, 3));
 }
 
 }  // namespace
+
+double ringRadius(const terrain::Island& island, double deg) {
+    const double mid = 0.5 * (kRingMinRadius + kRingMaxRadius);
+    const double swing = 0.5 * (kRingMaxRadius - kRingMinRadius);
+    // ~2.5 bends over the arc; amplified, then clamped to the band.
+    const double n = 1.8 * noise::fbm(rng::hash(island.seed(), 0x2146), glm::dvec2(deg / 110.0, 0.37), 2);
+    return mid + swing * std::clamp(n, -1.0, 1.0);
+}
+
+double ringDegrees(const terrain::Island& island, glm::dvec2 p) {
+    const glm::dvec2 b = island.beachDir(), d = p - grid::kTownCentre;
+    const double a = std::atan2(d.y, d.x) - std::atan2(b.y, b.x);
+    const double deg = a * 180.0 / kPi;
+    return deg - 360.0 * std::floor(deg / 360.0);
+}
 
 double slopeAt(const terrain::Island& island, glm::dvec2 p) {
     const double h = island.ground(p);
