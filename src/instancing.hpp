@@ -30,7 +30,8 @@ public:
     };
     // Draws every visible group with `program` (uniforms uOffset, uInstanced); the mesh LOD
     // follows the distance from `eye` (render space, the camera even in shadow passes).
-    // `shadowPass` skips models that cast no shadow.
+    // `shadowPass` skips models that cast no shadow and draws trees as billboards from
+    // gen::kShadowNear.
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
                 glm::vec3 eye, bool shadowPass) const;
     std::size_t cells() const { return cells_.size(); }

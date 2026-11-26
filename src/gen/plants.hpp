@@ -34,6 +34,9 @@ inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chu
 // The renderer draws a group's LOD 0 mesh only when the camera is within this of the group's
 // box (and its cell is at LOD 0); further away the LOD 1 mesh, so bushes vanish there.
 inline constexpr float kPlantNear = 120.0f;
+// In the shadow passes trees switch to their billboard (turned to the sun) already this far
+// from the camera: full meshes in both cascades cost more than their shadows show.
+inline constexpr float kShadowNear = 40.0f;
 
 // The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD. A tree's
 // LOD 1 is a billboard (Material::Impostor): a vertical quad showing its side impostor, which

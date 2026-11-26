@@ -33,7 +33,9 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
 - `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --off --flyover --building --bseed --blod`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint, debug switches), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
 - `src/views.hpp` — named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, plants, plants-back, plants-close, bushes, garden, industry, farms, beach, cliffs, hillside, field, rock, streets, hr-{north,east,south,west}[-far] (a showcase high-rise from 4 sides), bend, ring, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`)
-- `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
+- `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`: frame
+  times + GPU ms per render section, mean and p99)
+- `src/gpu_timer.hpp` — `GpuTimer<N>`: GL timestamp queries per section (`begin`, `mark`), read 4 frames late
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
 - `src/shader_src.hpp/.cpp` — `#include` expansion with `#line` markers (pure). Errors print `[source i=file]`; NVIDIA reports `i(line)`
@@ -139,7 +141,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   LOD, main params per type); main pushes `mesh()` to `Renderer::setShowcase` on change
 - `src/instancing.hpp/.cpp` — `Instancing` (GL): one buffer per model × LOD, one instance buffer per
   cell; per group LOD by distance to the camera, grass skipped past `kGrassFar`, shadow pass skips
-  `!castsShadow`; `drawModel` for bakes
+  `!castsShadow` and draws trees as billboards past `kShadowNear` (40 m); `drawModel` for bakes
 - `src/impostors.hpp/.cpp` — `Impostors::bake`: side + top view of each tree's LOD0 mesh into 256²
   premultiplied albedo + view-space normal arrays (`bake_impostor.frag`); rebaked on F5
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,

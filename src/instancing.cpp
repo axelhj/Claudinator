@@ -106,7 +106,8 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const glm::vec3 nearest = glm::clamp(eye, g.lo + offset, g.hi + offset);
         const float d = glm::length(glm::vec2(eye.x - nearest.x, eye.z - nearest.z));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
-        const int lod = std::max(s.lod, d < gen::kPlantNear ? 0 : 1);
+        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
+        const int lod = std::max(s.lod, d < nearMesh ? 0 : 1);
         const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)];
         if (mm.count == 0) continue;
         // Box of every instance: positions grown by the model's reach at the largest scale
