@@ -2,7 +2,8 @@
 // the mouse orbits it; its focus springs toward a point above and a little ahead of the player;
 // while the player moves and the mouse rests it swings behind the direction of travel; after
 // the player stands still a while it re-centres gently behind them. A sphere cast keeps it
-// out of walls: it pulls in at once and eases back out slowly.
+// out of walls: it pulls in at once and eases back out slowly. Aiming moves it in over the
+// right shoulder (and stops the swings: the mouse aims).
 // Yaw / pitch follow Camera's convention (yaw 0 looks along -z, + pitch looks up).
 #pragma once
 
@@ -27,6 +28,7 @@ struct FollowCamera {
     static constexpr float kPullOutRate = 1.2f;   // 1/s back out after a wall
     static constexpr float kRadius = 0.25f;       // collision sphere
     static constexpr float kSensitivity = 0.0025f;  // rad per mouse pixel
+    static constexpr float kAimDistance = 2.4f, kAimShoulder = 1.0f, kAimRate = 10.0f;
 
     // Free distance from `from` along unit `dir` up to maxDist (a sphere cast of kRadius).
     using Cast = std::function<float(glm::vec3 from, glm::vec3 dir, float maxDist)>;
@@ -36,6 +38,8 @@ struct FollowCamera {
     glm::vec3 focus{0.0f};
     float sinceLook = 1e3f, still = 0.0f;  // seconds
     bool placed = false;
+    bool aiming = false;  // set before update()
+    float aim = 0.0f;     // 0..1 toward the shoulder view
 
     glm::vec3 forward() const {
         return {std::cos(pitch) * std::sin(yaw), std::sin(pitch), -std::cos(pitch) * std::cos(yaw)};
@@ -72,22 +76,27 @@ struct FollowCamera {
         const float speed = glm::length(flat);
         still = speed < 0.3f ? still + dt : 0.0f;
 
-        if (sinceLook > kSwingDelay && speed > 1.0f) {
+        aim += ((aiming ? 1.0f : 0.0f) - aim) * ease(kAimRate, dt);
+        const bool settle = !aiming && sinceLook > kSwingDelay;  // aiming: the mouse decides
+        if (settle && speed > 1.0f) {
             // Swing behind the travel direction, not when running at the camera (no flip).
             const float d = wrap(std::atan2(flat.x, -flat.z) - yaw);
             const float weight = 1.0f - std::clamp((std::abs(d) - 1.8f) / 0.6f, 0.0f, 1.0f);
             const float rate = kSwingRate * std::min(speed / 5.0f, 1.5f) * weight;
             yaw = wrap(yaw + d * ease(rate, dt));
             pitch += (kPitch - pitch) * ease(rate * 0.5f, dt);
-        } else if (sinceLook > kSwingDelay && still > kIdleDelay) {
+        } else if (settle && still > kIdleDelay) {
             yaw = wrap(yaw + wrap(facingYaw - yaw) * ease(kRecentreRate, dt));
             pitch += (kPitch - pitch) * ease(kRecentreRate, dt);
         }
 
-        const glm::vec3 target = feet + glm::vec3(0.0f, kFocusHeight, 0.0f) + flat * kLead;
-        focus += (target - focus) * ease(kFocusRate, dt);
+        const glm::vec3 right(std::cos(yaw), 0.0f, std::sin(yaw));
+        const glm::vec3 target = feet + glm::vec3(0.0f, kFocusHeight, 0.0f) + flat * kLead +
+                                 right * (kAimShoulder * aim);
+        focus += (target - focus) * ease(kFocusRate + 10.0f * aim, dt);
 
-        const float free = cast ? cast(focus, -forward(), kDistance) : kDistance;
+        const float reach = kDistance + (kAimDistance - kDistance) * aim;
+        const float free = cast ? cast(focus, -forward(), reach) : reach;
         if (free < distance) distance = free;  // pull in at once
         else distance += (free - distance) * ease(kPullOutRate, dt);
         distance = std::max(distance, 0.4f);

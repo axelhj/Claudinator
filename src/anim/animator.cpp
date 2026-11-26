@@ -1,0 +1,155 @@
+#include "anim/animator.hpp"
+
+#include "mesh.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+namespace anim {
+
+namespace {
+
+// Times in the Jump clip (0.71 s): take-off ends, the air pose, landing starts.
+constexpr float kTakeOff = 0.3f, kAirPose = 0.36f, kLandFrom = 0.5f;
+constexpr float kLandTime = 0.2f;
+constexpr float kAimPose = 0.3f;  // s into Punch: arm out straight
+
+float smooth(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+}  // namespace
+
+Animator::Animator(const Rig& rig)
+    : rig_(rig),
+      idleClip_(rig.clip("Idle")),
+      walkClip_(rig.clip("Walking")),
+      runClip_(rig.clip("Running")),
+      jumpClip_(rig.clip("Jump")),
+      aimClip_(rig.clip("Punch")),
+      handNode_(std::max(rig.node("Palm2.R"), 0)),
+      hipNode_(std::max(rig.node("Hips"), 0)) {
+    const int shoulder = rig.node("Shoulder.R");
+    armMask_ = shoulder >= 0 ? subtreeMask(rig, shoulder) : std::vector<float>(rig.nodes.size(), 0.0f);
+    pose_ = from_ = evaluate();
+}
+
+void Animator::enter(Loco s, float fade) {
+    if (s == state_) return;
+    from_ = pose_;  // crossfade from where the body is now
+    state_ = s;
+    time_ = 0.0f;
+    fade_ = 0.0f;
+    fadeLen_ = fade;
+}
+
+void Animator::update(const MotionInput& in, float dt) {
+    time_ += dt;
+    air_ = in.onGround ? 0.0f : air_ + dt;
+    const bool moving = in.speed > (state_ == Loco::Move ? 0.25f : 0.4f);
+    const bool grounded = state_ == Loco::Idle || state_ == Loco::Move;
+    if (grounded && !in.onGround && in.verticalSpeed > 1.0f) enter(Loco::Jump, 0.1f);
+    else if (grounded && air_ > kCoyote) enter(Loco::Fall, 0.25f);
+    else if (state_ == Loco::Idle && moving) enter(Loco::Move, 0.25f);
+    else if (state_ == Loco::Move && !moving) enter(Loco::Idle, 0.3f);
+    else if (state_ == Loco::Jump && in.onGround && time_ > 0.15f) enter(Loco::Land, 0.08f);
+    else if (state_ == Loco::Jump && time_ > kTakeOff) enter(Loco::Fall, 0.15f);
+    else if (state_ == Loco::Fall && in.onGround) enter(Loco::Land, 0.08f);
+    else if (state_ == Loco::Land && time_ > kLandTime) enter(moving ? Loco::Move : Loco::Idle, 0.2f);
+
+    // One stride phase for walk and run; the rate follows the ground speed.
+    run_ += (smooth((in.speed - 2.0f) / 2.5f) - run_) * (1.0f - std::exp(-8.0f * dt));
+    if (walkClip_ >= 0 && runClip_ >= 0) {
+        const float matched = glm::mix(kWalkSpeed, kRunSpeed, run_);
+        const float rate = std::clamp(in.speed / matched, 0.5f, 1.8f);
+        const float duration = glm::mix(rig_.clips[std::size_t(walkClip_)].duration,
+                                        rig_.clips[std::size_t(runClip_)].duration, run_);
+        phase_ = std::fmod(phase_ + dt * rate / std::max(duration, 0.1f), 1.0f);
+    }
+    arms_ = in.arms;
+    aim_ += ((arms_ == Arms::Aiming ? 1.0f : 0.0f) - aim_) * (1.0f - std::exp(-12.0f * dt));
+    const float lean = std::clamp(in.turnRate * in.speed * 0.04f, -0.25f, 0.25f);
+    lean_ += (lean - lean_) * (1.0f - std::exp(-6.0f * dt));
+
+    fade_ = std::min(fade_ + dt / std::max(fadeLen_, 1e-3f), 1.0f);
+    pose_ = from_;
+    blend(pose_, evaluate(), smooth(fade_));
+}
+
+Pose Animator::evaluate() const {
+    Pose p = restPose(rig_);
+    const auto clip = [&](int c) -> const Clip* { return c >= 0 ? &rig_.clips[std::size_t(c)] : nullptr; };
+    switch (state_) {
+        case Loco::Idle:
+            if (const Clip* c = clip(idleClip_)) sample(*c, time_, true, p);
+            break;
+        case Loco::Move: {
+            const Clip *w = clip(walkClip_), *r = clip(runClip_);
+            if (w) sample(*w, phase_ * w->duration, true, p);
+            if (r) {
+                Pose q = restPose(rig_);
+                sample(*r, phase_ * r->duration, true, q);
+                blend(p, q, run_);
+            }
+            break;
+        }
+        case Loco::Jump:
+            if (const Clip* c = clip(jumpClip_)) sample(*c, std::min(time_, kTakeOff), false, p);
+            break;
+        case Loco::Fall:
+            if (const Clip* c = clip(jumpClip_)) sample(*c, kAirPose, false, p);
+            break;
+        case Loco::Land:
+            if (const Clip* c = clip(jumpClip_)) sample(*c, kLandFrom + time_, false, p);
+            break;
+    }
+    if (aim_ > 0.001f)
+        if (const Clip* c = clip(aimClip_)) {
+            Pose arm = restPose(rig_);
+            sample(*c, kAimPose, false, arm);
+            blend(p, arm, aim_, armMask_);
+        }
+    return p;
+}
+
+void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
+    const glm::mat4 model = glm::rotate(glm::mat4(1.0f), -yaw, glm::vec3(0, 1, 0)) *
+                            glm::rotate(glm::mat4(1.0f), -lean_, glm::vec3(0, 0, 1));
+    const std::vector<glm::mat4> g = globals(rig_, pose_);
+    skinMatrices(rig_, g, model, out);
+    // The item: in the hand (tilted down unless aiming) or at the right hip, barrel down.
+    const glm::vec3 hand(rig_.fit * g[std::size_t(handNode_)][3]);
+    const glm::vec3 hip(rig_.fit * g[std::size_t(hipNode_)][3]);
+    glm::mat4 item;
+    if (arms_ == Arms::Holstered)
+        item = glm::translate(model, hip + glm::vec3(0.24f, -0.08f, 0.0f)) *
+               glm::rotate(glm::mat4(1.0f), -1.5708f, glm::vec3(1, 0, 0));
+    else
+        item = glm::translate(model, hand) *
+               glm::rotate(glm::mat4(1.0f), -0.6f * (1.0f - aim_), glm::vec3(1, 0, 0));
+    out.push_back(item);
+}
+
+std::vector<SkinVertex> Animator::itemMesh(int joint) {
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    m.surface = Surface{Material::Rubber};
+    m.box({0.0f, -0.06f, 0.02f}, {0.018f, 0.06f, 0.03f});  // grip
+    m.surface = Surface{Material::Aluminum, glm::vec3(0.35f)};
+    m.box({0.0f, 0.01f, -0.06f}, {0.02f, 0.025f, 0.11f});  // slide and barrel, toward -z
+    std::vector<SkinVertex> out;
+    for (const Vertex& x : v) {
+        SkinVertex s;
+        s.pos = x.pos;
+        s.normal = x.normal;
+        s.color = x.material == std::uint32_t(Material::Rubber) ? glm::vec3(0.05f) : glm::vec3(0.3f);
+        s.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
+        out.push_back(s);
+    }
+    return out;
+}
+
+}  // namespace anim

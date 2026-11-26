@@ -60,9 +60,9 @@ void Player::step(const PlayerInput& in, float dt) {
     const bool grounded = onGround();
     wish_ += (target - wish_) * (1.0f - std::exp(-(grounded ? kAccel : kAirAccel) * dt));
 
-    // Turn toward the motion (not while standing, so the last facing stays).
-    if (glm::length(target) > 0.1f) {
-        const float want = std::atan2(target.x, -target.z);
+    // Turn toward the motion (not while standing, so the last facing stays) or as told.
+    if (in.face || glm::length(target) > 0.1f) {
+        const float want = in.face ? in.faceYaw : std::atan2(target.x, -target.z);
         const float d = wrapAngle(want - yaw_);
         yaw_ = wrapAngle(yaw_ + std::clamp(d, -kTurnRate * dt, kTurnRate * dt));
     }

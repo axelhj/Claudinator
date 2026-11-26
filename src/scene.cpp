@@ -12,22 +12,17 @@ Vertex vert(glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& s) {
 }
 
 // UV sphere with smooth normals; uv is longitude/latitude arc length in metres.
-// A sphere (halfCylinder 0) or a vertical capsule: hemispheres halfCylinder above and below c.
-void addSphere(std::vector<Vertex>& out, glm::vec3 c, float r, const Surface& s,
-               float halfCylinder = 0.0f) {
+void addSphere(std::vector<Vertex>& out, glm::vec3 c, float r, const Surface& s) {
     constexpr int kSlices = 32, kStacks = 16;
     constexpr float kPi = 3.14159265f;
     auto at = [&](int slice, int stack) {
-        const bool lower = stack > kStacks / 2;  // the equator ring is there twice
-        if (lower) --stack;
         const float theta = float(stack) / kStacks * kPi;  // from +Y down
         const float phi = float(slice) / kSlices * 2.0f * kPi;
         const glm::vec3 n(std::sin(theta) * std::cos(phi), std::cos(theta),
                           -std::sin(theta) * std::sin(phi));
-        const glm::vec3 centre = c + glm::vec3(0.0f, lower ? -halfCylinder : halfCylinder, 0.0f);
-        return vert(centre + r * n, n, {phi * r, (kPi - theta) * r + (lower ? 0.0f : 2.0f * halfCylinder)}, s);
+        return vert(c + r * n, n, {phi * r, (kPi - theta) * r}, s);
     };
-    for (int st = 0; st < kStacks + 1; ++st) {
+    for (int st = 0; st < kStacks; ++st) {
         for (int sl = 0; sl < kSlices; ++sl) {
             const Vertex q[4] = {at(sl, st), at(sl, st + 1), at(sl + 1, st + 1), at(sl + 1, st)};
             for (int i : {0, 1, 2, 0, 2, 3}) out.push_back(q[i]);
@@ -53,13 +48,6 @@ void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s
     if (bottom) addQuad(out, c - y, x, z, s);  // -Y
     addQuad(out, c + z, x, y, s);   // +Z
     addQuad(out, c - z, -x, y, s);  // -Z
-}
-
-std::vector<Vertex> buildFigure() {
-    std::vector<Vertex> v;
-    addSphere(v, {0.0f, 0.9f, 0.0f}, 0.3f, {Material::TrimPaint, {0.85f, 0.4f, 0.12f}}, 0.6f);
-    addBox(v, {0.0f, 1.45f, -0.3f}, {0.09f, 0.06f, 0.08f}, {Material::TrimPaint, {0.1f, 0.1f, 0.12f}});
-    return v;
 }
 
 std::vector<Vertex> buildTestScene() {

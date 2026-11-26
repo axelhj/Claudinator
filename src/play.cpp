@@ -11,7 +11,9 @@ std::uint64_t key(grid::CellCoord c) {
 
 }  // namespace
 
-Play::Play(const town::Plan& plan) : plan_(plan) {}
+Play::Play(const town::Plan& plan, const anim::Rig* rig) : plan_(plan) {
+    if (rig) animator_.emplace(*rig);
+}
 
 Play::~Play() {
     for (auto& [k, c] : cells_) workers_.cancel(k);
@@ -61,7 +63,9 @@ void Play::streamColliders(glm::dvec2 at) {
     });
 }
 
-void Play::update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera) {
+void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {
+    phys::PlayerInput in = input;
+    if (aiming_) in.face = true, in.faceYaw = camera.yaw;
     const glm::dvec2 at = player_ ? glm::dvec2(player_->feet().x, player_->feet().z) : spawnAt_;
     streamColliders(at);
     if (spawnPending_ && loaded(spawnAt_)) {
@@ -91,7 +95,19 @@ void Play::update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera&
     const auto cast = [this](glm::vec3 from, glm::vec3 dir, float maxDist) {
         return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius);
     };
+    follow_.aiming = aiming_;
     follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
+    if (animator_) {
+        const glm::vec3 v = player_->velocity();
+        anim::MotionInput m;
+        m.speed = glm::length(glm::vec2(v.x, v.z));
+        m.verticalSpeed = v.y;
+        m.onGround = player_->onGround();
+        m.turnRate = dt > 0.0f ? FollowCamera::wrap(player_->yaw() - lastYaw_) / dt : 0.0f;
+        m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
+        animator_->update(m, dt);
+    }
+    lastYaw_ = player_->yaw();
     camera.pos = follow_.eye();
     camera.yaw = follow_.yaw;
     camera.pitch = follow_.pitch;
@@ -101,6 +117,14 @@ bool Play::settled() const {
     if (!player_ || spawnPending_ || settledSteps_ < 30) return false;
     for (const auto& [k, c] : cells_)
         if (!c.loaded) return false;
+    return true;
+}
+
+bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
+    if (!player_ || !animator_) return false;
+    feet = glm::dvec3(drawnFeet());
+    joints.clear();
+    animator_->skin(player_->yaw(), joints);
     return true;
 }
 

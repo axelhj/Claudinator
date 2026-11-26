@@ -9,6 +9,7 @@ layout(location = 5) in uint aWindowId;  // 0 = not a window
 // Instanced plants (src/instancing.hpp, gen::Instance): xyz position, w yaw; rgb tint, w scale.
 layout(location = 6) in vec4 iPosYaw;
 layout(location = 7) in vec4 iTintScale;
+#include "skin.glsl"
 
 // Camera-relative rendering: positions are mesh-local; uOffset moves the mesh's origin to
 // render space (world minus the render origin, which follows the camera's cell in xz; y stays
@@ -47,6 +48,7 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     vFade = uFade;
+    if (skinned()) skin(pos, normal);
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);

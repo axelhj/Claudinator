@@ -143,3 +143,17 @@ TEST_CASE("follow camera: pulls in at once, eases back out") {
     for (int i = 0; i < 600; ++i) cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, cast);
     CHECK(cam.distance == doctest::Approx(FollowCamera::kDistance).epsilon(0.02));
 }
+
+TEST_CASE("follow camera: aiming moves in over the right shoulder and holds the yaw") {
+    FollowCamera cam;
+    cam.snap({0, 0, 0}, 0.0f);
+    cam.aiming = true;
+    const float half = std::numbers::pi_v<float> * 0.5f;
+    for (int i = 0; i < 120; ++i) cam.update({0, 0, 0}, {5, 0, 0}, half, {}, 1.0f / 60.0f, {});
+    CHECK(cam.yaw == doctest::Approx(0.0f));  // no swing toward the run
+    CHECK(cam.distance == doctest::Approx(FollowCamera::kAimDistance).epsilon(0.05));
+    CHECK(cam.eye().x > 0.4f);  // right of the player (yaw 0 looks along -z)
+    cam.aiming = false;
+    for (int i = 0; i < 600; ++i) cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, {});
+    CHECK(cam.distance == doctest::Approx(FollowCamera::kDistance).epsilon(0.02));
+}

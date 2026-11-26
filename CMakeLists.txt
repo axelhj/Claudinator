@@ -45,7 +45,11 @@ FetchContent_Declare(JoltPhysics
   SOURCE_SUBDIR Build
   SYSTEM)
 
-FetchContent_MakeAvailable(SDL3 glm imgui JoltPhysics)
+# cgltf: single-header glTF reader for the characters (src/anim/gltf_load.cpp).
+FetchContent_Declare(cgltf
+  URL https://github.com/jkuhlmann/cgltf/archive/refs/tags/v1.14.tar.gz)
+
+FetchContent_MakeAvailable(SDL3 glm imgui JoltPhysics cgltf)
 
 # ImGui has no CMake build of its own: compile the core plus SDL3/OpenGL3 backends.
 add_library(imgui STATIC
@@ -78,7 +82,7 @@ endfunction()
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/vertex_pack.cpp src/mesh.cpp src/world.cpp
                            src/terrain.cpp src/neighbourhood.cpp src/roads.cpp
-    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp src/physics.cpp src/player.cpp src/play.cpp src/gen/colliders.cpp src/gen/car.cpp src/gen/parking.cpp
+    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp src/physics.cpp src/player.cpp src/play.cpp src/gen/colliders.cpp src/gen/car.cpp src/gen/parking.cpp src/anim/rig.cpp src/anim/gltf_load.cpp src/anim/animator.cpp
                            src/gen/cell.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp src/gen/plants.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
@@ -86,10 +90,12 @@ add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/vertex_pack.cpp 
                            src/gen/barn.cpp src/gen/shed.cpp src/gen/warehouse.cpp)
 target_include_directories(townlib PUBLIC src)
 target_link_libraries(townlib PUBLIC glm::glm Jolt)
+target_include_directories(townlib SYSTEM PRIVATE ${cgltf_SOURCE_DIR})
+target_compile_definitions(townlib PUBLIC TOWN_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 town_options(townlib)
 
 add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/sky.cpp src/materials.cpp
-                    src/showcase.cpp)
+                    src/showcase.cpp src/skinned.cpp)
 target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
 target_link_options(town PRIVATE -static)
@@ -103,7 +109,7 @@ add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_s
                           tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
                           tests/test_terrain.cpp tests/test_terrain_mesh.cpp
                           tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_road_mesh.cpp
-                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_cars.cpp)
+                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_cars.cpp tests/test_anim.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)

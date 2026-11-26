@@ -13,11 +13,12 @@
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
 //   --play         start in third person at the view's position (--shot waits for the
-//                  player to stand)
+//                  player to stand); --act run / aim keeps the player doing that
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
 //           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
-//           WASD run, Space jump, Shift sprint, Ctrl walk. F5 reload shaders.
+//           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right button
+//           (mouse captured) aim. F5 reload shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "gen/building.hpp"
@@ -40,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -71,6 +73,7 @@ struct Options {
     unsigned long seed = 42;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
+    std::string act;        // with --play: "run" or "aim" (for shots)
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false;
     std::string building;  // showcase type, empty = none
@@ -100,6 +103,7 @@ Options parseArgs(int argc, char** argv) {
         else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--view")) o.view = argv[++i];
         else if (!std::strcmp(a, "--shot")) o.shot = argv[++i];
+        else if (!std::strcmp(a, "--act")) o.act = argv[++i];
         else if (!std::strcmp(a, "--map")) o.map = argv[++i];
         else if (!std::strcmp(a, "--frames")) o.frames = std::strtol(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--building")) o.building = argv[++i];
@@ -221,7 +225,14 @@ bool run(const Options& opt) {
     camera.ground = &island;
     placeView(camera, *view, island);
 
-    Play play(world.plan());
+    // The player's body: a CC0 robot (assets/characters/README.md).
+    std::string rigError;
+    const std::optional<anim::Rig> rig =
+        anim::loadGltf(TOWN_ASSET_DIR "/characters/RobotExpressive.glb", rigError);
+    if (!rig) std::fprintf(stderr, "no player body: %s\n", rigError.c_str());
+    else renderer.initCharacters(*rig, anim::Animator::itemMesh(int(rig->joints.size())),
+                                 int(rig->joints.size()) + 1);
+    Play play(world.plan(), rig ? &*rig : nullptr);
     bool playing = opt.play;
     if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
 
@@ -250,6 +261,7 @@ bool run(const Options& opt) {
                         else running = false;
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
+                    if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
@@ -294,12 +306,19 @@ bool run(const Options& opt) {
                 shotFrom = frame + 1;
             }
         } else if (playing) {
-            play.update(readPlayerInput(camera.yaw), looking ? mouseDelta : glm::vec2(0.0f), dt,
-                        camera);
+            phys::PlayerInput in = readPlayerInput(camera.yaw);
+            if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
+            play.setAiming((captured && rightHeld) || opt.act == "aim");
+            play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
-        renderer.setPlayer(playing && play.spawned(), glm::dvec3(play.drawnFeet()), play.yaw());
+        {
+            glm::dvec3 feet;
+            std::vector<glm::mat4> joints;
+            if (playing && play.body(feet, joints)) renderer.setCharacters({feet}, std::move(joints));
+            else renderer.setCharacters({}, {});
+        }
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);

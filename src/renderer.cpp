@@ -35,21 +35,6 @@ void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
     showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
 }
 
-void Renderer::setPlayer(bool visible, glm::dvec3 feet, float yaw) {
-    playerVisible_ = visible;
-    if (!visible) return;
-    if (std::abs(yaw - playerYaw_) > 0.002f) {  // turn the figure on the CPU (a few hundred vertices)
-        if (figure_.empty()) figure_ = buildFigure();
-        std::vector<Vertex> v = figure_;
-        const float c = std::cos(yaw), s = std::sin(yaw);
-        const auto turn = [&](glm::vec3 p) { return glm::vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c); };
-        for (Vertex& x : v) x.pos = turn(x.pos), x.normal = turn(x.normal);
-        player_ = makeGpuMesh(pack::indexed(v), feet, 0, true);
-        playerYaw_ = yaw;
-    }
-    player_.origin = feet;
-}
-
 void Renderer::setPlazaHeight(double y) {
     plazaY_ = y;
     testScene_.origin.y = showcase_.origin.y = y;
@@ -87,11 +72,12 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     };
     drawOne(testScene_);
     drawOne(showcase_);
-    if (playerVisible_) drawOne(player_);
     for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
     if (pass == 0)
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
     glUniform1i(ditherLoc, 0);
+    triangles += characters_.draw(program);
+    glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: two-sided (leaf cards), so no back-face culling.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
@@ -267,6 +253,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         envRefreshed_ = seconds;
     }
 
+    characters_.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =

@@ -3,6 +3,7 @@
 // capsule and the follow camera. Tab in the app switches between this and the free-fly camera.
 #pragma once
 
+#include "anim/animator.hpp"
 #include "camera.hpp"
 #include "follow_camera.hpp"
 #include "physics.hpp"
@@ -15,6 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -23,14 +25,21 @@ public:
     static constexpr int kColliderRing = 1;  // cells each side of the player's cell
     static constexpr int kDropRing = 2;      // colliders further away are removed
 
-    explicit Play(const town::Plan& plan);
+    // `rig` animates the player's body (null = no body drawn).
+    Play(const town::Plan& plan, const anim::Rig* rig);
     ~Play();
 
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
     void spawn(glm::dvec2 xz, float yaw);
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.
-    // look = mouse pixels this frame.
+    // look = mouse pixels this frame. Aiming turns the body to the camera and draws the item.
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
+    // Item in the hand or at the hip (aiming draws it anyway).
+    void toggleHolster() { equipped_ = !equipped_; }
+    void setAiming(bool aiming) { aiming_ = aiming; }
+    // The body to draw: feet (world) and joint matrices relative to them; false if none.
+    bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
+    const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
 
     bool spawned() const { return player_ != nullptr; }
     // Spawned, standing, and no colliders on the way (shots wait for it).
@@ -57,6 +66,9 @@ private:
     glm::dvec2 spawnAt_{0.0};
     float spawnYaw_ = 0.0f;
     int settledSteps_ = 0;
+    std::optional<anim::Animator> animator_;
+    bool equipped_ = false, aiming_ = false;
+    float lastYaw_ = 0.0f;
     std::unordered_map<std::uint64_t, Cell> cells_;
     std::mutex doneMutex_;
     std::vector<gen::CellColliders> done_;  // written by the worker under doneMutex_

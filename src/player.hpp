@@ -1,7 +1,8 @@
 // The player's body (pure, no GL): a Jolt CharacterVirtual capsule that walks over the static
 // colliders (physics.hpp). Runs by default, sprints or walks on request, jumps from the
 // ground, steps up kerbs and low steps, and is stopped by slopes steeper than kMaxSlope.
-// Velocity eases toward the wish (no instant turns); the body faces where it moves.
+// Velocity eases toward the wish (no instant turns); the body faces where it moves, or where
+// it is told to (aiming).
 // Yaw follows Camera's convention: 0 looks along -z, positive turns toward +x.
 #pragma once
 
@@ -16,6 +17,8 @@ namespace phys {
 struct PlayerInput {
     glm::vec2 move{0.0f};  // wished direction in world xz, length <= 1
     bool sprint = false, walk = false, jump = false;
+    bool face = false;   // turn to faceYaw (aiming) instead of toward the motion
+    float faceYaw = 0.0f;
 };
 
 class Player {

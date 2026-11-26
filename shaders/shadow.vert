@@ -8,6 +8,7 @@ layout(location = 1) in uint aNormalMaterial;  // material in the top 8 bits
 layout(location = 5) in uint aWindowId;
 layout(location = 6) in vec4 iPosYaw;     // instanced plants, as in pbr.vert
 layout(location = 7) in vec4 iTintScale;
+#include "skin.glsl"
 
 uniform mat4 uLightViewProj;
 uniform vec3 uOffset;  // mesh origin in render space
@@ -30,6 +31,10 @@ void main() {
     vWindowId = aWindowId;
     vec3 pos = aPos;
     vFade = uFade;
+    if (skinned()) {
+        vec3 n = vec3(0.0, 1.0, 0.0);
+        skin(pos, n);
+    }
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);

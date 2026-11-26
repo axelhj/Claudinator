@@ -23,6 +23,7 @@
 #include "ocean.hpp"
 #include "scene.hpp"
 #include "shadow.hpp"
+#include "skinned.hpp"
 #include "sky.hpp"
 
 #include <glm/glm.hpp>
@@ -54,8 +55,14 @@ public:
     }
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
-    // The player figure (scene.hpp) standing at world `feet` turned to `yaw`; hidden if !visible.
-    void setPlayer(bool visible, glm::dvec3 feet, float yaw);
+    // Skinned characters (skinned.hpp): the rig's mesh plus extra parts, `joints` per character.
+    void initCharacters(const anim::Rig& rig, const std::vector<anim::SkinVertex>& extra, int joints) {
+        characters_.init(rig, extra, joints);
+    }
+    // The characters this frame: world feet and their joint matrices (see Skinned::set).
+    void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints) {
+        characters_.set(std::move(origins), std::move(joints));
+    }
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
@@ -109,10 +116,8 @@ private:
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
-    GpuMesh testScene_, showcase_, player_;
-    std::vector<Vertex> figure_;
-    float playerYaw_ = 1e9f;  // yaw player_ was built for
-    bool playerVisible_ = false;
+    GpuMesh testScene_, showcase_;
+    Skinned characters_;
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     CellMeshes cells_;

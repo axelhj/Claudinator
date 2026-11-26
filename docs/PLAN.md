@@ -71,10 +71,14 @@ mostly on the ground: what the street shows matters most.
   re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
 - **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),
   so feet sit on what is drawn, kerbs included; buildings are one box each round the main body
-  (porches stay walkable). Only the 3×3 cells round the player have colliders.
+  (porches stay walkable). Only the 3Ã—3 cells round the player have colliders.
 - **Cars are plant models:** parked cars ride the plant instancing (models after the grass), so
   they stream, cull and fade with the cells; the instance tint is the paint, which pbr.vert
   skips on glass, aluminium and rubber. They have 2 LODs, like plants.
+- **Characters:** one glTF rig (`assets/characters`, CC0 robot) fitted to 1.8 m facing -z;
+  rigid parts become one-joint skins, so everything is drawn by one skinned path. Clips play in
+  place (the controller moves the body); the aim pose is a frame of Punch on the right-arm
+  mask. Skin weights are quantised to sum to exactly 255 (matrices carry the render offset).
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.
