@@ -35,11 +35,11 @@ User notes after 6R: tall buildings have had a faint dither for a while, showing
 direction (90° spans) — maybe weaker now, maybe a different issue; the ring road is a perfect
 circle out in the green and should wind through built land; sidewalk kerbs don't join at bends
 and corners (keep them, they make the scenes interesting — just join them).
-- [ ] **7a1** Reproduce the facade dither: views of one high-rise from 4 sides at 2 distances
+- [x] **7a1** Reproduce the facade dither: views of one high-rise from 4 sides at 2 distances
   (`src/main.cpp`); say whether it is still visible and on which sides.
-- [ ] **7a2** Isolate it: debug toggles for shadows, painted mullions, interior mapping and LOD2
+- [x] **7a2** Isolate it: debug toggles for shadows, painted mullions, interior mapping and LOD2
   painted windows (`shaders/pbr.frag`, `src/renderer.*`, overlay keys).
-- [ ] **7a3** Fix the cause found (likely shadow bias on sun-facing walls, or fine patterns
+- [x] **7a3** Fix the cause found (likely shadow bias on sun-facing walls, or fine patterns
   faded by pixel footprint); before/after checkpoints from 4 sides.
 - [ ] **7b1** Ring road shape (`src/roads.cpp`, `tests/test_roads.cpp`): radius wanders with noise
   (about 330–650 m), bending in and out round the neighbourhoods; open to the beach, both ends

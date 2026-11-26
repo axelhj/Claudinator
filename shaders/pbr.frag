@@ -133,17 +133,31 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
                    inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
                    inout float occlusion, inout vec3 n, inout vec3 emissive) {
     const float hw = 0.035;  // half width, metres
+    const float groove = 0.06;  // dark band on the glass beside each bar
     vec2 fw = fwidth(uv) * metres + 1e-4;  // metres per pixel
     float sx = (uv.x - round(uv.x)) * metres.x;
     float y = uv.y * metres.y;
     float sy = y < 0.5 * metres.y ? y : y - metres.y;
     float transom = metres.y - 0.75;
-    if (((id >> 28) & 3u) == kGlassCurtain && abs(y - transom) < abs(sy)) sy = y - transom;
+    bool curtain = ((id >> 28) & 3u) == kGlassCurtain;
+    if (curtain && abs(y - transom) < abs(sy)) sy = y - transom;
     vec2 d = abs(vec2(sx, sy));
-    vec2 m = 1.0 - smoothstep(vec2(hw) - fw, vec2(hw) + fw, d);
-    float mask = max(m.x, m.y);
-    occlusion *= mix(0.55, 1.0, smoothstep(hw, hw + 0.06, min(d.x, d.y)));  // groove
+    // Box-filtered over the pixel footprint: a bar narrower than a pixel covers part of it, so
+    // it can't alias into speckle (worst on walls seen at grazing angles). Once a pixel spans
+    // a good part of a pane, everything fades to the mean coverage.
+    vec2 m = clamp((min(d + 0.5 * fw, vec2(hw)) - max(d - 0.5 * fw, vec2(-hw))) / fw, 0.0, 1.0);
+    vec2 bars = vec2(1.0, curtain ? 2.0 : 1.0);  // bars per pane / per storey
+    vec2 meanBar = 2.0 * hw * bars / metres;
+    vec2 meanGroove = 2.0 * groove * bars / metres;
+    vec2 far = smoothstep(0.15, 0.5, fw / metres);
+    m = mix(m, meanBar, far);
+    float mask = 1.0 - (1.0 - m.x) * (1.0 - m.y);
+    float grooveDark = 0.45 * (1.0 - smoothstep(hw, hw + groove, min(d.x, d.y)));
+    grooveDark = mix(grooveDark, 0.45 * 0.5 * (meanGroove.x + meanGroove.y),
+                     smoothstep(0.5 * groove, 2.0 * groove, max(fw.x, fw.y)));
+    occlusion *= 1.0 - grooveDark;
     if (mask <= 0.0) return;
+    float relief = 1.0 - max(far.x, far.y);  // a flat average far away: no sparkle
     vec3 profile = m.x >= m.y ? t * clamp(sx / hw, -1.0, 1.0) : b * clamp(sy / hw, -1.0, 1.0);
     bool bronze = windowRand(floatBitsToUint(dot(tint, vec3(1.0, 3.0, 7.0))), 22u) < 0.35;
     vec3 metal = bronze ? vec3(0.16, 0.13, 0.1) : vec3(0.6, 0.61, 0.63);
@@ -152,7 +166,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
     metallic = mix(metallic, 1.0, mask);
     roughness = mix(roughness, 0.35, mask);
     occlusion = mix(occlusion, 1.0, mask);
-    n = normalize(mix(n, normalize(geomN + 0.8 * profile), mask));
+    n = normalize(mix(n, normalize(geomN + 0.8 * relief * profile), mask));
     emissive *= 1.0 - mask;
 }
 

@@ -162,7 +162,10 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     } else if (commercial) {
         blind = vec3(0.6, 0.6, 0.58);
         if (windowRand(tenant, 6u) < 0.4 && windowRand(id, 6u) < 0.75) {  // venetian blinds
-            float slat = 0.7 + 0.3 * step(0.3, fract(uv.y * size.y * 12.0));
+            // Slats 12 per metre; faded to their mean (0.91) once one is under ~2 pixels.
+            float k = uv.y * size.y * 12.0;
+            float slat = mix(0.7 + 0.3 * step(0.3, fract(k)), 0.91,
+                             smoothstep(0.25, 0.6, fwidth(k)));
             float drop = mix(0.15, 0.9, windowRand(tenant, 7u)) + 0.2 * (windowRand(id, 7u) - 0.5);
             cover = step(1.0 - drop, uv.y) * slat;
         }
