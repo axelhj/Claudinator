@@ -27,13 +27,19 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
     float disc = 1.0 - smoothstep(0.75, 1.0, length(p));
     float far = smoothstep(0.35, 0.7, pixel * cells / len * 0.62);  // a leaf a pixel or two long
     if (far >= 1.0) return foliageDither() < cover * disc ? 1.0 : 0.0;
-    vec2 q = uv * cells, base = floor(q);
+    // Leaf centres lie within 0.88 of the middle, so nothing reaches past 0.88 + len cells.
+    if (length(p) > 0.88 + 2.0 * len / cells) return 0.0;
+    vec2 q = uv * cells, base = floor(q), f = q - base;
     float shade = 0.0;
     for (int j = -1; j <= 1; ++j)
-        for (int i = -1; i <= 1; ++i)
+        for (int i = -1; i <= 1; ++i) {
+            // Skip a neighbour cell whose nearest point is further than a leaf's length.
+            vec2 gap = vec2(i == 0 ? 0.0 : (i > 0 ? 1.0 - f.x : f.x), j == 0 ? 0.0 : (j > 0 ? 1.0 - f.y : f.y));
+            if (dot(gap, gap) > len * len) continue;
+            vec2 c = base + vec2(i, j);
+            uint ch = foliageHash(uint(c.x + 64.0) * 131u + uint(c.y + 64.0));
             for (uint k = 0u; k < per; ++k) {
-                vec2 c = base + vec2(i, j);
-                uint h = foliageHash(seed * 4u + k + foliageHash(uint(c.x + 64.0) * 131u + uint(c.y + 64.0)));
+                uint h = foliageHash(seed * 4u + k + ch);
                 vec2 centre = c + vec2(foliageRand(h, 1u), foliageRand(h, 2u));
                 if (length(centre / cells * 2.0 - 1.0) > 0.88) continue;
                 float a = foliageRand(h, 3u) * 6.2831853;
@@ -44,6 +50,7 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
                     shade = max(shade, (0.7 + 0.55 * foliageRand(h, 4u)) * (0.85 + 0.15 * rib));
                 }
             }
+        }
     if (far > 0.0 && foliageDither() < far) return foliageDither() < cover * disc ? 1.0 : 0.0;
     return shade;
 }
@@ -89,6 +96,27 @@ float fanCard(uint seed, vec2 uv, float pixel) {
     return 0.8 + 0.35 * foliageRand(seed + uint(s), 6u);
 }
 
+// Grass blades rising from the bottom edge (uv.y = 0), leaning and tapering, shorter towards
+// the card's sides so a tuft reads as a dome; darker at the roots.
+float bladesCard(uint seed, vec2 uv, float pixel) {
+    const float n = 24.0;
+    float edge = abs(uv.x * 2.0 - 1.0);
+    float dome = 1.0 - 0.6 * edge * edge;
+    if (pixel * n > 1.5) return foliageDither() < 0.4 * (1.0 - uv.y / dome) ? 0.8 : 0.0;
+    float col = floor(uv.x * n), best = 0.0;
+    for (int k = -1; k <= 1; ++k) {
+        float c = col + float(k);
+        uint h = foliageHash(seed * 31u + uint(c + 32.0));
+        float height = (0.45 + 0.55 * foliageRand(h, 1u)) * dome;
+        float y = uv.y / height;
+        if (y > 1.0) continue;
+        float lean = (foliageRand(h, 2u) - 0.5) * 2.0;  // columns at the tip
+        float x = uv.x * n - (c + 0.5 + (foliageRand(h, 3u) - 0.5) * 0.6) - lean * y * y;
+        if (abs(x) < 0.42 * (1.0 - y)) best = max(best, (0.75 + 0.4 * foliageRand(h, 4u)) * (0.55 + 0.45 * y));
+    }
+    return best;
+}
+
 float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;
@@ -96,9 +124,25 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 1u) return leafCard(seed, uv, pixel, 7.0, 0.62, 0.26, 2u, 0.62);  // broadleaf
     if (kind == 2u) return frondCard(uv, pixel);
     if (kind == 3u) return leafCard(seed, uv, pixel, 8.0, 0.95, 0.07, 4u, 0.5);   // needles
+    if (kind == 4u) return bladesCard(seed, uv, pixel);
     if (kind == 5u) return mossCard(seed, uv, pixel);
     if (kind == 6u) return leafCard(seed, uv, pixel, 10.0, 0.55, 0.24, 2u, 0.6);  // small leaves
     if (kind == 7u) return leafCard(seed, uv, pixel, 5.0, 0.4, 0.36, 2u, 0.5);    // blossoms
     if (kind == 8u) return fanCard(seed, uv, pixel);
     return 1.0;
+}
+
+// The shadow pass's cut-out: the same outline, but leafy cards (broadleaf, needles, small
+// leaves, blossoms) as one round blob per cell, so sunlight still breaks through in specks.
+// (The full pattern in the shadow maps cost ~25 ms a frame among the plaza trees.)
+bool foliageShadowKeep(uint id, vec2 uv) {
+    uint kind = id & 15u, seed = id >> 8;
+    if (kind != 1u && kind != 3u && kind != 6u && kind != 7u) return foliageLeaf(id, uv) > 0.0;
+    vec2 p = uv * 2.0 - 1.0;
+    if (dot(p, p) > 0.9) return false;
+    float cells = kind == 6u ? 7.0 : 5.0;
+    vec2 q = uv * cells, c = floor(q);
+    uint h = foliageHash(seed * 4u + foliageHash(uint(c.x + 64.0) * 131u + uint(c.y + 64.0)));
+    vec2 centre = c + 0.25 + 0.5 * vec2(foliageRand(h, 1u), foliageRand(h, 2u));
+    return length(q - centre) < 0.42 + 0.2 * foliageRand(h, 3u);
 }

@@ -10,7 +10,7 @@ flat in uint vWindowId;
 
 void main() {
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
-    if (vMaterial == kLeavesMaterial && foliageLeaf(vWindowId, vUv) <= 0.0) discard;
+    if (vMaterial == kLeavesMaterial && !foliageShadowKeep(vWindowId, vUv)) discard;
     vec4 albedo;
     if (vMaterial == kImpostorMaterial && !impostorKeep(vWindowId, vUv, albedo)) discard;
 }

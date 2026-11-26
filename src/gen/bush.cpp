@@ -86,4 +86,24 @@ std::vector<Vertex> palmetto(std::uint64_t seed, int lod) {
     return v;
 }
 
+std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
+    if (lod > 0) return {};
+    Rng r(seed);
+    std::vector<Vertex> v;
+    const float a0 = r.uniform(0.0f, kPi);
+    for (int k = 0; k < 3; ++k) {
+        const float a = a0 + float(k) * kPi / 3.0f, w = r.uniform(0.45f, 0.55f), h = r.uniform(0.3f, 0.42f);
+        const glm::vec3 side(std::cos(a) * w, 0.0f, std::sin(a) * w);
+        const glm::vec3 out = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)));
+        // Lit like the ground it stands on, a little towards each face.
+        const glm::vec3 n = glm::normalize(glm::vec3(0, 1, 0) + 0.3f * out);
+        const Brush b{Material::Leaves, {1.55f, 1.35f, 1.45f}, kBlades | (std::uint32_t(r.below(1u << 20)) << 8)};
+        const glm::vec3 lo(0, -0.05f, 0), hi(0, h, 0);
+        const glm::vec3 q[4] = {lo - side, lo + side, hi + side, hi - side};
+        const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
+    }
+    return v;
+}
+
 }  // namespace gen

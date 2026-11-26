@@ -15,5 +15,7 @@ std::vector<Vertex> roundBush(std::uint64_t seed, int lod);
 std::vector<Vertex> azalea(std::uint64_t seed, int lod);
 // Palmetto: fan leaves on thin stalks fanning out of the ground, about 1-1.5 m.
 std::vector<Vertex> palmetto(std::uint64_t seed, int lod);
+// Grass tuft: three crossed cut-out cards of blades, about 1 m across and 0.35 m high.
+std::vector<Vertex> grassTuft(std::uint64_t seed, int lod);
 
 }  // namespace gen

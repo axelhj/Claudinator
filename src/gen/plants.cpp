@@ -64,11 +64,13 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         case Model::AzaleaB: return azalea(64, lod);
         case Model::PalmettoA: return palmetto(71, lod);
         case Model::PalmettoB: return palmetto(72, lod);
+        case Model::GrassA: return grassTuft(81, lod);
+        case Model::GrassB: return grassTuft(82, lod);
         default: return {};
     }
 }
 
-bool castsShadow(Model) { return true; }
+bool castsShadow(Model m) { return !isGrass(m); }
 
 Instances packPlants(std::vector<Plant> plants) {
     const auto key = [](const Plant& p) {

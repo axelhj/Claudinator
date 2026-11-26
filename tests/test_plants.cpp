@@ -1,6 +1,7 @@
 #include "gen/plants.hpp"
 #include "gen/cell.hpp"
 #include "gen/forest.hpp"
+#include "gen/grass.hpp"
 #include "gen/vegetation.hpp"
 
 #include <doctest.h>
@@ -87,4 +88,31 @@ TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
         }
     }
     CHECK(trees > 100);
+}
+
+TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out") {
+    const town::Plan plan(42);
+    const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);
+    const auto grass = [](const gen::Instances& in) {
+        return std::count_if(in.groups.begin(), in.groups.end(),
+                             [](const gen::InstanceGroup& g) { return gen::isGrass(g.model); });
+    };
+    CHECK(grass(gen::plantCell(plan, cell, 1)) == 0);
+    std::vector<const town::Road*> roads;
+    for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
+    std::vector<gen::Plant> out;
+    gen::addGrass(out, plan, cell, roads, gen::planCell(plan, cell));
+    CHECK(out.size() > 5000);
+    const glm::dvec2 o = grid::cellOrigin(cell);
+    for (std::size_t k = 0; k < out.size(); k += 7) {
+        const gen::Plant& p = out[k];
+        const glm::dvec2 w = o + glm::dvec2(p.pos.x, p.pos.z);
+        CHECK(gen::isGrass(p.model));
+        CHECK(std::abs(double(p.pos.y) - plan.island().ground(w)) < 0.6);
+        bool clear = true;
+        for (const town::Road* r : roads)
+            for (std::size_t i = 1; i < r->pts.size(); ++i)
+                clear = clear && town::segmentDistance(w, r->pts[i - 1], r->pts[i]) > r->halfCorridor();
+        CHECK(clear);
+    }
 }

@@ -2,6 +2,7 @@
 
 #include "gen/cell.hpp"
 #include "gen/forest.hpp"
+#include "gen/grass.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -217,7 +218,10 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     c.bushes = lod == 0;  // bushes are only drawn near
     gardens(c);
     streetTrees(c);
-    if (c.bushes) verges(c);
+    if (c.bushes) {
+        verges(c);
+        addGrass(c.out, plan, cell, c.roads, c.buildings);
+    }
     return packPlants(std::move(c.out));
 }
 

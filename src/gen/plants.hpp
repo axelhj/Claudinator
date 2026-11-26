@@ -23,6 +23,8 @@ enum class Model : std::uint8_t {
     BushA, BushB, BushC,
     AzaleaA, AzaleaB,
     PalmettoA, PalmettoB,
+    // Grass tufts (gen/grass.hpp), only drawn within kGrassFar
+    GrassA, GrassB,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);
@@ -50,6 +52,8 @@ ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0);
 inline constexpr float kImpostorTopAt = 0.62f;
 // False for models too small to matter in the sun shadow maps (grass).
 bool castsShadow(Model m);
+inline constexpr float kGrassFar = 45.0f;  // m; grass is not drawn further away
+inline bool isGrass(Model m) { return m == Model::GrassA || m == Model::GrassB; }
 
 // What a generator places: a model at a cell-local position.
 struct Plant {
