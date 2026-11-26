@@ -14,6 +14,7 @@
 namespace gen {
 
 inline constexpr double kForestPitch = 8.0;  // m; divides the cell size
+inline constexpr float kForestKeep = 0.7f;   // share of forestDensity planted as trees
 
 // Chance in [0, 1] that a forest tree stands at p (roads, plots and buildings not counted).
 float forestDensity(const town::Plan& plan, glm::dvec2 p);
