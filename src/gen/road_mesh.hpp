@@ -4,8 +4,8 @@
 // owned pieces into 16 / 32 m ones and drop the small parts.
 // Heights: roadHeight() is the highest ground within 4 m plus a little, so the road surface
 // never dips under the terrain; outer edges hang a skirt down into the ground.
-// Streets: asphalt carriageway, raised concrete sidewalks with kerbs (LOD0-1), square junction
-// patches with sidewalk corners, dashed centre lines downtown. Ring road and arterials:
+// Streets: asphalt carriageway, raised concrete sidewalks with kerbs (LOD0-1) mitred at bends,
+// rounded kerb corners at junctions (road_corner.cpp), dashed centre lines downtown. Ring road and arterials:
 // asphalt ribbons with round joints, yellow centre and white edge lines, drawn a few
 // centimetres above streets where they meet.
 #pragma once

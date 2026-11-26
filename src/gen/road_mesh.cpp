@@ -1,5 +1,7 @@
 #include "gen/road_mesh.hpp"
 
+#include "gen/road_parts.hpp"
+
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -12,42 +14,9 @@ namespace gen {
 namespace {
 
 using town::RoadKind;
-
-constexpr double kPi = 3.14159265358979323846;
-constexpr float kSkirtDepth = 1.2f;
-constexpr double kLineWidth = 0.14, kMarkLift = 0.03;
-
-const Surface kAsphalt{Material::Asphalt};
-const Surface kWalk{Material::Concrete, {0.86f, 0.84f, 0.8f}};
-const Surface kKerb{Material::Concrete, {1.0f, 1.0f, 0.97f}};
-const Surface kYellow{Material::TrimPaint, {0.8f, 0.55f, 0.08f}};
-const Surface kWhite{Material::TrimPaint, {0.85f, 0.85f, 0.85f}};
+using namespace roadparts;
 
 enum class Band : std::uint8_t { None, Road, Walk };
-
-struct Ctx {
-    const terrain::Island& island;
-    grid::CellCoord cell;
-    glm::dvec2 origin;  // cell's minimum corner
-    int lod;
-    MeshBuilder m;
-    std::function<bool(glm::dvec2)> hideLine = nullptr;  // where painted lines stop (junctions)
-
-    glm::vec3 local(glm::dvec2 p, double y) const {
-        return {float(p.x - origin.x), float(y), float(p.y - origin.y)};
-    }
-    bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
-    // Lift against coarse terrain: 16 / 32 m triangles can bulge above the true ground.
-    double lodLift() const { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
-    double step() const { return kRoadPiece * double(1 << lod); }
-
-    // Quad a-b-c-d (a convex loop) turned to face `facing`.
-    void quad(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb,
-              glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
-        if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
-        else m.quad(a, d, c, b, ta, td, tc, tb);
-    }
-};
 
 // A straight piece of road: from o along a (unit) for len metres; b = left of a. Its ends may
 // be mitred: at offset s across, the start lies at t = mitre[0] * s and the end at
@@ -187,15 +156,6 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     }
 }
 
-double liftOf(RoadKind k) {
-    switch (k) {
-        case RoadKind::Ring: return 0.06;
-        case RoadKind::Arterial: return 0.045;
-        case RoadKind::Collector: return 0.03;
-        default: return 0.015;
-    }
-}
-
 // A flat disc of asphalt (radius r) at p, as a fan at its own height.
 void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
     c.m.surface = kAsphalt;
@@ -214,64 +174,24 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
     }
 }
 
-double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }
-
-// Roads near the cell (for cutting sidewalks where another road meets this one).
-struct Near {
-    std::vector<const town::Road*> roads;
-    // True if p is on another road's carriageway (plus `margin`) or in a cul-de-sac bulb.
-    bool blocked(glm::dvec2 p, const town::Road* self, double margin) const {
-        for (const town::Road* r : roads) {
-            if (r->deadEnd && glm::length(p - r->pts.back()) < bulbRadius(*r) + margin) return true;
-            if (r == self) continue;
-            for (std::size_t k = 1; k < r->pts.size(); ++k)
-                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) < r->width * 0.5 + margin) return true;
-        }
-        return false;
-    }
-};
-
-// tan of half the signed turn at r.pts[i] (positive = towards the left); 0 at the ends.
-double halfTurn(const town::Road& r, std::size_t i) {
-    if (i == 0 || i + 1 >= r.pts.size()) return 0.0;
-    const glm::dvec2 a = glm::normalize(r.pts[i] - r.pts[i - 1]);
-    const glm::dvec2 b = glm::normalize(r.pts[i + 1] - r.pts[i]);
-    const double turn = std::atan2(a.x * b.y - a.y * b.x, glm::dot(a, b));
-    return std::clamp(std::tan(turn * 0.5), -1.0, 1.0);  // sharper than 90°: mitre capped
-}
-
-// Sidewalks along both sides of segment i (pts[i] to pts[i + 1]), cut where other roads cross
-// them (1 m steps), mitred to the neighbouring segments at bends.
+// Sidewalks along both sides of segment i (pts[i] to pts[i + 1]) in the runs sidewalkRuns
+// leaves, mitred to the neighbouring segments at bends.
 void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
     const glm::dvec2 p = r.pts[i], q = r.pts[i + 1];
     const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
     // The inside of a bend starts later / ends sooner: t shifts by -tan(turn / 2) * s.
     const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
     const bool in0 = i > 0, in1 = i + 2 < r.pts.size();  // a segment of this road continues
-    const glm::dvec2 a = (q - p) / len, b(-a.y, a.x);
-    for (const double s : {-1.0, 1.0}) {
-        const auto free = [&](double t) {
-            return !near.blocked(p + a * t + b * (s * (hw + sw * 0.5)), &r, sw * 0.5 + 0.3);
-        };
-        const int n = int(std::ceil(len));
-        int k = 0;
-        while (k < n) {
-            if (!free(k + 0.5)) {
-                ++k;
-                continue;
-            }
-            int e = k;
-            while (e < n && free(e + 0.5)) ++e;
-            const double t0 = k, t1 = std::min(double(e), len);
+    const glm::dvec2 a = (q - p) / len;
+    for (const double s : {-1.0, 1.0})
+        for (const auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
-            if (k == 0 && in0) w.mitre[0] = m0, w.joined[0] = true;
-            if (e == n && in1) w.mitre[1] = m1, w.joined[1] = true;
+            if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;
+            if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
             emitStrip(c, w);
-            k = e;
         }
-    }
 }
 
 // A ring of sidewalk round a cul-de-sac bulb, open where the street comes in.
@@ -345,6 +265,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
             }
         }
     for (const town::Road* r : near.roads) addPolyline(c, near, *r);
+    if (lod < 2) addCorners(c, near);
 }
 
 }  // namespace gen

@@ -52,7 +52,7 @@ and corners (keep them, they make the scenes interesting — just join them).
   become shared ring vertices; spokes only where no street joins.
 - [x] **7c1** Sidewalks join at bends (`src/gen/road_mesh.cpp`): each sidewalk strip's end is
   mitred on the bend's bisector (capped at 90°), so outside and inside meet exactly; `bend` view.
-- [ ] **7c2** Sidewalk corners at junctions (`src/gen/road_mesh.cpp`): a rounded corner piece
+- [x] **7c2** Sidewalk corners at junctions (`src/gen/road_mesh.cpp`): a rounded corner piece
   with a curved kerb between the two cut sidewalk ends.
 - [ ] **7d** Release flyover, checkpoints, docs, tag `stage-7`.
 
