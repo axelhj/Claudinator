@@ -20,7 +20,7 @@ double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& 
                std::size_t i, glm::dvec2 p) {
     if (i == 0) {  // downtown: past the ring road, so it runs through built land
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
-        return ringRadius(island, deg) + kPastRing;
+        return ringRadius(island, hoods, deg) + kPastRing;
     }
     return hoods[i].reach *
            (1.0 + 0.22 * noise::fbm(rng::hash(island.seed(), 0x2EAC, i), p / 450.0, 3));
@@ -28,12 +28,24 @@ double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& 
 
 }  // namespace
 
-double ringRadius(const terrain::Island& island, double deg) {
+double ringRadius(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                  double deg) {
     const double mid = 0.5 * (kRingMinRadius + kRingMaxRadius);
     const double swing = 0.5 * (kRingMaxRadius - kRingMinRadius);
     // ~2.5 bends over the arc; amplified, then clamped to the band.
     const double n = 1.8 * noise::fbm(rng::hash(island.seed(), 0x2146), glm::dvec2(deg / 110.0, 0.37), 2);
-    return mid + swing * std::clamp(n, -1.0, 1.0);
+    double r = mid + swing * std::clamp(n, -1.0, 1.0);
+    // Downtown's border with hood j along u is where the bisector of the two centres crosses.
+    // Hoods are kHoodSpacing apart, so this never goes below kHoodSpacing / 2 - kRingClear.
+    const glm::dvec2 b = island.beachDir();
+    const double a = std::atan2(b.y, b.x) + deg * kPi / 180.0;
+    const glm::dvec2 u(std::cos(a), std::sin(a));
+    for (std::size_t j = 1; j < hoods.size(); ++j) {
+        const glm::dvec2 c = hoods[j].centre - grid::kTownCentre;
+        const double along = glm::dot(u, c);
+        if (along > 1.0) r = std::min(r, glm::dot(c, c) / (2.0 * along) - kRingClear);
+    }
+    return r;
 }
 
 double ringDegrees(const terrain::Island& island, glm::dvec2 p) {

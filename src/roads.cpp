@@ -22,14 +22,14 @@ glm::dvec2 nearestPoint(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
 // ends run straight on down to the shore.
 constexpr double kRingStep = 7.5;  // degrees between ring points
 
-Road ringRoad(const terrain::Island& island) {
+Road ringRoad(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
     Road ring{RoadKind::Ring, kRingWidth, 0.0, -1, false, {}};
     const glm::dvec2 b = island.beachDir();
     const double base = std::atan2(b.y, b.x);
     for (double deg = kRingArc0; deg <= kRingArc1 + 1e-9; deg += kRingStep) {
         const double a = base + deg * kPi / 180.0;
         ring.pts.push_back(grid::kTownCentre +
-                           ringRadius(island, deg) * glm::dvec2(std::cos(a), std::sin(a)));
+                           ringRadius(island, hoods, deg) * glm::dvec2(std::cos(a), std::sin(a)));
     }
     const auto toShore = [&](glm::dvec2 p) {
         double d = 0.0;
@@ -45,7 +45,7 @@ Road ringRoad(const terrain::Island& island) {
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
     RoadNet net;
-    net.roads.push_back(ringRoad(island));
+    net.roads.push_back(ringRoad(island, hoods));
     const std::vector<glm::dvec2> ring = net.roads[0].pts;  // a copy: roads grows below
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());

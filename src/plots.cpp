@@ -10,6 +10,7 @@ namespace town {
 namespace {
 
 constexpr double kBucket = 64.0;  // m, spatial hash for roads and plots
+constexpr double kVerge = 2.0;    // m of grass between a main road and its plots
 
 // Per zone (Downtown, Office, Residential, Industrial): plot width and depth ranges, the chance
 // two neighbours touch, the gap otherwise, and the chance a stretch stays an empty lot.
@@ -76,7 +77,7 @@ struct Builder {
             const Road& r = net.roads[segList[s].first];
             const glm::dvec2 a = r.pts[segList[s].second], b = r.pts[segList[s].second + 1];
             double need = r.halfCorridor() + margin;
-            if (r.hood < 0) need += 2.0;  // a verge along main roads
+            if (r.hood < 0) need += kVerge;
             if (segmentDistance(p, a, b) < need) return false;
             if (r.deadEnd && segList[s].second + 2 == r.pts.size() &&
                 glm::length(p - b) < r.width * 0.5 + 3.5 + r.sidewalk + margin)
@@ -111,10 +112,14 @@ struct Builder {
         out.push_back(p);
     }
 
-    // Plots along one side (s = +1 left, -1 right of the walking direction) of road ri.
+    // Plots along one side (s = +1 left, -1 right of the walking direction) of road ri. A
+    // street's plots belong to its neighbourhood; a main road's (the ring) to whichever
+    // neighbourhood the plot's middle lies in, behind a verge, and none in the countryside.
     void line(std::size_t ri, double s) {
         const Road& road = net.roads[ri];
-        const Frontage& f = kFrontage[std::size_t(hoods[std::size_t(road.hood)].zone)];
+        const bool main = road.hood < 0;
+        const double setback = road.halfCorridor() + (main ? kVerge : 0.0) + 0.4;
+        const auto hoodOf = [&](glm::dvec2 p) { return main ? hoodAt(island, hoods, p).hood : road.hood; };
         std::vector<double> arc{0.0};
         for (std::size_t k = 1; k < road.pts.size(); ++k)
             arc.push_back(arc.back() + glm::length(road.pts[k] - road.pts[k - 1]));
@@ -128,24 +133,36 @@ struct Builder {
         double t = r.uniform(0.0f, 6.0f);
         bool touching = false;  // the last plot ends exactly at t
         for (int n = 0; t < arc.back(); ++n) {
+            glm::dvec2 dir;
+            const glm::dvec2 here = at(t, dir);
+            // Sizes by the zone of the land here (for a street, its own neighbourhood).
+            const int hood = hoodOf(here + glm::dvec2(-dir.y, dir.x) * (s * (setback + 20.0)));
+            if (hood < 0) {
+                t += 8.0, touching = false;
+                continue;
+            }
+            const Frontage& f = kFrontage[std::size_t(hoods[std::size_t(hood)].zone)];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;
                 continue;
             }
             const double w = r.uniform(float(f.w0), float(f.w1)), depth = r.uniform(float(f.d0), float(f.d1));
             if (t + w > arc.back()) break;
-            glm::dvec2 dir;
             const glm::dvec2 mid = at(t + w * 0.5, dir), left(-dir.y, dir.x);
             Plot p;
             p.front = -left * s;
-            p.hood = road.hood;
-            p.zone = hoods[std::size_t(road.hood)].zone;
+            p.hood = hoodOf(mid + left * (s * (setback + depth * 0.5)));
+            if (p.hood != hood) {
+                t += 4.0, touching = false;
+                continue;
+            }
+            p.zone = hoods[std::size_t(p.hood)].zone;
             p.seed = rng::hash(island.seed(), 0x9108, ri, s > 0.0, n);
             p.shared = touching ? (s > 0.0 ? Plot::kSharedRight : Plot::kSharedLeft) : 0;
             bool placed = false;
             for (const double d : {depth, depth * 0.7}) {
                 p.size = glm::dvec2(w, d) - 2.0 * kPlotGap;
-                p.centre = mid + left * (s * (road.halfCorridor() + 0.4 + d * 0.5));
+                p.centre = mid + left * (s * (setback + d * 0.5));
                 if (fits(p)) {
                     add(p);
                     placed = true;
@@ -167,8 +184,9 @@ struct Builder {
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                              const RoadNet& roads) {
     Builder b(island, hoods, roads);
+    // The ring (roads[0]) first, so its frontage wins; arterials get none.
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
-        if (roads.roads[i].hood >= 0)
+        if (i == 0 || roads.roads[i].hood >= 0)
             for (const double s : {1.0, -1.0}) b.line(i, s);
     return std::move(b.out);
 }

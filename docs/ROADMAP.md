@@ -46,7 +46,7 @@ and corners (keep them, they make the scenes interesting — just join them).
   running down to the shore.
 - [x] **7b2** Built land along the ring (`src/neighbourhood.cpp`): downtown reaches past the
   ring, no greenbelt along it.
-- [ ] **7b3** Plots line the ring (`src/plots.cpp`): frontage on both sides where it runs
+- [x] **7b3** Plots line the ring (`src/plots.cpp`): frontage on both sides where it runs
   through a neighbourhood, with a verge.
 - [ ] **7b4** Streets join the ring (`src/streets.cpp`, `src/roads.cpp`): street ends near it
   become shared ring vertices; spokes only where no street joins.

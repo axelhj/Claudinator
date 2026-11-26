@@ -24,6 +24,7 @@ inline constexpr double kDowntownReach = 380.0;  // nominal; the real reach foll
 inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;
 inline constexpr double kRingArc0 = 45.0, kRingArc1 = 315.0;  // degrees from the beach direction
 inline constexpr double kPastRing = 100.0;  // m downtown reaches beyond the ring road
+inline constexpr double kRingClear = 80.0;  // m, at least, from the ring to another hood's border
 
 struct Neighbourhood {
     glm::dvec2 centre{0.0};
@@ -36,8 +37,11 @@ struct Neighbourhood {
 };
 
 // The ring road's radius (round grid::kTownCentre) at `deg` degrees from the beach direction,
-// in [kRingArc0, kRingArc1] (callers clamp to it on the open beach side): wanders with 1D noise between the min and max radius.
-double ringRadius(const terrain::Island& island, double deg);
+// in [kRingArc0, kRingArc1] (callers clamp to it on the open beach side): wanders with 1D noise
+// between the min and max radius, and bends in where another neighbourhood is near, staying
+// kRingClear inside downtown's border with it so both sides of the ring are downtown.
+double ringRadius(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                  double deg);
 // Degrees of p from the beach direction round the town centre, in [0, 360).
 double ringDegrees(const terrain::Island& island, glm::dvec2 p);
 

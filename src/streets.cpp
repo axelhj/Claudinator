@@ -44,7 +44,7 @@ struct Ctx {
         // Downtown's grid: off the plaza and inside the ring road (plots line its outside).
         const double r = glm::length(p - grid::kTownCentre);
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
-        return r >= kPlazaClear && r < ringRadius(island, deg) - kRingInside;
+        return r >= kPlazaClear && r < ringRadius(island, hoods, deg) - kRingInside;
     }
 };
 

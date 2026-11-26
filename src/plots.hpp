@@ -1,5 +1,5 @@
-// Building plots (pure, doubles, metres). Plots line the streets: walking along each side of
-// every neighbourhood street, plots of seeded width and depth (by zone) are set at the edge of
+// Building plots (pure, doubles, metres). Plots line the streets and the ring road (where it
+// runs through a neighbourhood, behind a verge): walking along each side of every road, plots of seeded width and depth (by zone) are set at the edge of
 // the street corridor, facing it, with seeded gaps and empty lots between them. A plot is kept
 // only if it lies wholly in its neighbourhood, off the greenbelt and the plaza, clear of every
 // road corridor and of the plots placed before it (back-to-back conflicts try a shallower plot,
