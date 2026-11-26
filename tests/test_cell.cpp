@@ -41,6 +41,7 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
             const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
             CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
             for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap
+                if (p.type == BuildingType::Shed || plan[j].type == BuildingType::Shed) continue;  // in a yard
                 const float other = std::min(plan[j].lot.size().x, plan[j].lot.size().y);
                 CHECK(glm::length(p.centre - plan[j].centre) >= (small + other) * 0.5f - 2.0f);
             }
@@ -59,6 +60,7 @@ TEST_CASE("zones get their building types") {
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
             for (const Placement& p : planCell(plan, {x, z})) {
+                if (p.type == BuildingType::Shed) continue;  // extras in yards
                 ++count[zoneOf(plan, {x, z}, p)][std::size_t(p.type)];
                 ++lots[zoneOf(plan, {x, z}, p)];
             }

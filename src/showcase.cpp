@@ -114,6 +114,7 @@ bool Showcase::editParams() {
             c |= ImGui::Checkbox("cupola", &p.cupola);
             break;
         }
+        case gen::BuildingType::Shed: c |= ImGui::Checkbox("garage", &params_.shed.garage); break;
         default: {
             gen::WarehouseParams& p = params_.warehouse;
             c |= ImGui::SliderFloat("height", &p.height, 5.0f, 12.0f);

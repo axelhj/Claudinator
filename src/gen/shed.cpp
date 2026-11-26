@@ -1,0 +1,67 @@
+// Garden shed or garage: a small gabled box at the back of a yard, a door on its front (a
+// roll-up door on a garage), corner trim and a small side window up close.
+#include "gen/building.hpp"
+
+#include <array>
+
+namespace gen {
+namespace {
+
+constexpr std::array<glm::vec3, 5> kWalls{{{0.62f, 0.2f, 0.16f},
+                                           {0.9f, 0.88f, 0.82f},
+                                           {0.55f, 0.6f, 0.5f},
+                                           {0.6f, 0.5f, 0.38f},
+                                           {0.72f, 0.78f, 0.85f}}};
+
+}  // namespace
+
+ShedParams randomShed(Rng& r, Footprint lot, int front, std::uint64_t seed) {
+    ShedParams p;
+    p.seed = seed;
+    p.front = front;
+    p.garage = r.chance(0.3f);
+    const float width = p.garage ? r.uniform(3.4f, 6.2f) : r.uniform(2.0f, 3.6f);
+    const float depth = p.garage ? r.uniform(5.6f, 6.6f) : r.uniform(2.0f, 3.2f);
+    p.eave = p.garage ? r.uniform(2.5f, 2.9f) : r.uniform(2.0f, 2.3f);
+    p.rise = r.uniform(0.5f, 1.3f);
+    // Stand at a back corner of the lot (back = away from `front`), a metre in.
+    const bool alongX = front == 0 || front == 2;
+    const glm::vec2 size = alongX ? glm::vec2(width, depth) : glm::vec2(depth, width);
+    const glm::vec2 room = glm::max(lot.size() - size - 2.0f, glm::vec2(0.0f));
+    glm::vec2 min = lot.min + 1.0f;
+    const float along = r.chance(0.5f) ? 0.0f : 1.0f, back = r.uniform(0.0f, 0.25f);
+    if (alongX) min += glm::vec2(along * room.x, (front == 0 ? back : 1.0f - back) * room.y);
+    else min += glm::vec2((front == 1 ? back : 1.0f - back) * room.x, along * room.y);
+    p.box = {min, min + size};
+    p.wall = {Material::Clapboard, r.pick(kWalls)};
+    p.roof = r.chance(0.6f) ? Surface{Material::Shingles, glm::vec3(r.uniform(0.6f, 1.0f))}
+                            : Surface{Material::StandingSeam, {0.55f, 0.57f, 0.6f}};
+    return p;
+}
+
+void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
+    const glm::vec2 c = p.box.centre(), h = p.box.size() * 0.5f;
+    m.surface = p.wall;
+    m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, kNoBottom);
+    const bool alongX = p.front == 0 || p.front == 2;  // ridge runs front to back
+    m.surface = p.roof;
+    m.gableRoof(p.box.min, p.box.max, p.eave, p.rise * (alongX ? h.x : h.y), !alongX, 0.2f, &p.wall);
+    if (lod == 2) return;
+    const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
+    const float dw = p.garage ? std::min(w.width - 0.6f, 2.8f) : 0.9f;
+    const float x0 = (w.width - dw) * 0.5f, top = p.garage ? 2.1f : 1.9f;
+    m.surface = p.garage ? Surface{Material::TrimPaint, {0.9f, 0.9f, 0.88f}}
+                         : Surface{Material::TrimPaint, p.wall.tint * 0.6f};
+    m.block(w.frame, {{x0, 0.0f}, {x0 + dw, top}}, 0.0f, 0.04f);
+    if (lod == 1) return;
+    // Corner trim and a small window on the side wall.
+    m.surface = {Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
+    for (const Wall& s : footprintWalls(p.box.min, p.box.max, 0.0f))
+        m.block(s.frame, {{0.0f, 0.0f}, {0.1f, p.eave}}, 0.0f, 0.03f);
+    const Wall side = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t((p.front + 1) % 4)];
+    m.block(side.frame, {{side.width * 0.5f - 0.35f, 1.1f}, {side.width * 0.5f + 0.35f, 1.7f}}, 0.0f, 0.03f);
+    m.surface = {Material::Glass};
+    m.face(side.frame, {{side.width * 0.5f - 0.27f, 1.18f}, {side.width * 0.5f + 0.27f, 1.62f}}, 0.035f);
+}
+
+}  // namespace gen

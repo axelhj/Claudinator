@@ -16,14 +16,14 @@ namespace {
 // Per zone: chance a plot is built, building type weights.
 struct Mix {
     float build;
-    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse
+    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f}},  // Office
-    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f}},  // Residential
-    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f}},   // Industrial
-    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
+    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f}},  // Office
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f}},  // Residential
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f}},   // Industrial
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f}},    // Rural
 }};
 
 BuildingType pickType(Rng& r, const Mix& mix) {
@@ -122,7 +122,24 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (fitPad(plan.island(), origin, p)) out.push_back(p);
+        if (!fitPad(plan.island(), origin, p)) continue;
+        out.push_back(p);
+        if (p.type != BuildingType::Victorian || !r.chance(0.6f)) continue;
+        // A shed or garage at the back of the yard, clear of the house.
+        Placement shed;
+        shed.type = BuildingType::Shed;
+        shed.seed = r.next();
+        shed.lot = {-half, half};
+        shed.footprint = footprintOf(randomBuilding(shed.type, shed.seed, shed.lot, 0));
+        shed.centre = glm::vec2(plot.centre - origin);
+        shed.forward = glm::vec2(plot.front);
+        const glm::vec2 hc = p.centre - shed.centre, hr(p.forward.y, -p.forward.x);
+        const glm::vec2 hs = p.footprint.size() * 0.5f + 1.5f, hm = p.footprint.centre();
+        const glm::vec2 houseAt(glm::dot(hc + hr * hm.x + p.forward * hm.y, glm::vec2(shed.forward.y, -shed.forward.x)),
+                                glm::dot(hc + hr * hm.x + p.forward * hm.y, shed.forward));
+        const glm::vec2 d = glm::abs(shed.footprint.centre() - houseAt);
+        const glm::vec2 reach = shed.footprint.size() * 0.5f + glm::vec2(std::max(hs.x, hs.y));
+        if ((d.x > reach.x || d.y > reach.y) && fitPad(plan.island(), origin, shed)) out.push_back(shed);
     }
     // Farmsteads: a barn and a farmhouse side by side in the farmyard.
     for (const Farmstead& f : farmsteadsIn(plan, cell)) {

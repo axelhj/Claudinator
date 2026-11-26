@@ -15,7 +15,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 std::optional<BuildingType> parseBuildingType(std::string_view name);
@@ -119,6 +119,18 @@ struct WarehouseParams {
 WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod);
 
+// ---- Shed: a garden shed or a garage, gabled, at a back corner of its lot (shed.cpp). ----
+struct ShedParams {
+    Footprint box;
+    int front = 0;
+    float eave = 2.2f, rise = 0.8f;  // rise: per metre of half span
+    bool garage = false;             // a wide roll-up door
+    Surface wall{Material::Clapboard}, roof{Material::Shingles};
+    std::uint64_t seed = 0;
+};
+ShedParams randomShed(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateShed(MeshBuilder& m, const ShedParams& p, int lod);
+
 // Params of any type (only the one matching `type` is used), so they can be edited and rebuilt.
 struct BuildingParams {
     BuildingType type = BuildingType::Office;
@@ -127,6 +139,7 @@ struct BuildingParams {
     VictorianParams victorian;
     BarnParams barn;
     WarehouseParams warehouse;
+    ShedParams shed;
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);

@@ -109,7 +109,7 @@ look like stairs.
 - [x] **6R5** Houses (`src/gen/victorian.cpp`, `src/gen/cell.*`): villas 1–3 storeys, 2–3
   windows wide (4 rare), smaller footprints with varied setbacks; pad and foundation from the
   building's own footprint (no lot-wide slab); fewer houses.
-- [ ] **6R6** Sheds (`src/gen/shed.cpp`): garden sheds and garages in back yards.
+- [x] **6R6** Sheds (`src/gen/shed.cpp`): garden sheds and garages in back yards.
 - [ ] **6R7** Fields (`src/gen/field_mesh.*`, `shaders/`): crops as crisp field meshes draped
   exactly on the terrain triangles, a Crop material with rows along the field, grass margins
   between fields, more pasture; crop vertex colour on the terrain removed.
