@@ -29,7 +29,8 @@ details of finished steps are in git history (tags `stage-N`).
   - Layout: some neighbourhoods and houses have no road or dirt road to them.
   - Plants: trees sometimes cut into buildings; all trees are rather large (want smaller and
     more varied sizes); air shows where branches leave the trunk.
-  - Buildings: porches have issues (to look at closer).
+  - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
+    door glitches in one spot.
 
 ## Next
 Each stage is split into steps under 7 min when reached (10 is); the arrows are its rough
