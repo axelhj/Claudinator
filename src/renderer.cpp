@@ -4,6 +4,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -97,11 +98,13 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     drawOne(testScene_);
     drawOne(showcase_);
     for (const auto& [key, m] : cells_) drawOne(m);
+    gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: two-sided (leaf cards), so no back-face culling.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE);
     const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0);
     if (culling) glEnable(GL_CULL_FACE);
+    gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
     stats_.meshes[pass] = drawn;
     stats_.triangles[pass] = triangles + c.triangles;
     stats_.plants[pass] = c.instances;
@@ -117,6 +120,7 @@ bool Renderer::init(const std::string& shaderDir) {
     createShadowMap();
     testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
     plants_.init();
+    gpuTimer_.init();
     plantsReady_ = true;
     impostors_.bake(shaderDir_, plants_, materials_.albedo());
     plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
@@ -262,6 +266,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
                     double seconds) {
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
+    gpuTimer_.begin();
+    std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
 
     // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
     // Snapping to cells keeps the shadow texel snap stable except when crossing a cell.
@@ -293,6 +299,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setVec3(sky_, "uCameraPos", camera.pos);
     glBindVertexArray(emptyVao_.get());
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    gpuTimer_.mark(kGpuSky);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -323,6 +330,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), skyBake_.envMap(),
                 emptyVao_.get());
+    gpuTimer_.mark(kGpuOcean);
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
@@ -333,4 +341,5 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindVertexArray(emptyVao_.get());
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
+    gpuTimer_.mark(kGpuTonemap);
 }

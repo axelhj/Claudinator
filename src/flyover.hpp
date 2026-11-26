@@ -6,6 +6,7 @@
 #include "world.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <vector>
 
@@ -29,10 +30,17 @@ inline bool flyoverPose(Camera& cam, float metres, float plaza) {
 
 struct FlyoverReport {
     std::vector<float> ms;
+    std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
     void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
         ms.push_back(frameMs);
+        float total = 0.0f;
+        for (float t : rs.gpuMs) total += t;
+        if (total > 0.0f) {  // zero until the first timings are read back
+            for (std::size_t k = 0; k < rs.gpuMs.size(); ++k) gpu[k].push_back(rs.gpuMs[k]);
+            gpu.back().push_back(total);
+        }
         cells += rs.meshes[0];
         for (int p = 1; p < Renderer::kPasses; ++p) shadowCells += rs.meshes[p];
         triangles += rs.triangles[0];
@@ -49,6 +57,17 @@ struct FlyoverReport {
                     ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
                     double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
                     maxPending);
+        // GPU ms per section: mean and 99th percentile (each sorted on its own).
+        for (int k = 0; k <= Renderer::kGpuSections; ++k) {
+            std::vector<float>& v = gpu[std::size_t(k)];
+            if (v.empty()) continue;
+            double s = 0.0;
+            for (float x : v) s += x;
+            std::sort(v.begin(), v.end());
+            std::printf("         gpu %-14s avg %6.2f ms  p99 %6.2f ms\n",
+                        k < Renderer::kGpuSections ? Renderer::kGpuNames[k] : "total",
+                        s / double(v.size()), v[std::size_t(double(v.size()) * 0.99)]);
+        }
         std::fflush(stdout);
     }
 };

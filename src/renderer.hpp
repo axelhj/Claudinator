@@ -11,6 +11,7 @@
 #include "cull.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
+#include "gpu_timer.hpp"
 #include "grid.hpp"
 #include "impostors.hpp"
 #include "instancing.hpp"
@@ -55,11 +56,17 @@ public:
 
     // What the last draw() submitted. Pass 0 = camera, 1.. = shadow cascades.
     static constexpr int kPasses = 1 + shadow::kCascades;
+    // GPU timing (GpuTimer): sections of a frame, in the order they are drawn.
+    enum GpuSection { kGpuShadowMeshes, kGpuShadowPlants, kGpuSky, kGpuMeshes, kGpuPlants, kGpuOcean,
+                      kGpuTonemap, kGpuSections };
+    static constexpr const char* kGpuNames[kGpuSections] = {"shadow meshes", "shadow plants", "sky",
+                                                            "meshes", "plants", "ocean", "tonemap"};
     struct Stats {
         std::array<int, kPasses> meshes{};          // drawn after frustum culling
         std::array<long long, kPasses> triangles{};  // meshes + instanced plants
         std::array<long long, kPasses> plants{};     // instances drawn
         int total = 0;                              // non-empty meshes resident
+        std::array<float, kGpuSections> gpuMs{};  // GPU time per GpuSection, a few frames late
     };
     const Stats& stats() const { return stats_; }
 
@@ -94,6 +101,7 @@ private:
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
+    GpuTimer<kGpuSections> gpuTimer_;
     Mesh testScene_, showcase_;
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
