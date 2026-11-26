@@ -37,7 +37,7 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
             CHECK(p.centre.y <= size);
             CHECK(glm::length(p.forward) == doctest::Approx(1.0f));
             const float small = std::min(p.lot.size().x, p.lot.size().y);
-            CHECK(small >= 18.0f);
+            CHECK(small >= 14.0f);
             const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
             CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
             for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap
@@ -74,11 +74,11 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Rural, T::HighRise) == 0.0f);
     CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);  // farmsteads: a barn and a house
     CHECK(lots[grid::Zone::Rural] > 4);
-    // Big downtown blocks: some downtown buildings take a whole block.
+    // Some downtown plots are wide.
     int big = 0;
     for (int z = -2; z <= 1; ++z)
         for (int x = -2; x <= 1; ++x)
-            for (const Placement& p : planCell(plan, {x, z})) big += p.lot.size().x > 60.0f;
+            for (const Placement& p : planCell(plan, {x, z})) big += p.lot.size().x > 40.0f;
     CHECK(big > 0);
 }
 

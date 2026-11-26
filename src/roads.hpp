@@ -1,8 +1,12 @@
-// Road network (pure, doubles, metres). Each neighbourhood gets a rectangular street grid in its
-// own frame (StreetGrid), clipped to its region and kept to its largest connected piece. A ring
-// road arcs round downtown from beach to beach; spokes join it to the downtown grid. Arterials
-// (two straight segments each, along a minimum spanning tree of the neighbourhood centres) join
-// the grids to each other, ending on grid nodes or ring vertices, so everything is connected.
+// Road network (pure, doubles, metres). Every road is a polyline of straight segments.
+// Streets (streets.cpp): downtown gets an irregular grid (row and column pitch vary, nodes
+// jittered a little); the other neighbourhoods grow theirs: a curving collector through the
+// centre, branches off it that wander and end in a cul-de-sac or join another street, and a
+// few branches off those. Junctions are shared vertices (a joining street's end point is also
+// inserted into the street it meets), so the network is a graph on exact points.
+// A ring road arcs round downtown from beach to beach; spokes join it to the downtown streets.
+// Arterials (two straight segments each, along a minimum spanning tree of the neighbourhood
+// centres) join the neighbourhoods' streets to each other, so everything is connected.
 #pragma once
 
 #include "neighbourhood.hpp"
@@ -10,57 +14,38 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
 namespace town {
 
-enum class RoadKind : std::uint8_t { Ring, Arterial, Street };
+// Ring and arterials are main roads; a collector is a neighbourhood's spine; streets the rest.
+enum class RoadKind : std::uint8_t { Ring, Arterial, Collector, Street };
 inline constexpr double kRingWidth = 13.0, kArterialWidth = 10.0;
 inline constexpr double kRingRadius = kDowntownReach + 45.0;
-inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no street nodes
+inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no streets
 
-// Nodes at at(i, j) for i, j in [-n, n]; streets run from a node to (i + 1, j) ("u" streets)
-// and to (i, j + 1) ("v" streets).
-struct StreetGrid {
-    enum : std::uint8_t { kNode = 1, kStreetU = 2, kStreetV = 4 };
-    int hood = 0;
-    glm::dvec2 origin{0.0}, u{1.0, 0.0}, v{0.0, 1.0}, pitch{100.0};
-    double width = 10.0, sidewalk = 2.0;  // carriageway, each sidewalk
-    int n = 0;
-    std::vector<std::uint8_t> bits;  // (2n + 1)² nodes
-
-    bool inside(int i, int j) const { return i >= -n && i <= n && j >= -n && j <= n; }
-    std::uint8_t at(int i, int j) const {
-        return inside(i, j) ? bits[std::size_t((j + n) * (2 * n + 1) + (i + n))] : 0;
-    }
-    bool node(int i, int j) const { return at(i, j) & kNode; }
-    bool streetU(int i, int j) const { return at(i, j) & kStreetU; }
-    bool streetV(int i, int j) const { return at(i, j) & kStreetV; }
-    glm::dvec2 pos(double i, double j) const { return origin + i * pitch.x * u + j * pitch.y * v; }
-    // World position -> fractional grid coordinates (inverse of pos).
-    glm::dvec2 local(glm::dvec2 p) const {
-        return {glm::dot(p - origin, u) / pitch.x, glm::dot(p - origin, v) / pitch.y};
-    }
+struct Road {
+    RoadKind kind = RoadKind::Arterial;
+    double width = kArterialWidth;  // carriageway
+    double sidewalk = 0.0;          // each side
+    int hood = -1;                  // the neighbourhood of a street; -1 = main road
+    bool deadEnd = false;           // a cul-de-sac (turning circle) at the last point
+    std::vector<glm::dvec2> pts;
     // Half the road corridor: carriageway + sidewalk each side.
     double halfCorridor() const { return width * 0.5 + sidewalk; }
 };
 
-// A polyline of straight segments (ring road, arterials, spokes).
-struct Road {
-    RoadKind kind = RoadKind::Arterial;
-    double width = kArterialWidth;
-    std::vector<glm::dvec2> pts;
-};
-
 struct RoadNet {
-    std::vector<StreetGrid> grids;  // one per neighbourhood that has streets
-    std::vector<Road> roads;        // roads[0] is the ring
+    std::vector<Road> roads;  // roads[0] is the ring
 };
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods);
+// One neighbourhood's streets (streets.cpp); empty if it has no room for any.
+std::vector<Road> buildStreets(const terrain::Island& island,
+                               const std::vector<Neighbourhood>& hoods, int hood);
 
-// Every road as segments (streets too), for maps and tests.
 struct Segment {
     glm::dvec2 a, b;
     double width;
@@ -69,5 +54,15 @@ struct Segment {
 std::vector<Segment> segments(const RoadNet& net);
 // Metres from p to the nearest ring road / arterial centreline (streets not counted).
 double distanceToMainRoad(const RoadNet& net, glm::dvec2 p);
+
+// Point of segment a-b nearest to p.
+inline glm::dvec2 closestOnSegment(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
+    const glm::dvec2 ab = b - a;
+    const double t = std::clamp(glm::dot(p - a, ab) / std::max(glm::dot(ab, ab), 1e-12), 0.0, 1.0);
+    return a + ab * t;
+}
+inline double segmentDistance(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
+    return glm::length(p - closestOnSegment(p, a, b));
+}
 
 }  // namespace town

@@ -4,84 +4,173 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace town {
 namespace {
 
-constexpr double kHousePlot = 20.0;  // m of street front per residential plot
-constexpr double kGap = 0.5;         // m kept clear inside every plot edge
+constexpr double kBucket = 64.0;  // m, spatial hash for roads and plots
 
-// Chance a non-residential block is one plot: Downtown, Office, Residential, Industrial.
-constexpr float kMerge[4] = {0.35f, 0.15f, 0.0f, 0.45f};
+// Per zone (Downtown, Office, Residential, Industrial): plot width and depth ranges, the chance
+// two neighbours touch, the gap otherwise, and the chance a stretch stays an empty lot.
+struct Frontage {
+    double w0, w1, d0, d1;
+    float touch;
+    double gap0, gap1;
+    float empty;
+};
+constexpr Frontage kFrontage[4] = {{28.0, 55.0, 30.0, 48.0, 0.8f, 1.0, 4.0, 0.05f},
+                                   {35.0, 70.0, 35.0, 58.0, 0.2f, 4.0, 16.0, 0.15f},
+                                   {16.0, 30.0, 26.0, 42.0, 0.45f, 2.0, 12.0, 0.14f},
+                                   {45.0, 85.0, 45.0, 75.0, 0.1f, 6.0, 20.0, 0.2f}};
+
+std::uint64_t key(glm::dvec2 p) {
+    const auto i = std::int32_t(std::floor(p.x / kBucket)), j = std::int32_t(std::floor(p.y / kBucket));
+    return std::uint64_t(std::uint32_t(i)) << 32 | std::uint32_t(j);
+}
+
+// Buckets each item over the axis-aligned box [lo, hi].
+template <typename Map>
+void addBox(Map& m, glm::dvec2 lo, glm::dvec2 hi, std::uint32_t item) {
+    for (double y = std::floor(lo.y / kBucket) * kBucket; y <= hi.y; y += kBucket)
+        for (double x = std::floor(lo.x / kBucket) * kBucket; x <= hi.x; x += kBucket)
+            m[key({x + 1.0, y + 1.0})].push_back(item);
+}
+
+// Separating-axis test of two plots (their lot lines, grown by `margin`).
+bool overlap(const Plot& a, const Plot& b, double margin) {
+    const glm::dvec2 axes[4] = {a.right(), a.front, b.right(), b.front};
+    const glm::dvec2 ha = a.size * 0.5 + kPlotGap + margin, hb = b.size * 0.5 + kPlotGap + margin;
+    for (const glm::dvec2 ax : axes) {
+        const double ra = ha.x * std::abs(glm::dot(a.right(), ax)) + ha.y * std::abs(glm::dot(a.front, ax));
+        const double rb = hb.x * std::abs(glm::dot(b.right(), ax)) + hb.y * std::abs(glm::dot(b.front, ax));
+        if (std::abs(glm::dot(b.centre - a.centre, ax)) >= ra + rb) return false;
+    }
+    return true;
+}
+
+struct Builder {
+    const terrain::Island& island;
+    const std::vector<Neighbourhood>& hoods;
+    const RoadNet& net;
+    std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> segs, plots;
+    std::vector<std::pair<std::size_t, std::size_t>> segList;  // (road, first point)
+    std::vector<Plot> out;
+
+    Builder(const terrain::Island& i, const std::vector<Neighbourhood>& h, const RoadNet& n)
+        : island(i), hoods(h), net(n) {
+        for (std::size_t r = 0; r < net.roads.size(); ++r)
+            for (std::size_t k = 1; k < net.roads[r].pts.size(); ++k) {
+                const glm::dvec2 a = net.roads[r].pts[k - 1], b = net.roads[r].pts[k];
+                const double pad = net.roads[r].halfCorridor() + 12.0;
+                addBox(segs, glm::min(a, b) - pad, glm::max(a, b) + pad, std::uint32_t(segList.size()));
+                segList.push_back({r, k - 1});
+            }
+    }
+
+    // Clear of every road corridor (and cul-de-sac bulb) at p, by `margin`.
+    bool clearOfRoads(glm::dvec2 p, double margin) const {
+        const auto it = segs.find(key(p));
+        if (it == segs.end()) return true;
+        for (const std::uint32_t s : it->second) {
+            const Road& r = net.roads[segList[s].first];
+            const glm::dvec2 a = r.pts[segList[s].second], b = r.pts[segList[s].second + 1];
+            double need = r.halfCorridor() + margin;
+            if (r.hood < 0) need += 2.0;  // a verge along main roads
+            if (segmentDistance(p, a, b) < need) return false;
+            if (r.deadEnd && segList[s].second + 2 == r.pts.size() &&
+                glm::length(p - b) < r.width * 0.5 + 3.5 + r.sidewalk + margin)
+                return false;
+        }
+        return true;
+    }
+
+    bool fits(const Plot& p) const {
+        const double hx = p.size.x * 0.5 + kPlotGap, hy = p.size.y * 0.5 + kPlotGap;
+        for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+                const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
+                const Region r = hoodAt(island, hoods, q);
+                if (r.hood != p.hood || r.green) return false;
+                if (p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
+                if (!clearOfRoads(q, 0.3)) return false;
+            }
+        // Plots are bucketed over their whole extent, so the buckets under the corners do.
+        for (int k = 0; k < 4; ++k) {
+            const auto it = plots.find(key(p.corner(k)));
+            if (it == plots.end()) continue;
+            for (const std::uint32_t o : it->second)
+                if (overlap(p, out[o], 0.3)) return false;
+        }
+        return true;
+    }
+
+    void add(const Plot& p) {
+        const double r = glm::length(p.size) * 0.5 + kPlotGap + 1.0;
+        addBox(plots, p.centre - r, p.centre + r, std::uint32_t(out.size()));
+        out.push_back(p);
+    }
+
+    // Plots along one side (s = +1 left, -1 right of the walking direction) of road ri.
+    void line(std::size_t ri, double s) {
+        const Road& road = net.roads[ri];
+        const Frontage& f = kFrontage[std::size_t(hoods[std::size_t(road.hood)].zone)];
+        std::vector<double> arc{0.0};
+        for (std::size_t k = 1; k < road.pts.size(); ++k)
+            arc.push_back(arc.back() + glm::length(road.pts[k] - road.pts[k - 1]));
+        const auto at = [&](double t, glm::dvec2& dir) {
+            std::size_t k = 1;
+            while (k + 1 < road.pts.size() && arc[k] < t) ++k;
+            dir = glm::normalize(road.pts[k] - road.pts[k - 1]);
+            return glm::mix(road.pts[k - 1], road.pts[k], std::clamp((t - arc[k - 1]) / (arc[k] - arc[k - 1]), 0.0, 1.0));
+        };
+        Rng r(rng::hash(island.seed(), 0x9107, ri, s > 0.0));
+        double t = r.uniform(0.0f, 6.0f);
+        bool touching = false;  // the last plot ends exactly at t
+        for (int n = 0; t < arc.back(); ++n) {
+            if (r.chance(f.empty)) {
+                t += r.uniform(float(f.w0), float(f.w1)), touching = false;
+                continue;
+            }
+            const double w = r.uniform(float(f.w0), float(f.w1)), depth = r.uniform(float(f.d0), float(f.d1));
+            if (t + w > arc.back()) break;
+            glm::dvec2 dir;
+            const glm::dvec2 mid = at(t + w * 0.5, dir), left(-dir.y, dir.x);
+            Plot p;
+            p.front = -left * s;
+            p.hood = road.hood;
+            p.zone = hoods[std::size_t(road.hood)].zone;
+            p.seed = rng::hash(island.seed(), 0x9108, ri, s > 0.0, n);
+            p.shared = touching ? (s > 0.0 ? Plot::kSharedRight : Plot::kSharedLeft) : 0;
+            bool placed = false;
+            for (const double d : {depth, depth * 0.7}) {
+                p.size = glm::dvec2(w, d) - 2.0 * kPlotGap;
+                p.centre = mid + left * (s * (road.halfCorridor() + 0.4 + d * 0.5));
+                if (fits(p)) {
+                    add(p);
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) {
+                t += 4.0, touching = false;
+                continue;
+            }
+            touching = r.chance(f.touch);
+            t += w + (touching ? 0.0 : r.uniform(float(f.gap0), float(f.gap1)));
+        }
+    }
+};
 
 }  // namespace
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                              const RoadNet& roads) {
-    std::vector<Plot> out;
-    for (const StreetGrid& g : roads.grids) {
-        const grid::Zone zone = hoods[std::size_t(g.hood)].zone;
-        const double hc = g.halfCorridor();
-        for (int j = -g.n; j < g.n; ++j)
-            for (int i = -g.n; i < g.n; ++i) {
-                // Block in grid metres, and the streets on its four sides (+v, +u, -v, -u).
-                const double u0 = i * g.pitch.x + hc, u1 = (i + 1) * g.pitch.x - hc;
-                const double v0 = j * g.pitch.y + hc, v1 = (j + 1) * g.pitch.y - hc;
-                const bool street[4] = {g.streetU(i, j + 1), g.streetV(i + 1, j), g.streetU(i, j),
-                                        g.streetV(i, j)};
-                if (!(street[0] || street[1] || street[2] || street[3])) continue;
-                // A plot on [a0, a1] x [b0, b1] (grid metres) facing side s.
-                const auto add = [&](double a0, double a1, double b0, double b1, int s, int k) {
-                    Plot p;
-                    const glm::dvec2 c((a0 + a1) * 0.5, (b0 + b1) * 0.5);
-                    p.centre = g.origin + g.u * c.x + g.v * c.y;
-                    p.front = s == 0 ? g.v : s == 1 ? g.u : s == 2 ? -g.v : -g.u;
-                    const glm::dvec2 e(a1 - a0 - 2.0 * kGap, b1 - b0 - 2.0 * kGap);
-                    p.size = s % 2 == 0 ? e : glm::dvec2(e.y, e.x);
-                    p.hood = g.hood;
-                    p.zone = zone;
-                    p.seed = rng::hash(island.seed(), 0x9107, g.hood, i, j, k);
-                    const double reach = glm::length(p.size) * 0.5;
-                    if (distanceToMainRoad(roads, p.centre) < reach + kRingWidth * 0.5 + 2.0) return;
-                    for (int q = 0; q <= 4; ++q) {
-                        const glm::dvec2 pt = q < 4 ? p.corner(q) : p.centre;
-                        const Region r = hoodAt(island, hoods, pt);
-                        if (r.hood != g.hood || r.green) return;
-                        if (g.hood == 0 && glm::length(pt - grid::kTownCentre) < kPlazaClear) return;
-                    }
-                    out.push_back(p);
-                };
-                if (zone == grid::Zone::Residential) {
-                    // Two rows back to back, facing the +v and -v streets.
-                    const double mid = (v0 + v1) * 0.5;
-                    const int count = std::max(1, int(std::lround((u1 - u0) / kHousePlot)));
-                    const double w = (u1 - u0) / count;
-                    for (int k = 0; k < count; ++k) {
-                        if (street[0]) add(u0 + k * w, u0 + (k + 1) * w, mid, v1, 0, k);
-                        if (street[2]) add(u0 + k * w, u0 + (k + 1) * w, v0, mid, 2, 100 + k);
-                    }
-                    continue;
-                }
-                Rng r(rng::hash(island.seed(), 0x9108, g.hood, i, j));
-                if (r.chance(kMerge[std::size_t(zone)])) {
-                    for (const int s : {0, 2, 1, 3})
-                        if (street[s]) {
-                            add(u0, u1, v0, v1, s, 0);
-                            break;
-                        }
-                    continue;
-                }
-                const double um = (u0 + u1) * 0.5, vm = (v0 + v1) * 0.5;
-                for (int q = 0; q < 4; ++q) {
-                    const int qx = q & 1, qy = q >> 1;
-                    // Face the street along the block's long edge on this side, else the other.
-                    const int s = street[qy ? 0 : 2] ? (qy ? 0 : 2) : street[qx ? 1 : 3] ? (qx ? 1 : 3) : -1;
-                    if (s >= 0)
-                        add(qx ? um : u0, qx ? u1 : um, qy ? vm : v0, qy ? v1 : vm, s, 1 + q);
-                }
-            }
-    }
-    return out;
+    Builder b(island, hoods, roads);
+    for (std::size_t i = 0; i < roads.roads.size(); ++i)
+        if (roads.roads[i].hood >= 0)
+            for (const double s : {1.0, -1.0}) b.line(i, s);
+    return std::move(b.out);
 }
 
 }  // namespace town

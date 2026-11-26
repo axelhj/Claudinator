@@ -78,9 +78,13 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
-    const bool drawBack = plot.front.y > 1e-6 || (plot.front.y > -1e-6 && plot.front.x > 0.0);
-    if (drawBack) fenceRun(m, {at(-1, frontYard), at(-1, -1), at(1, -1)}, s, ground, lod);
-    else fenceRun(m, {at(-1, frontYard), at(-1, -1)}, s, ground, lod);
+    // Back always; each side unless the touching neighbour draws that line.
+    std::vector<glm::vec2> run;
+    if (!(plot.shared & town::Plot::kSharedLeft)) run.push_back(at(-1, frontYard));
+    run.push_back(at(-1, -1));
+    run.push_back(at(1, -1));
+    if (!(plot.shared & town::Plot::kSharedRight)) run.push_back(at(1, frontYard));
+    fenceRun(m, run, s, ground, lod);
 }
 
 }  // namespace gen

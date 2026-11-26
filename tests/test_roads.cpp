@@ -2,6 +2,7 @@
 
 #include <doctest.h>
 
+#include <cmath>
 #include <map>
 #include <set>
 
@@ -15,28 +16,36 @@ std::pair<long long, long long> key(glm::dvec2 p) {
 
 }  // namespace
 
-TEST_CASE("street grids: streets join live nodes inside their neighbourhood") {
+TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
     const Plan plan(42);
-    REQUIRE(plan.roads().grids.size() >= 4);
-    for (const StreetGrid& g : plan.roads().grids) {
-        CAPTURE(g.hood);
-        int streets = 0;
-        for (int j = -g.n; j <= g.n; ++j)
-            for (int i = -g.n; i <= g.n; ++i) {
-                if (!g.node(i, j)) continue;
-                const Region r = plan.region(g.pos(i, j));
-                CHECK(r.hood == g.hood);
-                CHECK_FALSE(r.green);
-                if (g.streetU(i, j)) CHECK(g.node(i + 1, j));
-                if (g.streetV(i, j)) CHECK(g.node(i, j + 1));
-                streets += g.streetU(i, j) + g.streetV(i, j);
-                if (g.hood == 0) CHECK(glm::length(g.pos(i, j)) >= kPlazaClear);
-            }
-        CHECK(streets >= 4);
-        const glm::dvec2 l = g.local(g.pos(2.0, -3.0));
-        CHECK(l.x == doctest::Approx(2.0));
-        CHECK(l.y == doctest::Approx(-3.0));
+    int streets = 0, deadEnds = 0;
+    std::set<int> hoods;
+    for (const Road& r : plan.roads().roads) {
+        if (r.hood < 0) continue;
+        CAPTURE(r.hood);
+        ++streets;
+        deadEnds += r.deadEnd;
+        hoods.insert(r.hood);
+        CHECK(r.pts.size() >= 2);
+        for (std::size_t i = 1; i < r.pts.size(); ++i) {
+            const glm::dvec2 mid = (r.pts[i - 1] + r.pts[i]) * 0.5;
+            const Region g = plan.region(mid);
+            CHECK(g.hood == r.hood);
+            if (r.hood == 0) CHECK(glm::length(mid) >= kPlazaClear - 1.0);
+        }
     }
+    CHECK(hoods.size() >= 4);
+    CHECK(streets >= 30);
+    CHECK(deadEnds >= 5);
+    // Residential streets bend: their segments don't all share two directions.
+    std::set<long long> dirs;
+    for (const Road& r : plan.roads().roads)
+        if (r.hood > 0 && plan.hoods()[std::size_t(r.hood)].zone == grid::Zone::Residential)
+            for (std::size_t i = 1; i < r.pts.size(); ++i) {
+                const glm::dvec2 d = r.pts[i] - r.pts[i - 1];
+                dirs.insert(std::llround(std::fmod(std::atan2(d.y, d.x) + 6.3, 3.14159265) * 20.0));
+            }
+    CHECK(dirs.size() >= 12);
 }
 
 TEST_CASE("road network: ring round downtown to the shore, everything connected") {
@@ -65,6 +74,5 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
                 if (seen.insert(n).second) todo.push_back(n);
         }
         CHECK(seen.size() == adj.size());
-        CHECK(plan.roads().grids.size() >= 4);
     }
 }

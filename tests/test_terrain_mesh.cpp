@@ -108,7 +108,7 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                     }
                 }
             }
-        CHECK(placed > 100);
+        CHECK(placed > 40);  // plots along streets, with gaps and empty lots
         // Nothing at all is built in the sea in front of the beach.
         const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
         CHECK(planCell(plan, grid::cellAt(sea.x, sea.y)).empty());

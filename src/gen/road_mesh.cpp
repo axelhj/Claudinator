@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <cmath>
 #include <tuple>
 
@@ -11,7 +12,6 @@ namespace gen {
 namespace {
 
 using town::RoadKind;
-using town::StreetGrid;
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr float kSkirtDepth = 1.2f;
@@ -31,6 +31,7 @@ struct Ctx {
     glm::dvec2 origin;  // cell's minimum corner
     int lod;
     MeshBuilder m;
+    std::function<bool(glm::dvec2)> hideLine = nullptr;  // where painted lines stop (junctions)
 
     glm::vec3 local(glm::dvec2 p, double y) const {
         return {float(p.x - origin.x), float(y), float(p.y - origin.y)};
@@ -135,6 +136,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             const auto pt = [&](double t, double f, double off) {
                 return c.local(s.at(t, off), glm::mix(height(h0, off), height(h1, off), f));
             };
+            if (c.hideLine && c.hideLine(s.at((a + e) * 0.5, l.offset))) continue;
             const double l0 = l.offset - kLineWidth * 0.5, l1 = l.offset + kLineWidth * 0.5;
             c.quad(pt(a, fa, l0), pt(a, fa, l1), pt(e, fe, l1), pt(e, fe, l0), {0, 0}, {1, 0},
                    {1, 1}, {0, 1}, up);
@@ -177,100 +179,122 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     }
 }
 
-// A flat patch (rectangle in a frame u, v round centre) draped on the road height.
-void patch(Ctx& c, glm::dvec2 centre, glm::dvec2 u, glm::dvec2 v, glm::dvec2 mn, glm::dvec2 mx,
-           double lift, const Surface& surface, int div) {
-    c.m.surface = surface;
-    const auto p = [&](int i, int j) {
-        const glm::dvec2 q(glm::mix(mn.x, mx.x, double(i) / div), glm::mix(mn.y, mx.y, double(j) / div));
-        const glm::dvec2 w = centre + u * q.x + v * q.y;
-        return std::pair{c.local(w, roadHeight(c.island, w) + lift + c.lodLift()), glm::vec2(q)};
-    };
-    for (int j = 0; j < div; ++j)
-        for (int i = 0; i < div; ++i) {
-            const auto [a, ta] = p(i, j);
-            const auto [b, tb] = p(i + 1, j);
-            const auto [d, td] = p(i + 1, j + 1);
-            const auto [e, te] = p(i, j + 1);
-            c.quad(a, b, d, e, ta, tb, td, te, {0, 1, 0});
-        }
-}
-
-void addGrid(Ctx& c, const StreetGrid& g, grid::Zone zone) {
-    const double hw = g.width * 0.5, sw = g.sidewalk;
-    // Grid coordinates of the cell's corners, widened by one node.
-    glm::dvec2 lo(1e9), hi(-1e9);
-    for (int k = 0; k < 4; ++k) {
-        const glm::dvec2 l = g.local(c.origin + glm::dvec2(k & 1, k >> 1) * grid::kCellSize);
-        lo = glm::min(lo, l), hi = glm::max(hi, l);
+double liftOf(RoadKind k) {
+    switch (k) {
+        case RoadKind::Ring: return 0.06;
+        case RoadKind::Arterial: return 0.045;
+        case RoadKind::Collector: return 0.03;
+        default: return 0.015;
     }
-    const bool painted = zone == grid::Zone::Downtown || zone == grid::Zone::Office;
-    const int i0 = std::max(-g.n, int(std::floor(lo.x)) - 1), i1 = std::min(g.n, int(std::ceil(hi.x)) + 1);
-    const int j0 = std::max(-g.n, int(std::floor(lo.y)) - 1), j1 = std::min(g.n, int(std::ceil(hi.y)) + 1);
-    for (int j = j0; j <= j1; ++j)
-        for (int i = i0; i <= i1; ++i) {
-            if (!g.node(i, j)) continue;
-            const glm::dvec2 n = g.pos(i, j);
-            for (const bool alongU : {true, false}) {
-                if (!(alongU ? g.streetU(i, j) : g.streetV(i, j))) continue;
-                const glm::dvec2 a = alongU ? g.u : g.v;
-                const double len = alongU ? g.pitch.x : g.pitch.y;
-                std::vector<Line> lines;
-                if (painted) lines.push_back({0.0, &kYellow, 3.0, 9.0});
-                emitStrip(c, {n + a * hw, a, len - 2 * hw, {-hw, 0.0, hw}, {Band::Road, Band::Road}}, lines);
-                if (c.lod < 2 && sw > 0.0)
-                    emitStrip(c, {n + a * (hw + sw), a, len - 2 * (hw + sw), {-hw - sw, -hw, hw, hw + sw},
-                                  {Band::Walk, Band::None, Band::Walk}});
-            }
-            if (c.owns(n))
-                patch(c, n, g.u, g.v, glm::dvec2(-hw), glm::dvec2(hw), 0.0, kAsphalt, c.lod == 0 ? 2 : 1);
-            if (c.lod == 2 || sw <= 0.0) continue;
-            // Sidewalk corners, and a sidewalk across each side without a street.
-            const bool street[4] = {g.streetU(i, j), g.streetV(i, j), g.streetU(i - 1, j), g.streetV(i, j - 1)};
-            for (int q = 0; q < 4; ++q) {
-                const glm::dvec2 d = q == 0 ? g.u : q == 1 ? g.v : q == 2 ? -g.u : -g.v;
-                const glm::dvec2 side(-d.y, d.x);
-                const glm::dvec2 corner = n + (d + side) * (hw + sw * 0.5);
-                emitStrip(c, {corner - d * (sw * 0.5), d, sw, {-sw * 0.5, sw * 0.5}, {Band::Walk}, 0.0, true});
-                if (!street[q]) emitStrip(c, {n + d * hw, d, sw, {-hw, hw}, {Band::Walk}, 0.0, true});
-            }
-        }
 }
 
-void addPolyline(Ctx& c, const town::Road& r) {
+// A flat disc of asphalt (radius r) at p, as a fan at its own height.
+void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
+    c.m.surface = kAsphalt;
+    constexpr int kSeg = 12;  // the same at every LOD, so the area doesn't change
+    double h = roadHeight(c.island, p);
+    if (r > 4.0)  // wider than roadHeight's own footprint: the rim too
+        for (int k = 0; k < kSeg; k += 2)
+            h = std::max(h, roadHeight(c.island, p + (r - 4.0) * glm::dvec2(std::cos(2.0 * kPi * k / kSeg),
+                                                                              std::sin(2.0 * kPi * k / kSeg))));
+    const glm::vec3 centre = c.local(p, h + lift + c.lodLift());
+    for (int k = 0; k < kSeg; ++k) {
+        const double a0 = 2.0 * kPi * k / kSeg, a1 = 2.0 * kPi * (k + 1) / kSeg;
+        const glm::vec3 v0 = c.local(p + r * glm::dvec2(std::cos(a0), std::sin(a0)), centre.y);
+        const glm::vec3 v1 = c.local(p + r * glm::dvec2(std::cos(a1), std::sin(a1)), centre.y);
+        c.m.tri(centre, v1, v0, {0, 0}, {1, 1}, {1, 0});
+    }
+}
+
+double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }
+
+// Roads near the cell (for cutting sidewalks where another road meets this one).
+struct Near {
+    std::vector<const town::Road*> roads;
+    // True if p is on another road's carriageway (plus `margin`) or in a cul-de-sac bulb.
+    bool blocked(glm::dvec2 p, const town::Road* self, double margin) const {
+        for (const town::Road* r : roads) {
+            if (r->deadEnd && glm::length(p - r->pts.back()) < bulbRadius(*r) + margin) return true;
+            if (r == self) continue;
+            for (std::size_t k = 1; k < r->pts.size(); ++k)
+                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) < r->width * 0.5 + margin) return true;
+        }
+        return false;
+    }
+};
+
+// Sidewalks along both sides of a segment, cut where other roads cross them (1 m steps).
+void sidewalks(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 p, glm::dvec2 q) {
+    const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
+    const glm::dvec2 a = (q - p) / len, b(-a.y, a.x);
+    for (const double s : {-1.0, 1.0}) {
+        const auto free = [&](double t) {
+            return !near.blocked(p + a * t + b * (s * (hw + sw * 0.5)), &r, sw * 0.5 + 0.3);
+        };
+        const int n = int(std::ceil(len));
+        int k = 0;
+        while (k < n) {
+            if (!free(k + 0.5)) {
+                ++k;
+                continue;
+            }
+            int e = k;
+            while (e < n && free(e + 0.5)) ++e;
+            const double t0 = k, t1 = std::min(double(e), len);
+            const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
+                                                   : std::vector<double>{hw, hw + sw};
+            emitStrip(c, {p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true});
+            k = e;
+        }
+    }
+}
+
+// A ring of sidewalk round a cul-de-sac bulb, open where the street comes in.
+void bulbWalk(Ctx& c, const town::Road& r) {
+    const glm::dvec2 e = r.pts.back(), in = glm::normalize(r.pts[r.pts.size() - 2] - e);
+    const double r0 = bulbRadius(r), sw = r.sidewalk;
+    constexpr int kSeg = 16;
+    for (int k = 0; k < kSeg; ++k) {
+        const double a0 = 2.0 * kPi * k / kSeg, a1 = 2.0 * kPi * (k + 1) / kSeg;
+        const glm::dvec2 d((std::cos(a0) + std::cos(a1)) * 0.5, (std::sin(a0) + std::sin(a1)) * 0.5);
+        if (glm::dot(d, in) > 0.0 && std::abs(d.x * in.y - d.y * in.x) * r0 < r.width * 0.5 + sw) continue;
+        const glm::dvec2 d0(std::cos(a0), std::sin(a0)), d1(std::cos(a1), std::sin(a1));
+        // A short straight strip along the chord, outward of the bulb.
+        const glm::dvec2 m0 = e + d0 * (r0 + sw * 0.5), m1 = e + d1 * (r0 + sw * 0.5);
+        const double len = glm::length(m1 - m0);
+        const glm::dvec2 a = (m1 - m0) / len;
+        emitStrip(c, {m0 - a * 0.3, a, len + 0.6, {-sw * 0.5, sw * 0.5}, {Band::Walk}, 0.0, false});
+    }
+}
+
+void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
     const double hw = r.width * 0.5;
-    const double lift = r.kind == RoadKind::Ring ? 0.06 : 0.04;
-    const glm::dvec2 mn = c.origin - glm::dvec2(r.width), mx = c.origin + grid::kCellSize + r.width;
+    const double lift = liftOf(r.kind);
+    const double reach = r.halfCorridor() + 12.0;
+    const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
     std::vector<Line> lines;
-    if (r.kind == RoadKind::Ring) {
-        lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
-    } else {
-        lines = {{0.0, &kYellow, 3.0, 9.0}};
+    if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
+    else if (r.width >= 11.0) lines = {{0.0, &kYellow, 3.0, 9.0}};
+    if (r.hood < 0) {
+        lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0});
+        lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
     }
-    lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0});
-    lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
+    c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
-        if (c.owns(p)) {  // round joint (and end): a fan, flat at the joint's height
-            c.m.surface = kAsphalt;
-            const int seg = c.lod == 0 ? 16 : 8;
-            const glm::vec3 centre = c.local(p, roadHeight(c.island, p) + lift - 0.01 + c.lodLift());
-            for (int k = 0; k < seg; ++k) {
-                const double a0 = 2.0 * kPi * k / seg, a1 = 2.0 * kPi * (k + 1) / seg;
-                const glm::dvec2 e0 = p + hw * glm::dvec2(std::cos(a0), std::sin(a0));
-                const glm::dvec2 e1 = p + hw * glm::dvec2(std::cos(a1), std::sin(a1));
-                const glm::vec3 v0 = c.local(e0, centre.y), v1 = c.local(e1, centre.y);
-                c.m.tri(centre, v1, v0, {0, 0}, {1, 1}, {1, 0});
-            }
-        }
+        if (c.owns(p)) disc(c, p, hw, lift - 0.01);  // round joints and ends
         if (i + 1 == r.pts.size()) continue;
         const glm::dvec2 q = r.pts[i + 1];
         if (std::max(p.x, q.x) < mn.x || std::min(p.x, q.x) > mx.x || std::max(p.y, q.y) < mn.y ||
             std::min(p.y, q.y) > mx.y)
             continue;
         const double len = glm::length(q - p);
-        Strip s{p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift};
-        emitStrip(c, s, lines);
+        emitStrip(c, {p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift}, lines);
+        if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, p, q);
+    }
+    if (r.deadEnd && c.owns(r.pts.back())) {
+        disc(c, r.pts.back(), bulbRadius(r), lift - 0.005);
+        if (r.sidewalk > 0.0 && c.lod < 2) bulbWalk(c, r);
     }
 }
 
@@ -285,9 +309,17 @@ double roadHeight(const terrain::Island& island, glm::dvec2 p) {
 
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
-    for (const StreetGrid& g : plan.roads().grids)
-        addGrid(c, g, plan.hoods()[std::size_t(g.hood)].zone);
-    for (const town::Road& r : plan.roads().roads) addPolyline(c, r);
+    Near near;
+    const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
+    for (const town::Road& r : plan.roads().roads)
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = glm::min(r.pts[k - 1], r.pts[k]), b = glm::max(r.pts[k - 1], r.pts[k]);
+            if (b.x >= mn.x && a.x <= mx.x && b.y >= mn.y && a.y <= mx.y) {
+                near.roads.push_back(&r);
+                break;
+            }
+        }
+    for (const town::Road* r : near.roads) addPolyline(c, near, *r);
 }
 
 }  // namespace gen

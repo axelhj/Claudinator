@@ -1,9 +1,9 @@
-// Building plots (pure, doubles, metres). Each street block of a neighbourhood grid (the
-// rectangle between four street nodes, minus the street corridors) is cut into plots by zone:
-// residential blocks into two back-to-back rows of narrow plots, the others into four corner
-// plots or, sometimes, one plot for the whole block. Every plot faces a street that exists, and
-// lies wholly in its neighbourhood, off the greenbelt, clear of the plaza and of the ring road
-// and arterials.
+// Building plots (pure, doubles, metres). Plots line the streets: walking along each side of
+// every neighbourhood street, plots of seeded width and depth (by zone) are set at the edge of
+// the street corridor, facing it, with seeded gaps and empty lots between them. A plot is kept
+// only if it lies wholly in its neighbourhood, off the greenbelt and the plaza, clear of every
+// road corridor and of the plots placed before it (back-to-back conflicts try a shallower plot,
+// then give up). Neighbours with no gap share a side line, which only one of them fences.
 #pragma once
 
 #include "neighbourhood.hpp"
@@ -16,13 +16,17 @@
 
 namespace town {
 
+inline constexpr double kPlotGap = 0.5;  // m kept clear inside every lot line
+
 struct Plot {
+    enum : std::uint8_t { kSharedLeft = 1, kSharedRight = 2 };  // side line fenced by the neighbour
     glm::dvec2 centre{0.0};
     glm::dvec2 front{0.0, 1.0};  // unit, from the centre towards its street
-    glm::dvec2 size{20.0};       // x along the street, y deep
+    glm::dvec2 size{20.0};       // x along the street, y deep (inside the lot line gap)
     int hood = 0;
     grid::Zone zone = grid::Zone::Residential;
     std::uint64_t seed = 0;
+    std::uint8_t shared = 0;
     // The plot's right axis (front × up), so (right, front) is a rotation of (+x, +z).
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {  // k = 0..3, counter-clockwise from back-left

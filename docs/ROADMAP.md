@@ -95,15 +95,15 @@ chessboard; cells are a rendering aid, houses must not follow them); roads are n
 uniform; houses too wide and too many, too even; villas 1–3 storeys, 2–3 windows across (4 is
 rare); sheds in yards; fields look odd and blurry up close; houses on slabs again; mountains
 look like stairs.
-- [ ] **6R1** Terrain (`src/terrain.cpp`): terraces only in a few noisy cliff bands and with
+- [x] **6R1** Terrain (`src/terrain.cpp`): terraces only in a few noisy cliff bands and with
   softer risers, so mountains read as slopes, not stairs.
-- [ ] **6R2** Streets (`src/roads.*`, `src/plan.cpp` map): `StreetGrid` gone; every street is a
+- [x] **6R2** Streets (`src/roads.*`, `src/plan.cpp` map): `StreetGrid` gone; every street is a
   `Road` polyline. Downtown: an irregular grid (block pitch varies per row/column, slight
   bends). Other hoods: a curving collector through the centre, branches every 50–110 m that
   curve and end in cul-de-sacs or join another street; industrial gets long straight spurs.
-- [ ] **6R3** Street meshes (`src/gen/road_mesh.cpp`): polylines with sidewalks (cut where
+- [x] **6R3** Street meshes (`src/gen/road_mesh.cpp`): polylines with sidewalks (cut where
   another road crosses), cul-de-sac bulbs, lift by road rank; grids code removed.
-- [ ] **6R4** Frontage plots (`src/plots.*`, `src/gen/yard.cpp`): plots walk along each street
+- [x] **6R4** Frontage plots (`src/plots.*`, `src/gen/yard.cpp`): plots walk along each street
   side with varied widths, depths, gaps and empty lots, set at the corridor's edge; no overlaps
   (back-to-back conflicts shrink or drop); shared side lines drawn once, ends fenced.
 - [ ] **6R5** Houses (`src/gen/victorian.cpp`, `src/gen/cell.*`): villas 1–3 storeys, 2–3
