@@ -77,8 +77,8 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     p.front = front;
     p.box = lot.inset(r.uniform(0.5f, 1.5f));
     p.podium = r.chance(0.65f);
-    p.towerInset = p.podium ? r.uniform(2.0f, 4.5f) : 0.0f;
-    p.floors = r.range(20, 45);
+    p.towerInset = p.podium ? r.uniform(1.5f, 3.0f) : 0.0f;
+    p.floors = r.range(9, 22);
     p.tiers = r.range(1, 3);
     p.setback = r.uniform(1.5f, 3.0f);
 
@@ -123,7 +123,7 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     const float cu = r.uniform();
     p.crown = cu < 0.3f ? Crown::Flat : cu < 0.5f ? Crown::Spire : cu < 0.7f ? Crown::Pyramid
               : cu < 0.85f ? Crown::Stepped : Crown::Mast;
-    p.crownHeight = r.uniform(8.0f, 30.0f);
+    p.crownHeight = r.uniform(5.0f, 16.0f);
     return p;
 }
 

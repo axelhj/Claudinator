@@ -25,11 +25,11 @@ constexpr View kViews[] = {
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},
     {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
-    {"farms", {-1144.0f, 160.0f, 1150.0f}, {-1144.0f, 0.0f, 1450.0f}},
+    {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
     {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope
-    {"field", {-3960.0f, 2.0f, -330.0f}, {-3900.0f, 0.0f, -290.0f}},     // crop rows up close
+    {"field", {-730.0f, 2.0f, 250.0f}, {-660.0f, 0.0f, 300.0f}},     // crop rows up close
     {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks

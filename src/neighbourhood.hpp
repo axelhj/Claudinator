@@ -1,5 +1,5 @@
 // Neighbourhoods (pure, doubles, metres). Downtown sits on the town centre; the others are
-// seeded on dry, gentle land at least kHoodSpacing apart. Each has a zone (its building mix), a
+// seeded on dry, gentle land at least kHoodSpacing apart (kDowntownSpacing from downtown). Each has a zone (its building mix), a
 // street-grid frame turned in 15° steps, a reach (noisy radius) and a building density.
 // A point belongs to the nearest neighbourhood whose reach covers it (else to the countryside).
 // Greenbelts are the strips along every region border, the beach and steep ground: nothing is
@@ -16,7 +16,8 @@
 
 namespace town {
 
-inline constexpr double kHoodSpacing = 820.0;  // m between neighbourhood centres, at least
+inline constexpr double kHoodSpacing = 600.0;  // m between neighbourhood centres, at least
+inline constexpr double kDowntownSpacing = 820.0;  // m from downtown's centre (room for the ring)
 inline constexpr double kGreenbelt = 22.0;     // m each side of a region border
 inline constexpr double kMaxBuildSlope = 0.14;  // rise per metre; steeper is greenbelt
 inline constexpr double kBeachBelt = 60.0;     // m inland from the waterline kept green

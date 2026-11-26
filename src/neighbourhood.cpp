@@ -12,7 +12,7 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kStep = kPi / 12.0;  // 15°
-constexpr double kCandidatePitch = 700.0;
+constexpr double kCandidatePitch = 480.0;
 constexpr double kMaxHoodHeight = 100.0;  // m; higher land stays countryside
 constexpr double kMaxFieldHeight = 160.0;
 
@@ -36,7 +36,8 @@ double ringRadius(const terrain::Island& island, const std::vector<Neighbourhood
     const double n = 1.8 * noise::fbm(rng::hash(island.seed(), 0x2146), glm::dvec2(deg / 110.0, 0.37), 2);
     double r = mid + swing * std::clamp(n, -1.0, 1.0);
     // Downtown's border with hood j along u is where the bisector of the two centres crosses.
-    // Hoods are kHoodSpacing apart, so this never goes below kHoodSpacing / 2 - kRingClear.
+    // Hoods are kDowntownSpacing from downtown, so this never goes below kDowntownSpacing / 2 -
+    // kRingClear.
     const glm::dvec2 b = island.beachDir();
     const double a = std::atan2(b.y, b.x) + deg * kPi / 180.0;
     const glm::dvec2 u(std::cos(a), std::sin(a));
@@ -94,7 +95,9 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
     int offices = 0, industry = 0;
     for (const Candidate& c : candidates) {
         bool apart = true;
-        for (const Neighbourhood& h : out) apart = apart && glm::length(c.pos - h.centre) >= kHoodSpacing;
+        for (const Neighbourhood& h : out)
+            apart = apart && glm::length(c.pos - h.centre) >=
+                                 (h.zone == grid::Zone::Downtown ? kDowntownSpacing : kHoodSpacing);
         if (!apart || island.shore(c.pos) < 300.0) continue;
         const double h0 = island.ground(c.pos);
         if (h0 < 3.0 || h0 > kMaxHoodHeight) continue;
@@ -113,7 +116,7 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
         } else if (industry < 2 && r.chance(0.3f)) {
             h.zone = grid::Zone::Industrial, h.reach = 380.0, h.density = 0.7f, ++industry;
         } else {
-            h.zone = grid::Zone::Residential, h.reach = 440.0, h.density = 0.85f;
+            h.zone = grid::Zone::Residential, h.reach = 400.0, h.density = 0.85f;
         }
         out.push_back(h);
     }

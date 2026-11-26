@@ -27,7 +27,10 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   an irregular one. Nothing lines up with the 256 m cells (they are a rendering aid).
 - Houses: fewer, unevenly placed, varied in size; villas 1–3 storeys, 2–3 windows across (4 is
   rare), never very wide. Sheds and garages in yards. No slabs under buildings.
-- Fences matter and must not be monotone. Fields have crisp borders and rows up close.
+- Fences matter and must not be monotone, but not round fields (looked weird; review after 7).
+  Fields have crisp borders and rows up close.
+- Downtown at a human scale (review after 7): high-rises about 9–22 storeys on 18–34 m plots,
+  not a wall of 40-storey slabs with hundreds of windows each. Many neighbourhoods.
 - Mountains are slopes, not stairs. Trees should not be only pines; bushes too.
 - Roads are liked: kerbs and sidewalks make scenes more interesting.
 
@@ -50,7 +53,8 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
 - **Terrain:** an island of blended landscapes (coastal plain, rolling hills, mountains with a
   ridge; terraced cliffs only in a few noisy bands) by soft Voronoi weights. Downtown at the
   origin behind a gentle beach 600 m away; the plaza is levelled.
-- **Neighbourhoods:** zone, frame angle (15° steps), noisy reach, density; greenbelts along
+- **Neighbourhoods:** 600 m apart (820 m from downtown, so the ring has room); zone, frame angle
+  (15° steps), noisy reach, density; greenbelts along
   borders, the beach and steep ground. Streets are grown polylines (collector + branches);
   downtown an irregular grid. Plots line the streets.
 - **Roads:** ring road and arterials are polylines of straight segments (no splines). The ring
@@ -58,7 +62,7 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   stay 80 m inside downtown's border with other neighbourhoods; downtown reaches 100 m past
   it, so it runs through built land with plots on both sides. Street ends near it run on to it.
 - **Fences** follow plot edges with a palette per neighbourhood varied per owner; post-and-rail
-  and dry-stone walls in the countryside. One generator `fenceRun(polyline, spec, lod)`.
+  along arterials through farmland; field edges stay open. One generator `fenceRun(polyline, spec, lod)`.
 - **Vegetation (next):** broadleaf round-crown trees and live oaks, palms and palmettos near the
   coast, pines on the mountains, bushes. Instanced meshes near, cross billboards in the middle,
   a canopy shell far away.
@@ -90,7 +94,7 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   discarded in the shadow pass too and dithered where finer than a pixel; panels step down
   slopes; none at LOD2.
 - **Crop fields** are clipped to the terrain's own triangles at each LOD and draped a few cm
-  above, so their borders are sharp lines; a grass margin and the field fences sit between.
+  above, so their borders are sharp lines; a grass margin sits between.
 - **Terrain uv.x is the 4 m slope,** not a texture coordinate, so far LODs keep their rock.
 - **Noise is rotated or warped** everywhere it draws borders: value-noise contours and short
   texture repeats show up as axis-aligned patterns otherwise.

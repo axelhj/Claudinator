@@ -100,7 +100,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/gen/road_corner.cpp` — `addCorners`: rounded sidewalk + kerb corners at junction vertices
 - `src/gen/fence.hpp/.cpp` — `FenceStyle`, `FenceSpec`, `fenceId`, `fenceRun(m, pts, spec, ground, lod)`
 - `src/gen/yard.hpp/.cpp` — `addPlotFences` (per-hood palettes, gates, shared lines once)
-- `src/gen/rural.hpp/.cpp` — `farmsteadsIn`, `addRuralFences` (field edges, arterial sides)
+- `src/gen/rural.hpp/.cpp` — `farmsteadsIn`, `addRuralFences` (arterial sides only; field edges stay open)
 - `src/gen/field_mesh.hpp/.cpp` — `addFields`: non-pasture fields inset `kFieldMargin`, clipped to and
   draped exactly on the terrain triangles of the LOD, `Material::Crop` rows
 - `src/gen/shed.cpp` — garden shed / garage (`BuildingType::Shed`), placed at the back of house yards

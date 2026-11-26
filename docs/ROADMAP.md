@@ -30,11 +30,13 @@ Status: [x] done, [ ] todo.
   wanders 330–650 m and bends in near other neighbourhoods, downtown reaches past it, plots
   line it, street ends run on to it (spokes only where none do); sidewalks mitred at bends,
   rounded kerb corners at junctions. Flyover 226 fps, p99 11.2 ms. Tag `stage-7`.
+- **7e** Review fixes: downtown at half the scale (high-rises 9–22 storeys, plots 18–34 m); no
+  fences round field edges; neighbourhoods 600 m apart (27 on seed 42, was 10). Flyover 224
+  fps, p99 10.8 ms. Tag `stage-7e`.
 
 Known issues: long ocean swells streak at grazing angles; asphalt looks dark navy in sun;
 green crop rows read a bit like striped lawn (soil takes the crop tint); office
-neighbourhoods grow few streets; some cliff bands still look stepped; downtown's edge along the
-ring is a wall of high-rises (no lower buildings toward the outside); distant glass towers
+neighbourhoods grow few streets; some cliff bands still look stepped; distant glass towers
 still show some per-pane noise from interior variety (no longer from mullions).
 
 ## Stage 8 — Vegetation

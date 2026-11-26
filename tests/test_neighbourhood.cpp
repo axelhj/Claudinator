@@ -25,7 +25,7 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
             if (i == 0) continue;
             CHECK(plan.island().shore(hoods[i].centre) > 300.0);
             for (std::size_t j = 0; j < i; ++j)
-                CHECK(glm::length(hoods[i].centre - hoods[j].centre) >= kHoodSpacing);
+                CHECK(glm::length(hoods[i].centre - hoods[j].centre) >= (j == 0 ? kDowntownSpacing : kHoodSpacing));
         }
         CHECK(residential >= 2);
     }
@@ -72,5 +72,5 @@ TEST_CASE("farms: nearest site owns a point, field grid round the farmyard") {
     // Downtown and the sea are never farmland; the countryside between towns is.
     CHECK_FALSE(plan.farmland(grid::kTownCentre));
     CHECK_FALSE(plan.farmland({7000.0, 7000.0}));
-    CHECK(plan.farmland({-1144.0, 1416.0}));
+    CHECK(plan.farmland({-699.0, -41.0}));
 }
