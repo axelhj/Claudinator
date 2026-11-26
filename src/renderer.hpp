@@ -5,6 +5,8 @@
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
 // Every pass culls meshes by their bounding box against its own frustum; for the shadow
 // cascades that frustum is the light's ortho box, so only cells near the camera cast shadows.
+// A cell whose LOD changes keeps its old mesh for kLodFadeSeconds: the camera pass dithers from
+// the old to the new one (lod_fade.glsl); shadows show the new one at once.
 #pragma once
 
 #include "camera.hpp"
@@ -69,6 +71,8 @@ public:
         std::array<float, kGpuSections> gpuMs{};  // GPU time per GpuSection, a few frames late
     };
     const Stats& stats() const { return stats_; }
+    // True while a LOD fade runs (shots wait for it).
+    bool fading() const { return fading_; }
 
 private:
     struct Mesh {
@@ -77,6 +81,7 @@ private:
         glm::dvec3 origin{0.0};  // world position of the mesh's local origin
         cull::Aabb bounds;       // mesh-local
         int lod = 0;
+        double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
     };
     static Mesh makeMesh(const std::vector<Vertex>& vertices, glm::dvec3 origin, int lod);
     // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
@@ -106,6 +111,9 @@ private:
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     std::unordered_map<std::uint64_t, Mesh> cells_;
+    std::unordered_map<std::uint64_t, Mesh> leaving_;  // replaced meshes, fading out
+    double now_ = 0.0;  // seconds of the last draw(): fade clock
+    bool fading_ = false;
     Instancing plants_;
     Impostors impostors_;  // tree billboards, baked from plants_ (units 6 and 7)
     bool plantsReady_ = false;

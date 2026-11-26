@@ -318,7 +318,7 @@ bool run(const Options& opt) {
         for (const CellMesh& m : changes.uploads)
             renderer.uploadCell(m.cell, m.lod, m.vertices, m.plants);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        settled = shotPhase && world.idle() ? settled + 1 : 0;
+        settled = shotPhase && world.idle() && !renderer.fading() ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
             drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint, debugOff);

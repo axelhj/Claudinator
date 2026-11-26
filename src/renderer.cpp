@@ -54,12 +54,23 @@ Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec
 void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices,
                           const gen::Instances& plants) {
     const glm::dvec2 o = grid::cellOrigin(cell);
-    cells_[cellKey(cell)] = makeMesh(vertices, {o.x, 0.0, o.y}, lod);
-    plants_.uploadCell(cell, lod, plants);
+    const std::uint64_t key = cellKey(cell);
+    const auto it = cells_.find(key);
+    const bool had = it != cells_.end();
+    Mesh m = makeMesh(vertices, {o.x, 0.0, o.y}, lod);
+    leaving_.erase(key);
+    if (had && it->second.count > 0) {
+        it->second.fadeStart = now_;
+        leaving_[key] = std::move(it->second);
+        m.fadeStart = now_;
+    }
+    cells_[key] = std::move(m);
+    plants_.uploadCell(cell, lod, plants, now_, had);
 }
 
 void Renderer::evictCell(grid::CellCoord cell) {
     cells_.erase(cellKey(cell));
+    leaving_.erase(cellKey(cell));
     plants_.evictCell(cell);
 }
 
@@ -78,10 +89,13 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const cull::Frustum frustum = cull::frustum(viewProj);
     const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
+    const GLint ditherLoc = glGetUniformLocation(program.get(), "uDither");
+    const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
     int drawn = 0;
     long long triangles = 0;
     glBindVertexArray(vao_.get());
-    auto drawOne = [&](const Mesh& m) {
+    // dither: 0 = whole mesh, 1 = fading in, 2 = fading out (camera pass only).
+    auto drawOne = [&](const Mesh& m, int dither = 0) {
         if (m.count == 0) return;
         const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
@@ -92,17 +106,22 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
             glUniform3fv(tintLoc, 1, glm::value_ptr(t));
         }
+        glUniform1i(ditherLoc, dither);
+        glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
         glVertexArrayVertexBuffer(vao_.get(), 0, m.vertices.get(), 0, sizeof(Vertex));
         glDrawArrays(GL_TRIANGLES, 0, m.count);
     };
     drawOne(testScene_);
     drawOne(showcase_);
-    for (const auto& [key, m] : cells_) drawOne(m);
+    for (const auto& [key, m] : cells_) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
+    if (pass == 0)
+        for (const auto& [key, m] : leaving_) drawOne(m, 2);
+    glUniform1i(ditherLoc, 0);
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: two-sided (leaf cards), so no back-face culling.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE);
-    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0);
+    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0, now_);
     if (culling) glEnable(GL_CULL_FACE);
     gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
     stats_.meshes[pass] = drawn;
@@ -245,6 +264,7 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     glPolygonOffset(1.5f, 2.0f);  // slope-scaled bias; pbr.frag adds a normal offset too
     glUseProgram(shadow_.get());
     setVec3(shadow_, "uFacing", shadow::kSunDir);
+    setVec3(shadow_, "uEye", eye_);
     glBindTextureUnit(6, impostors_.albedo());
     glBindTextureUnit(7, impostors_.normal());
     for (int i = 0; i < shadow::kCascades; ++i) {
@@ -267,6 +287,12 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
     gpuTimer_.begin();
+    now_ = seconds;
+    std::erase_if(leaving_, [this](const auto& kv) { return now_ - kv.second.fadeStart >= kLodFadeSeconds; });
+    fading_ = !leaving_.empty();
+    for (auto& [key, m] : cells_)
+        if (m.fadeStart >= 0.0 && now_ - m.fadeStart >= kLodFadeSeconds) m.fadeStart = -1.0;
+    fading_ = plants_.updateFades(now_) || fading_;
     std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
 
     // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).

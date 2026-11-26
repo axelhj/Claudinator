@@ -13,17 +13,31 @@ uniform mat4 uLightViewProj;
 uniform vec3 uOffset;  // mesh origin in render space
 uniform bool uInstanced;
 uniform vec3 uFacing;  // side billboards turn to face this direction (the sun)
+uniform vec3 uEye;     // camera, render space: plant LODs follow it here too
+uniform int uDither;   // LOD fade, as in pbr.vert
+uniform float uFade;
+uniform vec2 uFadeRange;
 
 out vec2 vUv;
 flat out uint vMaterial;
 flat out uint vWindowId;
+flat out float vFade;
 
 void main() {
     vUv = aUv;
     vMaterial = aMaterial;
     vWindowId = aWindowId;
     vec3 pos = aPos;
+    vFade = uFade;
     if (uInstanced) {
+        if (uFadeRange.y > 0.0) {
+            float d = length((uEye - iPosYaw.xyz - uOffset).xz);
+            vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
+            if ((uDither == 1 && vFade <= 0.0) || (uDither == 2 && vFade >= 1.0)) {
+                gl_Position = vec4(0.0);
+                return;
+            }
+        }
         float yaw = iPosYaw.w;
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {  // Material::Impostor, side view
             vec2 d = normalize(uFacing.xz + vec2(1e-6, 0.0));

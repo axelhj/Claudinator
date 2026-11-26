@@ -43,12 +43,13 @@ Status: [x] done, [ ] todo.
 Known issues: long ocean swells streak at grazing angles; asphalt looks dark navy in sun;
 green crop rows read a bit like striped lawn (soil takes the crop tint); office
 neighbourhoods grow few streets; some cliff bands still look stepped; distant glass towers
-still show some per-pane noise from interior variety (no longer from mullions); tree
-billboards pop to meshes at 120 m (stage 9a fades); leaf-card shadows are the flyover's worst
+still show some per-pane noise from interior variety (no longer from mullions); leaf-card shadows are the flyover's worst
 frames near the plaza; the canopy shell reads as smooth lumps from low angles.
 
 ## Stage 9 — Memory + smoothness
-- [ ] **9a** LOD dither fade.
+- [x] **9a** LOD dither fade: trees fade mesh <-> billboard per instance over 110-130 m (shadows
+  36-44 m), bushes fade out there; a cell changing LOD dithers old -> new mesh over 0.6 s (plant
+  sets too at LOD 1 <-> 2). Flyover 142 fps, p99 25.0 ms (was 137 / 27.0), max 45 ms (was 121).
 - [ ] **9b** Packed ~24 B vertices.
 - [ ] **9c** Index buffers.
 - [ ] **9d** Uploads split across frames. Tag `stage-9`.

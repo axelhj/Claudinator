@@ -81,64 +81,116 @@ Instancing::Set Instancing::makeSet(const gen::Instances& instances, glm::dvec3 
     return s;
 }
 
-void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances) {
-    if (instances.empty() || lod >= gen::kPlantLods) {
-        cells_.erase(cellKey(cell));
-        return;
+void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances,
+                            double now, bool fade) {
+    const std::uint64_t key = cellKey(cell);
+    const bool has = !instances.empty() && lod < gen::kPlantLods;
+    const auto it = cells_.find(key);
+    leaving_.erase(key);
+    if (it != cells_.end()) {
+        if (fade && it->second.lod > 0 && (!has || lod > 0)) {
+            it->second.fadeStart = now;
+            leaving_[key] = std::move(it->second);
+        }
+        cells_.erase(it);
+        fade = false;  // a set replaced: the new one shows at once (or the old fades out)
     }
+    if (!has) return;
     const glm::dvec2 o = grid::cellOrigin(cell);
-    cells_[cellKey(cell)] = makeSet(instances, {o.x, 0.0, o.y}, lod);
+    Set& s = cells_[key] = makeSet(instances, {o.x, 0.0, o.y}, lod);
+    if (fade && lod > 0) s.fadeStart = now;
 }
 
-void Instancing::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
+void Instancing::evictCell(grid::CellCoord cell) {
+    cells_.erase(cellKey(cell));
+    leaving_.erase(cellKey(cell));
+}
+
+bool Instancing::updateFades(double now) {
+    std::erase_if(leaving_, [now](const auto& kv) { return now - kv.second.fadeStart >= kLodFadeSeconds; });
+    bool fading = !leaving_.empty();
+    for (auto& [key, s] : cells_) {
+        if (s.fadeStart >= 0.0 && now - s.fadeStart >= kLodFadeSeconds) s.fadeStart = -1.0;
+        fading = fading || s.fadeStart >= 0.0;
+    }
+    return fading;
+}
 
 void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin) {
     showcase_ = makeSet(instances, origin, 0);
 }
 
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
-                         glm::vec3 eye, bool shadowPass, GLint offsetLoc, Counts& counts) const {
+                         glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
+                         float weight, Counts& counts) const {
     if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
+    const float band = shadowPass ? gen::kShadowFade : gen::kPlantFade;
     for (const gen::InstanceGroup& g : s.instances.groups) {
         if (shadowPass && !gen::castsShadow(g.model)) continue;
-        const glm::vec3 nearest = glm::clamp(eye, g.lo + offset, g.hi + offset);
-        const float d = glm::length(glm::vec2(eye.x - nearest.x, eye.z - nearest.z));
+        // Nearest and farthest instance position the group can hold (xz).
+        const glm::vec2 e(eye.x, eye.z), lo(g.lo.x + offset.x, g.lo.z + offset.z),
+            hi(g.hi.x + offset.x, g.hi.z + offset.z);
+        const float d = glm::length(e - glm::clamp(e, lo, hi));
+        const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
         const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
-        const int lod = std::max(s.lod, d < nearMesh ? 0 : 1);
-        const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)];
-        if (mm.count == 0) continue;
-        // Box of every instance: positions grown by the model's reach at the largest scale
-        // (yaw turns it, so xz takes the larger of the model's xz extents).
-        const glm::vec3 a = glm::abs(mm.bounds.min), b = glm::abs(mm.bounds.max);
-        const float r = std::max(std::max(a.x, b.x), std::max(a.z, b.z)) * g.maxScale;
-        const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
-                             g.hi + glm::vec3(r, mm.bounds.max.y * g.maxScale, r)};
-        if (!cull::visible(f, box.offset(offset))) continue;
-        if (!bound) {
-            glUniform3fv(offsetLoc, 1, glm::value_ptr(offset));
-            glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
-            bound = true;
+        // Both meshes where the group straddles the switch, each dithered per instance.
+        const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
+        const bool wantFar = dither != 0 || s.lod > 0 || far > nearMesh - band;
+        for (int lod = 0; lod < gen::kPlantLods; ++lod) {
+            if (!(lod == 0 ? wantNear : wantFar)) continue;
+            const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)];
+            if (mm.count == 0) continue;
+            // Box of every instance: positions grown by the model's reach at the largest scale
+            // (yaw turns it, so xz takes the larger of the model's xz extents).
+            const glm::vec3 a = glm::abs(mm.bounds.min), b = glm::abs(mm.bounds.max);
+            const float r = std::max(std::max(a.x, b.x), std::max(a.z, b.z)) * g.maxScale;
+            const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
+                                 g.hi + glm::vec3(r, mm.bounds.max.y * g.maxScale, r)};
+            if (!cull::visible(f, box.offset(offset))) continue;
+            if (!bound) {
+                glUniform3fv(loc.offset, 1, glm::value_ptr(offset));
+                glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
+                bound = true;
+            }
+            const int mode = dither != 0 ? dither : wantNear && wantFar ? 1 + lod : 0;
+            glUniform1i(loc.dither, mode);
+            glUniform1f(loc.fade, weight);
+            glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);
+            glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
+            glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, mm.count, GLsizei(g.count), g.first);
+            counts.instances += g.count;
+            counts.triangles += (long long)(mm.count / 3) * g.count;
         }
-        glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(Vertex));
-        glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, mm.count, GLsizei(g.count), g.first);
-        counts.instances += g.count;
-        counts.triangles += (long long)(mm.count / 3) * g.count;
     }
 }
 
 Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4& viewProj,
-                                    glm::dvec3 renderOrigin, glm::vec3 eye, bool shadowPass) const {
+                                    glm::dvec3 renderOrigin, glm::vec3 eye, bool shadowPass,
+                                    double now) const {
     Counts counts;
     const cull::Frustum f = cull::frustum(viewProj);
-    const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
-    const GLint instancedLoc = glGetUniformLocation(program.get(), "uInstanced");
+    const GLuint p = program.get();
+    const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uDither"),
+                        glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange")};
+    const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
     glBindVertexArray(vao_.get());
-    drawSet(showcase_, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
-    for (const auto& [key, s] : cells_) drawSet(s, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
+    auto weight = [now](const Set& s) {
+        return float(std::clamp((now - s.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
+    };
+    drawSet(showcase_, f, renderOrigin, eye, shadowPass, loc, 0, 1.0f, counts);
+    for (const auto& [key, s] : cells_) {
+        const bool fading = !shadowPass && s.fadeStart >= 0.0;
+        drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, counts);
+    }
+    if (!shadowPass)
+        for (const auto& [key, s] : leaving_)
+            drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), counts);
     glUniform1i(instancedLoc, 0);
+    glUniform1i(loc.dither, 0);
+    glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;
 }

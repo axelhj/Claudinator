@@ -1,8 +1,10 @@
 // Instanced plants (GL): one vertex buffer per plant model and LOD (gen::plantMesh), one
 // instance buffer per streamed cell (gen::Instances). Each instance group (one model in one
 // chunk) is culled by its box and drawn with one glDrawArraysInstancedBaseInstance call, LOD
-// mesh chosen by the cell's LOD. pbr.vert / shadow.vert apply the instance transform when
-// uInstanced is set.
+// mesh chosen by the distance from the camera. pbr.vert / shadow.vert apply the instance
+// transform when uInstanced is set. Groups that straddle a mesh switch draw both meshes,
+// dither-faded per instance by its distance (lod_fade.glsl). A cell whose plants appear or go
+// with a LOD change (LOD 1 <-> 2) fades its whole set in or out over kLodFadeSeconds.
 #pragma once
 
 #include "cull.hpp"
@@ -16,11 +18,19 @@
 #include <cstdint>
 #include <unordered_map>
 
+inline constexpr double kLodFadeSeconds = 0.6;  // cell LOD changes dither over this long
+
 class Instancing {
 public:
     void init();  // builds and uploads every model mesh
-    void uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances);
+    // `now` (s) starts a fade in or out when `fade` is set (the cell had a mesh before) and
+    // neither the old nor the new set is LOD 0 (those swap invisibly: past kPlantNear both
+    // draw the same billboards).
+    void uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances, double now,
+                    bool fade);
     void evictCell(grid::CellCoord cell);
+    // Drops sets that have faded out and ends finished fade-ins; true while any fade runs.
+    bool updateFades(double now);
     // Plaza-relative instances standing at `origin` (the `plants` view row).
     void setShowcase(const gen::Instances& instances, glm::dvec3 origin);
     void setShowcaseOrigin(glm::dvec3 origin) { showcase_.origin = origin; }
@@ -33,7 +43,7 @@ public:
     // `shadowPass` skips models that cast no shadow and draws trees as billboards from
     // gen::kShadowNear.
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
-                glm::vec3 eye, bool shadowPass) const;
+                glm::vec3 eye, bool shadowPass, double now) const;
     std::size_t cells() const { return cells_.size(); }
     // Draws one model's mesh as a single instance at the origin (impostor bakes).
     void drawModel(gen::Model m, int lod, const gl::Program& program) const;
@@ -44,6 +54,10 @@ private:
         gen::Instances instances;  // groups (data is only kept on the GPU)
         glm::dvec3 origin{0.0};
         int lod = 0;
+        double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
+    };
+    struct Locations {
+        GLint offset, dither, fade, fadeRange;
     };
     struct ModelMesh {
         gl::Buffer vertices;
@@ -51,11 +65,14 @@ private:
         cull::Aabb bounds;
     };
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
+    // dither 0 = distance fades per group; 1 / 2 = the whole set fades in / out at `weight`.
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
-                 bool shadowPass, GLint offsetLoc, Counts& counts) const;
+                 bool shadowPass, const Locations& loc, int dither, float weight,
+                 Counts& counts) const;
 
     std::array<std::array<ModelMesh, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;
+    std::unordered_map<std::uint64_t, Set> leaving_;  // old sets fading out
     Set showcase_;
     gl::VertexArray vao_;  // Vertex at binding 0, Instance at binding 1 (divisor 1)
     gl::Buffer unitInstance_;  // one instance: origin, no turn, scale 1

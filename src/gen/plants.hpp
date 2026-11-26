@@ -37,6 +37,8 @@ inline constexpr float kPlantNear = 120.0f;
 // In the shadow passes trees switch to their billboard (turned to the sun) already this far
 // from the camera: full meshes in both cascades cost more than their shadows show.
 inline constexpr float kShadowNear = 40.0f;
+// Each switch is a dither fade over ± this distance (per instance, lod_fade.glsl).
+inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 
 // The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD. A tree's
 // LOD 1 is a billboard (Material::Impostor): a vertical quad showing its side impostor, which

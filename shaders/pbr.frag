@@ -7,6 +7,7 @@
 #include "fence.glsl"
 #include "foliage.glsl"
 #include "impostor.glsl"
+#include "lod_fade.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -14,6 +15,7 @@ in vec2 vUv;
 in vec3 vColor;
 flat in uint vMaterial;
 flat in uint vWindowId;
+flat in float vFade;
 
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
@@ -173,6 +175,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 }
 
 void main() {
+    if (!lodFadeKeep(vFade)) discard;
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
     bool impostor = vMaterial == kImpostorMaterial;
     vec4 impostorAlbedo = vec4(0.0);

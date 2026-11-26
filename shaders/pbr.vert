@@ -19,6 +19,12 @@ uniform vec3 uOffset;
 uniform vec3 uTint;  // debug LOD tint, 1 = off
 uniform bool uInstanced;
 uniform vec3 uEye;  // camera, render space: side billboards turn to face it
+// LOD fade (lod_fade.glsl): the first LOD's weight is uFade, or for instances, falls from 1 to
+// 0 over the distances uFadeRange (x < y; y = 0 = use uFade). Instances a uDither draw would
+// drop entirely are collapsed here.
+uniform int uDither;
+uniform float uFade;
+uniform vec2 uFadeRange;
 
 out vec3 vWorldPos;  // render space
 out vec3 vNormal;
@@ -26,11 +32,21 @@ out vec2 vUv;
 out vec3 vColor;
 flat out uint vMaterial;
 flat out uint vWindowId;
+flat out float vFade;
 
 void main() {
     vWindowId = aWindowId;
     vec3 pos = aPos, normal = aNormal, color = aColor;
+    vFade = uFade;
     if (uInstanced) {
+        if (uFadeRange.y > 0.0) {
+            float d = length((uEye - iPosYaw.xyz - uOffset).xz);
+            vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
+            if ((uDither == 1 && vFade <= 0.0) || (uDither == 2 && vFade >= 1.0)) {
+                gl_Position = vec4(0.0);
+                return;
+            }
+        }
         float yaw = iPosYaw.w;
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {  // Material::Impostor, side view
             vec2 d = normalize((uEye - iPosYaw.xyz - uOffset).xz + vec2(1e-6, 0.0));

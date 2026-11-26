@@ -140,13 +140,14 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/showcase.hpp/.cpp` — `Showcase`: ImGui panel for the showcase lot (show, type, seed + reroll,
   LOD, main params per type); main pushes `mesh()` to `Renderer::setShowcase` on change
 - `src/instancing.hpp/.cpp` — `Instancing` (GL): one buffer per model × LOD, one instance buffer per
-  cell; per group LOD by distance to the camera, grass skipped past `kGrassFar`, shadow pass skips
+  cell; per group LOD by distance to the camera (groups straddling a switch draw both, dithered per instance; LOD 1 <-> 2 sets fade in/out over `kLodFadeSeconds`), grass skipped past `kGrassFar`, shadow pass skips
   `!castsShadow` and draws trees as billboards past `kShadowNear` (40 m); `drawModel` for bakes
 - `src/impostors.hpp/.cpp` — `Impostors::bake`: side + top view of each tree's LOD0 mesh into 256²
   premultiplied albedo + view-space normal arrays (`bake_impostor.frag`); rebaked on F5
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass). `setDebugOff` (`kNoShadows/Mullions/Interior/Painted` → `uDebugOff`).
+  A cell changing LOD keeps its old mesh (`leaving_`) for 0.6 s, dithered against the new one; `fading()` holds shots.
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → ocean → tonemap to window (camera pass in reversed Z, GL_GREATER). Test
