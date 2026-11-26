@@ -38,6 +38,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #ifndef TOWN_SHADER_DIR
@@ -56,7 +57,7 @@ using views::kViews;
 using views::placeView;
 using views::View;
 
-constexpr std::size_t kUploadBudget = 4u << 20;  // vertex bytes uploaded per frame
+constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
 
@@ -300,7 +301,7 @@ bool run(const Options& opt) {
         stats.add(dt * 1000.0f);
         if (fly == Fly::Warmup) {
             flyoverPose(camera, 0.0f, plaza);
-            if (world.idle()) fly = Fly::Flying;  // idle as of the previous frame's update
+            if (world.idle() && !renderer.busy()) fly = Fly::Flying;  // as of the last frame
         } else if (fly == Fly::Flying) {
             flown += kFlySpeed * dt;
             report.add(dt * 1000.0f, renderer.stats(), world.stats());
@@ -315,10 +316,11 @@ bool run(const Options& opt) {
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
-        for (const CellMesh& m : changes.uploads)
-            renderer.uploadCell(m.cell, m.lod, m.mesh, m.plants);
+        for (CellMesh& m : changes.uploads)
+            renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
+        renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        settled = shotPhase && world.idle() && !renderer.fading() ? settled + 1 : 0;
+        settled = shotPhase && world.idle() && !renderer.busy() ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
             drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint, debugOff);

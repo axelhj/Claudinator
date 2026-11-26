@@ -26,58 +26,13 @@ void setFloats(const gl::Program& p, const char* name, const float* v, int count
 // Light clip space [-1,1]^3 -> shadow-map texture coordinates and depth [0,1]^3.
 const glm::mat4 kClipToTexture{0.5f, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0.5f, 0, 0.5f, 0.5f, 0.5f, 1};
 
-std::uint64_t cellKey(grid::CellCoord c) {
-    return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
-}
-
 constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                    {0.45f, 0.6f, 1.0f}};
 
 }  // namespace
 
-Renderer::Mesh Renderer::makeMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod) {
-    Mesh m;
-    m.count = static_cast<GLsizei>(mesh.indices.size());
-    m.origin = origin;
-    m.lod = lod;
-    if (mesh.empty()) return m;
-    m.bounds = cull::bounds(mesh.vertices);
-    m.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
-    GLuint id = 0;
-    glCreateBuffers(1, &id);
-    m.buffer = gl::Buffer(id);
-    glNamedBufferStorage(id, static_cast<GLsizeiptr>(mesh.bytes()), nullptr, GL_DYNAMIC_STORAGE_BIT);
-    glNamedBufferSubData(id, 0, GLsizeiptr(m.indexOffset), mesh.vertices.data());
-    glNamedBufferSubData(id, GLintptr(m.indexOffset),
-                         GLsizeiptr(mesh.indices.size() * sizeof(std::uint32_t)), mesh.indices.data());
-    return m;
-}
-
-void Renderer::uploadCell(grid::CellCoord cell, int lod, const pack::Mesh& mesh,
-                          const gen::Instances& plants) {
-    const glm::dvec2 o = grid::cellOrigin(cell);
-    const std::uint64_t key = cellKey(cell);
-    const auto it = cells_.find(key);
-    const bool had = it != cells_.end();
-    Mesh m = makeMesh(mesh, {o.x, 0.0, o.y}, lod);
-    leaving_.erase(key);
-    if (had && it->second.count > 0) {
-        it->second.fadeStart = now_;
-        leaving_[key] = std::move(it->second);
-        m.fadeStart = now_;
-    }
-    cells_[key] = std::move(m);
-    plants_.uploadCell(cell, lod, plants, now_, had);
-}
-
-void Renderer::evictCell(grid::CellCoord cell) {
-    cells_.erase(cellKey(cell));
-    leaving_.erase(cellKey(cell));
-    plants_.evictCell(cell);
-}
-
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
-    showcase_ = makeMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0);
+    showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
 }
 
 void Renderer::setPlazaHeight(double y) {
@@ -97,7 +52,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     long long triangles = 0;
     glBindVertexArray(vao_.get());
     // dither: 0 = whole mesh, 1 = fading in, 2 = fading out (camera pass only).
-    auto drawOne = [&](const Mesh& m, int dither = 0) {
+    auto drawOne = [&](const GpuMesh& m, int dither = 0) {
         if (m.count == 0) return;
         const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
@@ -117,9 +72,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     };
     drawOne(testScene_);
     drawOne(showcase_);
-    for (const auto& [key, m] : cells_) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
+    for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
     if (pass == 0)
-        for (const auto& [key, m] : leaving_) drawOne(m, 2);
+        for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
     glUniform1i(ditherLoc, 0);
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: two-sided (leaf cards), so no back-face culling.
@@ -141,7 +96,7 @@ bool Renderer::init(const std::string& shaderDir) {
         !materials_.ready())
         return false;
     createShadowMap();
-    testScene_ = makeMesh(pack::indexed(buildTestScene()), glm::dvec3(0.0), 0);
+    testScene_ = makeGpuMesh(pack::indexed(buildTestScene()), glm::dvec3(0.0), 0, true);
     plants_.init();
     gpuTimer_.init();
     plantsReady_ = true;
@@ -276,12 +231,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     if (width <= 0 || height <= 0) return;  // minimised
     resizeTarget({width, height});
     gpuTimer_.begin();
-    now_ = seconds;
-    std::erase_if(leaving_, [this](const auto& kv) { return now_ - kv.second.fadeStart >= kLodFadeSeconds; });
-    fading_ = !leaving_.empty();
-    for (auto& [key, m] : cells_)
-        if (m.fadeStart >= 0.0 && now_ - m.fadeStart >= kLodFadeSeconds) m.fadeStart = -1.0;
-    fading_ = plants_.updateFades(now_) || fading_;
     std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
 
     // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
@@ -293,7 +242,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     eye_ = camera.pos;
 
     stats_.total = (testScene_.count > 0) + (showcase_.count > 0);
-    for (const auto& [key, m] : cells_) stats_.total += m.count > 0;
+    for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
 
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();

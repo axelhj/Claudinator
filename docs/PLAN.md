@@ -111,13 +111,22 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
 - **Forest sits on a jittered 8 m world grid,** each square owned by the cell holding it, so
   forests continue across cell edges and don't depend on load order. Back-yard and street
   trees use their own Rng streams, so LOD0 and LOD1 cells place them identically.
+- **LOD switches dither instead of popping:** both LODs draw, each keeping the complementary
+  half of a screen-noise threshold (`lod_fade.glsl`); trees by their own distance (so a 64 m
+  group straddling 120 m draws both meshes), cells by time since the new LOD arrived. Shadows
+  of cells switch at once.
+- **Packed vertices keep uv as floats** (uv is metres, up to a few hundred), so 32 B, not 24.
+- **A cell mesh is one buffer: vertices, then uint32 indices.** It is allocated when World
+  hands it over and filled over several frames; it replaces the old LOD only when complete.
 - **Grass stands on the LOD0 terrain triangles** (same diagonal as `terrain_mesh`), not on
   `Island::ground`, so tufts neither float nor sink between vertices.
 
 ## Lessons
 - A built-up LOD0 cell was 30–50 MB with 52 B vertices and no indices, hence the 250 m LOD0
   ring; packed 32 B vertices (stage 9b) and indices (9c) cut that to about 15 MB.
-- Whole-cell uploads cause ~25 ms frames in the worst 1 %; split them later (stage 9).
+- Whole-cell uploads caused ~25 ms frames in the worst 1 %; since stage 9 meshes are ~40 %
+  of their old size and are written 4 MB per frame, and plants are what is left in the worst
+  frames.
 - With 0.1 m near and standard depth, water thickness quantised into stripes: reversed Z.
 - Alpha-tested foliage is fill-bound in the shadow maps (no early-z with discard): keep the
   shadow cut-out cheap; per-fragment leaf loops there cost ~25 ms in the worst frames.

@@ -31,7 +31,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --off --flyover --building --bseed --blod`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint, debug switches), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --off --flyover --building --bseed --blod`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint, debug switches), loop (World update → renderer upload/evict + `stream`, 4 MB/frame budget; shots and the flyover wait for `renderer.busy()`), Optimus export
 - `src/views.hpp` — named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, plants, plants-back, plants-close, bushes, garden, industry, farms, beach, cliffs, hillside, field, rock, streets, hr-{north,east,south,west}[-far] (a showcase high-rise from 4 sides), bend, ring, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`)
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`: frame
   times + GPU ms per render section, mean and p99)
@@ -145,10 +145,11 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `!castsShadow` and draws trees as billboards past `kShadowNear` (40 m); `drawModel` for bakes
 - `src/impostors.hpp/.cpp` — `Impostors::bake`: side + top view of each tree's LOD0 mesh into 256²
   premultiplied albedo + view-space normal arrays (`bake_impostor.frag`); rebaked on F5
-- `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
+- `src/cell_meshes.hpp/.cpp` — `GpuMesh` (one buffer: vertices then indices), `makeGpuMesh`; `CellMeshes`: upload queue written ≤ budget bytes per frame (`stream`), complete meshes swapped in, old LOD kept as `leaving` for the fade, plants handed to `Instancing` at the swap
+- `src/renderer.hpp/.cpp` — `uploadCell/evictCell/stream` (→ `CellMeshes`), test scene + showcase, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass). `setDebugOff` (`kNoShadows/Mullions/Interior/Painted` → `uDebugOff`).
-  A cell changing LOD keeps its old mesh (`leaving_`) for 0.6 s, dithered against the new one; `fading()` holds shots.
+  A cell changing LOD keeps its old mesh (`CellMeshes::leaving`) for 0.6 s, dithered against the new one; `busy()` holds shots.
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → ocean → tonemap to window (camera pass in reversed Z, GL_GREATER). Test

@@ -5,11 +5,13 @@
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
 // Every pass culls meshes by their bounding box against its own frustum; for the shadow
 // cascades that frustum is the light's ortho box, so only cells near the camera cast shadows.
-// A cell whose LOD changes keeps its old mesh for kLodFadeSeconds: the camera pass dithers from
-// the old to the new one (lod_fade.glsl); shadows show the new one at once.
+// Cell meshes stream in through CellMeshes (a few MB per frame). A cell whose LOD changes keeps
+// its old mesh for kLodFadeSeconds: the camera pass dithers from the old to the new one
+// (lod_fade.glsl); shadows show the new one at once.
 #pragma once
 
 #include "camera.hpp"
+#include "cell_meshes.hpp"
 #include "cull.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
@@ -28,7 +30,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 class Renderer {
@@ -40,10 +42,16 @@ public:
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
     // if a new one fails.
     void reloadShaders();
-    // Replaces / frees one streamed cell's mesh (cell-local vertices) and plants.
-    void uploadCell(grid::CellCoord cell, int lod, const pack::Mesh& mesh,
-                    const gen::Instances& plants);
-    void evictCell(grid::CellCoord cell);
+    // Queues one streamed cell's mesh (cell-local) and plants to replace its current ones /
+    // frees them. stream() uploads up to `budget` bytes of the queue; `seconds` = fade clock.
+    void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants) {
+        cells_.upload(cell, lod, std::move(mesh), std::move(plants));
+    }
+    void evictCell(grid::CellCoord cell) { cells_.evict(cell, plants_); }
+    void stream(std::size_t budget, double seconds) {
+        now_ = seconds;
+        cells_.stream(budget, plants_, now_);
+    }
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
     // World y of the levelled plaza: the test scene and the showcase stand on it.
@@ -71,20 +79,11 @@ public:
         std::array<float, kGpuSections> gpuMs{};  // GPU time per GpuSection, a few frames late
     };
     const Stats& stats() const { return stats_; }
-    // True while a LOD fade runs (shots wait for it).
-    bool fading() const { return fading_; }
+    // True while uploads are queued or a LOD fade runs (shots wait for it).
+    bool busy() const { return cells_.busy(); }
+    int uploadsQueued() const { return cells_.queued(); }
 
 private:
-    struct Mesh {
-        gl::Buffer buffer;  // vertices, then the indices from indexOffset
-        GLsizei count = 0;  // indices
-        std::size_t indexOffset = 0;
-        glm::dvec3 origin{0.0};  // world position of the mesh's local origin
-        cull::Aabb bounds;       // mesh-local
-        int lod = 0;
-        double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
-    };
-    static Mesh makeMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod);
     // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
     // uTint if tint is used); counts them in stats_ under `pass`.
     void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
@@ -108,13 +107,11 @@ private:
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
-    Mesh testScene_, showcase_;
+    GpuMesh testScene_, showcase_;
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
-    std::unordered_map<std::uint64_t, Mesh> cells_;
-    std::unordered_map<std::uint64_t, Mesh> leaving_;  // replaced meshes, fading out
-    double now_ = 0.0;  // seconds of the last draw(): fade clock
-    bool fading_ = false;
+    CellMeshes cells_;
+    double now_ = 0.0;  // fade clock (s), from stream()
     Instancing plants_;
     Impostors impostors_;  // tree billboards, baked from plants_ (units 6 and 7)
     bool plantsReady_ = false;

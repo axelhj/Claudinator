@@ -39,24 +39,18 @@ Status: [x] done, [ ] todo.
   back-yard trees; forest on greenbelts and wild land; baked impostor billboards past 120 m,
   a canopy shell in LOD2 cells; grass tufts within 45 m. Flyover 154 fps, p99 26.4 ms (shadow
   maps of leaf cards dominate). Tag `stage-8`.
+- **9** Memory + smoothness: LOD dither fades (trees mesh <-> billboard per instance over
+  110-130 m, cells old -> new mesh over 0.6 s); packed 32 B vertices (oct normal + material,
+  R11G11B10 tint; uv stays float, so not 24 B); index buffers (equal packed vertices merged on
+  the workers, a LOD0 cell 21 -> 15 MB); uploads queued and written 4 MB per frame
+  (`CellMeshes`). Flyover 137 -> 155 fps, p99 27.0 -> 23.6 ms, max 121 -> ~50 ms, resident
+  194 -> 80 MB. Tag `stage-9`.
 
 Known issues: long ocean swells streak at grazing angles; asphalt looks dark navy in sun;
 green crop rows read a bit like striped lawn (soil takes the crop tint); office
 neighbourhoods grow few streets; some cliff bands still look stepped; distant glass towers
-still show some per-pane noise from interior variety (no longer from mullions); leaf-card shadows are the flyover's worst
-frames near the plaza; the canopy shell reads as smooth lumps from low angles.
-
-## Stage 9 — Memory + smoothness
-- [x] **9a** LOD dither fade: trees fade mesh <-> billboard per instance over 110-130 m (shadows
-  36-44 m), bushes fade out there; a cell changing LOD dithers old -> new mesh over 0.6 s (plant
-  sets too at LOD 1 <-> 2). Flyover 142 fps, p99 25.0 ms (was 137 / 27.0), max 45 ms (was 121).
-- [x] **9b** Packed 32 B vertices (was 52): oct normal + material in one uint, R11G11B10 float
-  tint; uv stays float (metres to ±374, too far for halves, so not 24 B). Packed on the workers.
-  Flyover resident 194 -> 120 MB, 146 fps, p99 24.6 ms.
-- [x] **9c** Index buffers: `pack::indexed` merges equal packed vertices (hash table on the
-  worker), uint32 indices after the vertices in one buffer per mesh (plants too). A LOD0 cell
-  21 -> 15 MB. Flyover resident 120 -> 80 MB, 154 fps, p99 24.1 ms.
-- [ ] **9d** Uploads split across frames. Tag `stage-9`.
+still show some per-pane noise from interior variety (no longer from mullions); plant drawing (leaf cards, LOD0 tree meshes)
+makes the flyover's worst frames (GPU plants p99 17 ms; max frames ~50 ms are not uploads); the canopy shell reads as smooth lumps from low angles.
 
 ## Later (split into steps under 7 min when reached)
 10+ third person + Jolt (colliders near the player, character controller, orbit camera),
