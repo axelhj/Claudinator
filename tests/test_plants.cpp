@@ -1,5 +1,6 @@
 #include "gen/plants.hpp"
 #include "gen/cell.hpp"
+#include "gen/forest.hpp"
 #include "gen/vegetation.hpp"
 
 #include <doctest.h>
@@ -64,4 +65,26 @@ TEST_CASE("garden plants are deterministic and keep off buildings") {
                          glm::all(glm::lessThan(l, p.footprint.max))));
         }
     CHECK(gen::plantCell(plan, cell, 2).empty());
+}
+
+TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
+    const town::Plan plan(42);
+    std::size_t trees = 0;
+    for (const grid::CellCoord cell : {grid::cellAt(-1830.0, 520.0), grid::cellAt(-1610.0, -804.0)}) {
+        std::vector<gen::Plant> out;
+        gen::addForest(out, plan, cell, 1);
+        trees += out.size();
+        const glm::dvec2 o = grid::cellOrigin(cell);
+        for (const gen::Plant& p : out) {
+            const glm::dvec2 w = o + glm::dvec2(p.pos.x, p.pos.z);
+            CHECK(grid::cellAt(w.x, w.y) == cell);
+            CHECK(plan.island().ground(w) >= 2.5);
+            bool clear = true;
+            for (const town::Road& r : plan.roads().roads)
+                for (std::size_t k = 1; k < r.pts.size(); ++k)
+                    clear = clear && town::segmentDistance(w, r.pts[k - 1], r.pts[k]) > r.halfCorridor();
+            CHECK(clear);
+        }
+    }
+    CHECK(trees > 100);
 }

@@ -28,10 +28,11 @@ public:
     struct Counts {
         long long instances = 0, triangles = 0;
     };
-    // Draws every visible group with `program` (uniforms uOffset, uInstanced). `shadowPass`
-    // skips models that cast no shadow.
+    // Draws every visible group with `program` (uniforms uOffset, uInstanced); the mesh LOD
+    // follows the distance from `eye` (render space, the camera even in shadow passes).
+    // `shadowPass` skips models that cast no shadow.
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
-                bool shadowPass) const;
+                glm::vec3 eye, bool shadowPass) const;
     std::size_t cells() const { return cells_.size(); }
 
 private:
@@ -47,8 +48,8 @@ private:
         cull::Aabb bounds;
     };
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
-    void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, bool shadowPass,
-                 GLint offsetLoc, Counts& counts) const;
+    void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
+                 bool shadowPass, GLint offsetLoc, Counts& counts) const;
 
     std::array<std::array<ModelMesh, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;

@@ -1,6 +1,7 @@
 #include "gen/vegetation.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/forest.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -147,6 +148,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         for (const glm::dvec2& p : road.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
         if (lo.x <= mx.x && hi.x >= mn.x && lo.y <= mx.y && hi.y >= mn.y) c.roads.push_back(&road);
     }
+    addForest(c.out, plan, cell, lod);
     if (lod == 0) {  // bushes are only drawn near
         c.buildings = planCell(plan, cell);
         gardens(c);

@@ -98,6 +98,7 @@ private:
     unsigned debugOff_ = 0;
     std::unordered_map<std::uint64_t, Mesh> cells_;
     Instancing plants_;
+    glm::vec3 eye_{0.0f};  // camera in render space (plant LODs follow it in every pass)
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)
 

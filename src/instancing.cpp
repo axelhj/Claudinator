@@ -84,13 +84,16 @@ void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin)
 }
 
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
-                         bool shadowPass, GLint offsetLoc, Counts& counts) const {
+                         glm::vec3 eye, bool shadowPass, GLint offsetLoc, Counts& counts) const {
     if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
     for (const gen::InstanceGroup& g : s.instances.groups) {
         if (shadowPass && !gen::castsShadow(g.model)) continue;
-        const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(s.lod)];
+        const glm::vec3 nearest = glm::clamp(eye, g.lo + offset, g.hi + offset);
+        const float d = glm::length(glm::vec2(eye.x - nearest.x, eye.z - nearest.z));
+        const int lod = std::max(s.lod, d < gen::kPlantNear ? 0 : 1);
+        const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)];
         if (mm.count == 0) continue;
         // Box of every instance: positions grown by the model's reach at the largest scale
         // (yaw turns it, so xz takes the larger of the model's xz extents).
@@ -112,15 +115,15 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
 }
 
 Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4& viewProj,
-                                    glm::dvec3 renderOrigin, bool shadowPass) const {
+                                    glm::dvec3 renderOrigin, glm::vec3 eye, bool shadowPass) const {
     Counts counts;
     const cull::Frustum f = cull::frustum(viewProj);
     const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
     const GLint instancedLoc = glGetUniformLocation(program.get(), "uInstanced");
     glUniform1i(instancedLoc, 1);
     glBindVertexArray(vao_.get());
-    drawSet(showcase_, f, renderOrigin, shadowPass, offsetLoc, counts);
-    for (const auto& [key, s] : cells_) drawSet(s, f, renderOrigin, shadowPass, offsetLoc, counts);
+    drawSet(showcase_, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
+    for (const auto& [key, s] : cells_) drawSet(s, f, renderOrigin, eye, shadowPass, offsetLoc, counts);
     glUniform1i(instancedLoc, 0);
     return counts;
 }

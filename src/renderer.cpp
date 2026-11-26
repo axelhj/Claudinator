@@ -100,7 +100,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     // Plants: two-sided (leaf cards), so no back-face culling.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE);
-    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, pass > 0);
+    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0);
     if (culling) glEnable(GL_CULL_FACE);
     stats_.meshes[pass] = drawn;
     stats_.triangles[pass] = triangles + c.triangles;
@@ -263,6 +263,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
     Camera camera = worldCamera;
     camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
+    eye_ = camera.pos;
 
     stats_.total = (testScene_.count > 0) + (showcase_.count > 0);
     for (const auto& [key, m] : cells_) stats_.total += m.count > 0;
