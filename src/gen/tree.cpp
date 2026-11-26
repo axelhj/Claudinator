@@ -3,6 +3,7 @@
 #include "gen/plant_parts.hpp"
 #include "rng.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace gen {
@@ -12,6 +13,10 @@ using namespace plant;
 namespace {
 
 constexpr float kPi = 3.14159265f;
+// Near trees carry 60 % of the leaf cards they were designed with, each 15 % larger: about
+// 80 % of the card area in far fewer overlapping cut-out layers (cards cost fill, not vertices).
+constexpr float kCardShare = 0.6f, kCardGrow = 1.15f;
+int cards(int designed) { return std::max(1, int(float(designed) * kCardShare + 0.5f)); }
 
 glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 
@@ -54,7 +59,7 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
                  trunkR * 0.12f, 5, bark);
         }
     }
-    addCrown(v, clusters, crownC, lod, seed, {kBroadleaf, glm::vec3(1.0f), 22, 1.0f});
+    addCrown(v, clusters, crownC, lod, seed, {kBroadleaf, glm::vec3(1.0f), cards(22), kCardGrow});
     return v;
 }
 
@@ -102,7 +107,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
             for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
         }
     }
-    addCrown(v, clusters, crownC, lod, seed, {kSmallLeaves, {0.75f, 0.85f, 0.7f}, 34, 0.95f});
+    addCrown(v, clusters, crownC, lod, seed, {kSmallLeaves, {0.75f, 0.85f, 0.7f}, cards(34), 0.95f * kCardGrow});
     return v;
 }
 
@@ -177,7 +182,7 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         blob(v, centre - glm::vec3(0, 0.2f, 0), radii * glm::vec3(lod == 0 ? 0.6f : 1.0f, 1.0f, lod == 0 ? 0.6f : 1.0f), 1,
              0.3f, c, shadeAt, {Material::Leaves, tint * (lod == 0 ? 0.45f : 0.9f), kSolid});
         if (lod > 0) continue;
-        leafCards(v, centre, radii, 10 + int(rad * 6.0f), 1.9f, c, shadeAt,
+        leafCards(v, centre, radii, cards(10 + int(rad * 6.0f)), 1.9f * kCardGrow, c, shadeAt,
                   {Material::Leaves, tint, kNeedles});
     }
     return v;
