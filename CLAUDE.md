@@ -32,7 +32,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
 - `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --off --flyover --building --bseed --blod`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint, debug switches), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
-- `src/views.hpp` — named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, field, rock, streets, hr-{north,east,south,west}[-far] (a showcase high-rise from 4 sides), bend, ring, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`)
+- `src/views.hpp` — named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, plants, plants-back, plants-close, bushes, garden, industry, farms, beach, cliffs, hillside, field, rock, streets, hr-{north,east,south,west}[-far] (a showcase high-rise from 4 sides), bend, ring, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`)
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -74,7 +74,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   reads back mip 2 → `sh::` irradiance. Rebaked on F5
 - `src/material_id.hpp` — `enum class Material` (pure; = texture array layer, order matches
   `bake_material.frag`; Ground = terrain, blended with the Sand and Rock layers; Fence = cut-out
-  panels, Hedge), `kMaterialTile` = 2 m per texture repeat
+  panels, Hedge; Leaves = cut-out foliage cards, Bark, Impostor = tree billboards), `kMaterialTile` = 2 m per texture repeat
 - `src/materials.hpp/.cpp` — bakes `bake_material.frag` into two 512² mipmapped arrays:
   albedo (sRGB rgb + roughness a), detail (normal xy, AO, metallic). Rebaked on F5
 - `src/mesh.hpp/.cpp` — `MeshBuilder` (pure; carries `surface` + `windowId`): tri/quad/box, and in a
@@ -121,18 +121,40 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/gen/victorian.cpp` — house: sash + bay windows, porch, dormers, turret, pastel siding
 - `src/gen/barn.cpp` — barn-house: gambrel/gable, sliding doors, loft door, cupola
 - `src/gen/warehouse.cpp` — corrugated hall, dock doors, office annex, skylights
+- `src/gen/plants.hpp/.cpp` — `Model` (11 trees, 7 bushes, 2 grass tufts), `plantMesh(m, lod)` (tree LOD1 =
+  billboard: side quad turned to the viewer + level top quad, `Material::Impostor`), `impostorFrame`,
+  `castsShadow`, `kPlantNear` 120 m / `kGrassFar` 45 m, `Plant` → `packPlants` → `Instances` (32 B
+  `Instance`, groups of one model per 64 m chunk), `plantShowcase` (plaza, `plants` view)
+- `src/gen/plant_parts.hpp/.cpp` — `gen::plant::` `Pattern` (card cut-out kind = windowId bits 0..3, seed
+  bits 8..27), `Brush`, `tube`, `blob`, `leafCards`, `addCrown` (shaded mass + cards at LOD0)
+- `src/gen/tree.hpp/.cpp` — `broadleafTree`, `liveOak` (limbs + Spanish moss), `palmTree`, `pineTree`
+- `src/gen/bush.hpp/.cpp` — `roundBush`, `azalea` (blossoms), `palmetto` (fans), `grassTuft`; LOD0 only
+- `src/gen/vegetation.hpp/.cpp` — `plantCell(plan, cell, lod)` (worker): forest + street trees
+  (sidewalk pits, front yards, ring verges) + back-yard trees; LOD0 adds garden bushes, verge
+  clumps and grass; none at LOD2
+- `src/gen/forest.hpp/.cpp` — `forestDensity`, `addForest` (jittered 8 m world grid, square owned
+  by its cell, species by coast / height / noise, understorey), `addCanopy` (LOD2 shell mesh in the cell)
+- `src/gen/grass.hpp/.cpp` — `addGrass`: 1.28 m jittered grid on the LOD0 terrain triangles, 4 m masks
 - `src/showcase.hpp/.cpp` — `Showcase`: ImGui panel for the showcase lot (show, type, seed + reroll,
   LOD, main params per type); main pushes `mesh()` to `Renderer::setShowcase` on change
+- `src/instancing.hpp/.cpp` — `Instancing` (GL): one buffer per model × LOD, one instance buffer per
+  cell; per group LOD by distance to the camera, grass skipped past `kGrassFar`, shadow pass skips
+  `!castsShadow`; `drawModel` for bakes
+- `src/impostors.hpp/.cpp` — `Impostors::bake`: side + top view of each tree's LOD0 mesh into 256²
+  premultiplied albedo + view-space normal arrays (`bake_impostor.frag`); rebaked on F5
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
   fills `Renderer::Stats` (meshes/triangles per pass). `setDebugOff` (`kNoShadows/Mullions/Interior/Painted` → `uDebugOff`).
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → ocean → tonemap to window (camera pass in reversed Z, GL_GREATER). Test
-  scene + showcase sit at the plaza height. Texture units: 1 shadow, 2 env, 3 albedo, 4 detail, 5 scene depth
+  scene + showcase sit at the plaza height. Texture units: 1 shadow, 2 env, 3 albedo, 4 detail, 5 scene depth, 6/7 impostor albedo/normal
 - `src/ocean.hpp/.cpp` — `Ocean`: copies the MSAA depth (sample 0) to a texture, draws the sea quad with
   dual-source blending (final = colour + (1 − opacity) · scene)
-- `shaders/` — `terrain.glsl` (Ground: grass / crops / dune / dry + wet sand / triplanar rock by height, slope,
+- `shaders/` — `foliage.glsl` (leaf / frond / moss / fan / blade card cut-outs from windowId, dithered
+  to coverage when finer than a pixel; `foliageShadowKeep` = cheap one-blob-per-cell version for
+  the shadow pass), `impostor.glsl` (billboard sampling, un-premultiply, top quad faded by view
+  angle), `bake_impostor.frag`; `terrain.glsl` (Ground: grass / crops / dune / dry + wet sand / triplanar rock by height, slope,
   world noise via `uRenderOrigin`), `fence.glsl` (cut-out fence patterns, used by pbr.frag and
   shadow.frag; shadow.vert passes uv/material/windowId), `ocean.vert/.frag` (sine + noise waves faded by footprint, Fresnel env
   reflection + sun glint, extinction by water thickness, rim + surf foam, fog), `window.glsl` (per-window glass look from windowId: interior-mapped room behind
@@ -148,4 +170,5 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   `test_terrain.cpp` (determinism, coast closes, town behind a gentle beach, mountains + cliffs, continuity),
   `test_terrain_mesh.cpp` (level plaza, shared edges, deep sea empty, pads on dry gentle ground),
   `test_neighbourhood.cpp` (sites, regions, farms), `test_roads.cpp` (grids, ring, connectivity),
-  `test_road_mesh.cpp` (above ground, same area at LOD0/1)
+  `test_road_mesh.cpp` (above ground, same area at LOD0/1), `test_plants.cpp` (packing, meshes on
+  the origin, gardens off buildings, forest off roads/beach, grass on LOD0 lawns)

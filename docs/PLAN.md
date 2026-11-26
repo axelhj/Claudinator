@@ -63,9 +63,9 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   it, so it runs through built land with plots on both sides. Street ends near it run on to it.
 - **Fences** follow plot edges with a palette per neighbourhood varied per owner; post-and-rail
   along arterials through farmland; field edges stay open. One generator `fenceRun(polyline, spec, lod)`.
-- **Vegetation (next):** broadleaf round-crown trees and live oaks, palms and palmettos near the
-  coast, pines on the mountains, bushes. Instanced meshes near, cross billboards in the middle,
-  a canopy shell far away.
+- **Vegetation:** broadleaf round-crown trees and live oaks, palms and palmettos near the
+  coast, pines on the mountains, bushes and azaleas in gardens, grass tufts near. Instanced
+  meshes within 120 m, baked impostor billboards to the LOD1 ring, a canopy shell in LOD2 cells.
 - **Not built until needed:** ECS, scene graph, deferred renderer, editor, asset pipeline, save
   files, splines.
 
@@ -99,8 +99,24 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
 - **Noise is rotated or warped** everywhere it draws borders: value-noise contours and short
   texture repeats show up as axis-aligned patterns otherwise.
 - **The island slides,** not the town: its coast is placed 600 m from the origin.
+- **Plant mesh LOD follows the camera distance per instance group** (64 m chunk), not the
+  cell's LOD ring: trees switch to billboards at 120 m even inside a LOD0 cell.
+- **Tree billboards are one quad turned to the viewer** (to the sun in the shadow pass) plus a
+  level top quad faded by view angle and hidden from below; crossed quads showed each crown
+  twice. Impostors are baked premultiplied (no dark mip fringes) and un-premultiplied in the shader.
+- **Foliage normals are crown-shaped and never flipped** on back faces; leaves get wrapped
+  diffuse and always sample the shadow map, so a crown shades as one volume.
+- **Leaf cards cast a cheaper cut-out** (one blob per cell) than they show; the full pattern in
+  both shadow cascades doubled the worst frames.
+- **Forest sits on a jittered 8 m world grid,** each square owned by the cell holding it, so
+  forests continue across cell edges and don't depend on load order. Back-yard and street
+  trees use their own Rng streams, so LOD0 and LOD1 cells place them identically.
+- **Grass stands on the LOD0 terrain triangles** (same diagonal as `terrain_mesh`), not on
+  `Island::ground`, so tufts neither float nor sink between vertices.
 
 ## Lessons
 - A built-up LOD0 cell is 30–50 MB (52 B vertices, no indices), hence the 250 m LOD0 ring.
 - Whole-cell uploads cause ~25 ms frames in the worst 1 %; split them later (stage 9).
 - With 0.1 m near and standard depth, water thickness quantised into stripes: reversed Z.
+- Alpha-tested foliage is fill-bound in the shadow maps (no early-z with discard): keep the
+  shadow cut-out cheap; per-fragment leaf loops there cost ~25 ms in the worst frames.

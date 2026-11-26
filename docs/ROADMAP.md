@@ -33,23 +33,19 @@ Status: [x] done, [ ] todo.
 - **7e** Review fixes: downtown at half the scale (high-rises 9–22 storeys, plots 18–34 m); no
   fences round field edges; neighbourhoods 600 m apart (27 on seed 42, was 10). Flyover 224
   fps, p99 10.8 ms. Tag `stage-7e`.
+- **8** Vegetation: instanced plants (per-cell instance buffers, one mesh per model and LOD,
+  groups per 64 m chunk, mesh LOD by camera distance); broadleaf, live oak, palm, pine;
+  round bushes, azaleas, palmettos; cut-out foliage cards; gardens, verges, street and
+  back-yard trees; forest on greenbelts and wild land; baked impostor billboards past 120 m,
+  a canopy shell in LOD2 cells; grass tufts within 45 m. Flyover 154 fps, p99 26.4 ms (shadow
+  maps of leaf cards dominate). Tag `stage-8`.
 
 Known issues: long ocean swells streak at grazing angles; asphalt looks dark navy in sun;
 green crop rows read a bit like striped lawn (soil takes the crop tint); office
 neighbourhoods grow few streets; some cliff bands still look stepped; distant glass towers
-still show some per-pane noise from interior variety (no longer from mullions).
-
-## Stage 8 — Vegetation
-- [ ] **8a1** Instanced renderer: per-cell instance buffers, one mesh per kind and LOD.
-- [ ] **8a2** Broadleaf tree generator with LOD meshes.
-- [ ] **8a3** Live oak, palm, pine.
-- [ ] **8b1** Bush and shrub generator.
-- [ ] **8b2** Bushes in gardens and verges.
-- [ ] **8c1** Greenbelt forest placement (near).
-- [ ] **8c2** Cross billboards mid-range.
-- [ ] **8c3** Canopy shell far away.
-- [ ] **8d1** Street and garden trees.
-- [ ] **8d2** Grass near the camera. Tag `stage-8`.
+still show some per-pane noise from interior variety (no longer from mullions); tree
+billboards pop to meshes at 120 m (stage 9a fades); leaf-card shadows are the flyover's worst
+frames near the plaza; the canopy shell reads as smooth lumps from low angles.
 
 ## Stage 9 — Memory + smoothness
 - [ ] **9a** LOD dither fade.
