@@ -72,6 +72,9 @@ mostly on the ground: what the street shows matters most.
 - **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),
   so feet sit on what is drawn, kerbs included; buildings are one box each round the main body
   (porches stay walkable). Only the 3×3 cells round the player have colliders.
+- **Cars are plant models:** parked cars ride the plant instancing (models after the grass), so
+  they stream, cull and fade with the cells; the instance tint is the paint, which pbr.vert
+  skips on glass, aluminium and rubber. They have 2 LODs, like plants.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

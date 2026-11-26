@@ -13,7 +13,8 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
-          ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17;
+          ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
+          CAR_PAINT = 19, RUBBER = 20;
 
 struct Surface {
     vec3 albedo;
@@ -216,6 +217,14 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.9;
         s.height = 0.012 * furrow + 0.002 * fine;
         s.ao = 0.6 + 0.4 * furrow;
+    } else if (id == CAR_PAINT) {
+        // Glossy paint with a faint orange peel.
+        s.albedo = vec3(0.85);
+        s.roughness = 0.16;
+        s.height = 0.00005 * noise(p, 128, 310);
+    } else if (id == RUBBER) {
+        s.albedo = vec3(0.035) * (0.9 + 0.2 * noise(p, 64, 320));
+        s.roughness = 0.85;
     }
     return s;
 }

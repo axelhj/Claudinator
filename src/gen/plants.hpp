@@ -25,6 +25,8 @@ enum class Model : std::uint8_t {
     PalmettoA, PalmettoB,
     // Grass tufts (gen/grass.hpp), only drawn within kGrassFar
     GrassA, GrassB,
+    // Parked cars (gen/car.hpp, gen/parking.hpp): not plants, but streamed and drawn the same way
+    Sedan, Hatchback, Pickup, Van,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

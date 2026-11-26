@@ -25,6 +25,8 @@ enum class Material : std::uint32_t {
     Leaves,  // foliage: cut-out pattern in shaders/foliage.glsl (windowId), 0 = solid leaf mass
     Bark,    // trunks and branches: uv x round, y along
     Impostor,  // tree billboards: uv 0..1, windowId = impostor layer (src/impostors.hpp)
+    CarPaint,  // glossy white: the car instance tint colours it (gen/car.hpp)
+    Rubber,    // tyres, bumpers
     Count
 };
 

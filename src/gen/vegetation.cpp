@@ -1,3 +1,4 @@
+#include "gen/parking.hpp"
 #include "gen/vegetation.hpp"
 
 #include "gen/cell.hpp"
@@ -218,6 +219,8 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     c.bushes = lod == 0;  // bushes are only drawn near
     gardens(c);
     streetTrees(c);
+    const std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
+    c.out.insert(c.out.end(), cars.begin(), cars.end());
     if (c.bushes) {
         verges(c);
         addGrass(c.out, plan, cell, c.roads, c.buildings);

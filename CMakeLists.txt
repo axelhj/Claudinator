@@ -78,7 +78,7 @@ endfunction()
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/vertex_pack.cpp src/mesh.cpp src/world.cpp
                            src/terrain.cpp src/neighbourhood.cpp src/roads.cpp
-    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp src/physics.cpp src/player.cpp src/play.cpp src/gen/colliders.cpp
+    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp src/physics.cpp src/player.cpp src/play.cpp src/gen/colliders.cpp src/gen/car.cpp src/gen/parking.cpp
                            src/gen/cell.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp src/gen/plants.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
@@ -103,7 +103,7 @@ add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_s
                           tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
                           tests/test_terrain.cpp tests/test_terrain_mesh.cpp
                           tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_road_mesh.cpp
-                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp)
+                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_cars.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)

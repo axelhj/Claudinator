@@ -1,11 +1,14 @@
 #include "gen/colliders.hpp"
 
 #include "gen/building.hpp"
+#include "gen/car.hpp"
 #include "gen/cell.hpp"
+#include "gen/parking.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace gen {
 
@@ -42,7 +45,13 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addRoads(v, plan, cell, 0);
     c.triangles.reserve(v.size());
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
-    for (const Placement& p : planCell(plan, cell)) c.boxes.push_back(bodyBox(p));
+    const std::vector<Placement> buildings = planCell(plan, cell);
+    for (const Placement& p : buildings) c.boxes.push_back(bodyBox(p));
+    for (const Plant& car : parkCars(plan, cell, buildings)) {  // parked cars: static boxes
+        const glm::vec3 h = carHalfExtents(car.model);
+        c.boxes.push_back({car.pos + glm::vec3(0.0f, h.y, 0.0f), h,
+                           {std::sin(car.yaw), std::cos(car.yaw)}});
+    }
     return c;
 }
 
