@@ -1,0 +1,30 @@
+// Collision geometry of one cell (pure, thread-safe), for the physics world near the player.
+// The ground is the LOD0 terrain and road triangles themselves, so the player stands exactly on
+// what is drawn (kerbs included); buildings are boxes round their main body (a Victorian's
+// porch stays outside, so it can be walked onto), from the footing to the top of the roof.
+#pragma once
+
+#include "grid.hpp"
+#include "plan.hpp"
+
+#include <glm/glm.hpp>
+
+#include <vector>
+
+namespace gen {
+
+struct ColliderBox {
+    glm::vec3 centre{0.0f};  // cell-local xz, absolute y
+    glm::vec3 half{0.0f};    // half extents along (right, up, forward)
+    glm::vec2 forward{0.0f, 1.0f};  // the box's +z in the world (unit xz)
+};
+
+struct CellColliders {
+    grid::CellCoord cell;
+    std::vector<glm::vec3> triangles;  // cell-local xz, absolute y; 3 per triangle
+    std::vector<ColliderBox> boxes;
+};
+
+CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell);
+
+}  // namespace gen

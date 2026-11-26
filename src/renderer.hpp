@@ -54,6 +54,8 @@ public:
     }
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
+    // The player figure (scene.hpp) standing at world `feet` turned to `yaw`; hidden if !visible.
+    void setPlayer(bool visible, glm::dvec3 feet, float yaw);
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
@@ -107,7 +109,10 @@ private:
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
-    GpuMesh testScene_, showcase_;
+    GpuMesh testScene_, showcase_, player_;
+    std::vector<Vertex> figure_;
+    float playerYaw_ = 1e9f;  // yaw player_ was built for
+    bool playerVisible_ = false;
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     CellMeshes cells_;

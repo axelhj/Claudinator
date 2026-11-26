@@ -12,14 +12,19 @@
 //                  changes type, seed (reroll), LOD and the main params live
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
+//   --play         start in third person at the view's position (--shot waits for the
+//                  player to stand)
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
-//           Esc again quits), or hold the right button to look. WASD move, Q/E down/up,
-//           Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
+//           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
+//           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
+//           WASD run, Space jump, Shift sprint, Ctrl walk. F5 reload shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "gen/building.hpp"
 #include "gl.hpp"
+#include "overlay.hpp"
 #include "plan.hpp"
+#include "play.hpp"
 #include "renderer.hpp"
 #include "showcase.hpp"
 #include "terrain.hpp"
@@ -33,6 +38,7 @@
 #include <imgui_impl_sdl3.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -66,7 +72,7 @@ struct Options {
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
     long frames = -1;  // -1 = run until closed
-    bool lodTint = false, flyover = false;
+    bool lodTint = false, flyover = false, play = false;
     std::string building;  // showcase type, empty = none
     unsigned long bseed = 1;
     int blod = 0;
@@ -89,6 +95,7 @@ Options parseArgs(int argc, char** argv) {
         const bool hasValue = i + 1 < argc;
         if (!std::strcmp(a, "--lod-tint")) o.lodTint = true;
         else if (!std::strcmp(a, "--flyover")) o.flyover = true;
+        else if (!std::strcmp(a, "--play")) o.play = true;
         else if (!hasValue) break;
         else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--view")) o.view = argv[++i];
@@ -114,53 +121,6 @@ bool fail(const char* what) {
     return false;
 }
 
-// Frame-time history for the overlay graph.
-struct FrameStats {
-    static constexpr int kCount = 240;
-    float ms[kCount] = {};
-    int next = 0;
-    void add(float v) {
-        ms[next] = v;
-        next = (next + 1) % kCount;
-    }
-};
-
-void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats& ws,
-                 const Renderer::Stats& rs, bool& lodTint, unsigned& debugOff) {
-    ImGui::SetNextWindowPos({10, 10});
-    ImGui::SetNextWindowBgAlpha(0.4f);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
-                                   ImGuiWindowFlags_AlwaysAutoResize |
-                                   ImGuiWindowFlags_NoSavedSettings |
-                                   ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
-    if (ImGui::Begin("overlay", nullptr, flags)) {
-        const ImGuiIO& io = ImGui::GetIO();
-        ImGui::TextUnformatted(gl::rendererName());
-        ImGui::Text("%.2f ms  (%.0f fps)", 1000.0f / io.Framerate, io.Framerate);
-        ImGui::PlotLines("##ms", stats.ms, FrameStats::kCount, stats.next, "frame ms", 0.0f,
-                         33.3f, {240, 50});
-        ImGui::Text("%s  x%.2f  pos %.1f %.1f %.1f", cam.walk ? "walk" : "fly", cam.speedScale,
-                    cam.pos.x, cam.pos.y, cam.pos.z);
-        ImGui::Text("cells L0 %d  L1 %d  L2 %d  pending %d  %.0f MB", ws.resident[0],
-                    ws.resident[1], ws.resident[2], ws.pending, double(ws.bytes) / (1 << 20));
-        ImGui::Text("drawn %d / %d meshes  %.2f Mtri  %lld plants", rs.meshes[0], rs.total,
-                    double(rs.triangles[0]) * 1e-6, rs.plants[0]);
-        ImGui::Text("shadow casters %d + %d  %.2f Mtri", rs.meshes[1], rs.meshes[2],
-                    double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
-        ImGui::Checkbox("tint by LOD", &lodTint);
-        ImGui::TextDisabled("debug: turn off");
-        ImGui::CheckboxFlags("shadows", &debugOff, Renderer::kNoShadows);
-        ImGui::SameLine();
-        ImGui::CheckboxFlags("mullions", &debugOff, Renderer::kNoMullions);
-        ImGui::CheckboxFlags("interior", &debugOff, Renderer::kNoInterior);
-        ImGui::SameLine();
-        ImGui::CheckboxFlags("painted", &debugOff, Renderer::kNoPainted);
-        ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
-        ImGui::TextDisabled("wheel: speed  Tab: walk  F5: shaders");
-    }
-    ImGui::End();
-}
-
 CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
     CameraInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;
@@ -170,6 +130,22 @@ CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
     in.move.z = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     in.fast = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
     if (looking) in.look = mouseDelta;
+    return in;
+}
+
+// WASD relative to where the camera looks, in world xz.
+phys::PlayerInput readPlayerInput(float cameraYaw) {
+    phys::PlayerInput in;
+    if (ImGui::GetIO().WantCaptureKeyboard) return in;
+    const bool* k = SDL_GetKeyboardState(nullptr);
+    const glm::vec2 forward(std::sin(cameraYaw), -std::cos(cameraYaw));
+    const glm::vec2 right(std::cos(cameraYaw), std::sin(cameraYaw));
+    const glm::vec2 m = forward * (float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S])) +
+                        right * (float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]));
+    in.move = glm::length(m) > 1.0f ? glm::normalize(m) : m;
+    in.jump = k[SDL_SCANCODE_SPACE];
+    in.sprint = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
+    in.walk = k[SDL_SCANCODE_LCTRL] || k[SDL_SCANCODE_RCTRL];
     return in;
 }
 
@@ -245,6 +221,10 @@ bool run(const Options& opt) {
     camera.ground = &island;
     placeView(camera, *view, island);
 
+    Play play(world.plan());
+    bool playing = opt.play;
+    if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+
     FrameStats stats;
     bool running = true, shotOk = true;
     bool captured = false;   // mouse captured by a left click; Esc releases
@@ -270,7 +250,10 @@ bool run(const Options& opt) {
                         else running = false;
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
-                    if (event.key.key == SDLK_TAB) camera.walk = !camera.walk;
+                    if (event.key.key == SDLK_TAB && fly == Fly::Off) {
+                        playing = !playing;
+                        if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+                    }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
                     if (uiMouse && !captured) break;
@@ -310,9 +293,13 @@ bool run(const Options& opt) {
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
+        } else if (playing) {
+            play.update(readPlayerInput(camera.yaw), looking ? mouseDelta : glm::vec2(0.0f), dt,
+                        camera);
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
+        renderer.setPlayer(playing && play.spawned(), glm::dvec3(play.drawnFeet()), play.yaw());
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
@@ -320,10 +307,12 @@ bool run(const Options& opt) {
             renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
         renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        settled = shotPhase && world.idle() && !renderer.busy() ? settled + 1 : 0;
+        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled())
+                      ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
-            drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint, debugOff);
+            drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),
+                        lodTint, debugOff);
             if (showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
         }
         ImGui::Render();

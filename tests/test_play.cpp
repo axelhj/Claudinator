@@ -1,0 +1,145 @@
+#include "follow_camera.hpp"
+#include "physics.hpp"
+#include "player.hpp"
+
+#include <doctest.h>
+
+#include <cmath>
+#include <numbers>
+
+using phys::Player;
+
+namespace {
+
+// Flat 100 x 100 m floor at y = 0 in cell (0, 0), plus extra triangles and boxes.
+gen::CellColliders ground(std::vector<glm::vec3> extra = {}, std::vector<gen::ColliderBox> boxes = {}) {
+    gen::CellColliders c;
+    c.triangles = {{0, 0, 0}, {0, 0, 100}, {100, 0, 0}, {100, 0, 0}, {0, 0, 100}, {100, 0, 100}};
+    c.triangles.insert(c.triangles.end(), extra.begin(), extra.end());
+    c.boxes = std::move(boxes);
+    return c;
+}
+
+// A ramp rising toward -z from z = 50 at `degrees`, 20 m wide round x = 50.
+std::vector<glm::vec3> ramp(float degrees) {
+    const float run = 20.0f, rise = run * std::tan(degrees * std::numbers::pi_v<float> / 180.0f);
+    const glm::vec3 a{40, 0, 50}, b{60, 0, 50}, c{60, rise, 30}, d{40, rise, 30};
+    return {a, b, c, a, c, d};
+}
+
+void run(phys::World& w, Player& p, const phys::PlayerInput& in, float seconds) {
+    for (int i = 0; i < int(seconds / phys::World::kStep); ++i) {
+        p.step(in, phys::World::kStep);
+        w.step();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("player: runs where asked, faces it, jumps") {
+    phys::World w;
+    w.addStatic(ground());
+    w.step();
+    Player p(w, {50, 0.05f, 50});
+    run(w, p, {}, 0.5f);
+    CHECK(p.onGround());
+    CHECK(p.feet().y == doctest::Approx(0.0f).epsilon(0.05));
+
+    run(w, p, {{0.0f, -1.0f}}, 2.0f);  // toward -z
+    CHECK(p.feet().z < 50.0f - 7.0f);
+    CHECK(std::abs(p.feet().x - 50.0f) < 0.1f);
+    CHECK(p.yaw() == doctest::Approx(0.0f).epsilon(0.01));
+    CHECK(glm::length(p.velocity()) == doctest::Approx(Player::kRunSpeed).epsilon(0.05));
+
+    run(w, p, {{1.0f, 0.0f}}, 1.0f);  // toward +x: yaw turns to +90 degrees
+    CHECK(p.yaw() == doctest::Approx(std::numbers::pi_v<float> * 0.5f).epsilon(0.02));
+
+    phys::PlayerInput jump;
+    jump.jump = true;
+    run(w, p, jump, phys::World::kStep);
+    run(w, p, {}, 0.3f);
+    CHECK(p.feet().y > 0.8f);
+    run(w, p, {}, 1.5f);
+    CHECK(p.onGround());
+}
+
+TEST_CASE("player: steps up a kerb, climbs 30 degrees, stopped by 60") {
+    SUBCASE("kerb") {
+        gen::ColliderBox kerb;  // 15 cm high, from z = 40 to 30
+        kerb.centre = {50, 0.075f, 35};
+        kerb.half = {10, 0.075f, 5};
+        phys::World w;
+        w.addStatic(ground({}, {kerb}));
+        w.step();
+        Player p(w, {50, 0.05f, 45});
+        run(w, p, {{0.0f, -1.0f}}, 2.0f);
+        CHECK(p.feet().z < 37.0f);
+        CHECK(p.feet().y == doctest::Approx(0.15f).epsilon(0.05));
+    }
+    for (const float degrees : {30.0f, 60.0f}) {
+        CAPTURE(degrees);
+        phys::World w;
+        w.addStatic(ground(ramp(degrees)));
+        w.step();
+        Player p(w, {50, 0.05f, 55});
+        run(w, p, {{0.0f, -1.0f}}, 4.0f);
+        if (degrees < Player::kMaxSlope) CHECK(p.feet().y > 4.0f);
+        else CHECK(p.feet().y < 1.0f);
+    }
+}
+
+TEST_CASE("follow camera: swings behind the run, not when running at it") {
+    FollowCamera cam;
+    cam.snap({0, 0, 0}, 0.0f);
+    const float half = std::numbers::pi_v<float> * 0.5f;
+    for (int i = 0; i < 300; ++i) cam.update({0, 0, 0}, {5, 0, 0}, half, {}, 1.0f / 60.0f, {});
+    CHECK(cam.yaw == doctest::Approx(half).epsilon(0.05));
+
+    FollowCamera toward;
+    toward.snap({0, 0, 0}, 0.0f);
+    for (int i = 0; i < 300; ++i) toward.update({0, 0, 0}, {0, 0, 5}, 0.0f, {}, 1.0f / 60.0f, {});
+    CHECK(toward.yaw == doctest::Approx(0.0f));
+
+    // The mouse wins: right after looking there is no swing.
+    FollowCamera looked;
+    looked.snap({0, 0, 0}, 0.0f);
+    looked.update({0, 0, 0}, {5, 0, 0}, half, {100, 0}, 1.0f / 60.0f, {});
+    const float after = looked.yaw;
+    for (int i = 0; i < 20; ++i) looked.update({0, 0, 0}, {5, 0, 0}, half, {}, 1.0f / 60.0f, {});
+    CHECK(looked.yaw == doctest::Approx(after));
+}
+
+TEST_CASE("follow camera: re-centres after standing still, focus leads and lags") {
+    FollowCamera cam;
+    cam.snap({0, 0, 0}, 0.0f);
+    cam.update({0, 0, 0}, {}, 0.0f, {0, -200}, 1.0f / 60.0f, {});  // look up
+    for (int i = 0; i < 60; ++i) cam.update({0, 0, 0}, {}, 1.0f, {}, 1.0f / 60.0f, {});
+    CHECK(cam.yaw == doctest::Approx(0.0f));  // not yet
+    for (int i = 0; i < 900; ++i) cam.update({0, 0, 0}, {}, 1.0f, {}, 1.0f / 60.0f, {});
+    CHECK(cam.yaw == doctest::Approx(1.0f).epsilon(0.02));
+    CHECK(cam.pitch == doctest::Approx(FollowCamera::kPitch).epsilon(0.02));
+
+    FollowCamera lag;
+    lag.snap({0, 0, 0}, 0.0f);
+    lag.update({0, 0, -5}, {0, 0, -5}, 0.0f, {}, 0.1f, {});
+    CHECK(lag.focus.z < 0.0f);
+    CHECK(lag.focus.z > -5.0f);  // springs, not fixed
+    for (int i = 0; i < 120; ++i) lag.update({0, 0, -5}, {0, 0, -5}, 0.0f, {}, 1.0f / 60.0f, {});
+    CHECK(lag.focus.z < -5.0f - 0.5f * FollowCamera::kLead * 5.0f);  // ahead of the player
+}
+
+TEST_CASE("follow camera: pulls in at once, eases back out") {
+    FollowCamera cam;
+    cam.snap({0, 0, 0}, 0.0f);
+    float wall = 2.0f;
+    const FollowCamera::Cast cast = [&](glm::vec3, glm::vec3, float maxDist) {
+        return std::min(wall, maxDist);
+    };
+    cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, cast);
+    CHECK(cam.distance == doctest::Approx(2.0f));
+    wall = 100.0f;
+    cam.update({0, 0, 0}, {}, 0.0f, {}, 0.1f, cast);
+    CHECK(cam.distance < 2.5f);
+    for (int i = 0; i < 600; ++i) cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, cast);
+    CHECK(cam.distance == doctest::Approx(FollowCamera::kDistance).epsilon(0.02));
+}

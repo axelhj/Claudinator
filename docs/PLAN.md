@@ -69,6 +69,9 @@ mostly on the ground: what the street shows matters most.
 - **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL), so the
   cloud march never runs behind buildings. Shots freeze the cloud clock; the env cubemap is
   re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
+- **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),
+  so feet sit on what is drawn, kerbs included; buildings are one box each round the main body
+  (porches stay walkable). Only the 3×3 cells round the player have colliders.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

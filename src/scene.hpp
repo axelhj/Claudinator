@@ -36,3 +36,5 @@ void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s
 // at z = kWindowShowcaseZ. The ground comes from the streamed cells.
 inline constexpr float kWindowShowcaseZ = -34.0f;
 std::vector<Vertex> buildTestScene();
+// Stand-in player figure: a 1.8 m capsule standing on the origin, a dark nose toward -z.
+std::vector<Vertex> buildFigure();

@@ -19,6 +19,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
+./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
@@ -26,11 +27,14 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees, Esc again quits) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
-Tab fly/walk, F5 reloads shaders and rebakes sky, materials and impostors.
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk), F5 reloads shaders and rebakes
+sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (args, window, loop), `views.hpp`, `flyover.hpp`, `showcase.*` (ImGui
-  building panel), `camera.hpp`.
+- **App:** `main.cpp` (args, window, loop), `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+  `showcase.*` (ImGui building panel), `camera.hpp`.
+- **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
+  `player` (CharacterVirtual), `follow_camera`, `play` (ties them together, collider streaming).
 - **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
   `neighbourhood`, `roads` + `streets`, `plots`, `fields`, `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
@@ -44,8 +48,9 @@ Tab fly/walk, F5 reloads shaders and rebakes sky, materials and impostors.
 - **Renderer:** `renderer` (passes, culling, stats), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
-- **Shaders:** `pbr.*` + `common.glsl` (sun, sky, fog; tune + F5), `terrain`, `window`, `foliage`,
-  `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `shadow.*`, `bake_*.frag`, `tonemap.frag`.
+- **Shaders:** `pbr.*` + `common.glsl` (sun, sky, fog; tune + F5), `clouds`, `noise`, `terrain`,
+  `window`, `foliage`, `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `shadow.*`, `sky.frag`,
+  `bake_*.frag`, `tonemap.frag`.
 - **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.
 
 ## Gotchas

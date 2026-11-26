@@ -1,0 +1,109 @@
+#include "play.hpp"
+
+#include <cmath>
+#include <utility>
+
+namespace {
+
+std::uint64_t key(grid::CellCoord c) {
+    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
+}
+
+}  // namespace
+
+Play::Play(const town::Plan& plan) : plan_(plan) {}
+
+Play::~Play() {
+    for (auto& [k, c] : cells_) workers_.cancel(k);
+}
+
+void Play::spawn(glm::dvec2 xz, float yaw) {
+    spawnPending_ = true;
+    spawnAt_ = xz;
+    spawnYaw_ = yaw;
+}
+
+bool Play::loaded(glm::dvec2 at) const {
+    const auto it = cells_.find(key(grid::cellAt(at.x, at.y)));
+    return it != cells_.end() && it->second.loaded;
+}
+
+void Play::streamColliders(glm::dvec2 at) {
+    {
+        std::lock_guard lock(doneMutex_);
+        for (gen::CellColliders& c : done_) {
+            const auto it = cells_.find(key(c.cell));
+            if (it == cells_.end() || it->second.loaded) continue;  // dropped meanwhile
+            it->second.bodies = world_.addStatic(c);
+            it->second.loaded = true;
+        }
+        done_.clear();
+    }
+    const grid::CellCoord centre = grid::cellAt(at.x, at.y);
+    workers_.setFocus(at);
+    for (int dz = -kColliderRing; dz <= kColliderRing; ++dz)
+        for (int dx = -kColliderRing; dx <= kColliderRing; ++dx) {
+            const grid::CellCoord c{centre.x + dx, centre.z + dz};
+            if (!grid::inWorld(c) || cells_.contains(key(c))) continue;
+            cells_[key(c)] = Cell{c, false, {}};
+            workers_.submit(key(c), grid::cellOrigin(c) + grid::kCellSize * 0.5, [this, c] {
+                gen::CellColliders colliders = gen::cellColliders(plan_, c);
+                std::lock_guard lock(doneMutex_);
+                done_.push_back(std::move(colliders));
+            });
+        }
+    std::erase_if(cells_, [&](auto& entry) {
+        const grid::CellCoord c = entry.second.cell;
+        if (std::max(std::abs(c.x - centre.x), std::abs(c.z - centre.z)) <= kDropRing) return false;
+        workers_.cancel(entry.first);
+        world_.remove(entry.second.bodies);
+        return true;
+    });
+}
+
+void Play::update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera) {
+    const glm::dvec2 at = player_ ? glm::dvec2(player_->feet().x, player_->feet().z) : spawnAt_;
+    streamColliders(at);
+    if (spawnPending_ && loaded(spawnAt_)) {
+        // Drop onto whatever is highest there (ground, road or roof).
+        const float x = float(spawnAt_.x), z = float(spawnAt_.y);
+        const float ground = float(plan_.island().ground(spawnAt_));
+        world_.step();  // the broad phase sees the new bodies
+        const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
+        if (player_) player_->teleport(feet);
+        else player_ = std::make_unique<phys::Player>(world_, feet);
+        follow_ = FollowCamera{};
+        follow_.snap(feet, spawnYaw_);
+        spawnPending_ = false;
+        settledSteps_ = 0;
+    }
+    if (!player_) return;
+
+    // Hold the player still while the ground under it is not in yet.
+    if (loaded(at)) {
+        const int steps = world_.due(dt);
+        for (int i = 0; i < steps; ++i) {
+            player_->step(in, phys::World::kStep);
+            world_.step();
+            settledSteps_ = player_->onGround() ? settledSteps_ + 1 : 0;
+        }
+    }
+    const auto cast = [this](glm::vec3 from, glm::vec3 dir, float maxDist) {
+        return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius);
+    };
+    follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
+    camera.pos = follow_.eye();
+    camera.yaw = follow_.yaw;
+    camera.pitch = follow_.pitch;
+}
+
+bool Play::settled() const {
+    if (!player_ || spawnPending_ || settledSteps_ < 30) return false;
+    for (const auto& [k, c] : cells_)
+        if (!c.loaded) return false;
+    return true;
+}
+
+glm::vec3 Play::drawnFeet() const {
+    return player_ ? player_->drawnFeet(world_.alpha()) : glm::vec3(0.0f);
+}

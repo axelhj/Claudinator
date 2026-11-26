@@ -17,6 +17,8 @@ details of finished steps are in git history (tags `stage-N`).
   frames. Flyover 155 fps, p99 23.6 ms, resident 80 MB.
 - **10** Clouds: baked tiling coverage, marched cumulus slab in the sky pass, cloud shadows,
   clouds in the env cubemap. Flyover 134 fps, p99 25.4 ms, sky 0.5 ms.
+- **11** Third person: Jolt 5.3, collider cells round the player, CharacterVirtual capsule,
+  follow camera on springs with sphere-cast collision; Tab play / fly, `--play`.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -35,12 +37,8 @@ details of finished steps are in git history (tags `stage-N`).
     door glitches in one spot.
 
 ## Next
-Each stage is split into steps under 7 min when reached (10 is); the arrows are its rough
+Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **11 Third person + Jolt:** Jolt via FetchContent, fixed-step `physics` world → colliders near
-  the player (terrain heightfield, road triangles, building boxes) → `CharacterVirtual` capsule
-  (walk, run, jump, ~45° slope limit, kerbs as steps; capsule drawn; Tab = free fly) → follow
-  camera on springs (pure, tested) → camera collision (sphere cast, pull in fast, out slowly).
 - **12 Parked cars:** `gen/car` (sedan, hatchback, pickup, van; 3 LODs; showcase view) → paint,
   glass and tyres, colour per car → slots along kerbs, in driveways and at farms (pure, owned by
   cell) → instanced drawing with distance LOD → static colliders near the player. Cars are

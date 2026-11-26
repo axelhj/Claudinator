@@ -27,7 +27,25 @@ FetchContent_Declare(glm
 FetchContent_Declare(imgui
   URL https://github.com/ocornut/imgui/archive/refs/tags/v1.92.9.tar.gz)
 
-FetchContent_MakeAvailable(SDL3 glm imgui)
+# Jolt: rigid bodies, the player's character controller, vehicles. Single precision: the
+# island fits in +-5 km, where floats still resolve half a millimetre.
+set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
+set(TARGET_PERFORMANCE_TEST OFF CACHE BOOL "" FORCE)
+set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
+set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
+set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+set(FLOATING_POINT_EXCEPTIONS_ENABLED OFF CACHE BOOL "" FORCE)
+set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(JoltPhysics
+  URL https://github.com/jrouwe/JoltPhysics/archive/refs/tags/v5.3.0.tar.gz
+  SOURCE_SUBDIR Build
+  SYSTEM)
+
+FetchContent_MakeAvailable(SDL3 glm imgui JoltPhysics)
 
 # ImGui has no CMake build of its own: compile the core plus SDL3/OpenGL3 backends.
 add_library(imgui STATIC
@@ -60,14 +78,14 @@ endfunction()
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/vertex_pack.cpp src/mesh.cpp src/world.cpp
                            src/terrain.cpp src/neighbourhood.cpp src/roads.cpp
-    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp
+    src/streets.cpp src/plots.cpp src/fields.cpp src/plan.cpp src/physics.cpp src/player.cpp src/play.cpp src/gen/colliders.cpp
                            src/gen/cell.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp src/gen/plants.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp
                            src/gen/building.cpp src/gen/office.cpp
                            src/gen/highrise.cpp src/gen/victorian.cpp
                            src/gen/barn.cpp src/gen/shed.cpp src/gen/warehouse.cpp)
 target_include_directories(townlib PUBLIC src)
-target_link_libraries(townlib PUBLIC glm::glm)
+target_link_libraries(townlib PUBLIC glm::glm Jolt)
 town_options(townlib)
 
 add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/sky.cpp src/materials.cpp
@@ -85,7 +103,7 @@ add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_s
                           tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
                           tests/test_terrain.cpp tests/test_terrain_mesh.cpp
                           tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_road_mesh.cpp
-                          tests/test_plants.cpp tests/test_vertex.cpp)
+                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp)
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)
