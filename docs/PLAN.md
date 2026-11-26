@@ -17,7 +17,7 @@ mostly on the ground: what the street shows matters most.
 - **Stage end, or a step touching the renderer or streaming:** release flyover (≥ 60 fps,
   p99 < 33 ms on the GTX 1650), checkpoint shots in `docs/checkpoints/`, tag `stage-N`.
 
-## What the user wants (reviews after stages 3, 6, 7)
+## What the user wants (reviews after stages 3, 6, 7; play asked before 10)
 - No visible grids: streets curve, branch and end in cul-de-sacs; only downtown has a grid, an
   irregular one. Nothing lines up with the cells.
 - Modest, varied, unevenly placed villas (1–3 storeys, 2–3 windows across), sheds and garages;
@@ -25,6 +25,11 @@ mostly on the ground: what the street shows matters most.
 - Varied fences, but none round fields; fields have crisp borders and rows up close.
 - Mountains are slopes, not stairs; mixed trees and bushes, not only pines. Roads with kerbs
   and sidewalks are liked.
+- **Play:** the third-person camera follows loosely, never fixed to the player: it orbits,
+  swings behind the direction of travel after a moment, aims a little ahead of and above the
+  player, and after standing still a while re-centres gently. Collision stays simple (jumping;
+  steep hills stop you). Animation switches states smoothly and leaves room for combat items.
+  Hit cars react physically, then head back to where they were going (FSM).
 
 ## Key decisions
 - **Stack:** C++20, GL 4.6 core, SDL3, glad2, GLM, ImGui, doctest; MSYS2 Clang + Ninja. Own

@@ -22,6 +22,39 @@ details of finished steps are in git history (tags `stage-N`).
   striped lawn; some cliff bands still look stepped; distant glass towers show per-pane noise;
   the canopy shell reads as lumps from low angles; office neighbourhoods grow few streets.
 
-## Next (split into steps under 7 min when reached)
-- **10+** Third person + Jolt (colliders near the player, character controller, orbit camera),
-  animation (CC0 glTF character, GPU skinning), cars, heli / rooftops, clouds, missions.
+## Next
+Each stage is split into steps under 7 min when reached (10 is); the arrows are its rough
+steps. The feel the user asked for is under "Play" in `PLAN.md`.
+- **10 Clouds:** light fair-weather cumulus in a thin layer (base ~1.2 km, a few hundred m thick)
+  that reads as volume at range. The camera stays below it, so only sky pixels shade it.
+  - **10a** Coverage: `bake_clouds.frag` bakes a tiling 2D map (the periodic noise moves from
+    `bake_material.frag` to `noise.glsl`), again on F5. The sky pass moves after the opaque
+    scene (depth test: sky pixels only) and draws the layer flat, drifting with the wind and
+    fading into the horizon haze. Shots freeze the cloud clock.
+  - **10b** Volume look: ~12 steps through the slab (tops from coverage, so domes), two taps
+    toward the sun (Beer + powder), forward-scatter silver lining, sky-lit tops, darker bases.
+    Half resolution only if the GPU sky section passes ~1.5 ms.
+  - **10c** Cloud shadows: the sun term in `pbr.frag` and `ocean.frag` times the layer's
+    transmittance where the sun ray crosses it (one fetch, shared in `common.glsl`).
+  - **10d** Clouds in the environment cubemap (glass and sea reflect them), re-baked every
+    ~0.5 s without the SH readback. Stage end.
+- **11 Third person + Jolt:** Jolt via FetchContent, fixed-step `physics` world → colliders near
+  the player (terrain heightfield, road triangles, building boxes) → `CharacterVirtual` capsule
+  (walk, run, jump, ~45° slope limit, kerbs as steps; capsule drawn; Tab = free fly) → follow
+  camera on springs (pure, tested) → camera collision (sphere cast, pull in fast, out slowly).
+- **12 Parked cars:** `gen/car` (sedan, hatchback, pickup, van; 3 LODs; showcase view) → paint,
+  glass and tyres, colour per car → slots along kerbs, in driveways and at farms (pure, owned by
+  cell) → instanced drawing with distance LOD → static colliders near the player. Cars are
+  objects, not cell mesh, so 14 can drive and knock them.
+- **13 Player animation:** CC0 glTF character with locomotion and armed clips (cgltf) → GPU
+  skinning (shadows too) → clip sampling and pose blending (pure) → locomotion FSM with
+  crossfades (idle / walk / run by speed, jump, fall, land, turn rate) → upper-body layer and
+  hand socket for items (equip, holster, aim).
+- **14 Driving:** Jolt wheeled vehicle from the car's params → enter / leave, car camera →
+  parked cars wake as dynamic bodies when hit.
+- **15 Traffic:** lane graph from the plan's roads (pure) → cars spawned in a ring round the
+  player, keeping gaps and yielding at junctions → driver FSM (cruise, follow, yield, crashed,
+  recover, rejoin route); cars near the player are Jolt vehicles, so crashes are physical.
+- **16 Pedestrians:** sidewalk graph with crossings → walkers on the player's rig (instanced
+  skinning) → FSM (walk, wait, dodge, flee, knocked down, get up, carry on).
+- **17 Missions.**
