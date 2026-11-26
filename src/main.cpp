@@ -1,10 +1,12 @@
 // town: window, GL 4.6 core context, input, ImGui overlay, main loop.
 //   --seed N       world seed
-//   --view NAME    start at a named camera pose (see kViews)
+//   --view NAME    start at a named camera pose (see views.hpp)
 //   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
 //   --map PATH     write the seed's island + town plan map (town::debugMap, 1024 px) as PNG and exit
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
+//   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated;
+//                  overlay checkboxes toggle them)
 //   --building T   put a building of type T (office, highrise, ...) on the showcase lot
 //   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
 //                  changes type, seed (reroll), LOD and the main params live
@@ -21,6 +23,7 @@
 #include "renderer.hpp"
 #include "showcase.hpp"
 #include "terrain.hpp"
+#include "views.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -49,33 +52,9 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 namespace {
 
-// Heights are above the ground under each point (see placeView).
-struct View { const char* name; glm::vec3 pos, target; };
-constexpr View kViews[] = {
-    {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
-    {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
-    {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
-    {"windows", {0.0f, 4.0f, -5.5f}, {0.0f, 3.8f, -34.0f}},     // window showcase wall
-    {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
-    {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
-    {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
-    {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
-    {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
-    {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
-    // Zones (seed 42: neighbourhood positions from the --map).
-    {"downtown", {-260.0f, 3.0f, -124.0f}, {60.0f, 50.0f, -124.0f}},
-    {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
-    {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
-    {"farms", {-1144.0f, 160.0f, 1150.0f}, {-1144.0f, 0.0f, 1450.0f}},
-    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
-    {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
-    {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope
-    {"field", {-3960.0f, 2.0f, -330.0f}, {-3900.0f, 0.0f, -290.0f}},     // crop rows up close
-    {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
-    {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
-    {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
-    {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town
-};
+using views::kViews;
+using views::placeView;
+using views::View;
 
 constexpr std::size_t kUploadBudget = 4u << 20;  // vertex bytes uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
@@ -90,7 +69,17 @@ struct Options {
     std::string building;  // showcase type, empty = none
     unsigned long bseed = 1;
     int blod = 0;
+    unsigned debugOff = 0;  // Renderer::DebugOff bits
 };
+
+unsigned parseDebugOff(const std::string& list) {
+    unsigned mask = 0;
+    if (list.find("shadows") != std::string::npos) mask |= Renderer::kNoShadows;
+    if (list.find("mullions") != std::string::npos) mask |= Renderer::kNoMullions;
+    if (list.find("interior") != std::string::npos) mask |= Renderer::kNoInterior;
+    if (list.find("painted") != std::string::npos) mask |= Renderer::kNoPainted;
+    return mask;
+}
 
 Options parseArgs(int argc, char** argv) {
     Options o;
@@ -107,6 +96,7 @@ Options parseArgs(int argc, char** argv) {
         else if (!std::strcmp(a, "--frames")) o.frames = std::strtol(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--building")) o.building = argv[++i];
         else if (!std::strcmp(a, "--bseed")) o.bseed = std::strtoul(argv[++i], nullptr, 10);
+        else if (!std::strcmp(a, "--off")) o.debugOff = parseDebugOff(argv[++i]);
         else if (!std::strcmp(a, "--blod")) o.blod = int(std::strtol(argv[++i], nullptr, 10));
     }
     return o;
@@ -134,17 +124,8 @@ struct FrameStats {
     }
 };
 
-// A view's heights are above the ground below pos and target, so views survive terrain changes.
-void placeView(Camera& cam, const View& v, const terrain::Island& island) {
-    const auto lift = [&](glm::vec3 p) {
-        return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
-    };
-    cam.pos = lift(v.pos);
-    cam.lookAt(lift(v.target));
-}
-
 void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats& ws,
-                 const Renderer::Stats& rs, bool& lodTint) {
+                 const Renderer::Stats& rs, bool& lodTint, unsigned& debugOff) {
     ImGui::SetNextWindowPos({10, 10});
     ImGui::SetNextWindowBgAlpha(0.4f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
@@ -166,6 +147,13 @@ void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats&
         ImGui::Text("shadow casters %d + %d  %.2f Mtri", rs.meshes[1], rs.meshes[2],
                     double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
         ImGui::Checkbox("tint by LOD", &lodTint);
+        ImGui::TextDisabled("debug: turn off");
+        ImGui::CheckboxFlags("shadows", &debugOff, Renderer::kNoShadows);
+        ImGui::SameLine();
+        ImGui::CheckboxFlags("mullions", &debugOff, Renderer::kNoMullions);
+        ImGui::CheckboxFlags("interior", &debugOff, Renderer::kNoInterior);
+        ImGui::SameLine();
+        ImGui::CheckboxFlags("painted", &debugOff, Renderer::kNoPainted);
         ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
         ImGui::TextDisabled("wheel: speed  Tab: walk  F5: shaders");
     }
@@ -261,6 +249,7 @@ bool run(const Options& opt) {
     bool captured = false;   // mouse captured by a left click; Esc releases
     bool rightHeld = false;  // right button held over the scene
     bool lodTint = opt.lodTint;
+    unsigned debugOff = opt.debugOff;
     long settled = 0;  // consecutive frames with streaming idle (after the flyover)
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
@@ -331,13 +320,14 @@ bool run(const Options& opt) {
         settled = shotPhase && world.idle() ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
-            drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint);
+            drawOverlay(stats, camera, world.stats(), renderer.stats(), lodTint, debugOff);
             if (showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
         }
         ImGui::Render();
 
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
+        renderer.setDebugOff(debugOff);
         renderer.draw(camera, w, h, lodTint, double(SDL_GetTicks()) / 1000.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames;

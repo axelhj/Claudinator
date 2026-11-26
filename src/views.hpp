@@ -1,0 +1,58 @@
+// Named camera poses for --view. Zone views are placed for seed 42.
+#pragma once
+
+#include "camera.hpp"
+#include "terrain.hpp"
+
+#include <glm/glm.hpp>
+
+namespace views {
+
+// Heights are above the ground under each point (see placeView).
+struct View { const char* name; glm::vec3 pos, target; };
+constexpr View kViews[] = {
+    {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
+    {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
+    {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
+    {"windows", {0.0f, 4.0f, -5.5f}, {0.0f, 3.8f, -34.0f}},     // window showcase wall
+    {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
+    {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
+    {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
+    {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
+    {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
+    {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
+    // Zones (seed 42: neighbourhood positions from the --map).
+    {"downtown", {-260.0f, 3.0f, -124.0f}, {60.0f, 50.0f, -124.0f}},
+    {"suburb", {-1470.0f, 9.0f, -430.0f}, {-1400.0f, 1.0f, -376.0f}},
+    {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
+    {"farms", {-1144.0f, 160.0f, 1150.0f}, {-1144.0f, 0.0f, 1450.0f}},
+    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
+    {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
+    {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope
+    {"field", {-3960.0f, 2.0f, -330.0f}, {-3900.0f, 0.0f, -290.0f}},     // crop rows up close
+    {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
+    {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
+    {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
+    // One high-rise on the showcase lot (--building highrise) from its 4 sides, near and far:
+    // the sun is from +x +z, so the east and south faces are lit.
+    {"hr-north", {-48.0f, 3.0f, -70.0f}, {-48.0f, 45.0f, 0.0f}},
+    {"hr-east", {22.0f, 3.0f, 0.0f}, {-48.0f, 45.0f, 0.0f}},
+    {"hr-south", {-48.0f, 3.0f, 70.0f}, {-48.0f, 45.0f, 0.0f}},
+    {"hr-west", {-118.0f, 3.0f, 0.0f}, {-48.0f, 45.0f, 0.0f}},
+    {"hr-north-far", {-48.0f, 150.0f, -250.0f}, {-48.0f, 60.0f, 0.0f}},
+    {"hr-east-far", {202.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
+    {"hr-south-far", {-48.0f, 150.0f, 250.0f}, {-48.0f, 60.0f, 0.0f}},
+    {"hr-west-far", {-298.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
+    {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},          // straight down on the town
+};
+
+// A view's heights are above the ground below pos and target, so views survive terrain changes.
+inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {
+    const auto lift = [&](glm::vec3 p) {
+        return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
+    };
+    cam.pos = lift(v.pos);
+    cam.lookAt(lift(v.target));
+}
+
+}  // namespace views

@@ -41,6 +41,9 @@ public:
     void setShowcase(const std::vector<Vertex>& vertices);
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
+    // Debug switches for pbr.frag: features whose bit is set are turned off.
+    enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };
+    void setDebugOff(unsigned mask) { debugOff_ = mask; }
     // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
     // cells by LOD (red 0, green 1, blue 2); seconds animates the sea.
     void draw(const Camera& camera, int width, int height, bool lodTint = false,
@@ -88,6 +91,7 @@ private:
     Stats stats_;
     Mesh testScene_, showcase_;
     double plazaY_ = 0.0;
+    unsigned debugOff_ = 0;
     std::unordered_map<std::uint64_t, Mesh> cells_;
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)

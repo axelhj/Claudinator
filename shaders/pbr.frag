@@ -15,6 +15,9 @@ flat in uint vWindowId;
 
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
+// Debug switches (Renderer::DebugOff): 1 shadows, 2 painted mullions, 4 interior mapping,
+// 8 LOD2 painted windows. A set bit turns the feature off.
+uniform uint uDebugOff;
 
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
 layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
@@ -187,7 +190,7 @@ void main() {
         vec2 metres = max(vec2(length(dpdu), length(dpdv)), vec2(1e-4));
         vec3 ray = -v;
         vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
-        if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u) {
+        if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
             // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id
             // itself); bits 20..27 (the "tenant" of that floor) stay shared. Rooms span a few
             // panes, or the whole floor when open plan.
@@ -208,11 +211,11 @@ void main() {
             }
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
                                   base, roughness, f0);
-            if ((vWindowId & kWindowStrip) != 0u)
+            if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
                 stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
                               base, roughness, metallic, f0, occlusion, n, emissive);
         }
-        if ((vWindowId >> 31) != 0u) {  // LOD2 wall with painted windows: blend in glass
+        if ((vWindowId >> 31) != 0u && (uDebugOff & 8u) == 0u) {  // LOD2 wall with painted windows: blend in glass
             uint winId;
             vec2 winUv, winSize;
             float cover = paintedWindow(vWindowId, vUv, winId, winUv, winSize);
@@ -242,6 +245,7 @@ void main() {
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
     float shadow = dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
+    if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
 
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.

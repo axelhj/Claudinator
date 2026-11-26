@@ -279,6 +279,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setMat4(pbr_, "uViewProj", viewProj);
     setVec3(pbr_, "uCameraPos", camera.pos);
     setVec3(pbr_, "uCameraForward", camera.forward());
+    glUniform1ui(glGetUniformLocation(pbr_.get(), "uDebugOff"), debugOff_);
     glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));
     glUniformMatrix4fv(glGetUniformLocation(pbr_.get(), "uShadowMatrix"), shadow::kCascades,
                        GL_FALSE, glm::value_ptr(shadowMatrix[0]));
