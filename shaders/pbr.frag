@@ -172,6 +172,29 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
     emissive *= 1.0 - mask;
 }
 
+// Tree billboards (all beyond gen::kPlantNear, overlapping many times in a forest) are shaded
+// cheaply: baked albedo and normal, wrapped sun diffuse with one bilinear shadow tap from the
+// cascade it falls in (no blend), SH sky light, fog; no material textures, specular or env map.
+vec3 shadeImpostor(vec3 albedo, vec3 v) {
+    vec3 dpdu, dpdv;
+    uvTangents(vWorldPos, vUv, dpdu, dpdv);
+    vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
+    if (dot(o, v) < 0.0) o = -o;
+    vec3 nb = texture(uImpostorNormal, vec3(vUv, float(vWindowId))).xyz * 2.0 - 1.0;
+    vec3 n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
+    float shadow = 1.0;
+    float depth = dot(vWorldPos - uCameraPos, uCameraForward);
+    int i = depth > uShadowFar[0] ? 1 : 0;
+    if (depth <= uShadowFar[kCascades - 1] && (uDebugOff & 1u) == 0u) {
+        vec3 p = (uShadowMatrix[i] * vec4(vWorldPos + o * (1.5 * uShadowTexel[i]), 1.0)).xyz;
+        shadow = texture(uShadowMap, vec4(p.xy, float(i), p.z));
+    }
+    float NdotL = max((dot(n, kSunDir) + 0.5) / 1.5, 0.0);
+    vec3 color = albedo / PI * kSunColor * kSunIlluminance * NdotL * shadow;
+    color += albedo * skyIrradiance(n);
+    return applyFog(color, uCameraPos, vWorldPos);
+}
+
 void main() {
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
     bool impostor = vMaterial == kImpostorMaterial;
@@ -179,7 +202,11 @@ void main() {
     if (impostor && (!impostorKeep(vWindowId, vUv, impostorAlbedo) ||
                      !impostorFacing(vWindowId, normalize(uCameraPos - vWorldPos), foliageDither())))
         discard;
-    bool leaf = vMaterial == kLeavesMaterial || impostor;  // lit like leaves
+    if (impostor) {
+        oColor = vec4(shadeImpostor(impostorAlbedo.rgb, normalize(uCameraPos - vWorldPos)), 1.0);
+        return;
+    }
+    bool leaf = vMaterial == kLeavesMaterial;  // lit like leaves
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
     vec3 geomN = normalize(vNormal);
@@ -206,19 +233,6 @@ void main() {
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;
         n = t.n;
-    }
-    if (impostor) {
-        // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
-        vec3 dpdu, dpdv;
-        uvTangents(vWorldPos, vUv, dpdu, dpdv);
-        vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
-        if (dot(o, v) < 0.0) o = -o;
-        vec3 nb = texture(uImpostorNormal, vec3(vUv, float(vWindowId))).xyz * 2.0 - 1.0;
-        n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
-        base = impostorAlbedo.rgb;
-        roughness = 0.85;
-        metallic = 0.0;
-        occlusion = 1.0;
     }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
