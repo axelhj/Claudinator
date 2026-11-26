@@ -1,0 +1,68 @@
+// Plants (pure, no GL): trees, bushes and grass are instanced. Every plant model has one mesh
+// per LOD (model space, standing on the origin, up = +y), built once; a cell carries only its
+// instances (position, yaw, scale, tint), sorted into groups of one model in one 64 m chunk so
+// the renderer draws each group with one instanced call and culls it by its box.
+#pragma once
+
+#include "scene.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace gen {
+
+enum class Model : std::uint8_t {
+    TestTree,  // a cone on a stick (stage 8a1, until the real trees exist)
+    Count
+};
+inline constexpr int kModelCount = int(Model::Count);
+inline constexpr int kPlantLods = 2;  // plant meshes for cell LOD 0 and 1 (none at LOD 2)
+inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chunk for culling
+
+// The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD.
+std::vector<Vertex> plantMesh(Model m, int lod);
+// False for models too small to matter in the sun shadow maps (grass).
+bool castsShadow(Model m);
+
+// What a generator places: a model at a cell-local position.
+struct Plant {
+    Model model = Model::TestTree;
+    glm::vec3 pos{0.0f};  // cell-local base (y absolute)
+    float yaw = 0.0f;     // radians about +y
+    float scale = 1.0f;
+    glm::vec3 tint{1.0f};  // multiplies the model's vertex colours
+};
+
+// GPU layout (attributes 6 and 7 in pbr.vert, divisor 1).
+struct Instance {
+    glm::vec3 pos;
+    float yaw;
+    glm::vec3 tint;
+    float scale;
+};
+static_assert(sizeof(Instance) == 32);
+
+// A run of instances of one model in one chunk: [first, first + count) of Instances::data.
+struct InstanceGroup {
+    Model model = Model::TestTree;
+    std::uint32_t first = 0, count = 0;
+    glm::vec3 lo{0.0f}, hi{0.0f};  // box of the instance positions (cell-local)
+    float maxScale = 0.0f;
+};
+
+struct Instances {
+    std::vector<Instance> data;
+    std::vector<InstanceGroup> groups;
+    bool empty() const { return data.empty(); }
+    std::size_t bytes() const { return data.size() * sizeof(Instance); }
+};
+
+// Sorts the plants by (model, chunk) and packs them; the order is deterministic.
+Instances packPlants(std::vector<Plant> plants);
+
+// A row of every model on the plaza (plaza-relative), for the `plants` view.
+std::vector<Plant> plantShowcase();
+
+}  // namespace gen

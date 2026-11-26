@@ -5,6 +5,7 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/plants.hpp"
 #include "grid.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
@@ -38,6 +39,8 @@ struct CellMesh {
     grid::CellCoord cell;
     int lod;
     std::vector<Vertex> vertices;  // cell-local, see gen::generateCell
+    gen::Instances plants;         // see gen::plantCell
+    std::size_t bytes() const { return vertices.size() * sizeof(Vertex) + plants.bytes(); }
 };
 
 class World {
@@ -49,7 +52,7 @@ public:
     struct Stats {
         std::array<int, gen::kLodCount> resident{};
         int pending = 0;            // generating or waiting for upload budget
-        std::size_t bytes = 0;      // vertex bytes resident
+        std::size_t bytes = 0;      // vertex + instance bytes resident
     };
 
     World(std::uint64_t seed, int threads) : plan_(seed), workers_(threads) {}

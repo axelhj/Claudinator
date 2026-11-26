@@ -20,6 +20,7 @@ constexpr View kViews[] = {
     {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
     {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
     {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
+    {"plants", {0.0f, 2.2f, 62.0f}, {0.0f, 3.5f, 46.0f}},  // every plant model in a row
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     // Zones (seed 42: neighbourhood positions from the --map).
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},

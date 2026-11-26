@@ -50,12 +50,17 @@ Renderer::Mesh Renderer::makeMesh(const std::vector<Vertex>& vertices, glm::dvec
     return m;
 }
 
-void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices) {
+void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices,
+                          const gen::Instances& plants) {
     const glm::dvec2 o = grid::cellOrigin(cell);
     cells_[cellKey(cell)] = makeMesh(vertices, {o.x, 0.0, o.y}, lod);
+    plants_.uploadCell(cell, lod, plants);
 }
 
-void Renderer::evictCell(grid::CellCoord cell) { cells_.erase(cellKey(cell)); }
+void Renderer::evictCell(grid::CellCoord cell) {
+    cells_.erase(cellKey(cell));
+    plants_.evictCell(cell);
+}
 
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
     showcase_ = makeMesh(vertices, {0.0, plazaY_, 0.0}, 0);
@@ -64,6 +69,7 @@ void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
 void Renderer::setPlazaHeight(double y) {
     plazaY_ = y;
     testScene_.origin.y = showcase_.origin.y = y;
+    plants_.setShowcaseOrigin({0.0, y, 0.0});
 }
 
 void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
@@ -91,8 +97,14 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     drawOne(testScene_);
     drawOne(showcase_);
     for (const auto& [key, m] : cells_) drawOne(m);
+    // Plants: two-sided (leaf cards), so no back-face culling.
+    const GLboolean culling = glIsEnabled(GL_CULL_FACE);
+    glDisable(GL_CULL_FACE);
+    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, pass > 0);
+    if (culling) glEnable(GL_CULL_FACE);
     stats_.meshes[pass] = drawn;
-    stats_.triangles[pass] = triangles;
+    stats_.triangles[pass] = triangles + c.triangles;
+    stats_.plants[pass] = c.instances;
 }
 
 bool Renderer::init(const std::string& shaderDir) {
@@ -104,6 +116,8 @@ bool Renderer::init(const std::string& shaderDir) {
         return false;
     createShadowMap();
     testScene_ = makeMesh(buildTestScene(), glm::dvec3(0.0), 0);
+    plants_.init();
+    plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
 
     GLuint id = 0;
     glCreateVertexArrays(1, &id);

@@ -1,0 +1,49 @@
+#include "gen/plants.hpp"
+#include "gen/vegetation.hpp"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+
+using gen::Model;
+using gen::Plant;
+
+TEST_CASE("packPlants groups each model per chunk, every plant once") {
+    std::vector<Plant> plants;
+    for (int i = 0; i < 40; ++i)
+        plants.push_back({Model(i % gen::kModelCount), {float(i * 13 % 256), 1.0f, float(i * 29 % 256)},
+                          0.1f * float(i), 1.0f + 0.01f * float(i), glm::vec3(1.0f)});
+    const gen::Instances a = gen::packPlants(plants);
+    std::vector<Plant> reversed(plants.rbegin(), plants.rend());
+    const gen::Instances b = gen::packPlants(reversed);
+    REQUIRE(a.data.size() == plants.size());
+    std::uint32_t next = 0;
+    for (const gen::InstanceGroup& g : a.groups) {
+        CHECK(g.first == next);  // groups are contiguous and in order
+        next += g.count;
+        for (std::uint32_t k = g.first; k < g.first + g.count; ++k) {
+            const gen::Instance& in = a.data[k];
+            CHECK(std::floor(in.pos.x / gen::kPlantChunk) == std::floor(g.lo.x / gen::kPlantChunk));
+            CHECK(in.pos.x >= g.lo.x);
+            CHECK(in.pos.z <= g.hi.z);
+            CHECK(in.scale <= g.maxScale);
+        }
+    }
+    CHECK(next == a.data.size());
+    REQUIRE(b.data.size() == a.data.size());  // input order does not matter
+    for (std::size_t k = 0; k < a.data.size(); ++k) CHECK(a.data[k].yaw == b.data[k].yaw);
+}
+
+TEST_CASE("every plant model has a near mesh standing on the origin") {
+    for (int m = 0; m < gen::kModelCount; ++m) {
+        const std::vector<Vertex> v = gen::plantMesh(Model(m), 0);
+        REQUIRE_FALSE(v.empty());
+        float lo = 1e9f, hi = -1e9f;
+        for (const Vertex& x : v) lo = std::min(lo, x.pos.y), hi = std::max(hi, x.pos.y);
+        CHECK(lo < 0.05f);   // reaches the ground
+        CHECK(lo > -1.0f);   // sunk a little at most
+        CHECK(hi > 0.3f);
+        CHECK(v.size() % 3 == 0);
+    }
+}

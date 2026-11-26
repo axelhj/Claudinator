@@ -1,5 +1,7 @@
 #include "world.hpp"
 
+#include "gen/vegetation.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -47,7 +49,7 @@ void World::request(State& s) {
     const grid::CellCoord c = s.cell;
     const int lod = s.target;
     workers_.submit(key(c, lod), cellCentre(c), [this, c, lod] {
-        CellMesh m{c, lod, gen::generateCell(plan_, c, lod)};
+        CellMesh m{c, lod, gen::generateCell(plan_, c, lod), gen::plantCell(plan_, c, lod)};
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));
     });
@@ -115,7 +117,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     });
     std::size_t bytes = 0, n = 0;
     for (; n < ready_.size(); ++n) {
-        const std::size_t b = ready_[n].vertices.size() * sizeof(Vertex);
+        const std::size_t b = ready_[n].bytes();
         if (n > 0 && bytes + b > uploadBudget) break;
         bytes += b;
         State& s = cells_.at(key(ready_[n].cell));

@@ -142,8 +142,8 @@ void drawOverlay(const FrameStats& stats, const Camera& cam, const World::Stats&
                     cam.pos.x, cam.pos.y, cam.pos.z);
         ImGui::Text("cells L0 %d  L1 %d  L2 %d  pending %d  %.0f MB", ws.resident[0],
                     ws.resident[1], ws.resident[2], ws.pending, double(ws.bytes) / (1 << 20));
-        ImGui::Text("drawn %d / %d meshes  %.2f Mtri", rs.meshes[0], rs.total,
-                    double(rs.triangles[0]) * 1e-6);
+        ImGui::Text("drawn %d / %d meshes  %.2f Mtri  %lld plants", rs.meshes[0], rs.total,
+                    double(rs.triangles[0]) * 1e-6, rs.plants[0]);
         ImGui::Text("shadow casters %d + %d  %.2f Mtri", rs.meshes[1], rs.meshes[2],
                     double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
         ImGui::Checkbox("tint by LOD", &lodTint);
@@ -315,7 +315,8 @@ bool run(const Options& opt) {
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
-        for (const CellMesh& m : changes.uploads) renderer.uploadCell(m.cell, m.lod, m.vertices);
+        for (const CellMesh& m : changes.uploads)
+            renderer.uploadCell(m.cell, m.lod, m.vertices, m.plants);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         settled = shotPhase && world.idle() ? settled + 1 : 0;
 
@@ -339,10 +340,11 @@ bool run(const Options& opt) {
                         opt.shot.c_str(), w, h, frame);
             const World::Stats& ws = world.stats();
             const Renderer::Stats& rs = renderer.stats();
-            std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes %.2f Mtri, "
-                        "shadow %.2f Mtri\n",
+            std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
+                        "%.2f Mtri, shadow %.2f Mtri\n",
                         ws.resident[0], ws.resident[1], ws.resident[2],
-                        double(ws.bytes) / (1 << 20), rs.meshes[0], double(rs.triangles[0]) * 1e-6,
+                        double(ws.bytes) / (1 << 20), rs.meshes[0], rs.plants[0],
+                        double(rs.triangles[0]) * 1e-6,
                         double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
             running = false;
         }

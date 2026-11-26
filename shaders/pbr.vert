@@ -7,6 +7,9 @@ layout(location = 2) in vec2 aUv;        // metres along the surface
 layout(location = 3) in vec3 aColor;     // linear tint
 layout(location = 4) in uint aMaterial;  // material array layer
 layout(location = 5) in uint aWindowId;  // 0 = not a window
+// Instanced plants (src/instancing.hpp, gen::Instance): xyz position, w yaw; rgb tint, w scale.
+layout(location = 6) in vec4 iPosYaw;
+layout(location = 7) in vec4 iTintScale;
 
 // Camera-relative rendering: positions are mesh-local; uOffset moves the mesh's origin to
 // render space (world minus the render origin, which follows the camera's cell in xz; y stays
@@ -14,6 +17,7 @@ layout(location = 5) in uint aWindowId;  // 0 = not a window
 uniform mat4 uViewProj;
 uniform vec3 uOffset;
 uniform vec3 uTint;  // debug LOD tint, 1 = off
+uniform bool uInstanced;
 
 out vec3 vWorldPos;  // render space
 out vec3 vNormal;
@@ -24,10 +28,18 @@ flat out uint vWindowId;
 
 void main() {
     vWindowId = aWindowId;
-    vWorldPos = aPos + uOffset;
-    vNormal = aNormal;
+    vec3 pos = aPos, normal = aNormal, color = aColor;
+    if (uInstanced) {
+        float c = cos(iPosYaw.w), s = sin(iPosYaw.w);
+        mat2 turn = mat2(c, -s, s, c);  // +x towards -z for positive yaw (about +y)
+        pos = vec3(turn * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz;
+        normal = vec3(turn * normal.xz, normal.y).xzy;
+        color *= iTintScale.rgb;
+    }
+    vWorldPos = pos + uOffset;
+    vNormal = normal;
     vUv = aUv;
-    vColor = aColor * uTint;
+    vColor = color * uTint;
     vMaterial = aMaterial;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
 }

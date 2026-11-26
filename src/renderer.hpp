@@ -9,8 +9,10 @@
 
 #include "camera.hpp"
 #include "cull.hpp"
+#include "gen/plants.hpp"
 #include "gl.hpp"
 #include "grid.hpp"
+#include "instancing.hpp"
 #include "materials.hpp"
 #include "ocean.hpp"
 #include "scene.hpp"
@@ -34,8 +36,9 @@ public:
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
     // if a new one fails.
     void reloadShaders();
-    // Replaces / frees one streamed cell's mesh (cell-local vertices).
-    void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices);
+    // Replaces / frees one streamed cell's mesh (cell-local vertices) and plants.
+    void uploadCell(grid::CellCoord cell, int lod, const std::vector<Vertex>& vertices,
+                    const gen::Instances& plants);
     void evictCell(grid::CellCoord cell);
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
@@ -53,7 +56,8 @@ public:
     static constexpr int kPasses = 1 + shadow::kCascades;
     struct Stats {
         std::array<int, kPasses> meshes{};          // drawn after frustum culling
-        std::array<long long, kPasses> triangles{};
+        std::array<long long, kPasses> triangles{};  // meshes + instanced plants
+        std::array<long long, kPasses> plants{};     // instances drawn
         int total = 0;                              // non-empty meshes resident
     };
     const Stats& stats() const { return stats_; }
@@ -93,6 +97,7 @@ private:
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     std::unordered_map<std::uint64_t, Mesh> cells_;
+    Instancing plants_;
     gl::VertexArray vao_;       // Vertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)
 
