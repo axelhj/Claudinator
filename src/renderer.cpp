@@ -266,6 +266,9 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setVec3(pbr_, "uEye", camera.pos);
     setVec3(pbr_, "uCameraForward", camera.forward());
     glUniform1ui(glGetUniformLocation(pbr_.get(), "uDebugOff"), debugOff_);
+    const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
+    glUniform1f(glGetUniformLocation(pbr_.get(), "uCloudTime"), cloudTime);
+    glBindTextureUnit(8, skyBake_.cloudMap());
     glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));
     glUniformMatrix4fv(glGetUniformLocation(pbr_.get(), "uShadowMatrix"), shadow::kCascades,
                        GL_FALSE, glm::value_ptr(shadowMatrix[0]));
@@ -289,19 +292,18 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     setMat4(sky_, "uInvViewProj", glm::inverse(viewProj));
     setVec3(sky_, "uCameraPos", camera.pos);
     glUniform2f(glGetUniformLocation(sky_.get(), "uRenderOrigin"), float(o.x), float(o.y));
-    glUniform1f(glGetUniformLocation(sky_.get(), "uCloudTime"),
-                float(std::fmod(cloudSeconds, 86400.0)));
-    glBindTextureUnit(8, skyBake_.cloudMap());
+    glUniform1f(glGetUniformLocation(sky_.get(), "uCloudTime"), cloudTime);
     glBindVertexArray(emptyVao_.get());
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDepthMask(GL_TRUE);
+    glDepthFunc(GL_GREATER);
     glDisable(GL_DEPTH_TEST);
     gpuTimer_.mark(kGpuSky);
 
     // The sea, over the opaque scene (it reads that scene's depth).
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
-    ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), skyBake_.envMap(),
-                emptyVao_.get());
+    ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), cloudTime,
+                skyBake_.envMap(), emptyVao_.get());
     gpuTimer_.mark(kGpuOcean);
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);

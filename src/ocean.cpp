@@ -29,7 +29,7 @@ void Ocean::copyDepth(GLuint sceneFbo, glm::ivec2 size) {
 }
 
 void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 renderOrigin,
-                 float seconds, GLuint envMap, GLuint emptyVao) const {
+                 float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao) const {
     if (!program) return;
     const GLuint p = program.get();
     glUseProgram(p);
@@ -41,6 +41,7 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     glUniform2f(glGetUniformLocation(p, "uRenderOrigin"), float(renderOrigin.x),
                 float(renderOrigin.y));
     glUniform1f(glGetUniformLocation(p, "uTime"), seconds);
+    glUniform1f(glGetUniformLocation(p, "uCloudTime"), cloudSeconds);
     glBindTextureUnit(2, envMap);
     glBindTextureUnit(5, depth_.get());
 

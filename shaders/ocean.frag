@@ -6,12 +6,14 @@
 // thickness comes from the copied scene depth, red fading first. Foam where it is shallow.
 // Dual-source blending: final = oColor + (1 - oOpacity) * scene, per channel.
 #include "common.glsl"
+#include "clouds.glsl"
 
 in vec3 vWorldPos;
 
 uniform vec3 uCameraPos;
 uniform vec2 uRenderOrigin;  // world xz of the render-space origin
 uniform float uTime;         // seconds
+uniform float uCloudTime;    // seconds on the cloud clock (clouds.glsl)
 uniform mat4 uInvViewProj;
 layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 5) uniform sampler2D uSceneDepth;  // resolved opaque depth
@@ -117,10 +119,11 @@ void main() {
     a *= a;
     float NdotH = max(dot(n, h), 0.0), NdotL = max(dot(n, kSunDir), 0.0);
     float D = a * a / (PI * pow(NdotH * NdotH * (a * a - 1.0) + 1.0, 2.0));
-    vec3 glint = kSunColor * kSunIlluminance * NdotL * D * F / max(4.0 * NdotV, 1e-3);
+    float cloud = cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
+    vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * F / max(4.0 * NdotV, 1e-3);
 
     // Light scattered back out of the water body.
-    vec3 light = kSunColor * kSunIlluminance * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));
+    vec3 light = kSunColor * kSunIlluminance * cloud * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 body = kScatter * light / PI;
 
     // Foam: a ragged rim at the waterline, and broken surf lines that roll in over the shallows
@@ -136,7 +139,7 @@ void main() {
     surf *= smoothstep(0.35, 0.65, valueNoise(world * 0.05 + uTime * 0.02));  // broken crests
     float foam = clamp(rim * smoothstep(0.2, 0.5, grain) + surf * smoothstep(0.4, 0.75, grain),
                        0.0, 1.0) * 0.9;
-    vec3 foamColor = vec3(0.85) * (kSunColor * kSunIlluminance * max(dot(n, kSunDir), 0.0) +
+    vec3 foamColor = vec3(0.85) * (kSunColor * kSunIlluminance * cloud * max(dot(n, kSunDir), 0.0) +
                                    PI * skyRadiance(vec3(0.0, 1.0, 0.0))) / PI;
 
     vec3 water = F * reflection + glint + (1.0 - F) * body * (1.0 - T);

@@ -28,7 +28,8 @@ void main() {
         vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
         vec4 clouds = marchClouds(origin, dir, uCloudTime, jitter);
         // Far clouds fade into the horizon haze.
-        float haze = smoothstep(0.02, 0.25, dir.y);
+        float t0 = (kCloudBase - origin.y) / dir.y;
+        float haze = smoothstep(0.02, 0.25, dir.y) * exp(-t0 / 14000.0);
         c = mix(sky, c * clouds.a + clouds.rgb, haze);
     }
     oColor = vec4(c, 1.0);

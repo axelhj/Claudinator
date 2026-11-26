@@ -8,6 +8,7 @@
 #include "foliage.glsl"
 #include "impostor.glsl"
 #include "lod_fade.glsl"
+#include "clouds.glsl"
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -22,6 +23,7 @@ uniform vec3 uCameraForward;
 // Debug switches (Renderer::DebugOff): 1 shadows, 2 painted mullions, 4 interior mapping,
 // 8 LOD2 painted windows. A set bit turns the feature off.
 uniform uint uDebugOff;
+uniform float uCloudTime;  // seconds on the cloud clock (clouds.glsl)
 
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
 layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
@@ -289,6 +291,7 @@ void main() {
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
     float shadow = leaf || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
+    shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
 
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.

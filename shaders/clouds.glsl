@@ -35,7 +35,7 @@ float henyeyGreenstein(float cosTheta, float g) {
 float cloudShadow(vec3 p, float seconds) {
     float t = max(0.5 * (kCloudBase + kCloudTop) - p.y, 0.0) / kSunDir.y;
     float coverage = cloudCoverage(p.xz + kSunDir.xz * t, seconds);
-    return mix(1.0, 0.3, smoothstep(0.05, 0.35, coverage));
+    return mix(1.0, 0.4, smoothstep(0.05, 0.35, coverage));
 }
 
 // Clouds seen from `origin` (world, below the layer) along `dir` (up): rgb = in-scattered light,

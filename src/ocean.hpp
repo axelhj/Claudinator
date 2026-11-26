@@ -17,7 +17,7 @@ public:
     // Draws into the bound framebuffer. Matrices and positions are in render space; renderOrigin
     // is the world xz of its origin, so the waves stay put in the world.
     void draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 renderOrigin,
-              float seconds, GLuint envMap, GLuint emptyVao) const;
+              float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao) const;
 
 private:
     gl::Texture depth_;
