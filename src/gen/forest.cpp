@@ -38,16 +38,20 @@ Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
-    if (h < 2.5 || h > 300.0) return 0.0f;  // beach, sea, bare peaks
-    if (town::slopeAt(island, p) > 0.6) return 0.0f;  // cliffs
+    if (h < 2.5 || h > 280.0) return 0.0f;  // beach, sea, bare peaks
+    if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood >= 0 && !r.green) return 0.0f;  // built land
-    if (r.hood < 0 && !r.green) return 0.0f;   // farmland
+    if (r.hood < 0 && !r.green) {  // farmland: only upland pasture goes back to woods
+        const town::Farm f = plan.farmAt(p);
+        if (h < 60.0 || town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) return 0.0f;
+    }
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
     // Clearings and thinner stands: noise a few hundred metres across, warped by a finer one.
     const std::uint64_t s = rng::hash(plan.seed(), 0xF0E);
     const double n = noise::fbm(s, p / 260.0, 3) + 0.35 * noise::fbm(s + 1, p / 60.0, 2);
-    return float(std::clamp((n + 0.25) * 1.6, 0.0, 0.85));
+    const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);  // pine-clad slopes
+    return float(std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85));
 }
 
 void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
@@ -103,6 +107,49 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const Model b = palmetto ? pick(r, Model::PalmettoA, 2) : pick(r, Model::BushA, 3);
             out.push_back({b, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
                            r.uniform(0.0f, 2.0f * kPi), r.uniform(0.9f, 1.4f), glm::vec3(tone)});
+        }
+}
+
+void addCanopy(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    if (lod < 2) return;
+    constexpr int n = 16;  // quads per side
+    constexpr double step = grid::kCellSize / n;
+    const glm::dvec2 origin = grid::cellOrigin(cell);
+    const std::uint64_t seed = rng::hash(plan.seed(), 0xCA70);
+    std::vector<glm::vec3> pos((n + 1) * (n + 1));
+    std::vector<float> cover(pos.size());
+    bool any = false;
+    for (int j = 0; j <= n; ++j)
+        for (int i = 0; i <= n; ++i) {
+            const glm::dvec2 p = origin + glm::dvec2(i, j) * step;
+            const float c = glm::smoothstep(0.1f, 0.35f, forestDensity(plan, p));
+            const double g = plan.island().ground(p);
+            const double lump = 2.5 * noise::fbm(seed, p / 40.0, 2);
+            const float h = float(g + (c > 0.0f ? double(c) * (kCanopyHeight + lump) : -2.0));
+            const std::size_t k = std::size_t(j * (n + 1) + i);
+            pos[k] = {float(i * step), c > 0.0f ? h : float(g) - 2.0f, float(j * step)};
+            cover[k] = c;
+            any = any || c > 0.0f;
+        }
+    if (!any) return;
+    const auto at = [&](int i, int j) {
+        return pos[std::size_t(std::clamp(j, 0, n) * (n + 1) + std::clamp(i, 0, n))];
+    };
+    const auto normal = [&](int i, int j) {
+        return glm::normalize(glm::cross(at(i, j + 1) - at(i, j - 1), at(i + 1, j) - at(i - 1, j)));
+    };
+    const glm::vec3 tint(0.5f, 0.6f, 0.45f);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const int c[4][2] = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};  // ccw from above
+            float most = 0.0f;
+            for (const auto& q : c) most = std::max(most, cover[std::size_t(q[1] * (n + 1) + q[0])]);
+            if (most <= 0.0f) continue;
+            for (int k : {0, 1, 2, 0, 2, 3}) {
+                const glm::vec3 p = at(c[k][0], c[k][1]);
+                out.push_back({p, normal(c[k][0], c[k][1]), {p.x, p.z}, tint,
+                               std::uint32_t(Material::Leaves), 0u});
+            }
         }
 }
 
