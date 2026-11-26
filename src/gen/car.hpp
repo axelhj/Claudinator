@@ -19,4 +19,15 @@ std::vector<Vertex> carMesh(Model m, int lod);
 // Half the car's bounding box (x width, y height, z length); the box stands on y = 0.
 glm::vec3 carHalfExtents(Model m);
 
+// What driving needs (phys::Vehicle): wheels at (±track, wheelR, ±wheelbase / 2).
+struct CarSpec {
+    float length, width, wheelR, wheelbase, track, wheelHalfWidth, mass;
+    glm::vec3 half;  // carHalfExtents
+};
+CarSpec carSpec(Model m);
+// A driven car in parts: LOD 0 without its wheels, and one wheel centred on the origin (axle
+// along x, hub toward +x; turn it half round for the left side).
+std::vector<Vertex> carBody(Model m);
+std::vector<Vertex> carWheel(Model m);
+
 }  // namespace gen

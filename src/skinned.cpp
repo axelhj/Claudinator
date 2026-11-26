@@ -17,13 +17,12 @@ struct SkinAttrib {
 
 }  // namespace
 
-void Skinned::init(const anim::Rig& rig, const std::vector<anim::SkinVertex>& extra,
-                   int jointsPerCharacter) {
+void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerInstance) {
     std::vector<PackedVertex> verts;
     std::vector<SkinAttrib> skin;
     const auto add = [&](const anim::SkinVertex& v) {
         verts.push_back(pack::vertex({v.pos, v.normal, glm::vec2(0.0f), v.color,
-                                      std::uint32_t(Material::TrimPaint), 0}));
+                                      std::uint32_t(v.material), 0}));
         // Weights sum to exactly 255: the matrices carry the offset to the render origin, so
         // a sum off by 1/255 would move the vertex by 0.4% of that distance.
         SkinAttrib a{};
@@ -37,10 +36,9 @@ void Skinned::init(const anim::Rig& rig, const std::vector<anim::SkinVertex>& ex
         a.weights[largest] = std::uint8_t(a.weights[largest] + 255 - sum);
         skin.push_back(a);
     };
-    for (const anim::SkinVertex& v : rig.vertices) add(v);
-    for (const anim::SkinVertex& v : extra) add(v);
+    for (const anim::SkinVertex& v : vertices) add(v);
     count_ = GLsizei(verts.size());
-    perCharacter_ = jointsPerCharacter;
+    perCharacter_ = jointsPerInstance;
 
     GLuint id = 0;
     glCreateBuffers(1, &id);

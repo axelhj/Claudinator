@@ -145,7 +145,8 @@ std::vector<SkinVertex> Animator::itemMesh(int joint) {
         SkinVertex s;
         s.pos = x.pos;
         s.normal = x.normal;
-        s.color = x.material == std::uint32_t(Material::Rubber) ? glm::vec3(0.05f) : glm::vec3(0.3f);
+        s.color = x.color;
+        s.material = Material(x.material);
         s.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
         out.push_back(s);
     }

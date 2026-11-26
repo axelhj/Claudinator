@@ -5,6 +5,8 @@
 // Loading is in gltf_load.cpp (cgltf).
 #pragma once
 
+#include "material_id.hpp"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -53,6 +55,7 @@ struct SkinVertex {
     glm::vec3 color{1.0f};  // the material's base colour (linear)
     glm::u8vec4 joints{0};  // indices into Rig::joints
     glm::vec4 weights{1.0f, 0.0f, 0.0f, 0.0f};
+    Material material = Material::TrimPaint;
 };
 
 struct Rig {

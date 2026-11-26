@@ -30,6 +30,8 @@ class World {
 public:
     static constexpr float kStep = 1.0f / 60.0f;
     static constexpr int kMaxSteps = 4;  // per frame; a slower frame drops the rest
+    // Static scenery (Jolt's default is 0.2; tyres grip with sqrt(tyre x ground)).
+    static constexpr float kGroundFriction = 0.8f;
 
     World();
     ~World();

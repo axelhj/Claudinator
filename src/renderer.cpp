@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 
+#include "gen/car.hpp"
 #include "scene.hpp"
 
 #include <glm/gtc/type_ptr.hpp>
@@ -33,6 +34,45 @@ constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
 
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
     showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
+}
+
+void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
+    struct Batch {
+        std::vector<glm::dvec3> origins;
+        std::vector<glm::mat4> joints;
+    };
+    std::map<std::uint64_t, Batch> batches;
+    for (const VehicleDraw& d : vehicles) {
+        const glm::uvec3 c(glm::clamp(d.paint, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const std::uint64_t key = std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
+        Skinned& s = vehicles_[key];
+        if (!s.ready()) {  // body on joint 0, the wheels on 1..4
+            std::vector<anim::SkinVertex> v;
+            const auto add = [&](const std::vector<Vertex>& mesh, int joint) {
+                for (const Vertex& x : mesh) {
+                    anim::SkinVertex sv;
+                    sv.pos = x.pos;
+                    sv.normal = x.normal;
+                    sv.material = Material(x.material);
+                    sv.color = sv.material == Material::CarPaint ? x.color * glm::vec3(c) / 255.0f : x.color;
+                    sv.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
+                    v.push_back(sv);
+                }
+            };
+            add(gen::carBody(d.model), 0);
+            const std::vector<Vertex> wheel = gen::carWheel(d.model);
+            for (int w = 1; w <= 4; ++w) add(wheel, w);
+            s.init(v, 5);
+        }
+        Batch& b = batches[key];
+        b.origins.push_back(d.origin);
+        b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
+    }
+    for (auto& [key, s] : vehicles_) {
+        const auto it = batches.find(key);
+        if (it == batches.end()) s.set({}, {});
+        else s.set(std::move(it->second.origins), std::move(it->second.joints));
+    }
 }
 
 void Renderer::setPlazaHeight(double y) {
@@ -77,6 +117,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
     glUniform1i(ditherLoc, 0);
     triangles += characters_.draw(program);
+    for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: two-sided (leaf cards), so no back-face culling.
@@ -254,6 +295,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     }
 
     characters_.prepare(renderOrigin);
+    for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =

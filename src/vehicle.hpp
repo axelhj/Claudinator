@@ -1,0 +1,64 @@
+// A drivable car (pure, Jolt): a dynamic box body over four raycast-free wheels (a Jolt
+// VehicleConstraint with a WheeledVehicleController, front-wheel steering, all-wheel brakes,
+// handbrake on the rear). Sized from gen::CarSpec. The body's origin is the car model's
+// origin (front +z, standing on y = 0), so the drawn mesh uses the body transform as is.
+#pragma once
+
+#include "gen/car.hpp"
+#include "physics.hpp"
+
+#include <Jolt/Physics/Vehicle/VehicleConstraint.h>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <array>
+
+namespace phys {
+
+struct DriveInput {
+    float throttle = 0.0f;  // -1 reverse .. 1 forward
+    float steer = 0.0f;     // -1 left .. 1 right
+    bool handbrake = false;
+};
+
+class Vehicle {
+public:
+    static constexpr float kMaxSteer = 0.6f;  // rad at walking pace, less when fast
+
+    // At world `pos` (the model origin), turned `yaw` about +y (model +z -> (sin, 0, cos)).
+    Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float yaw);
+    ~Vehicle();
+    Vehicle(const Vehicle&) = delete;
+    Vehicle& operator=(const Vehicle&) = delete;
+
+    void drive(const DriveInput& in, float dt);  // before the steps of a frame
+    void afterStep();                            // after each World::step
+
+    // Body (model space -> world) between the last two steps; wheels relative to the body
+    // (front-left, front-right, rear-left, rear-right, gen::carWheel space).
+    glm::mat4 body(float alpha) const;
+    std::array<glm::mat4, 4> wheels() const;
+    glm::vec3 position() const { return cur_.pos; }
+    glm::vec3 velocity() const;
+    float forwardSpeed() const;  // m/s along the car's +z
+    float heading() const;       // Camera yaw of the car's +z (0 = -z)
+    JPH::BodyID id() const { return body_; }
+    const gen::CarSpec& spec() const { return spec_; }
+
+private:
+    struct Pose {
+        glm::vec3 pos{0.0f};
+        glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
+    };
+    Pose read() const;
+
+    World& world_;
+    gen::CarSpec spec_;
+    JPH::BodyID body_;
+    JPH::Ref<JPH::VehicleConstraint> constraint_;
+    Pose prev_, cur_;
+    float steer_ = 0.0f;
+};
+
+}  // namespace phys

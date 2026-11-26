@@ -1,7 +1,7 @@
-// Skinned characters (GL): one rig's mesh (anim::Rig, bind space) with its joint indices and
-// weights, drawn instanced; every character's joint matrices go in one storage buffer
-// (shaders/skin.glsl). Characters are set each frame as a world origin plus joint matrices
-// relative to it; draw() turns them into render space and uploads them once per frame.
+// Skinned meshes (GL): one mesh whose vertices are bound to joints (a character's rig, or a
+// car's body and wheels), drawn instanced; every instance's joint matrices go in one storage
+// buffer (shaders/skin.glsl). Instances are set each frame as a world origin plus joint
+// matrices relative to it; prepare() turns them into render space and uploads them.
 #pragma once
 
 #include "anim/rig.hpp"
@@ -13,8 +13,8 @@
 
 class Skinned {
 public:
-    // Uploads the rig's mesh. Extra joints past the rig's (items) may follow in each set.
-    void init(const anim::Rig& rig, const std::vector<anim::SkinVertex>& extra, int jointsPerCharacter);
+    // Uploads the mesh; each instance has `jointsPerInstance` matrices.
+    void init(const std::vector<anim::SkinVertex>& vertices, int jointsPerInstance);
     bool ready() const { return count_ > 0; }
     // Replaces the characters drawn: origins[i] gets matrices [i * joints, (i + 1) * joints).
     void set(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints);

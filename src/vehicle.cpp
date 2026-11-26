@@ -1,0 +1,143 @@
+#include "vehicle.hpp"
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+namespace phys {
+
+namespace {
+
+constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;  // m
+constexpr float kRestLength = 0.23f;  // the spring's length under the car's weight (measured)
+
+}  // namespace
+
+Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float yaw)
+    : world_(world), spec_(spec) {
+    // Body: a box from the wheel tops' height to the roof, centre of mass low.
+    const float bottom = spec.wheelR, top = spec.half.y * 2.0f;
+    const JPH::Vec3 half(spec.half.x, 0.5f * (top - bottom), spec.half.z);
+    JPH::RefConst<JPH::Shape> box = new JPH::BoxShape(half, 0.05f);
+    JPH::RefConst<JPH::Shape> placed =
+        JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * (top + bottom), 0.0f),
+                                            JPH::Quat::sIdentity(), box).Create().Get();
+    JPH::RefConst<JPH::Shape> shape =
+        JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, -0.35f * (top - bottom), 0.0f), placed)
+            .Create().Get();
+    JPH::BodyCreationSettings body(shape, JPH::RVec3(pos.x, pos.y, pos.z),
+                                   JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
+                                   JPH::EMotionType::Dynamic, layers::kMoving);
+    body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+    body.mMassPropertiesOverride.mMass = spec.mass;
+    JPH::BodyInterface& bi = world.bodies();
+    body_ = bi.CreateAndAddBody(body, JPH::EActivation::Activate);
+
+    JPH::VehicleConstraintSettings vehicle;
+    vehicle.mMaxPitchRollAngle = JPH::DegreesToRadians(60.0f);
+    const float fz = spec.wheelbase * 0.5f;
+    const JPH::Vec3 at[4] = {{spec.track, 0.0f, fz}, {-spec.track, 0.0f, fz},
+                             {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
+    for (int i = 0; i < 4; ++i) {
+        JPH::WheelSettingsWV* w = new JPH::WheelSettingsWV;
+        w->mPosition = at[i] + JPH::Vec3(0.0f, spec.wheelR + kRestLength, 0.0f);
+        w->mSuspensionMinLength = kSuspensionMin;
+        w->mSuspensionMaxLength = kSuspensionMax;
+        w->mSuspensionSpring.mFrequency = 1.6f;
+        w->mSuspensionSpring.mDamping = 0.6f;
+        w->mRadius = spec.wheelR;
+        w->mWidth = 2.0f * spec.wheelHalfWidth;
+        w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
+        w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
+        vehicle.mWheels.push_back(w);
+    }
+    JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
+    controller->mEngine.mMaxTorque = 0.8f * spec.mass;  // N m: 0-100 km/h in about 9 s
+    controller->mTransmission.mClutchStrength = 40.0f;
+    controller->mDifferentials.resize(1);
+    controller->mDifferentials[0].mLeftWheel = 0;  // front-wheel drive
+    controller->mDifferentials[0].mRightWheel = 1;
+    vehicle.mController = controller;
+    vehicle.mAntiRollBars.resize(2);
+    vehicle.mAntiRollBars[0].mLeftWheel = 0, vehicle.mAntiRollBars[0].mRightWheel = 1;
+    vehicle.mAntiRollBars[1].mLeftWheel = 2, vehicle.mAntiRollBars[1].mRightWheel = 3;
+
+    JPH::Body* b = world.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
+    constraint_ = new JPH::VehicleConstraint(*b, vehicle);
+    constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kMoving));
+    world.system().AddConstraint(constraint_);
+    world.system().AddStepListener(constraint_);
+    prev_ = cur_ = read();
+}
+
+Vehicle::~Vehicle() {
+    world_.system().RemoveStepListener(constraint_);
+    world_.system().RemoveConstraint(constraint_);
+    world_.bodies().RemoveBody(body_);
+    world_.bodies().DestroyBody(body_);
+}
+
+Vehicle::Pose Vehicle::read() const {
+    const JPH::BodyInterface& bi = world_.bodies();
+    const JPH::RVec3 p = bi.GetPosition(body_);
+    const JPH::Quat q = bi.GetRotation(body_);
+    return {{float(p.GetX()), float(p.GetY()), float(p.GetZ())}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
+}
+
+glm::vec3 Vehicle::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
+
+float Vehicle::forwardSpeed() const { return glm::dot(velocity(), cur_.rot * glm::vec3(0, 0, 1)); }
+
+float Vehicle::heading() const {
+    const glm::vec3 f = cur_.rot * glm::vec3(0, 0, 1);
+    return std::atan2(f.x, -f.z);
+}
+
+void Vehicle::drive(const DriveInput& in, float dt) {
+    const float speed = forwardSpeed();
+    float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = 0.0f;
+    if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
+    // Steering eases toward the stick and narrows with speed.
+    const float limit = 1.0f / (1.0f + std::abs(speed) * 0.06f);
+    steer_ += (std::clamp(in.steer, -1.0f, 1.0f) * limit - steer_) * std::min(dt * 6.0f, 1.0f);
+    auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
+    // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
+    c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
+    if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
+        world_.bodies().ActivateBody(body_);
+}
+
+void Vehicle::afterStep() {
+    prev_ = cur_;
+    cur_ = read();
+}
+
+glm::mat4 Vehicle::body(float alpha) const {
+    const glm::vec3 p = glm::mix(prev_.pos, cur_.pos, alpha);
+    const glm::quat q = glm::slerp(prev_.rot, cur_.rot, alpha);
+    return glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q);
+}
+
+std::array<glm::mat4, 4> Vehicle::wheels() const {
+    std::array<glm::mat4, 4> out{};
+    for (int i = 0; i < 4; ++i) {
+        // Wheel mesh +x is its hub: outward, i.e. against Jolt's wheel right on the left side.
+        const JPH::Mat44 m = constraint_->GetWheelLocalTransform(
+            JPH::uint(i), i % 2 == 0 ? -JPH::Vec3::sAxisX() : JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
+        glm::mat4 g;
+        for (int c = 0; c < 4; ++c)
+            for (int r = 0; r < 4; ++r) g[c][r] = m(JPH::uint(r), JPH::uint(c));
+        out[std::size_t(i)] = g;
+    }
+    return out;
+}
+
+}  // namespace phys

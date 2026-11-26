@@ -25,11 +25,13 @@
 #include "shadow.hpp"
 #include "skinned.hpp"
 #include "sky.hpp"
+#include "vehicle_draw.hpp"
 
 #include <glm/glm.hpp>
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,8 +59,12 @@ public:
     void setShowcase(const std::vector<Vertex>& vertices);
     // Skinned characters (skinned.hpp): the rig's mesh plus extra parts, `joints` per character.
     void initCharacters(const anim::Rig& rig, const std::vector<anim::SkinVertex>& extra, int joints) {
-        characters_.init(rig, extra, joints);
+        std::vector<anim::SkinVertex> v = rig.vertices;
+        v.insert(v.end(), extra.begin(), extra.end());
+        characters_.init(v, joints);
     }
+    // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
+    void setVehicles(const std::vector<VehicleDraw>& vehicles);
     // The characters this frame: world feet and their joint matrices (see Skinned::set).
     void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints) {
         characters_.set(std::move(origins), std::move(joints));
@@ -118,6 +124,7 @@ private:
     GpuTimer<kGpuSections> gpuTimer_;
     GpuMesh testScene_, showcase_;
     Skinned characters_;
+    std::map<std::uint64_t, Skinned> vehicles_;  // per model and paint
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     CellMeshes cells_;

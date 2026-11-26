@@ -94,7 +94,40 @@ Profile circle(glm::vec2 centre, float r, int n) {
 const Surface kPaint{Material::CarPaint}, kGlass{Material::Glass, {0.6f, 0.65f, 0.7f}};
 const Surface kRubber{Material::Rubber}, kMetal{Material::Aluminum};
 
+constexpr float kWheelInset = 0.13f, kWheelHalfWidth = 0.12f;
+
+// One wheel round (x, y, z) = (centre x, wheelR, axle z): tyre, hub on the outer side.
+void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
+    const float x0 = c.x - kWheelHalfWidth, x1 = c.x + kWheelHalfWidth;
+    prism(m, circle({c.z, c.y}, s.wheelR, 14), x0, x1, kRubber, [](std::size_t) { return kRubber; });
+    const float out = outerPlusX ? x1 + 0.005f : x0 - 0.005f;
+    std::vector<glm::vec3> hub;
+    for (const glm::vec2& q : circle({c.z, c.y}, s.wheelR * 0.62f, 10)) hub.push_back({out, q.y, q.x});
+    m.surface = kMetal;
+    cap(m, hub, {outerPlusX ? 1.0f : -1.0f, 0.0f, 0.0f});
+}
+
+std::vector<Vertex> build(Model model, int lod, bool wheels);
+
 }  // namespace
+
+CarSpec carSpec(Model m) {
+    const Shape s = shapeOf(m);
+    const float mass = m == Model::Hatchback ? 1150.0f : m == Model::Sedan ? 1400.0f : 1900.0f;
+    return {s.length, s.width, s.wheelR, s.wheelbase, s.width * 0.5f - kWheelInset,
+            kWheelHalfWidth, mass, carHalfExtents(m)};
+}
+
+std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true); }
+std::vector<Vertex> carBody(Model model) { return build(model, 0, false); }
+
+std::vector<Vertex> carWheel(Model model) {
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    const Shape s = shapeOf(model);
+    addWheel(m, s, {0.0f, 0.0f, 0.0f}, true);
+    return v;
+}
 
 glm::vec3 carHalfExtents(Model m) {
     const Shape s = shapeOf(m);
@@ -103,7 +136,9 @@ glm::vec3 carHalfExtents(Model m) {
     return {s.width * 0.5f, top * 0.5f, s.length * 0.5f};
 }
 
-std::vector<Vertex> carMesh(Model model, int lod) {
+namespace {
+
+std::vector<Vertex> build(Model model, int lod, bool wheels) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = shapeOf(model);
@@ -155,16 +190,8 @@ std::vector<Vertex> carMesh(Model model, int lod) {
         return v;
     }
     for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
-        for (const float x : {hw - 0.13f, -hw + 0.13f}) {
-            const float x0 = x - 0.12f, x1 = x + 0.12f;
-            prism(m, circle({z, s.wheelR}, s.wheelR, 14), x0, x1, kRubber,
-                  [](std::size_t) { return kRubber; });
-            const float out = x > 0.0f ? x1 + 0.005f : x0 - 0.005f;
-            std::vector<glm::vec3> hub;
-            for (const glm::vec2& q : circle({z, s.wheelR}, s.wheelR * 0.62f, 10)) hub.push_back({out, q.y, q.x});
-            m.surface = kMetal;
-            cap(m, hub, {x > 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f});
-        }
+        for (const float x : {hw - kWheelInset, -hw + kWheelInset})
+            if (wheels) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
 
     {  // bumpers, headlights, tail lights
         const float front = s.length * 0.5f, low = s.body[0].y;
@@ -182,4 +209,5 @@ std::vector<Vertex> carMesh(Model model, int lod) {
     return v;
 }
 
+}  // namespace
 }  // namespace gen
