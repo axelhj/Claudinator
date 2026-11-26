@@ -39,14 +39,6 @@ void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
 
 }  // namespace
 
-glm::vec4 cropAt(const town::Plan& plan, glm::dvec2 p) {
-    if (!plan.farmland(p)) return glm::vec4(0.0f);
-    const Farm f = plan.farmAt(p);
-    const town::Crop c = town::cropOf(f, f.fieldOf(p));
-    if (c == town::Crop::Pasture) return glm::vec4(0.0f);
-    return glm::vec4(town::cropColour(c), 1.0f);
-}
-
 std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Farmstead> out;
     forFarmsNear(plan, cell, [&](const Farm& f) {

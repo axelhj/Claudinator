@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 
+#include "gen/field_mesh.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/rural.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -166,7 +167,8 @@ std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int l
 
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
-    addTerrain(v, plan.island(), cell, lod, [&](glm::dvec2 p) { return cropAt(plan, p); });
+    addTerrain(v, plan.island(), cell, lod);
+    addFields(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);

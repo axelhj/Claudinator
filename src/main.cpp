@@ -70,6 +70,7 @@ constexpr View kViews[] = {
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
     {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope
+    {"field", {-3960.0f, 2.0f, -330.0f}, {-3900.0f, 0.0f, -290.0f}},     // crop rows up close
     {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings

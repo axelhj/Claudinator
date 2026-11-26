@@ -10,7 +10,6 @@
 #include "scene.hpp"
 #include "terrain.hpp"
 
-#include <functional>
 #include <vector>
 
 namespace gen {
@@ -20,12 +19,8 @@ inline constexpr double kTerrainSkipDepth = 30.0;
 int terrainQuads(int lod);    // quads per cell side: 32, 16, 8
 float skirtDepth(int lod);    // metres the edge skirts hang down
 
-// A crop on the ground at a world xz: rgb albedo and how much it replaces the grass (0..1).
-// Passed to the shader as the vertex colour and uv.y.
-using CropFn = std::function<glm::vec4(glm::dvec2)>;
-
 // Appends the cell's terrain (cell-local xz, absolute y) to `out`.
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
-                int lod, const CropFn& crop = {});
+                int lod);
 
 }  // namespace gen

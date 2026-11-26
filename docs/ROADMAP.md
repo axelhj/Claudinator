@@ -110,7 +110,7 @@ look like stairs.
   windows wide (4 rare), smaller footprints with varied setbacks; pad and foundation from the
   building's own footprint (no lot-wide slab); fewer houses.
 - [x] **6R6** Sheds (`src/gen/shed.cpp`): garden sheds and garages in back yards.
-- [ ] **6R7** Fields (`src/gen/field_mesh.*`, `shaders/`): crops as crisp field meshes draped
+- [x] **6R7** Fields (`src/gen/field_mesh.*`, `shaders/`): crops as crisp field meshes draped
   exactly on the terrain triangles, a Crop material with rows along the field, grass margins
   between fields, more pasture; crop vertex colour on the terrain removed.
 - [ ] **6R8** Views, checkpoints, flyover, tag `stage-6r`.

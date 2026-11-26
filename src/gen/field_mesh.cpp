@@ -1,0 +1,136 @@
+#include "gen/field_mesh.hpp"
+
+#include "gen/terrain_mesh.hpp"
+#include "rng.hpp"
+
+#include <array>
+#include <cmath>
+#include <optional>
+
+namespace gen {
+namespace {
+
+using P2 = glm::dvec2;
+
+double cross(P2 a, P2 b) { return a.x * b.y - a.y * b.x; }
+
+// The part of convex polygon `poly` on the inner side of a -> b (sign · cross >= 0).
+std::vector<P2> clip(const std::vector<P2>& poly, P2 a, P2 b, double sign) {
+    std::vector<P2> out;
+    for (std::size_t i = 0; i < poly.size(); ++i) {
+        const P2 p = poly[i], q = poly[(i + 1) % poly.size()];
+        const double dp = sign * cross(b - a, p - a), dq = sign * cross(b - a, q - a);
+        if (dp >= 0.0) out.push_back(p);
+        if ((dp >= 0.0) != (dq >= 0.0)) out.push_back(p + (q - p) * (dp / (dp - dq)));
+    }
+    return out;
+}
+
+// The cell's terrain grid at the LOD, as addTerrain builds it (heights and vertex normals).
+struct TerrainGrid {
+    int n;
+    double step;
+    std::vector<double> h;  // (n + 3)², one ring outside the cell
+
+    TerrainGrid(const terrain::Island& island, P2 origin, int lod)
+        : n(terrainQuads(lod)), step(grid::kCellSize / n), h(std::size_t((n + 3) * (n + 3))) {
+        for (int j = 0; j < n + 3; ++j)
+            for (int i = 0; i < n + 3; ++i)
+                h[std::size_t(j * (n + 3) + i)] = island.ground(origin + P2(i - 1, j - 1) * step);
+    }
+    double H(int i, int j) const { return h[std::size_t((j + 1) * (n + 3) + (i + 1))]; }
+    glm::vec3 normal(int i, int j) const {
+        return glm::normalize(glm::vec3(float(H(i - 1, j) - H(i + 1, j)), float(2.0 * step),
+                                        float(H(i, j - 1) - H(i, j + 1))));
+    }
+};
+
+struct Corner {
+    P2 p;
+    int i, j;
+};
+
+}  // namespace
+
+void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
+    const double lift = lod == 0 ? 0.04 : lod == 1 ? 0.1 : 0.3;
+    std::optional<TerrainGrid> tg;
+    const int i0 = int(std::floor(o.x / town::kFarmPitch)) - 1, i1 = int(std::floor(mx.x / town::kFarmPitch)) + 1;
+    const int j0 = int(std::floor(o.y / town::kFarmPitch)) - 1, j1 = int(std::floor(mx.y / town::kFarmPitch)) + 1;
+    for (int fj = j0; fj <= j1; ++fj)
+        for (int fi = i0; fi <= i1; ++fi) {
+            const town::Farm f = town::farm(plan.seed(), fi, fj);
+            P2 lo(1e9), hi(-1e9);
+            for (int k = 0; k < 4; ++k) {
+                const P2 l = f.local(o + P2(k & 1, k >> 1) * grid::kCellSize);
+                lo = glm::min(lo, l), hi = glm::max(hi, l);
+            }
+            for (int b = int(std::floor(lo.y)); b <= int(std::floor(hi.y)); ++b)
+                for (int a = int(std::floor(lo.x)); a <= int(std::floor(hi.x)); ++a) {
+                    const town::Crop crop = town::cropOf(f, {a, b});
+                    if (crop == town::Crop::Pasture) continue;
+                    const P2 m = kFieldMargin / f.field;
+                    const std::vector<P2> poly{f.pos(a + m.x, b + m.y), f.pos(a + 1 - m.x, b + m.y),
+                                               f.pos(a + 1 - m.x, b + 1 - m.y), f.pos(a + m.x, b + 1 - m.y)};
+                    P2 pl(1e9), ph(-1e9);
+                    for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
+                    if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
+                    // The whole field must be this farm's farmland, off the main roads.
+                    bool ok = true;
+                    for (int k = 0; k < 9 && ok; ++k) {
+                        const P2 q = glm::mix(glm::mix(poly[0], poly[1], 0.5 * (k % 3)),
+                                              glm::mix(poly[3], poly[2], 0.5 * (k % 3)), 0.5 * (k / 3));
+                        ok = plan.farmAt(q) == f && plan.farmland(q) &&
+                             town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * 0.5 + 3.0;
+                    }
+                    if (!ok) continue;
+                    if (!tg) tg.emplace(plan.island(), o, lod);
+                    const TerrainGrid& g = *tg;
+                    Rng r(rng::hash(f.seed, a, b, 7));
+                    const P2 along = r.chance(0.5f) ? f.u : f.v, across(-along.y, along.x);
+                    const glm::vec3 tint = town::cropColour(crop) * 2.0f;
+                    std::vector<P2> local;
+                    for (const P2 p : poly) local.push_back(p - o);
+                    const bool flip = cross(local[1] - local[0], local[2] - local[0]) > 0.0;
+                    const int qi0 = std::max(0, int(std::floor((pl.x - o.x) / g.step)));
+                    const int qi1 = std::min(g.n - 1, int(std::floor((ph.x - o.x) / g.step)));
+                    const int qj0 = std::max(0, int(std::floor((pl.y - o.y) / g.step)));
+                    const int qj1 = std::min(g.n - 1, int(std::floor((ph.y - o.y) / g.step)));
+                    for (int j = qj0; j <= qj1; ++j)
+                        for (int i = qi0; i <= qi1; ++i) {
+                            // The terrain's two triangles of this quad (see addTerrain).
+                            const Corner A{P2(i, j) * g.step, i, j}, B{P2(i + 1, j) * g.step, i + 1, j};
+                            const Corner C{P2(i + 1, j + 1) * g.step, i + 1, j + 1}, D{P2(i, j + 1) * g.step, i, j + 1};
+                            for (const auto& t : {std::array<Corner, 3>{A, D, B}, std::array<Corner, 3>{B, D, C}}) {
+                                const double s = cross(t[1].p - t[0].p, t[2].p - t[0].p);
+                                std::vector<P2> piece = local;
+                                for (int e = 0; e < 3 && piece.size() >= 3; ++e)
+                                    piece = clip(piece, t[std::size_t(e)].p, t[std::size_t((e + 1) % 3)].p, s);
+                                if (piece.size() < 3) continue;
+                                const auto vertex = [&](P2 p) {
+                                    const double w1 = cross(p - t[0].p, t[2].p - t[0].p) / s;
+                                    const double w2 = cross(t[1].p - t[0].p, p - t[0].p) / s, w0 = 1.0 - w1 - w2;
+                                    const double y = w0 * g.H(t[0].i, t[0].j) + w1 * g.H(t[1].i, t[1].j) +
+                                                     w2 * g.H(t[2].i, t[2].j) + lift;
+                                    const glm::vec3 n = glm::normalize(float(w0) * g.normal(t[0].i, t[0].j) +
+                                                                       float(w1) * g.normal(t[1].i, t[1].j) +
+                                                                       float(w2) * g.normal(t[2].i, t[2].j));
+                                    const P2 w = p + o - f.site;
+                                    return Vertex{{float(p.x), float(y), float(p.y)}, n,
+                                                  {float(glm::dot(w, across)), float(glm::dot(w, along))},
+                                                  tint, std::uint32_t(Material::Crop), 0};
+                                };
+                                const Vertex v0 = vertex(piece[0]);
+                                for (std::size_t k = 1; k + 1 < piece.size(); ++k) {
+                                    const Vertex v1 = vertex(piece[k]), v2 = vertex(piece[k + 1]);
+                                    if (flip) out.insert(out.end(), {v0, v2, v1});
+                                    else out.insert(out.end(), {v0, v1, v2});
+                                }
+                            }
+                        }
+                }
+        }
+}
+
+}  // namespace gen

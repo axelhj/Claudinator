@@ -21,6 +21,7 @@ enum class Material : std::uint32_t {
     Rock,
     Fence,  // painted wood: tint with the vertex colour; cut-out pattern in shaders/fence.glsl
     Hedge,
+    Crop,  // rows of a field crop (furrows across uv.x): tint with the vertex colour
     Count
 };
 

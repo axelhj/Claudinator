@@ -12,7 +12,7 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
-          ROCK = 12, FENCE = 13, HEDGE = 14;
+          ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15;
 
 struct Surface {
     vec3 albedo;
@@ -207,6 +207,16 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.8;
         s.height = 0.03 * leaves + 0.02 * clumps;
         s.ao = 0.55 + 0.45 * smoothstep(0.4, 0.9, leaves);
+    } else if (id == CROP) {
+        // Rows across x (3 per tile, 0.67 m apart): plants on the ridges, soil in the furrows,
+        // broken up along the row (y) into tufts.
+        float row = 0.5 + 0.5 * cos(p.x * 3.14159265 * 3.0);
+        float tufts = noise(vec2(p.x, p.y), ivec2(12, 48), 280), n = fbm(p, 8, 285);
+        float plant = smoothstep(0.25, 0.8, row) * (0.7 + 0.3 * tufts);
+        s.albedo = mix(vec3(0.42, 0.36, 0.3), vec3(1.0), plant) * (0.85 + 0.3 * n);
+        s.roughness = 0.9;
+        s.height = 0.05 * row + 0.02 * tufts * row;
+        s.ao = 0.6 + 0.4 * row;
     }
     return s;
 }
