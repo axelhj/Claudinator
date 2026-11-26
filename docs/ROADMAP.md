@@ -89,6 +89,32 @@ Status: [x] done, [ ] todo.
   Known: crop borders are as coarse as the terrain grid (8/16/32 m staircase).
   Flyover (release): 207 fps avg, p99 12.6 ms.
 
+## Stage 6R — Review fixes (after the stage 6 review, before stage 7)
+User review of stage 6: no rectangular street grids (2×2 plots per block looked like a
+chessboard; cells are a rendering aid, houses must not follow them); roads are neat but too
+uniform; houses too wide and too many, too even; villas 1–3 storeys, 2–3 windows across (4 is
+rare); sheds in yards; fields look odd and blurry up close; houses on slabs again; mountains
+look like stairs.
+- [ ] **6R1** Terrain (`src/terrain.cpp`): terraces only in a few noisy cliff bands and with
+  softer risers, so mountains read as slopes, not stairs.
+- [ ] **6R2** Streets (`src/roads.*`, `src/plan.cpp` map): `StreetGrid` gone; every street is a
+  `Road` polyline. Downtown: an irregular grid (block pitch varies per row/column, slight
+  bends). Other hoods: a curving collector through the centre, branches every 50–110 m that
+  curve and end in cul-de-sacs or join another street; industrial gets long straight spurs.
+- [ ] **6R3** Street meshes (`src/gen/road_mesh.cpp`): polylines with sidewalks (cut where
+  another road crosses), cul-de-sac bulbs, lift by road rank; grids code removed.
+- [ ] **6R4** Frontage plots (`src/plots.*`, `src/gen/yard.cpp`): plots walk along each street
+  side with varied widths, depths, gaps and empty lots, set at the corridor's edge; no overlaps
+  (back-to-back conflicts shrink or drop); shared side lines drawn once, ends fenced.
+- [ ] **6R5** Houses (`src/gen/victorian.cpp`, `src/gen/cell.*`): villas 1–3 storeys, 2–3
+  windows wide (4 rare), smaller footprints with varied setbacks; pad and foundation from the
+  building's own footprint (no lot-wide slab); fewer houses.
+- [ ] **6R6** Sheds (`src/gen/shed.cpp`): garden sheds and garages in back yards.
+- [ ] **6R7** Fields (`src/gen/field_mesh.*`, `shaders/`): crops as crisp field meshes draped
+  exactly on the terrain triangles, a Crop material with rows along the field, grass margins
+  between fields, more pasture; crop vertex colour on the terrain removed.
+- [ ] **6R8** Views, checkpoints, flyover, tag `stage-6r`.
+
 ## Stage 7 — Vegetation
 - [ ] **7a1** Instanced renderer: per-cell instance buffers, one mesh per kind and LOD.
 - [ ] **7a2** Broadleaf tree generator with LOD meshes.

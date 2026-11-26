@@ -118,7 +118,7 @@ double Island::landHeight(Landscape type, glm::dvec2 xz) const {
             return 45.0 + 40.0 * noise::fbm(rng::hash(seed_, 11), xz / 1100.0, 5);
         case Landscape::Mountains: break;
     }
-    // Ridged noise along a warped ridge line, then terraced into cliffs.
+    // Ridged noise along a warped ridge line, terraced into cliffs in places.
     const glm::dvec2 p = xz / 1400.0;
     const glm::dvec2 q = xz + 350.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 12), p, 3),
                                                  noise::fbm(rng::hash(seed_, 13), p, 3));
@@ -127,7 +127,9 @@ double Island::landHeight(Landscape type, glm::dvec2 xz) const {
     const double h = 60.0 + crest * (380.0 * (0.55 + 0.45 * noise::ridged(rng::hash(seed_, 14),
                                                                             q / 1800.0, 5)) +
                                      90.0 * noise::ridged(rng::hash(seed_, 15), q / 500.0, 4));
-    return terrace(h, 35.0);
+    // Terraced cliffs only in a few noisy bands; elsewhere the slopes stay smooth.
+    const double bands = glm::smoothstep(0.15, 0.4, noise::fbm(rng::hash(seed_, 16), q / 900.0, 3));
+    return glm::mix(h, terrace(h, 35.0), bands);
 }
 
 Sample Island::sample(glm::dvec2 xz) const {
