@@ -17,7 +17,9 @@ namespace gen::plant {
 
 // Foliage patterns (windowId bits 0..3 on Material::Leaves; 0 = opaque leaf mass).
 enum Pattern : std::uint32_t {
-    kSolid = 0, kBroadleaf = 1, kFrond = 2, kNeedles = 3, kBlades = 4, kMoss = 5, kSmallLeaves = 6
+    kSolid = 0, kBroadleaf = 1, kFrond = 2, kNeedles = 3, kBlades = 4, kMoss = 5, kSmallLeaves = 6,
+    kFlowers = 7,  // blossoms: the vertex colour is their albedo (no leaf texture)
+    kFan = 8,      // palmetto fan: segments spread from the middle of the card's bottom edge
 };
 
 struct Brush {
@@ -42,5 +44,19 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
                Rng& rng, glm::vec3 shadeCentre, const Brush& b);
 // A random unit vector (uniform on the sphere).
 glm::vec3 randomDir(Rng& rng);
+
+// A crown is leaf clusters; each is dressed as a dark leaf mass under `cards` cut-out cards at
+// LOD 0, and as a fuller, lighter mass alone at LOD 1.
+struct Cluster {
+    glm::vec3 centre, radii;
+};
+struct Leafy {
+    Pattern pattern = kBroadleaf;
+    glm::vec3 tint{1.0f};
+    int cards = 22;
+    float cardSize = 1.0f;  // times the cluster's mean radius
+};
+void addCrown(std::vector<Vertex>& out, const std::vector<Cluster>& clusters,
+              glm::vec3 shadeCentre, int lod, std::uint64_t seed, const Leafy& leafy);
 
 }  // namespace gen::plant

@@ -75,6 +75,20 @@ float mossCard(uint seed, vec2 uv, float pixel) {
     return x < 0.22 ? 0.8 + 0.4 * foliageRand(h, 3u) : 0.0;
 }
 
+// Palmetto fan: stiff segments spreading from the middle of the bottom edge, split at the tips.
+float fanCard(uint seed, vec2 uv, float pixel) {
+    vec2 q = vec2(uv.x - 0.5, uv.y) * vec2(2.0, 1.0);
+    float r = length(q), ang = atan(q.x, q.y);  // 0 = straight along the stalk
+    if (r > 1.0 || r < 0.05 || abs(ang) > 1.25) return 0.0;
+    const float n = 20.0;
+    float s = (ang + 1.25) / 2.5 * n;
+    if (pixel * n > 1.2) return foliageDither() < 0.55 ? 1.0 : 0.0;
+    float f = fract(s), split = smoothstep(0.65, 1.0, r);
+    float keep = 0.82 - 0.25 * split;
+    if (f > keep || (split > 0.0 && abs(f - 0.5 * keep) < 0.08 * split)) return 0.0;
+    return 0.8 + 0.35 * foliageRand(seed + uint(s), 6u);
+}
+
 float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;
@@ -84,5 +98,7 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 3u) return leafCard(seed, uv, pixel, 8.0, 0.95, 0.07, 4u, 0.5);   // needles
     if (kind == 5u) return mossCard(seed, uv, pixel);
     if (kind == 6u) return leafCard(seed, uv, pixel, 10.0, 0.55, 0.24, 2u, 0.6);  // small leaves
+    if (kind == 7u) return leafCard(seed, uv, pixel, 5.0, 0.4, 0.36, 2u, 0.5);    // blossoms
+    if (kind == 8u) return fanCard(seed, uv, pixel);
     return 1.0;
 }

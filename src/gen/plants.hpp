@@ -19,9 +19,14 @@ enum class Model : std::uint8_t {
     LiveOakA, LiveOakB,
     PalmA, PalmB, PalmC,
     PineA, PineB, PineC,
+    // Bushes and shrubs (gen/bush.hpp), only drawn near
+    BushA, BushB, BushC,
+    AzaleaA, AzaleaB,
+    PalmettoA, PalmettoB,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);
+inline constexpr int kFirstBush = int(Model::BushA);
 inline constexpr int kPlantLods = 2;  // plant meshes for cell LOD 0 and 1 (none at LOD 2)
 inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chunk for culling
 

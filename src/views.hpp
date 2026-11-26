@@ -22,6 +22,7 @@ constexpr View kViews[] = {
     {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
     {"plants", {0.0f, 16.0f, -4.0f}, {0.0f, 3.0f, 44.0f}},  // every plant model in a row
     {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},  // palms and pines
+    {"bushes", {0.0f, 1.5f, 18.0f}, {0.0f, 0.7f, 24.0f}},  // the bush row
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     // Zones (seed 42: neighbourhood positions from the --map).

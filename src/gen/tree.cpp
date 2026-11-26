@@ -13,35 +13,6 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-struct Cluster {
-    glm::vec3 centre, radii;
-};
-
-// How a crown's clusters are dressed: a dark leaf mass under `cards` cut-out cards at LOD 0;
-// a fuller, lighter mass alone at LOD 1.
-struct Leafy {
-    Pattern pattern = kBroadleaf;
-    glm::vec3 tint{1.0f};
-    int cards = 22;
-    float cardSize = 1.0f;  // times the cluster's mean radius
-};
-
-void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm::vec3 shadeCentre,
-              int lod, std::uint64_t seed, const Leafy& leafy) {
-    Rng r(rng::hash(seed, 1));
-    for (std::size_t k = 0; k < clusters.size(); ++k) {
-        const Cluster& c = clusters[k];
-        const glm::vec3 tint = leafy.tint * r.uniform(0.85f, 1.1f);
-        Rng shape(rng::hash(seed, 2, int(k)));
-        blob(v, c.centre, c.radii * (lod == 0 ? 0.62f : 1.0f), 1, 0.35f, shape, shadeCentre,
-             {Material::Leaves, tint * (lod == 0 ? 0.45f : 0.95f), kSolid});
-        if (lod > 0) continue;
-        const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
-        leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
-                  {Material::Leaves, tint, leafy.pattern});
-    }
-}
-
 glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 
 }  // namespace

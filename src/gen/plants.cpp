@@ -1,5 +1,6 @@
 #include "gen/plants.hpp"
 
+#include "gen/bush.hpp"
 #include "gen/tree.hpp"
 
 #include <algorithm>
@@ -28,6 +29,13 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         case Model::PineA: return pineTree(41, lod);
         case Model::PineB: return pineTree(42, lod);
         case Model::PineC: return pineTree(43, lod);
+        case Model::BushA: return roundBush(51, lod);
+        case Model::BushB: return roundBush(52, lod);
+        case Model::BushC: return roundBush(53, lod);
+        case Model::AzaleaA: return azalea(61, lod);
+        case Model::AzaleaB: return azalea(64, lod);
+        case Model::PalmettoA: return palmetto(71, lod);
+        case Model::PalmettoB: return palmetto(72, lod);
         default: return {};
     }
 }
@@ -62,8 +70,13 @@ Instances packPlants(std::vector<Plant> plants) {
 std::vector<Plant> plantShowcase() {
     std::vector<Plant> out;
     for (int m = 0; m < kModelCount; ++m) {
-        // Two rows (z 34 and 54), 14 m apart along x.
-        const int row = m * 2 / kModelCount, i = m - row * ((kModelCount + 1) / 2);
+        if (m >= kFirstBush) {  // bushes in a row in front, 3.5 m apart
+            const float x = (float(m - kFirstBush) - 0.5f * float(kModelCount - kFirstBush - 1)) * 3.5f;
+            out.push_back({Model(m), {x, 0.0f, 24.0f}, 0.9f * float(m), 1.0f, glm::vec3(1.0f)});
+            continue;
+        }
+        // Trees in two rows (z 34 and 54), 14 m apart along x.
+        const int row = m * 2 / kFirstBush, i = m - row * ((kFirstBush + 1) / 2);
         const float x = (float(i) - 2.5f) * 14.0f + 7.0f * float(row);
         out.push_back({Model(m), {x, 0.0f, 34.0f + 20.0f * float(row)}, 0.7f * float(m), 1.0f,
                        glm::vec3(1.0f)});

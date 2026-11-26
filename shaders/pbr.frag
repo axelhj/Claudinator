@@ -193,6 +193,7 @@ void main() {
     float occlusion = detail.b;
 
     vec3 base = vColor * albedoRough.rgb * leafShade;
+    if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;  // blossoms: own colour
     if (vMaterial == kGroundMaterial) {
         TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vColor);
         base = t.albedo;
