@@ -316,7 +316,7 @@ bool run(const Options& opt) {
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
         for (const CellMesh& m : changes.uploads)
-            renderer.uploadCell(m.cell, m.lod, m.vertices, m.plants);
+            renderer.uploadCell(m.cell, m.lod, m.mesh, m.plants);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         settled = shotPhase && world.idle() && !renderer.fading() ? settled + 1 : 0;
 

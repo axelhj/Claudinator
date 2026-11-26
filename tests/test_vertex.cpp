@@ -6,6 +6,8 @@
 #include <doctest.h>
 
 #include <cmath>
+#include <cstring>
+#include <set>
 
 TEST_CASE("small floats: exact for 0 and 1, ~1.5 % steps, clamped") {
     for (int m : {6, 5}) {
@@ -49,4 +51,25 @@ TEST_CASE("packed cells and plants keep position, uv, material and window exactl
             CHECK(glm::dot(u.normal, glm::normalize(v[i].normal)) > 0.99999f);
         CHECK(glm::all(glm::lessThanEqual(glm::abs(u.color - v[i].color), v[i].color * 0.017f)));
     }
+}
+
+TEST_CASE("indexed meshes: same triangles, each packed vertex once") {
+    const town::Plan plan(42);
+    for (int lod = 0; lod < 3; ++lod) {
+        const std::vector<Vertex> v = gen::generateCell(plan, {0, 0}, lod);
+        const pack::Mesh m = pack::indexed(v);
+        REQUIRE(m.indices.size() == v.size());
+        const std::vector<PackedVertex> flat = pack::vertices(v);
+        for (std::size_t i = 0; i < v.size(); ++i)
+            REQUIRE(std::memcmp(&m.vertices[m.indices[i]], &flat[i], sizeof(PackedVertex)) == 0);
+        CHECK(m.vertices.size() < v.size());
+        MESSAGE("lod " << lod << ": " << m.vertices.size() << " of " << v.size() << " vertices, "
+                       << m.bytes() / 1024 << " KiB (was " << v.size() * sizeof(PackedVertex) / 1024
+                       << ")");
+    }
+    std::set<std::vector<char>> seen;  // no duplicates left
+    const pack::Mesh m = pack::indexed(gen::plantMesh(gen::Model(0), 0));
+    for (const PackedVertex& p : m.vertices)
+        CHECK(seen.insert(std::vector<char>((const char*)&p, (const char*)&p + sizeof(p))).second);
+    CHECK(pack::indexed({}).empty());
 }

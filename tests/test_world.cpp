@@ -15,13 +15,13 @@ namespace {
 // FNV-1a over the vertex bytes (Vertex: 11 floats + 2 uints, PackedVertex: 5 floats + 3
 // uints; neither has padding).
 template <class V>
-std::uint64_t meshHash(const std::vector<V>& v) {
+std::uint64_t meshHash(const std::vector<V>& v, std::uint64_t h = 0xcbf29ce484222325ull) {
     static_assert(sizeof(Vertex) == 13 * 4 && sizeof(PackedVertex) == 8 * 4);
-    std::uint64_t h = 0xcbf29ce484222325ull;
     const auto* p = reinterpret_cast<const unsigned char*>(v.data());
     for (std::size_t i = 0; i < v.size() * sizeof(V); ++i) h = (h ^ p[i]) * 0x100000001b3ull;
     return h;
 }
+std::uint64_t meshHash(const pack::Mesh& m) { return meshHash(m.indices, meshHash(m.vertices)); }
 
 using Resident = std::map<std::pair<int, int>, std::pair<int, std::uint64_t>>;  // lod, hash
 
@@ -30,7 +30,7 @@ void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 <
     for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {  // idle() is from the last update
         World::Changes ch = w.update(camera, budget);
         for (const grid::CellCoord c : ch.evictions) REQUIRE(res.erase({c.x, c.z}) == 1);
-        for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, meshHash(m.vertices)};
+        for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, meshHash(m.mesh)};
         if (ch.uploads.empty()) std::this_thread::yield();
     }
     REQUIRE(w.idle());
@@ -106,7 +106,7 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             REQUIRE(it != res.end());
             CHECK(it->second.first == want);
             CHECK(w.residentLod(c) == want);
-            CHECK(it->second.second == meshHash(pack::vertices(gen::generateCell(w.plan(), c, want))));
+            CHECK(it->second.second == meshHash(pack::indexed(gen::generateCell(w.plan(), c, want))));
         }
     CHECK(res.size() == inRange);
 

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
+#include <vector>
 
 namespace {
 
@@ -38,12 +40,16 @@ void setPackedVertexFormat(GLuint vao) {
 void Instancing::init() {
     for (int m = 0; m < gen::kModelCount; ++m)
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
-            const std::vector<PackedVertex> v = pack::vertices(gen::plantMesh(gen::Model(m), lod));
+            const pack::Mesh mesh = pack::indexed(gen::plantMesh(gen::Model(m), lod));
             ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
-            mm.count = GLsizei(v.size());
-            if (v.empty()) continue;
-            mm.bounds = cull::bounds(v);
-            mm.vertices = makeBuffer(v.data(), v.size() * sizeof(PackedVertex));
+            mm.count = GLsizei(mesh.indices.size());
+            if (mesh.empty()) continue;
+            mm.bounds = cull::bounds(mesh.vertices);
+            mm.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
+            std::vector<unsigned char> bytes(mesh.bytes());
+            std::memcpy(bytes.data(), mesh.vertices.data(), mm.indexOffset);
+            std::memcpy(bytes.data() + mm.indexOffset, mesh.indices.data(), bytes.size() - mm.indexOffset);
+            mm.buffer = makeBuffer(bytes.data(), bytes.size());
         }
 
     GLuint id = 0;
@@ -66,9 +72,11 @@ void Instancing::drawModel(gen::Model m, int lod, const gl::Program& program) co
     if (mm.count == 0) return;
     glUniform1i(glGetUniformLocation(program.get(), "uInstanced"), 1);
     glBindVertexArray(vao_.get());
-    glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(PackedVertex));
+    glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
+    glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
     glVertexArrayVertexBuffer(vao_.get(), 1, unitInstance_.get(), 0, sizeof(gen::Instance));
-    glDrawArraysInstanced(GL_TRIANGLES, 0, mm.count, 1);
+    glDrawElementsInstanced(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
+                            reinterpret_cast<const void*>(mm.indexOffset), 1);
     glBindVertexArray(0);
 }
 
@@ -159,8 +167,11 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
             glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);
-            glVertexArrayVertexBuffer(vao_.get(), 0, mm.vertices.get(), 0, sizeof(PackedVertex));
-            glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, mm.count, GLsizei(g.count), g.first);
+            glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
+            glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
+            glDrawElementsInstancedBaseInstance(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
+                                                reinterpret_cast<const void*>(mm.indexOffset),
+                                                GLsizei(g.count), g.first);
             counts.instances += g.count;
             counts.triangles += (long long)(mm.count / 3) * g.count;
         }

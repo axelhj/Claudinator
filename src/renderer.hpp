@@ -41,7 +41,7 @@ public:
     // if a new one fails.
     void reloadShaders();
     // Replaces / frees one streamed cell's mesh (cell-local vertices) and plants.
-    void uploadCell(grid::CellCoord cell, int lod, const std::vector<PackedVertex>& vertices,
+    void uploadCell(grid::CellCoord cell, int lod, const pack::Mesh& mesh,
                     const gen::Instances& plants);
     void evictCell(grid::CellCoord cell);
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
@@ -76,14 +76,15 @@ public:
 
 private:
     struct Mesh {
-        gl::Buffer vertices;
-        GLsizei count = 0;
+        gl::Buffer buffer;  // vertices, then the indices from indexOffset
+        GLsizei count = 0;  // indices
+        std::size_t indexOffset = 0;
         glm::dvec3 origin{0.0};  // world position of the mesh's local origin
         cull::Aabb bounds;       // mesh-local
         int lod = 0;
         double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
     };
-    static Mesh makeMesh(const std::vector<PackedVertex>& vertices, glm::dvec3 origin, int lod);
+    static Mesh makeMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod);
     // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
     // uTint if tint is used); counts them in stats_ under `pass`.
     void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,

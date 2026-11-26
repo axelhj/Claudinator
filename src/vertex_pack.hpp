@@ -34,4 +34,16 @@ PackedVertex vertex(const Vertex& v);
 Vertex unpack(const PackedVertex& p);  // for tests
 std::vector<PackedVertex> vertices(const std::vector<Vertex>& v);
 
+// An indexed triangle list: each distinct packed vertex once (in order of first use).
+struct Mesh {
+    std::vector<PackedVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    bool empty() const { return indices.empty(); }
+    std::size_t bytes() const {
+        return vertices.size() * sizeof(PackedVertex) + indices.size() * sizeof(std::uint32_t);
+    }
+};
+// Packs a triangle list and merges vertices whose packed bytes are equal.
+Mesh indexed(const std::vector<Vertex>& triangles);
+
 }  // namespace pack

@@ -64,8 +64,9 @@ private:
         GLint offset, dither, fade, fadeRange;
     };
     struct ModelMesh {
-        gl::Buffer vertices;
-        GLsizei count = 0;
+        gl::Buffer buffer;  // vertices, then the indices from indexOffset
+        GLsizei count = 0;  // indices
+        std::size_t indexOffset = 0;
         cull::Aabb bounds;
     };
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);

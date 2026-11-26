@@ -38,9 +38,9 @@ int chooseLod(double d, int current);
 struct CellMesh {
     grid::CellCoord cell;
     int lod;
-    std::vector<PackedVertex> vertices;  // cell-local, see gen::generateCell
+    pack::Mesh mesh;               // cell-local, see gen::generateCell
     gen::Instances plants;         // see gen::plantCell
-    std::size_t bytes() const { return vertices.size() * sizeof(PackedVertex) + plants.bytes(); }
+    std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
 class World {

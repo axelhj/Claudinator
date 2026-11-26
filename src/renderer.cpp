@@ -35,29 +35,31 @@ constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
 
 }  // namespace
 
-Renderer::Mesh Renderer::makeMesh(const std::vector<PackedVertex>& vertices, glm::dvec3 origin,
-                                  int lod) {
+Renderer::Mesh Renderer::makeMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod) {
     Mesh m;
-    m.count = static_cast<GLsizei>(vertices.size());
+    m.count = static_cast<GLsizei>(mesh.indices.size());
     m.origin = origin;
     m.lod = lod;
-    if (vertices.empty()) return m;
-    m.bounds = cull::bounds(vertices);
+    if (mesh.empty()) return m;
+    m.bounds = cull::bounds(mesh.vertices);
+    m.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
     GLuint id = 0;
     glCreateBuffers(1, &id);
-    m.vertices = gl::Buffer(id);
-    glNamedBufferStorage(id, static_cast<GLsizeiptr>(vertices.size() * sizeof(PackedVertex)),
-                         vertices.data(), 0);
+    m.buffer = gl::Buffer(id);
+    glNamedBufferStorage(id, static_cast<GLsizeiptr>(mesh.bytes()), nullptr, GL_DYNAMIC_STORAGE_BIT);
+    glNamedBufferSubData(id, 0, GLsizeiptr(m.indexOffset), mesh.vertices.data());
+    glNamedBufferSubData(id, GLintptr(m.indexOffset),
+                         GLsizeiptr(mesh.indices.size() * sizeof(std::uint32_t)), mesh.indices.data());
     return m;
 }
 
-void Renderer::uploadCell(grid::CellCoord cell, int lod, const std::vector<PackedVertex>& vertices,
+void Renderer::uploadCell(grid::CellCoord cell, int lod, const pack::Mesh& mesh,
                           const gen::Instances& plants) {
     const glm::dvec2 o = grid::cellOrigin(cell);
     const std::uint64_t key = cellKey(cell);
     const auto it = cells_.find(key);
     const bool had = it != cells_.end();
-    Mesh m = makeMesh(vertices, {o.x, 0.0, o.y}, lod);
+    Mesh m = makeMesh(mesh, {o.x, 0.0, o.y}, lod);
     leaving_.erase(key);
     if (had && it->second.count > 0) {
         it->second.fadeStart = now_;
@@ -75,7 +77,7 @@ void Renderer::evictCell(grid::CellCoord cell) {
 }
 
 void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
-    showcase_ = makeMesh(pack::vertices(vertices), {0.0, plazaY_, 0.0}, 0);
+    showcase_ = makeMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0);
 }
 
 void Renderer::setPlazaHeight(double y) {
@@ -108,8 +110,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUniform1i(ditherLoc, dither);
         glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
-        glVertexArrayVertexBuffer(vao_.get(), 0, m.vertices.get(), 0, sizeof(PackedVertex));
-        glDrawArrays(GL_TRIANGLES, 0, m.count);
+        glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
+        glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
+        glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT,
+                       reinterpret_cast<const void*>(m.indexOffset));
     };
     drawOne(testScene_);
     drawOne(showcase_);
@@ -137,7 +141,7 @@ bool Renderer::init(const std::string& shaderDir) {
         !materials_.ready())
         return false;
     createShadowMap();
-    testScene_ = makeMesh(pack::vertices(buildTestScene()), glm::dvec3(0.0), 0);
+    testScene_ = makeMesh(pack::indexed(buildTestScene()), glm::dvec3(0.0), 0);
     plants_.init();
     gpuTimer_.init();
     plantsReady_ = true;

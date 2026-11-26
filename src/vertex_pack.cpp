@@ -1,7 +1,9 @@
 #include "vertex_pack.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstring>
 
 namespace pack {
 
@@ -77,6 +79,32 @@ std::vector<PackedVertex> vertices(const std::vector<Vertex>& v) {
     out.reserve(v.size());
     for (const Vertex& x : v) out.push_back(vertex(x));
     return out;
+}
+
+Mesh indexed(const std::vector<Vertex>& triangles) {
+    Mesh m;
+    m.indices.reserve(triangles.size());
+    // Open addressing over vertex indices; the table is at least twice the vertex count.
+    constexpr std::uint32_t kEmpty = 0xffffffffu;
+    const std::size_t size = std::bit_ceil(std::max<std::size_t>(16, triangles.size() * 2));
+    std::vector<std::uint32_t> table(size, kEmpty);
+    for (const Vertex& v : triangles) {
+        const PackedVertex p = vertex(v);
+        std::uint32_t words[8];
+        std::memcpy(words, &p, sizeof(p));
+        std::uint64_t h = 0x9e3779b97f4a7c15ull;
+        for (std::uint32_t w : words) h = (h ^ w) * 0xff51afd7ed558ccdull, h ^= h >> 32;
+        std::size_t slot = h & (size - 1);
+        while (table[slot] != kEmpty &&
+               std::memcmp(&m.vertices[table[slot]], &p, sizeof(p)) != 0)
+            slot = (slot + 1) & (size - 1);
+        if (table[slot] == kEmpty) {
+            table[slot] = std::uint32_t(m.vertices.size());
+            m.vertices.push_back(p);
+        }
+        m.indices.push_back(table[slot]);
+    }
+    return m;
 }
 
 }  // namespace pack
