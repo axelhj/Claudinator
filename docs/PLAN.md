@@ -1,0 +1,93 @@
+# Plan: procedural coastal island town (C++20 / OpenGL 4.6, no engine)
+
+The why and the decisions. The step list and status live only in `docs/ROADMAP.md`; the file
+map is in `CLAUDE.md`. Change decisions here when they change in the code.
+
+## Context
+A procedurally generated open world built from scratch: a sunny US-coast town (Charleston /
+Savannah / Galveston feel) on an island. A glass downtown behind a beach, offices, pastel
+Victorian streets, a steel industrial estate and barns inland, hills and a mountain ridge.
+Everything comes from a seed and is streamed in 256 m cells with LOD.
+- The user is new to graphics programming; Claude writes all the code.
+- Sessions last tens of minutes; YAGNI, early results, few bugs.
+- The player is mostly on the ground, so what is seen from the street matters most.
+
+## How we work
+- **Steps under ~7 min:** one idea, about 1–3 files, one screenshot. Anything bigger is split
+  before it starts. Several steps per request are fine when the user asks.
+- **Per step:** debug build with zero warnings, `ctest`, **one** `--shot` reviewed, commit.
+- **Stage end, or a step that touches the renderer or streaming:** also the release flyover
+  (≥ 60 fps, p99 < 33 ms on the GTX 1650), checkpoint shots in `docs/checkpoints/`, tag
+  `stage-N`.
+- Files stay under 400 lines. Pure generators (no GL) for all procedural code.
+- Questions to the user as numbered plain text.
+
+## What the user wants it to look like (reviews after stages 3 and 6)
+- No obvious grids. Streets curve, branch and end in cul-de-sacs; only downtown has a grid, and
+  an irregular one. Nothing lines up with the 256 m cells (they are a rendering aid).
+- Houses: fewer, unevenly placed, varied in size; villas 1–3 storeys, 2–3 windows across (4 is
+  rare), never very wide. Sheds and garages in yards. No slabs under buildings.
+- Fences matter and must not be monotone. Fields have crisp borders and rows up close.
+- Mountains are slopes, not stairs. Trees should not be only pines; bushes too.
+- Roads are liked: kerbs and sidewalks make scenes more interesting.
+
+## Key decisions
+- **Stack:** C++20, OpenGL 4.6 core, SDL3, glad2, GLM, ImGui, stb_image_write, doctest;
+  MSYS2 Clang 21 + Ninja, `-static`, Debug with UBSan trap + `_GLIBCXX_ASSERTIONS` +
+  `-Wall -Wextra -Werror`. Jolt (physics) and cgltf (skinned characters) come later. Own
+  hash-based noise (`noise.hpp`), not FastNoiseLite: bit-exact and no dependency.
+- **Grid:** 8 m tiles, 256 m cells for streaming, LOD and terrain heights; 64×64 cells centred on
+  the origin. World positions are doubles; meshes are cell-local floats; rendering is
+  camera-relative.
+- **Generators:** `randomX(Rng&, …)` → params → `generateX(MeshBuilder&, params, lod)`, seeded by
+  `rng::hash(...)` so results don't depend on load order. The town layout is one `town::Plan`
+  per seed (island, neighbourhoods, roads, plots), built once and shared read-only by workers.
+- **Renderer (reduced):** forward PBR, 2 sun shadow cascades, Preetham sky, env cubemap + SH
+  ambient, procedurally baked material array, interior-mapped windows, 4× MSAA, ACES tonemap,
+  height fog. Reversed Z. The sea is a quad round the camera with normal-only waves, reading a
+  copy of the scene depth for clarity and foam.
+- **LOD rings:** 250 / 1000 / 5000 m with 64 m hysteresis; fog 5.5e-4 hides the far edge.
+- **Terrain:** an island of blended landscapes (coastal plain, rolling hills, mountains with a
+  ridge; terraced cliffs only in a few noisy bands) by soft Voronoi weights. Downtown at the
+  origin behind a gentle beach 600 m away; the plaza is levelled.
+- **Neighbourhoods:** zone, frame angle (15° steps), noisy reach, density; greenbelts along
+  borders, the beach and steep ground. Streets are grown polylines (collector + branches);
+  downtown an irregular grid. Plots line the streets.
+- **Roads:** ring road and arterials are polylines of straight segments (no splines).
+- **Fences** follow plot edges with a palette per neighbourhood varied per owner; post-and-rail
+  and dry-stone walls in the countryside. One generator `fenceRun(polyline, spec, lod)`.
+- **Vegetation (next):** broadleaf round-crown trees and live oaks, palms and palmettos near the
+  coast, pines on the mountains, bushes. Instanced meshes near, cross billboards in the middle,
+  a canopy shell far away.
+- **Not built until needed:** ECS, scene graph, deferred renderer, editor, asset pipeline, save
+  files, splines.
+
+## On purpose (looks odd in the code, but is intended)
+- **Roads are cut into 8 m pieces;** a cell draws the pieces whose middle it holds, and coarser
+  LODs merge them, so neighbouring cells meet exactly at any LOD.
+- **Roads stack by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5 cm above their base
+  height, so the higher-ranked road covers a junction; painted lines stop where another
+  carriageway lies. Road height = highest ground within 4 m + 0.12 m (no road sinks).
+- **Junctions are shared vertices:** a street that joins another ends on a point that is also
+  inserted into the street it meets; arterials end on street vertices.
+- **Sidewalks are cut where another road crosses them** (1 m steps), with kerb faces and
+  skirts; cul-de-sacs get a turning bulb with a sidewalk ring open where the street comes in.
+- **Plots** are placed in order along each street side, rejected if they overlap a road
+  corridor or an earlier plot; neighbours with no gap share a side line that only one fences.
+- **Buildings** are generated at the origin with the street at +z, then turned and moved; the
+  pad height is the highest ground under the building's own footprint (not the plot), with a
+  foundation skirt down to the lowest. Houses and barns are a few degrees askew.
+- **Fences** are single cut-out quads (pattern in `shaders/fence.glsl`, chosen by windowId),
+  discarded in the shadow pass too and dithered where finer than a pixel; panels step down
+  slopes; none at LOD2.
+- **Crop fields** are clipped to the terrain's own triangles at each LOD and draped a few cm
+  above, so their borders are sharp lines; a grass margin and the field fences sit between.
+- **Terrain uv.x is the 4 m slope,** not a texture coordinate, so far LODs keep their rock.
+- **Noise is rotated or warped** everywhere it draws borders: value-noise contours and short
+  texture repeats show up as axis-aligned patterns otherwise.
+- **The island slides,** not the town: its coast is placed 600 m from the origin.
+
+## Lessons
+- A built-up LOD0 cell is 30–50 MB (52 B vertices, no indices), hence the 250 m LOD0 ring.
+- Whole-cell uploads cause ~25 ms frames in the worst 1 %; split them later (stage 9).
+- With 0.1 m near and standard depth, water thickness quantised into stripes: reversed Z.

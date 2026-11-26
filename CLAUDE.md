@@ -1,6 +1,7 @@
 # town — procedural coastal town (C++20 / OpenGL 4.6, no engine)
 
-Plan & step list: `docs/ROADMAP.md` (read it first; it says which files each step touches).
+Read first: `docs/PLAN.md` (why, key decisions, what the user wants, what is **on purpose**) and
+`docs/ROADMAP.md` (the only step list; says which files each step touches). Keep both current.
 
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`). They're generated/vendored.
