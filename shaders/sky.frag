@@ -16,18 +16,20 @@ out vec4 oColor;
 void main() {
     vec4 far = uInvViewProj * vec4(vNdc, 1.0, 1.0);
     vec3 dir = normalize(far.xyz / far.w - uCameraPos);
-    vec3 c = skyRadiance(dir);
+    vec3 sky = skyRadiance(dir);
     // Sun disc, ~0.5 degrees across with a soft limb.
-    c += kSunColor * 40.0 * smoothstep(0.999985, 0.999992, dot(dir, kSunDir));
-    if (dir.y > 0.0) {
-        // Flat layer at the cloud base, lit like a bright Lambert surface.
-        float t = (kCloudBase - uCameraPos.y) / dir.y;
-        vec2 xz = uRenderOrigin + uCameraPos.xz + dir.xz * t;
-        float coverage = cloudCoverage(xz, uCloudTime);
-        vec3 lit = 0.85 / PI * (kSunColor * kSunIlluminance * kSunDir.y +
-                                PI * skyRadiance(vec3(0.0, 1.0, 0.0)));
-        float haze = smoothstep(0.02, 0.2, dir.y);
-        c = mix(c, lit, smoothstep(0.0, 0.4, coverage) * haze);
+    vec3 c = sky + kSunColor * 40.0 * smoothstep(0.999985, 0.999992, dot(dir, kSunDir));
+    if (dir.y > 0.01) {
+        // A random step offset per pixel turns banding into fine grain.
+        uvec2 q = uvec2(gl_FragCoord.xy);
+        uint hsh = (q.x * 1973u + q.y * 9277u) * 26699u;
+        hsh ^= hsh >> 15; hsh *= 0x2c1b3c6du; hsh ^= hsh >> 12;
+        float jitter = float(hsh & 0xffffu) / 65536.0;
+        vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
+        vec4 clouds = marchClouds(origin, dir, uCloudTime, jitter);
+        // Far clouds fade into the horizon haze.
+        float haze = smoothstep(0.02, 0.25, dir.y);
+        c = mix(sky, c * clouds.a + clouds.rgb, haze);
     }
     oColor = vec4(c, 1.0);
 }
