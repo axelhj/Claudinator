@@ -113,7 +113,8 @@ look like stairs.
 - [x] **6R7** Fields (`src/gen/field_mesh.*`, `shaders/`): crops as crisp field meshes draped
   exactly on the terrain triangles, a Crop material with rows along the field, grass margins
   between fields, more pasture; crop vertex colour on the terrain removed.
-- [ ] **6R8** Views, checkpoints, flyover, tag `stage-6r`.
+- [x] **6R8** Views, checkpoints, flyover, tag `stage-6r`. Flyover (release): 253 fps avg,
+  p99 10.0 ms.
 
 ## Stage 7 — Vegetation
 - [ ] **7a1** Instanced renderer: per-cell instance buffers, one mesh per kind and LOD.

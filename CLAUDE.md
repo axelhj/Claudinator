@@ -29,7 +29,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, rock, streets, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, field, rock, streets, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -48,9 +48,15 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/neighbourhood.hpp/.cpp` — `town::Neighbourhood` (zone, 15° frame `u/v`, reach, density),
   `placeNeighbourhoods` (downtown = index 0), `Region{hood, edge, green}`, `hoodAt` (cheap) /
   `regionAt` (+ steep), `slopeAt`
-- `src/roads.hpp/.cpp` — `StreetGrid` (nodes/streets bits, `pos/local`, widths), `Road` polylines
-  (roads[0] = ring), `RoadNet`, `buildRoads`, `segments`, `distanceToMainRoad`
-- `src/plots.hpp/.cpp` — `Plot{centre, front, size, hood, zone, seed}`, `buildPlots`
+- `src/roads.hpp/.cpp` — every road a `Road` polyline (kind Ring/Arterial/Collector/Street, width,
+  sidewalk, hood, deadEnd; roads[0] = ring), `RoadNet`, `buildRoads` (ring, spokes, MST arterials
+  ending on street vertices), `segments`, `distanceToMainRoad`, `closestOnSegment/segmentDistance`
+- `src/streets.cpp` — `buildStreets`: downtown irregular grid (uneven pitch, jittered nodes, largest
+  piece); other hoods grow a curving collector + wandering branches (cul-de-sac or join; junctions
+  are shared vertices)
+- `src/plots.hpp/.cpp` — `Plot{centre, front, size, hood, zone, seed, shared}`, `buildPlots`: frontage
+  plots walked along each street side (zone widths/depths/gaps/empty lots), clear of corridors and
+  earlier plots (spatial hash + SAT)
 - `src/fields.hpp/.cpp` — `Farm` (site, field grid, stone), `farm/farmAt`, `Crop`, `cropOf/cropColour`
 - `src/plan.hpp/.cpp` — `town::Plan(seed)`: island + hoods + roads + plots (+ per-cell plot
   index `plotsIn`), `region/zoneAt/farmland/farmAt`; `town::debugMap` = terrain map + overlay.
@@ -79,16 +85,19 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `src/gen/cell.hpp/.cpp` — `gen::planCell(plan, cell)` → `Placement{type, lot (centred, street
   at +z), centre, forward, seed, base, footing, plot}`: one per plot in the cell (zone `Mix` = build
   chance + type weights, Rng from `Plot::seed`) + farmsteads; `generateCell(plan, cell, lod)` =
-  terrain (with crops) + roads + rural fences + buildings (built at +z, foundation skirt, turned
-  to `forward`) + yard fences. Pads: ground sampled ≤ 8 m apart under the turned lot; below
+  terrain + fields + roads + rural fences + buildings (built at +z, foundation skirt, turned
+  to `forward`) + yard fences; sheds in house yards; offices/warehouses take a front part of the
+  plot (`buildingLot`). Pads: ground sampled ≤ 8 m apart under the turned `footprint`; below
   `kMinPadGround` or dropping > `kMaxPadDrop` stays empty. Overloads taking a seed build a Plan
 - `src/gen/road_mesh.hpp/.cpp` — `addRoads(out, plan, cell, lod)`, `roadHeight`; see ROADMAP 6c
 - `src/gen/fence.hpp/.cpp` — `FenceStyle`, `FenceSpec`, `fenceId`, `fenceRun(m, pts, spec, ground, lod)`
 - `src/gen/yard.hpp/.cpp` — `addPlotFences` (per-hood palettes, gates, shared lines once)
-- `src/gen/rural.hpp/.cpp` — `cropAt`, `farmsteadsIn`, `addRuralFences` (field edges, arterial sides)
-- `src/gen/terrain_mesh.hpp/.cpp` — `addTerrain(out, island, cell, lod, crop)`: 32/16/8 quads per side of
-  `Island::ground`, edge skirts 3/10/30 m, uv.x = 4 m slope (rock hint), uv.y = crop weight with the
-  crop colour premultiplied in the vertex colour; cells deeper than 30 m skipped
+- `src/gen/rural.hpp/.cpp` — `farmsteadsIn`, `addRuralFences` (field edges, arterial sides)
+- `src/gen/field_mesh.hpp/.cpp` — `addFields`: non-pasture fields inset `kFieldMargin`, clipped to and
+  draped exactly on the terrain triangles of the LOD, `Material::Crop` rows
+- `src/gen/shed.cpp` — garden shed / garage (`BuildingType::Shed`), placed at the back of house yards
+- `src/gen/terrain_mesh.hpp/.cpp` — `addTerrain(out, island, cell, lod)`: 32/16/8 quads per side of
+  `Island::ground`, edge skirts 3/10/30 m, uv.x = 4 m slope (rock hint); cells deeper than 30 m skipped
 - `src/gen/windows.hpp/.cpp` — `WindowKind` (10 kinds), `WindowSpec`, `defaultWindow/randomWindow`,
   `windowId(seed, Glass)` (bit 31 = LOD2 painted facade, 30 = `kWindowStrip`, 28..29 glass class), `openingIn`,
   `addWindowModule(m, frame, cell, spec, wall, id, lod)` (LOD0 full; LOD1 glass quad only)
