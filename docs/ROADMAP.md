@@ -21,6 +21,15 @@ details of finished steps are in git history (tags `stage-N`).
 - Ocean swells streak at grazing angles; asphalt looks navy in sun; green crop rows look like
   striped lawn; some cliff bands still look stepped; distant glass towers show per-pane noise;
   the canopy shell reads as lumps from low angles; office neighbourhoods grow few streets.
+- Not yet in a step (user, after stage 9):
+  - Roads: on hills some flat low-poly discs (likely cul-de-sac bulbs or junctions, flat at one
+    height) stand above the slope while joining the next road; ~10 cm gaps in the vertical
+    sides between road pieces; sidewalks have gaps at some edges, though some turns and
+    junctions join nicely.
+  - Layout: some neighbourhoods and houses have no road or dirt road to them.
+  - Plants: trees sometimes cut into buildings; all trees are rather large (want smaller and
+    more varied sizes); air shows where branches leave the trunk.
+  - Buildings: porches have issues (to look at closer).
 
 ## Next
 Each stage is split into steps under 7 min when reached (10 is); the arrows are its rough
