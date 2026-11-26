@@ -25,36 +25,17 @@ Status: [x] done, [ ] todo.
   cul-de-sacs; downtown an irregular grid) replacing grids; plots along street frontage;
   smaller, fewer villas; pads from the building footprint; sheds and garages; crop fields
   draped on the terrain with a row material. Flyover 253 fps, p99 10.0 ms. Tag `stage-6r`.
+- **7** Polish: facade speckle traced (high-rise views from 4 sides, `--off` debug switches) to
+  unfiltered painted mullions, now box-filtered by pixel footprint (slats too); ring road
+  wanders 330–650 m and bends in near other neighbourhoods, downtown reaches past it, plots
+  line it, street ends run on to it (spokes only where none do); sidewalks mitred at bends,
+  rounded kerb corners at junctions. Flyover 226 fps, p99 11.2 ms. Tag `stage-7`.
 
 Known issues: long ocean swells streak at grazing angles; asphalt looks dark navy in sun;
 green crop rows read a bit like striped lawn (soil takes the crop tint); office
-neighbourhoods grow few streets; some cliff bands still look stepped.
-
-## Stage 7 — Polish before vegetation
-User notes after 6R: tall buildings have had a faint dither for a while, showing per facade
-direction (90° spans) — maybe weaker now, maybe a different issue; the ring road is a perfect
-circle out in the green and should wind through built land; sidewalk kerbs don't join at bends
-and corners (keep them, they make the scenes interesting — just join them).
-- [x] **7a1** Reproduce the facade dither: views of one high-rise from 4 sides at 2 distances
-  (`src/main.cpp`); say whether it is still visible and on which sides.
-- [x] **7a2** Isolate it: debug toggles for shadows, painted mullions, interior mapping and LOD2
-  painted windows (`shaders/pbr.frag`, `src/renderer.*`, overlay keys).
-- [x] **7a3** Fix the cause found (likely shadow bias on sun-facing walls, or fine patterns
-  faded by pixel footprint); before/after checkpoints from 4 sides.
-- [x] **7b1** Ring road shape (`src/roads.cpp`, `tests/test_roads.cpp`): radius wanders with noise
-  (about 330–650 m), bending in and out round the neighbourhoods; open to the beach, both ends
-  running down to the shore.
-- [x] **7b2** Built land along the ring (`src/neighbourhood.cpp`): downtown reaches past the
-  ring, no greenbelt along it.
-- [x] **7b3** Plots line the ring (`src/plots.cpp`): frontage on both sides where it runs
-  through a neighbourhood, with a verge.
-- [x] **7b4** Streets join the ring (`src/streets.cpp`, `src/roads.cpp`): street ends near it
-  become shared ring vertices; spokes only where no street joins.
-- [x] **7c1** Sidewalks join at bends (`src/gen/road_mesh.cpp`): each sidewalk strip's end is
-  mitred on the bend's bisector (capped at 90°), so outside and inside meet exactly; `bend` view.
-- [x] **7c2** Sidewalk corners at junctions (`src/gen/road_mesh.cpp`): a rounded corner piece
-  with a curved kerb between the two cut sidewalk ends.
-- [ ] **7d** Release flyover, checkpoints, docs, tag `stage-7`.
+neighbourhoods grow few streets; some cliff bands still look stepped; downtown's edge along the
+ring is a wall of high-rises (no lower buildings toward the outside); distant glass towers
+still show some per-pane noise from interior variety (no longer from mullions).
 
 ## Stage 8 — Vegetation
 - [ ] **8a1** Instanced renderer: per-cell instance buffers, one mesh per kind and LOD.

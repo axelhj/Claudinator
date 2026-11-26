@@ -22,6 +22,7 @@ ctest --preset debug                                       # doctest unit tests 
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map (town::debugMap), no window
 ./build/release/town.exe --flyover --shot out.png          # perf run: prints frame stats, shoots end pose
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
+./build/debug/town.exe --building highrise --bseed 2 --view hr-south-far --off mullions --shot out.png  # debug: feature off
 ```
 Controls: left-click scene = capture mouse to look (Esc frees, Esc again quits) or hold RMB;
 WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shaders.
@@ -30,7 +31,8 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
 - `CMakeLists.txt` — fetches SDL3 3.2.30, GLM 1.0.3, ImGui 1.92.9; vendored glad/stb/doctest; `townlib` (pure code, tested), `town` exe, `town_tests`. `town_options()` = -Werror + Debug UBSan trap + `_GLIBCXX_ASSERTIONS`. Shader dir is baked in as `TOWN_SHADER_DIR` (source tree, for hot reload).
 - `CMakePresets.json` — debug/release configure, build and test presets (clang, Ninja)
 - `third_party/` — glad2 2.0.8 (GL 4.6 core), stb_image_write 1.19, doctest 2.5.2
-- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --flyover --building --bseed --blod`), named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, field, rock, streets, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/main.cpp` — args (`--seed --view --shot --map --frames --lod-tint --off --flyover --building --bseed --blod`), window/context (debug flag in Debug only), input, overlay (cell + draw stats, LOD tint, debug switches), loop (World update → renderer upload/evict, 4 MB/frame budget), Optimus export
+- `src/views.hpp` — named views `kViews` (default, closeup, materials, windows*, building*, interior, facade, downtown, suburb, industry, farms, beach, cliffs, hillside, field, rock, streets, hr-{north,east,south,west}[-far] (a showcase high-rise from 4 sides), bend, ring, aerial, top; zone views are placed for seed 42; heights are above the ground, `placeView`)
 - `src/flyover.hpp` — flyover benchmark (`Fly` states, path above the plaza, `FlyoverReport`)
 - `src/cull.hpp` — `cull::Aabb`, `bounds(vertices)`, `frustum(viewProj)` (Gribb–Hartmann planes), `visible` (pure; works for perspective and ortho)
 - `src/gl.hpp/.cpp` — RAII handles (`gl::Buffer/VertexArray/Program/Texture/Framebuffer`), debug callback (aborts on errors, mutes known NVIDIA noise), `compileProgram`, `saveScreenshot`, `writePng`
@@ -48,15 +50,17 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   origin (doubles); `TileCoord/CellCoord`, floor-div conversions, `Zone` enum, `kTownCentre`
 - `src/neighbourhood.hpp/.cpp` — `town::Neighbourhood` (zone, 15° frame `u/v`, reach, density),
   `placeNeighbourhoods` (downtown = index 0), `Region{hood, edge, green}`, `hoodAt` (cheap) /
-  `regionAt` (+ steep), `slopeAt`
+  `regionAt` (+ steep), `slopeAt`; `ringRadius(island, hoods, deg)` / `ringDegrees` (the ring's
+  shape; downtown's reach = ring + `kPastRing`)
 - `src/roads.hpp/.cpp` — every road a `Road` polyline (kind Ring/Arterial/Collector/Street, width,
-  sidewalk, hood, deadEnd; roads[0] = ring), `RoadNet`, `buildRoads` (ring, spokes, MST arterials
-  ending on street vertices), `segments`, `distanceToMainRoad`, `closestOnSegment/segmentDistance`
-- `src/streets.cpp` — `buildStreets`: downtown irregular grid (uneven pitch, jittered nodes, largest
-  piece); other hoods grow a curving collector + wandering branches (cul-de-sac or join; junctions
+  sidewalk, hood, deadEnd; roads[0] = ring), `RoadNet`, `buildRoads` (wandering ring, street ends
+  run on to it as shared ring vertices, spokes where none join, MST arterials ending on street
+  vertices), `segments`, `distanceToMainRoad`, `segmentCross`, `closestOnSegment/segmentDistance`
+- `src/streets.cpp` — `buildStreets`: downtown irregular grid inside the ring (uneven pitch, jittered
+  nodes, largest piece); other hoods grow a curving collector + wandering branches (cul-de-sac or join; junctions
   are shared vertices)
 - `src/plots.hpp/.cpp` — `Plot{centre, front, size, hood, zone, seed, shared}`, `buildPlots`: frontage
-  plots walked along each street side (zone widths/depths/gaps/empty lots), clear of corridors and
+  plots walked along each street side and the ring (behind a verge, zone of the land at each plot) (zone widths/depths/gaps/empty lots), clear of corridors and
   earlier plots (spatial hash + SAT)
 - `src/fields.hpp/.cpp` — `Farm` (site, field grid, stone), `farm/farmAt`, `Crop`, `cropOf/cropColour`
 - `src/plan.hpp/.cpp` — `town::Plan(seed)`: island + hoods + roads + plots (+ per-cell plot
@@ -90,7 +94,10 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   to `forward`) + yard fences; sheds in house yards; offices/warehouses take a front part of the
   plot (`buildingLot`). Pads: ground sampled ≤ 8 m apart under the turned `footprint`; below
   `kMinPadGround` or dropping > `kMaxPadDrop` stays empty. Overloads taking a seed build a Plan
-- `src/gen/road_mesh.hpp/.cpp` — `addRoads(out, plan, cell, lod)`, `roadHeight`; see ROADMAP 6c
+- `src/gen/road_mesh.hpp/.cpp` — `addRoads(out, plan, cell, lod)`, `roadHeight`: strips cut into 8 m
+  pieces, sidewalks (`sidewalkRuns`) mitred at bends, cul-de-sac bulbs, markings
+- `src/gen/road_parts.hpp` — internal to the road files: `Ctx`, `Near`, surfaces, `liftOf`, `sidewalkRuns`
+- `src/gen/road_corner.cpp` — `addCorners`: rounded sidewalk + kerb corners at junction vertices
 - `src/gen/fence.hpp/.cpp` — `FenceStyle`, `FenceSpec`, `fenceId`, `fenceRun(m, pts, spec, ground, lod)`
 - `src/gen/yard.hpp/.cpp` — `addPlotFences` (per-hood palettes, gates, shared lines once)
 - `src/gen/rural.hpp/.cpp` — `farmsteadsIn`, `addRuralFences` (field edges, arterial sides)
@@ -118,7 +125,7 @@ WASD, Q/E down/up, Shift fast, wheel = fly speed, Tab fly/walk, F5 reload shader
   LOD, main params per type); main pushes `mesh()` to `Renderer::setShowcase` on change
 - `src/renderer.hpp/.cpp` — `uploadCell/evictCell`, one GL buffer per cell + test scene, shared VAO,
   local AABB per mesh; each pass culls against its own frustum (camera, or cascade ortho box) and
-  fills `Renderer::Stats` (meshes/triangles per pass).
+  fills `Renderer::Stats` (meshes/triangles per pass). `setDebugOff` (`kNoShadows/Mullions/Interior/Painted` → `uDebugOff`).
   Camera-relative: render origin = camera's cell origin (xz), `uOffset` per mesh from doubles.
   Shadow pass (depth array, one FBO per layer) → 4× MSAA RGBA16F target:
   sky pass → PBR geometry → ocean → tonemap to window (camera pass in reversed Z, GL_GREATER). Test

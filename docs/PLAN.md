@@ -53,7 +53,10 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
 - **Neighbourhoods:** zone, frame angle (15° steps), noisy reach, density; greenbelts along
   borders, the beach and steep ground. Streets are grown polylines (collector + branches);
   downtown an irregular grid. Plots line the streets.
-- **Roads:** ring road and arterials are polylines of straight segments (no splines).
+- **Roads:** ring road and arterials are polylines of straight segments (no splines). The ring
+  is an arc open to the beach whose radius wanders with 1D noise (330–650 m) and bends in to
+  stay 80 m inside downtown's border with other neighbourhoods; downtown reaches 100 m past
+  it, so it runs through built land with plots on both sides. Street ends near it run on to it.
 - **Fences** follow plot edges with a palette per neighbourhood varied per owner; post-and-rail
   and dry-stone walls in the countryside. One generator `fenceRun(polyline, spec, lod)`.
 - **Vegetation (next):** broadleaf round-crown trees and live oaks, palms and palmettos near the
@@ -70,8 +73,14 @@ Everything comes from a seed and is streamed in 256 m cells with LOD.
   carriageway lies. Road height = highest ground within 4 m + 0.12 m (no road sinks).
 - **Junctions are shared vertices:** a street that joins another ends on a point that is also
   inserted into the street it meets; arterials end on street vertices.
-- **Sidewalks are cut where another road crosses them** (1 m steps), with kerb faces and
-  skirts; cul-de-sacs get a turning bulb with a sidewalk ring open where the street comes in.
+- **Sidewalks are cut a sidewalk width back from another road's carriageway** (1 m steps),
+  with kerb faces and skirts; at shared junction vertices a corner piece fills the gap from the
+  exact cut points (fan from the outer corner, kerb on an arc, asphalt under the arc). At bends
+  the strips are mitred on the bisector instead. Cul-de-sacs get a turning bulb with a
+  sidewalk ring open where the street comes in.
+- **Painted mullions are box-filtered** over the pixel footprint and fade to their mean
+  coverage (and a flat normal) once a pixel spans much of a pane; unfiltered, they aliased into
+  speckle on distant and grazing glass facades. `--off` and the overlay switch features off.
 - **Plots** are placed in order along each street side, rejected if they overlap a road
   corridor or an earlier plot; neighbours with no gap share a side line that only one fences.
 - **Buildings** are generated at the origin with the street at +z, then turned and moved; the
