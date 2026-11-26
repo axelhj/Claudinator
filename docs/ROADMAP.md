@@ -41,7 +41,7 @@ and corners (keep them, they make the scenes interesting — just join them).
   painted windows (`shaders/pbr.frag`, `src/renderer.*`, overlay keys).
 - [x] **7a3** Fix the cause found (likely shadow bias on sun-facing walls, or fine patterns
   faded by pixel footprint); before/after checkpoints from 4 sides.
-- [ ] **7b1** Ring road shape (`src/roads.cpp`, `tests/test_roads.cpp`): radius wanders with noise
+- [x] **7b1** Ring road shape (`src/roads.cpp`, `tests/test_roads.cpp`): radius wanders with noise
   (about 330–650 m), bending in and out round the neighbourhoods; open to the beach, both ends
   running down to the shore.
 - [ ] **7b2** Built land along the ring (`src/neighbourhood.cpp`): downtown reaches past the

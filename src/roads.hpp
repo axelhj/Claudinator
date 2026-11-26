@@ -4,7 +4,8 @@
 // centre, branches off it that wander and end in a cul-de-sac or join another street, and a
 // few branches off those. Junctions are shared vertices (a joining street's end point is also
 // inserted into the street it meets), so the network is a graph on exact points.
-// A ring road arcs round downtown from beach to beach; spokes join it to the downtown streets.
+// A ring road arcs round downtown from beach to beach, its radius wandering with noise
+// (kRingMinRadius..kRingMaxRadius); spokes join it to the downtown streets.
 // Arterials (two straight segments each, along a minimum spanning tree of the neighbourhood
 // centres) join the neighbourhoods' streets to each other, so everything is connected.
 #pragma once
@@ -23,7 +24,7 @@ namespace town {
 // Ring and arterials are main roads; a collector is a neighbourhood's spine; streets the rest.
 enum class RoadKind : std::uint8_t { Ring, Arterial, Collector, Street };
 inline constexpr double kRingWidth = 13.0, kArterialWidth = 10.0;
-inline constexpr double kRingRadius = kDowntownReach + 45.0;
+inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;
 inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no streets
 
 struct Road {

@@ -1,5 +1,6 @@
 #include "roads.hpp"
 
+#include "noise.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -17,14 +18,24 @@ glm::dvec2 nearestPoint(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
     });
 }
 
-// Arc round downtown, open towards the beach; both ends run straight on down to the shore.
+// Arc round downtown, open towards the beach (45°..315° from the beach direction, a point
+// every kRingStep); the radius wanders with 1D noise along the arc so the road bends in and
+// out. Both ends run straight on down to the shore.
+constexpr double kRingStep = 7.5;  // degrees between ring points
+
 Road ringRoad(const terrain::Island& island) {
     Road ring{RoadKind::Ring, kRingWidth, 0.0, -1, false, {}};
     const glm::dvec2 b = island.beachDir();
     const double base = std::atan2(b.y, b.x);
-    for (int k = 0; k <= 18; ++k) {
-        const double a = base + (45.0 + 15.0 * k) * kPi / 180.0;
-        ring.pts.push_back(grid::kTownCentre + kRingRadius * glm::dvec2(std::cos(a), std::sin(a)));
+    const std::uint64_t seed = rng::hash(island.seed(), 0x2146);
+    const double mid = 0.5 * (kRingMinRadius + kRingMaxRadius);
+    const double swing = 0.5 * (kRingMaxRadius - kRingMinRadius);
+    for (double deg = 45.0; deg <= 315.0 + 1e-9; deg += kRingStep) {
+        const double a = base + deg * kPi / 180.0;
+        // ~2.5 bends over the arc; amplified, then clamped to the band.
+        const double n = 1.8 * noise::fbm(seed, glm::dvec2(deg / 110.0, 0.37), 2);
+        const double radius = mid + swing * std::clamp(n, -1.0, 1.0);
+        ring.pts.push_back(grid::kTownCentre + radius * glm::dvec2(std::cos(a), std::sin(a)));
     }
     const auto toShore = [&](glm::dvec2 p) {
         double d = 0.0;
@@ -52,9 +63,11 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     if (verts[0].empty()) return net;  // no downtown streets: nothing to join
 
     // Spokes from the ring's inland side and its two flanks into downtown.
-    for (const std::size_t k : {4u, 10u, 16u})
+    for (const double deg : {90.0, 180.0, 270.0}) {  // ring.pts[0] is the shore end
+        const std::size_t k = 1 + std::size_t(std::lround((deg - 45.0) / kRingStep));
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false,
                              {ring[k], nearestPoint(verts[0], ring[k])}});
+    }
 
     // Arterials along a minimum spanning tree (Prim) of the neighbourhoods that have streets.
     const auto endpoint = [&](int h, glm::dvec2 toward) {

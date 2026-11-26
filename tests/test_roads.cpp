@@ -2,6 +2,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <set>
@@ -54,8 +55,14 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
         const Plan plan(seed);
         const Road& ring = plan.roads().roads.at(0);
         CHECK(ring.kind == RoadKind::Ring);
-        for (std::size_t i = 1; i + 1 < ring.pts.size(); ++i)
-            CHECK(glm::length(ring.pts[i]) == doctest::Approx(kRingRadius));
+        double lo = 1e9, hi = 0.0;
+        for (std::size_t i = 1; i + 1 < ring.pts.size(); ++i) {
+            const double r = glm::length(ring.pts[i]);
+            CHECK(r >= kRingMinRadius - 1e-6);
+            CHECK(r <= kRingMaxRadius + 1e-6);
+            lo = std::min(lo, r), hi = std::max(hi, r);
+        }
+        CHECK(hi - lo > 120.0);  // it wanders, not a circle
         CHECK(plan.island().shore(ring.pts.front()) < 110.0);
         CHECK(plan.island().shore(ring.pts.back()) < 110.0);
 
