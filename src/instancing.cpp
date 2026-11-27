@@ -1,5 +1,7 @@
 #include "instancing.hpp"
 
+#include "gen/car.hpp"
+
 #include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
@@ -13,10 +15,10 @@ std::uint64_t cellKey(grid::CellCoord c) {
     return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
 }
 
-gl::Buffer makeBuffer(const void* data, std::size_t bytes) {
+gl::Buffer makeBuffer(const void* data, std::size_t bytes, GLbitfield flags = 0) {
     GLuint id = 0;
     glCreateBuffers(1, &id);
-    glNamedBufferStorage(id, static_cast<GLsizeiptr>(bytes), data, 0);
+    glNamedBufferStorage(id, static_cast<GLsizeiptr>(bytes), data, flags);
     return gl::Buffer(id);
 }
 
@@ -85,7 +87,11 @@ Instancing::Set Instancing::makeSet(const gen::Instances& instances, glm::dvec3 
     s.origin = origin;
     s.lod = lod;
     s.instances.groups = instances.groups;
-    if (!instances.empty()) s.buffer = makeBuffer(instances.data.data(), instances.bytes());
+    if (!instances.empty())
+        s.buffer = makeBuffer(instances.data.data(), instances.bytes(), GL_DYNAMIC_STORAGE_BIT);
+    for (const gen::InstanceGroup& g : instances.groups)
+        if (gen::isCar(g.model))
+            for (std::uint32_t i = g.first; i < g.first + g.count; ++i) s.cars.push_back({i, instances.data[i]});
     return s;
 }
 
@@ -107,6 +113,7 @@ void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances&
     const glm::dvec2 o = grid::cellOrigin(cell);
     Set& s = cells_[key] = makeSet(instances, {o.x, 0.0, o.y}, lod);
     if (fade && lod > 0) s.fadeStart = now;
+    applyHidden(s);
 }
 
 void Instancing::evictCell(grid::CellCoord cell) {
@@ -122,6 +129,24 @@ bool Instancing::updateFades(double now) {
         fading = fading || s.fadeStart >= 0.0;
     }
     return fading;
+}
+
+void Instancing::applyHidden(Set& s) const {
+    for (auto& [index, made] : s.cars) {
+        const glm::dvec2 at(s.origin.x + made.pos.x, s.origin.z + made.pos.z);
+        bool hide = false;
+        for (const glm::dvec3& h : hidden_) hide = hide || glm::length(at - glm::dvec2(h.x, h.z)) < 0.1;
+        const float scale = hide ? 0.0f : made.scale;
+        glNamedBufferSubData(s.buffer.get(), GLintptr(index * sizeof(gen::Instance) + offsetof(gen::Instance, scale)),
+                             sizeof(float), &scale);
+    }
+}
+
+void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
+    if (slots == hidden_) return;
+    hidden_ = slots;
+    for (auto& [key, s] : cells_) applyHidden(s);
+    for (auto& [key, s] : leaving_) applyHidden(s);
 }
 
 void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin) {

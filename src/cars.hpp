@@ -1,0 +1,74 @@
+// Cars round the player (pure, Jolt): the parked cars of the collider cells as movable boxes
+// that sleep until something touches them, and the cars the player has driven (phys::Vehicle).
+// A parked car that has moved, or was taken to drive, is drawn from its body instead of its
+// instance (Renderer::setVehicles), and its slot (world position) is hidden in the instancing.
+// Moved parked cars go back to their slots when their cell's colliders are dropped; driven
+// cars stay until they are kFarAway from the player (then their slot fills again).
+#pragma once
+
+#include "gen/colliders.hpp"
+#include "physics.hpp"
+#include "vehicle.hpp"
+#include "vehicle_draw.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cstdint>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+class Cars {
+public:
+    static constexpr float kReach = 1.6f;      // m from the car's side to get in
+    static constexpr float kFarAway = 400.0f;  // m: driven cars left this far are removed
+
+    explicit Cars(phys::World& world) : world_(world) {}
+    ~Cars();
+    Cars(const Cars&) = delete;
+    Cars& operator=(const Cars&) = delete;
+
+    void addCell(const gen::CellColliders& c);
+    void dropCell(grid::CellCoord cell);
+
+    // Gets into the nearest car within kReach of `feet` (a parked one becomes drivable);
+    // false if none is near.
+    bool enter(glm::vec3 feet, float reach = kReach);
+    // Gets out: where the driver stands (left of the car, on the ground below).
+    glm::vec3 leave();
+    bool driving() const { return driving_ >= 0; }
+    const phys::Vehicle* driven() const { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }
+
+    void drive(const phys::DriveInput& in, float dt);  // before a frame's steps
+    void afterStep();                                  // after each step
+    // Once per frame: notes parked cars that started moving, drops driven cars far from `focus`.
+    void update(glm::vec3 focus);
+
+    void draws(float alpha, std::vector<VehicleDraw>& out) const;
+    // Slots whose instance is not drawn (world positions); changes when a car moves or goes.
+    const std::vector<glm::dvec3>& hidden() const { return hidden_; }
+
+private:
+    struct Parked {
+        gen::Plant plant;      // pos in world (xz relative to nothing: world), see addCell
+        glm::dvec3 slot;       // world
+        JPH::BodyID body;
+        bool moved = false;
+    };
+    struct Driven {
+        std::unique_ptr<phys::Vehicle> vehicle;
+        gen::Model model;
+        glm::vec3 paint;
+        std::uint64_t slot;
+    };
+    static std::uint64_t slotKey(glm::dvec3 p);
+    void refreshHidden();
+
+    phys::World& world_;
+    std::unordered_map<std::uint64_t, std::vector<Parked>> cells_;  // by cell key
+    std::vector<Driven> driven_;
+    std::unordered_set<std::uint64_t> taken_;  // slots of driven cars
+    std::vector<glm::dvec3> hidden_;
+    int driving_ = -1;
+};

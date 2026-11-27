@@ -18,6 +18,8 @@
 #include <array>
 #include <cstdint>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 // PackedVertex attributes at binding 0 (pbr.vert locations 0-3 and 5).
 void setPackedVertexFormat(GLuint vao);
@@ -37,6 +39,9 @@ public:
     bool updateFades(double now);
     // Plaza-relative instances standing at `origin` (the `plants` view row).
     void setShowcase(const gen::Instances& instances, glm::dvec3 origin);
+    // Car instances standing on these world xz (within 0.1 m) are not drawn (scale 0): their
+    // car moves on its own now (Renderer::setVehicles).
+    void setHiddenCars(const std::vector<glm::dvec3>& slots);
     void setShowcaseOrigin(glm::dvec3 origin) { showcase_.origin = origin; }
 
     struct Counts {
@@ -53,13 +58,16 @@ public:
     void drawModel(gen::Model m, int lod, const gl::Program& program) const;
 
 private:
+    std::vector<glm::dvec3> hidden_;
     struct Set {
         gl::Buffer buffer;
         gen::Instances instances;  // groups (data is only kept on the GPU)
         glm::dvec3 origin{0.0};
         int lod = 0;
         double fadeStart = -1.0;  // fading in (cells_) or out (leaving_) since; < 0 = not
+        std::vector<std::pair<std::uint32_t, gen::Instance>> cars;  // index in the buffer, as made
     };
+    void applyHidden(Set& s) const;
     struct Locations {
         GLint offset, dither, fade, fadeRange;
     };

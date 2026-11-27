@@ -34,6 +34,7 @@ struct FollowCamera {
     using Cast = std::function<float(glm::vec3 from, glm::vec3 dir, float maxDist)>;
 
     float yaw = 0.0f, pitch = kPitch;
+    float range = kDistance, height = kFocusHeight;  // on foot; a car sets its own
     float distance = kDistance;  // current, after collision
     glm::vec3 focus{0.0f};
     float sinceLook = 1e3f, still = 0.0f;  // seconds
@@ -56,8 +57,8 @@ struct FollowCamera {
     void snap(glm::vec3 feet, float facingYaw) {
         yaw = facingYaw;
         pitch = kPitch;
-        focus = feet + glm::vec3(0.0f, kFocusHeight, 0.0f);
-        distance = kDistance;
+        focus = feet + glm::vec3(0.0f, height, 0.0f);
+        distance = range;
         placed = true;
     }
 
@@ -91,11 +92,11 @@ struct FollowCamera {
         }
 
         const glm::vec3 right(std::cos(yaw), 0.0f, std::sin(yaw));
-        const glm::vec3 target = feet + glm::vec3(0.0f, kFocusHeight, 0.0f) + flat * kLead +
+        const glm::vec3 target = feet + glm::vec3(0.0f, height, 0.0f) + flat * kLead +
                                  right * (kAimShoulder * aim);
         focus += (target - focus) * ease(kFocusRate + 10.0f * aim, dt);
 
-        const float reach = kDistance + (kAimDistance - kDistance) * aim;
+        const float reach = range + (kAimDistance - range) * aim;
         const float free = cast ? cast(focus, -forward(), reach) : reach;
         if (free < distance) distance = free;  // pull in at once
         else distance += (free - distance) * ease(kPullOutRate, dt);

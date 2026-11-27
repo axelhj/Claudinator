@@ -1,3 +1,4 @@
+#include "cars.hpp"
 #include "vehicle.hpp"
 
 #include <doctest.h>
@@ -58,4 +59,51 @@ TEST_CASE("vehicle: settles on its wheels, drives, steers, brakes") {
     run(w, car, {-1.0f, 0.0f, false}, 4.0f);  // brakes, then reverses
     CHECK(car.forwardSpeed() < 0.5f);
     CHECK(glm::vec3(car.body(1.0f)[1]).y > 0.9f);  // still upright
+}
+
+TEST_CASE("cars: get in a parked car, drive it into another, get out") {
+    phys::World w;
+    floor(w);
+    Cars cars(w);
+    gen::CellColliders cell;
+    cell.cell = {0, 0};
+    gen::Plant a{gen::Model::Sedan, {20.0f, 0.0f, 20.0f}, 0.0f, 1.0f, {0.8f, 0.1f, 0.1f}};
+    gen::Plant b{gen::Model::Hatchback, {20.0f, 0.0f, 45.0f}, 0.0f, 1.0f, {0.1f, 0.1f, 0.8f}};
+    cell.cars = {a, b};
+    cars.addCell(cell);
+    for (int i = 0; i < 60; ++i) w.step();
+    cars.update({0, 0, 0});
+    CHECK(cars.hidden().empty());  // parked cars sleep where they stand
+
+    CHECK_FALSE(cars.enter({30.0f, 0.0f, 20.0f}));  // too far from its side
+    REQUIRE(cars.enter({21.5f, 0.0f, 20.0f}));
+    REQUIRE(cars.hidden().size() == 1);
+    CHECK(cars.hidden()[0].x == doctest::Approx(20.0));
+    CHECK(cars.hidden()[0].z == doctest::Approx(20.0));
+
+    std::vector<VehicleDraw> draws;
+    cars.draws(1.0f, draws);
+    REQUIRE(draws.size() == 1);
+    const gen::CarSpec s = gen::carSpec(gen::Model::Sedan);
+    CHECK(draws[0].joints[1][3].y == doctest::Approx(s.wheelR).epsilon(0.15));
+    CHECK(draws[0].joints[1][3].x == doctest::Approx(s.track).epsilon(0.05));
+
+    for (int i = 0; i < 6 * 60; ++i) {  // full throttle into the hatchback
+        cars.drive({1.0f, 0.0f, false}, phys::World::kStep);
+        w.step();
+        cars.afterStep();
+        cars.update(cars.driven()->position());
+    }
+    CHECK(cars.hidden().size() == 2);  // the hatchback woke and is drawn from its body
+    draws.clear();
+    cars.draws(1.0f, draws);
+    CHECK(draws.size() == 2);
+
+    const glm::vec3 car = cars.driven()->position(), out = cars.leave();
+    CHECK_FALSE(cars.driving());
+    CHECK(glm::distance(glm::vec2(out.x, out.z), glm::vec2(car.x, car.z)) > s.half.x);
+    CHECK(out.y == doctest::Approx(0.05f).epsilon(0.1));
+
+    cars.dropCell({0, 0});  // the knocked car goes back to its slot; the driven one stays
+    CHECK(cars.hidden().size() == 1);
 }

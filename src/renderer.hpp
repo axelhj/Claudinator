@@ -65,6 +65,8 @@ public:
     }
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setVehicles(const std::vector<VehicleDraw>& vehicles);
+    // Parked-car slots (world xz) whose instance is not drawn: their car is among the vehicles.
+    void setHiddenCars(const std::vector<glm::dvec3>& slots) { plants_.setHiddenCars(slots); }
     // The characters this frame: world feet and their joint matrices (see Skinned::set).
     void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints) {
         characters_.set(std::move(origins), std::move(joints));

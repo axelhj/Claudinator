@@ -1,0 +1,194 @@
+#include "cars.hpp"
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace {
+
+std::uint64_t cellKey(grid::CellCoord c) {
+    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
+}
+
+// Wheels of a car standing still, relative to its body (front-left, front-right, ...).
+std::array<glm::mat4, 4> restingWheels(gen::Model m) {
+    const gen::CarSpec s = gen::carSpec(m);
+    std::array<glm::mat4, 4> w{};
+    for (int i = 0; i < 4; ++i) {
+        const bool left = i % 2 == 0;
+        const glm::vec3 at(left ? s.track : -s.track, s.wheelR, i < 2 ? s.wheelbase * 0.5f : -s.wheelbase * 0.5f);
+        w[std::size_t(i)] = glm::translate(glm::mat4(1.0f), at) *
+                            (left ? glm::mat4(1.0f) : glm::rotate(glm::mat4(1.0f), std::numbers::pi_v<float>, glm::vec3(0, 1, 0)));
+    }
+    return w;
+}
+
+}  // namespace
+
+Cars::~Cars() {
+    driven_.clear();
+    for (auto& [k, list] : cells_)
+        for (Parked& p : list) {
+            world_.bodies().RemoveBody(p.body);
+            world_.bodies().DestroyBody(p.body);
+        }
+}
+
+std::uint64_t Cars::slotKey(glm::dvec3 p) {
+    return (std::uint64_t(std::uint32_t(std::lround(p.x * 10.0))) << 32) |
+           std::uint32_t(std::lround(p.z * 10.0));
+}
+
+void Cars::addCell(const gen::CellColliders& c) {
+    std::vector<Parked>& list = cells_[cellKey(c.cell)];
+    const glm::dvec2 o = grid::cellOrigin(c.cell);
+    JPH::BodyInterface& bi = world_.bodies();
+    for (const gen::Plant& plant : c.cars) {
+        const glm::dvec3 slot(o.x + plant.pos.x, plant.pos.y, o.y + plant.pos.z);
+        if (taken_.contains(slotKey(slot))) continue;
+        // A box round the whole car, its origin at the model's (on the ground).
+        const gen::CarSpec s = gen::carSpec(plant.model);
+        JPH::RefConst<JPH::Shape> box = new JPH::BoxShape(phys::toJolt(s.half), 0.05f);
+        JPH::RefConst<JPH::Shape> shape =
+            JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, s.half.y, 0.0f), JPH::Quat::sIdentity(), box)
+                .Create().Get();
+        JPH::BodyCreationSettings b(shape, JPH::RVec3(slot.x, slot.y + 0.02, slot.z),
+                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), plant.yaw),
+                                    JPH::EMotionType::Dynamic, phys::layers::kMoving);
+        b.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        b.mMassPropertiesOverride.mMass = s.mass;
+        b.mFriction = 0.6f;
+        gen::Plant world = plant;
+        world.pos = glm::vec3(slot);
+        list.push_back({world, slot, bi.CreateAndAddBody(b, JPH::EActivation::DontActivate)});
+    }
+}
+
+void Cars::dropCell(grid::CellCoord cell) {
+    const auto it = cells_.find(cellKey(cell));
+    if (it == cells_.end()) return;
+    for (Parked& p : it->second) {
+        world_.bodies().RemoveBody(p.body);
+        world_.bodies().DestroyBody(p.body);
+    }
+    cells_.erase(it);
+    refreshHidden();
+}
+
+bool Cars::enter(glm::vec3 feet, float reach) {
+    if (driving()) return false;
+    // Distance from the feet to the car's footprint, in the car's own frame.
+    const auto gap = [&](glm::vec3 pos, glm::quat rot, gen::Model m) {
+        const glm::vec3 local = glm::conjugate(rot) * (feet - pos);
+        const glm::vec3 h = gen::carHalfExtents(m);
+        const glm::vec2 d = glm::max(glm::abs(glm::vec2(local.x, local.z)) - glm::vec2(h.x, h.z), glm::vec2(0.0f));
+        return std::abs(local.y) < 2.5f ? glm::length(d) : 1e9f;
+    };
+    float best = reach;
+    int bestDriven = -1;
+    Parked* bestParked = nullptr;
+    for (std::size_t i = 0; i < driven_.size(); ++i) {
+        const glm::mat4 b = driven_[i].vehicle->body(1.0f);
+        const float g = gap(glm::vec3(b[3]), glm::quat_cast(b), driven_[i].model);
+        if (g < best) best = g, bestDriven = int(i);
+    }
+    JPH::BodyInterface& bi = world_.bodies();
+    for (auto& [k, list] : cells_)
+        for (Parked& p : list) {
+            const JPH::Quat q = bi.GetRotation(p.body);
+            const float g = gap(phys::toGlm(JPH::Vec3(bi.GetPosition(p.body))),
+                                glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ()), p.plant.model);
+            if (g < best) best = g, bestParked = &p, bestDriven = -1;
+        }
+    if (bestParked) {
+        // The parked body becomes a vehicle where it stands (upright, same heading).
+        Parked p = *bestParked;
+        const glm::vec3 pos = phys::toGlm(JPH::Vec3(bi.GetPosition(p.body)));
+        const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
+        for (auto& [k, list] : cells_) std::erase_if(list, [&](const Parked& q) { return q.body == p.body; });
+        bi.RemoveBody(p.body);
+        bi.DestroyBody(p.body);
+        taken_.insert(slotKey(p.slot));
+        driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
+                                                           pos + glm::vec3(0.0f, 0.1f, 0.0f), std::atan2(f.x, f.z)),
+                           p.plant.model, p.plant.tint, slotKey(p.slot)});
+        bestDriven = int(driven_.size()) - 1;
+        refreshHidden();
+    }
+    driving_ = bestDriven;
+    return driving();
+}
+
+glm::vec3 Cars::leave() {
+    if (!driving()) return glm::vec3(0.0f);
+    const phys::Vehicle& v = *driven_[std::size_t(driving_)].vehicle;
+    driving_ = -1;
+    const glm::vec3 side = glm::vec3(v.body(1.0f) * glm::vec4(v.spec().half.x + 0.6f, 0.0f, 0.4f, 1.0f));
+    const float y = world_.groundBelow(side.x, side.z, side.y + 3.0f, side.y - 5.0f);
+    return {side.x, y + 0.05f, side.z};
+}
+
+void Cars::drive(const phys::DriveInput& in, float dt) {
+    for (std::size_t i = 0; i < driven_.size(); ++i)  // parked ones hold their handbrake
+        driven_[i].vehicle->drive(int(i) == driving_ ? in : phys::DriveInput{0.0f, 0.0f, true}, dt);
+}
+
+void Cars::afterStep() {
+    for (Driven& d : driven_) d.vehicle->afterStep();
+}
+
+void Cars::update(glm::vec3 focus) {
+    bool changed = false;
+    JPH::BodyInterface& bi = world_.bodies();
+    for (auto& [k, list] : cells_)
+        for (Parked& p : list)
+            if (!p.moved && bi.IsActive(p.body)) p.moved = changed = true;
+    for (std::size_t i = driven_.size(); i-- > 0;) {
+        if (int(i) == driving_ || glm::distance(driven_[i].vehicle->position(), focus) < kFarAway) continue;
+        taken_.erase(driven_[i].slot);
+        driven_.erase(driven_.begin() + std::ptrdiff_t(i));
+        if (driving_ > int(i)) --driving_;
+        changed = true;
+    }
+    if (changed) refreshHidden();
+}
+
+void Cars::refreshHidden() {
+    hidden_.clear();
+    for (auto& [k, list] : cells_)
+        for (const Parked& p : list)
+            if (p.moved) hidden_.push_back(p.slot);
+    for (const Driven& d : driven_)
+        hidden_.push_back({double(std::int32_t(d.slot >> 32)) / 10.0, 0.0, double(std::int32_t(d.slot & 0xffffffffu)) / 10.0});
+}
+
+void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
+    const auto add = [&](gen::Model m, glm::vec3 paint, glm::mat4 body, const std::array<glm::mat4, 4>& wheels) {
+        VehicleDraw d;
+        d.model = m;
+        d.paint = paint;
+        d.origin = glm::dvec3(body[3]);
+        body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+        d.joints[0] = body;
+        for (int i = 0; i < 4; ++i) d.joints[std::size_t(i) + 1] = body * wheels[std::size_t(i)];
+        out.push_back(d);
+    };
+    for (const Driven& d : driven_) add(d.model, d.paint, d.vehicle->body(alpha), d.vehicle->wheels());
+    const JPH::BodyInterface& bi = world_.bodies();
+    for (const auto& [k, list] : cells_)
+        for (const Parked& p : list) {
+            if (!p.moved) continue;
+            const JPH::RVec3 x = bi.GetPosition(p.body);
+            const JPH::Quat q = bi.GetRotation(p.body);
+            const glm::mat4 body = glm::translate(glm::mat4(1.0f), glm::vec3(float(x.GetX()), float(x.GetY()), float(x.GetZ()))) *
+                                   glm::mat4_cast(glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ()));
+            add(p.plant.model, p.plant.tint, body, restingWheels(p.plant.model));
+        }
+}

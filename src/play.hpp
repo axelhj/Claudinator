@@ -1,10 +1,12 @@
 // Third-person play (pure, no GL): the physics world, the colliders of the cells round the
 // player (generated on a worker thread, added when done, dropped two cells away), the player's
-// capsule and the follow camera. Tab in the app switches between this and the free-fly camera.
+// capsule, the cars round it (cars.hpp: parked, knocked about, driven) and the follow camera.
+// Tab in the app switches between this and the free-fly camera.
 #pragma once
 
 #include "anim/animator.hpp"
 #include "camera.hpp"
+#include "cars.hpp"
 #include "follow_camera.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
@@ -24,6 +26,7 @@ class Play {
 public:
     static constexpr int kColliderRing = 1;  // cells each side of the player's cell
     static constexpr int kDropRing = 2;      // colliders further away are removed
+    static constexpr float kCarRange = 7.5f, kCarHeight = 2.0f;  // follow camera in a car
 
     // `rig` animates the player's body (null = no body drawn).
     Play(const town::Plan& plan, const anim::Rig* rig);
@@ -36,7 +39,14 @@ public:
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
     // Item in the hand or at the hip (aiming draws it anyway).
     void toggleHolster() { equipped_ = !equipped_; }
-    void setAiming(bool aiming) { aiming_ = aiming; }
+    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving(); }
+    // Gets into the nearest car within reach, or out of the one driven. False if neither.
+    bool toggleCar(float reach = Cars::kReach);
+    void setDrive(const phys::DriveInput& in) { drive_ = in; }
+    bool driving() const { return cars_.driving(); }
+    // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
+    void vehicles(std::vector<VehicleDraw>& out) const { cars_.draws(world_.alpha(), out); }
+    const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     // The body to draw: feet (world) and joint matrices relative to them; false if none.
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
@@ -61,6 +71,8 @@ private:
     const town::Plan& plan_;
     phys::World world_;
     std::unique_ptr<phys::Player> player_;
+    Cars cars_{world_};  // after world_: its bodies go first
+    phys::DriveInput drive_;
     FollowCamera follow_;
     bool spawnPending_ = false;
     glm::dvec2 spawnAt_{0.0};

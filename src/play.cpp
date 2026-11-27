@@ -38,6 +38,7 @@ void Play::streamColliders(glm::dvec2 at) {
             if (it == cells_.end() || it->second.loaded) continue;  // dropped meanwhile
             it->second.bodies = world_.addStatic(c);
             it->second.loaded = true;
+            cars_.addCell(c);
         }
         done_.clear();
     }
@@ -59,6 +60,7 @@ void Play::streamColliders(glm::dvec2 at) {
         if (std::max(std::abs(c.x - centre.x), std::abs(c.z - centre.z)) <= kDropRing) return false;
         workers_.cancel(entry.first);
         world_.remove(entry.second.bodies);
+        cars_.dropCell(c);
         return true;
     });
 }
@@ -66,7 +68,9 @@ void Play::streamColliders(glm::dvec2 at) {
 void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {
     phys::PlayerInput in = input;
     if (aiming_) in.face = true, in.faceYaw = camera.yaw;
-    const glm::dvec2 at = player_ ? glm::dvec2(player_->feet().x, player_->feet().z) : spawnAt_;
+    const phys::Vehicle* car = cars_.driven();
+    const glm::vec3 focus = car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
+    const glm::dvec2 at = player_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
     streamColliders(at);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
@@ -86,17 +90,23 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     // Hold the player still while the ground under it is not in yet.
     if (loaded(at)) {
         const int steps = world_.due(dt);
+        cars_.drive(drive_, dt);
         for (int i = 0; i < steps; ++i) {
-            player_->step(in, phys::World::kStep);
+            if (!car) player_->step(in, phys::World::kStep);
             world_.step();
-            settledSteps_ = player_->onGround() ? settledSteps_ + 1 : 0;
+            cars_.afterStep();
+            settledSteps_ = car || player_->onGround() ? settledSteps_ + 1 : 0;
         }
     }
+    cars_.update(focus);
     const auto cast = [this](glm::vec3 from, glm::vec3 dir, float maxDist) {
         return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius);
     };
     follow_.aiming = aiming_;
-    follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
+    follow_.range = car ? kCarRange : FollowCamera::kDistance;
+    follow_.height = car ? kCarHeight : FollowCamera::kFocusHeight;
+    if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
+    else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
     if (animator_) {
         const glm::vec3 v = player_->velocity();
         anim::MotionInput m;
@@ -120,8 +130,17 @@ bool Play::settled() const {
     return true;
 }
 
+bool Play::toggleCar(float reach) {
+    if (!player_) return false;
+    if (cars_.driving()) {
+        player_->teleport(cars_.leave());
+        return true;
+    }
+    return cars_.enter(player_->feet(), reach);
+}
+
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_) return false;
+    if (!player_ || !animator_ || cars_.driving()) return false;
     feet = glm::dvec3(drawnFeet());
     joints.clear();
     animator_->skin(player_->yaw(), joints);

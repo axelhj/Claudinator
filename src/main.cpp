@@ -13,16 +13,18 @@
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
 //   --play         start in third person at the view's position (--shot waits for the
-//                  player to stand); --act run / aim keeps the player doing that
+//                  player to stand); --act run / aim / drive keeps the player doing that
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
 //           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
 //           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right button
-//           (mouse captured) aim. F5 reload shaders.
+//           (mouse captured) aim, E get in / out of a car (WASD drive, Space handbrake).
+//           F5 reload shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "gen/building.hpp"
 #include "gl.hpp"
+#include "input.hpp"
 #include "overlay.hpp"
 #include "plan.hpp"
 #include "play.hpp"
@@ -73,7 +75,7 @@ struct Options {
     unsigned long seed = 42;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
-    std::string act;        // with --play: "run" or "aim" (for shots)
+    std::string act;        // with --play: "run", "aim" or "drive" (for shots)
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false;
     std::string building;  // showcase type, empty = none
@@ -123,34 +125,6 @@ const View* findView(const std::string& name) {
 bool fail(const char* what) {
     std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
     return false;
-}
-
-CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
-    CameraInput in;
-    if (ImGui::GetIO().WantCaptureKeyboard) return in;
-    const bool* k = SDL_GetKeyboardState(nullptr);
-    in.move.x = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
-    in.move.y = float(k[SDL_SCANCODE_E]) - float(k[SDL_SCANCODE_Q]);
-    in.move.z = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
-    in.fast = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
-    if (looking) in.look = mouseDelta;
-    return in;
-}
-
-// WASD relative to where the camera looks, in world xz.
-phys::PlayerInput readPlayerInput(float cameraYaw) {
-    phys::PlayerInput in;
-    if (ImGui::GetIO().WantCaptureKeyboard) return in;
-    const bool* k = SDL_GetKeyboardState(nullptr);
-    const glm::vec2 forward(std::sin(cameraYaw), -std::cos(cameraYaw));
-    const glm::vec2 right(std::cos(cameraYaw), std::sin(cameraYaw));
-    const glm::vec2 m = forward * (float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S])) +
-                        right * (float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]));
-    in.move = glm::length(m) > 1.0f ? glm::normalize(m) : m;
-    in.jump = k[SDL_SCANCODE_SPACE];
-    in.sprint = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
-    in.walk = k[SDL_SCANCODE_LCTRL] || k[SDL_SCANCODE_RCTRL];
-    return in;
 }
 
 bool run(const Options& opt) {
@@ -262,6 +236,7 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
+                    if (event.key.key == SDLK_E && playing) play.toggleCar();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
@@ -309,6 +284,12 @@ bool run(const Options& opt) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
             play.setAiming((captured && rightHeld) || opt.act == "aim");
+            phys::DriveInput drive = readDriveInput();
+            if (opt.act == "drive") {  // into the nearest car, then away
+                if (!play.driving() && play.settled()) play.toggleCar(40.0f);
+                drive.throttle = 1.0f;
+            }
+            play.setDrive(drive);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
@@ -318,6 +299,10 @@ bool run(const Options& opt) {
             std::vector<glm::mat4> joints;
             if (playing && play.body(feet, joints)) renderer.setCharacters({feet}, std::move(joints));
             else renderer.setCharacters({}, {});
+            std::vector<VehicleDraw> cars;
+            if (playing) play.vehicles(cars);
+            renderer.setVehicles(cars);
+            renderer.setHiddenCars(playing ? play.hiddenCars() : std::vector<glm::dvec3>{});
         }
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);

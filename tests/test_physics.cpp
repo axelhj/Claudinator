@@ -59,7 +59,7 @@ TEST_CASE("cell colliders: ground triangles and one box round each building") {
     REQUIRE(c.triangles.size() % 3 == 0);
     CHECK(c.triangles.size() > 3 * 2048);  // terrain (32 x 32 quads) plus roads
     const std::vector<gen::Placement> placements = gen::planCell(plan, cell);
-    REQUIRE(c.boxes.size() >= placements.size());  // then parked cars
+    REQUIRE(c.boxes.size() == placements.size());
     for (std::size_t i = 0; i < placements.size(); ++i) {
         const gen::ColliderBox& b = c.boxes[i];
         CHECK(b.half.x > 0.5f);  // some downtown offices are very shallow
