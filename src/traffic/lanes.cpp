@@ -1,0 +1,219 @@
+#include "traffic/lanes.hpp"
+
+#include "grid.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace traffic {
+
+namespace {
+
+std::uint64_t pointKey(glm::dvec2 p) {
+    return (std::uint64_t(std::uint32_t(std::int32_t(std::lround(p.x * 100.0)))) << 32) |
+           std::uint32_t(std::int32_t(std::lround(p.y * 100.0)));
+}
+std::uint64_t cellKey(grid::CellCoord c) {
+    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
+}
+
+glm::dvec2 rightOf(glm::dvec2 d) { return {-d.y, d.x}; }  // right of travel (see gen/parking)
+
+void measure(Lane& l) {
+    l.at.assign(l.pts.size(), 0.0);
+    for (std::size_t i = 1; i < l.pts.size(); ++i) l.at[i] = l.at[i - 1] + glm::length(l.pts[i] - l.pts[i - 1]);
+}
+
+// The polyline offset `d` to the right of travel (mitred, the mitre capped).
+std::vector<glm::dvec2> offset(const std::vector<glm::dvec2>& p, double d) {
+    std::vector<glm::dvec2> out;
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        const glm::dvec2 a = glm::normalize(p[std::min(i + 1, p.size() - 1)] - p[i == 0 ? 0 : i - 1]);
+        glm::dvec2 n = rightOf(a);
+        if (i > 0 && i + 1 < p.size()) {
+            const glm::dvec2 r0 = rightOf(glm::normalize(p[i] - p[i - 1]));
+            n = r0 / std::max(glm::dot(r0, n), 0.5);
+        }
+        out.push_back(p[i] + n * d);
+    }
+    return out;
+}
+
+// Cuts `from` metres off the start and `to` metres off the end (keeps at least a stub).
+std::vector<glm::dvec2> trim(const std::vector<glm::dvec2>& p, double from, double to) {
+    Lane l;
+    l.pts = p;
+    measure(l);
+    const double len = l.length();
+    if (from + to > len - 1.0) {
+        const double k = std::max(len - 1.0, 0.0) / std::max(from + to, 1e-6);
+        from *= k, to *= k;
+    }
+    std::vector<glm::dvec2> out{l.point(from)};
+    for (std::size_t i = 0; i < p.size(); ++i)
+        if (l.at[i] > from && l.at[i] < len - to) out.push_back(p[i]);
+    out.push_back(l.point(len - to));
+    return out;
+}
+
+float speedOf(town::RoadKind k) {
+    switch (k) {
+        case town::RoadKind::Ring: return 17.0f;
+        case town::RoadKind::Arterial: return 14.0f;
+        case town::RoadKind::Collector: return 11.0f;
+        default: return 9.0f;
+    }
+}
+
+}  // namespace
+
+glm::dvec2 Lane::point(double s) const {
+    if (pts.size() < 2) return pts.empty() ? glm::dvec2(0.0) : pts[0];
+    s = std::clamp(s, 0.0, length());
+    const std::size_t i = std::min<std::size_t>(std::size_t(std::upper_bound(at.begin(), at.end(), s) - at.begin()), pts.size() - 1);
+    const double seg = at[i] - at[i - 1];
+    return glm::mix(pts[i - 1], pts[i], seg > 0.0 ? (s - at[i - 1]) / seg : 0.0);
+}
+
+glm::dvec2 Lane::dir(double s) const {
+    if (pts.size() < 2) return {0.0, 1.0};
+    s = std::clamp(s, 0.0, length());
+    std::size_t i = std::size_t(std::upper_bound(at.begin(), at.end(), s) - at.begin());
+    i = std::clamp<std::size_t>(i, 1, pts.size() - 1);
+    const glm::dvec2 d = pts[i] - pts[i - 1];
+    return glm::length(d) > 1e-9 ? glm::normalize(d) : glm::dvec2(0.0, 1.0);
+}
+
+double laneOffset(const town::Road& road) {
+    const double quarter = road.width * 0.25;
+    if (road.sidewalk <= 0.0) return quarter;  // no kerbside parking
+    return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);  // inside the parked cars
+}
+
+int Lanes::nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) const {
+    int best = -1;
+    double bestD = maxDist;
+    const grid::CellCoord c = grid::cellAt(p.x, p.y);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const auto it = byCell.find(cellKey({c.x + dx, c.z + dz}));
+            if (it == byCell.end()) continue;
+            for (const int li : it->second) {
+                const Lane& l = lanes[std::size_t(li)];
+                for (std::size_t i = 1; i < l.pts.size(); ++i) {
+                    const glm::dvec2 a = l.pts[i - 1], ab = l.pts[i] - a;
+                    const double len2 = glm::dot(ab, ab);
+                    const double t = len2 > 0.0 ? std::clamp(glm::dot(p - a, ab) / len2, 0.0, 1.0) : 0.0;
+                    const double d = glm::length(a + ab * t - p);
+                    if (d >= bestD) continue;
+                    if (heading != glm::dvec2(0.0) && len2 > 0.0 && glm::dot(ab, heading) < 0.3 * std::sqrt(len2)) continue;
+                    bestD = d, best = li, s = l.at[i - 1] + t * std::sqrt(len2);
+                }
+            }
+        }
+    return best;
+}
+
+Lanes buildLanes(const town::Plan& plan) {
+    const std::vector<town::Road>& roads = plan.roads().roads;
+    // Nodes: points shared by two or more roads, and every road's ends.
+    std::unordered_map<std::uint64_t, int> shared;
+    for (const town::Road& r : roads) {
+        std::vector<std::uint64_t> mine;
+        for (const glm::dvec2& p : r.pts) mine.push_back(pointKey(p));
+        std::sort(mine.begin(), mine.end());
+        mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
+        for (const std::uint64_t k : mine) ++shared[k];
+    }
+    Lanes out;
+    std::unordered_map<std::uint64_t, int> nodeOf;
+    const auto node = [&](glm::dvec2 p) {
+        const auto [it, added] = nodeOf.try_emplace(pointKey(p), int(out.nodes.size()));
+        if (added) out.nodes.push_back({p, 0, 0.0});
+        return it->second;
+    };
+    struct Edge {
+        std::size_t road, i0, i1;
+        int n0, n1;
+    };
+    std::vector<Edge> edges;
+    for (std::size_t ri = 0; ri < roads.size(); ++ri) {
+        const town::Road& r = roads[ri];
+        if (r.pts.size() < 2) continue;
+        std::size_t start = 0;
+        for (std::size_t i = 1; i < r.pts.size(); ++i) {
+            if (i + 1 < r.pts.size() && shared[pointKey(r.pts[i])] < 2) continue;
+            edges.push_back({ri, start, i, node(r.pts[start]), node(r.pts[i])});
+            start = i;
+        }
+    }
+    for (const Edge& e : edges) {
+        const double clear = roads[e.road].width * 0.5 + 2.0;
+        for (const int n : {e.n0, e.n1}) {
+            ++out.nodes[std::size_t(n)].degree;
+            out.nodes[std::size_t(n)].radius = std::max(out.nodes[std::size_t(n)].radius, clear);
+        }
+    }
+    for (Node& n : out.nodes)
+        if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;  // a bend or a dead end
+
+    // Road lanes, each way, trimmed back from their nodes.
+    std::vector<std::vector<int>> arriving(out.nodes.size()), leaving(out.nodes.size());
+    std::vector<std::size_t> edgeOf;
+    for (std::size_t ei = 0; ei < edges.size(); ++ei) {
+        const Edge& e = edges[ei];
+        const town::Road& r = roads[e.road];
+        std::vector<glm::dvec2> centre(r.pts.begin() + std::ptrdiff_t(e.i0), r.pts.begin() + std::ptrdiff_t(e.i1) + 1);
+        for (const bool forward : {true, false}) {
+            std::vector<glm::dvec2> p = centre;
+            if (!forward) std::reverse(p.begin(), p.end());
+            const int from = forward ? e.n0 : e.n1, to = forward ? e.n1 : e.n0;
+            Lane l;
+            l.pts = trim(offset(p, laneOffset(r)), out.nodes[std::size_t(from)].radius, out.nodes[std::size_t(to)].radius);
+            measure(l);
+            l.node = to;
+            l.speed = speedOf(r.kind);
+            l.halfWidth = r.width * 0.5;
+            const int id = int(out.lanes.size());
+            arriving[std::size_t(to)].push_back(id);
+            leaving[std::size_t(from)].push_back(id);
+            edgeOf.push_back(ei);
+            for (const glm::dvec2& q : l.pts) {
+                std::vector<int>& list = out.byCell[cellKey(grid::cellAt(q.x, q.y))];
+                if (list.empty() || list.back() != id) list.push_back(id);
+            }
+            out.lanes.push_back(std::move(l));
+        }
+    }
+
+    // Links across each node: every arriving lane to every leaving one of another road
+    // stretch (back the way it came only at a dead end).
+    for (std::size_t n = 0; n < out.nodes.size(); ++n)
+        for (const int in : arriving[n])
+            for (const int outLane : leaving[n]) {
+                const bool back = edgeOf[std::size_t(in)] == edgeOf[std::size_t(outLane)];
+                if (back && out.nodes[n].degree > 1) continue;
+                const Lane &a = out.lanes[std::size_t(in)], &b = out.lanes[std::size_t(outLane)];
+                const glm::dvec2 p0 = a.pts.back(), p1 = b.pts.front();
+                const glm::dvec2 d0 = a.dir(a.length()), d1 = b.dir(0.0);
+                const double reach = std::max(glm::length(p1 - p0) * 0.4, back ? 7.0 : 0.5);
+                const glm::dvec2 c0 = p0 + d0 * reach, c1 = p1 - d1 * reach;
+                Lane link;
+                link.link = true;
+                link.node = int(n);
+                for (int k = 0; k <= 8; ++k) {
+                    const double t = k / 8.0, u = 1.0 - t;
+                    link.pts.push_back(u * u * u * p0 + 3.0 * u * u * t * c0 + 3.0 * u * t * t * c1 + t * t * t * p1);
+                }
+                measure(link);
+                const double turn = std::acos(std::clamp(glm::dot(d0, d1), -1.0, 1.0));
+                link.speed = back ? 3.0f : float(glm::mix(9.0, 5.0, std::min(turn / 1.6, 1.0)));
+                link.halfWidth = std::max(a.halfWidth, b.halfWidth);
+                link.next = {outLane};
+                out.lanes[std::size_t(in)].next.push_back(int(out.lanes.size()));
+                out.lanes.push_back(std::move(link));
+            }
+    return out;
+}
+
+}  // namespace traffic

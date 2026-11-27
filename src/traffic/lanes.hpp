@@ -1,0 +1,53 @@
+// The lane graph of the plan's roads (pure, built once per seed). Right-hand traffic: each
+// stretch of road between two nodes (junctions, where roads share a point, and road ends) has a
+// lane each way, offset right of the centre line (on streets with kerbside parking, inside the
+// parked cars), stopping short of the junctions. Links are lanes across a node: a bezier from
+// each arriving lane to each leaving one (U-turns only at dead ends). A car follows lanes by
+// arc length: lane -> link -> lane...
+#pragma once
+
+#include "plan.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+namespace traffic {
+
+struct Lane {
+    std::vector<glm::dvec2> pts;
+    std::vector<double> at;  // arc length at each point
+    std::vector<int> next;   // lanes that may follow (links after a road lane, a lane after a link)
+    int node = -1;           // a road lane: the node it arrives at; a link: the node it crosses
+    bool link = false;
+    float speed = 10.0f;     // m/s
+    double halfWidth = 4.5;  // half the road's carriageway (links: the widest arriving)
+
+    double length() const { return at.empty() ? 0.0 : at.back(); }
+    glm::dvec2 point(double s) const;
+    glm::dvec2 dir(double s) const;  // unit
+};
+
+struct Node {
+    glm::dvec2 pos{0.0};
+    int degree = 0;       // road lanes leaving it
+    double radius = 0.0;  // lanes stop this far from pos
+};
+
+struct Lanes {
+    std::vector<Lane> lanes;
+    std::vector<Node> nodes;
+    std::unordered_map<std::uint64_t, std::vector<int>> byCell;  // road lanes in each cell
+
+    // The road lane nearest p heading roughly along `heading` (unit; zero = any); -1 if none
+    // within maxDist. s = arc length of the nearest point.
+    int nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) const;
+};
+
+// Lane offset from the centre line for a road of this kind and width.
+double laneOffset(const town::Road& road);
+Lanes buildLanes(const town::Plan& plan);
+
+}  // namespace traffic
