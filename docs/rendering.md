@@ -17,8 +17,6 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Sky and clouds:** come after the scene ([sky and clouds](#sky-and-clouds)).
 - **Actors:** people and moving cars are drawn skinned (`skinned`, `skin.glsl`). A moving car
   is a body plus 4 wheel joints.
-- **Profiling:** per-pass GPU timers. Shots print `gpu plants X ms, clouds Y ms, frame Z ms`;
-  `--flyover` prints frame and section statistics.
 
 ### Streaming (`world`, `cell_meshes`)
 - **Cells and rings:** 256 m cells in LOD rings of 250 / 1000 / 5000 m. A built-up LOD 0

@@ -2,19 +2,9 @@
 
 The game on top of the world: the player, physics, people and the traffic and pedestrians
 round the player. What it should feel like is in [README](README.md#what-the-user-wants);
-missions are planned in [ROADMAP](ROADMAP.md).
+missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
 
-## Player and controls
-
-### Controls
-- **Mouse:** click to capture it, or hold the right button. Esc frees it and opens the menu.
-- **Fly mode:** WASD, Q/E down/up, Shift fast, the wheel sets the speed.
-- **Third person** (Tab toggles):
-  - Space jump, Shift sprint, Ctrl walk.
-  - F draws or holsters the gun.
-  - Right click turns aiming on or off; left click fires.
-  - E gets in or out of a car.
-- **F5** reloads shaders and rebakes the sky, materials and impostors.
+## Player
 
 ### Player and camera
 - **Player:** a CharacterVirtual capsule ([physics](#physics)) with the procedural
@@ -37,10 +27,6 @@ missions are planned in [ROADMAP](ROADMAP.md).
 - **Esc menu:** resume, new game or quit. A new game rebuilds the world, the people and the
   renderer.
 - **Skipping it:** `--no-menu`, shots, `--flyover` and `--frames` never show it.
-
-### Test hooks
-- `--play` and `--act aim / run / drive / watch / shoot / knock` take shots of play states.
-- `--view <name>` uses the named views in `src/views.hpp`.
 
 ## Physics
 

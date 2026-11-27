@@ -106,10 +106,6 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     road or turn back on itself.
 - **Banks:** the outer edges slope down to the ground in a 1.6 m bank of terrain material
   (grass, or paving downtown), ending just under the ground. Under them is a skirt.
-- **LOD:**
-  - Pieces are re-cut at 8 / 16 / 32 m.
-  - Coarse LODs lift a little against bulging terrain.
-  - LOD 2 drops sidewalks and kerbs.
 
 ### On purpose
 - **Banks instead of walls:** standing on the highest ground means a road sits up to half a
@@ -131,8 +127,6 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Barn:** at farmsteads. Gable end to the street, sliding doors, a gambrel or gable roof.
 - **Warehouse:** in industry. Corrugated steel with roll-up dock doors and an office annex.
 - **Shed:** a garden shed or garage at the back of a yard.
-- **Showcase panel:** `--building T --bseed N` puts any type on the plaza lot, and an ImGui
-  panel rerolls it.
 
 ### How they are built
 - **Params, then mesh:** `randomBuilding(type, seed, lot, front)` makes params, then
@@ -142,8 +136,7 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   - LOD 0: full window modules with reveals, frames and trim.
   - LOD 1: glass panes on a plain wall.
   - LOD 2: a painted facade.
-- **Windows** are interior-mapped: a room shows behind the glass. Each pane's id holds its
-  kind (home, office, shop or curtain wall) and a seed.
+- **Windows** are interior-mapped: a room shows behind the glass.
 - **Pads:** the pad is the highest ground under the footprint, with a foundation skirt down
   to the ground.
 - **Porches** (Victorian):
