@@ -90,6 +90,8 @@ details of finished steps are in git history (tags `stage-N`).
 - **31** Tree crowns keep 0.5 m off every building (the cell's and its neighbours'): a tree
   that would reach a wall shrinks, under 0.45 scale it goes; trees vary 0.7-1.15 (was
   0.85-1.2). Seed 42 test cells: 219 trees, 68 under 0.6 scale.
+- **32** More fences: every residential and industrial plot is fenced, built or empty (not on
+  the beach); 8 % of front yards open (was 20 %). Test cells: 1401 -> 2088 panels.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

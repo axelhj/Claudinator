@@ -174,6 +174,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRoads(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
+    addCellFences(m, plan, cell, lod);
     for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
         generateBuilding(m, p.type, p.seed, p.lot, 0, lod);  // on y = 0, street at +z
@@ -188,7 +189,6 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
             v[i].pos = {xz.x, q.y, xz.y};
             v[i].normal = {r.x * n.x + f.x * n.z, n.y, r.y * n.x + f.y * n.z};
         }
-        if (p.plot >= 0) addPlotFences(m, plan, cell, plan.plots()[std::size_t(p.plot)], lod);
     }
     return v;
 }

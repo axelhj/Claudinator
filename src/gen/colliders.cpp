@@ -75,8 +75,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     v.clear();
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, 1, &panels);
-    for (const Placement& p : buildings)
-        if (p.plot >= 0) addPlotFences(m, plan, cell, plan.plots()[std::size_t(p.plot)], 1, &panels);
+    addCellFences(m, plan, cell, 1, &panels);
     for (const FencePanel& f : panels)
         if (f.solid) c.boxes.push_back(wallBox(f));
         else c.panels.push_back(f);

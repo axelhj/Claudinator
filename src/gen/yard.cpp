@@ -1,5 +1,6 @@
 #include "gen/yard.hpp"
 
+#include "gen/cell.hpp"
 #include "gen/fence.hpp"
 #include "rng.hpp"
 
@@ -71,7 +72,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));  // the neighbourhood's palette
     const S frontA = hood.pick(kFronts), frontB = hood.pick(kFronts), back = hood.pick(kBacks);
     Rng rr(rng::hash(plot.seed, 0xFE12));
-    if (!rr.chance(0.2f)) {  // a few front yards stay open
+    if (!rr.chance(0.08f)) {  // a few front yards stay open
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
         fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod, panels);
         fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod, panels);
@@ -85,6 +86,16 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     run.push_back(at(1, -1));
     if (!(plot.shared & town::Plot::kSharedRight)) run.push_back(at(1, frontYard));
     fenceRun(m, run, s, ground, lod, panels);
+}
+
+void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
+                   std::vector<FencePanel>* panels) {
+    for (const std::uint32_t i : plan.plotsIn(cell)) {
+        const town::Plot& plot = plan.plots()[i];
+        if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
+        if (plan.island().ground(plot.centre) < kMinPadGround) continue;
+        addPlotFences(m, plan, cell, plot, lod, panels);
+    }
 }
 
 }  // namespace gen
