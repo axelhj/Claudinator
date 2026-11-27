@@ -47,12 +47,15 @@ public:
     struct Counts {
         long long instances = 0, triangles = 0;
     };
+    // Which draws: Solid = opaque models (gen::isOpaque) not fading (no discard: they go with
+    // early depth tests), Cutout = the others, All = both.
+    enum class Only { All, Solid, Cutout };
     // Draws every visible group with `program` (uniforms uOffset, uInstanced); the mesh LOD
     // follows the distance from `eye` (render space, the camera even in shadow passes).
     // `shadowPass` skips models that cast no shadow and draws trees as billboards from
     // gen::kShadowNear.
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
-                glm::vec3 eye, bool shadowPass, double now) const;
+                glm::vec3 eye, bool shadowPass, double now, Only only = Only::All) const;
     std::size_t cells() const { return cells_.size(); }
     // Draws one model's mesh as a single instance at the origin (impostor bakes).
     void drawModel(gen::Model m, int lod, const gl::Program& program) const;
@@ -80,7 +83,7 @@ private:
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
     // dither 0 = distance fades per group; 1 / 2 = the whole set fades in / out at `weight`.
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
-                 bool shadowPass, const Locations& loc, int dither, float weight,
+                 bool shadowPass, const Locations& loc, int dither, float weight, Only only,
                  Counts& counts) const;
 
     std::array<std::array<ModelMesh, gen::kPlantLods>, gen::kModelCount> models_;

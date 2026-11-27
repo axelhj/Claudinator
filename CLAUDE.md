@@ -39,7 +39,7 @@ sky, materials and impostors.
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked
-  bodies, driven cars), `play` (ties them together, collider streaming); `input` (keyboard).
+  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
@@ -60,10 +60,10 @@ sky, materials and impostors.
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
   Cars: `car` (models), `parking` (slots per cell).
-- **Renderer:** `renderer` (passes, culling, stats), `gl` (RAII, debug callback), `shader_src`
+- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
-- **Shaders:** `pbr.*` + `common.glsl` (sun, sky, fog; tune + F5), `clouds`, `noise`, `terrain`,
+- **Shaders:** `pbr.*` (+ `pbr_solid.frag`: opaque plants with early depth tests) + `common.glsl` (sun, sky, fog; tune + F5), `clouds`, `noise`, `terrain`,
   `window`, `foliage`, `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag`, `tonemap.frag`.
 - **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.

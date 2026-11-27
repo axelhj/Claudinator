@@ -45,7 +45,8 @@ ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
 }
 
 std::vector<Vertex> plantMesh(Model m, int lod) {
-    if (lod > 0 && hasImpostor(m)) return billboard(m);
+    // Palms keep billboards far away (fronds); other trees have coarse meshes of their own.
+    if (lod > 0 && (m == Model::PalmA || m == Model::PalmB || m == Model::PalmC)) return billboard(m);
     if (isCar(m)) return carMesh(m, lod);
     switch (m) {
         case Model::BroadleafA: return broadleafTree(11, lod);

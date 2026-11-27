@@ -36,6 +36,9 @@ bool expand(const std::string& name, const ShaderLoader& load, int depth, Shader
     std::string line, include;
     for (int lineNo = 1; std::getline(in, line); ++lineNo) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        // An included file's #version is the includer's already (a shader can include another
+        // whole shader to make a variant of it).
+        if (depth > 0 && line.rfind("#version", 0) == 0) line.clear();
         if (!parseInclude(line, include)) {
             out.text += line;
             out.text += '\n';

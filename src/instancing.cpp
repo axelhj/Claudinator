@@ -155,7 +155,7 @@ void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin)
 
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
-                         float weight, Counts& counts) const {
+                         float weight, Only only, Counts& counts) const {
     if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
@@ -168,7 +168,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float d = glm::length(e - glm::clamp(e, lo, hi));
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
-        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
+        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::hasImpostor(g.model) ? gen::kTreeNear : gen::kPlantNear;
         // Both meshes where the group straddles the switch, each dithered per instance.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
         const bool wantFar = dither != 0 || s.lod > 0 || far > nearMesh - band;
@@ -189,6 +189,8 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 bound = true;
             }
             const int mode = dither != 0 ? dither : wantNear && wantFar ? 1 + lod : 0;
+            const bool solid = !shadowPass && mode == 0 && gen::isOpaque(g.model);
+            if ((only == Only::Solid && !solid) || (only == Only::Cutout && solid)) continue;
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
             glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);
@@ -205,7 +207,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
 
 Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4& viewProj,
                                     glm::dvec3 renderOrigin, glm::vec3 eye, bool shadowPass,
-                                    double now) const {
+                                    double now, Only only) const {
     Counts counts;
     const cull::Frustum f = cull::frustum(viewProj);
     const GLuint p = program.get();
@@ -217,14 +219,14 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     auto weight = [now](const Set& s) {
         return float(std::clamp((now - s.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
     };
-    drawSet(showcase_, f, renderOrigin, eye, shadowPass, loc, 0, 1.0f, counts);
+    drawSet(showcase_, f, renderOrigin, eye, shadowPass, loc, 0, 1.0f, only, counts);
     for (const auto& [key, s] : cells_) {
         const bool fading = !shadowPass && s.fadeStart >= 0.0;
-        drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, counts);
+        drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, only, counts);
     }
     if (!shadowPass)
         for (const auto& [key, s] : leaving_)
-            drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), counts);
+            drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
     glUniform1i(instancedLoc, 0);
     glUniform1i(loc.dither, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);

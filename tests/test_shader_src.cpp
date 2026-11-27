@@ -55,3 +55,11 @@ TEST_CASE("include cycle is an error, not a hang") {
     CHECK_FALSE(expandIncludes("a", fakeFiles({{"a", "#include \"b\"\n"}, {"b", "#include \"a\"\n"}}), err));
     CHECK(err.find("cycle") != std::string::npos);
 }
+
+TEST_CASE("an included whole shader loses its #version (variants)") {
+    std::string err;
+    const auto src = expandIncludes("b.frag", fakeFiles({{"b.frag", "#version 460\n#define X\n#include \"a.frag\"\n"},
+                                                         {"a.frag", "#version 460\nvoid main(){}\n"}}), err);
+    REQUIRE(src);
+    CHECK(src->text == "#version 460\n#define X\n#line 1 1\n\nvoid main(){}\n#line 4 0\n");
+}

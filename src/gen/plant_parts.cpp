@@ -127,6 +127,11 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
     }
 }
 
+void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark) {
+    Rng none(0);
+    blob(out, c, glm::vec3(radius), 1, 0.0f, none, c, bark);
+}
+
 void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm::vec3 shadeCentre,
               int lod, std::uint64_t seed, const Leafy& leafy) {
     Rng r(rng::hash(seed, 1));
@@ -134,6 +139,11 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
         const Cluster& c = clusters[k];
         const glm::vec3 tint = leafy.tint * r.uniform(0.85f, 1.1f);
         Rng shape(rng::hash(seed, 2, int(k)));
+        if (leafy.cards == 0) {
+            blob(v, c.centre, c.radii, lod == 0 ? 1 : 0, 0.4f, shape, shadeCentre,
+                 {Material::Leaves, tint * 0.9f, kSolid});
+            continue;
+        }
         blob(v, c.centre, c.radii * (lod == 0 ? 0.62f : 1.0f), 1, 0.35f, shape, shadeCentre,
              {Material::Leaves, tint * (lod == 0 ? 0.45f : 0.95f), kSolid});
         if (lod > 0) continue;

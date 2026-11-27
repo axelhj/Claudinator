@@ -46,7 +46,9 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
 glm::vec3 randomDir(Rng& rng);
 
 // A crown is leaf clusters; each is dressed as a dark leaf mass under `cards` cut-out cards at
-// LOD 0, and as a fuller, lighter mass alone at LOD 1.
+// LOD 0, and as a fuller, lighter mass alone at LOD 1. With no cards (trees) every LOD is the
+// full, lighter mass, a smooth lumpy blob near and a 20-triangle one far: opaque, so a forest
+// costs little to draw (but looks plain from inside a crown).
 struct Cluster {
     glm::vec3 centre, radii;
 };
@@ -56,6 +58,8 @@ struct Leafy {
     int cards = 22;
     float cardSize = 1.0f;  // times the cluster's mean radius
 };
+// A closed knot of bark round a joint (hides where tubes meet at an angle).
+void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark);
 void addCrown(std::vector<Vertex>& out, const std::vector<Cluster>& clusters,
               glm::vec3 shadeCentre, int lod, std::uint64_t seed, const Leafy& leafy);
 

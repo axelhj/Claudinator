@@ -116,3 +116,19 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
         CHECK(clear);
     }
 }
+
+TEST_CASE("opaque models (drawn with early depth tests) have no cut-outs at any LOD") {
+    int opaque = 0;
+    for (int m = 0; m < gen::kModelCount; ++m) {
+        if (!gen::isOpaque(Model(m))) continue;
+        ++opaque;
+        for (int lod = 0; lod < gen::kPlantLods; ++lod)
+            for (const Vertex& v : gen::plantMesh(Model(m), lod)) {
+                CHECK(v.material != std::uint32_t(Material::Impostor));
+                if (v.material == std::uint32_t(Material::Leaves)) CHECK((v.windowId & 15u) == 0u);
+            }
+    }
+    CHECK(opaque == 12);  // 8 trees (not palms) and 4 cars
+    // A far tree is a few dozen triangles.
+    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 40);
+}

@@ -44,9 +44,14 @@ details of finished steps are in git history (tags `stage-N`).
   the front; pedestrian capsules the player bumps, walkers shove each other aside; left click
   fires along the crosshair (people, cars, flat tyres); crash kicks throw cars up and apart even
   head-on; `--act shoot / knock`. Flyover 140 fps, p99 25.1 ms.
+- **20** Cheap trees: crowns of opaque lumpy blobs (one coarse blob far, a cone for pines),
+  drawn with early depth tests (`pbr_solid.frag`), bark knots close the branch joints; palms
+  keep billboards, live oaks lost their moss. Plants 0.52 ms avg / 5.3 ms p99 (was 1.41 /
+  18.7, ~9 % of the frame); flyover 173 fps, p99 12.2 ms.
 
 ## Known issues
-- Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
+- Cell meshes would gain from early depth tests too (as trees did), but fences in them
+  discard; they'd need their own draw.
 - Ocean swells streak at grazing angles; asphalt looks navy in sun; green crop rows look like
   striped lawn; some cliff bands still look stepped; distant glass towers show per-pane noise;
   the canopy shell reads as lumps from low angles; office neighbourhoods grow few streets.
@@ -57,7 +62,7 @@ details of finished steps are in git history (tags `stage-N`).
     junctions join nicely.
   - Layout: some neighbourhoods and houses have no road or dirt road to them.
   - Plants: trees sometimes cut into buildings; all trees are rather large (want smaller and
-    more varied sizes); air shows where branches leave the trunk.
+    more varied sizes).
   - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
     door glitches in one spot.
 
@@ -65,8 +70,6 @@ details of finished steps are in git history (tags `stage-N`).
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
 - **19 Missions** (was 17; not yet).
-- **20 Cheap trees:** as dense, crowns as coarse blobs instead of leaf cards (poorer from
-  inside, plants ~10 % of today's GPU time); branches joined to the trunk.
 - **21 Menu:** a crude start screen (start, seed typed or random, new game with it); Esc
   returns there (resume, new game, quit). `--no-menu` skips it; shots, flyover and `--frames`
   never show it.

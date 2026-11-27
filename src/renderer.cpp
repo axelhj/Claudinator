@@ -36,70 +36,6 @@ void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
     showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
 }
 
-void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra,
-                              int joints) {
-    characters_ = std::vector<Skinned>(variants.size());
-    characterJoints_ = joints;
-    for (std::size_t i = 0; i < variants.size(); ++i) {
-        std::vector<anim::SkinVertex> v = variants[i].vertices;
-        v.insert(v.end(), extra.begin(), extra.end());
-        characters_[i].init(v, joints);
-    }
-}
-
-void Renderer::setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
-                             const std::vector<glm::mat4>& joints) {
-    std::vector<std::vector<glm::dvec3>> feet(characters_.size());
-    std::vector<std::vector<glm::mat4>> mats(characters_.size());
-    const std::size_t n = std::size_t(characterJoints_);
-    for (std::size_t i = 0; i < variants.size(); ++i) {
-        const std::size_t v = std::size_t(variants[i]);
-        if (v >= characters_.size() || (i + 1) * n > joints.size()) continue;
-        feet[v].push_back(origins[i]);
-        mats[v].insert(mats[v].end(), joints.begin() + std::ptrdiff_t(i * n), joints.begin() + std::ptrdiff_t((i + 1) * n));
-    }
-    for (std::size_t v = 0; v < characters_.size(); ++v) characters_[v].set(std::move(feet[v]), std::move(mats[v]));
-}
-
-void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
-    struct Batch {
-        std::vector<glm::dvec3> origins;
-        std::vector<glm::mat4> joints;
-    };
-    std::map<std::uint64_t, Batch> batches;
-    for (const VehicleDraw& d : vehicles) {
-        const glm::uvec3 c(glm::clamp(d.paint, 0.0f, 1.0f) * 255.0f + 0.5f);
-        const std::uint64_t key = std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
-        Skinned& s = vehicles_[key];
-        if (!s.ready()) {  // body on joint 0, the wheels on 1..4
-            std::vector<anim::SkinVertex> v;
-            const auto add = [&](const std::vector<Vertex>& mesh, int joint) {
-                for (const Vertex& x : mesh) {
-                    anim::SkinVertex sv;
-                    sv.pos = x.pos;
-                    sv.normal = x.normal;
-                    sv.material = Material(x.material);
-                    sv.color = sv.material == Material::CarPaint ? x.color * glm::vec3(c) / 255.0f : x.color;
-                    sv.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
-                    v.push_back(sv);
-                }
-            };
-            add(gen::carBody(d.model), 0);
-            const std::vector<Vertex> wheel = gen::carWheel(d.model);
-            for (int w = 1; w <= 4; ++w) add(wheel, w);
-            s.init(v, 5);
-        }
-        Batch& b = batches[key];
-        b.origins.push_back(d.origin);
-        b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
-    }
-    for (auto& [key, s] : vehicles_) {
-        const auto it = batches.find(key);
-        if (it == batches.end()) s.set({}, {});
-        else s.set(std::move(it->second.origins), std::move(it->second.joints));
-    }
-}
-
 void Renderer::setPlazaHeight(double y) {
     plazaY_ = y;
     testScene_.origin.y = showcase_.origin.y = y;
@@ -145,10 +81,20 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
-    // Plants: two-sided (leaf cards), so no back-face culling.
+    // Plants: opaque models first with early depth tests (closed meshes, culled), then the
+    // rest two-sided (leaf cards), so no back-face culling.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
+    Instancing::Counts c;
+    if (pass == 0) {
+        glUseProgram(pbrSolid_.get());
+        glUniform3f(glGetUniformLocation(pbrSolid_.get(), "uTint"), 1.0f, 1.0f, 1.0f);
+        c = plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Solid);
+        glUseProgram(program.get());
+    }
     glDisable(GL_CULL_FACE);
-    const Instancing::Counts c = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0, now_);
+    const Instancing::Counts rest = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0, now_,
+                                                 pass == 0 ? Instancing::Only::Cutout : Instancing::Only::All);
+    c.instances += rest.instances, c.triangles += rest.triangles;
     if (culling) glEnable(GL_CULL_FACE);
     gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
     stats_.meshes[pass] = drawn;
@@ -160,7 +106,7 @@ bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !sky_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!pbr_ || !pbrSolid_ || !sky_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -188,6 +134,7 @@ void Renderer::reloadShaders() {
         const char* frag;
     };
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
+                             {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
                              {shadow_, "shadow.vert", "shadow.frag"},
@@ -294,6 +241,24 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     return toTexture;
 }
 
+void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm::mat4& viewProj,
+                           const std::array<glm::mat4, shadow::kCascades>& shadowMatrix, float cloudTime,
+                           glm::vec2 origin) {
+    glUseProgram(p.get());
+    setMat4(p, "uViewProj", viewProj);
+    setVec3(p, "uCameraPos", camera.pos);
+    setVec3(p, "uEye", camera.pos);
+    setVec3(p, "uCameraForward", camera.forward());
+    glUniform1ui(glGetUniformLocation(p.get(), "uDebugOff"), debugOff_);
+    glUniform1f(glGetUniformLocation(p.get(), "uCloudTime"), cloudTime);
+    glUniform2f(glGetUniformLocation(p.get(), "uRenderOrigin"), origin.x, origin.y);
+    glUniformMatrix4fv(glGetUniformLocation(p.get(), "uShadowMatrix"), shadow::kCascades, GL_FALSE,
+                       glm::value_ptr(shadowMatrix[0]));
+    setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
+    setFloats(p, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
+    glUniform3fv(glGetUniformLocation(p.get(), "uSkySH"), 9, glm::value_ptr(skyBake_.irradiance()[0]));
+}
+
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
                     double seconds, double cloudSeconds) {
     if (width <= 0 || height <= 0) return;  // minimised
@@ -337,21 +302,9 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
-    glUseProgram(pbr_.get());
-    setMat4(pbr_, "uViewProj", viewProj);
-    setVec3(pbr_, "uCameraPos", camera.pos);
-    setVec3(pbr_, "uEye", camera.pos);
-    setVec3(pbr_, "uCameraForward", camera.forward());
-    glUniform1ui(glGetUniformLocation(pbr_.get(), "uDebugOff"), debugOff_);
-    glUniform1f(glGetUniformLocation(pbr_.get(), "uCloudTime"), cloudTime);
+    for (const gl::Program* p : {&pbrSolid_, &pbr_})
+        setPbrFrame(*p, camera, viewProj, shadowMatrix, cloudTime, glm::vec2(float(o.x), float(o.y)));
     glBindTextureUnit(8, skyBake_.cloudMap());
-    glUniform2f(glGetUniformLocation(pbr_.get(), "uRenderOrigin"), float(o.x), float(o.y));
-    glUniformMatrix4fv(glGetUniformLocation(pbr_.get(), "uShadowMatrix"), shadow::kCascades,
-                       GL_FALSE, glm::value_ptr(shadowMatrix[0]));
-    setFloats(pbr_, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
-    setFloats(pbr_, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
-    glUniform3fv(glGetUniformLocation(pbr_.get(), "uSkySH"), 9,
-                 glm::value_ptr(skyBake_.irradiance()[0]));
     glBindTextureUnit(1, shadowMap_.get());
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());

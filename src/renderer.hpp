@@ -99,6 +99,9 @@ public:
 private:
     // Draws the meshes inside `frustum` (render space) with `program` (which has uOffset, and
     // uTint if tint is used); counts them in stats_ under `pass`.
+    // The per-frame uniforms of pbr_ and pbrSolid_ (leaves `p` in use).
+    void setPbrFrame(const gl::Program& p, const Camera& camera, const glm::mat4& viewProj,
+                     const std::array<glm::mat4, shadow::kCascades>& shadowMatrix, float cloudTime, glm::vec2 origin);
     void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
                     glm::dvec3 renderOrigin, bool tint, bool lodTint);
 
@@ -109,7 +112,7 @@ private:
                                                          glm::dvec3 renderOrigin);
 
     std::string shaderDir_;
-    gl::Program pbr_, sky_, tonemap_, shadow_;
+    gl::Program pbr_, pbrSolid_, sky_, tonemap_, shadow_;  // pbrSolid_: opaque plants
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
     Ocean ocean_;

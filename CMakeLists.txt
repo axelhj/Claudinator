@@ -88,7 +88,7 @@ target_include_directories(townlib PUBLIC src)
 target_link_libraries(townlib PUBLIC glm::glm Jolt)
 town_options(townlib)
 
-add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/sky.cpp src/materials.cpp
+add_executable(town src/main.cpp src/gl.cpp src/renderer.cpp src/renderer_actors.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/sky.cpp src/materials.cpp
                     src/showcase.cpp src/skinned.cpp)
 target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
