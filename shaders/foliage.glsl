@@ -55,6 +55,35 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
     return shade;
 }
 
+// Leaves tiled without end over a crown's shell: q in leaf cells (src/gen plant::shell),
+// `pixel` cells per pixel. Cover is a little over half: the gaps show what lies inside.
+float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per, float cover) {
+    float far = smoothstep(0.35, 0.7, pixel / len * 0.62);
+    if (far >= 1.0) return foliageDither() < cover ? 1.0 : 0.0;
+    vec2 base = floor(q), f = q - base;
+    float shade = 0.0;
+    for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+            vec2 gap = vec2(i == 0 ? 0.0 : (i > 0 ? 1.0 - f.x : f.x), j == 0 ? 0.0 : (j > 0 ? 1.0 - f.y : f.y));
+            if (dot(gap, gap) > len * len) continue;
+            vec2 c = base + vec2(i, j);
+            uint ch = foliageHash(uint(int(c.x) + 8192) * 131u + uint(int(c.y) + 8192));
+            for (uint k = 0u; k < per; ++k) {
+                uint h = foliageHash(seed * 4u + k + ch);
+                vec2 centre = c + vec2(foliageRand(h, 1u), foliageRand(h, 2u));
+                float a = foliageRand(h, 3u) * 6.2831853;
+                vec2 d = mat2(cos(a), -sin(a), sin(a), cos(a)) * (q - centre);
+                float x = d.x / len;
+                if (abs(x) < 1.0 && abs(d.y) < wide * (1.0 - x * x)) {
+                    float rib = smoothstep(0.0, 0.04, abs(d.y));
+                    shade = max(shade, (0.7 + 0.55 * foliageRand(h, 4u)) * (0.85 + 0.15 * rib));
+                }
+            }
+        }
+    if (far > 0.0 && foliageDither() < far) return foliageDither() < cover ? 1.0 : 0.0;
+    return shade;
+}
+
 // Palm frond: uv.x from the stalk (0) to the tip (1), uv.y across with the midrib at 0.5.
 // Leaflets sweep forward off the rib, longest mid-frond.
 float frondCard(vec2 uv, float pixel) {
@@ -129,6 +158,8 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 6u) return leafCard(seed, uv, pixel, 10.0, 0.55, 0.24, 2u, 0.6);  // small leaves
     if (kind == 7u) return leafCard(seed, uv, pixel, 5.0, 0.4, 0.36, 2u, 0.5);    // blossoms
     if (kind == 8u) return fanCard(seed, uv, pixel);
+    if (kind == 9u) return leafShell(seed, uv, pixel, 0.62, 0.26, 2u, 0.45);   // leaf shell
+    if (kind == 10u) return leafShell(seed, uv, pixel, 0.95, 0.07, 6u, 0.55);  // needle shell
     return 1.0;
 }
 
@@ -137,6 +168,12 @@ float foliageLeaf(uint id, vec2 uv) {
 // (The full pattern in the shadow maps cost ~25 ms a frame among the plaza trees.)
 bool foliageShadowKeep(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
+    if (kind == 9u || kind == 10u) {  // shells: a blob per cell, no outline
+        vec2 c = floor(uv);
+        uint h = foliageHash(seed * 4u + foliageHash(uint(int(c.x) + 8192) * 131u + uint(int(c.y) + 8192)));
+        vec2 centre = c + 0.25 + 0.5 * vec2(foliageRand(h, 1u), foliageRand(h, 2u));
+        return length(uv - centre) < 0.4 + 0.15 * foliageRand(h, 3u);
+    }
     if (kind != 1u && kind != 3u && kind != 6u && kind != 7u) return foliageLeaf(id, uv) > 0.0;
     vec2 p = uv * 2.0 - 1.0;
     if (dot(p, p) > 0.9) return false;

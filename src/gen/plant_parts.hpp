@@ -20,7 +20,11 @@ enum Pattern : std::uint32_t {
     kSolid = 0, kBroadleaf = 1, kFrond = 2, kNeedles = 3, kBlades = 4, kMoss = 5, kSmallLeaves = 6,
     kFlowers = 7,  // blossoms: the vertex colour is their albedo (no leaf texture)
     kFan = 8,      // palmetto fan: segments spread from the middle of the card's bottom edge
+    // Leaves tiled over a crown blob's surface (uv in leaf cells, see shell()), with gaps.
+    kLeafShell = 9, kNeedleShell = 10,
 };
+// Leaf cells per metre on a shell (a cell holds a few leaves).
+inline constexpr float kShellCells = 3.5f;
 
 struct Brush {
     Material material = Material::Bark;
@@ -39,6 +43,10 @@ void tube(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b, float ra, float rb
 // uvScale shrinks the texture's uv (leaf masses: a soft mottle, not stripes of leaves).
 void blob(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int detail, float lump, Rng& rng,
           glm::vec3 shadeCentre, const Brush& b, float uvScale = 1.0f);
+// A blob (same shape as blob() with the same rng state) wearing tiled cut-out leaves (`pattern`
+// kLeafShell or kNeedleShell): uv in leaf cells, each face projected along its main axis.
+void shell(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int detail, float lump, Rng& rng,
+           glm::vec3 shadeCentre, const Brush& b);
 // `count` square cards of side `size`, centred on random points of the shell between 0.55
 // and 1 of the ellipsoid (c, r), each tilted at random; normals as for blob.
 void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
@@ -50,10 +58,11 @@ void surfaceCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count,
 // A random unit vector (uniform on the sphere).
 glm::vec3 randomDir(Rng& rng);
 
-// A crown is leaf clusters; each is an opaque lumpy blob (lump: how knobbly) with `cards`
-// cut-out leaf cards on its surface at LOD 0, and a coarse 20-triangle blob alone at LOD 1.
-// The blobs draw with early depth tests, the cards after them (Instancing splits the mesh),
-// so cards hidden behind a crown cost little.
+// A crown is leaf clusters. At LOD 0 each is a see-through shell of tiled cut-out leaves (lump:
+// how knobbly) round a small dark opaque core, with `cards` leaf cards on its surface breaking
+// the outline: through the gaps the other clusters, branches and the core show (depth). At
+// LOD 1 it is a coarse 20-triangle opaque blob. The opaque parts draw with early depth tests,
+// the cut-outs after them (Instancing splits the mesh).
 struct Cluster {
     glm::vec3 centre, radii;
 };

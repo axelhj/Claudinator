@@ -55,7 +55,9 @@ details of finished steps are in git history (tags `stage-N`).
 - **22** Leafy trees again: leaf cards on the surface of darker, knobblier crown blobs (each
   mesh split into an opaque part with early depth tests and a cut-out part), far trees as five
   intersecting blobs, Spanish moss back, bushes the same with twigs inside; right click toggles
-  aiming. Plants 0.73 ms avg / 8.6 ms p99; flyover 165 fps, p99 14.8 ms.
+  aiming. Plants 0.73 ms avg / 8.6 ms p99; flyover 165 fps, p99 14.8 ms. Amended after 24:
+  near crowns are leaf-textured see-through shells (tiled cut-out leaves, needles on pines)
+  round a small dark core, half the cards. Plants 0.81 ms avg / 10.2 ms p99; flyover 143 fps.
 - **23** Sky: clouds marched in their own pass after the sea, rays clipped to the layer and the
   scene's depth, so the camera flies into and above them (views `sky`, `clouds-in`,
   `clouds-above`); small low puffs and big towering clouds, some grey (coverage map gains

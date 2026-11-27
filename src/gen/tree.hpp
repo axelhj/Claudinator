@@ -1,7 +1,7 @@
 // Tree meshes (pure, no GL), in model space standing on the origin (the trunk sinks a little
 // below 0 so it meets sloping ground). LOD 0 is the full tree: trunk with a root flare, a
 // leader and branches (closed at the joints by bark knots) out to leaf clusters, each an
-// opaque lumpy leaf mass with cut-out leaf cards on it (plant::addCrown). LOD 1 is the tree from
+// see-through shell of tiled leaves round a dark core, leaf cards on it (plant::addCrown). LOD 1 is the tree from
 // far: no branches, no cards, the crown as one coarse blob (pines a cone). Both LODs of one seed share their shape (clusters are
 // drawn before anything that depends on the LOD).
 #pragma once

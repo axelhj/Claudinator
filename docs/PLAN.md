@@ -63,9 +63,11 @@ mostly on the ground: what the street shows matters most.
 - **Cut-outs** (fences, leaf cards) are single quads patterned in the shader, dithered when finer
   than a pixel; the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
   Painted mullions are box-filtered by pixel footprint (they aliased into speckle).
-- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Crowns are opaque
-  lumpy blobs (dark, a soft mottle) with cut-out leaf cards on their surface within 45 m, and a
-  few coarse 20-triangle blobs beyond (pines a cone). Every model mesh is split into its opaque
+- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Within 45 m each crown
+  cluster is a see-through shell of tiled cut-out leaves (`foliage.glsl` leafShell, uv in leaf
+  cells, each face projected along its main axis) round a small dark opaque core, with a few
+  leaf cards on it breaking the outline; beyond, a few coarse 20-triangle opaque blobs (pines a
+  cone). Every model mesh is split into its opaque
   part, drawn first with `pbr_solid.frag` (early depth tests: a `discard` anywhere in a shader
   makes the GPU shade hidden fragments too) and culled, and its cut-out part (cards, moss,
   fronds) drawn after, so cards behind a crown cost little. Palms keep billboards (one quad

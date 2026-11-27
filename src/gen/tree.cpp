@@ -207,9 +207,11 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         const glm::vec3 radii(rad, 0.45f + 0.1f * rad, rad);
         const glm::vec3 shadeAt(0.0f, y - 1.0f, 0.0f);
         const glm::vec3 tint = glm::vec3(0.55f, 0.75f, 0.7f) * c.uniform(0.85f, 1.1f);
-        blob(v, centre - glm::vec3(0, 0.2f, 0), radii * 0.8f, 1, 0.45f, c, shadeAt,
-             {Material::Leaves, tint * 0.5f, kSolid}, 0.2f);
-        surfaceCards(v, centre, radii, 8 + int(rad * 5.0f), 1.7f, c, shadeAt, {Material::Leaves, tint, kNeedles});
+        blob(v, centre - glm::vec3(0, 0.2f, 0), radii * 0.5f, 1, 0.45f, c, shadeAt,
+             {Material::Leaves, tint * 0.35f, kSolid}, 0.2f);
+        shell(v, centre - glm::vec3(0, 0.1f, 0), radii * 0.9f, 1, 0.45f, c, shadeAt,
+              {Material::Leaves, tint * 0.9f, kNeedleShell});
+        surfaceCards(v, centre, radii, 4 + int(rad * 3.0f), 1.7f, c, shadeAt, {Material::Leaves, tint, kNeedles});
     }
     return v;
 }
