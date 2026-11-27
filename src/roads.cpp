@@ -71,6 +71,49 @@ std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 pr
     return at;
 }
 
+// Dead ends whose turning circle (gen::bulbRadius plus its sidewalk) would reach another road
+// (other neighbourhoods' streets pass close, arterials may start at a dead end's last point):
+// an end on that road already is a junction; else the street runs on to it and joins it there,
+// unless that link would cross a road: then it ends a point sooner, till the circle is clear.
+void settleDeadEnds(RoadNet& net) {
+    std::vector<Road>& roads = net.roads;
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        for (int tries = 0; tries < 8 && roads[i].deadEnd && roads[i].pts.size() >= 3; ++tries) {
+            const Road& r = roads[i];
+            const glm::dvec2 e = r.pts.back();
+            const double reach = r.width * 0.5 + 3.5 + r.sidewalk + 1.0;
+            double best = std::numeric_limits<double>::max(), centre = 0.0;
+            std::size_t bj = 0, bk = 0;
+            for (std::size_t j = 0; j < roads.size(); ++j)
+                for (std::size_t k = 1; j != i && k < roads[j].pts.size(); ++k) {
+                    const double d = segmentDistance(e, roads[j].pts[k - 1], roads[j].pts[k]);
+                    if (d - roads[j].halfCorridor() < best) best = d - roads[j].halfCorridor(), centre = d, bj = j, bk = k;
+                }
+            if (best >= reach) break;  // clear
+            Road& o = roads[bj];
+            const glm::dvec2 x = closestOnSegment(e, o.pts[bk - 1], o.pts[bk]);
+            // Not turning back on itself, and not a stub of a link.
+            const glm::dvec2 last = glm::normalize(e - r.pts[r.pts.size() - 2]);
+            const bool on = centre < 1.5;
+            bool crosses = !on && glm::dot(glm::normalize(x - e), last) < 0.2;
+            for (std::size_t j = 0; j < roads.size() && !crosses && !on; ++j)
+                for (std::size_t k = 1; j != i && j != bj && k < roads[j].pts.size() && !crosses; ++k)
+                    crosses = segmentCross(e, x, roads[j].pts[k - 1], roads[j].pts[k]).has_value();
+            if (!crosses) {
+                glm::dvec2 at = x;  // a vertex of the other road, as streets join
+                if (glm::length(o.pts[bk - 1] - x) < 2.0) at = o.pts[bk - 1];
+                else if (glm::length(o.pts[bk] - x) < 2.0) at = o.pts[bk];
+                else o.pts.insert(o.pts.begin() + std::ptrdiff_t(bk), x);
+                if (!on) roads[i].pts.push_back(at);
+                else roads[i].pts.back() = at;
+                roads[i].deadEnd = false;
+                break;
+            }
+            roads[i].pts.pop_back();
+        }
+    }
+}
+
 }  // namespace
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
@@ -141,6 +184,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         joined.push_back(h);
         waiting.erase(waiting.begin() + std::ptrdiff_t(bw));
     }
+    settleDeadEnds(net);
     return net;
 }
 

@@ -94,6 +94,10 @@ details of finished steps are in git history (tags `stage-N`).
   the beach); 8 % of front yards open (was 20 %). Test cells: 1401 -> 2088 panels.
 - **33** Downtown ground paved with 4 m concrete slabs (out to 40 m from a street); the plaza
   and 7 % of downtown plots are parks (25 on seed 42): trees, bushes, a hedge with paths in.
+- **34** Roads: cul-de-sac bulbs and joint discs follow the ground in rings (were flat plates
+  standing over slopes); outer road edges slope down to the ground in a 1.6 m grass bank
+  (terrain material, paved downtown) instead of a vertical wall; dead ends whose bulb would
+  reach another road join it (or end sooner): 125 of 422 bulbs on seed 42 sat on or by a road.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -102,10 +106,8 @@ details of finished steps are in git history (tags `stage-N`).
   striped lawn; some cliff bands still look stepped; distant glass towers show per-pane noise;
   the canopy shell reads as lumps from low angles; office neighbourhoods grow few streets.
 - Not yet in a step (user, after stage 9):
-  - Roads: on hills some flat low-poly discs (likely cul-de-sac bulbs or junctions, flat at one
-    height) stand above the slope while joining the next road; ~10 cm gaps in the vertical
-    sides between road pieces; sidewalks have gaps at some edges, though some turns and
-    junctions join nicely.
+  - Roads: sidewalks have gaps at some edges, and at some T-junctions a sidewalk runs across
+    the joining street's mouth; ~10 cm gaps between road pieces' sides (now mostly under banks).
   - Layout: some neighbourhoods and houses have no road or dirt road to them.
   - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
     door glitches in one spot.

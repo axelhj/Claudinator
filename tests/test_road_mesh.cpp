@@ -33,8 +33,8 @@ TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
                 CHECK(v.size() % 3 == 0);
                 area[lod] += asphaltArea(v);
                 if (lod != 0) continue;
-                for (const Vertex& p : v)
-                    if (p.normal.y > 0.9f)
+                for (const Vertex& p : v)  // (the grass banks dip under the ground)
+                    if (p.normal.y > 0.9f && p.material != std::uint32_t(Material::Ground))
                         CHECK(p.pos.y >= plan.island().ground(o + glm::dvec2(p.pos.x, p.pos.z)));
             }
         }

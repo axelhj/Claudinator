@@ -90,3 +90,18 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
         CHECK(seen.size() == adj.size());
     }
 }
+
+TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
+    const town::Plan plan(42);
+    const auto& roads = plan.roads().roads;
+    int bulbs = 0;
+    for (const town::Road& r : roads) {
+        if (!r.deadEnd) continue;
+        ++bulbs;
+        const glm::dvec2 e = r.pts.back();
+        for (const town::Road& o : roads)
+            for (std::size_t k = 1; &o != &r && k < o.pts.size(); ++k)
+                CHECK(town::segmentDistance(e, o.pts[k - 1], o.pts[k]) - o.halfCorridor() >= r.width * 0.5 + 3.5 + r.sidewalk);
+    }
+    CHECK(bulbs > 100);
+}

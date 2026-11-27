@@ -30,6 +30,7 @@ struct Strip {
     bool caps = false;  // walls across both ends (sidewalk corners and ends), unless joined
     std::array<double, 2> mitre{};
     std::array<bool, 2> joined{};  // the end meets the next strip of the same road: no cap
+    std::array<bool, 2> bank{};    // a grass bank off the first / last offset's edge (kBank)
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -79,6 +80,15 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
                  k == 0 ? -side : side);
+            if (s.bank[k == 0 ? 0 : 1]) {  // down to a little under the ground
+                const double out = s.offsets[k] + (k == 0 ? -kBank : kBank), sink = 0.08 + c.lodLift();
+                const glm::dvec2 q0 = s.at(t0, out), q1 = s.at(t1, out);
+                const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
+                c.m.surface = kBankSurface;
+                c.quad(c.local(p0, h0[k] + kerb), c.local(p1, h1[k] + kerb), c.local(q1, c.island.ground(q1) - sink),
+                       c.local(q0, c.island.ground(q0) - sink), {0, paved(p0)}, {0, paved(p1)}, {0, paved(q1)},
+                       {0, paved(q0)}, up);
+            }
         }
     }
     if (s.caps)
@@ -156,21 +166,27 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     }
 }
 
-// A flat disc of asphalt (radius r) at p, as a fan at its own height.
+// A disc of asphalt (radius r) at p, following the road height (roadHeight at every vertex,
+// like the strips): rings ~3 m apart, so a wide cul-de-sac bulb lies on a slope instead of
+// standing over it as one flat plate.
 void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
     c.m.surface = kAsphalt;
-    constexpr int kSeg = 12;  // the same at every LOD, so the area doesn't change
-    double h = roadHeight(c.island, p);
-    if (r > 4.0)  // wider than roadHeight's own footprint: the rim too
-        for (int k = 0; k < kSeg; k += 2)
-            h = std::max(h, roadHeight(c.island, p + (r - 4.0) * glm::dvec2(std::cos(2.0 * kPi * k / kSeg),
-                                                                              std::sin(2.0 * kPi * k / kSeg))));
-    const glm::vec3 centre = c.local(p, h + lift + c.lodLift());
-    for (int k = 0; k < kSeg; ++k) {
-        const double a0 = 2.0 * kPi * k / kSeg, a1 = 2.0 * kPi * (k + 1) / kSeg;
-        const glm::vec3 v0 = c.local(p + r * glm::dvec2(std::cos(a0), std::sin(a0)), centre.y);
-        const glm::vec3 v1 = c.local(p + r * glm::dvec2(std::cos(a1), std::sin(a1)), centre.y);
-        c.m.tri(centre, v1, v0, {0, 0}, {1, 1}, {1, 0});
+    const int seg = r > 4.0 ? 16 : 12;  // the same at every LOD, so the area doesn't change
+    const int rings = std::max(1, int(std::ceil(r / 3.0)));
+    const double up = lift + c.lodLift();
+    const auto at = [&](int ring, int k) {
+        const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
+        const glm::dvec2 q = p + rr * glm::dvec2(std::cos(a), std::sin(a));
+        return c.local(q, roadHeight(c.island, q) + up);
+    };
+    const glm::vec3 centre = c.local(p, roadHeight(c.island, p) + up);
+    for (int k = 0; k < seg; ++k) {
+        c.m.tri(centre, at(1, k + 1), at(1, k), {0, 0}, {1, 1}, {1, 0});
+        for (int ring = 1; ring < rings; ++ring) {
+            const glm::vec3 a = at(ring, k), b = at(ring, k + 1), d = at(ring + 1, k), e = at(ring + 1, k + 1);
+            c.m.tri(a, b, e, {0, 0}, {1, 0}, {1, 1});
+            c.m.tri(a, e, d, {0, 0}, {1, 1}, {0, 1});
+        }
     }
 }
 
@@ -188,6 +204,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
+            w.bank[s < 0 ? 0 : 1] = true;  // the outer edge
             if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;
             if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
             emitStrip(c, w);
@@ -204,11 +221,14 @@ void bulbWalk(Ctx& c, const town::Road& r) {
         const glm::dvec2 d((std::cos(a0) + std::cos(a1)) * 0.5, (std::sin(a0) + std::sin(a1)) * 0.5);
         if (glm::dot(d, in) > 0.0 && std::abs(d.x * in.y - d.y * in.x) * r0 < r.width * 0.5 + sw) continue;
         const glm::dvec2 d0(std::cos(a0), std::sin(a0)), d1(std::cos(a1), std::sin(a1));
-        // A short straight strip along the chord, outward of the bulb.
+        // A short straight strip along the chord, outward of the bulb, mitred to the next
+        // (b() points into the bulb, so the outer edge, with the bank, is the first).
         const glm::dvec2 m0 = e + d0 * (r0 + sw * 0.5), m1 = e + d1 * (r0 + sw * 0.5);
-        const double len = glm::length(m1 - m0);
-        const glm::dvec2 a = (m1 - m0) / len;
-        emitStrip(c, {m0 - a * 0.3, a, len + 0.6, {-sw * 0.5, sw * 0.5}, {Band::Walk}, 0.0, false});
+        const double len = glm::length(m1 - m0), mitre = std::tan(kPi / kSeg);
+        Strip w{m0, (m1 - m0) / len, len, {-sw * 0.5, sw * 0.5}, {Band::Walk}, 0.0, false};
+        w.mitre = {mitre, -mitre};
+        w.bank[0] = true;
+        emitStrip(c, w);
     }
 }
 
@@ -234,7 +254,9 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
             std::min(p.y, q.y) > mx.y)
             continue;
         const double len = glm::length(q - p);
-        emitStrip(c, {p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift}, lines);
+        Strip road{p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift};
+        road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
+        emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
     if (r.deadEnd && c.owns(r.pts.back())) {
@@ -254,6 +276,8 @@ double roadHeight(const terrain::Island& island, glm::dvec2 p) {
 
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
+    const CityGround city(plan, cell);
+    c.city = &city;
     Near near;
     const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
     for (const town::Road& r : plan.roads().roads)

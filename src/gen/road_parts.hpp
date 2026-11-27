@@ -2,6 +2,7 @@
 // context, nearby roads, surfaces and heights. Not for use outside src/gen/road_*.cpp.
 #pragma once
 
+#include "gen/city_ground.hpp"
 #include "gen/road_mesh.hpp"
 #include "mesh.hpp"
 
@@ -23,6 +24,11 @@ const Surface kWalk{Material::Concrete, {0.86f, 0.84f, 0.8f}};
 const Surface kKerb{Material::Concrete, {1.0f, 1.0f, 0.97f}};
 const Surface kYellow{Material::TrimPaint, {0.8f, 0.55f, 0.08f}};
 const Surface kWhite{Material::TrimPaint, {0.85f, 0.85f, 0.85f}};
+// A road's outer edge slopes down to the ground in a bank this wide, of the terrain's own
+// material (uv.x = slope 0, uv.y = paved): roads stand on the highest ground within 4 m
+// (roadHeight), so on a slope a vertical edge showed as a wall up to half a metre high.
+const Surface kBankSurface{Material::Ground};
+constexpr double kBank = 1.6;
 
 struct Ctx {
     const terrain::Island& island;
@@ -31,6 +37,7 @@ struct Ctx {
     int lod;
     MeshBuilder m;
     std::function<bool(glm::dvec2)> hideLine = nullptr;  // where painted lines stop (junctions)
+    const CityGround* city = nullptr;  // downtown paving, for the banks
 
     glm::vec3 local(glm::dvec2 p, double y) const {
         return {float(p.x - origin.x), float(y), float(p.y - origin.y)};
