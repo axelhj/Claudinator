@@ -24,6 +24,7 @@ struct Lane {
     int node = -1;           // a road lane: the node it arrives at; a link: the node it crosses
     bool link = false;
     bool crossing = false;   // sidewalks: a link over a road
+    float roadSide = 0.0f;   // sidewalks: +1 the road is right of travel, -1 left
     float speed = 10.0f;     // m/s
     double halfWidth = 4.5;  // half the road's carriageway (links: the widest arriving)
 

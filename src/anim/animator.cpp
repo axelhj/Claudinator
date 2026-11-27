@@ -24,12 +24,13 @@ float smooth(float x) {
 }  // namespace
 
 Animator::Animator(const Rig& rig)
-    : rig_(rig),
+    : rig_(&rig),
       idleClip_(rig.clip("Idle")),
       walkClip_(rig.clip("Walking")),
       runClip_(rig.clip("Running")),
       jumpClip_(rig.clip("Jump")),
       aimClip_(rig.clip("Punch")),
+      downClip_(rig.clip("Death")),
       handNode_(std::max(rig.node("Palm2.R"), 0)),
       hipNode_(std::max(rig.node("Hips"), 0)) {
     const int shoulder = rig.node("Shoulder.R");
@@ -51,7 +52,11 @@ void Animator::update(const MotionInput& in, float dt) {
     air_ = in.onGround ? 0.0f : air_ + dt;
     const bool moving = in.speed > (state_ == Loco::Move ? 0.25f : 0.4f);
     const bool grounded = state_ == Loco::Idle || state_ == Loco::Move;
-    if (grounded && !in.onGround && in.verticalSpeed > 1.0f) enter(Loco::Jump, 0.1f);
+    const bool overridden = state_ == Loco::Down || state_ == Loco::GetUp;
+    if (in.act == Act::Down) enter(Loco::Down, 0.15f);
+    else if (in.act == Act::GetUp) enter(Loco::GetUp, 0.1f);
+    else if (overridden) enter(moving ? Loco::Move : Loco::Idle, 0.3f);
+    else if (grounded && !in.onGround && in.verticalSpeed > 1.0f) enter(Loco::Jump, 0.1f);
     else if (grounded && air_ > kCoyote) enter(Loco::Fall, 0.25f);
     else if (state_ == Loco::Idle && moving) enter(Loco::Move, 0.25f);
     else if (state_ == Loco::Move && !moving) enter(Loco::Idle, 0.3f);
@@ -65,8 +70,8 @@ void Animator::update(const MotionInput& in, float dt) {
     if (walkClip_ >= 0 && runClip_ >= 0) {
         const float matched = glm::mix(kWalkSpeed, kRunSpeed, run_);
         const float rate = std::clamp(in.speed / matched, 0.5f, 1.8f);
-        const float duration = glm::mix(rig_.clips[std::size_t(walkClip_)].duration,
-                                        rig_.clips[std::size_t(runClip_)].duration, run_);
+        const float duration = glm::mix(rig_->clips[std::size_t(walkClip_)].duration,
+                                        rig_->clips[std::size_t(runClip_)].duration, run_);
         phase_ = std::fmod(phase_ + dt * rate / std::max(duration, 0.1f), 1.0f);
     }
     arms_ = in.arms;
@@ -80,8 +85,8 @@ void Animator::update(const MotionInput& in, float dt) {
 }
 
 Pose Animator::evaluate() const {
-    Pose p = restPose(rig_);
-    const auto clip = [&](int c) -> const Clip* { return c >= 0 ? &rig_.clips[std::size_t(c)] : nullptr; };
+    Pose p = restPose(*rig_);
+    const auto clip = [&](int c) -> const Clip* { return c >= 0 ? &rig_->clips[std::size_t(c)] : nullptr; };
     switch (state_) {
         case Loco::Idle:
             if (const Clip* c = clip(idleClip_)) sample(*c, time_, true, p);
@@ -90,7 +95,7 @@ Pose Animator::evaluate() const {
             const Clip *w = clip(walkClip_), *r = clip(runClip_);
             if (w) sample(*w, phase_ * w->duration, true, p);
             if (r) {
-                Pose q = restPose(rig_);
+                Pose q = restPose(*rig_);
                 sample(*r, phase_ * r->duration, true, q);
                 blend(p, q, run_);
             }
@@ -105,10 +110,16 @@ Pose Animator::evaluate() const {
         case Loco::Land:
             if (const Clip* c = clip(jumpClip_)) sample(*c, kLandFrom + time_, false, p);
             break;
+        case Loco::Down:
+            if (const Clip* c = clip(downClip_)) sample(*c, std::min(time_, c->duration), false, p);
+            break;
+        case Loco::GetUp:  // the fall backwards, a little quicker
+            if (const Clip* c = clip(downClip_)) sample(*c, std::max(c->duration - 1.3f * time_, 0.0f), false, p);
+            break;
     }
     if (aim_ > 0.001f)
         if (const Clip* c = clip(aimClip_)) {
-            Pose arm = restPose(rig_);
+            Pose arm = restPose(*rig_);
             sample(*c, kAimPose, false, arm);
             blend(p, arm, aim_, armMask_);
         }
@@ -118,11 +129,11 @@ Pose Animator::evaluate() const {
 void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
     const glm::mat4 model = glm::rotate(glm::mat4(1.0f), -yaw, glm::vec3(0, 1, 0)) *
                             glm::rotate(glm::mat4(1.0f), -lean_, glm::vec3(0, 0, 1));
-    const std::vector<glm::mat4> g = globals(rig_, pose_);
-    skinMatrices(rig_, g, model, out);
+    const std::vector<glm::mat4> g = globals(*rig_, pose_);
+    skinMatrices(*rig_, g, model, out);
     // The item: in the hand (tilted down unless aiming) or at the right hip, barrel down.
-    const glm::vec3 hand(rig_.fit * g[std::size_t(handNode_)][3]);
-    const glm::vec3 hip(rig_.fit * g[std::size_t(hipNode_)][3]);
+    const glm::vec3 hand(rig_->fit * g[std::size_t(handNode_)][3]);
+    const glm::vec3 hip(rig_->fit * g[std::size_t(hipNode_)][3]);
     glm::mat4 item;
     if (arms_ == Arms::Holstered)
         item = glm::translate(model, hip + glm::vec3(0.24f, -0.08f, 0.0f)) *

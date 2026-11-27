@@ -22,6 +22,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
 ./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive
 ./build/release/town.exe --view streets --play --act watch --shot out.png  # traffic, camera at the view
+./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
@@ -40,6 +41,8 @@ sky, materials and impostors.
   bodies, driven cars), `play` (ties them together, collider streaming); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
+- **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
+  `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/gltf_load`
   (cgltf), `anim/animator` (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl`
   (also draws moving cars, `vehicle_draw.hpp`).

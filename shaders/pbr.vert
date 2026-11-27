@@ -48,7 +48,10 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     vFade = uFade;
-    if (skinned()) skin(pos, normal);
+    if (skinned()) {
+        skin(pos, normal);
+        if (aMaterial == 19u) color *= skinTint();  // Material::CarPaint
+    }
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);

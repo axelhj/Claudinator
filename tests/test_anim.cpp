@@ -147,3 +147,32 @@ TEST_CASE("animator: crossfades are continuous, aiming raises the right arm only
     CHECK(int(joints.size()) == a.joints());
     CHECK(anim::Animator::itemMesh(a.joints() - 1).size() % 3 == 0);
 }
+
+TEST_CASE("animator: knocked down lies low, gets up, walks on; the body paint is tintable") {
+    const anim::Rig& rig = robot();
+    anim::Animator a(rig);
+    anim::MotionInput in;
+    in.speed = 1.4f;
+    run(a, in, 1.0f);
+    glm::vec3 lo, hi;
+    bounds(rig, a.pose(), lo, hi);
+    const float standing = hi.y;
+    in.act = anim::Act::Down;
+    run(a, in, 3.0f);
+    CHECK(a.state() == anim::Loco::Down);
+    bounds(rig, a.pose(), lo, hi);
+    CHECK(hi.y < 0.6f * standing);
+    in.act = anim::Act::GetUp;
+    run(a, in, 1.5f);
+    CHECK(a.state() == anim::Loco::GetUp);
+    in.act = anim::Act::None;
+    run(a, in, 1.0f);
+    CHECK(a.state() == anim::Loco::Move);
+    bounds(rig, a.pose(), lo, hi);
+    CHECK(hi.y > 0.9f * standing);
+
+    int painted = 0;
+    for (const anim::SkinVertex& v : rig.vertices) painted += v.material == Material::CarPaint;
+    CHECK(painted > int(rig.vertices.size()) / 10);
+    CHECK(rig.paint != glm::vec3(1.0f));
+}

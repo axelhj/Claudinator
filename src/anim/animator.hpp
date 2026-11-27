@@ -6,6 +6,8 @@
 //   snapshot of the pose at that moment. Turning leans the body into the turn.
 //   Arms: the item (a pistol stand-in) is holstered at the right hip, held in the right hand,
 //   or aimed: the right arm (Shoulder.R and below) blends to an arm-out pose.
+//   Down (knocked over: the Death clip, held at its end) and GetUp (the same clip backwards)
+//   override the rest while MotionInput::act asks for them.
 // The item is one extra joint after the rig's, so it is drawn with the character.
 #pragma once
 
@@ -16,7 +18,8 @@
 
 namespace anim {
 
-enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land };
+enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp };
+enum class Act : std::uint8_t { None, Down, GetUp };
 enum class Arms : std::uint8_t { Holstered, Equipped, Aiming };
 
 struct MotionInput {
@@ -25,6 +28,7 @@ struct MotionInput {
     float turnRate = 0.0f;       // rad/s, + toward +x (Camera's yaw)
     bool onGround = true;
     Arms arms = Arms::Holstered;
+    Act act = Act::None;
 };
 
 class Animator {
@@ -36,7 +40,7 @@ public:
     void update(const MotionInput& in, float dt);
     // Joint matrices relative to the feet (the rig's joints, then the item), turned to `yaw`.
     void skin(float yaw, std::vector<glm::mat4>& out) const;
-    int joints() const { return int(rig_.joints.size()) + 1; }
+    int joints() const { return int(rig_->joints.size()) + 1; }
     // The item mesh, bound to joint `joint` (= the rig's joint count).
     static std::vector<SkinVertex> itemMesh(int joint);
 
@@ -49,8 +53,8 @@ private:
     void enter(Loco s, float fade);
     Pose evaluate() const;
 
-    const Rig& rig_;
-    int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_;
+    const Rig* rig_;
+    int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_, downClip_;
     int handNode_, hipNode_;
     std::vector<float> armMask_;
     Loco state_ = Loco::Idle;

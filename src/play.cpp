@@ -14,8 +14,9 @@ std::uint64_t key(grid::CellCoord c) {
 Play::Play(const town::Plan& plan, const anim::Rig* rig)
     : plan_(plan),
       traffic_(world_, plan.seed()),
-      lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })) {
-    if (rig) animator_.emplace(*rig);
+      lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })),
+      walks_(std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); })) {
+    if (rig) animator_.emplace(*rig), crowd_.emplace(*rig, world_, plan.seed());
 }
 
 Play::~Play() {
@@ -97,7 +98,18 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
         if (!car) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f});
-        traffic_.update(focus, [this](glm::dvec2 p) { return loaded(p); }, others, dt);
+        if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
+        if (crowd_ && walks_.valid() && walks_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
+        const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
+        traffic_.update(focus, isLoaded, others, dt);
+        if (crowd_) {
+            std::vector<traffic::Obstacle> moving;
+            cars_.obstacles(moving);
+            traffic_.obstacles(moving);
+            const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
+            crowd_->update(focus, aim, isLoaded, moving, dt);
+        }
         const int steps = world_.due(dt);
         cars_.drive(drive_, dt);
         traffic_.drive(dt);

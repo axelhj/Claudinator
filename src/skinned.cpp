@@ -49,6 +49,8 @@ void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerI
     glNamedBufferStorage(id, GLsizeiptr(skin.size() * sizeof(SkinAttrib)), skin.data(), 0);
     glCreateBuffers(1, &id);
     joints_ = gl::Buffer(id);
+    glCreateBuffers(1, &id);
+    tints_ = gl::Buffer(id);
 
     glCreateVertexArrays(1, &id);
     vao_ = gl::VertexArray(id);
@@ -63,9 +65,11 @@ void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerI
     glVertexArrayVertexBuffer(id, 2, skin_.get(), 0, sizeof(SkinAttrib));
 }
 
-void Skinned::set(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints) {
+void Skinned::set(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints, std::vector<glm::vec4> tints) {
     origins_ = std::move(origins);
     local_ = std::move(joints);
+    tint_ = std::move(tints);
+    tint_.resize(origins_.size(), glm::vec4(1.0f));
 }
 
 void Skinned::prepare(glm::dvec3 renderOrigin) {
@@ -80,6 +84,7 @@ void Skinned::prepare(glm::dvec3 renderOrigin) {
     }
     glNamedBufferData(joints_.get(), GLsizeiptr(render_.size() * sizeof(glm::mat4)), render_.data(),
                       GL_STREAM_DRAW);
+    glNamedBufferData(tints_.get(), GLsizeiptr(tint_.size() * sizeof(glm::vec4)), tint_.data(), GL_STREAM_DRAW);
 }
 
 long long Skinned::draw(const gl::Program& program) const {
@@ -89,6 +94,7 @@ long long Skinned::draw(const gl::Program& program) const {
     glUniform1i(glGetUniformLocation(p, "uJointCount"), perCharacter_);
     glUniform3f(glGetUniformLocation(p, "uOffset"), 0.0f, 0.0f, 0.0f);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, joints_.get());
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, tints_.get());
     glBindVertexArray(vao_.get());
     glDrawArraysInstanced(GL_TRIANGLES, 0, count_, GLsizei(origins_.size()));
     glUniform1i(glGetUniformLocation(p, "uSkinBase"), -1);

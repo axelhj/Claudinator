@@ -87,6 +87,11 @@ mostly on the ground: what the street shows matters most.
   spawned 70–200 m away on lanes over loaded colliders and removed past 260 m; none exist in fly
   mode. Drivers sense along their route, not a straight ray, so bends work. Junctions are held
   first come, first served, with a 6 s patience so nothing deadlocks.
+- **Pedestrians are cheap:** walkers follow the sidewalk graph (no physics bodies; they stand
+  on the colliders by a ray down and don't avoid each other or the player). Each has its own
+  Animator; the robot's "Main" material is the paint tinted per walker. They wait at crossings
+  (12 s patience), mostly turn corners rather than cross, and are knocked down by a car over
+  3 m/s (thrown, lie 3 s, get up, walk back to the nearest walkway).
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

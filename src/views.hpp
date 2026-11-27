@@ -38,6 +38,8 @@ constexpr View kViews[] = {
     {"field", {-730.0f, 2.0f, 250.0f}, {-660.0f, 0.0f, 300.0f}},     // crop rows up close
     {"rock", {-3850.0f, 5.0f, 520.0f}, {-3830.0f, 1.0f, 560.0f}},        // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
+    {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
+    {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},  // a downtown junction, from above
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings

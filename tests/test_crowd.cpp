@@ -1,6 +1,10 @@
 #include "crowd/sidewalks.hpp"
+#include "crowd/walker.hpp"
 
 #include <doctest.h>
+
+#include <cmath>
+#include <functional>
 
 namespace {
 
@@ -52,4 +56,126 @@ TEST_CASE("sidewalks: walkways on the sidewalks, joined round corners and over c
         ++checked;
     }
     CHECK(checked > 100);
+}
+
+namespace {
+
+using crowd::Walker;
+using crowd::WalkerState;
+
+traffic::Lane lane(std::vector<glm::dvec2> pts, bool link, bool crossing, float roadSide, std::vector<int> next) {
+    traffic::Lane l;
+    l.pts = std::move(pts);
+    traffic::measure(l);
+    l.link = link, l.crossing = crossing, l.roadSide = roadSide, l.next = std::move(next);
+    l.halfWidth = link ? 0.6 : 1.5;
+    return l;
+}
+
+// A loop with the road between z = 1.5 and z = 13.5 (cars along x at z = 4.5 and 10.5):
+// walkway 0 along z = 0 toward +x, crossing 1 over the road at x = 60, walkway 2 back along
+// z = 15, corner 3 (not a crossing, out of the way at x = -20) back to the start.
+const traffic::Lanes& loop() {
+    static const traffic::Lanes g = [] {
+        traffic::Lanes g;
+        g.lanes = {lane({{0, 0}, {60, 0}}, false, false, 1.0f, {1}), lane({{60, 0}, {60, 15}}, true, true, 0.0f, {2}),
+                   lane({{60, 15}, {0, 15}}, false, false, 1.0f, {3}),
+                   lane({{0, 15}, {-20, 15}, {-20, 0}, {0, 0}}, true, false, 0.0f, {0})};
+        for (const int i : {0, 2}) g.byCell[traffic::cellKey(grid::cellAt(30.0, 0.0))].push_back(i);
+        return g;
+    }();
+    return g;
+}
+
+traffic::Obstacle car(glm::vec2 pos, glm::vec2 vel) {
+    const glm::vec2 f = glm::length(vel) > 0.0f ? glm::normalize(vel) : glm::vec2(1, 0);
+    return {pos, f, vel, 2.3f, 0.9f};
+}
+
+void run(Walker& w, std::vector<traffic::Obstacle>& cars, float seconds, const std::function<void(float)>& each = {}) {
+    crowd::Threats t;
+    t.cars = &cars;
+    for (float time = 0.0f; time < seconds; time += 1.0f / 30.0f) {
+        if (each) each(time);
+        w.update(t, 1.0f / 30.0f);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("walker: walks the loop, keeping right") {
+    Walker w(loop(), 0, 5.0, 1);
+    std::vector<traffic::Obstacle> none;
+    float minZ = 1e9f;
+    int crossed = 0;
+    run(w, none, 300.0f, [&](float) {
+        CHECK(w.state() == WalkerState::Walk);
+        if (w.lane() == 0) minZ = std::min(minZ, w.pos().y);
+        crossed += w.lane() == 1 && w.pos().y > 7.0f;
+    });
+    CHECK(crossed > 0);
+    CHECK(minZ > 0.1f);  // right of travel (+z here), toward the road side... within the sidewalk
+    CHECK(minZ < 1.5f);
+}
+
+TEST_CASE("walker: waits at a crossing for a car, then goes") {
+    Walker w(loop(), 0, 55.0, 2);
+    std::vector<traffic::Obstacle> cars = {car({20, 4.5f}, {0, 0})};
+    bool waited = false;
+    run(w, cars, 30.0f, [&](float time) {
+        cars[0].pos.x = 20.0f + 8.0f * std::max(time - 8.0f, 0.0f);  // parked a while, then drives by
+        cars[0].vel = {time > 8.0f ? 8.0f : 0.0f, 0.0f};
+        if (time > 2.0f && time < 8.0f && w.state() == WalkerState::Wait) waited = true;
+    });
+    CHECK(!waited);  // a parked car 40 m off is no reason to wait
+    Walker v(loop(), 0, 55.0, 2);
+    std::vector<traffic::Obstacle> coming = {car({-30, 4.5f}, {8, 0})};
+    bool held = false;
+    run(v, coming, 20.0f, [&](float time) {
+        coming[0].pos.x = -30.0f + 8.0f * time;
+        held = held || v.state() == WalkerState::Wait;
+        if (v.lane() == 1) CHECK(coming[0].pos.x > 60.0f);  // crosses behind it
+    });
+    CHECK(held);
+    CHECK((v.lane() == 2 || v.lane() == 3));
+}
+
+TEST_CASE("walker: dodges a car at the kerb, flees one on the sidewalk, knocked down gets up") {
+    std::vector<traffic::Obstacle> none;
+    SUBCASE("dodge") {
+        Walker w(loop(), 0, 5.0, 3);
+        const float z0 = w.pos().y;
+        std::vector<traffic::Obstacle> cars = {car({-20, 2.5f}, {6, 0})};
+        float least = z0;
+        run(w, cars, 4.0f, [&](float time) {
+            cars[0].pos.x = -20.0f + 6.0f * time;
+            least = std::min(least, w.pos().y);
+        });
+        CHECK(least < z0 - 0.5f);  // away from the road (-z)
+    }
+    SUBCASE("flee") {
+        Walker w(loop(), 0, 30.0, 4);
+        std::vector<traffic::Obstacle> cars = {car({10, 0.5f}, {12, 0})};
+        bool fled = false;
+        run(w, cars, 1.0f, [&](float time) {
+            cars[0].pos.x = 10.0f + 12.0f * time;
+            fled = fled || w.state() == WalkerState::Flee;
+        });
+        CHECK(fled);
+    }
+    SUBCASE("down, get up, carry on") {
+        Walker w(loop(), 0, 30.0, 5);
+        std::vector<traffic::Obstacle> cars = {car(w.pos() - glm::vec2(1.0f, 0.0f), {10, 0})};
+        crowd::Threats t;
+        t.cars = &cars;
+        w.update(t, 1.0f / 30.0f);
+        CHECK(w.state() == WalkerState::Down);
+        CHECK(w.knockedThisFrame());
+        CHECK(w.motion().act == anim::Act::Down);
+        run(w, none, Walker::kDownTime + 0.2f);
+        CHECK(w.state() == WalkerState::GetUp);
+        run(w, none, Walker::kGetUpTime + 10.0f);
+        CHECK(w.state() == WalkerState::Walk);
+        CHECK(std::abs(w.pos().y) < 1.6f);  // back on the walkway
+    }
 }

@@ -68,8 +68,9 @@ public:
     // Parked-car slots (world xz) whose instance is not drawn: their car is among the vehicles.
     void setHiddenCars(const std::vector<glm::dvec3>& slots) { plants_.setHiddenCars(slots); }
     // The characters this frame: world feet and their joint matrices (see Skinned::set).
-    void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints) {
-        characters_.set(std::move(origins), std::move(joints));
+    void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints,
+                       std::vector<glm::vec4> tints = {}) {
+        characters_.set(std::move(origins), std::move(joints), std::move(tints));
     }
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);

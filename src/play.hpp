@@ -7,6 +7,8 @@
 #include "anim/animator.hpp"
 #include "camera.hpp"
 #include "cars.hpp"
+#include "crowd/crowd.hpp"
+#include "crowd/sidewalks.hpp"
 #include "follow_camera.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
@@ -52,6 +54,11 @@ public:
         traffic_.draws(world_.alpha(), out);
     }
     const traffic::Traffic& traffic() const { return traffic_; }
+    // Appends the pedestrians to draw (Crowd::draws).
+    void walkers(std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, std::vector<glm::vec4>& tints) const {
+        if (crowd_) crowd_->draws(feet, joints, tints);
+    }
+    const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     // The body to draw: feet (world) and joint matrices relative to them; false if none.
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
@@ -79,7 +86,8 @@ private:
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
     traffic::Traffic traffic_;
-    std::future<traffic::Lanes> lanes_;  // built on its own thread at the start
+    std::future<traffic::Lanes> lanes_, walks_;  // built on their own threads at the start
+    std::optional<crowd::Crowd> crowd_;          // needs the rig
     phys::DriveInput drive_;
     FollowCamera follow_;
     bool spawnPending_ = false;

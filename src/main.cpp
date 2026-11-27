@@ -210,7 +210,14 @@ bool run(const Options& opt) {
                                  int(rig->joints.size()) + 1);
     Play play(world.plan(), rig ? &*rig : nullptr);
     bool playing = opt.play;
-    if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+    if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
+        const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
+        const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
+                             (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
+        play.spawn({at.x, at.y}, camera.yaw);
+    } else if (playing) {
+        play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+    }
 
     FrameStats stats;
     bool running = true, shotOk = true;
@@ -301,8 +308,12 @@ bool run(const Options& opt) {
         {
             glm::dvec3 feet;
             std::vector<glm::mat4> joints;
-            if (playing && play.body(feet, joints)) renderer.setCharacters({feet}, std::move(joints));
-            else renderer.setCharacters({}, {});
+            std::vector<glm::dvec3> feetOf;
+            std::vector<glm::vec4> tints;
+            if (playing && opt.act != "watch" && play.body(feet, joints))
+                feetOf.push_back(feet), tints.push_back(glm::vec4(rig->paint, 1.0f));
+            if (playing) play.walkers(feetOf, joints, tints);
+            renderer.setCharacters(std::move(feetOf), std::move(joints), std::move(tints));
             std::vector<VehicleDraw> cars;
             if (playing) play.vehicles(cars);
             renderer.setVehicles(cars);

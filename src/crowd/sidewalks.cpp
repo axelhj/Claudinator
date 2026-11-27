@@ -74,6 +74,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan) {
                 traffic::measure(l);
                 l.speed = kWalkSpeed;
                 l.halfWidth = r.sidewalk * 0.5;
+                l.roadSide = float(forward ? -side : side);
                 const int from = forward ? s.n0 : s.n1, to = forward ? s.n1 : s.n0;
                 l.node = to;
                 const int id = int(out.lanes.size());

@@ -17,6 +17,8 @@ namespace anim {
 
 namespace {
 
+constexpr const char* kPaintMaterial = "Main";  // RobotExpressive's body colour
+
 Trs restOf(const cgltf_node& n) {
     Trs x;
     if (n.has_matrix) {
@@ -98,6 +100,9 @@ std::optional<Rig> loadGltf(const std::string& path, std::string& error) {
             glm::vec3 color(0.8f);
             if (prim.material && prim.material->has_pbr_metallic_roughness)
                 color = glm::make_vec3(prim.material->pbr_metallic_roughness.base_color_factor);
+            // The body colour is a paint: white here, the tint (Rig::paint) chooses it.
+            const bool paint = prim.material && prim.material->name && std::string(prim.material->name) == kPaintMaterial;
+            if (paint) rig.paint = color, color = glm::vec3(1.0f);
             const std::size_t count = prim.indices ? prim.indices->count : pos->count;
             for (std::size_t k = 0; k < count; ++k) {
                 const std::size_t i = prim.indices ? cgltf_accessor_read_index(prim.indices, k) : k;
@@ -105,6 +110,7 @@ std::optional<Rig> loadGltf(const std::string& path, std::string& error) {
                 v.pos = glm::vec3(readVec(pos, i));
                 if (nrm) v.normal = glm::normalize(glm::vec3(readVec(nrm, i)));
                 v.color = color;
+                if (paint) v.material = Material::CarPaint;
                 if (skin >= 0 && jnt && wgt) {
                     cgltf_uint j[4] = {0, 0, 0, 0};
                     cgltf_accessor_read_uint(jnt, i, j, 4);

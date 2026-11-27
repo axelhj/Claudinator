@@ -61,6 +61,7 @@ struct SkinVertex {
 struct Rig {
     std::vector<Node> nodes;
     std::vector<Joint> joints;
+    glm::vec3 paint{1.0f};  // the paintable material's own colour (its vertices are white)
     std::vector<Clip> clips;
     std::vector<SkinVertex> vertices;  // triangles
     // Model space -> character space: feet on y = 0, facing -z, kHeight metres tall.
@@ -72,6 +73,7 @@ struct Rig {
 inline constexpr float kHeight = 1.8f;
 
 // Loads a .glb / .gltf and fits it (Rig::fit). Empty with `error` set on failure.
+// Loads a glTF character; the material named "Main" becomes Material::CarPaint (tintable).
 std::optional<Rig> loadGltf(const std::string& path, std::string& error);
 
 Pose restPose(const Rig& rig);

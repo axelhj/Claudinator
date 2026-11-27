@@ -32,6 +32,9 @@ details of finished steps are in git history (tags `stage-N`).
 - **15** Traffic: lane graph from the roads (right-hand, inside kerbside parking, junction
   links), 20 Jolt cars round the player with pure-pursuit drivers (cruise, follow, yield at held
   junctions, crashed, recover, rejoin); `--act watch`. Flyover unchanged (123 fps).
+- **16** Pedestrians: sidewalk graph (walkways, corner links, marked crossings), 40 walkers on
+  the player's rig in their own paints (walk, wait at crossings, dodge, flee, knocked down, get
+  up, carry on); cars stop for them. Flyover 124 fps, p99 27.9 ms.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -52,6 +55,4 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **16 Pedestrians:** sidewalk graph with crossings → walkers on the player's rig (instanced
-  skinning) → FSM (walk, wait, dodge, flee, knocked down, get up, carry on).
 - **17 Missions.**
