@@ -87,6 +87,9 @@ details of finished steps are in git history (tags `stage-N`).
   inside a cloud 4.2 -> 1.6 ms, from the ground 1.3 -> 0.6 ms.
 - **30** Leaf bake at 1024 (was 512): sharper leaves within a metre or two (no closer plant
   LOD exists; the leaf texture is what blurs up close). Same cost, +35 MB.
+- **31** Tree crowns keep 0.5 m off every building (the cell's and its neighbours'): a tree
+  that would reach a wall shrinks, under 0.45 scale it goes; trees vary 0.7-1.15 (was
+  0.85-1.2). Seed 42 test cells: 219 trees, 68 under 0.6 scale.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -100,8 +103,6 @@ details of finished steps are in git history (tags `stage-N`).
     sides between road pieces; sidewalks have gaps at some edges, though some turns and
     junctions join nicely.
   - Layout: some neighbourhoods and houses have no road or dirt road to them.
-  - Plants: trees sometimes cut into buildings; all trees are rather large (want smaller and
-    more varied sizes).
   - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
     door glitches in one spot.
 

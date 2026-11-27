@@ -68,6 +68,39 @@ TEST_CASE("garden plants are deterministic and keep off buildings") {
     CHECK(gen::plantCell(plan, cell, 2).empty());
 }
 
+TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
+    const town::Plan plan(42);
+    int trees = 0, small = 0;
+    for (const grid::CellCoord cell : {grid::cellAt(-1610.0, -804.0), grid::cellAt(-150.0, -200.0), grid::cellAt(10.0, -300.0)}) {
+        std::vector<gen::Placement> near;
+        const glm::dvec2 o = grid::cellOrigin(cell);
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx)
+                for (gen::Placement p : gen::planCell(plan, {cell.x + dx, cell.z + dz})) {
+                    p.centre += glm::vec2(grid::cellOrigin({cell.x + dx, cell.z + dz}) - o);
+                    near.push_back(p);
+                }
+        const gen::Instances in = gen::plantCell(plan, cell, 0);
+        for (const gen::InstanceGroup& g : in.groups) {
+            if (gen::crownReach(g.model) <= 0.0f) continue;
+            for (std::uint32_t k = g.first; k < g.first + g.count; ++k) {
+                const gen::Instance& t = in.data[k];
+                const float reach = gen::crownReach(g.model) * t.scale;
+                ++trees, small += t.scale < 0.6f ? 1 : 0;
+                CHECK(t.scale >= 0.3f);
+                for (const gen::Placement& p : near) {
+                    const glm::vec2 d = glm::vec2(t.pos.x, t.pos.z) - p.centre;
+                    const glm::vec2 l(glm::dot(d, glm::vec2(p.forward.y, -p.forward.x)), glm::dot(d, p.forward));
+                    const glm::vec2 out = glm::max(glm::max(p.footprint.min - l, l - p.footprint.max), glm::vec2(0.0f));
+                    CHECK(glm::length(out) >= reach + gen::kCrownGap - 0.01f);
+                }
+            }
+        }
+    }
+    MESSAGE(trees << " trees, " << small << " under 0.6 scale");
+    CHECK(trees > 50);
+}
+
 TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
     const town::Plan plan(42);
     std::size_t trees = 0;

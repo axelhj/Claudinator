@@ -7,6 +7,7 @@
 #include "rng.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace gen {
@@ -28,7 +29,7 @@ struct Ctx {
         const float g = float(plan.island().ground(p));
         const float tone = r.uniform(0.9f, 1.1f);
         out.push_back({m, {float(p.x - origin.x), g, float(p.y - origin.y)},
-                       r.uniform(0.0f, 2.0f * kPi), scale * r.uniform(0.85f, 1.2f),
+                       r.uniform(0.0f, 2.0f * kPi), scale * r.uniform(0.7f, 1.15f),
                        glm::vec3(tone * r.uniform(0.95f, 1.05f), tone, tone * r.uniform(0.9f, 1.05f))});
     }
     // Clear of every road corridor (but `except`) by `margin` and of every building by `room`.
@@ -203,7 +204,57 @@ void verges(Ctx& c) {
     }
 }
 
+// The cell's buildings and its neighbours', in the cell's frame.
+std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord cell) {
+    std::vector<Placement> out;
+    const glm::dvec2 origin = grid::cellOrigin(cell);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const grid::CellCoord n{cell.x + dx, cell.z + dz};
+            const glm::vec2 shift(grid::cellOrigin(n) - origin);
+            for (Placement p : planCell(plan, n)) {
+                p.centre += shift;
+                out.push_back(p);
+            }
+        }
+    return out;
+}
+
+// Distance from `q` to the nearest building footprint (0 inside one).
+float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
+    float room = 1e9f;
+    for (const Placement& b : buildings) {
+        const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
+        const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
+        const glm::vec2 out = glm::max(glm::max(b.footprint.min - l, l - b.footprint.max), glm::vec2(0.0f));
+        room = std::min(room, glm::length(out));
+    }
+    return room;
+}
+
+void pruneTrees(std::vector<Plant>& plants, const std::vector<Placement>& buildings) {
+    std::erase_if(plants, [&](Plant& t) {
+        const float reach = crownReach(t.model) * t.scale;
+        if (reach <= 0.0f) return false;
+        const float room = roomAt({t.pos.x, t.pos.z}, buildings);
+        if (reach + kCrownGap <= room) return false;
+        t.scale *= std::max(room - kCrownGap, 0.0f) / reach;
+        return t.scale < kMinTreeScale;
+    });
+}
+
 }  // namespace
+
+float crownReach(Model m) {
+    static const std::array<float, kModelCount> reach = [] {
+        std::array<float, kModelCount> out{};
+        for (int i = 0; i < kFirstBush; ++i)
+            for (const Vertex& v : plantMesh(Model(i), 0))
+                out[std::size_t(i)] = std::max(out[std::size_t(i)], glm::length(glm::vec2(v.pos.x, v.pos.z)));
+        return out;
+    }();
+    return reach[std::size_t(m)];
+}
 
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
@@ -219,6 +270,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     c.bushes = lod == 0;  // bushes are only drawn near
     gardens(c);
     streetTrees(c);
+    pruneTrees(c.out, buildingsAround(plan, cell));
     const std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
     c.out.insert(c.out.end(), cars.begin(), cars.end());
     if (c.bushes) {
