@@ -32,8 +32,8 @@ public:
     static constexpr int kDropRing = 2;      // colliders further away are removed
     static constexpr float kCarRange = 7.5f, kCarHeight = 2.0f;  // follow camera in a car
 
-    // `rig` animates the player's body (null = no body drawn).
-    Play(const town::Plan& plan, const anim::Rig* rig);
+    // `people` gives the player's body (variant 0) and the pedestrians' (null = none drawn).
+    Play(const town::Plan& plan, const std::vector<anim::Rig>* people);
     ~Play();
 
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
@@ -55,8 +55,8 @@ public:
     }
     const traffic::Traffic& traffic() const { return traffic_; }
     // Appends the pedestrians to draw (Crowd::draws).
-    void walkers(std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, std::vector<glm::vec4>& tints) const {
-        if (crowd_) crowd_->draws(feet, joints, tints);
+    void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
+        if (crowd_) crowd_->draws(variants, feet, joints);
     }
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
@@ -87,7 +87,7 @@ private:
     Cars cars_{world_};  // after world_: its bodies go first
     traffic::Traffic traffic_;
     std::future<traffic::Lanes> lanes_, walks_;  // built on their own threads at the start
-    std::optional<crowd::Crowd> crowd_;          // needs the rig
+    std::optional<crowd::Crowd> crowd_;          // needs the people
     phys::DriveInput drive_;
     FollowCamera follow_;
     bool spawnPending_ = false;

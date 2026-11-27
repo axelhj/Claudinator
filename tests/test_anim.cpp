@@ -1,4 +1,5 @@
 #include "anim/animator.hpp"
+#include "anim/human_mesh.hpp"
 #include "anim/rig.hpp"
 
 #include <doctest.h>
@@ -7,12 +8,12 @@
 
 namespace {
 
-const anim::Rig& robot() {
+const anim::Rig& person() {  // a person (anim/human.hpp) with its body mesh
     static const anim::Rig rig = [] {
-        std::string error;
-        std::optional<anim::Rig> r = anim::loadGltf(TOWN_ASSET_DIR "/characters/RobotExpressive.glb", error);
-        REQUIRE_MESSAGE(r, error);
-        return *r;
+        const anim::Look look = anim::randomLook(3, anim::Sex::Male);
+        anim::Rig r = anim::humanRig(look.build);
+        r.vertices = anim::humanMesh(look);
+        return r;
     }();
     return rig;
 }
@@ -32,24 +33,8 @@ void bounds(const anim::Rig& rig, const anim::Pose& pose, glm::vec3& lo, glm::ve
 
 }  // namespace
 
-TEST_CASE("robot: loads with its clips, fitted to 1.8 m standing on the origin") {
-    const anim::Rig& rig = robot();
-    CHECK(rig.vertices.size() > 1000);
-    CHECK(rig.vertices.size() % 3 == 0);
-    CHECK(rig.joints.size() < 256);
-    for (const char* name : {"Idle", "Walking", "Running", "Jump", "Punch"}) {
-        CAPTURE(name);
-        CHECK(rig.clip(name) >= 0);
-    }
-    glm::vec3 lo, hi;
-    bounds(rig, anim::restPose(rig), lo, hi);
-    CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));
-    CHECK(hi.y == doctest::Approx(anim::kHeight).epsilon(0.01));
-    CHECK(std::abs(lo.x + hi.x) < 0.05f);
-}
-
 TEST_CASE("clips: sampling loops, blends mix, masks keep the rest") {
-    const anim::Rig& rig = robot();
+    const anim::Rig& rig = person();
     const anim::Clip& walk = rig.clips[std::size_t(rig.clip("Walking"))];
     anim::Pose a = anim::restPose(rig), b = a, c = a;
     anim::sample(walk, 0.1f, true, a);
@@ -86,7 +71,7 @@ void run(anim::Animator& a, const anim::MotionInput& in, float seconds) {
 }  // namespace
 
 TEST_CASE("animator: idle, move, jump, fall and land") {
-    anim::Animator a(robot());
+    anim::Animator a(person());
     CHECK(a.state() == anim::Loco::Idle);
     anim::MotionInput in;
     in.speed = 5.0f;
@@ -118,11 +103,11 @@ TEST_CASE("animator: idle, move, jump, fall and land") {
 }
 
 TEST_CASE("animator: crossfades are continuous, aiming raises the right arm only") {
-    const anim::Rig& rig = robot();
+    const anim::Rig& rig = person();
     anim::Animator a(rig);
     run(a, {}, 1.0f);
-    const int hand = rig.node("Palm2.R"), other = rig.node("Palm2.L");
-    const auto at = [&](int node) { return glm::vec3(rig.fit * anim::globals(rig, a.pose())[std::size_t(node)][3]); };
+    const int hand = rig.node("Hand.R"), other = rig.node("Hand.L");
+    const auto at = [&](int node) { return glm::vec3(anim::globals(rig, a.pose())[std::size_t(node)][3]); };
 
     anim::MotionInput in;
     in.speed = 5.0f;
@@ -148,8 +133,8 @@ TEST_CASE("animator: crossfades are continuous, aiming raises the right arm only
     CHECK(anim::Animator::itemMesh(a.joints() - 1).size() % 3 == 0);
 }
 
-TEST_CASE("animator: knocked down lies low, gets up, walks on; the body paint is tintable") {
-    const anim::Rig& rig = robot();
+TEST_CASE("animator: knocked down lies low, gets up, walks on") {
+    const anim::Rig& rig = person();
     anim::Animator a(rig);
     anim::MotionInput in;
     in.speed = 1.4f;
@@ -171,8 +156,4 @@ TEST_CASE("animator: knocked down lies low, gets up, walks on; the body paint is
     bounds(rig, a.pose(), lo, hi);
     CHECK(hi.y > 0.9f * standing);
 
-    int painted = 0;
-    for (const anim::SkinVertex& v : rig.vertices) painted += v.material == Material::CarPaint;
-    CHECK(painted > int(rig.vertices.size()) / 10);
-    CHECK(rig.paint != glm::vec3(1.0f));
 }

@@ -57,21 +57,16 @@ public:
     }
     // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
     void setShowcase(const std::vector<Vertex>& vertices);
-    // Skinned characters (skinned.hpp): the rig's mesh plus extra parts, `joints` per character.
-    void initCharacters(const anim::Rig& rig, const std::vector<anim::SkinVertex>& extra, int joints) {
-        std::vector<anim::SkinVertex> v = rig.vertices;
-        v.insert(v.end(), extra.begin(), extra.end());
-        characters_.init(v, joints);
-    }
+    // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
+    // item), `joints` matrices per person.
+    void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra, int joints);
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setVehicles(const std::vector<VehicleDraw>& vehicles);
     // Parked-car slots (world xz) whose instance is not drawn: their car is among the vehicles.
     void setHiddenCars(const std::vector<glm::dvec3>& slots) { plants_.setHiddenCars(slots); }
-    // The characters this frame: world feet and their joint matrices (see Skinned::set).
-    void setCharacters(std::vector<glm::dvec3> origins, std::vector<glm::mat4> joints,
-                       std::vector<glm::vec4> tints = {}) {
-        characters_.set(std::move(origins), std::move(joints), std::move(tints));
-    }
+    // The people this frame: each one's variant, world feet and joint matrices (Skinned::set).
+    void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
+                       const std::vector<glm::mat4>& joints);
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
@@ -126,7 +121,8 @@ private:
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
     GpuMesh testScene_, showcase_;
-    Skinned characters_;
+    std::vector<Skinned> characters_;  // per variant
+    int characterJoints_ = 0;
     std::map<std::uint64_t, Skinned> vehicles_;  // per model and paint
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;

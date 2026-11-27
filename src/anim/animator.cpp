@@ -14,7 +14,7 @@ namespace {
 // Times in the Jump clip (0.71 s): take-off ends, the air pose, landing starts.
 constexpr float kTakeOff = 0.3f, kAirPose = 0.36f, kLandFrom = 0.5f;
 constexpr float kLandTime = 0.2f;
-constexpr float kAimPose = 0.3f;  // s into Punch: arm out straight
+constexpr float kAimPose = 0.3f;  // s into Aim (held)
 
 float smooth(float x) {
     x = std::clamp(x, 0.0f, 1.0f);
@@ -29,9 +29,9 @@ Animator::Animator(const Rig& rig)
       walkClip_(rig.clip("Walking")),
       runClip_(rig.clip("Running")),
       jumpClip_(rig.clip("Jump")),
-      aimClip_(rig.clip("Punch")),
+      aimClip_(rig.clip("Aim")),
       downClip_(rig.clip("Death")),
-      handNode_(std::max(rig.node("Palm2.R"), 0)),
+      handNode_(std::max(rig.node("Hand.R"), 0)),
       hipNode_(std::max(rig.node("Hips"), 0)) {
     const int shoulder = rig.node("Shoulder.R");
     armMask_ = shoulder >= 0 ? subtreeMask(rig, shoulder) : std::vector<float>(rig.nodes.size(), 0.0f);
@@ -132,8 +132,8 @@ void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
     const std::vector<glm::mat4> g = globals(*rig_, pose_);
     skinMatrices(*rig_, g, model, out);
     // The item: in the hand (tilted down unless aiming) or at the right hip, barrel down.
-    const glm::vec3 hand(rig_->fit * g[std::size_t(handNode_)][3]);
-    const glm::vec3 hip(rig_->fit * g[std::size_t(hipNode_)][3]);
+    const glm::vec3 hand(g[std::size_t(handNode_)][3]);
+    const glm::vec3 hip(g[std::size_t(hipNode_)][3]);
     glm::mat4 item;
     if (arms_ == Arms::Holstered)
         item = glm::translate(model, hip + glm::vec3(0.24f, -0.08f, 0.0f)) *

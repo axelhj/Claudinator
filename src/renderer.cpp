@@ -36,6 +36,31 @@ void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
     showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
 }
 
+void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra,
+                              int joints) {
+    characters_ = std::vector<Skinned>(variants.size());
+    characterJoints_ = joints;
+    for (std::size_t i = 0; i < variants.size(); ++i) {
+        std::vector<anim::SkinVertex> v = variants[i].vertices;
+        v.insert(v.end(), extra.begin(), extra.end());
+        characters_[i].init(v, joints);
+    }
+}
+
+void Renderer::setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
+                             const std::vector<glm::mat4>& joints) {
+    std::vector<std::vector<glm::dvec3>> feet(characters_.size());
+    std::vector<std::vector<glm::mat4>> mats(characters_.size());
+    const std::size_t n = std::size_t(characterJoints_);
+    for (std::size_t i = 0; i < variants.size(); ++i) {
+        const std::size_t v = std::size_t(variants[i]);
+        if (v >= characters_.size() || (i + 1) * n > joints.size()) continue;
+        feet[v].push_back(origins[i]);
+        mats[v].insert(mats[v].end(), joints.begin() + std::ptrdiff_t(i * n), joints.begin() + std::ptrdiff_t((i + 1) * n));
+    }
+    for (std::size_t v = 0; v < characters_.size(); ++v) characters_[v].set(std::move(feet[v]), std::move(mats[v]));
+}
+
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
     struct Batch {
         std::vector<glm::dvec3> origins;
@@ -116,7 +141,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     if (pass == 0)
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
     glUniform1i(ditherLoc, 0);
-    triangles += characters_.draw(program);
+    for (const Skinned& c : characters_) triangles += c.draw(program);
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
@@ -294,7 +319,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         envRefreshed_ = seconds;
     }
 
-    characters_.prepare(renderOrigin);
+    for (Skinned& c : characters_) c.prepare(renderOrigin);
     for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();

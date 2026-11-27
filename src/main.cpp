@@ -12,6 +12,7 @@
 //                  changes type, seed (reroll), LOD and the main params live
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
+//   --lineup       every person variant in rows from the view's target on (people.hpp)
 //   --play         start in third person at the view's position (--shot waits for the
 //                  player to stand); --act run / aim / drive keeps the player doing that,
 //                  --act watch stands 25 s (traffic comes by), the camera kept at the view
@@ -27,6 +28,7 @@
 #include "gl.hpp"
 #include "input.hpp"
 #include "overlay.hpp"
+#include "people.hpp"
 #include "plan.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
@@ -78,7 +80,7 @@ struct Options {
     std::string shot, map;  // empty = interactive / no island map
     std::string act;        // with --play: "run", "aim" or "drive" (for shots)
     long frames = -1;  // -1 = run until closed
-    bool lodTint = false, flyover = false, play = false;
+    bool lodTint = false, flyover = false, play = false, lineup = false;
     std::string building;  // showcase type, empty = none
     unsigned long bseed = 1;
     int blod = 0;
@@ -102,6 +104,7 @@ Options parseArgs(int argc, char** argv) {
         if (!std::strcmp(a, "--lod-tint")) o.lodTint = true;
         else if (!std::strcmp(a, "--flyover")) o.flyover = true;
         else if (!std::strcmp(a, "--play")) o.play = true;
+        else if (!std::strcmp(a, "--lineup")) o.lineup = true;
         else if (!hasValue) break;
         else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
         else if (!std::strcmp(a, "--view")) o.view = argv[++i];
@@ -201,14 +204,10 @@ bool run(const Options& opt) {
     placeView(camera, *view, island);
     const Camera viewCamera = camera;  // --act watch keeps looking from here
 
-    // The player's body: a CC0 robot (assets/characters/README.md).
-    std::string rigError;
-    const std::optional<anim::Rig> rig =
-        anim::loadGltf(TOWN_ASSET_DIR "/characters/RobotExpressive.glb", rigError);
-    if (!rig) std::fprintf(stderr, "no player body: %s\n", rigError.c_str());
-    else renderer.initCharacters(*rig, anim::Animator::itemMesh(int(rig->joints.size())),
-                                 int(rig->joints.size()) + 1);
-    Play play(world.plan(), rig ? &*rig : nullptr);
+    // The player (variant 0) and the pedestrians: procedural people (people.hpp).
+    const People people(opt.seed);
+    renderer.initCharacters(people.rigs(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
+    Play play(world.plan(), &people.rigs());
     bool playing = opt.play;
     if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
         const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
@@ -309,11 +308,13 @@ bool run(const Options& opt) {
             glm::dvec3 feet;
             std::vector<glm::mat4> joints;
             std::vector<glm::dvec3> feetOf;
-            std::vector<glm::vec4> tints;
-            if (playing && opt.act != "watch" && play.body(feet, joints))
-                feetOf.push_back(feet), tints.push_back(glm::vec4(rig->paint, 1.0f));
-            if (playing) play.walkers(feetOf, joints, tints);
-            renderer.setCharacters(std::move(feetOf), std::move(joints), std::move(tints));
+            std::vector<int> variants;
+            if (playing && opt.act != "watch" && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
+            if (playing) play.walkers(variants, feetOf, joints);
+            if (opt.lineup)  // every variant in rows from the view's target on
+                lineup(people, {view->target.x, island.ground({view->target.x, view->target.z}), view->target.z},
+                       viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
+            renderer.setCharacters(variants, feetOf, joints);
             std::vector<VehicleDraw> cars;
             if (playing) play.vehicles(cars);
             renderer.setVehicles(cars);

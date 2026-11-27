@@ -63,7 +63,6 @@ Rig humanRig(const Build& b) {
         rig.nodes.push_back(n);
         rig.joints.push_back({i, glm::translate(glm::mat4(1.0f), -j[std::size_t(i)])});
     }
-    rig.fit = glm::mat4(1.0f);  // built in character space
     addHumanClips(rig, b);
     return rig;
 }

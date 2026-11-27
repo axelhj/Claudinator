@@ -35,6 +35,10 @@ details of finished steps are in git history (tags `stage-N`).
 - **16** Pedestrians: sidewalk graph (walkways, corner links, marked crossings), 40 walkers on
   the player's rig in their own paints (walk, wait at crossings, dodge, flee, knocked down, get
   up, carry on); cars stop for them. Flyover 124 fps, p99 27.9 ms.
+- **17** People: procedural human rig and clips (IK-planted feet, upright, calm arms), bodies
+  with faces, skin tones, hair or hats, men and women in tracksuits, flannel and jeans, polos,
+  blazers, dresses (24 variants, `--lineup`); the robot and cgltf are gone. Flyover 140 fps,
+  p99 25.8 ms.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -55,10 +59,6 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **17 People** (asked after stage 16; replaces the robot): procedural humans, taller, walking
-  straight with calm arms and torso; nose, ears, eyes, skin tones, hair or a hat, arms and legs
-  in proportion; men and women in tracksuits, jeans and flannel, chinos, suits, dresses.
-  17a rig + clips (feet planted by IK) -> 17b body, face, hair, outfits -> 17c in the game.
 - **18 Bodies and guns:** pedestrians collide with cars, each other and the player; ragdolls
   for pedestrians and the player (who lies a moment, then crawls up); the pistol aims, shoots
   and hits people, cars and tyres (flat); head-on crashes kick both cars up and aside.

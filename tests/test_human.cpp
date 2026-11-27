@@ -77,3 +77,43 @@ TEST_CASE("human clips: feet planted by IK, upright and calm while walking") {
     CHECK(aimHand.z < shoulder.z - 0.45f);
     CHECK(std::abs(aimHand.y - shoulder.y) < 0.12f);
 }
+
+#include "anim/human_mesh.hpp"
+
+TEST_CASE("human mesh: every look is a valid skinned body of its height") {
+    int dresses = 0, beards = 0, flannels = 0;
+    for (std::uint64_t seed = 0; seed < 40; ++seed) {
+        const anim::Look look = anim::randomLook(seed, seed % 2 ? anim::Sex::Female : anim::Sex::Male);
+        dresses += look.top == anim::Top::Dress;
+        beards += look.beard;
+        flannels += look.top == anim::Top::Flannel;
+        const std::vector<anim::SkinVertex> v = anim::humanMesh(look);
+        CAPTURE(seed);
+        REQUIRE(v.size() % 3 == 0);
+        CHECK(v.size() / 3 > 2000);
+        CHECK(v.size() / 3 < 9000);
+        glm::vec3 lo(1e9f), hi(-1e9f);
+        int skin = 0;
+        for (const anim::SkinVertex& x : v) {
+            lo = glm::min(lo, x.pos), hi = glm::max(hi, x.pos);
+            CHECK(x.weights.x + x.weights.y + x.weights.z + x.weights.w == doctest::Approx(1.0f));
+            for (int k = 0; k < 4; ++k) CHECK(int(x.joints[k]) < anim::bone::Count);
+            CHECK(std::abs(glm::length(x.normal) - 1.0f) < 1e-3f);
+            skin += x.material == Material::Skin;
+        }
+        CHECK(skin > 0);
+        CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));
+        CHECK(hi.y > look.build.height - 0.03f);
+        CHECK(hi.y < look.build.height + 0.07f);  // hair and hats on top
+        CHECK(hi.x - lo.x < 0.7f);                // arms down, at the sides
+        CHECK(hi.z - lo.z < 0.45f);
+        // Triangles face along their vertex normals.
+        for (std::size_t i = 0; i < v.size(); i += 3) {
+            const glm::vec3 n = glm::cross(v[i + 1].pos - v[i].pos, v[i + 2].pos - v[i].pos);
+            CHECK(glm::dot(n, v[i].normal + v[i + 1].normal + v[i + 2].normal) >= 0.0f);
+        }
+    }
+    CHECK(dresses > 0);
+    CHECK(beards > 0);
+    CHECK(flannels > 0);
+}

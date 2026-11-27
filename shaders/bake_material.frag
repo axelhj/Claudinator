@@ -14,7 +14,7 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
-          CAR_PAINT = 19, RUBBER = 20;
+          CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24;
 
 struct Surface {
     vec3 albedo;
@@ -225,6 +225,34 @@ Surface material(int id, vec2 p) {
     } else if (id == RUBBER) {
         s.albedo = vec3(0.035) * (0.9 + 0.2 * noise(p, 64, 320));
         s.roughness = 0.85;
+    } else if (id == SKIN) {
+        float n = fbm(p, 32, 330), pores = noise(p, 512, 335);
+        s.albedo = vec3(0.85) * (0.96 + 0.06 * n);
+        s.roughness = 0.5 + 0.1 * pores;
+        s.height = 0.0002 * pores;
+    } else if (id == CLOTH) {
+        // Knit: fine ribs along y with a little fuzz.
+        float rib = 0.5 + 0.5 * cos(2.0 * PI * p.x / (kMaterialTile / 128.0));
+        float fuzz = noise(p, 256, 340), blotch = fbm(p, 8, 345);
+        s.albedo = vec3(0.82) * (0.88 + 0.08 * rib + 0.08 * fuzz) * (0.95 + 0.08 * blotch);
+        s.roughness = 0.92;
+        s.height = 0.0006 * rib + 0.0003 * fuzz;
+    } else if (id == DENIM) {
+        // Twill: diagonal wales ~1 cm apart, slubby yarn, faded in patches.
+        float wale = 0.5 + 0.5 * cos(2.0 * PI * (p.x + p.y) / (kMaterialTile / 160.0));
+        float slub = noise(vec2(p.x, p.y), ivec2(128, 16), 350), fade = fbm(p, 4, 355);
+        s.albedo = vec3(0.85) * (0.78 + 0.16 * wale + 0.1 * slub) * (0.88 + 0.22 * fade);
+        s.roughness = 0.88;
+        s.height = 0.0008 * wale;
+    } else if (id == PLAID) {
+        // Flannel: dark bands each way (12.5 cm repeat), darker where they cross, light pinstripes.
+        vec2 f = fract(p / (kMaterialTile / 16.0));
+        float bandX = step(f.x, 0.38), bandY = step(f.y, 0.38);
+        float line = max(step(abs(f.x - 0.69), 0.03), step(abs(f.y - 0.69), 0.03));
+        float shade = (1.0 - 0.5 * bandX) * (1.0 - 0.5 * bandY);
+        s.albedo = vec3(0.85) * mix(shade, 1.15, line) * (0.92 + 0.12 * noise(p, 256, 360));
+        s.roughness = 0.95;
+        s.height = 0.0004 * noise(p, 256, 365);
     }
     return s;
 }

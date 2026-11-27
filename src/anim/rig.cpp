@@ -102,28 +102,8 @@ std::vector<glm::mat4> globals(const Rig& rig, const Pose& pose) {
 void skinMatrices(const Rig& rig, const std::vector<glm::mat4>& global, const glm::mat4& model,
                   std::vector<glm::mat4>& out) {
     out.resize(rig.joints.size());
-    const glm::mat4 m = model * rig.fit;
     for (std::size_t j = 0; j < rig.joints.size(); ++j)
-        out[j] = m * global[std::size_t(rig.joints[j].node)] * rig.joints[j].inverseBind;
-}
-
-void fitRig(Rig& rig) {
-    rig.fit = glm::mat4(1.0f);
-    std::vector<glm::mat4> skin;
-    skinMatrices(rig, globals(rig, restPose(rig)), glm::mat4(1.0f), skin);
-    glm::vec3 lo(1e30f), hi(-1e30f);
-    for (const SkinVertex& v : rig.vertices) {
-        glm::mat4 m(0.0f);
-        for (int k = 0; k < 4; ++k) m += v.weights[k] * skin[v.joints[k]];
-        const glm::vec3 p(m * glm::vec4(v.pos, 1.0f));
-        lo = glm::min(lo, p), hi = glm::max(hi, p);
-    }
-    if (hi.y <= lo.y) return;
-    const float s = kHeight / (hi.y - lo.y);
-    const glm::vec3 base((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f);
-    // glTF characters face +z; ours face -z (Camera's yaw 0), so turn half round.
-    rig.fit = glm::rotate(glm::mat4(1.0f), glm::pi<float>(), glm::vec3(0, 1, 0)) *
-              glm::scale(glm::mat4(1.0f), glm::vec3(s)) * glm::translate(glm::mat4(1.0f), -base);
+        out[j] = model * global[std::size_t(rig.joints[j].node)] * rig.joints[j].inverseBind;
 }
 
 }  // namespace anim

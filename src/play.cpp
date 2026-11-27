@@ -11,12 +11,12 @@ std::uint64_t key(grid::CellCoord c) {
 
 }  // namespace
 
-Play::Play(const town::Plan& plan, const anim::Rig* rig)
+Play::Play(const town::Plan& plan, const std::vector<anim::Rig>* people)
     : plan_(plan),
       traffic_(world_, plan.seed()),
       lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })),
       walks_(std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); })) {
-    if (rig) animator_.emplace(*rig), crowd_.emplace(*rig, world_, plan.seed());
+    if (people && !people->empty()) animator_.emplace(people->front()), crowd_.emplace(*people, world_, plan.seed());
 }
 
 Play::~Play() {

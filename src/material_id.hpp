@@ -27,6 +27,10 @@ enum class Material : std::uint32_t {
     Impostor,  // tree billboards: uv 0..1, windowId = impostor layer (src/impostors.hpp)
     CarPaint,  // glossy white: the car instance tint colours it (gen/car.hpp)
     Rubber,    // tyres, bumpers
+    Skin,      // people (anim/human_mesh.hpp): tint with the vertex colour
+    Cloth,     // fine knit: tint with the vertex colour
+    Denim,     // twill: tint with the vertex colour
+    Plaid,     // flannel checks in greys: tint with the vertex colour
     Count
 };
 

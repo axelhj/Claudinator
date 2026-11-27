@@ -5,7 +5,7 @@
 //   walking off a ledge falls after kCoyote seconds. A change of state crossfades from a
 //   snapshot of the pose at that moment. Turning leans the body into the turn.
 //   Arms: the item (a pistol stand-in) is holstered at the right hip, held in the right hand,
-//   or aimed: the right arm (Shoulder.R and below) blends to an arm-out pose.
+//   or aimed: the right arm (Shoulder.R and below) blends to the Aim clip's arm-out pose.
 //   Down (knocked over: the Death clip, held at its end) and GetUp (the same clip backwards)
 //   override the rest while MotionInput::act asks for them.
 // The item is one extra joint after the rig's, so it is drawn with the character.

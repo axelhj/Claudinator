@@ -7,18 +7,6 @@
 
 namespace crowd {
 
-namespace {
-
-glm::vec3 pickPaint(Rng& r) {
-    static constexpr glm::vec3 kPaints[] = {
-        {0.9f, 0.45f, 0.05f}, {0.15f, 0.35f, 0.8f}, {0.75f, 0.1f, 0.1f}, {0.2f, 0.6f, 0.25f},
-        {0.85f, 0.8f, 0.2f},  {0.55f, 0.25f, 0.7f}, {0.9f, 0.9f, 0.88f}, {0.2f, 0.2f, 0.22f},
-        {0.1f, 0.6f, 0.65f},  {0.9f, 0.5f, 0.6f}};
-    return r.pick(kPaints);
-}
-
-}  // namespace
-
 void Crowd::update(glm::vec3 player, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
                    const std::vector<traffic::Obstacle>& cars, float dt) {
     if (!walks_) return;
@@ -67,8 +55,9 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
         if (!clear) continue;
         const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
+        const int variant = variants_.size() > 1 ? 1 + int(r.below(std::uint32_t(variants_.size() - 1))) : 0;
         people_.push_back({Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
-                           anim::Animator(rig_), y, pickPaint(r)});
+                           anim::Animator(variants_[std::size_t(variant)]), y, variant});
         return;
     }
 }
@@ -80,7 +69,7 @@ void Crowd::obstacles(std::vector<traffic::Obstacle>& out) const {
     }
 }
 
-void Crowd::draws(std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, std::vector<glm::vec4>& tints) const {
+void Crowd::draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
     std::vector<glm::mat4> one;
     for (const Person& p : people_) {
         one.clear();
@@ -88,7 +77,7 @@ void Crowd::draws(std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints,
         one.back() = glm::mat4(0.0f);  // no item
         joints.insert(joints.end(), one.begin(), one.end());
         feet.push_back({p.walker.pos().x, p.y, p.walker.pos().y});
-        tints.push_back(glm::vec4(p.paint, 1.0f));
+        variants.push_back(p.variant);
     }
 }
 

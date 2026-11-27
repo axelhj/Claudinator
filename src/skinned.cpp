@@ -21,7 +21,7 @@ void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerI
     std::vector<PackedVertex> verts;
     std::vector<SkinAttrib> skin;
     const auto add = [&](const anim::SkinVertex& v) {
-        verts.push_back(pack::vertex({v.pos, v.normal, glm::vec2(0.0f), v.color,
+        verts.push_back(pack::vertex({v.pos, v.normal, v.uv, v.color,
                                       std::uint32_t(v.material), 0}));
         // Weights sum to exactly 255: the matrices carry the offset to the render origin, so
         // a sum off by 1/255 would move the vertex by 0.4% of that distance.

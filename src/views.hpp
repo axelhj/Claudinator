@@ -24,6 +24,8 @@ constexpr View kViews[] = {
     {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},  // palms and pines
     {"bushes", {0.0f, 1.5f, 18.0f}, {0.0f, 0.7f, 24.0f}},  // the bush row
     {"cars", {4.0f, 2.2f, -5.5f}, {-1.0f, 0.6f, -14.0f}},  // the four car models side on
+    {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
+    {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     // Zones (seed 42: neighbourhood positions from the --map).

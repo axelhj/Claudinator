@@ -33,7 +33,7 @@ mostly on the ground: what the street shows matters most.
 
 ## Key decisions
 - **Stack:** C++20, GL 4.6 core, SDL3, glad2, GLM, ImGui, doctest; MSYS2 Clang + Ninja. Own
-  hash noise (bit-exact, no dependency). Later: Jolt (physics), cgltf (characters).
+  hash noise (bit-exact, no dependency). Jolt (physics). People are procedural, not assets.
 - **Determinism:** everything is seeded by `rng::hash(seed, …)`, never by load order. One
   `town::Plan` per seed (island, neighbourhoods, roads, plots), shared read-only by workers.
   Generators are pure: `randomX(Rng&, …)` → params → `generateX(MeshBuilder&, params, lod)`.
@@ -75,10 +75,13 @@ mostly on the ground: what the street shows matters most.
 - **Cars are plant models:** parked cars ride the plant instancing (models after the grass), so
   they stream, cull and fade with the cells; the instance tint is the paint, which pbr.vert
   skips on glass, aluminium and rubber. They have 2 LODs, like plants.
-- **Characters:** one glTF rig (`assets/characters`, CC0 robot) fitted to 1.8 m facing -z;
-  rigid parts become one-joint skins, so everything is drawn by one skinned path. Clips play in
-  place (the controller moves the body); the aim pose is a frame of Punch on the right-arm
-  mask. Skin weights are quantised to sum to exactly 255 (matrices carry the render offset).
+- **People are code:** a 20-bone human rig sized by sex, height and girth, identity rest
+  rotations (so clip rotations are about the character's axes), clips authored as key poses
+  with the legs solved by IK (feet planted, torso upright, arms calm: the user's ask). Bodies are
+  elliptic tubes blended across joints, painted per triangle so clothes have crisp edges.
+  24 variants per seed (0 = the player), one skinned mesh each. Clips play in place (the
+  controller moves the body); aiming blends the Aim clip on the right-arm mask. Skin weights
+  are quantised to sum to exactly 255 (matrices carry the render offset).
 - **Cars round the player:** parked cars in the collider cells are dynamic boxes that sleep
   until touched; once moved (or driven) the car is drawn from its body through the skinned path
   (body + 4 wheel joints) and its instance's scale is zeroed. Knocked cars go back to their slot
@@ -89,7 +92,7 @@ mostly on the ground: what the street shows matters most.
   first come, first served, with a 6 s patience so nothing deadlocks.
 - **Pedestrians are cheap:** walkers follow the sidewalk graph (no physics bodies; they stand
   on the colliders by a ray down and don't avoid each other or the player). Each has its own
-  Animator; the robot's "Main" material is the paint tinted per walker. They wait at crossings
+  Animator and one of the people variants. They wait at crossings
   (12 s patience), mostly turn corners rather than cross, and are knocked down by a car over
   3 m/s (thrown, lie 3 s, get up, walk back to the nearest walkway).
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
