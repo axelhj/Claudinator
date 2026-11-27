@@ -44,6 +44,7 @@ public:
     glm::vec3 velocity() const;
     float forwardSpeed() const;  // m/s along the car's +z
     float heading() const;       // Camera yaw of the car's +z (0 = -z)
+    int wheelsOnGround() const;
     JPH::BodyID id() const { return body_; }
     // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;

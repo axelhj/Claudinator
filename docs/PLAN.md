@@ -70,13 +70,18 @@ mostly on the ground: what the street shows matters most.
   cone). Every model mesh is split into its opaque
   part, drawn first with `pbr_solid.frag` (early depth tests: a `discard` anywhere in a shader
   makes the GPU shade hidden fragments too) and culled, and its cut-out part (cards, moss,
-  fronds) drawn after, so cards behind a crown cost little. Palms keep billboards (one quad
+  fronds) drawn after: first their depth alone (`pbr_depth.frag`), then shaded with an early
+  equal depth test, so overlapping leaves are lit once per pixel, not once per layer. The leafy
+  patterns are baked once into a texture array (`bake_leaves.frag`, `Materials::leaves`), not
+  looped per pixel. Near trees filling the screen cost 6-8 ms before both, 1-2 ms after. Palms keep billboards (one quad
   turned to the viewer plus a top quad, impostors baked premultiplied). Foliage normals are
   crown-shaped and never flipped.
 - **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL). Clouds
   are a layer in the world (1.2 to 2.1 km), marched in their own pass over everything after
   the sea, each ray clipped to the layer and to the opaque depth, so the camera flies into
-  and over them (nothing built reaches the base, so the sea needs no depth of its own). The
+  and over them (nothing built reaches the base, so the sea needs no depth of its own). Big
+  steps through clear air, short ones (30 m, more with distance) once inside a cloud, so the
+  per-pixel jitter is no coarse grain up close. The
   far plane grows with height (`Camera::far`, up to 50 km). Shots freeze the cloud clock; the
   env cubemap is re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
 - **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),
@@ -99,6 +104,10 @@ mostly on the ground: what the street shows matters most.
 - **Arcade cars:** four-wheel drive, tyre friction 2-3x Jolt's (it grips with sqrt(tyre x
   ground)), the rear gripping more than the front so the tail stays put; steering narrows only
   a little with speed. 0-72 km/h in 2.7 s, a 20 m turning circle radius at 65 km/h, 2.5 deg slip (tests).
+  Stable: the centre of mass sits 0.12 m up (below the axles), downforce grows with speed
+  squared (0.8 g at 30 m/s), and 1.5 g more gravity in the air, so a full-lock turn at 140
+  km/h keeps four wheels down (was 60 deg on two, held up by Jolt's roll limiter) and a hump
+  is a hop. Stiffer anti-roll bars made the car unstable.
   The follow camera's cast hits other cars; in a car it may not look up past level, so it
   stays over the roof.
 - **Fences round the player:** each cut-out panel in a collider cell is a 20 kg board, asleep

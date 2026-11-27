@@ -5,11 +5,10 @@
 
 namespace {
 
-gl::Texture createArray(GLenum format) {
+gl::Texture createArray(GLenum format, int layers = kMaterialCount) {
     GLuint id = 0;
     glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &id);
-    glTextureStorage3D(id, Materials::kLevels, format, Materials::kSize, Materials::kSize,
-                       kMaterialCount);
+    glTextureStorage3D(id, Materials::kLevels, format, Materials::kSize, Materials::kSize, layers);
     glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);  // ground at grazing angles
@@ -18,7 +17,37 @@ gl::Texture createArray(GLenum format) {
 
 }  // namespace
 
+bool Materials::bakeLeaves(const std::string& shaderDir) {
+    std::string log;
+    const gl::Program program = gl::compileProgram(shaderDir, "fullscreen.vert", "bake_leaves.frag", log);
+    if (!program) {
+        std::fprintf(stderr, "bake_leaves.frag failed, keeping previous leaves:\n%s\n", log.c_str());
+        return false;
+    }
+    if (!leaves_) leaves_ = createArray(GL_RG8, kLeafLayers);
+    GLuint id = 0;
+    glCreateFramebuffers(1, &id);
+    const gl::Framebuffer fbo(id);
+    glCreateVertexArrays(1, &id);
+    const gl::VertexArray emptyVao(id);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo.get());
+    glViewport(0, 0, kSize, kSize);
+    glUseProgram(program.get());
+    glBindVertexArray(emptyVao.get());
+    const GLint layerLoc = glGetUniformLocation(program.get(), "uLayer");
+    for (int layer = 0; layer < kLeafLayers; ++layer) {
+        glNamedFramebufferTextureLayer(fbo.get(), GL_COLOR_ATTACHMENT0, leaves_.get(), 0, layer);
+        glUniform1i(layerLoc, layer);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    glBindVertexArray(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glGenerateTextureMipmap(leaves_.get());
+    return true;
+}
+
 bool Materials::bake(const std::string& shaderDir) {
+    bakeLeaves(shaderDir);
     std::string log;
     const gl::Program program =
         gl::compileProgram(shaderDir, "fullscreen.vert", "bake_material.frag", log);

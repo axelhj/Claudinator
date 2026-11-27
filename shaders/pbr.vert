@@ -11,6 +11,8 @@ layout(location = 6) in vec4 iPosYaw;
 layout(location = 7) in vec4 iTintScale;
 #include "skin.glsl"
 
+invariant gl_Position;  // the cut-out pre-pass and shading pass must meet at equal depths
+
 // Camera-relative rendering: positions are mesh-local; uOffset moves the mesh's origin to
 // render space (world minus the render origin, which follows the camera's cell in xz; y stays
 // absolute for height fog). Offsets are computed in doubles on the CPU.

@@ -54,6 +54,7 @@
 #include <cstdio>
 #include <optional>
 #include <memory>
+#include <numeric>
 #include <string>
 #include <thread>
 #include <utility>
@@ -368,6 +369,8 @@ bool run(const Options& opt) {
                         double(ws.bytes) / (1 << 20), rs.meshes[0], rs.plants[0],
                         double(rs.triangles[0]) * 1e-6,
                         double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
+            std::printf("gpu plants %.2f ms, clouds %.2f ms, frame %.2f ms\n", rs.gpuMs[Renderer::kGpuPlants],
+                        rs.gpuMs[Renderer::kGpuClouds], std::accumulate(rs.gpuMs.begin(), rs.gpuMs.end(), 0.0f));
             running = false;
         }
         SDL_GL_SwapWindow(window);

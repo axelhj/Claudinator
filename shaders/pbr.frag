@@ -187,6 +187,10 @@ void main() {
     bool leaf = vMaterial == kLeavesMaterial || impostor;  // lit like leaves
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
+#ifdef DEPTH_ONLY
+    oColor = vec4(0.0);
+    return;
+#endif
     vec3 geomN = normalize(vNormal);
     // Foliage normals point out of the crown (plant_parts.hpp) on both sides of a card.
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;

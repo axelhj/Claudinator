@@ -82,20 +82,36 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     for (const auto& [key, f] : fences_) triangles += f.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
-    // Plants: opaque models first with early depth tests (closed meshes, culled), then the
-    // rest two-sided (leaf cards), so no back-face culling.
+    // Plants: opaque parts first with early depth tests (closed meshes, culled); then the
+    // cut-outs two-sided (leaf cards): their depth alone, then shaded where their depth is the
+    // one kept (early equal test), so overlapping leaves are lit once.
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     Instancing::Counts c;
     if (pass == 0) {
+        for (const gl::Program* p : {&pbrSolid_, &pbrDepth_}) {
+            glUseProgram(p->get());
+            glUniform3f(glGetUniformLocation(p->get(), "uTint"), 1.0f, 1.0f, 1.0f);
+        }
         glUseProgram(pbrSolid_.get());
-        glUniform3f(glGetUniformLocation(pbrSolid_.get(), "uTint"), 1.0f, 1.0f, 1.0f);
         c = plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Solid);
+        glDisable(GL_CULL_FACE);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glUseProgram(pbrDepth_.get());
+        plants_.draw(pbrDepth_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthFunc(GL_GEQUAL);
+        glDepthMask(GL_FALSE);
+        glUseProgram(pbrSolid_.get());
+        const Instancing::Counts rest =
+            plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_GREATER);
         glUseProgram(program.get());
+        c.instances += rest.instances, c.triangles += rest.triangles;
+    } else {
+        glDisable(GL_CULL_FACE);
+        c = plants_.draw(program, viewProj, renderOrigin, eye_, true, now_, Instancing::Only::All);
     }
-    glDisable(GL_CULL_FACE);
-    const Instancing::Counts rest = plants_.draw(program, viewProj, renderOrigin, eye_, pass > 0, now_,
-                                                 pass == 0 ? Instancing::Only::Cutout : Instancing::Only::All);
-    c.instances += rest.instances, c.triangles += rest.triangles;
     if (culling) glEnable(GL_CULL_FACE);
     gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
     stats_.meshes[pass] = drawn;
@@ -107,7 +123,7 @@ bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !pbrSolid_ || !sky_ || !clouds_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -115,6 +131,7 @@ bool Renderer::init(const std::string& shaderDir) {
     plants_.init();
     gpuTimer_.init();
     plantsReady_ = true;
+    glBindTextureUnit(9, materials_.leaves());
     impostors_.bake(shaderDir_, plants_, materials_.albedo());
     plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
 
@@ -136,6 +153,7 @@ void Renderer::reloadShaders() {
     };
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
                              {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
+                             {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
                              {clouds_, "fullscreen.vert", "clouds.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
@@ -154,6 +172,7 @@ void Renderer::reloadShaders() {
     // Bakes read shaders too, so F5 re-bakes the sky and materials.
     skyBake_.bake(shaderDir_);
     materials_.bake(shaderDir_);
+    glBindTextureUnit(9, materials_.leaves());
     if (plantsReady_) impostors_.bake(shaderDir_, plants_, materials_.albedo());
     std::printf("shaders loaded\n");
     std::fflush(stdout);
@@ -315,13 +334,14 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
-    for (const gl::Program* p : {&pbrSolid_, &pbr_})
+    for (const gl::Program* p : {&pbrSolid_, &pbrDepth_, &pbr_})
         setPbrFrame(*p, camera, viewProj, shadowMatrix, cloudTime, glm::vec2(float(o.x), float(o.y)));
     glBindTextureUnit(8, skyBake_.cloudMap());
     glBindTextureUnit(1, shadowMap_.get());
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());
     glBindTextureUnit(4, materials_.detail());
+    glBindTextureUnit(9, materials_.leaves());
     glBindTextureUnit(6, impostors_.albedo());
     glBindTextureUnit(7, impostors_.normal());
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);

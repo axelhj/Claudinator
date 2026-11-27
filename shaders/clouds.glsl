@@ -11,6 +11,7 @@ const float kCloudExtinction = 0.012;    // per metre at full density
 const float kCloudMarch = 5000.0;        // longest stretch of a ray marched inside the layer
 const float kCloudStep = 100.0;  // metres between samples, but
 const int kCloudSteps = 32;      // at most this many
+const float kCloudFine = 30.0;  // m, the short steps inside a cloud
 
 layout(binding = 8) uniform sampler2D uCloudMap;
 
@@ -75,8 +76,11 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float haze = exp(-t0 / 14000.0);
     if (haze < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
 
+    // Big steps through clear air; at the first cloud back up a step and go on in short ones
+    // (back to big after a few empty), so the per-pixel jitter of a 150 m step is no grain in
+    // nearby dense clouds.
     int steps = clamp(int((t1 - t0) / kCloudStep), 8, kCloudSteps);
-    float dt = (t1 - t0) / float(steps);
+    float big = (t1 - t0) / float(steps);
     float cosTheta = dot(dir, kSunDir);
     // Forward scatter (silver lining) plus some back scatter; x3 stands in for multiple scattering.
     float phase = 3.0 * mix(henyeyGreenstein(cosTheta, -0.2), henyeyGreenstein(cosTheta, 0.65), 0.6);
@@ -84,11 +88,25 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
-    for (int i = 0; i < steps && transmittance > 0.05; ++i) {
-        vec3 p = origin + dir * (t0 + (float(i) + jitter) * dt);
+    float t = t0 + jitter * big;
+    bool fine = false;
+    int empty = 0;
+    for (int i = 0; i < kCloudSteps + 16 && t < t1 && transmittance > 0.05; ++i) {
+        float dt = fine ? min(big, max(kCloudFine, t * 0.025)) : big;
+        vec3 p = origin + dir * t;
         float dark;
         float density = cloudDensity(p, seconds, true, dark);
-        if (density <= 0.0) continue;
+        if (!fine && density > 0.0) {
+            fine = true, empty = 0;
+            t = max(t - 0.5 * big, t0) + jitter * min(big, max(kCloudFine, t * 0.025));
+            continue;
+        }
+        t += dt;
+        if (density <= 0.0) {
+            if (fine && ++empty > 4) fine = false;
+            continue;
+        }
+        empty = 0;
         // Dark clouds are denser and let less light in (rain clouds); light ones are puffs.
         float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
         float sigma = extinction * density;

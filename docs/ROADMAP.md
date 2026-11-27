@@ -69,6 +69,12 @@ details of finished steps are in git history (tags `stage-N`).
   boards a car knocks over (drawn skinned, holes cut in the fence), hedges and walls, trunks
   and bushes solid; Tab back to play loads the colliders where the camera is and puts the
   player there (out of the car).
+- **25** Fixes: cut-out plants get a depth pre-pass and are shaded once per pixel, the leaf
+  patterns baked into a texture array (near trees 6-8 -> 1-2 ms; flyover plants p99 10.2 ->
+  3.4 ms); cars stay on four wheels (centre of mass below the axles, downforce, more gravity
+  in the air: full lock at 140 km/h rolled 60 deg on two wheels, now under 1 deg; a hump
+  flew them 0.5 s, now hops under 0.25 s); clouds march short steps inside a cloud (no coarse
+  grain up close; +0.1 ms). Flyover 150 fps, p99 12.8 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

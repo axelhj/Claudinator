@@ -19,6 +19,13 @@ namespace {
 
 constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;  // m
 constexpr float kRestLength = 0.23f;  // the spring's length under the car's weight (measured)
+// Arcade stability: the centre of mass sits below the axles (a real car's is ~0.55 m up, so 2 g
+// of tyre grip would lift it onto two wheels), and air presses the car down with speed squared
+// (kDownforce g at 30 m/s) and falls faster off the ground, so it stays on the road through
+// fast turns and only hops over humps (vehicle test). Stiffer anti-roll bars made it unstable.
+constexpr float kComHeight = 0.12f;  // m above the ground
+constexpr float kDownforce = 0.8f;
+constexpr float kAirGravity = 1.5f;  // extra g while no wheel touches
 
 }  // namespace
 
@@ -32,7 +39,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * (top + bottom), 0.0f),
                                             JPH::Quat::sIdentity(), box).Create().Get();
     JPH::RefConst<JPH::Shape> shape =
-        JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, -0.35f * (top - bottom), 0.0f), placed)
+        JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, kComHeight - 0.5f * (top + bottom), 0.0f), placed)
             .Create().Get();
     JPH::BodyCreationSettings body(shape, JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
@@ -54,7 +61,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mSuspensionMinLength = kSuspensionMin;
         w->mSuspensionMaxLength = kSuspensionMax;
         w->mSuspensionSpring.mFrequency = 1.6f;
-        w->mSuspensionSpring.mDamping = 0.6f;
+        w->mSuspensionSpring.mDamping = 0.8f;
         w->mRadius = spec.wheelR;
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
@@ -117,6 +124,12 @@ float Vehicle::heading() const {
     return std::atan2(f.x, -f.z);
 }
 
+int Vehicle::wheelsOnGround() const {
+    int n = 0;
+    for (JPH::uint i = 0; i < 4; ++i) n += constraint_->GetWheel(i)->HasContact() ? 1 : 0;
+    return n;
+}
+
 void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = 0.0f;
@@ -134,6 +147,12 @@ void Vehicle::drive(const DriveInput& in, float dt) {
 void Vehicle::afterStep() {
     prev_ = cur_;
     cur_ = read();
+    // Downforce and the airborne pull for the next step (Jolt clears forces after each).
+    const glm::vec3 v = velocity();
+    const float push = kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
+    const float fall = wheelsOnGround() == 0 ? kAirGravity * 9.81f * spec_.mass : 0.0f;
+    if (fall > 0.0f) world_.bodies().AddForce(body_, JPH::Vec3(0.0f, -fall, 0.0f));
+    if (push > 1.0f) world_.bodies().AddForce(body_, toJolt(cur_.rot * glm::vec3(0.0f, -push, 0.0f)));
 }
 
 glm::mat4 Vehicle::body(float alpha) const {

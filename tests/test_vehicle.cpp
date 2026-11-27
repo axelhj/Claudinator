@@ -3,6 +3,7 @@
 
 #include <doctest.h>
 
+#include <array>
 #include <cmath>
 
 namespace {
@@ -133,6 +134,43 @@ TEST_CASE("vehicle: quick off the line, grips and turns tightly at speed") {
     CHECK(speed > 14.0f);
     CHECK(radius < 25.0f);
     CHECK(slip < 0.1f);  // no drift
+}
+
+TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a bump") {
+    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Hatchback, gen::Model::Pickup, gen::Model::Van}) {
+        phys::World w;
+        floor(w);
+        gen::CellColliders bump;  // a 0.2 m hump across the road, 2 m long, at z = 40
+        bump.cell = {0, 0};
+        for (float x0 : {-40.0f, 0.0f})
+            for (const auto [za, zb, ya, yb] : {std::array{39.0f, 40.0f, 0.0f, 0.2f}, std::array{40.0f, 41.0f, 0.2f, 0.0f}})
+                bump.triangles.insert(bump.triangles.end(), {{x0, ya, za}, {x0, yb, zb}, {x0 + 40, ya, za},
+                                                             {x0 + 40, ya, za}, {x0, yb, zb}, {x0 + 40, yb, zb}});
+        w.addStatic(bump);
+        phys::Vehicle car(w, gen::carSpec(m), {0.0f, 0.3f, -150.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        for (float t = 0.0f; car.position().z < 30.0f && t < 20.0f; t += 0.05f) run(w, car, {1.0f, 0.0f, false}, 0.05f);
+        const float bumpSpeed = car.forwardSpeed();
+        float air = 0.0f, lift = 0.0f;  // over the bump: time with no wheel down, peak height
+        for (float t = 0.0f; car.position().z < 70.0f && t < 5.0f; t += phys::World::kStep) {
+            run(w, car, {1.0f, 0.0f, false}, phys::World::kStep);
+            if (car.wheelsOnGround() == 0) air += phys::World::kStep;
+            lift = std::max(lift, car.position().y);
+        }
+        float tilt = 0.0f, light = 0.0f;  // full lock: peak roll, time with a wheel up
+        for (int i = 0; i < int(2.0f / phys::World::kStep); ++i) {
+            run(w, car, {0.3f, 1.0f, false}, phys::World::kStep);
+            tilt = std::max(tilt, std::acos(std::clamp(glm::vec3(car.body(1.0f)[1]).y, -1.0f, 1.0f)));
+            if (car.wheelsOnGround() < 4) light += phys::World::kStep;
+        }
+        MESSAGE("model " << int(m) << ": bump at " << bumpSpeed << " m/s air " << air << " s peak y " << lift
+                         << "; turn roll " << tilt * 57.3f << " deg, wheel up " << light << " s");
+        CHECK(bumpSpeed > 30.0f);
+        CHECK(air < 0.3f);    // a hop, not a flight (was 0.5 s)
+        CHECK(lift < 0.8f);
+        CHECK(tilt < 0.15f);  // was 60 deg on two wheels, held up by the roll limiter
+        CHECK(light < 0.1f);
+    }
 }
 
 TEST_CASE("vehicle: every model gets going quickly") {

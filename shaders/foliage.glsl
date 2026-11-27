@@ -1,10 +1,14 @@
 // Cut-out foliage cards (src/gen/plant_parts.hpp): Material::Leaves faces whose windowId
 // carries the pattern (bits 0..3, plant::Pattern) and a per-card seed (bits 8..27); uv runs
-// 0..1 across the card. foliageLeaf returns 0 where the card is empty, else a brightness for
+// 0..1 across the card. The leafy patterns are baked once (bake_leaves.frag, uLeaves); drawing
+// reads them: a card picks one of kLeafVariants by its seed, mirrored by two more bits. foliageLeaf returns 0 where the card is empty, else a brightness for
 // the leaf there. Where leaves get smaller than a pixel or two the pattern turns into a dither
 // of its coverage, so distant crowns neither shimmer nor thin out.
 
 const uint kLeavesMaterial = 16u;  // Material::Leaves in src/material_id.hpp
+const int kLeafVariants = 4;       // = Materials::kLeafVariants
+const float kShellTile = 8.0;      // leaf cells across a baked shell tile
+layout(binding = 9) uniform sampler2DArray uLeaves;  // src/materials.hpp
 
 uint foliageHash(uint x) {
     x ^= x >> 16;
@@ -57,7 +61,7 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
 
 // Leaves tiled without end over a crown's shell: q in leaf cells (src/gen plant::shell),
 // `pixel` cells per pixel. Cover is a little over half: the gaps show what lies inside.
-float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per, float cover) {
+float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per, float cover, float wrap) {
     float far = smoothstep(0.35, 0.7, pixel / len * 0.62);
     if (far >= 1.0) return foliageDither() < cover ? 1.0 : 0.0;
     vec2 base = floor(q), f = q - base;
@@ -66,8 +70,8 @@ float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per,
         for (int i = -1; i <= 1; ++i) {
             vec2 gap = vec2(i == 0 ? 0.0 : (i > 0 ? 1.0 - f.x : f.x), j == 0 ? 0.0 : (j > 0 ? 1.0 - f.y : f.y));
             if (dot(gap, gap) > len * len) continue;
-            vec2 c = base + vec2(i, j);
-            uint ch = foliageHash(uint(int(c.x) + 8192) * 131u + uint(int(c.y) + 8192));
+            vec2 c = base + vec2(i, j), cw = mod(c, wrap);  // the same leaves every `wrap` cells
+            uint ch = foliageHash(uint(int(cw.x) + 8192) * 131u + uint(int(cw.y) + 8192));
             for (uint k = 0u; k < per; ++k) {
                 uint h = foliageHash(seed * 4u + k + ch);
                 vec2 centre = c + vec2(foliageRand(h, 1u), foliageRand(h, 2u));
@@ -146,20 +150,45 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
     return best;
 }
 
+// A baked pattern at `t` in `layer`: where leaves get smaller than a pixel or two (`far`, as in
+// leafCard) a dither of its coverage `cover` (inside the card's disc: `disc`).
+float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
+    if (far >= 1.0) return foliageDither() < cover * disc ? 1.0 : 0.0;
+    vec2 s = texture(uLeaves, vec3(t, float(layer))).rg;
+    if (far > 0.0 && foliageDither() < far) return foliageDither() < cover * disc ? 1.0 : 0.0;
+    return s.g > 0.5 ? 1.5 * s.r / s.g : 0.0;
+}
+
+// A card of a baked kind (0 broadleaf, 1 needles, 2 small leaves, 3 blossoms).
+float bakedCard(int kind, uint seed, vec2 uv, float pixel, float cells, float len, float cover) {
+    if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
+    if ((seed & 8u) != 0u) uv.y = 1.0 - uv.y;
+    float far = smoothstep(0.35, 0.7, pixel * cells / len * 0.62);
+    float disc = 1.0 - smoothstep(0.75, 1.0, length(uv * 2.0 - 1.0));
+    return bakedLeaf(2 + kind * kLeafVariants + int(seed & 3u), uv, far, cover, disc);
+}
+
+// A shell (uv in leaf cells): the tile, shifted by the seed.
+float bakedShell(int layer, uint seed, vec2 uv, float pixel, float len, float cover) {
+    vec2 shift = vec2(foliageRand(seed, 7u), foliageRand(seed, 8u)) * kShellTile;
+    float far = smoothstep(0.35, 0.7, pixel / len * 0.62);
+    return bakedLeaf(layer, (uv + shift) / kShellTile, far, cover, 1.0);
+}
+
 float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;
-    float pixel = max(fwidth(uv.x), fwidth(uv.y));  // card widths per pixel
-    if (kind == 1u) return leafCard(seed, uv, pixel, 7.0, 0.62, 0.26, 2u, 0.62);  // broadleaf
+    float pixel = max(fwidth(uv.x), fwidth(uv.y));  // card widths (shells: leaf cells) per pixel
+    if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.62);  // broadleaf
     if (kind == 2u) return frondCard(uv, pixel);
-    if (kind == 3u) return leafCard(seed, uv, pixel, 8.0, 0.95, 0.07, 4u, 0.5);   // needles
+    if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.5);   // needles
     if (kind == 4u) return bladesCard(seed, uv, pixel);
     if (kind == 5u) return mossCard(seed, uv, pixel);
-    if (kind == 6u) return leafCard(seed, uv, pixel, 10.0, 0.55, 0.24, 2u, 0.6);  // small leaves
-    if (kind == 7u) return leafCard(seed, uv, pixel, 5.0, 0.4, 0.36, 2u, 0.5);    // blossoms
+    if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.6);  // small leaves
+    if (kind == 7u) return bakedCard(3, seed, uv, pixel, 5.0, 0.4, 0.5);    // blossoms
     if (kind == 8u) return fanCard(seed, uv, pixel);
-    if (kind == 9u) return leafShell(seed, uv, pixel, 0.62, 0.26, 2u, 0.45);   // leaf shell
-    if (kind == 10u) return leafShell(seed, uv, pixel, 0.95, 0.07, 6u, 0.55);  // needle shell
+    if (kind == 9u) return bakedShell(0, seed, uv, pixel, 0.62, 0.45);      // leaf shell
+    if (kind == 10u) return bakedShell(1, seed, uv, pixel, 0.95, 0.55);     // needle shell
     return 1.0;
 }
 
