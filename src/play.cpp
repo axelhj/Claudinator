@@ -1,5 +1,8 @@
 #include "play.hpp"
 
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -11,12 +14,13 @@ std::uint64_t key(grid::CellCoord c) {
 
 }  // namespace
 
-Play::Play(const town::Plan& plan, const std::vector<anim::Rig>* people)
+Play::Play(const town::Plan& plan, const People* people)
     : plan_(plan),
+      people_(people),
       traffic_(world_, plan.seed()),
       lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })),
       walks_(std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); })) {
-    if (people && !people->empty()) animator_.emplace(people->front()), crowd_.emplace(*people, world_, plan.seed());
+    if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
 }
 
 Play::~Play() {
@@ -71,6 +75,7 @@ void Play::streamColliders(glm::dvec2 at) {
 
 void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {
     phys::PlayerInput in = input;
+    if (down()) in = {}, aiming_ = false;
     if (aiming_) in.face = true, in.faceYaw = camera.yaw;
     const phys::Vehicle* car = cars_.driven();
     const glm::vec3 focus = car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
@@ -103,23 +108,26 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
         traffic_.update(focus, isLoaded, others, dt);
+        std::vector<traffic::Obstacle> moving;
+        cars_.obstacles(moving);
+        traffic_.obstacles(moving);
+        if (!car && !down()) hitByCar(moving);
         if (crowd_) {
-            std::vector<traffic::Obstacle> moving;
-            cars_.obstacles(moving);
-            traffic_.obstacles(moving);
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
-            crowd_->update(focus, aim, isLoaded, moving, dt);
+            crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt);
         }
         const int steps = world_.due(dt);
         cars_.drive(drive_, dt);
         traffic_.drive(dt);
         for (int i = 0; i < steps; ++i) {
-            if (!car) player_->step(in, phys::World::kStep);
+            if (!car && !doll_) player_->step(in, phys::World::kStep);
             world_.step();
             cars_.afterStep();
             traffic_.afterStep();
             settledSteps_ = car || player_->onGround() ? settledSteps_ + 1 : 0;
         }
+        kicks_.apply(world_, dt);
+        updateDoll(dt);
     }
     cars_.update(focus);
     const auto cast = [this](glm::vec3 from, glm::vec3 dir, float maxDist) {
@@ -129,6 +137,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     follow_.range = car ? kCarRange : FollowCamera::kDistance;
     follow_.height = car ? kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
+    else if (doll_) follow_.update(doll_->hips() - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
     else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
     if (animator_) {
         const glm::vec3 v = player_->velocity();
@@ -138,6 +147,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.onGround = player_->onGround();
         m.turnRate = dt > 0.0f ? FollowCamera::wrap(player_->yaw() - lastYaw_) / dt : 0.0f;
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
+        if (getUp_ > 0.0f) m.act = upFront_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
+        getUp_ = std::max(getUp_ - dt, 0.0f);
         animator_->update(m, dt);
     }
     lastYaw_ = player_->yaw();
@@ -164,8 +175,18 @@ bool Play::toggleCar(float reach) {
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (!player_ || !animator_ || cars_.driving()) return false;
-    feet = glm::dvec3(drawnFeet());
     joints.clear();
+    if (doll_) {  // from the parts, relative to the hips
+        std::vector<glm::mat4> nodes;
+        doll_->nodes(nodes);
+        const glm::vec3 o = doll_->hips();
+        const glm::mat4 back = glm::translate(glm::mat4(1.0f), -o);
+        for (const anim::Joint& j : people_->rig(0).joints) joints.push_back(back * nodes[std::size_t(j.node)] * j.inverseBind);
+        joints.push_back(glm::mat4(0.0f));
+        feet = glm::dvec3(o);
+        return true;
+    }
+    feet = glm::dvec3(drawnFeet());
     animator_->skin(player_->yaw(), joints);
     return true;
 }

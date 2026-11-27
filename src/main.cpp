@@ -15,7 +15,8 @@
 //   --lineup       every person variant in rows from the view's target on (people.hpp)
 //   --play         start in third person at the view's position (--shot waits for the
 //                  player to stand); --act run / aim / drive keeps the player doing that,
-//                  --act watch stands 25 s (traffic comes by), the camera kept at the view
+//                  --act shoot fires at the nearest pedestrian, --act knock throws the
+//                  player as if hit by a car, --act watch stands 25 s (traffic comes by), the camera kept at the view
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
 //           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
@@ -207,7 +208,7 @@ bool run(const Options& opt) {
     // The player (variant 0) and the pedestrians: procedural people (people.hpp).
     const People people(opt.seed);
     renderer.initCharacters(people.rigs(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
-    Play play(world.plan(), &people.rigs());
+    Play play(world.plan(), &people);
     bool playing = opt.play;
     if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
         const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
@@ -253,6 +254,7 @@ bool run(const Options& opt) {
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
                     if (uiMouse && !captured) break;
+                    if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
                     if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
@@ -292,7 +294,10 @@ bool run(const Options& opt) {
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
-            play.setAiming((captured && rightHeld) || opt.act == "aim");
+            play.setAiming((captured && rightHeld) || opt.act == "aim" || opt.act == "shoot");
+            if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
+            if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
+                play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});
             phys::DriveInput drive = readDriveInput();
             if (opt.act == "drive") {  // into the nearest car, then away
                 if (!play.driving() && play.settled()) play.toggleCar(40.0f);
@@ -332,6 +337,7 @@ bool run(const Options& opt) {
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : 2.0f))
                       ? settled + 1 : 0;
 
+        if (playing && play.aiming()) drawCrosshair();
         if (opt.shot.empty()) {
             drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),
                         lodTint, debugOff);
@@ -353,6 +359,8 @@ bool run(const Options& opt) {
             std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"
                                : "FAILED to save %s (%dx%d, frame %ld)\n",
                         opt.shot.c_str(), w, h, frame);
+            if (playing && play.crowd())
+                std::printf("people %d, ragdolls %d, shots %d\n", play.crowd()->count(), play.crowd()->ragdolls(), play.shotsFired());
             const World::Stats& ws = world.stats();
             const Renderer::Stats& rs = renderer.stats();
             std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "

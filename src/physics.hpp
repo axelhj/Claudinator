@@ -1,7 +1,9 @@
-// The Jolt physics world (pure, no GL): two object layers (static scenery, moving things), a
-// fixed 60 Hz step and the static colliders of the cells round the player (gen/colliders.hpp:
-// one triangle-mesh body per cell, one box body per building). Positions are world metres in
-// floats, fine within the +-5 km island.
+// The Jolt physics world (pure, no GL): object layers for static scenery, moving things,
+// people (capsules and ragdolls) and car wheels (whose casts ignore people, so cars do not
+// climb them), a fixed 60 Hz step, the static colliders of the cells round the player
+// (gen/colliders.hpp: one triangle-mesh body per cell, one box body per building), and the
+// crashes of the last steps (a car meeting a car or scenery fast). Positions are world metres
+// in floats, fine within the +-5 km island.
 #pragma once
 
 #include "gen/colliders.hpp"
@@ -14,20 +16,37 @@
 
 #include <glm/glm.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
 namespace phys {
 
 namespace layers {
-inline constexpr JPH::ObjectLayer kStatic = 0, kMoving = 1, kCount = 2;
+// kMoving: cars; kPeople: pedestrians' kinematic capsules (only the player and rays meet them);
+// kWheel: car wheel casts (not people or limbs); kLimb: ragdoll parts; kPlayer: the player's
+// character queries.
+inline constexpr JPH::ObjectLayer kStatic = 0, kMoving = 1, kPeople = 2, kWheel = 3, kLimb = 4, kPlayer = 5, kCount = 6;
 }
+
+// Body user data: what a body is (the top byte) and whose (the rest).
+namespace tag {
+inline constexpr std::uint64_t kCar = 1ull << 56, kPerson = 2ull << 56, kLimb = 3ull << 56;
+inline constexpr std::uint64_t kKind = 0xFFull << 56;
+}  // namespace tag
 
 inline JPH::Vec3 toJolt(glm::vec3 v) { return {v.x, v.y, v.z}; }
 inline glm::vec3 toGlm(JPH::Vec3Arg v) { return {v.GetX(), v.GetY(), v.GetZ()}; }
 
+struct Crash {
+    JPH::BodyID a, b;   // a is a car; b a car or scenery
+    glm::vec3 normal;   // from a toward b
+    float speed;        // closing speed, m/s
+};
+
 class World {
 public:
+    static constexpr float kCrashSpeed = 5.0f;  // m/s closing speed that counts as a crash
     static constexpr float kStep = 1.0f / 60.0f;
     static constexpr int kMaxSteps = 4;  // per frame; a slower frame drops the rest
     // Static scenery (Jolt's default is 0.2; tyres grip with sqrt(tyre x ground)).
@@ -54,13 +73,21 @@ public:
     // Height of the first static surface below (x, yTop, z), down to yBottom; yBottom if none.
     float groundBelow(float x, float z, float yTop, float yBottom) const;
 
+    // The crashes since the last call.
+    std::vector<Crash> takeCrashes();
+    std::uint64_t userData(JPH::BodyID id) const;
+    // The first body along the ray from `from` (any layer), its hit point; false if none.
+    bool castRay(glm::vec3 from, glm::vec3 dir, float maxDist, JPH::BodyID& body, glm::vec3& point) const;
+
     JPH::PhysicsSystem& system() { return *system_; }
     JPH::BodyInterface& bodies() { return system_->GetBodyInterface(); }
     JPH::TempAllocator& temp() { return *temp_; }
 
 private:
     struct Layers;
+    struct Crashes;
     std::unique_ptr<Layers> layers_;
+    std::unique_ptr<Crashes> crashes_;
     std::unique_ptr<JPH::TempAllocatorImpl> temp_;
     std::unique_ptr<JPH::JobSystemThreadPool> jobs_;
     std::unique_ptr<JPH::PhysicsSystem> system_;

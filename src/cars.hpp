@@ -47,6 +47,10 @@ public:
     void update(glm::vec3 focus);
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
+    // The driven cars' vehicles (shots at their tyres).
+    void vehicles(std::vector<phys::Vehicle*>& out) {
+        for (Driven& d : driven_) out.push_back(d.vehicle.get());
+    }
     // Driven and knocked cars, for traffic to keep clear of.
     void obstacles(std::vector<traffic::Obstacle>& out) const;
     // Slots whose instance is not drawn (world positions); changes when a car moves or goes.

@@ -2,11 +2,16 @@
 // player (generated on a worker thread, added when done, dropped two cells away), the player's
 // capsule, the cars round it (cars.hpp: parked, knocked about, driven) and the follow camera.
 // Tab in the app switches between this and the free-fly camera.
+// Hits (play_hits.cpp): a car into the player at more than kKnockSpeed throws them as a
+// ragdoll for a while, then they get up (input ignored meanwhile); shots along the camera
+// knock people over, push cars and flatten tyres; cars that crash are kicked up and aside
+// (crash.hpp).
 #pragma once
 
 #include "anim/animator.hpp"
 #include "camera.hpp"
 #include "cars.hpp"
+#include "crash.hpp"
 #include "crowd/crowd.hpp"
 #include "crowd/sidewalks.hpp"
 #include "follow_camera.hpp"
@@ -31,9 +36,12 @@ public:
     static constexpr int kColliderRing = 1;  // cells each side of the player's cell
     static constexpr int kDropRing = 2;      // colliders further away are removed
     static constexpr float kCarRange = 7.5f, kCarHeight = 2.0f;  // follow camera in a car
+    static constexpr float kKnockSpeed = 3.0f;   // m/s a car knocks the player over at
+    static constexpr float kShotRange = 150.0f;  // m
+    static constexpr float kShotImpulse = 45.0f; // N s on a person (cars get 20 times that)
 
     // `people` gives the player's body (variant 0) and the pedestrians' (null = none drawn).
-    Play(const town::Plan& plan, const std::vector<anim::Rig>* people);
+    Play(const town::Plan& plan, const People* people);
     ~Play();
 
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
@@ -43,11 +51,21 @@ public:
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
     // Item in the hand or at the hip (aiming draws it anyway).
     void toggleHolster() { equipped_ = !equipped_; }
-    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving(); }
+    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !down(); }
+    bool aiming() const { return aiming_; }
     // Gets into the nearest car within reach, or out of the one driven. False if neither.
     bool toggleCar(float reach = Cars::kReach);
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
+    // Fires along the camera's view if aiming on foot; false if not.
+    bool shoot(const Camera& camera);
+    // Fires from the chest at the nearest standing pedestrian within 40 m (--act shoot).
+    bool shootNearest();
+    // Throws the player as a ragdoll with `vel` (a car hit; --act knock).
+    void knockPlayer(glm::vec3 vel);
+    // Lying as a ragdoll or getting up: no control.
+    bool down() const { return doll_ != nullptr || getUp_ > 0.0f; }
+    int shotsFired() const { return shots_; }
     // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
     void vehicles(std::vector<VehicleDraw>& out) const {
         cars_.draws(world_.alpha(), out);
@@ -80,8 +98,12 @@ private:
     };
     void streamColliders(glm::dvec2 at);
     bool loaded(glm::dvec2 at) const;
+    bool fire(glm::vec3 from, glm::vec3 dir);
+    void hitByCar(const std::vector<traffic::Obstacle>& moving);
+    void updateDoll(float dt);
 
     const town::Plan& plan_;
+    const People* people_;
     phys::World world_;
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
@@ -97,6 +119,11 @@ private:
     std::optional<anim::Animator> animator_;
     bool equipped_ = false, aiming_ = false;
     float lastYaw_ = 0.0f;
+    std::unique_ptr<phys::Ragdoll> doll_;  // the player's, while knocked over
+    float dollTime_ = 0.0f, getUp_ = 0.0f;
+    bool upFront_ = false;
+    int shots_ = 0;
+    phys::CrashKicks kicks_;
     std::unordered_map<std::uint64_t, Cell> cells_;
     std::mutex doneMutex_;
     std::vector<gen::CellColliders> done_;  // written by the worker under doneMutex_

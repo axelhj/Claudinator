@@ -46,6 +46,9 @@ public:
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
     void obstacles(std::vector<Obstacle>& out) const;
+    void vehicles(std::vector<phys::Vehicle*>& out) {
+        for (Car& c : cars_) out.push_back(c.vehicle.get());
+    }
     int count() const { return int(cars_.size()); }
     const Driver* driver(int i) const { return &cars_[std::size_t(i)].driver; }
 

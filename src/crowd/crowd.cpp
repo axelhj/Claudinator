@@ -2,18 +2,78 @@
 
 #include "rng.hpp"
 
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <algorithm>
 #include <cmath>
 
 namespace crowd {
 
-void Crowd::update(glm::vec3 player, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
+namespace {
+
+constexpr float kTall = 1.7f;  // capsule, feet to crown
+
+glm::mat4 standing(glm::vec2 pos, float y, float yaw) {
+    return glm::translate(glm::mat4(1.0f), glm::vec3(pos.x, y, pos.y)) *
+           glm::rotate(glm::mat4(1.0f), -yaw, glm::vec3(0, 1, 0));
+}
+
+}  // namespace
+
+Crowd::~Crowd() {
+    for (Person& p : people_) remove(p);
+}
+
+void Crowd::remove(Person& p) {
+    p.doll.reset();
+    JPH::BodyInterface& bi = world_.bodies();
+    if (bi.IsAdded(p.body)) bi.RemoveBody(p.body);
+    bi.DestroyBody(p.body);
+}
+
+int Crowd::ragdolls() const {
+    int n = 0;
+    for (const Person& p : people_) n += p.doll != nullptr;
+    return n;
+}
+
+void Crowd::separate(glm::vec3 player, glm::vec3 playerVel) {
+    const glm::vec2 me(player.x, player.z), vel(playerVel.x, playerVel.z);
+    for (std::size_t i = 0; i < people_.size(); ++i) {
+        Walker& a = people_[i].walker;
+        if (a.down()) continue;
+        for (std::size_t k = i + 1; k < people_.size(); ++k) {
+            Walker& b = people_[k].walker;
+            const glm::vec2 d = a.pos() - b.pos();
+            const float len = glm::length(d);
+            if (b.down() || len > 2.0f * kRadius + 0.1f || len < 1e-4f) continue;
+            const glm::vec2 push = d / len * (2.0f * kRadius + 0.1f - len) * 0.5f;
+            a.shove(push);
+            b.shove(-push);
+        }
+        // Out of the player's way; run down by a sprinter.
+        const glm::vec2 d = a.pos() - me;
+        const float len = glm::length(d);
+        if (len > 0.85f || len < 1e-4f) continue;
+        if (glm::length(vel) > kKnockSpeed && glm::dot(vel, d) > 0.0f && len < 0.7f) a.knock(vel * 0.7f);
+        else a.shove(d / len * (0.85f - len) * 0.5f);
+    }
+}
+
+void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
                    const std::vector<traffic::Obstacle>& cars, float dt) {
     if (!walks_) return;
     const glm::vec2 me(player.x, player.z);
-    std::erase_if(people_, [&](const Person& p) {
-        return glm::distance(p.walker.pos(), me) > kDespawn || !loaded(glm::dvec2(p.walker.pos()));
+    std::erase_if(people_, [&](Person& p) {
+        const bool gone = glm::distance(p.walker.pos(), me) > kDespawn || !loaded(glm::dvec2(p.walker.pos()));
+        if (gone) remove(p);
+        return gone;
     });
+    separate(player, playerVel);
 
     Threats t;
     t.cars = &cars;
@@ -21,19 +81,82 @@ void Crowd::update(glm::vec3 player, glm::vec2 aim, const std::function<bool(glm
     t.aim = aim;
     for (const Person& p : people_)
         if (p.walker.knockedThisFrame()) t.alarm = p.walker.pos();
+    JPH::BodyInterface& bi = world_.bodies();
     for (Person& p : people_) {
+        if (p.doll) {  // the ragdoll has the body until it lies still
+            const glm::vec3 h = p.doll->hips();
+            p.walker.lie({h.x, h.z});
+            p.lying += dt;
+            if ((p.lying > 3.0f && p.doll->resting()) || p.lying > 9.0f) rise(p);
+            continue;
+        }
         const float y = p.y;
         t.blocked = [&](glm::vec2 q) {
             const float g = world_.groundBelow(q.x, q.y, y + 3.0f, y - 6.0f);
             return g > y + 0.6f;
         };
         p.walker.update(t, dt);
+        if (p.walker.state() == WalkerState::Down) {  // a car, a shot, a sprinter: a ragdoll
+            fall(p);
+            continue;
+        }
         const glm::vec2 q = p.walker.pos();
         const float g = world_.groundBelow(q.x, q.y, p.y + 1.5f, p.y - 6.0f);
         if (g > p.y - 5.9f) p.y = g;
         p.animator.update(p.walker.motion(), dt);
+        bi.SetPosition(p.body, JPH::RVec3(q.x, p.y, q.y), JPH::EActivation::DontActivate);
     }
     spawn(player, loaded);
+}
+
+// Knocked over: the capsule goes, a ragdoll takes the animated body with its velocity.
+void Crowd::fall(Person& p) {
+    const anim::Rig& rig = variants_.rig(p.variant);
+    std::vector<glm::mat4> nodes = anim::globals(rig, p.animator.pose());
+    const glm::mat4 at = standing(p.walker.pos(), p.y, p.walker.yaw());
+    for (glm::mat4& m : nodes) m = at * m;
+    const glm::vec2 v = p.walker.velocity();
+    const glm::vec3 vel(v.x, 1.0f + 0.15f * glm::length(v), v.y);
+    world_.bodies().RemoveBody(p.body);
+    p.doll = std::make_unique<phys::Ragdoll>(world_, rig, variants_.look(p.variant).build, nodes, vel,
+                                             phys::tag::kLimb | (p.id << 8));
+    p.lying = 0.0f;
+    if (glm::length(p.blow) > 0.0f) {  // a shot: push the part nearest the hit
+        p.doll->push(p.doll->nearest(p.blowAt), p.blow);
+        p.blow = glm::vec3(0.0f);
+    }
+}
+
+// Lying still: get up from where the ragdoll lies, the capsule back.
+void Crowd::rise(Person& p) {
+    const glm::vec3 h = p.doll->hips();
+    const float ground = world_.groundBelow(h.x, h.z, h.y + 1.0f, h.y - 3.0f);
+    glm::vec3 feet;
+    float yaw = 0.0f;
+    p.animator.takeOver(p.doll->standFrame(ground, feet, yaw));
+    p.walker.standUp({feet.x, feet.z}, yaw, !p.doll->faceUp());
+    p.y = ground;
+    p.doll.reset();
+    JPH::BodyInterface& bi = world_.bodies();
+    bi.SetPosition(p.body, JPH::RVec3(feet.x, feet.y, feet.z), JPH::EActivation::DontActivate);
+    bi.AddBody(p.body, JPH::EActivation::DontActivate);
+}
+
+bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse) {
+    for (Person& p : people_) {
+        if (p.doll) {
+            const int part = p.doll->part(id);
+            if (part < 0) continue;
+            p.doll->push(part, impulse);
+            p.lying = std::min(p.lying, 1.0f);
+            return true;
+        }
+        if (p.body != id) continue;
+        p.walker.knock(glm::vec2(impulse.x, impulse.z) * 0.02f);
+        p.blow = impulse, p.blowAt = point;
+        return true;
+    }
+    return false;
 }
 
 void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded) {
@@ -55,9 +178,18 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
         if (!clear) continue;
         const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
-        const int variant = variants_.size() > 1 ? 1 + int(r.below(std::uint32_t(variants_.size() - 1))) : 0;
+        const int variant = 1 + int(r.below(std::uint32_t(People::kVariants - 1)));
+        JPH::BodyCreationSettings body(
+            JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * kTall, 0.0f), JPH::Quat::sIdentity(),
+                                                new JPH::CapsuleShape(0.5f * kTall - kRadius, kRadius))
+                .Create()
+                .Get(),
+            JPH::RVec3(float(p.x), y, float(p.y)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic,
+            phys::layers::kPeople);
+        body.mUserData = phys::tag::kPerson | spawned_;
+        const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
         people_.push_back({Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
-                           anim::Animator(variants_[std::size_t(variant)]), y, variant});
+                           anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
         return;
     }
 }
@@ -70,13 +202,23 @@ void Crowd::obstacles(std::vector<traffic::Obstacle>& out) const {
 }
 
 void Crowd::draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
-    std::vector<glm::mat4> one;
+    std::vector<glm::mat4> one, nodes;
     for (const Person& p : people_) {
         one.clear();
-        p.animator.skin(p.walker.yaw(), one);
-        one.back() = glm::mat4(0.0f);  // no item
+        if (p.doll) {  // from the parts, relative to the hips
+            const anim::Rig& rig = variants_.rig(p.variant);
+            p.doll->nodes(nodes);
+            const glm::vec3 o = p.doll->hips();
+            const glm::mat4 back = glm::translate(glm::mat4(1.0f), -o);
+            for (const anim::Joint& j : rig.joints) one.push_back(back * nodes[std::size_t(j.node)] * j.inverseBind);
+            one.push_back(glm::mat4(0.0f));
+            feet.push_back(glm::dvec3(o));
+        } else {
+            p.animator.skin(p.walker.yaw(), one);
+            one.back() = glm::mat4(0.0f);  // no item
+            feet.push_back({p.walker.pos().x, p.y, p.walker.pos().y});
+        }
         joints.insert(joints.end(), one.begin(), one.end());
-        feet.push_back({p.walker.pos().x, p.y, p.walker.pos().y});
         variants.push_back(p.variant);
     }
 }

@@ -20,6 +20,17 @@ struct FrameStats {
     }
 };
 
+// A small cross in the middle of the screen (aiming).
+inline void drawCrosshair() {
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    const ImVec2 c(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
+    for (const ImU32 col : {IM_COL32(0, 0, 0, 160), IM_COL32(255, 255, 255, 230)}) {
+        const float w = col == IM_COL32(0, 0, 0, 160) ? 3.0f : 1.5f;
+        d->AddLine({c.x - 9, c.y}, {c.x - 3, c.y}, col, w), d->AddLine({c.x + 3, c.y}, {c.x + 9, c.y}, col, w);
+        d->AddLine({c.x, c.y - 9}, {c.x, c.y - 3}, col, w), d->AddLine({c.x, c.y + 3}, {c.x, c.y + 9}, col, w);
+    }
+}
+
 inline void drawOverlay(const FrameStats& stats, const Camera& cam, const char* mode,
                         const World::Stats& ws, const Renderer::Stats& rs, bool& lodTint,
                         unsigned& debugOff) {
@@ -54,6 +65,7 @@ inline void drawOverlay(const FrameStats& stats, const Camera& cam, const char* 
         ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
         ImGui::TextDisabled("wheel: speed  Tab: play / fly  F5: shaders");
         ImGui::TextDisabled("play: Space jump  Shift sprint  Ctrl walk");
+        ImGui::TextDisabled("F draw  right button aim, left fire  E car");
     }
     ImGui::End();
 }

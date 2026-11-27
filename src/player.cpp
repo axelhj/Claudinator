@@ -87,8 +87,8 @@ void Player::step(const PlayerInput& in, float dt) {
     settings.mStickToFloorStepDown = JPH::Vec3(0.0f, -0.5f, 0.0f);
     JPH::PhysicsSystem& system = world_.system();
     character_->ExtendedUpdate(dt, kGravity, settings,
-                               system.GetDefaultBroadPhaseLayerFilter(layers::kMoving),
-                               system.GetDefaultLayerFilter(layers::kMoving), {}, {},
+                               system.GetDefaultBroadPhaseLayerFilter(layers::kPlayer),
+                               system.GetDefaultLayerFilter(layers::kPlayer), {}, {},
                                world_.temp());
 }
 

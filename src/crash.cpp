@@ -1,0 +1,33 @@
+#include "crash.hpp"
+
+#include <algorithm>
+#include <iterator>
+
+namespace phys {
+
+void CrashKicks::apply(World& world, float dt) {
+    clock_ += dt;
+    std::erase_if(kicked_, [&](const auto& e) { return clock_ - e.second > 5.0f; });
+    for (const Crash& c : world.takeCrashes()) {
+        kick(world, c.a, c.normal, c.speed);
+        if ((world.userData(c.b) & tag::kKind) == tag::kCar) kick(world, c.b, -c.normal, c.speed);
+    }
+}
+
+// Up, to the side of the normal (a head-on pair has opposite normals, so they part) and a
+// spin about the normal and about up.
+void CrashKicks::kick(World& world, JPH::BodyID id, glm::vec3 normal, float speed) {
+    const auto it = kicked_.find(id.GetIndex());
+    if (it != kicked_.end() && clock_ - it->second < kCooldown) return;
+    kicked_[id.GetIndex()] = clock_;
+    ++kicks_;
+    const float s = std::min(speed, 30.0f);
+    glm::vec3 n(normal.x, 0.0f, normal.z);
+    glm::vec3 side(0.0f);
+    if (glm::length(n) > 0.1f) n = glm::normalize(n), side = glm::cross(n, glm::vec3(0, 1, 0));
+    const glm::vec3 dv = glm::vec3(0, 1, 0) * (0.8f + 0.11f * s) + side * (0.06f * s);
+    const glm::vec3 spin = n * (0.05f * s) + glm::vec3(0, 1, 0) * (0.04f * s);
+    world.bodies().AddLinearAndAngularVelocity(id, toJolt(dv), toJolt(spin));
+}
+
+}  // namespace phys

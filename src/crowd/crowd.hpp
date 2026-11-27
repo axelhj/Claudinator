@@ -1,13 +1,19 @@
-// Pedestrians round the player (pure): up to kWalkers crowd::Walker, each one of the people's
-// variants (people.hpp; never variant 0, the player's) animated by its own anim::Animator. Spawned on
-// walkways over loaded colliders kSpawnNear..kSpawnFar from the player, removed past kDespawn.
-// They stand on the colliders' ground (a ray down) and treat a step of more than 0.6 m (a
-// building) as blocked.
+// Pedestrians round the player (pure, Jolt): up to kWalkers crowd::Walker, each one of the
+// people's variants (people.hpp; never variant 0, the player's) animated by its own
+// anim::Animator. Spawned on walkways over loaded colliders kSpawnNear..kSpawnFar from the
+// player, removed past kDespawn. They stand on the colliders' ground (a ray down) and treat a
+// step of more than 0.6 m (a building) as blocked.
+// Bodies: a kinematic capsule each (the player bumps into it, cars hit it), people shove each
+// other and the player aside; a sprinting player knocks them over. Knocked over (a car, a
+// shot, a sprinter) the body becomes a phys::Ragdoll until it lies still, then gets up from
+// there (on its back or crawling up from its front) and carries on.
 #pragma once
 
 #include "anim/animator.hpp"
 #include "crowd/walker.hpp"
+#include "people.hpp"
 #include "physics.hpp"
+#include "ragdoll.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/obstacle.hpp"
 
@@ -24,23 +30,31 @@ class Crowd {
 public:
     static constexpr int kWalkers = 40;
     static constexpr float kSpawnNear = 35.0f, kSpawnFar = 110.0f, kDespawn = 140.0f;
+    static constexpr float kRadius = 0.25f;           // capsule
+    static constexpr float kKnockSpeed = 6.0f;        // m/s a sprinting player knocks people over at
 
-    Crowd(const std::vector<anim::Rig>& variants, phys::World& world, std::uint64_t seed)
-        : variants_(variants), world_(world), seed_(seed) {}
+    Crowd(const People& variants, phys::World& world, std::uint64_t seed) : variants_(variants), world_(world), seed_(seed) {}
+    ~Crowd();
+    Crowd(const Crowd&) = delete;
+    Crowd& operator=(const Crowd&) = delete;
 
     void setWalks(std::shared_ptr<const traffic::Lanes> walks) { walks_ = std::move(walks); }
     bool ready() const { return walks_ != nullptr; }
 
-    // aim: unit xz the player aims along, zero when not aiming.
-    void update(glm::vec3 player, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
+    // player: feet and velocity; aim: unit xz the player aims along, zero when not aiming.
+    void update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
                 const std::vector<traffic::Obstacle>& cars, float dt);
+    // A shot or blow at body `id` (a capsule or a ragdoll part): knocks the person over and
+    // pushes the part hit. False if `id` is nobody's.
+    bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
     // Appends each walker's variant, feet and joint matrices (Animator::joints() each, the
-    // item hidden).
+    // item hidden); ragdolls from their parts.
     void draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;
 
-    // Appends the walkers still on their feet (Down ones too: cars stop short of them).
+    // Appends the walkers (lying ones too: cars stop short of them).
     void obstacles(std::vector<traffic::Obstacle>& out) const;
     int count() const { return int(people_.size()); }
+    int ragdolls() const;
     const traffic::Lanes* walks() const { return walks_.get(); }
     const Walker& walker(int i) const { return people_[std::size_t(i)].walker; }
 
@@ -50,10 +64,19 @@ private:
         anim::Animator animator;
         float y;
         int variant;
+        std::uint64_t id;
+        JPH::BodyID body;
+        std::unique_ptr<phys::Ragdoll> doll;
+        float lying = 0.0f;
+        glm::vec3 blow{0.0f}, blowAt{0.0f};  // impulse to give the ragdoll when it starts
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded);
+    void separate(glm::vec3 player, glm::vec3 playerVel);
+    void fall(Person& p);
+    void rise(Person& p);
+    void remove(Person& p);
 
-    const std::vector<anim::Rig>& variants_;
+    const People& variants_;
     phys::World& world_;
     std::uint64_t seed_;
     std::shared_ptr<const traffic::Lanes> walks_;

@@ -90,11 +90,21 @@ mostly on the ground: what the street shows matters most.
   spawned 70–200 m away on lanes over loaded colliders and removed past 260 m; none exist in fly
   mode. Drivers sense along their route, not a straight ray, so bends work. Junctions are held
   first come, first served, with a 6 s patience so nothing deadlocks.
-- **Pedestrians are cheap:** walkers follow the sidewalk graph (no physics bodies; they stand
-  on the colliders by a ray down and don't avoid each other or the player). Each has its own
-  Animator and one of the people variants. They wait at crossings
-  (12 s patience), mostly turn corners rather than cross, and are knocked down by a car over
-  3 m/s (thrown, lie 3 s, get up, walk back to the nearest walkway).
+- **Pedestrians are cheap:** walkers follow the sidewalk graph, standing on the colliders by a
+  ray down; each has its own Animator and one of the people variants. Their body is a kinematic
+  capsule on its own layer that only the player (and rays) meet: cars don't hit it (a car would
+  stop dead on it), they knock the walker over by footprint (over 3 m/s), and people shove each
+  other aside by steering, not physics. They wait at crossings (12 s patience), mostly turn
+  corners rather than cross.
+- **Ragdolls only while down:** knocked over (car, shot, sprinting player) a person becomes an
+  11-part Jolt ragdoll from the animated pose; when it lies still (3 s for walkers, 2.5 s for the
+  player) the animator takes the ragdoll's pose in a frame under the hips and plays getting up
+  from the back (Death backwards) or from the front (GetUpFront). Wheels never meet people or
+  limbs (cars would climb them).
+- **Shots are rays from the camera**, not from the gun (the crosshair is what hits). A tyre
+  hit goes flat (smaller wheel radius, less grip). **Crash kicks** are faked: a car meeting a
+  car or a wall over 5 m/s gets an up, sideways (by its own normal, so a head-on pair parts)
+  and spin velocity, once per 0.6 s.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

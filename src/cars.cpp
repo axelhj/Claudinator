@@ -65,6 +65,7 @@ void Cars::addCell(const gen::CellColliders& c) {
         b.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         b.mMassPropertiesOverride.mMass = s.mass;
         b.mFriction = 0.6f;
+        b.mUserData = phys::tag::kCar;
         gen::Plant world = plant;
         world.pos = glm::vec3(slot);
         list.push_back({world, slot, bi.CreateAndAddBody(b, JPH::EActivation::DontActivate)});

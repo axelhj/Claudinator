@@ -38,6 +38,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
     body.mMassPropertiesOverride.mMass = spec.mass;
+    body.mUserData = tag::kCar;
     JPH::BodyInterface& bi = world.bodies();
     body_ = bi.CreateAndAddBody(body, JPH::EActivation::Activate);
 
@@ -72,7 +73,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
 
     JPH::Body* b = world.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
-    constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kMoving));
+    constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);
     prev_ = cur_ = read();
@@ -138,6 +139,36 @@ std::array<glm::mat4, 4> Vehicle::wheels() const {
         out[std::size_t(i)] = g;
     }
     return out;
+}
+
+int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
+    const glm::mat4 b = body(1.0f);
+    const std::array<glm::mat4, 4> w = wheels();
+    int best = -1;
+    float bestT = maxDist;
+    for (int i = 0; i < 4; ++i) {
+        const glm::vec3 c(b * w[std::size_t(i)][3]);
+        const float t = glm::dot(c - from, dir);
+        if (t < 0.0f || t > bestT) continue;
+        if (glm::distance(from + dir * t, c) < spec_.wheelR) best = i, bestT = t;
+    }
+    return best;
+}
+
+void Vehicle::puncture(int wheel) {
+    if (wheel < 0 || wheel > 3 || flat_[std::size_t(wheel)]) return;
+    flat_[std::size_t(wheel)] = true;
+    // The settings are shared with nothing else (made per car above).
+    auto* s = const_cast<JPH::WheelSettings*>(constraint_->GetWheel(JPH::uint(wheel))->GetSettings());
+    s->mRadius = spec_.wheelR * 0.62f;
+    {  // all ours are WheelSettingsWV (Jolt is built without RTTI)
+        auto* wv = static_cast<JPH::WheelSettingsWV*>(s);
+        wv->mLongitudinalFriction.Clear();
+        wv->mLongitudinalFriction.AddPoint(0.0f, 0.0f), wv->mLongitudinalFriction.AddPoint(0.1f, 0.5f);
+        wv->mLateralFriction.Clear();
+        wv->mLateralFriction.AddPoint(0.0f, 0.0f), wv->mLateralFriction.AddPoint(5.0f, 0.5f);
+    }
+    world_.bodies().ActivateBody(body_);
 }
 
 }  // namespace phys

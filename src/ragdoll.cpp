@@ -123,7 +123,7 @@ Ragdoll::Ragdoll(World& world, const anim::Rig& rig, const anim::Build& build, c
         p.SetShape(shape);
         p.mPosition = JPH::RVec3(a.x, a.y, a.z);
         p.mMotionType = JPH::EMotionType::Dynamic;
-        p.mObjectLayer = layers::kMoving;
+        p.mObjectLayer = layers::kLimb;
         p.mFriction = 0.7f;
         p.mUserData = tag | std::uint64_t(i);
         p.mLinearDamping = 0.1f;
@@ -215,6 +215,17 @@ int Ragdoll::part(JPH::BodyID id) const {
     for (std::size_t i = 0; i < ids.size(); ++i)
         if (ids[i] == id) return int(i);
     return -1;
+}
+
+int Ragdoll::nearest(glm::vec3 p) const {
+    const JPH::BodyInterface& bi = world_.system().GetBodyInterfaceNoLock();
+    int best = 0;
+    float bestD = 1e30f;
+    for (int i = 0; i < kParts; ++i) {
+        const float d = glm::distance(phys::toGlm(bi.GetCenterOfMassPosition(ragdoll_->GetBodyID(i))), p);
+        if (d < bestD) bestD = d, best = i;
+    }
+    return best;
 }
 
 void Ragdoll::push(int part, glm::vec3 impulse) {

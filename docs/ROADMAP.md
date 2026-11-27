@@ -39,6 +39,11 @@ details of finished steps are in git history (tags `stage-N`).
   with faces, skin tones, hair or hats, men and women in tracksuits, flannel and jeans, polos,
   blazers, dresses (24 variants, `--lineup`); the robot and cgltf are gone. Flyover 140 fps,
   p99 25.8 ms.
+- **18** Bodies and guns: Jolt ragdolls (11 parts) for pedestrians and the player when hit by
+  a car, shot or (walkers) run down by a sprinter; getting up from the back or crawling up from
+  the front; pedestrian capsules the player bumps, walkers shove each other aside; left click
+  fires along the crosshair (people, cars, flat tyres); crash kicks throw cars up and apart even
+  head-on; `--act shoot / knock`.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -59,10 +64,6 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **18 Bodies and guns:** pedestrians collide with cars, each other and the player; ragdolls
-  for pedestrians and the player (who lies a moment, then crawls up); the pistol aims, shoots
-  and hits people, cars and tyres (flat); head-on crashes kick both cars up and aside.
-  18a ragdoll -> 18b pedestrian bodies -> 18c player ragdoll -> 18d shooting -> 18e crash kick.
 - **19 Missions** (was 17; not yet).
 - **20 Cheap trees:** as dense, crowns as coarse blobs instead of leaf cards (poorer from
   inside, plants ~10 % of today's GPU time); branches joined to the trunk.

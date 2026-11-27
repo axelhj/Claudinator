@@ -36,6 +36,7 @@ public:
     // One fixed physics step (before World::step).
     void step(const PlayerInput& in, float dt);
     void teleport(glm::vec3 feet);
+    void face(float yaw) { yaw_ = yaw; }
 
     glm::vec3 feet() const;
     // Feet between the last two steps (alpha from World::alpha), for drawing.

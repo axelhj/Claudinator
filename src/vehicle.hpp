@@ -2,6 +2,7 @@
 // VehicleConstraint with a WheeledVehicleController, front-wheel steering, all-wheel brakes,
 // handbrake on the rear). Sized from gen::CarSpec. The body's origin is the car model's
 // origin (front +z, standing on y = 0), so the drawn mesh uses the body transform as is.
+// A shot tyre goes flat: a smaller radius (the car sags on that corner) with less grip.
 #pragma once
 
 #include "gen/car.hpp"
@@ -44,6 +45,10 @@ public:
     float forwardSpeed() const;  // m/s along the car's +z
     float heading() const;       // Camera yaw of the car's +z (0 = -z)
     JPH::BodyID id() const { return body_; }
+    // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
+    int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
+    void puncture(int wheel);
+    bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
     const gen::CarSpec& spec() const { return spec_; }
 
 private:
@@ -59,6 +64,7 @@ private:
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
     float steer_ = 0.0f;
+    std::array<bool, 4> flat_{};
 };
 
 }  // namespace phys

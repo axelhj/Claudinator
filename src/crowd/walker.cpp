@@ -25,7 +25,36 @@ Walker::Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t se
 glm::vec2 Walker::graphPos() const {
     const traffic::Lane& l = walks_->lanes[std::size_t(lane_)];
     const glm::vec2 d(l.dir(s_));
-    return glm::vec2(l.point(s_)) + rightOf(d) * (l.link ? 0.0f : side_ - l.roadSide * dodge_);
+    return glm::vec2(l.point(s_)) + rightOf(d) * (l.link ? 0.0f : side_ - l.roadSide * dodge_) + offset_;
+}
+
+void Walker::knock(glm::vec2 vel) {
+    if (down()) return;
+    enter(WalkerState::Down);
+    knocked_ = true;
+    vel_ = vel;
+}
+
+void Walker::lie(glm::vec2 pos) {
+    if (state_ != WalkerState::Down) enter(WalkerState::Down);
+    pos_ = pos;
+    vel_ = glm::vec2(0.0f);
+    timer_ = 0.0f;
+}
+
+void Walker::standUp(glm::vec2 pos, float yaw, bool front) {
+    enter(WalkerState::GetUp);
+    pos_ = pos, yaw_ = yaw, front_ = front;
+    vel_ = offset_ = glm::vec2(0.0f);
+}
+
+void Walker::shove(glm::vec2 d) {
+    if (state_ == WalkerState::Walk || state_ == WalkerState::Wait || state_ == WalkerState::Dodge) {
+        offset_ += d;
+        if (glm::length(offset_) > 0.9f) offset_ = glm::normalize(offset_) * 0.9f;
+    } else if (!down()) {
+        pos_ += d;
+    }
 }
 
 bool Walker::carComing(glm::vec2 a, glm::vec2 b, float seconds, const Threats& t) const {
@@ -130,6 +159,7 @@ void Walker::walk(const Threats& t, float dt) {
 void Walker::update(const Threats& t, float dt) {
     timer_ += dt;
     knocked_ = false;
+    offset_ *= std::exp(-0.6f * dt);
     if (state_ != WalkerState::Down && state_ != WalkerState::GetUp)
         if (const traffic::Obstacle* car = hitBy(t)) {
             enter(WalkerState::Down);
@@ -141,11 +171,11 @@ void Walker::update(const Threats& t, float dt) {
         case WalkerState::Down:  // thrown, sliding to a stop, then lying
             pos_ += vel_ * dt;
             vel_ *= std::exp(-4.0f * dt);
-            if (timer_ > kDownTime) enter(WalkerState::GetUp);
+            if (timer_ > kDownTime) enter(WalkerState::GetUp), front_ = false;
             return;
         case WalkerState::GetUp:
             vel_ = glm::vec2(0.0f);
-            if (timer_ > kGetUpTime) enter(WalkerState::CarryOn);
+            if (timer_ > (front_ ? kGetUpFrontTime : kGetUpTime)) enter(WalkerState::CarryOn);
             return;
         case WalkerState::Flee:
             moveFree(away_, kRunSpeed, t, dt);
@@ -204,7 +234,7 @@ anim::MotionInput Walker::motion() const {
     anim::MotionInput m;
     m.speed = glm::length(vel_);
     if (state_ == WalkerState::Down) m.act = anim::Act::Down, m.speed = 0.0f;
-    if (state_ == WalkerState::GetUp) m.act = anim::Act::GetUp, m.speed = 0.0f;
+    if (state_ == WalkerState::GetUp) m.act = front_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
     return m;
 }
 

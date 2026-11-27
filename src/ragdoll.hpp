@@ -42,6 +42,7 @@ public:
     anim::Pose standFrame(float groundY, glm::vec3& feet, float& yaw) const;
 
     int part(JPH::BodyID id) const;  // -1 if not one of ours
+    int nearest(glm::vec3 p) const;   // the part whose centre is nearest p
     void push(int part, glm::vec3 impulse);
     void pushAll(glm::vec3 velocityChange);
 

@@ -9,11 +9,13 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/RegisterTypes.h>
 
 #include <cmath>
 #include <mutex>
+#include <utility>
 
 namespace phys {
 
@@ -29,11 +31,12 @@ void registerJolt() {
     });
 }
 
+// Two broad-phase layers: static scenery, and everything that moves.
 class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface {
 public:
-    JPH::uint GetNumBroadPhaseLayers() const override { return layers::kCount; }
+    JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override {
-        return JPH::BroadPhaseLayer(JPH::BroadPhaseLayer::Type(layer));
+        return JPH::BroadPhaseLayer(layer == layers::kStatic ? 0 : 1);
     }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override {
@@ -42,21 +45,48 @@ public:
 #endif
 };
 
-// Static never meets static; everything else collides.
+// Static never meets static, wheels never meet people; everything else collides.
 class ObjectVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::BroadPhaseLayer b) const override {
-        return a != layers::kStatic || b.GetValue() != layers::kStatic;
+        return a != layers::kStatic || b.GetValue() != 0;
     }
 };
 class ObjectPairs final : public JPH::ObjectLayerPairFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
-        return a != layers::kStatic || b != layers::kStatic;
+        if (a > b) std::swap(a, b);
+        using namespace layers;
+        if (b == kPeople) return a == kPlayer;  // capsules: the player bumps them, nothing else
+        if (a == kPeople) return b == kPlayer;
+        if (a == kStatic && b == kStatic) return false;
+        if (a == kWheel || b == kWheel) return a != kLimb && b != kLimb && a != kPlayer && b != kPlayer;
+        if (a == kPlayer || b == kPlayer) return a != kPlayer || b != kPlayer;
+        return true;
     }
 };
 
 }  // namespace
+
+// Records cars meeting cars or scenery fast (called on Jolt's threads).
+struct World::Crashes final : public JPH::ContactListener {
+    void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m,
+                        JPH::ContactSettings&) override {
+        const std::uint64_t ka = a.GetUserData() & tag::kKind, kb = b.GetUserData() & tag::kKind;
+        const bool carA = ka == tag::kCar, carB = kb == tag::kCar;
+        const bool hardA = carA || b.IsStatic(), hardB = carB || a.IsStatic();  // not people
+        if (!(carA && hardA) && !(carB && hardB)) return;
+        const JPH::Vec3 n = m.mWorldSpaceNormal;
+        if ((a.IsStatic() || b.IsStatic()) && std::abs(n.GetY()) > 0.6f) return;  // landing, not a wall
+        const float speed = (a.GetLinearVelocity() - b.GetLinearVelocity()).Dot(n);
+        if (speed < kCrashSpeed) return;
+        std::lock_guard lock(mutex);
+        if (carA) list.push_back({a.GetID(), b.GetID(), toGlm(n), speed});
+        else list.push_back({b.GetID(), a.GetID(), -toGlm(n), speed});
+    }
+    std::mutex mutex;
+    std::vector<Crash> list;
+};
 
 struct World::Layers {
     BroadPhaseLayers broadPhase;
@@ -73,9 +103,27 @@ World::World() {
     system_ = std::make_unique<JPH::PhysicsSystem>();
     system_->Init(16384, 0, 16384, 8192, layers_->broadPhase, layers_->objectVsBroadPhase,
                   layers_->pairs);
+    crashes_ = std::make_unique<Crashes>();
+    system_->SetContactListener(crashes_.get());
 }
 
-World::~World() = default;
+World::~World() { system_->SetContactListener(nullptr); }
+
+std::vector<Crash> World::takeCrashes() {
+    std::lock_guard lock(crashes_->mutex);
+    return std::exchange(crashes_->list, {});
+}
+
+std::uint64_t World::userData(JPH::BodyID id) const { return system_->GetBodyInterfaceNoLock().GetUserData(id); }
+
+bool World::castRay(glm::vec3 from, glm::vec3 dir, float maxDist, JPH::BodyID& body, glm::vec3& point) const {
+    const JPH::RRayCast ray(toJolt(from), toJolt(dir * maxDist));
+    JPH::RayCastResult hit;
+    if (!system_->GetNarrowPhaseQuery().CastRay(ray, hit)) return false;
+    body = hit.mBodyID;
+    point = from + dir * maxDist * hit.mFraction;
+    return true;
+}
 
 int World::due(float dt) {
     clock_ += dt;

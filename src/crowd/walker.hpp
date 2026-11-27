@@ -3,8 +3,9 @@
 //   Wait     at a crossing while a car is coming (or on it), up to kPatience;
 //   Dodge    steps aside off its line when a car will pass close;
 //   Flee     runs from a fast car coming at it, a gun aimed at it, or someone knocked down;
-//   Down     knocked over by a car: thrown, then lying;
-//   GetUp    stands up again;
+//   Down     knocked over (by a car, or knock()): thrown, then lying - for kDownTime, or while
+//            lie() says where a ragdoll has it;
+//   GetUp    stands up again (standUp() after a ragdoll: from the back or crawling up);
 //   CarryOn  walks back to the nearest walkway, then Walk.
 // Positions are world xz; `blocked` says where it cannot step (a building).
 #pragma once
@@ -35,10 +36,20 @@ struct Threats {
 class Walker {
 public:
     static constexpr float kPatience = 12.0f, kFleeTime = 4.0f, kDownTime = 3.0f, kGetUpTime = 1.4f;
+    static constexpr float kGetUpFrontTime = 2.0f;
     static constexpr float kRunSpeed = 4.2f;
 
     Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t seed);
     void update(const Threats& t, float dt);
+    // Knocked over now, thrown with `vel` (a shot, a shove from a sprinting player).
+    void knock(glm::vec2 vel);
+    // Lying at `pos` (a ragdoll has the body): stays Down.
+    void lie(glm::vec2 pos);
+    // Gets up at `pos` facing `yaw`, from lying face down if `front`.
+    void standUp(glm::vec2 pos, float yaw, bool front);
+    // Pushed aside by `d` metres (someone in the way): eases back to its line.
+    void shove(glm::vec2 d);
+    bool down() const { return state_ == WalkerState::Down || state_ == WalkerState::GetUp; }
 
     WalkerState state() const { return state_; }
     glm::vec2 pos() const { return pos_; }
@@ -66,9 +77,9 @@ private:
     float pace_, side_;  // m/s; metres right of the walkway's middle
     WalkerState state_ = WalkerState::Walk;
     float timer_ = 0.0f, dodge_ = 0.0f;
-    glm::vec2 pos_{0.0f}, vel_{0.0f}, away_{0.0f};
+    glm::vec2 pos_{0.0f}, vel_{0.0f}, away_{0.0f}, offset_{0.0f};
     float yaw_ = 0.0f;
-    bool knocked_ = false;
+    bool knocked_ = false, front_ = false;
 };
 
 }  // namespace crowd
