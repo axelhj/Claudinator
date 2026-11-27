@@ -288,7 +288,8 @@ WindowSpec randomWindow(Rng& r, WindowKind k) {
 
 WindowSpec defaultDoor() {
     WindowSpec s;
-    s.width = 1.1f, s.height = 2.4f, s.sill = 0.0f, s.depth = 0.18f, s.frame = 0.09f;
+    // A 3 cm threshold: an opening right at the floor would lie in the foundation's top face.
+    s.width = 1.1f, s.height = 2.4f, s.sill = 0.03f, s.depth = 0.18f, s.frame = 0.09f;
     s.door = s.lintel = true;
     s.frameSurface = {Material::TrimPaint, {0.2f, 0.3f, 0.45f}};
     return s;

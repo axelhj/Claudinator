@@ -1,5 +1,5 @@
 // Victorian house: foundation, 2-3 storeys of tall sash windows with trim, bay windows and a
-// door on the front, porch with posts and rail, steep shingle roof with dormers or an attic
+// door on the front, porch (posts, rails with balusters, lean-to roof), steep shingle roof with dormers or an attic
 // window, chimney, optional corner turret with a conical roof. Pastel siding, contrasting trim.
 #include "gen/building.hpp"
 
@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace gen {
 namespace {
@@ -103,6 +104,109 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.turretCorner = r.range(0, 1);
     return p;
 }
+
+namespace {
+
+// Quad a-b-c-d turned to face `facing`.
+void quadFacing(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb,
+                glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
+    if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
+    else m.quad(a, d, c, b, ta, td, tc, tb);
+}
+
+// The porch on the door bay, clear of bay windows and the turret: a deck flush with the door's
+// threshold, steps to the door, posts at the corners and either side of the steps (spans
+// filled evenly), rails with balusters along the front and both sides, a beam on the posts and
+// a shingled lean-to roof against the wall, under the main eaves.
+void addPorch(MeshBuilder& m, const VictorianParams& p, const Wall& fw, float top, int lod) {
+    const FacadeSpec& f = p.facade;
+    const Surface trim = f.a.trimSurface;
+    const float W = fw.width;
+    const float cw = std::min(f.corner, W * 0.25f);
+    const Repeat rep = repeatAlong(W - 2.0f * cw, f.bay);
+    const float xd = cw + rep.step * (float(rep.count / 2) + 0.5f);
+    float lo = f.rhythm ? cw + rep.step : 0.3f, hi = f.symmetric && f.rhythm ? W - cw - rep.step : W - 0.3f;
+    if (p.turret && p.turretCorner == 0) lo = std::max(lo, kTurretR * 1.7f);
+    if (p.turret && p.turretCorner == 1) hi = std::min(hi, W - kTurretR * 1.7f);
+    const float x0 = std::max(lo, xd - 2.8f), x1 = std::min(hi, xd + 2.8f), d = p.porchDepth;
+    if (x1 - x0 < 2.0f) return;  // a narrow front with a bay or turret: no room for a porch
+    const float deckY = kFoundation + f.doorSpec.sill;
+    const float roofY = kFoundation + f.groundHeight - 0.25f;
+    const Frame& pf = fw.frame;
+
+    m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};  // deck and steps
+    m.block(pf, {{x0, 0}, {x1, deckY}}, 0.0f, d, kNoBack);
+    const float s0 = std::max(x0, xd - 0.8f), s1 = std::min(x1, xd + 0.8f);
+    const int risers = std::max(2, int(std::lround(deckY / 0.18f)));
+    for (int k = 1; k < risers; ++k)
+        m.block(pf, {{s0, 0}, {s1, deckY * float(risers - k) / float(risers)}}, d + 0.3f * float(k - 1),
+                d + 0.3f * float(k), kNoBack);
+    m.surface = trim;
+    m.block(pf, {{x0 - 0.02f, deckY - 0.16f}, {x1 + 0.02f, deckY}}, d, d + 0.03f, kNoBack);  // fascia
+
+    // Roof: a beam on the posts, a ceiling, the lean-to slope and its ends.
+    const float rx0 = x0 - 0.15f, rx1 = x1 + 0.15f, rz = d + 0.3f;
+    const float back = std::min(roofY + 0.6f, top - 0.05f), front = std::min(roofY + 0.12f, back);
+    m.block(pf, {{x0 - 0.05f, roofY - 0.2f}, {x1 + 0.05f, roofY}}, d - 0.3f, d - 0.04f, kNoBack);
+    const glm::vec3 up = pf.up, out = pf.out, right = pf.right;
+    quadFacing(m, pf.at(rx0, roofY, 0), pf.at(rx1, roofY, 0), pf.at(rx1, roofY, rz), pf.at(rx0, roofY, rz),
+               {rx0, 0}, {rx1, 0}, {rx1, rz}, {rx0, rz}, -up);
+    quadFacing(m, pf.at(rx0, front, rz), pf.at(rx1, front, rz), pf.at(rx1, roofY, rz), pf.at(rx0, roofY, rz),
+               {rx0, front}, {rx1, front}, {rx1, roofY}, {rx0, roofY}, out);
+    for (const float x : {rx0, rx1})
+        quadFacing(m, pf.at(x, roofY, 0), pf.at(x, roofY, rz), pf.at(x, front, rz), pf.at(x, back, 0),
+                   {0, roofY}, {rz, roofY}, {rz, front}, {0, back}, x == rx0 ? -right : right);
+    m.surface = p.roofSurface;
+    const float slope = std::sqrt(rz * rz + (back - front) * (back - front));
+    quadFacing(m, pf.at(rx0, back, 0), pf.at(rx1, back, 0), pf.at(rx1, front, rz), pf.at(rx0, front, rz),
+               {rx0, slope}, {rx1, slope}, {rx1, 0}, {rx0, 0}, up + out);
+    if (lod == 2) return;
+
+    // Posts: the corners, either side of the steps, and evenly between where spans run long.
+    std::vector<float> xs{x0 + 0.1f, x1 - 0.1f};
+    if (s0 - x0 > 0.7f) xs.push_back(s0 - 0.1f);
+    if (x1 - s1 > 0.7f) xs.push_back(s1 + 0.1f);
+    std::sort(xs.begin(), xs.end());
+    const auto opening = [&](float a, float e) { return a < xd && e > xd; };  // the span at the steps
+    for (std::size_t i = 0, n0 = xs.size(); i + 1 < n0; ++i) {
+        const float a = xs[i], e = xs[i + 1];
+        if (e - a <= 2.6f || opening(a, e)) continue;
+        const int n = int(std::ceil((e - a) / 2.4f));
+        for (int k = 1; k < n; ++k) xs.push_back(a + (e - a) * float(k) / float(n));
+    }
+    std::sort(xs.begin(), xs.end());
+    m.surface = trim;
+    const float pz0 = d - 0.26f, pz1 = d - 0.08f, pzc = (pz0 + pz1) * 0.5f;
+    for (const float x : xs) {
+        m.block(pf, {{x - 0.08f, deckY}, {x + 0.08f, roofY - 0.2f}}, pz0 + 0.01f, pz1 - 0.01f, kNoBack);
+        if (lod == 0) {  // base and cap
+            m.block(pf, {{x - 0.11f, deckY}, {x + 0.11f, deckY + 0.22f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
+            m.block(pf, {{x - 0.11f, roofY - 0.36f}, {x + 0.11f, roofY - 0.2f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
+        }
+    }
+    // Rails: a top and a bottom rail with balusters between (LOD 0; LOD 1 only the top rail),
+    // along the front between posts but the steps' opening, and down both sides to the wall.
+    const float r0 = deckY + 0.08f, r1 = deckY + 0.14f, t0 = deckY + 0.84f, t1 = deckY + 0.92f;
+    const auto rail = [&](glm::vec2 a, glm::vec2 e) {  // (x, z) to (x, z), along x or along z
+        const auto bar = [&](float w, float y0, float y1) {
+            const glm::vec2 lo2 = glm::min(a, e) - w, hi2 = glm::max(a, e) + w;
+            m.block(pf, {{lo2.x, y0}, {hi2.x, y1}}, lo2.y, hi2.y, kAllFaces);
+        };
+        bar(0.05f, t0, t1);
+        if (lod != 0) return;
+        bar(0.035f, r0, r1);
+        const int n = std::max(1, int(glm::length(e - a) / 0.14f));
+        for (int k = 0; k < n; ++k) {
+            const glm::vec2 q = glm::mix(a, e, (float(k) + 0.5f) / float(n));
+            m.block(pf, {{q.x - 0.022f, r1}, {q.x + 0.022f, t0}}, q.y - 0.022f, q.y + 0.022f, kNoBack | kBack);
+        }
+    };
+    for (std::size_t i = 0; i + 1 < xs.size(); ++i)
+        if (!opening(xs[i], xs[i + 1])) rail({xs[i] + 0.08f, pzc}, {xs[i + 1] - 0.08f, pzc});
+    for (const float x : {xs.front(), xs.back()}) rail({x, 0.08f}, {x, pz0 - 0.03f});
+}
+
+}  // namespace
 
 void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     const Footprint& b = p.box;
@@ -205,33 +309,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
         m.cone(tc + glm::vec3(0, th + 0.25f, 0), kTurretR + 0.3f, kTurretR * 2.8f, segments(lod), true);
     }
 
-    if (!p.porch) return;
-    // Porch on the door bay, clear of bay windows and the turret.
-    const float cw = std::min(f.corner, W * 0.25f);
-    const Repeat rep = repeatAlong(W - 2.0f * cw, f.bay);
-    const float xd = cw + rep.step * (float(rep.count / 2) + 0.5f);
-    float lo = f.rhythm ? cw + rep.step : 0.3f, hi = f.symmetric && f.rhythm ? W - cw - rep.step : W - 0.3f;
-    if (p.turret && p.turretCorner == 0) lo = std::max(lo, kTurretR * 1.7f);
-    if (p.turret && p.turretCorner == 1) hi = std::min(hi, W - kTurretR * 1.7f);
-    const float x0 = std::max(lo, xd - 2.8f), x1 = std::min(hi, xd + 2.8f), d = p.porchDepth;
-    if (x1 - x0 < 2.0f) return;  // a narrow front with a bay or turret: no room for a porch
-    const float roofY = kFoundation + f.groundHeight - 0.25f;
-    const Frame& pf = fw.frame;
-    m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};  // deck and steps
-    m.block(pf, {{x0, 0}, {x1, kFoundation}}, 0.0f, d, kNoBack);
-    m.block(pf, {{xd - 0.8f, 0}, {xd + 0.8f, kFoundation * 0.66f}}, d, d + 0.3f, kNoBack);
-    m.block(pf, {{xd - 0.8f, 0}, {xd + 0.8f, kFoundation * 0.33f}}, d + 0.3f, d + 0.6f, kNoBack);
-    m.surface = trim;
-    m.block(pf, {{x0 - 0.15f, roofY}, {x1 + 0.15f, roofY + 0.25f}}, 0.0f, d + 0.2f, kNoBack);
-    if (lod == 2) return;
-    const Repeat posts = repeatAlong(x1 - x0, 2.2f);
-    for (int i = 0; i <= posts.count; ++i) {
-        const float x = std::clamp(x0 + posts.step * float(i), x0 + 0.1f, x1 - 0.1f);
-        m.block(pf, {{x - 0.08f, kFoundation}, {x + 0.08f, roofY}}, d - 0.25f, d - 0.09f, kNoBack);
-    }
-    if (lod == 0)  // top rail, open at the steps
-        for (const auto& [a, e] : {std::pair{x0, xd - 0.8f}, std::pair{xd + 0.8f, x1}})
-            if (e > a) m.block(pf, {{a, kFoundation + 0.85f}, {e, kFoundation + 0.95f}}, d - 0.2f, d - 0.12f, kNoBack);
+    if (p.porch) addPorch(m, p, fw, top, lod);
 }
 
 }  // namespace gen

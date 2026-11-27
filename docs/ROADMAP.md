@@ -103,6 +103,11 @@ details of finished steps are in git history (tags `stage-N`).
   meets a road (or straight on where that route would cross built land). Two draped wheel ruts
   (one strip on coarse LODs); crop fields it crosses stay grass, forest keeps off it, roadside
   fences open for it. Shared terrain draping (`drape` in `field_mesh.cpp`); `farm` view; on the map.
+- **36** Porches: posts at the corners and either side of the steps (never in front of them),
+  long spans split evenly; front and side rails with balusters; base and cap on each post; a
+  beam, a ceiling and a shingled lean-to roof under the main eaves (was a flat slab); the deck
+  sits flush with the door, which now has a 3 cm threshold (its recess floor lay in the
+  foundation's top face and flickered). `porch` view.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -113,8 +118,6 @@ details of finished steps are in git history (tags `stage-N`).
 - Not yet in a step (user, after stage 9):
   - Roads: sidewalks have gaps at some edges, and at some T-junctions a sidewalk runs across
     the joining street's mouth; ~10 cm gaps between road pieces' sides (now mostly under banks).
-  - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
-    door glitches in one spot.
 
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
