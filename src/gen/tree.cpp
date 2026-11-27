@@ -16,13 +16,14 @@ constexpr float kPi = 3.14159265f;
 
 glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 
-// The far tree: a 4-sided trunk to `top` and the crown as one coarse lumpy blob (`c`, `radii`).
-std::vector<Vertex> farTree(std::uint64_t seed, glm::vec3 top, float trunkR, glm::vec3 c, glm::vec3 radii,
-                            const Brush& bark, glm::vec3 leaves) {
+// The far tree: a 4-sided trunk to `top` and a few of the crown's clusters, grown to fill in
+// for the rest, as coarse intersecting blobs.
+std::vector<Vertex> farTree(std::uint64_t seed, glm::vec3 top, float trunkR, std::vector<Cluster> clusters,
+                            glm::vec3 crownC, const Brush& bark, const Leafy& leafy) {
     std::vector<Vertex> v;
     tube(v, {0, -0.4f, 0}, top, trunkR * 1.2f, trunkR * 0.8f, 4, bark);
-    Rng r(rng::hash(seed, 9));
-    blob(v, c, radii, 0, 0.3f, r, c - glm::vec3(0, radii.y * 0.5f, 0), {Material::Leaves, leaves, kSolid});
+    for (Cluster& c : clusters) c.radii *= 1.2f;
+    addCrown(v, clusters, crownC, 1, seed, leafy);
     return v;
 }
 
@@ -52,7 +53,8 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
     }
 
     const Brush bark{Material::Bark, glm::vec3(1.0f), 0};
-    if (lod > 0) return farTree(seed, top, trunkR, crownC, radii * 1.05f, bark, glm::vec3(0.9f));
+    const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 32, 1.0f, 0.55f};
+    if (lod > 0) return farTree(seed, top, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
     std::vector<Vertex> v;
     const int sides = 8;
     tube(v, {0, -0.4f, 0}, {0, 0.5f, 0}, trunkR * 1.4f, trunkR, sides, bark);
@@ -71,7 +73,7 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
             tube(v, from, glm::mix(from, clusters[k].centre, 0.85f), ra, trunkR * 0.12f, 5, bark);
         }
     }
-    addCrown(v, clusters, crownC, lod, seed, {kBroadleaf, glm::vec3(1.0f), 0, 1.0f});
+    addCrown(v, clusters, crownC, lod, seed, leafy);
     return v;
 }
 
@@ -83,9 +85,6 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
     const glm::vec3 crownC(0.0f, height - 3.0f, 0.0f);
     std::vector<Cluster> clusters{{{0.0f, height - 2.2f, 0.0f}, {spread * 0.5f, 1.8f, spread * 0.5f}}};
     const Brush bark{Material::Bark, {0.85f, 0.85f, 0.8f}, 0};
-    if (lod > 0)
-        return farTree(seed, top, trunkR, {0.0f, height - 2.6f, 0.0f}, {spread * 0.62f, 2.6f, spread * 0.62f}, bark,
-                       glm::vec3(0.75f, 0.85f, 0.7f) * 0.9f);
     std::vector<Vertex> v;
     const int sides = 9;
     tube(v, {0, -0.4f, 0}, {0, 0.6f, 0}, trunkR * 1.5f, trunkR, sides, bark);
@@ -95,6 +94,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
     // Great limbs reaching out low and wide, each bending once; leaf clusters along them.
     const int limbs = r.range(4, 6);
     const float a0 = r.uniform(0.0f, 2.0f * kPi);
+    Rng moss(rng::hash(seed, 4));
     for (int k = 0; k < limbs; ++k) {
         const float a = a0 + 2.0f * kPi * (float(k) + r.uniform(-0.25f, 0.25f)) / float(limbs);
         const glm::vec3 p0 = top - glm::vec3(0, r.uniform(0.2f, 0.9f), 0);  // inside the trunk
@@ -108,8 +108,28 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
         const float s = r.uniform(0.85f, 1.15f);
         clusters.push_back({p2 + glm::vec3(0, 0.6f, 0), glm::vec3(3.2f, 1.7f, 3.2f) * s});
         clusters.push_back({p1 + glm::vec3(0, 1.6f, 0), glm::vec3(2.8f, 1.6f, 2.8f) * s});
+        if (lod > 0) continue;
+        // Spanish moss hanging from the limb.
+        for (int m = 0; m < 3; ++m) {
+            const glm::vec3 at = glm::mix(p1, p2, moss.uniform(0.0f, 0.9f)) - glm::vec3(0, 0.15f, 0);
+            const float len = moss.uniform(1.0f, 2.2f), w = moss.uniform(0.5f, 0.8f);
+            const glm::vec3 side = horizontal(moss.uniform(0.0f, 2.0f * kPi)) * w;
+            const glm::vec3 n = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)) + glm::vec3(0, 0.6f, 0));
+            const Brush b{Material::Leaves, {4.0f, 2.4f, 7.0f},
+                          kMoss | (std::uint32_t(moss.below(1u << 20)) << 8)};
+            const glm::vec3 q[4] = {at - side - glm::vec3(0, len, 0), at + side - glm::vec3(0, len, 0),
+                                    at + side, at - side};
+            const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+            for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
+        }
     }
-    addCrown(v, clusters, crownC, lod, seed, {kSmallLeaves, {0.75f, 0.85f, 0.7f}, 0, 0.95f});
+    const Leafy leafy{kSmallLeaves, {0.75f, 0.85f, 0.7f}, 40, 0.95f, 0.4f};
+    if (lod > 0) {  // the flat top and each limb's outer cluster
+        std::vector<Cluster> far{clusters[0]};
+        for (std::size_t k = 1; k < clusters.size(); k += 2) far.push_back(clusters[k]);
+        return farTree(seed, top, trunkR, far, crownC, bark, leafy);
+    }
+    addCrown(v, clusters, crownC, lod, seed, leafy);
     return v;
 }
 
@@ -187,8 +207,9 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         const glm::vec3 radii(rad, 0.45f + 0.1f * rad, rad);
         const glm::vec3 shadeAt(0.0f, y - 1.0f, 0.0f);
         const glm::vec3 tint = glm::vec3(0.55f, 0.75f, 0.7f) * c.uniform(0.85f, 1.1f);
-        blob(v, centre - glm::vec3(0, 0.2f, 0), radii, lod == 0 ? 1 : 0, 0.3f, c, shadeAt,
-             {Material::Leaves, tint * 0.9f, kSolid});
+        blob(v, centre - glm::vec3(0, 0.2f, 0), radii * 0.8f, 1, 0.45f, c, shadeAt,
+             {Material::Leaves, tint * 0.5f, kSolid}, 0.2f);
+        surfaceCards(v, centre, radii, 8 + int(rad * 5.0f), 1.7f, c, shadeAt, {Material::Leaves, tint, kNeedles});
     }
     return v;
 }

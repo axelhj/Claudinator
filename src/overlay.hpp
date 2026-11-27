@@ -65,7 +65,7 @@ inline void drawOverlay(const FrameStats& stats, const Camera& cam, const char* 
         ImGui::TextDisabled("click: look (Esc frees)  WASD Q/E Shift");
         ImGui::TextDisabled("wheel: speed  Tab: play / fly  F5: shaders");
         ImGui::TextDisabled("play: Space jump  Shift sprint  Ctrl walk");
-        ImGui::TextDisabled("F draw  right button aim, left fire  E car");
+        ImGui::TextDisabled("F draw  right click aim on/off, left fire  E car");
     }
     ImGui::End();
 }

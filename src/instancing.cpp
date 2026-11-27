@@ -39,19 +39,25 @@ void setPackedVertexFormat(GLuint vao) {
     for (GLuint a : {0u, 1u, 2u, 3u, 5u}) glVertexArrayAttribBinding(vao, a, 0);
 }
 
+void Instancing::upload(ModelMesh& mm, const std::vector<Vertex>& vertices) {
+    const pack::Mesh mesh = pack::indexed(vertices);
+    mm.count = GLsizei(mesh.indices.size());
+    if (mesh.empty()) return;
+    mm.bounds = cull::bounds(mesh.vertices);
+    mm.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
+    std::vector<unsigned char> bytes(mesh.bytes());
+    std::memcpy(bytes.data(), mesh.vertices.data(), mm.indexOffset);
+    std::memcpy(bytes.data() + mm.indexOffset, mesh.indices.data(), bytes.size() - mm.indexOffset);
+    mm.buffer = makeBuffer(bytes.data(), bytes.size());
+}
+
 void Instancing::init() {
     for (int m = 0; m < gen::kModelCount; ++m)
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
-            const pack::Mesh mesh = pack::indexed(gen::plantMesh(gen::Model(m), lod));
-            ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
-            mm.count = GLsizei(mesh.indices.size());
-            if (mesh.empty()) continue;
-            mm.bounds = cull::bounds(mesh.vertices);
-            mm.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
-            std::vector<unsigned char> bytes(mesh.bytes());
-            std::memcpy(bytes.data(), mesh.vertices.data(), mm.indexOffset);
-            std::memcpy(bytes.data() + mm.indexOffset, mesh.indices.data(), bytes.size() - mm.indexOffset);
-            mm.buffer = makeBuffer(bytes.data(), bytes.size());
+            std::vector<Vertex> parts[2];
+            for (const Vertex& v : gen::plantMesh(gen::Model(m), lod)) parts[gen::isCutout(v)].push_back(v);
+            for (int part = 0; part < 2; ++part)
+                upload(models_[std::size_t(m)][std::size_t(lod)][std::size_t(part)], parts[part]);
         }
 
     GLuint id = 0;
@@ -70,15 +76,16 @@ void Instancing::init() {
 }
 
 void Instancing::drawModel(gen::Model m, int lod, const gl::Program& program) const {
-    const ModelMesh& mm = models_[std::size_t(m)][std::size_t(lod)];
-    if (mm.count == 0) return;
     glUniform1i(glGetUniformLocation(program.get(), "uInstanced"), 1);
     glBindVertexArray(vao_.get());
-    glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
-    glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
     glVertexArrayVertexBuffer(vao_.get(), 1, unitInstance_.get(), 0, sizeof(gen::Instance));
-    glDrawElementsInstanced(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
-                            reinterpret_cast<const void*>(mm.indexOffset), 1);
+    for (const ModelMesh& mm : models_[std::size_t(m)][std::size_t(lod)]) {
+        if (mm.count == 0) continue;
+        glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
+        glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
+        glDrawElementsInstanced(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
+                                reinterpret_cast<const void*>(mm.indexOffset), 1);
+    }
     glBindVertexArray(0);
 }
 
@@ -172,9 +179,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         // Both meshes where the group straddles the switch, each dithered per instance.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
         const bool wantFar = dither != 0 || s.lod > 0 || far > nearMesh - band;
-        for (int lod = 0; lod < gen::kPlantLods; ++lod) {
+        for (int k = 0; k < 2 * gen::kPlantLods; ++k) {
+            const int lod = k / 2, part = k % 2;  // each LOD: opaque part, then cut-outs
             if (!(lod == 0 ? wantNear : wantFar)) continue;
-            const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)];
+            const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)][std::size_t(part)];
             if (mm.count == 0) continue;
             // Box of every instance: positions grown by the model's reach at the largest scale
             // (yaw turns it, so xz takes the larger of the model's xz extents).
@@ -189,7 +197,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 bound = true;
             }
             const int mode = dither != 0 ? dither : wantNear && wantFar ? 1 + lod : 0;
-            const bool solid = !shadowPass && mode == 0 && gen::isOpaque(g.model);
+            const bool solid = !shadowPass && mode == 0 && part == 0;
             if ((only == Only::Solid && !solid) || (only == Only::Cutout && solid)) continue;
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);

@@ -36,7 +36,7 @@ inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chu
 // The renderer draws a group's LOD 0 mesh only when the camera is within this of the group's
 // box (and its cell is at LOD 0); further away the LOD 1 mesh, so bushes vanish there.
 inline constexpr float kPlantNear = 120.0f;
-inline constexpr float kTreeNear = 60.0f;  // trees switch to their coarse mesh sooner
+inline constexpr float kTreeNear = 45.0f;  // trees switch to their coarse mesh sooner
 // In the shadow passes trees switch to their billboard (turned to the sun) already this far
 // from the camera: full meshes in both cascades cost more than their shadows show.
 inline constexpr float kShadowNear = 40.0f;
@@ -58,9 +58,11 @@ struct ImpostorFrame {
 };
 ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0);
 inline constexpr float kImpostorTopAt = 0.62f;
-// Closed, opaque meshes at every LOD (no cut-outs): trees but palms, and cars.
-inline bool isOpaque(Model m) {
-    return int(m) < int(Model::PalmA) || (m >= Model::PineA && m <= Model::PineC) || m >= Model::Sedan;
+// Cut-out faces (leaf cards, fronds, moss, blades, billboards: their shaders discard). The
+// renderer splits every model mesh into its opaque part (early depth tests) and these.
+inline bool isCutout(const Vertex& v) {
+    return (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) != 0u) ||
+           v.material == std::uint32_t(Material::Impostor);
 }
 // False for models too small to matter in the sun shadow maps (grass).
 bool castsShadow(Model m);

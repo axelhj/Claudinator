@@ -22,8 +22,9 @@
 // Controls: left-click the scene to capture the mouse for looking (Esc releases it and opens
 //           the menu: menu.hpp), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
-//           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right button
-//           (mouse captured) aim, E get in / out of a car (WASD drive, Space handbrake).
+//           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right click
+//           (mouse captured) aim on / off, left click fire, E get in / out of a car (WASD drive,
+//           Space handbrake).
 //           F5 reload shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
@@ -186,6 +187,7 @@ bool run(const Options& opt) {
     bool running = true, shotOk = true;
     bool captured = false;   // mouse captured by a left click; Esc releases
     bool rightHeld = false;  // right button held over the scene
+    bool aimOn = false;      // aiming (right click toggles it while playing)
     bool lodTint = opt.lodTint;
     unsigned debugOff = opt.debugOff;
     long settled = 0;  // consecutive frames with streaming idle (after the flyover)
@@ -224,7 +226,10 @@ bool run(const Options& opt) {
                     if ((uiMouse && !captured) || menu.open) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
-                    if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
+                    // Right button: aim on / off in play (one button at a time on a touchpad),
+                    // else held to look.
+                    if (event.button.button == SDL_BUTTON_RIGHT && captured && playing) aimOn = !aimOn;
+                    else if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_UP:
                     if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = false;
@@ -263,7 +268,8 @@ bool run(const Options& opt) {
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
-            play.setAiming((captured && rightHeld) || opt.act == "aim" || opt.act == "shoot");
+            if (play.driving() || play.down()) aimOn = false;
+            play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});

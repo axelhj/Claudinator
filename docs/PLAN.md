@@ -63,13 +63,14 @@ mostly on the ground: what the street shows matters most.
 - **Cut-outs** (fences, leaf cards) are single quads patterned in the shader, dithered when finer
   than a pixel; the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
   Painted mullions are box-filtered by pixel footprint (they aliased into speckle).
-- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Trees (but palms) are
-  coarse on purpose (the user's trade): crowns are opaque lumpy blobs, smooth within 60 m and
-  one 20-triangle blob (pines a cone) beyond, so they look plain from inside a crown but cost a
-  third of the leaf cards. They draw first with `pbr_solid.frag` (early depth tests: a `discard`
-  anywhere in a shader makes the GPU shade hidden fragments too), culled; nothing drawn with it
-  may discard. Palms keep billboards (one quad turned to the viewer plus a top quad, impostors
-  baked premultiplied). Foliage normals are crown-shaped and never flipped.
+- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Crowns are opaque
+  lumpy blobs (dark, a soft mottle) with cut-out leaf cards on their surface within 45 m, and a
+  few coarse 20-triangle blobs beyond (pines a cone). Every model mesh is split into its opaque
+  part, drawn first with `pbr_solid.frag` (early depth tests: a `discard` anywhere in a shader
+  makes the GPU shade hidden fragments too) and culled, and its cut-out part (cards, moss,
+  fronds) drawn after, so cards behind a crown cost little. Palms keep billboards (one quad
+  turned to the viewer plus a top quad, impostors baked premultiplied). Foliage normals are
+  crown-shaped and never flipped.
 - **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL), so the
   cloud march never runs behind buildings. Shots freeze the cloud clock; the env cubemap is
   re-rendered every 0.5 s from the camera (clouds move), SH only on F5.

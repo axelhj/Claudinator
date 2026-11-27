@@ -36,19 +36,24 @@ void tube(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b, float ra, float rb
 // Closed lumpy ellipsoid (an icosahedron split `detail` times) round c with radii r; each
 // vertex pushed out by up to `lump` of its radius. Normals blend the blob's own outward
 // direction with the direction from `shadeCentre` (the whole crown).
+// uvScale shrinks the texture's uv (leaf masses: a soft mottle, not stripes of leaves).
 void blob(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int detail, float lump, Rng& rng,
-          glm::vec3 shadeCentre, const Brush& b);
+          glm::vec3 shadeCentre, const Brush& b, float uvScale = 1.0f);
 // `count` square cards of side `size`, centred on random points of the shell between 0.55
 // and 1 of the ellipsoid (c, r), each tilted at random; normals as for blob.
 void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
                Rng& rng, glm::vec3 shadeCentre, const Brush& b);
+// `count` cards like leafCards, but on the ellipsoid's surface (0.8 to 1.05 of it) and facing
+// mostly out: leaves round an opaque crown blob, breaking its outline.
+void surfaceCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
+                  Rng& rng, glm::vec3 shadeCentre, const Brush& b);
 // A random unit vector (uniform on the sphere).
 glm::vec3 randomDir(Rng& rng);
 
-// A crown is leaf clusters; each is dressed as a dark leaf mass under `cards` cut-out cards at
-// LOD 0, and as a fuller, lighter mass alone at LOD 1. With no cards (trees) every LOD is the
-// full, lighter mass, a smooth lumpy blob near and a 20-triangle one far: opaque, so a forest
-// costs little to draw (but looks plain from inside a crown).
+// A crown is leaf clusters; each is an opaque lumpy blob (lump: how knobbly) with `cards`
+// cut-out leaf cards on its surface at LOD 0, and a coarse 20-triangle blob alone at LOD 1.
+// The blobs draw with early depth tests, the cards after them (Instancing splits the mesh),
+// so cards hidden behind a crown cost little.
 struct Cluster {
     glm::vec3 centre, radii;
 };
@@ -57,6 +62,7 @@ struct Leafy {
     glm::vec3 tint{1.0f};
     int cards = 22;
     float cardSize = 1.0f;  // times the cluster's mean radius
+    float lump = 0.4f;
 };
 // A closed knot of bark round a joint (hides where tubes meet at an angle).
 void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark);

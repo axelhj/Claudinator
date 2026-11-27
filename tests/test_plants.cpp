@@ -117,18 +117,15 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
     }
 }
 
-TEST_CASE("opaque models (drawn with early depth tests) have no cut-outs at any LOD") {
-    int opaque = 0;
-    for (int m = 0; m < gen::kModelCount; ++m) {
-        if (!gen::isOpaque(Model(m))) continue;
-        ++opaque;
-        for (int lod = 0; lod < gen::kPlantLods; ++lod)
-            for (const Vertex& v : gen::plantMesh(Model(m), lod)) {
-                CHECK(v.material != std::uint32_t(Material::Impostor));
-                if (v.material == std::uint32_t(Material::Leaves)) CHECK((v.windowId & 15u) == 0u);
-            }
+TEST_CASE("trees: an opaque crown with leaf cards on it near, opaque alone far") {
+    for (const Model m : {Model::BroadleafA, Model::LiveOakA, Model::PineA}) {
+        int cards = 0, solid = 0;
+        for (const Vertex& v : gen::plantMesh(m, 0)) (gen::isCutout(v) ? cards : solid) += 1;
+        CHECK(cards > 0);
+        CHECK(solid > 0);
+        for (const Vertex& v : gen::plantMesh(m, 1)) CHECK_FALSE(gen::isCutout(v));
     }
-    CHECK(opaque == 12);  // 8 trees (not palms) and 4 cars
-    // A far tree is a few dozen triangles.
-    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 40);
+    for (int m = int(Model::Sedan); m < gen::kModelCount; ++m)
+        for (const Vertex& v : gen::plantMesh(Model(m), 0)) CHECK_FALSE(gen::isCutout(v));
+    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 120);  // a far tree is cheap
 }

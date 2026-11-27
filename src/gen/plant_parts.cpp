@@ -97,13 +97,13 @@ void tube(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b, float ra, float rb
 }
 
 void blob(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int detail, float lump, Rng& rng,
-          glm::vec3 shadeCentre, const Brush& b) {
+          glm::vec3 shadeCentre, const Brush& b, float uvScale) {
     std::array<glm::vec4, 6> bumps;
     for (glm::vec4& k : bumps) k = glm::vec4(randomDir(rng), rng.uniform(0.5f, 1.0f) * lump);
     for (const auto& tri : icosphere(detail))
         for (const glm::vec3& d : tri) {
             const glm::vec3 p = c + d * r * (1.0f - 0.5f * lump + lumpAt(d, bumps));
-            vertex(out, p, shade(p, c, r, shadeCentre), {p.x + p.z, p.y}, b);
+            vertex(out, p, shade(p, c, r, shadeCentre), glm::vec2(p.x + p.z, p.y) * uvScale, b);
         }
 }
 
@@ -127,6 +127,26 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
     }
 }
 
+void surfaceCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
+                  Rng& rng, glm::vec3 shadeCentre, const Brush& b) {
+    const float h = size * 0.5f;
+    for (int k = 0; k < count; ++k) {
+        const glm::vec3 d = randomDir(rng);
+        const glm::vec3 p = c + d * r * rng.uniform(0.8f, 1.05f);
+        const glm::vec3 n = glm::normalize(d + randomDir(rng) * 0.6f);
+        const glm::vec3 u0 = perpendicular(n), v0 = glm::cross(n, u0);
+        const float a = rng.uniform(0.0f, 2.0f * kPi);
+        const glm::vec3 u = (std::cos(a) * u0 + std::sin(a) * v0) * h;
+        const glm::vec3 v = glm::cross(n, u);
+        Brush card = b;
+        card.id = b.id | (std::uint32_t(rng.below(1u << 20)) << 8);
+        card.tint = b.tint * rng.uniform(0.85f, 1.15f);
+        const glm::vec3 q[4] = {p - u - v, p + u - v, p + u + v, p - u + v};
+        const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(out, q[i], shade(q[i], c, r, shadeCentre), t[i], card);
+    }
+}
+
 void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark) {
     Rng none(0);
     blob(out, c, glm::vec3(radius), 1, 0.0f, none, c, bark);
@@ -137,19 +157,18 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
     Rng r(rng::hash(seed, 1));
     for (std::size_t k = 0; k < clusters.size(); ++k) {
         const Cluster& c = clusters[k];
-        const glm::vec3 tint = leafy.tint * r.uniform(0.85f, 1.1f);
+        const glm::vec3 tint = leafy.tint * r.uniform(0.8f, 1.15f);
         Rng shape(rng::hash(seed, 2, int(k)));
-        if (leafy.cards == 0) {
-            blob(v, c.centre, c.radii, lod == 0 ? 1 : 0, 0.4f, shape, shadeCentre,
-                 {Material::Leaves, tint * 0.9f, kSolid});
+        if (lod > 0) {
+            blob(v, c.centre, c.radii, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kSolid}, 0.2f);
             continue;
         }
-        blob(v, c.centre, c.radii * (lod == 0 ? 0.62f : 1.0f), 1, 0.35f, shape, shadeCentre,
-             {Material::Leaves, tint * (lod == 0 ? 0.45f : 0.95f), kSolid});
-        if (lod > 0) continue;
+        // Darker inside, so the gaps between the cards read as depth.
+        blob(v, c.centre, c.radii * 0.76f, 1, leafy.lump, shape, shadeCentre,
+             {Material::Leaves, tint * 0.5f, kSolid}, 0.2f);
         const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
-        leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
-                  {Material::Leaves, tint, leafy.pattern});
+        surfaceCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
+                     {Material::Leaves, tint, leafy.pattern});
     }
 }
 

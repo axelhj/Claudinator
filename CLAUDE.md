@@ -32,7 +32,7 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right button aim, E car in / out), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are

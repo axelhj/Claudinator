@@ -47,8 +47,8 @@ public:
     struct Counts {
         long long instances = 0, triangles = 0;
     };
-    // Which draws: Solid = opaque models (gen::isOpaque) not fading (no discard: they go with
-    // early depth tests), Cutout = the others, All = both.
+    // Which draws: Solid = the opaque part of each model (not gen::isCutout) where it is not
+    // fading (no discard: it goes with early depth tests), Cutout = the rest, All = both.
     enum class Only { All, Solid, Cutout };
     // Draws every visible group with `program` (uniforms uOffset, uInstanced); the mesh LOD
     // follows the distance from `eye` (render space, the camera even in shadow passes).
@@ -80,13 +80,15 @@ private:
         std::size_t indexOffset = 0;
         cull::Aabb bounds;
     };
+    static void upload(ModelMesh& mm, const std::vector<Vertex>& vertices);
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
     // dither 0 = distance fades per group; 1 / 2 = the whole set fades in / out at `weight`.
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
                  bool shadowPass, const Locations& loc, int dither, float weight, Only only,
                  Counts& counts) const;
 
-    std::array<std::array<ModelMesh, gen::kPlantLods>, gen::kModelCount> models_;
+    // [model][lod][0 opaque, 1 cut-out]
+    std::array<std::array<std::array<ModelMesh, 2>, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;
     std::unordered_map<std::uint64_t, Set> leaving_;  // old sets fading out
     Set showcase_;

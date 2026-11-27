@@ -52,6 +52,10 @@ details of finished steps are in git history (tags `stage-N`).
   rebuilds world, people and renderer), Esc opens it (resume, new game, quit); `--no-menu`,
   shots, flyover and `--frames` skip it. Lanes no longer go NaN on repeated road points (seeds
   1, 7, 99 crashed). Flyover 172 fps, p99 12.3 ms.
+- **22** Leafy trees again: leaf cards on the surface of darker, knobblier crown blobs (each
+  mesh split into an opaque part with early depth tests and a cut-out part), far trees as five
+  intersecting blobs, Spanish moss back, bushes the same with twigs inside; right click toggles
+  aiming. Plants 0.73 ms avg / 8.6 ms p99; flyover 165 fps, p99 14.8 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -74,3 +78,7 @@ details of finished steps are in git history (tags `stage-N`).
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
 - **19 Missions** (was 17; not yet).
+- **23 Sky:** clouds at a fixed height in the world (flying up reaches and passes them), seen
+  from below, inside and above; more varied in size and darkness.
+- **24 Driving:** more power, grip and steering at speed; the follow camera keeps out of cars;
+  cars hit fences and hedges; Tab back to play puts the player where the camera flew.

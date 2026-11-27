@@ -26,6 +26,17 @@ std::vector<Cluster> bushClusters(Rng& r, float& size) {
     return out;
 }
 
+// A few twigs from the root up into each cluster (seen through the gaps between the leaves).
+void twigs(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, Rng& r) {
+    const Brush bark{Material::Bark, {0.9f, 0.8f, 0.7f}, 0};
+    for (const Cluster& c : clusters)
+        for (int k = 0; k < 2; ++k) {
+            const glm::vec3 base(r.uniform(-0.1f, 0.1f), -0.05f, r.uniform(-0.1f, 0.1f));
+            const glm::vec3 tip = c.centre + randomDir(r) * c.radii * 0.7f;
+            tube(v, base, tip, 0.025f, 0.008f, 3, bark);
+        }
+}
+
 }  // namespace
 
 std::vector<Vertex> roundBush(std::uint64_t seed, int lod) {
@@ -34,7 +45,8 @@ std::vector<Vertex> roundBush(std::uint64_t seed, int lod) {
     float size = 0.0f;
     const std::vector<Cluster> clusters = bushClusters(r, size);
     std::vector<Vertex> v;
-    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, lod, seed, {kBroadleaf, {0.9f, 1.0f, 0.8f}, 16, 1.25f});
+    twigs(v, clusters, r);
+    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, lod, seed, {kBroadleaf, {0.9f, 1.0f, 0.8f}, 26, 1.2f, 0.5f});
     return v;
 }
 
@@ -45,7 +57,8 @@ std::vector<Vertex> azalea(std::uint64_t seed, int lod) {
     const std::vector<Cluster> clusters = bushClusters(r, size);
     const glm::vec3 shadeCentre(0.0f, size * 0.4f, 0.0f);
     std::vector<Vertex> v;
-    addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 12, 1.25f});
+    twigs(v, clusters, r);
+    addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 22, 1.2f, 0.5f});
     // Blossoms on the outside of each cluster (linear albedo).
     constexpr std::array<glm::vec3, 4> kColours{{{0.75f, 0.22f, 0.4f},
                                                  {0.8f, 0.78f, 0.74f},
