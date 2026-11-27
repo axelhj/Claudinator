@@ -22,7 +22,7 @@ struct Camera {
     static constexpr float kFlySpeed = 50.0f;  // m/s, x6 when fast, x speedScale (mouse wheel)
     static constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
     static constexpr float kMaxPitch = 1.55f;
-    static constexpr float kNear = 0.1f, kFar = 5000.0f;
+    static constexpr float kNear = 0.1f, kFar = 5000.0f;  // far: grows with height (far())
 
     glm::vec3 pos{0.0f, kEyeHeight, 0.0f};
     float yaw = 0.0f;    // radians
@@ -53,8 +53,10 @@ struct Camera {
     // Reversed Z for float depth (near -> 1, far -> 0): the renderer draws the camera pass with
     // glClipControl(ZERO_TO_ONE) and GL_GREATER, which keeps far depths precise.
     glm::mat4 proj(float aspect) const {
-        return glm::perspectiveRH_ZO(fovY, aspect, kFar, kNear);
+        return glm::perspectiveRH_ZO(fovY, aspect, far(), kNear);
     }
+    // High up (flying over the clouds) the sea and the island reach further.
+    float far() const { return std::clamp(pos.y * 12.0f, kFar, 50000.0f); }
 
     void update(const CameraInput& in, float dt) {
         yaw += in.look.x * kMouseSensitivity;

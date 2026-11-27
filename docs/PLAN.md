@@ -71,9 +71,12 @@ mostly on the ground: what the street shows matters most.
   fronds) drawn after, so cards behind a crown cost little. Palms keep billboards (one quad
   turned to the viewer plus a top quad, impostors baked premultiplied). Foliage normals are
   crown-shaped and never flipped.
-- **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL), so the
-  cloud march never runs behind buildings. Shots freeze the cloud clock; the env cubemap is
-  re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
+- **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL). Clouds
+  are a layer in the world (1.2 to 2.1 km), marched in their own pass over everything after
+  the sea, each ray clipped to the layer and to the opaque depth, so the camera flies into
+  and over them (nothing built reaches the base, so the sea needs no depth of its own). The
+  far plane grows with height (`Camera::far`, up to 50 km). Shots freeze the cloud clock; the
+  env cubemap is re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
 - **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),
   so feet sit on what is drawn, kerbs included; buildings are one box each round the main body
   (porches stay walkable). Only the 3×3 cells round the player have colliders.

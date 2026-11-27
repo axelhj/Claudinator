@@ -64,7 +64,7 @@ sky, materials and impostors.
 - **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
-- **Shaders:** `pbr.*` (+ `pbr_solid.frag`: opaque plants with early depth tests) + `common.glsl` (sun, sky, fog; tune + F5), `clouds`, `noise`, `terrain`,
+- **Shaders:** `pbr.*` (+ `pbr_solid.frag`: opaque plants with early depth tests) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud pass), `noise`, `terrain`,
   `window`, `foliage`, `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag`, `tonemap.frag`.
 - **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.

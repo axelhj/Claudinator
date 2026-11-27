@@ -16,7 +16,7 @@ bool Sky::bakeClouds(const std::string& shaderDir) {
     if (!cloudMap_) {
         glCreateTextures(GL_TEXTURE_2D, 1, &id);
         cloudMap_ = gl::Texture(id);
-        glTextureStorage2D(id, 10, GL_R16F, kCloudSize, kCloudSize);
+        glTextureStorage2D(id, 10, GL_RGBA16F, kCloudSize, kCloudSize);
         glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_REPEAT);

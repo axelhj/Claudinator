@@ -56,6 +56,11 @@ details of finished steps are in git history (tags `stage-N`).
   mesh split into an opaque part with early depth tests and a cut-out part), far trees as five
   intersecting blobs, Spanish moss back, bushes the same with twigs inside; right click toggles
   aiming. Plants 0.73 ms avg / 8.6 ms p99; flyover 165 fps, p99 14.8 ms.
+- **23** Sky: clouds marched in their own pass after the sea, rays clipped to the layer and the
+  scene's depth, so the camera flies into and above them (views `sky`, `clouds-in`,
+  `clouds-above`); small low puffs and big towering clouds, some grey (coverage map gains
+  darkness and height); far plane grows with height, sea quad 50 km. Clouds 0.99 ms (sky was
+  0.44); flyover 146 fps, p99 15.5 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -78,7 +83,5 @@ details of finished steps are in git history (tags `stage-N`).
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
 - **19 Missions** (was 17; not yet).
-- **23 Sky:** clouds at a fixed height in the world (flying up reaches and passes them), seen
-  from below, inside and above; more varied in size and darkness.
 - **24 Driving:** more power, grip and steering at speed; the follow camera keeps out of cars;
   cars hit fences and hedges; Tab back to play puts the player where the camera flew.

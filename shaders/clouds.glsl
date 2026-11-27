@@ -1,28 +1,46 @@
-// Fair-weather cumulus in a thin layer (stage 10). Needs common.glsl first; the coverage map is
-// baked by bake_clouds.frag and drifts with the wind. Included with #include "clouds.glsl".
-// Coverage sets each column's top (domes over a flat base); the camera stays below the layer.
+// Cumulus in a layer at a fixed height in the world (stages 10, 23). Needs common.glsl first;
+// the coverage map is baked by bake_clouds.frag and drifts with the wind. Included with
+// #include "clouds.glsl". Each column's coverage sets its top (domes over a flat base); the
+// march clips its ray to the layer, so the camera can be below, inside or above it.
 
 const float kCloudBase = 1200.0;   // metres
-const float kCloudTop = 1600.0;    // the tallest domes reach this
-const float kCloudTile = 12000.0;  // metres per repeat of the coverage map
+const float kCloudTop = 2100.0;    // the tallest clouds reach this
+const float kCloudTile = 16000.0;  // metres per repeat of the coverage map
 const vec2 kCloudWind = vec2(7.0, 2.5);  // m/s
 const float kCloudExtinction = 0.012;    // per metre at full density
-const int kCloudSteps = 24;
+const float kCloudMarch = 5000.0;        // longest stretch of a ray marched inside the layer
+const float kCloudStep = 100.0;  // metres between samples, but
+const int kCloudSteps = 32;      // at most this many
 
 layout(binding = 8) uniform sampler2D uCloudMap;
 
-// Coverage in [0, 1] above world xz at `seconds` on the cloud clock.
-float cloudCoverage(vec2 worldXZ, float seconds) {
-    return texture(uCloudMap, (worldXZ - kCloudWind * seconds) / kCloudTile).r;
+// Above world xz at `seconds` on the cloud clock: r = coverage, g = darkness, b = height (of the
+// layer reached at full coverage), each in [0, 1].
+vec3 cloudCoverage(vec2 worldXZ, float seconds) {
+    return texture(uCloudMap, (worldXZ - kCloudWind * seconds) / kCloudTile).rgb;
 }
 
 // Density in [0, 1] at a world point: solid below the column's top, soft at base and top.
-float cloudDensity(vec3 p, float seconds) {
+// `dark` gets the column's darkness; `lumpy` adds the detail (one more fetch).
+float cloudDensity(vec3 p, float seconds, bool lumpy, out float dark) {
+    dark = 0.0;
     float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
     if (h < 0.0 || h > 1.0) return 0.0;
-    // sqrt rounds each column's top into a dome (coverage rises linearly from a cloud's edge).
-    float top = sqrt(cloudCoverage(p.xz, seconds));
-    return smoothstep(0.0, 0.3, top - h) * smoothstep(0.0, 0.08, h);
+    vec3 c = cloudCoverage(p.xz, seconds);
+    dark = c.g;
+    if (c.r <= 0.0) return 0.0;
+    // In the cloud's own height (hr: 1 at its tallest), the power makes each column a dome with
+    // steep sides and a broad top (coverage rises linearly from a cloud's edge); the map again,
+    // small and sliding with height, bites lumps out of the sides and top (cauliflower).
+    float hr = h / max(c.b, 0.05);
+    float lumps = lumpy ? texture(uCloudMap, p.xz / 1900.0 + vec2(p.y / 1100.0, p.y / 2300.0)).r : 0.3;
+    float shape = pow(c.r, 0.3) - hr - 0.25 * lumps * (0.2 + hr);
+    return smoothstep(0.0, 0.3, shape) * smoothstep(0.0, 0.05, h);
+}
+
+float cloudDensity(vec3 p, float seconds) {  // smooth (the light taps toward the sun)
+    float dark;
+    return cloudDensity(p, seconds, false, dark);
 }
 
 float henyeyGreenstein(float cosTheta, float g) {
@@ -31,19 +49,34 @@ float henyeyGreenstein(float cosTheta, float g) {
 }
 
 // Fraction of sunlight that passes the layer above a world point (one fetch where the sun ray
-// crosses the middle of the layer): cloud shadows on the ground and the sea.
+// crosses the lower layer): cloud shadows on the ground and the sea.
 float cloudShadow(vec3 p, float seconds) {
-    float t = max(0.5 * (kCloudBase + kCloudTop) - p.y, 0.0) / kSunDir.y;
-    float coverage = cloudCoverage(p.xz + kSunDir.xz * t, seconds);
-    return mix(1.0, 0.4, smoothstep(0.05, 0.35, coverage));
+    float t = max(kCloudBase + 300.0 - p.y, 0.0) / kSunDir.y;
+    vec3 c = cloudCoverage(p.xz + kSunDir.xz * t, seconds);
+    return mix(1.0, mix(0.4, 0.25, c.g), smoothstep(0.05, 0.35, c.r));
 }
 
-// Clouds seen from `origin` (world, below the layer) along `dir` (up): rgb = in-scattered light,
-// a = transmittance of what lies behind. `jitter` in [0, 1) offsets the steps (no banding).
-vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter) {
-    if (dir.y <= 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
-    float t0 = (kCloudBase - origin.y) / dir.y, t1 = (kCloudTop - origin.y) / dir.y;
-    float dt = (t1 - t0) / float(kCloudSteps);
+// Clouds seen from `origin` (world) along `dir` up to `maxT` metres (what lies behind): rgb =
+// in-scattered light, a = transmittance, both already faded into the haze with distance.
+// `jitter` in [0, 1) offsets the steps (no banding).
+vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT) {
+    // The ray's stretch inside the layer.
+    float t0 = 0.0, t1 = maxT;
+    if (abs(dir.y) > 1e-4) {
+        float a = (kCloudBase - origin.y) / dir.y, b = (kCloudTop - origin.y) / dir.y;
+        t0 = max(min(a, b), 0.0);
+        t1 = min(max(a, b), maxT);
+    } else if (origin.y < kCloudBase || origin.y > kCloudTop) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+    t1 = min(t1, t0 + kCloudMarch);
+    if (t1 <= t0) return vec4(0.0, 0.0, 0.0, 1.0);
+    // Far clouds fade into the horizon haze.
+    float haze = exp(-t0 / 14000.0);
+    if (haze < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
+
+    int steps = clamp(int((t1 - t0) / kCloudStep), 8, kCloudSteps);
+    float dt = (t1 - t0) / float(steps);
     float cosTheta = dot(dir, kSunDir);
     // Forward scatter (silver lining) plus some back scatter; x3 stands in for multiple scattering.
     float phase = 3.0 * mix(henyeyGreenstein(cosTheta, -0.2), henyeyGreenstein(cosTheta, 0.65), 0.6);
@@ -51,22 +84,25 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter) {
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
-    for (int i = 0; i < kCloudSteps && transmittance > 0.02; ++i) {
+    for (int i = 0; i < steps && transmittance > 0.05; ++i) {
         vec3 p = origin + dir * (t0 + (float(i) + jitter) * dt);
-        float density = cloudDensity(p, seconds);
+        float dark;
+        float density = cloudDensity(p, seconds, true, dark);
         if (density <= 0.0) continue;
-        float sigma = kCloudExtinction * density;
+        // Dark clouds are denser and let less light in (rain clouds); light ones are puffs.
+        float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
+        float sigma = extinction * density;
         // Two taps toward the sun: Beer for the light reaching p, powder darkens thin edges.
-        float od = kCloudExtinction * (cloudDensity(p + kSunDir * 40.0, seconds) * 60.0 +
-                                       cloudDensity(p + kSunDir * 160.0, seconds) * 180.0);
+        float od = extinction * (cloudDensity(p + kSunDir * 40.0, seconds) * 60.0 +
+                                 cloudDensity(p + kSunDir * 200.0, seconds) * 240.0);
         float beer = max(exp(-od), 0.3 * exp(-0.25 * od));
         float powder = 1.0 - exp(-2.0 * sigma * 60.0);
         float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
-        vec3 ambient = sky * mix(0.08, 0.3, h);  // sky-lit tops, darker bases
-        vec3 source = sun * beer * mix(1.0, powder, 0.5) * phase + ambient;
+        vec3 ambient = sky * mix(0.08, 0.3, sqrt(h)) * (1.0 - 0.7 * dark);  // sky-lit tops, darker bases
+        vec3 source = sun * beer * mix(1.0, powder, 0.5) * phase * (1.0 - 0.6 * dark) + ambient;
         float stepT = exp(-sigma * dt);
         light += transmittance * source * (1.0 - stepT);  // integrated over the step
         transmittance *= stepT;
     }
-    return vec4(light, transmittance);
+    return vec4(light * haze, 1.0 - haze * (1.0 - transmittance));
 }

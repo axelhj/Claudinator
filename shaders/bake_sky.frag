@@ -31,8 +31,6 @@ void main() {
         return;
     }
     vec3 sky = skyRadiance(dir);
-    vec4 clouds = marchClouds(uEye, dir, uCloudTime, 0.5);
-    float t0 = (kCloudBase - uEye.y) / max(dir.y, 1e-3);
-    float haze = smoothstep(0.02, 0.25, dir.y) * exp(-t0 / 14000.0);  // as sky.frag
-    oColor = vec4(mix(sky, sky * clouds.a + clouds.rgb, haze), 1.0);
+    vec4 clouds = marchClouds(uEye, dir, uCloudTime, 0.5, 1e9);  // as clouds.frag
+    oColor = vec4(sky * clouds.a + clouds.rgb, 1.0);
 }

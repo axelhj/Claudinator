@@ -80,10 +80,10 @@ public:
     // What the last draw() submitted. Pass 0 = camera, 1.. = shadow cascades.
     static constexpr int kPasses = 1 + shadow::kCascades;
     // GPU timing (GpuTimer): sections of a frame, in the order they are drawn.
-    enum GpuSection { kGpuShadowMeshes, kGpuShadowPlants, kGpuMeshes, kGpuPlants, kGpuSky, kGpuOcean,
+    enum GpuSection { kGpuShadowMeshes, kGpuShadowPlants, kGpuMeshes, kGpuPlants, kGpuSky, kGpuOcean, kGpuClouds,
                       kGpuTonemap, kGpuSections };
     static constexpr const char* kGpuNames[kGpuSections] = {"shadow meshes", "shadow plants", "meshes",
-                                                            "plants", "sky", "ocean", "tonemap"};
+                                                            "plants", "sky", "ocean", "clouds", "tonemap"};
     struct Stats {
         std::array<int, kPasses> meshes{};          // drawn after frustum culling
         std::array<long long, kPasses> triangles{};  // meshes + instanced plants
@@ -112,7 +112,7 @@ private:
                                                          glm::dvec3 renderOrigin);
 
     std::string shaderDir_;
-    gl::Program pbr_, pbrSolid_, sky_, tonemap_, shadow_;  // pbrSolid_: opaque plants
+    gl::Program pbr_, pbrSolid_, sky_, clouds_, tonemap_, shadow_;  // pbrSolid_: opaque plants
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
     Ocean ocean_;

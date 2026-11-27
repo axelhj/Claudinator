@@ -14,6 +14,7 @@ public:
 
     // Copies the depth attachment of `sceneFbo` (size × size pixels, any sample count).
     void copyDepth(GLuint sceneFbo, glm::ivec2 size);
+    GLuint depth() const { return depth_.get(); }  // the copy (the clouds read it too)
     // Draws into the bound framebuffer. Matrices and positions are in render space; renderOrigin
     // is the world xz of its origin, so the waves stay put in the world.
     void draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 renderOrigin,

@@ -45,6 +45,9 @@ constexpr View kViews[] = {
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
+    {"sky", {0.0f, 2.0f, 60.0f}, {300.0f, 900.0f, -900.0f}},          // the clouds from below
+    {"clouds-in", {0.0f, 1500.0f, 0.0f}, {2000.0f, 1400.0f, -1000.0f}},  // among the clouds
+    {"clouds-above", {0.0f, 3200.0f, 1500.0f}, {0.0f, 0.0f, -1500.0f}},  // over them, the town below
     // One high-rise on the showcase lot (--building highrise) from its 4 sides, near and far:
     // the sun is from +x +z, so the east and south faces are lit.
     {"hr-north", {-48.0f, 3.0f, -70.0f}, {-48.0f, 45.0f, 0.0f}},

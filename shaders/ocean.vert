@@ -1,10 +1,10 @@
 #version 460 core
 // The sea: one flat quad at y = 0 centred under the camera, big enough to reach the far plane
-// in every direction. No vertex buffer: corners come from gl_VertexID (two triangles).
+// (Camera::far, at most 50 km) in every direction. No vertex buffer: corners come from gl_VertexID (two triangles).
 
 uniform mat4 uViewProj;
 uniform vec3 uCameraPos;  // render space
-const float kRadius = 6000.0;
+const float kRadius = 50000.0;
 
 out vec3 vWorldPos;  // render space
 
