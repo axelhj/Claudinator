@@ -52,14 +52,14 @@ TEST_CASE("physics: fixed steps and the sphere cast") {
     CHECK(world.groundBelow(-5, 3, 10, -10) == doctest::Approx(-10.0f));
 }
 
-TEST_CASE("cell colliders: ground triangles and one box round each building") {
+TEST_CASE("cell colliders: ground triangles and one box round each building first") {
     const town::Plan plan(42);
     const grid::CellCoord cell{-1, -1};  // downtown: roads and offices
     const gen::CellColliders c = gen::cellColliders(plan, cell);
     REQUIRE(c.triangles.size() % 3 == 0);
     CHECK(c.triangles.size() > 3 * 2048);  // terrain (32 x 32 quads) plus roads
     const std::vector<gen::Placement> placements = gen::planCell(plan, cell);
-    REQUIRE(c.boxes.size() == placements.size());
+    REQUIRE(c.boxes.size() >= placements.size());  // then hedges (a park's)
     for (std::size_t i = 0; i < placements.size(); ++i) {
         const gen::ColliderBox& b = c.boxes[i];
         CHECK(b.half.x > 0.5f);  // some downtown offices are very shallow
