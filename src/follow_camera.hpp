@@ -18,6 +18,7 @@ struct FollowCamera {
     static constexpr float kDistance = 4.5f;      // m behind the focus
     static constexpr float kFocusHeight = 1.6f;   // m above the feet
     static constexpr float kLead = 0.35f;         // s of horizontal velocity the focus leads by
+    static constexpr float kMaxLead = 2.0f;       // m, at most
     static constexpr float kFocusRate = 5.0f;     // 1/s spring toward the focus target
     static constexpr float kPitch = -0.22f;       // rest pitch (looking a little down)
     static constexpr float kMinPitch = -1.2f, kMaxPitch = 0.7f;
@@ -94,8 +95,12 @@ struct FollowCamera {
 
         pitch = std::min(pitch, maxPitch);
         const glm::vec3 right(std::cos(yaw), 0.0f, std::sin(yaw));
-        const glm::vec3 target = feet + glm::vec3(0.0f, height, 0.0f) + flat * kLead +
-                                 right * (kAimShoulder * aim);
+        // The focus moves with the player, then springs toward the target: no lag that grows
+        // with speed, and the lead is capped (at car speeds it put the camera ahead of the car).
+        glm::vec3 lead = flat * kLead;
+        if (glm::length(lead) > kMaxLead) lead *= kMaxLead / glm::length(lead);
+        const glm::vec3 target = feet + glm::vec3(0.0f, height, 0.0f) + lead + right * (kAimShoulder * aim);
+        focus += velocity * dt;
         focus += (target - focus) * ease(kFocusRate + 10.0f * aim, dt);
 
         const float reach = range + (kAimDistance - range) * aim;
