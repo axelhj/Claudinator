@@ -1,7 +1,7 @@
 #version 460 core
-// The cloud layer over everything drawn (sky, scene, sea), blended (ONE, SRC_ALPHA): each ray
-// marches the layer up to the scene's depth, so the camera can fly into and above the clouds
-// and buildings in front of them hide them.
+// The cloud layer at half resolution (src/cloud_pass.hpp; cloud_up.frag composites it over
+// everything drawn): each ray marches the layer up to the scene's depth, so the camera can fly
+// into and above the clouds and buildings in front of them hide them.
 #include "common.glsl"
 #include "clouds.glsl"
 
@@ -13,12 +13,16 @@ uniform vec3 uCameraPos;
 uniform vec2 uRenderOrigin;  // world xz of the render-space origin
 uniform float uCloudTime;    // seconds on the cloud clock
 
-out vec4 oColor;
+layout(location = 0) out vec4 oColor;  // light, transmittance
+layout(location = 1) out float oLimit;  // the march limit (m), for the composite
+
+const float kSkyLimit = 1e6;  // = cloud_up.frag
 
 void main() {
     vec4 near = uInvViewProj * vec4(vNdc, 1.0, 1.0);
     vec3 dir = normalize(near.xyz / near.w - uCameraPos);
-    float d = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+    ivec2 full = min(ivec2(gl_FragCoord.xy) * 2, textureSize(uSceneDepth, 0) - 1);
+    float d = texelFetch(uSceneDepth, full, 0).r;
     float maxT = 1e9;
     if (d > 0.0) {
         vec4 p = uInvViewProj * vec4(vNdc, d, 1.0);
@@ -30,7 +34,6 @@ void main() {
     hsh ^= hsh >> 15; hsh *= 0x2c1b3c6du; hsh ^= hsh >> 12;
     float jitter = float(hsh & 0xffffu) / 65536.0;
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
-    vec4 clouds = marchClouds(origin, dir, uCloudTime, jitter, maxT);
-    if (clouds.a >= 0.999) discard;
-    oColor = clouds;
+    oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
+    oLimit = min(maxT, kSkyLimit);
 }

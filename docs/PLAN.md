@@ -84,7 +84,9 @@ mostly on the ground: what the street shows matters most.
   the sea, each ray clipped to the layer and to the opaque depth, so the camera flies into
   and over them (nothing built reaches the base, so the sea needs no depth of its own). Big
   steps through clear air, short ones (30 m, more with distance) once inside a cloud, so the
-  per-pixel jitter is no coarse grain up close. The
+  per-pixel jitter is no coarse grain up close. Marched at half resolution (`cloud_pass`),
+  then composited weighting the four texels round a pixel by their depth (edges stay sharp
+  at buildings): a third of the cost. The
   far plane grows with height (`Camera::far`, up to 50 km). Shots freeze the cloud clock; the
   env cubemap is re-rendered every 0.5 s from the camera (clouds move), SH only on F5.
 - **Colliders:** the ground is the LOD0 terrain + road triangles themselves (not a heightfield),

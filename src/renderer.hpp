@@ -21,6 +21,7 @@
 #include "impostors.hpp"
 #include "instancing.hpp"
 #include "materials.hpp"
+#include "cloud_pass.hpp"
 #include "ocean.hpp"
 #include "scene.hpp"
 #include "shadow.hpp"
@@ -117,7 +118,8 @@ private:
 
     std::string shaderDir_;
     // pbrSolid_: plants with early depth tests; pbrDepth_: the cut-out plants' depth pre-pass.
-    gl::Program pbr_, pbrSolid_, pbrDepth_, sky_, clouds_, tonemap_, shadow_;
+    gl::Program pbr_, pbrSolid_, pbrDepth_, sky_, tonemap_, shadow_;
+    CloudPass clouds_;
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
     Ocean ocean_;

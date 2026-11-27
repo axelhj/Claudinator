@@ -123,7 +123,7 @@ bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_ || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -155,7 +155,8 @@ void Renderer::reloadShaders() {
                              {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
                              {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
-                             {clouds_, "fullscreen.vert", "clouds.frag"},
+                             {clouds_.march, "fullscreen.vert", "clouds.frag"},
+                             {clouds_.up, "fullscreen.vert", "cloud_up.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
                              {shadow_, "shadow.vert", "shadow.frag"},
                              {ocean_.program, "ocean.vert", "ocean.frag"}};
@@ -367,19 +368,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     gpuTimer_.mark(kGpuOcean);
 
     // Clouds over everything, marched up to the opaque scene's depth (the sea lies below them).
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_SRC_ALPHA);  // + light, behind x transmittance
-    glUseProgram(clouds_.get());
-    setMat4(clouds_, "uInvViewProj", glm::inverse(viewProj));
-    setVec3(clouds_, "uCameraPos", camera.pos);
-    glUniform2f(glGetUniformLocation(clouds_.get(), "uRenderOrigin"), float(o.x), float(o.y));
-    glUniform1f(glGetUniformLocation(clouds_.get(), "uCloudTime"), cloudTime);
-    glBindTextureUnit(5, ocean_.depth());
-    glBindTextureUnit(8, skyBake_.cloudMap());
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glDisable(GL_BLEND);
+    clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
+                 cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
     gpuTimer_.mark(kGpuClouds);
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);

@@ -83,6 +83,8 @@ details of finished steps are in git history (tags `stage-N`).
   capped at 2 m (at 46 m/s a 16 m lead put the camera ahead of the car).
 - **28** Near crowns: the dark opaque inner lumps (balls seen from below) are inner
   see-through leaf shells (needle shells on pines, bushes too). Plants about the same cost.
+- **29** Clouds at half resolution with a depth-aware composite (`cloud_pass`, `cloud_up.frag`):
+  inside a cloud 4.2 -> 1.6 ms, from the ground 1.3 -> 0.6 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
