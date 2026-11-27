@@ -79,6 +79,10 @@ mostly on the ground: what the street shows matters most.
   rigid parts become one-joint skins, so everything is drawn by one skinned path. Clips play in
   place (the controller moves the body); the aim pose is a frame of Punch on the right-arm
   mask. Skin weights are quantised to sum to exactly 255 (matrices carry the render offset).
+- **Cars round the player:** parked cars in the collider cells are dynamic boxes that sleep
+  until touched; once moved (or driven) the car is drawn from its body through the skinned path
+  (body + 4 wheel joints) and its instance's scale is zeroed. Knocked cars go back to their slot
+  when the cell's colliders drop; driven cars stay until 400 m away. Ground friction is 0.8.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

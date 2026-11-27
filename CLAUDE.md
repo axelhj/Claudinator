@@ -20,7 +20,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
-./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run
+./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
@@ -28,16 +28,18 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees, Esc again quits) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right button aim), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right button aim, E car in / out), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
 - **App:** `main.cpp` (args, window, loop), `overlay.hpp`, `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
-  `player` (CharacterVirtual), `follow_camera`, `play` (ties them together, collider streaming).
+  `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked
+  bodies, driven cars), `play` (ties them together, collider streaming); `input` (keyboard).
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/gltf_load`
-  (cgltf), `anim/animator` (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl`.
+  (cgltf), `anim/animator` (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl`
+  (also draws moving cars, `vehicle_draw.hpp`).
 - **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
   `neighbourhood`, `roads` + `streets`, `plots`, `fields`, `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`

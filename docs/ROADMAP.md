@@ -26,6 +26,9 @@ details of finished steps are in git history (tags `stage-N`).
   FSM (idle / walk-run blend by speed / jump / fall / land, crossfades, lean), right-arm aim
   layer with a shoulder camera, item in hand or at the hip (F, right button), `--act`.
   Flyover 119 fps, p99 27.9 ms.
+- **14** Driving: Jolt wheeled vehicle sized from the car model, E in / out, car camera; parked
+  cars near the player are sleeping bodies that wake when hit (instance hidden, drawn skinned).
+  Flyover 123 fps, p99 28.9 ms.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -46,8 +49,6 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **14 Driving:** Jolt wheeled vehicle from the car's params → enter / leave, car camera →
-  parked cars wake as dynamic bodies when hit.
 - **15 Traffic:** lane graph from the plan's roads (pure) → cars spawned in a ring round the
   player, keeping gaps and yielding at junctions → driver FSM (cruise, follow, yield, crashed,
   recover, rejoin route); cars near the player are Jolt vehicles, so crashes are physical.

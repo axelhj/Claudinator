@@ -217,6 +217,7 @@ bool run(const Options& opt) {
     bool lodTint = opt.lodTint;
     unsigned debugOff = opt.debugOff;
     long settled = 0;  // consecutive frames with streaming idle (after the flyover)
+    float acted = 0.0f;  // s the --act has run since the player settled
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
@@ -311,8 +312,9 @@ bool run(const Options& opt) {
             renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
         renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled())
-                      ? settled + 1 : 0;
+        acted = playing && play.settled() ? acted + dt : 0.0f;
+        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled()) &&
+                          (opt.act.empty() || acted > 2.0f) ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
             drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),
