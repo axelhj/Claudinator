@@ -75,6 +75,10 @@ details of finished steps are in git history (tags `stage-N`).
   in the air: full lock at 140 km/h rolled 60 deg on two wheels, now under 1 deg; a hump
   flew them 0.5 s, now hops under 0.25 s); clouds march short steps inside a cloud (no coarse
   grain up close; +0.1 ms). Flyover 150 fps, p99 12.8 ms.
+- **26** Trees as before step 20 (a dark leaf mass under leaf cards) out to 120 m again (was
+  45), now with the baked leaves and the pre-pass; far trees are coarse see-through leaf
+  shells round dark cores instead of opaque blobs. Plants 1.6 ms avg / 6.5 ms p99 (was 0.5 /
+  3.4; before step 20 1.4 / 18.7); hillside forest 4.4 -> 9.9 ms; flyover 120 fps, p99 14.4 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

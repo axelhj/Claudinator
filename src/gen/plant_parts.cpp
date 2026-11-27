@@ -147,26 +147,6 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
     }
 }
 
-void surfaceCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
-                  Rng& rng, glm::vec3 shadeCentre, const Brush& b) {
-    const float h = size * 0.5f;
-    for (int k = 0; k < count; ++k) {
-        const glm::vec3 d = randomDir(rng);
-        const glm::vec3 p = c + d * r * rng.uniform(0.8f, 1.05f);
-        const glm::vec3 n = glm::normalize(d + randomDir(rng) * 0.6f);
-        const glm::vec3 u0 = perpendicular(n), v0 = glm::cross(n, u0);
-        const float a = rng.uniform(0.0f, 2.0f * kPi);
-        const glm::vec3 u = (std::cos(a) * u0 + std::sin(a) * v0) * h;
-        const glm::vec3 v = glm::cross(n, u);
-        Brush card = b;
-        card.id = b.id | (std::uint32_t(rng.below(1u << 20)) << 8);
-        card.tint = b.tint * rng.uniform(0.85f, 1.15f);
-        const glm::vec3 q[4] = {p - u - v, p + u - v, p + u + v, p - u + v};
-        const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        for (int i : {0, 1, 2, 0, 2, 3}) vertex(out, q[i], shade(q[i], c, r, shadeCentre), t[i], card);
-    }
-}
-
 void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark) {
     Rng none(0);
     blob(out, c, glm::vec3(radius), 1, 0.0f, none, c, bark);
@@ -179,17 +159,16 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
         const Cluster& c = clusters[k];
         const glm::vec3 tint = leafy.tint * r.uniform(0.8f, 1.15f);
         Rng shape(rng::hash(seed, 2, int(k)));
-        if (lod > 0) {
-            blob(v, c.centre, c.radii, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kSolid}, 0.2f);
+        if (lod > 0) {  // far: a coarse see-through leaf shell round a dark core
+            blob(v, c.centre, c.radii * 0.6f, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.4f, kSolid}, 0.2f);
+            shell(v, c.centre, c.radii, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kLeafShell});
             continue;
         }
-        // A small dark core, the leaf shell round it, cards on the shell.
-        blob(v, c.centre, c.radii * 0.5f, 1, leafy.lump, shape, shadeCentre,
-             {Material::Leaves, tint * 0.35f, kSolid}, 0.2f);
-        shell(v, c.centre, c.radii * 0.92f, 1, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kLeafShell});
+        // Near: a dark leaf mass with leaf cards through and round it.
+        blob(v, c.centre, c.radii * 0.55f, 1, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.4f, kSolid}, 0.2f);
         const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
-        surfaceCards(v, c.centre, c.radii, leafy.cards / 2, mean * leafy.cardSize, shape, shadeCentre,
-                     {Material::Leaves, tint, leafy.pattern});
+        leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
+                  {Material::Leaves, tint, leafy.pattern});
     }
 }
 

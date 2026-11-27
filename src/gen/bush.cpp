@@ -46,7 +46,7 @@ std::vector<Vertex> roundBush(std::uint64_t seed, int lod) {
     const std::vector<Cluster> clusters = bushClusters(r, size);
     std::vector<Vertex> v;
     twigs(v, clusters, r);
-    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, lod, seed, {kBroadleaf, {0.9f, 1.0f, 0.8f}, 26, 1.2f, 0.5f});
+    addCrown(v, clusters, {0.0f, size * 0.4f, 0.0f}, lod, seed, {kBroadleaf, {0.9f, 1.0f, 0.8f}, 16, 1.25f, 0.5f});
     return v;
 }
 
@@ -58,7 +58,7 @@ std::vector<Vertex> azalea(std::uint64_t seed, int lod) {
     const glm::vec3 shadeCentre(0.0f, size * 0.4f, 0.0f);
     std::vector<Vertex> v;
     twigs(v, clusters, r);
-    addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 22, 1.2f, 0.5f});
+    addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 12, 1.25f, 0.5f});
     // Blossoms on the outside of each cluster (linear albedo).
     constexpr std::array<glm::vec3, 4> kColours{{{0.75f, 0.22f, 0.4f},
                                                  {0.8f, 0.78f, 0.74f},

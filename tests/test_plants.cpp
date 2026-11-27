@@ -117,15 +117,15 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
     }
 }
 
-TEST_CASE("trees: an opaque crown with leaf cards on it near, opaque alone far") {
-    for (const Model m : {Model::BroadleafA, Model::LiveOakA, Model::PineA}) {
-        int cards = 0, solid = 0;
-        for (const Vertex& v : gen::plantMesh(m, 0)) (gen::isCutout(v) ? cards : solid) += 1;
-        CHECK(cards > 0);
-        CHECK(solid > 0);
-        for (const Vertex& v : gen::plantMesh(m, 1)) CHECK_FALSE(gen::isCutout(v));
-    }
+TEST_CASE("trees: opaque leaf masses under cut-out leaves, near and far") {
+    for (const Model m : {Model::BroadleafA, Model::LiveOakA, Model::PineA})
+        for (int lod : {0, 1}) {
+            int cards = 0, solid = 0;
+            for (const Vertex& v : gen::plantMesh(m, lod)) (gen::isCutout(v) ? cards : solid) += 1;
+            CHECK(cards > 0);
+            CHECK(solid > 0);
+        }
     for (int m = int(Model::Sedan); m < gen::kModelCount; ++m)
         for (const Vertex& v : gen::plantMesh(Model(m), 0)) CHECK_FALSE(gen::isCutout(v));
-    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 120);  // a far tree is cheap
+    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 250);  // a far tree is cheap
 }

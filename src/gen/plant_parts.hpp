@@ -51,18 +51,13 @@ void shell(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int detail, float
 // and 1 of the ellipsoid (c, r), each tilted at random; normals as for blob.
 void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
                Rng& rng, glm::vec3 shadeCentre, const Brush& b);
-// `count` cards like leafCards, but on the ellipsoid's surface (0.8 to 1.05 of it) and facing
-// mostly out: leaves round an opaque crown blob, breaking its outline.
-void surfaceCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, float size,
-                  Rng& rng, glm::vec3 shadeCentre, const Brush& b);
 // A random unit vector (uniform on the sphere).
 glm::vec3 randomDir(Rng& rng);
 
-// A crown is leaf clusters. At LOD 0 each is a see-through shell of tiled cut-out leaves (lump:
-// how knobbly) round a small dark opaque core, with `cards` leaf cards on its surface breaking
-// the outline: through the gaps the other clusters, branches and the core show (depth). At
-// LOD 1 it is a coarse 20-triangle opaque blob. The opaque parts draw with early depth tests,
-// the cut-outs after them (Instancing splits the mesh).
+// A crown is leaf clusters. At LOD 0 each is a dark opaque leaf mass (lump: how knobbly) with
+// `cards` cut-out leaf cards through and round it. At LOD 1 it is a coarse 20-triangle
+// see-through shell of tiled leaves round a smaller dark core. The opaque parts draw with early
+// depth tests, the cut-outs after them (Instancing splits the mesh).
 struct Cluster {
     glm::vec3 centre, radii;
 };

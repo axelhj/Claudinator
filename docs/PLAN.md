@@ -63,17 +63,19 @@ mostly on the ground: what the street shows matters most.
 - **Cut-outs** (fences, leaf cards) are single quads patterned in the shader, dithered when finer
   than a pixel; the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
   Painted mullions are box-filtered by pixel footprint (they aliased into speckle).
-- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Within 45 m each crown
-  cluster is a see-through shell of tiled cut-out leaves (`foliage.glsl` leafShell, uv in leaf
-  cells, each face projected along its main axis) round a small dark opaque core, with a few
-  leaf cards on it breaking the outline; beyond, a few coarse 20-triangle opaque blobs (pines a
-  cone). Every model mesh is split into its opaque
+- **Plants:** LOD by camera distance per 64 m group, not the cell ring. Within 120 m each crown
+  cluster is a dark opaque leaf mass with cut-out leaf cards through and round it (as before
+  step 20, now cheap: see below); beyond, a few coarse 20-triangle see-through shells of tiled
+  leaves (`foliage.glsl` bakedShell, uv in leaf cells, each face projected along its main
+  axis) round dark cores (pines: a dark cone in four tiers of needle shells). Every model mesh is split into its opaque
   part, drawn first with `pbr_solid.frag` (early depth tests: a `discard` anywhere in a shader
   makes the GPU shade hidden fragments too) and culled, and its cut-out part (cards, moss,
   fronds) drawn after: first their depth alone (`pbr_depth.frag`), then shaded with an early
   equal depth test, so overlapping leaves are lit once per pixel, not once per layer. The leafy
   patterns are baked once into a texture array (`bake_leaves.frag`, `Materials::leaves`), not
-  looped per pixel. Near trees filling the screen cost 6-8 ms before both, 1-2 ms after. Palms keep billboards (one quad
+  looped per pixel. Near trees filling the screen cost 6-8 ms before both, 1-2 ms after. The
+  pre-pass is the big part: without it far cards (drawn once, `discard` so no early depth)
+  cost 3x. A dense forest seen from above is the dear view (hillside: plants 10 ms). Palms keep billboards (one quad
   turned to the viewer plus a top quad, impostors baked premultiplied). Foliage normals are
   crown-shaped and never flipped.
 - **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL). Clouds

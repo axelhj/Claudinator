@@ -175,7 +175,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float d = glm::length(e - glm::clamp(e, lo, hi));
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
-        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::hasImpostor(g.model) ? gen::kTreeNear : gen::kPlantNear;
+        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
         // Both meshes where the group straddles the switch, each dithered per instance.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
         const bool wantFar = dither != 0 || s.lod > 0 || far > nearMesh - band;

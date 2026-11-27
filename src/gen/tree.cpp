@@ -53,7 +53,7 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
     }
 
     const Brush bark{Material::Bark, glm::vec3(1.0f), 0};
-    const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 32, 1.0f, 0.55f};
+    const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 22, 1.0f, 0.55f};
     if (lod > 0) return farTree(seed, top, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
     std::vector<Vertex> v;
     const int sides = 8;
@@ -123,7 +123,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
             for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
         }
     }
-    const Leafy leafy{kSmallLeaves, {0.75f, 0.85f, 0.7f}, 40, 0.95f, 0.4f};
+    const Leafy leafy{kSmallLeaves, {0.75f, 0.85f, 0.7f}, 34, 0.95f, 0.4f};
     if (lod > 0) {  // the flat top and each limb's outer cluster
         std::vector<Cluster> far{clusters[0]};
         for (std::size_t k = 1; k < clusters.size(); k += 2) far.push_back(clusters[k]);
@@ -189,10 +189,19 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
     const float base = height * r.uniform(0.18f, 0.3f), r0 = height * r.uniform(0.15f, 0.2f);
     std::vector<Vertex> v;
     const Brush bark{Material::Bark, {1.1f, 0.8f, 0.65f}, 0};
-    if (lod > 0) {  // far: a trunk under a cone of needles
+    if (lod > 0) {  // far: a trunk in a dark cone, wearing four tiers of needle shells
         tube(v, {0, -0.4f, 0}, {0, base, 0}, trunkR * 1.2f, trunkR, 4, bark);
-        const Brush cone{Material::Leaves, glm::vec3(0.55f, 0.75f, 0.7f) * 0.9f, kSolid};
-        tube(v, {0, base - 0.5f, 0}, {0, height, 0}, r0 + 0.5f, 0.05f, 7, cone);
+        const glm::vec3 tint(0.55f, 0.75f, 0.7f);
+        tube(v, {0, base - 0.3f, 0}, {0, height * 0.95f, 0}, (r0 + 0.5f) * 0.65f, 0.05f, 6,
+             {Material::Leaves, tint * 0.4f, kSolid});
+        Rng c(rng::hash(seed, 6));
+        const float tier = (height - base) / 4.0f;
+        for (int k = 0; k < 4; ++k) {
+            const float f = (float(k) + 0.5f) / 4.0f, rad = (r0 + 0.5f) * (1.0f - f) + 0.3f;
+            const glm::vec3 centre(0.0f, base + (height - base) * f, 0.0f);
+            shell(v, centre, {rad, tier * 0.75f, rad}, 0, 0.3f, c, centre - glm::vec3(0, 1, 0),
+                  {Material::Leaves, tint * 0.9f, kNeedleShell});
+        }
         return v;
     }
     tube(v, {0, -0.4f, 0}, {0, height * 0.97f, 0}, trunkR * 1.2f, 0.04f, 8, bark);
@@ -207,11 +216,9 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         const glm::vec3 radii(rad, 0.45f + 0.1f * rad, rad);
         const glm::vec3 shadeAt(0.0f, y - 1.0f, 0.0f);
         const glm::vec3 tint = glm::vec3(0.55f, 0.75f, 0.7f) * c.uniform(0.85f, 1.1f);
-        blob(v, centre - glm::vec3(0, 0.2f, 0), radii * 0.5f, 1, 0.45f, c, shadeAt,
-             {Material::Leaves, tint * 0.35f, kSolid}, 0.2f);
-        shell(v, centre - glm::vec3(0, 0.1f, 0), radii * 0.9f, 1, 0.45f, c, shadeAt,
-              {Material::Leaves, tint * 0.9f, kNeedleShell});
-        surfaceCards(v, centre, radii, 4 + int(rad * 3.0f), 1.7f, c, shadeAt, {Material::Leaves, tint, kNeedles});
+        blob(v, centre - glm::vec3(0, 0.2f, 0), radii * glm::vec3(0.6f, 1.0f, 0.6f), 1, 0.3f, c, shadeAt,
+             {Material::Leaves, tint * 0.45f, kSolid}, 0.2f);
+        leafCards(v, centre, radii, 10 + int(rad * 6.0f), 1.9f, c, shadeAt, {Material::Leaves, tint, kNeedles});
     }
     return v;
 }
