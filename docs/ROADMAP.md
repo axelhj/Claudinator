@@ -25,54 +25,49 @@ own, each under about 7 min.
   capsule walks up onto the deck and a rail stops it.
 - **38 T-junction sidewalks:** cut a sidewalk where another street's mouth meets it, and
   close the edge gaps.
-- **39 Missions:** a crime atmosphere and taxi jobs.
-  - **Scale:** a fixed number per seed: 30 jobs and 10 taxi fares (40 in all). Each passes
-    once.
-  - **Progress:** a completion percentage, and a trophy at 100 %. Getting there should be
-    hard or take long.
+- **39 Missions:** about 75 missions in 5 colour-coded series of 15. Four series are crime
+  runs; the fifth is taxi fares.
+  - **Finding them:** mostly by driving about. No titles or descriptions: a compass in the
+    lower corner and markers at the screen edge point the way.
+  - **Series:** each has a home area where most of its starts lie, though they can vary.
+  - **Progress:** one percentage over all of them, and a trophy at 100 %.
   - 39a **Model** (pure):
-    - Objectives: go to, get into a car, deliver a car, beat a timer, stop a car, take down
-      a person, pick up a passenger.
-    - A state machine runs offered → active → passed / failed. It fails on the timer, a
-      target escaping past 300 m, the mission car wrecked, or the player down.
-    - Tested.
-  - 39b **Places:** each job's start (a sidewalk spot) and targets come from the plan:
-    warehouse yards, farmsteads, cul-de-sacs, downtown blocks, house doors. Deterministic per
-    seed, reachable by road, tested.
-  - 39c **Progress file:** `missions.txt` next to the game's exe holds the passed mission ids
-    for each seed. It is read at start and written on each pass. Tested on a temporary path.
-  - 39d **HUD and markers:**
-    - Objective text, a timer, pass and fail banners, and the percentage.
-    - A beacon at the objective, and an arrow at the screen edge when it is off screen.
+    - A mission has a start, a series and a run of checkpoints, or a pick-up and a drop-off.
+    - It may have a timer and a condition (a given car kept unwrecked, a chaser on you).
+    - A state machine runs waiting → active → passed / failed. Tested.
+  - 39b **Generation** (pure):
+    - 5 × 15 missions per seed, deterministic, each series round its home area.
+    - Checkpoint runs have 3–6 checkpoints on roads. Deliveries cross half the island or all
+      of it (1.5–5 km).
+    - Every point is reachable by road. Tested.
+  - 39c **Progress file:** `missions.txt` next to the exe holds each seed's passed mission
+    ids. The completion percentage covers all series. Tested on a temporary path.
+  - 39d **Compass and markers:**
+    - A compass in the lower corner shows the active objective, or else the nearest open
+      starts in their series colours.
+    - An arrow at the screen edge points to an objective off screen.
+    - Coloured checkpoint rings and start beacons stand in the world.
   - 39e **Mission giver:**
-    - The person stands on the sidewalk near each open job's start.
-    - Walking up to them cuts to a close shot framed like a TV news reporter: half-body,
-      to one side, facing the camera, with the street behind.
-    - They talk at you in a cartoonish, mechanical way: a flapping jaw (a jaw bone in the
-      rig) and a stiff gesture loop, with subtitles.
-    - E accepts; walking off declines.
-  - 39f **Babble voice:** the project's first sound. Gibberish syllables are synthesized
-    (a pitch per giver, no assets) and played through SDL3 audio while the giver talks.
-  - 39g **Jobs, driving:** steal a given parked car and deliver it unwrecked (crash kicks
-    count as damage); a getaway through checkpoints to a garage against the clock.
-  - 39h **Jobs, rough:**
-    - Chase a fleeing car and stop it, by shooting its tyres or ramming it. Drivers get a
-      flee mode.
-    - Take down a target who runs when shot at.
-    - Courier: pick up a package on foot, then drive it.
+    - At each start a person in the series colour stands on the sidewalk.
+    - Stopping by them cuts to a TV-reporter framing: half-body, to one side, talking to the
+      camera with a flapping jaw (a jaw bone in the rig) and stiff gestures.
+    - E accepts; driving off declines.
+  - 39f **Babble voice:** the project's first sound. Gibberish is synthesized (a pitch per
+    giver) and played through SDL3 audio. It stands in for any description.
+  - 39g **Checkpoint runs:** rings in order, the timer, pass and fail.
+  - 39h **Deliveries:** pick up a package and drop it across the island. Crime variants: in a
+    stolen car that must not be wrecked, against the clock, or with a chaser on your tail
+    (a chase mode for drivers).
   - 39i **Taxis:**
     - Yellow taxis (a sedan with a roof sign) appear in traffic and parked.
-    - Standing in a taxi's path makes it stop. E takes over: the driver gets out and walks
-      off.
-    - A parked taxi can be taken too.
-  - 39j **Fares:**
-    - In a taxi, a fare waits at a sidewalk beacon. Stop beside them and they get in.
-    - Drive them to their destination before the meter runs out.
-    - The 10 fares are fixed per seed and offered in turn.
+    - Standing in a taxi's path stops it. E takes over: the driver gets out and walks off.
+  - 39j **Fares (the fifth series):** in a taxi, the next of its 15 fares waits at a
+    sidewalk beacon. Pull up and they get in; drive them there before the meter runs out.
   - 39k **Trophy:** at 100 % an award screen shows a procedural gold cup. It stays in the
     menu after that, and in the progress file.
-- **40 Bigger window:** play and flyover open at 1536×864 (120 % of 1280×720). Shots stay
-  1280×720, so checkpoints compare. Re-measure the flyover baseline.
+- **40 Bigger window:** play and flyover open at 1920×1080 (2.25× today's area), shrunk to
+  fit the display if it is smaller. Shots stay 1280×720, so checkpoints compare. Re-measure
+  the flyover baseline.
 - **41 Lusher forest:** the forests are the 22 m greenbelt rings round each neighbourhood,
   and they read as monotonous circles.
   - 41a **Shape:** groves spill out of the belt into the countryside with noise, and
@@ -102,17 +97,15 @@ own, each under about 7 min.
   - 43e **Downtown links:** downtown streets carry on across the ring into the nearest
     neighbourhoods' streets, and every neighbourhood within about 1.5 km gets its own
     arterial to the ring, not only the spanning-tree link.
-- **44 Highway bridge** (the last step):
-  - 44a **Route:** a new highway road kind, 2 × 2 lanes with shoulders and a median barrier
-    (about 24 m). The plan picks a crossing per seed over the widest bay, or a valley, and
-    joins it to arterials at both ends. It shows on the map.
-  - 44b **Deck profile:** ramps up to about 20 m of clearance with gentle grades. Road
-    meshes and lanes use the deck height instead of the ground, and nothing grows under the
-    ramps.
-  - 44c **Structure:**
-    - Several girder spans on piers about 50 m apart, with a longer main span over the
-      channel.
-    - Abutments, barriers and light poles.
-    - Three LODs.
-  - 44d **Play:** the deck, barriers and piers are colliders. Traffic drives over it, and a
-    `bridge` view.
+- **44 Highway viaduct** (the last step): in or near the city, a stretch of highway that
+  rises over a street on several spans.
+  - 44a **Route:** a highway road kind, 2 × 2 lanes with shoulders and a median barrier
+    (about 24 m), on the main road into downtown. Where it crosses a street it passes over:
+    no junction, so the street runs on beneath. It shows on the map.
+  - 44b **Deck profile:** ramps up on gentle grades to about 6 m of clearance over the street
+    and back down. Road meshes and lanes use the deck height there instead of the ground.
+  - 44c **Structure:** girder spans on piers about 30 m apart, with abutments, barriers and
+    light poles, at three LODs. The street, its sidewalks and its traffic stay clear between
+    the piers.
+  - 44d **Play:** the deck, barriers and piers are colliders. Traffic drives over and under,
+    and a `viaduct` view.

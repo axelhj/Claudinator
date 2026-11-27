@@ -70,9 +70,12 @@ Check new work against this before showing it.
   - Arcade cars that stay on four wheels.
   - Hit cars react, then carry on.
 - **Missions:**
-  - A crime atmosphere, plus taxi jobs.
-  - A cartoonish mission giver who talks to the camera like a TV reporter.
-  - A fixed number of missions, a completion percentage and a trophy at 100 %.
+  - A crime atmosphere: about 75 runs in 5 colour series, found by driving about.
+  - No titles: a compass and screen markers point the way.
+  - A cartoonish giver talks at the camera like a TV reporter.
+  - Taxi fares from stolen taxis.
+  - One percentage, and a trophy at 100 %.
+- **City extras:** a highway viaduct over a street, in or near the city. A big window.
 - **Working style:**
   - A plan followed step by step.
   - Short docs.
