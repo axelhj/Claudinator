@@ -164,8 +164,9 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
             shell(v, c.centre, c.radii, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kLeafShell});
             continue;
         }
-        // Near: a dark leaf mass with leaf cards through and round it.
-        blob(v, c.centre, c.radii * 0.55f, 1, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.4f, kSolid}, 0.2f);
+        // Near: an inner see-through shell of tiled leaves (an opaque mass looked like a dark
+        // ball from below) with leaf cards through and round it.
+        shell(v, c.centre, c.radii * 0.6f, 1, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.75f, kLeafShell});
         const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
         leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
                   {Material::Leaves, tint, leafy.pattern});

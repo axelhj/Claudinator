@@ -117,7 +117,7 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
     }
 }
 
-TEST_CASE("trees: opaque leaf masses under cut-out leaves, near and far") {
+TEST_CASE("trees: cut-out leaves over an opaque trunk near, round dark cores far") {
     for (const Model m : {Model::BroadleafA, Model::LiveOakA, Model::PineA})
         for (int lod : {0, 1}) {
             int cards = 0, solid = 0;

@@ -81,6 +81,8 @@ details of finished steps are in git history (tags `stage-N`).
   3.4; before step 20 1.4 / 18.7); hillside forest 4.4 -> 9.9 ms; flyover 120 fps, p99 14.4 ms.
 - **27** Follow camera: the focus moves with the player before springing, and the lead is
   capped at 2 m (at 46 m/s a 16 m lead put the camera ahead of the car).
+- **28** Near crowns: the dark opaque inner lumps (balls seen from below) are inner
+  see-through leaf shells (needle shells on pines, bushes too). Plants about the same cost.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

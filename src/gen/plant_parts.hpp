@@ -54,8 +54,8 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
 // A random unit vector (uniform on the sphere).
 glm::vec3 randomDir(Rng& rng);
 
-// A crown is leaf clusters. At LOD 0 each is a dark opaque leaf mass (lump: how knobbly) with
-// `cards` cut-out leaf cards through and round it. At LOD 1 it is a coarse 20-triangle
+// A crown is leaf clusters. At LOD 0 each is an inner see-through shell of tiled leaves (lump:
+// how knobbly) with `cards` cut-out leaf cards through and round it. At LOD 1 it is a coarse 20-triangle
 // see-through shell of tiled leaves round a smaller dark core. The opaque parts draw with early
 // depth tests, the cut-outs after them (Instancing splits the mesh).
 struct Cluster {

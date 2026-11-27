@@ -64,8 +64,9 @@ mostly on the ground: what the street shows matters most.
   than a pixel; the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
   Painted mullions are box-filtered by pixel footprint (they aliased into speckle).
 - **Plants:** LOD by camera distance per 64 m group, not the cell ring. Within 120 m each crown
-  cluster is a dark opaque leaf mass with cut-out leaf cards through and round it (as before
-  step 20, now cheap: see below); beyond, a few coarse 20-triangle see-through shells of tiled
+  cluster is an inner see-through shell of tiled leaves (needles on pines) with cut-out leaf
+  cards through and round it (as before step 20, now cheap: see below; an opaque dark mass
+  looked like a ball from below); beyond, a few coarse 20-triangle see-through shells of tiled
   leaves (`foliage.glsl` bakedShell, uv in leaf cells, each face projected along its main
   axis) round dark cores (pines: a dark cone in four tiers of needle shells). Every model mesh is split into its opaque
   part, drawn first with `pbr_solid.frag` (early depth tests: a `discard` anywhere in a shader
