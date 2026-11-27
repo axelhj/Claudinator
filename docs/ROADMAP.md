@@ -92,6 +92,8 @@ details of finished steps are in git history (tags `stage-N`).
   0.85-1.2). Seed 42 test cells: 219 trees, 68 under 0.6 scale.
 - **32** More fences: every residential and industrial plot is fenced, built or empty (not on
   the beach); 8 % of front yards open (was 20 %). Test cells: 1401 -> 2088 panels.
+- **33** Downtown ground paved with 4 m concrete slabs (out to 40 m from a street); the plaza
+  and 7 % of downtown plots are parks (25 on seed 42): trees, bushes, a hedge with paths in.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

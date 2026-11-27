@@ -56,7 +56,7 @@ sky, materials and impostors.
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
   (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`),
-  `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh`, `fence` / `yard` / `rural`,
+  `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh`, `fence` / `yard` / `rural`, `city_ground` (paving, parks),
   `vegetation` / `forest` / `grass`.
 - **Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;

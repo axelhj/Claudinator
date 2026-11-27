@@ -4,7 +4,7 @@
 // would stretch a top-down projection). Included by pbr.frag after uAlbedo, uDetail and
 // cotangentFrame.
 
-const uint kGroundMaterial = 0u, kSandLayer = 11u, kRockLayer = 12u;  // src/material_id.hpp
+const uint kGroundMaterial = 0u, kConcreteLayer = 2u, kSandLayer = 11u, kRockLayer = 12u;  // src/material_id.hpp
 
 uniform vec2 uRenderOrigin;  // world xz of the render-space origin (noise must not move)
 
@@ -41,8 +41,9 @@ vec3 tangentNormal(vec4 detail) {
     return t;
 }
 
-// fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp).
-TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) {
+// fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp);
+// paved: 1 on downtown ground (src/gen/city_ground.hpp), concrete slabs there.
+TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved, vec3 tint) {
     vec2 world = pos.xz + uRenderOrigin;
     // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
     // borders drawn along them (rock, sand) would wind in axis-aligned loops.
@@ -112,6 +113,19 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, vec3 tint) 
         t.roughness = mix(t.roughness, a.a, rock);
         t.occlusion = mix(t.occlusion, ao, rock);
         t.n = normalize(mix(t.n, rn, rock));
+    }
+    if (paved > 0.0) {  // 4 m concrete slabs, each its own tone, darker joints
+        float p = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
+        vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));
+        vec4 cD = texture(uDetail, vec3(uv, float(kConcreteLayer)));
+        vec2 g = abs(fract(world / 4.0) - 0.5);
+        float edge = max(g.x, g.y), fw = max(fwidth(edge), 1e-4);
+        float joint = smoothstep(0.494 - fw, 0.494, edge) * (1.0 - smoothstep(0.0, 0.08, fw));
+        float tone = 0.88 + 0.22 * terrainHash(ivec2(floor(world / 4.0)) + 7919);
+        t.albedo = mix(t.albedo, cA.rgb * 0.72 * tone * (1.0 - 0.5 * joint), p);
+        t.roughness = mix(t.roughness, cA.a, p);
+        t.occlusion = mix(t.occlusion, cD.b, p);
+        t.n = normalize(mix(t.n, frame * tangentNormal(cD), p));
     }
     t.albedo *= tint;
     return t;

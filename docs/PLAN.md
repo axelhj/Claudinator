@@ -79,6 +79,10 @@ mostly on the ground: what the street shows matters most.
   cost 3x. A dense forest seen from above is the dear view (hillside: plants 10 ms). Palms keep billboards (one quad
   turned to the viewer plus a top quad, impostors baked premultiplied). Foliage normals are
   crown-shaped and never flipped.
+- **City ground:** downtown is paved with 4 m concrete slabs (terrain uv.y = paved, from
+  `gen::CityGround`; the terrain shader draws the slabs) out to 40 m from a street; the plaza
+  and 7 % of downtown plots are parks (no building, trees on a loose grid, bushes, a hedge
+  with a gap in each side).
 - **Sky after the scene:** the sky pass fills only pixels left at far depth (GEQUAL). Clouds
   are a layer in the world (1.2 to 2.1 km), marched in their own pass over everything after
   the sea, each ray clipped to the layer and to the opaque depth, so the camera flies into

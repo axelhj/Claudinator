@@ -1,5 +1,7 @@
 #include "gen/terrain_mesh.hpp"
 
+#include "gen/city_ground.hpp"
+
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -25,7 +27,7 @@ int terrainQuads(int lod) { return kQuads[std::size_t(std::clamp(lod, 0, 2))]; }
 float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
-                int lod) {
+                int lod, const CityGround* city) {
     const int n = terrainQuads(lod), m = n + 3;  // one ring outside the cell for normals
     const double step = grid::kCellSize / n;
     const glm::dvec2 origin = grid::cellOrigin(cell);
@@ -59,7 +61,8 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
                 fine = 1.0f - glm::normalize(glm::vec3(float(g(-4, 0) - g(4, 0)), 8.0f,
                                                        float(g(0, -4) - g(0, 4)))).y;
             }
-            verts[std::size_t(j) * (n + 1) + i] = {pos, normal, {fine, 0.0f}, glm::vec3(1.0f),
+            const float paved = city ? city->paved(origin + glm::dvec2(i, j) * step) : 0.0f;
+            verts[std::size_t(j) * (n + 1) + i] = {pos, normal, {fine, paved}, glm::vec3(1.0f),
                                                   std::uint32_t(Material::Ground), 0};
         }
     const auto at = [&](int i, int j) -> const Vertex& {

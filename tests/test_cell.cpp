@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
 
 #include <doctest.h>
 
@@ -94,4 +95,24 @@ TEST_CASE("cell vertex budget per LOD (52-byte vertices)") {
             CAPTURE(lod);
             CHECK(generateCell(plan, c, lod).size() * sizeof(Vertex) <= kMaxBytes[lod]);
         }
+}
+
+TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt") {
+    const town::Plan plan(42);
+    int parks = 0, downtown = 0;
+    for (const town::Plot& p : plan.plots()) downtown += p.zone == grid::Zone::Downtown, parks += gen::isPark(p);
+    MESSAGE(parks << " parks of " << downtown << " downtown plots");
+    CHECK(parks >= 2);
+    const grid::CellCoord cell = grid::cellAt(-234.0, -150.0);
+    const gen::CityGround city(plan, cell);
+    CHECK(city.paved({-238.0, -158.0}) == doctest::Approx(1.0f));  // a downtown junction's corner
+    CHECK(gen::CityGround(plan, grid::cellAt(0.0, 0.0)).paved({0.0, 10.0}) == 0.0f);  // the plaza
+    CHECK(gen::CityGround(plan, grid::cellAt(-1610.0, -804.0)).paved({-1610.0, -804.0}) == 0.0f);  // a suburb
+    for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {
+        const town::Plot& p = plan.plots()[i];
+        if (!gen::isPark(p)) continue;
+        const grid::CellCoord c = grid::cellAt(p.centre.x, p.centre.y);
+        CHECK(gen::CityGround(plan, c).paved(p.centre) == 0.0f);
+        for (const gen::Placement& b : gen::planCell(plan, c)) CHECK(b.plot != int(i));
+    }
 }

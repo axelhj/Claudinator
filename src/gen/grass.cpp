@@ -1,4 +1,5 @@
 #include "gen/grass.hpp"
+#include "gen/city_ground.hpp"
 
 #include "noise.hpp"
 #include "rng.hpp"
@@ -38,6 +39,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 
     // 4 m mask blocks: 0 = no grass, 1 = grass, 2 = grass but test the roads per tuft.
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
+    const CityGround city(plan, cell);
     const double reach = block * 0.75;  // block centre to its corner, and a little
     for (int j = 0; j < kBlocks; ++j)
         for (int i = 0; i < kBlocks; ++i) {
@@ -49,6 +51,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     if (d < -reach) m = 0;
                     else if (d < reach + 0.3) m = 2;
                 }
+            if (m != 0 && city.paved(p) > 0.5f) m = 0;
             if (m == 0 || !plan.farmland(p, false)) continue;
             const town::Farm f = plan.farmAt(p);
             if (town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) m = 0;

@@ -1,5 +1,7 @@
 #include "gen/cell.hpp"
 
+#include "gen/city_ground.hpp"
+
 #include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
@@ -108,7 +110,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         const town::Plot& plot = plan.plots()[i];
         Rng r(plot.seed);
         const Mix& mix = kMixes[std::size_t(plot.zone)];
-        if (!r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
+        if (isPark(plot) || !r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
         Placement p;
         p.plot = int(i);
         p.type = pickType(r, mix);
@@ -168,7 +170,8 @@ std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int l
 
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
-    addTerrain(v, plan.island(), cell, lod);
+    const CityGround city(plan, cell);
+    addTerrain(v, plan.island(), cell, lod, &city);
     addFields(v, plan, cell, lod);
     addCanopy(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);

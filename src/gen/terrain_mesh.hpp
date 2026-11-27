@@ -19,8 +19,9 @@ inline constexpr double kTerrainSkipDepth = 30.0;
 int terrainQuads(int lod);    // quads per cell side: 32, 16, 8
 float skirtDepth(int lod);    // metres the edge skirts hang down
 
-// Appends the cell's terrain (cell-local xz, absolute y) to `out`.
+class CityGround;
+// Appends the cell's terrain (cell-local xz, absolute y) to `out`; uv.y = paved (city).
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
-                int lod);
+                int lod, const CityGround* city = nullptr);
 
 }  // namespace gen

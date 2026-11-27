@@ -2,6 +2,7 @@
 #include "gen/vegetation.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
 #include "rng.hpp"
@@ -113,12 +114,37 @@ void streetTrees(Ctx& c) {
     }
 }
 
+// A downtown park plot (gen/city_ground.hpp): trees on a loose 10 m grid (the same at both
+// LODs), clumps of bushes inside the hedge.
+void park(Ctx& c, const town::Plot& plot) {
+    const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
+    const double shore = c.plan.island().shore(plot.centre);
+    Rng t(rng::hash(plot.seed, 0x9A4D));
+    for (double y = -h.y; y <= h.y; y += 10.0)
+        for (double x = -h.x; x <= h.x; x += 10.0) {
+            const glm::dvec2 p = plot.centre + right * (x + t.uniform(-2.5f, 2.5f)) + plot.front * (y + t.uniform(-2.5f, 2.5f));
+            if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, shore, false), p, t, 0.95f);
+        }
+    if (!c.bushes) return;
+    Rng r(rng::hash(plot.seed, 0x9A4E));
+    for (int k = r.range(4, 9); k > 0; --k) {
+        const glm::dvec2 at = plot.centre + right * double(r.uniform(-1.0f, 1.0f) * float(h.x + 1.5)) +
+                              plot.front * double(r.uniform(-1.0f, 1.0f) * float(h.y + 1.5));
+        const Model m = gardenBush(r, 0.1f);
+        for (int b = r.range(2, 5); b > 0; --b) {
+            const glm::dvec2 p = at + glm::dvec2(r.uniform(-1.5f, 1.5f), r.uniform(-1.5f, 1.5f));
+            if (c.owns(p)) c.put(m, p, r);
+        }
+    }
+}
+
 // House gardens: a row of bushes along the house front (foundation planting), some along the
 // front lot line, a few down the sides. Offices get a planted strip along their street front.
 void gardens(Ctx& c) {
     const town::Plan& plan = c.plan;
     for (const std::uint32_t i : plan.plotsIn(c.cell)) {
         const town::Plot& plot = plan.plots()[i];
+        if (isPark(plot)) park(c, plot);
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Office) continue;
         Rng r(rng::hash(plot.seed, 0xB054));
         const glm::dvec2 h = plot.size * 0.5, right = plot.right();

@@ -1,6 +1,7 @@
 #include "gen/yard.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/fence.hpp"
 #include "rng.hpp"
 
@@ -88,10 +89,31 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     fenceRun(m, run, s, ground, lod, panels);
 }
 
+// A park's hedge: round the plot, a path's gap in the middle of each side.
+void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, const town::Plot& plot,
+                  int lod, std::vector<FencePanel>* panels) {
+    const glm::dvec2 origin = grid::cellOrigin(cell);
+    const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(origin + glm::dvec2(xz))); };
+    const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
+    const glm::vec2 h = glm::vec2(plot.size * 0.5) - 0.5f;
+    const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
+    Rng rr(rng::hash(plot.seed, 0xFE13));
+    FenceSpec s = spec(S::Hedge, true, rr);
+    s.missing = 0.0f;
+    const float gx = 1.5f / h.x, gy = 1.5f / h.y;
+    for (const float sx : {-1.0f, 1.0f})
+        for (const float sy : {-1.0f, 1.0f})
+            fenceRun(m, {at(sx * gx, sy), at(sx, sy), at(sx, sy * gy)}, s, ground, lod, panels);
+}
+
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
                    std::vector<FencePanel>* panels) {
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
+        if (isPark(plot)) {
+            addParkHedge(m, plan, cell, plot, lod, panels);
+            continue;
+        }
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         addPlotFences(m, plan, cell, plot, lod, panels);
