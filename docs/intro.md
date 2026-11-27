@@ -28,7 +28,7 @@ so what the street shows matters most.
   - a release build with zero warnings (`-Wall -Wextra -Werror`);
   - the release tests (about 20 s), or the touched areas with `-tc=`;
   - **one** `--shot` reviewed;
-  - a `ROADMAP.md` line, the domain article updated, and a commit.
+  - its `ROADMAP.md` entry removed, the article it touches updated, and a commit.
 - **Stage end, or a step touching the renderer or streaming:**
   - the debug build and the full debug suite (UBSan and assertions, about 260 s with every
     core busy, so not per step);
@@ -37,6 +37,5 @@ so what the street shows matters most.
   - a `stage-N` tag.
 - **Code rules:** in `CLAUDE.md` (files under 400 lines, pure and tested procedural code,
   `rng::hash` only, CRLF).
-- **Numbering:** stages 0–18 were planned as stages and split into lettered steps. From 20 on,
-  work came as review fixes numbered as single steps (20–36). Stage 19, Missions, was planned
-  early and is still ahead.
+- **Numbering:** steps carry the next free number. Missions keep the stage number they got
+  early, 19.

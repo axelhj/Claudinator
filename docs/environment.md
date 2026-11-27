@@ -1,0 +1,161 @@
+# Environment
+
+The world the seed makes: its look, the plan, roads, buildings and where plants grow. All of
+it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the plan.
+
+## Direction
+
+- **Feel:** a sunny US-coast town in the Charleston / Savannah / Galveston mould.
+- **Downtown:** glass towers and brick blocks behind a gentle beach, on paved slab ground with
+  parks.
+- **Residential:** pastel clapboard Victorians with contrasting trim, bay windows, porches and
+  shingle roofs.
+- **Inland:** warehouses and industry, then farms with barns, crop fields, pasture and dirt
+  tracks.
+- **Wild land:** mixed broadleaf, live oak and pine forest on hills and a ridge. Palms near
+  the shore.
+- **Light:** bright sun, cumulus clouds of varied size and darkness, ACES tonemapping.
+- **Taste:** what the user asked for is in [what the user wants](README.md#what-the-user-wants).
+
+## Generation
+
+### The plan (one per seed, `town::Plan`)
+- **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
+  a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island
+  slides to fit the town, not the other way round.
+- **Neighbourhoods:**
+  - About 600 m apart, with greenbelts between them.
+  - Each has a zone (downtown, office, residential or industrial), a street frame turned in
+    15° steps, a reach and a density.
+- **Streets** are grown, not gridded:
+  - A collector runs both ways from the centre, with branches every 60–115 m to one or both
+    sides.
+  - Branches drift as they go, join a street they come near, or end in a cul-de-sac.
+  - Downtown alone gets an irregular grid.
+- **Main roads:**
+  - A wandering ring road (330–650 m out) runs through built land round downtown.
+  - Spokes join it.
+  - Arterials link the neighbourhoods along a minimum spanning tree.
+- **Plots** line the streets. Downtown plots are 18–34 m; 7 % of them, and the plaza, are
+  parks.
+- **Farms:**
+  - Sites sit on a jittered 600 m grid; each point belongs to the nearest site's farm.
+  - Each farm has its own field grid (100–160 × 80–130 m, turned) with a crop per field, and
+    its farmyard field is pasture.
+  - A farmstead (barn and farmhouse) stands where the site is farmland at least 40 m off the
+    main roads.
+- **Farm tracks** (`tracks.cpp`): every farmstead gets one.
+  - The track leaves the yard to the front and runs along field edges.
+  - It crosses at most half a field to the nearest road and ends where it first meets one.
+  - Where that route would cross built land or sea, it goes straight from the yard's edge
+    instead.
+
+### Cells (`gen::generateCell`, on worker threads)
+- **Placements:**
+  - buildings on their plots;
+  - sheds in back yards;
+  - farmsteads;
+  - parks: no building, trees on a loose 10 m grid, bush clumps, a hedge with a gap in each
+    side.
+- **Ground:**
+  - terrain;
+  - crop fields (draped);
+  - farm tracks (two ruts);
+  - the canopy shell;
+  - roads ([roads](#roads));
+  - downtown paving (`CityGround`: 4 m slabs out to 40 m from a street, not on the plaza or
+    parks).
+- **Fences:**
+  - Every residential and industrial plot is fenced, built or empty; 8 % of front yards are
+    open.
+  - Post-and-rail fences run along arterials through farmland, open where a farm track meets
+    the road.
+  - None stand round fields.
+- **Plants:** gardens, street trees, parks and forest. Forest grows on wild land and upland
+  pasture, off roads, plots and tracks. How they are drawn is in
+  [Rendering](rendering.md#trees-and-plants).
+
+### On purpose
+- **Fields are dropped, not cut:** a field a farm track crosses stays grass; cutting it
+  would leave odd slivers.
+- **Pads:** a building's pad is the highest ground under its footprint, with a skirt down
+  ([buildings](#buildings)).
+
+## Roads
+
+Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
+`road_corner`, `road_parts.hpp`).
+
+### How they are built
+- **Polylines of straight segments.** Bends are mitred, so neighbouring strips meet on the
+  bisector.
+- **Height:** the highest ground within 4 m plus 0.12 m, taken at every vertex, so roads
+  follow the land.
+- **Stacked by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5. The higher road
+  covers a junction. Junctions are shared vertices.
+- **Sidewalks:**
+  - Cut back from other carriageways and closed by rounded corner pieces at junctions.
+  - Kerb faces where they meet the carriageway.
+  - Painted lines stop at junctions.
+- **Cul-de-sacs:**
+  - A bulb of radius width/2 + 3.5 m with a sidewalk ring.
+  - Bulbs and joint discs are fans in rings about 3 m apart, each vertex at road height, so
+    they lie on slopes.
+  - After the network is grown, a dead end whose bulb would reach another road either runs on
+    and joins it or ends a point sooner (`settleDeadEnds`). Nothing is allowed to cross a
+    road or turn back on itself.
+- **Banks:** the outer edges slope down to the ground in a 1.6 m bank of terrain material
+  (grass, or paving downtown), ending just under the ground. Under them is a skirt.
+- **LOD:**
+  - Pieces are re-cut at 8 / 16 / 32 m.
+  - Coarse LODs lift a little against bulging terrain.
+  - LOD 2 drops sidewalks and kerbs.
+
+### On purpose
+- **Banks instead of walls:** standing on the highest ground means a road sits up to half a
+  metre above a slope. A vertical edge showed that as a wall.
+- **Lane graph from the roads:** traffic drives on lanes built from these polylines
+  ([traffic and pedestrians](gameplay.md#traffic-and-pedestrians)).
+
+## Buildings
+
+### Types
+- **Office:** 2–5 storeys of curtain wall, ribbon windows or punched precast, with a lobby,
+  a parapet and plant on the roof.
+- **High-rise:** an optional podium, a tower of 1–3 setback tiers and a crown (spire,
+  pyramid, stepped, mast or flat with plant).
+- **Victorian:**
+  - 1–3 storeys, sash windows with trim, bay windows and a turret on some.
+  - A front, side or hip gable roof with dormers or an attic window, and a chimney.
+  - Usually a porch.
+- **Barn:** at farmsteads. Gable end to the street, sliding doors, a gambrel or gable roof.
+- **Warehouse:** in industry. Corrugated steel with roll-up dock doors and an office annex.
+- **Shed:** a garden shed or garage at the back of a yard.
+- **Showcase panel:** `--building T --bseed N` puts any type on the plaza lot, and an ImGui
+  panel rerolls it.
+
+### How they are built
+- **Params, then mesh:** `randomBuilding(type, seed, lot, front)` makes params, then
+  `generateBuilding(m, params, lod)` builds the mesh. Each type has its own file.
+- **Facades** (`facade`) repeat window modules per bay. The ground floor can have its own type
+  (shops, a door), and so can the top floor (attic).
+  - LOD 0: full window modules with reveals, frames and trim.
+  - LOD 1: glass panes on a plain wall.
+  - LOD 2: a painted facade.
+- **Windows** are interior-mapped: a room shows behind the glass. Each pane's id holds its
+  kind (home, office, shop or curtain wall) and a seed.
+- **Pads:** the pad is the highest ground under the footprint, with a foundation skirt down
+  to the ground.
+- **Porches** (Victorian):
+  - On the door bay, clear of bay windows and the turret.
+  - A deck flush with the door's 3 cm threshold, and steps centred on the door.
+  - Posts at the corners and either side of the steps, never in front of them; long spans
+    split evenly.
+  - Front and side rails with balusters (LOD 0), a beam, and a shingled lean-to roof under
+    the main eaves.
+- **Colliders:** one box round the main body. The porch is outside it and has no collider
+  yet (see [ROADMAP.md](ROADMAP.md)).
+
+### On purpose
+- **Door threshold of 3 cm:** a door opening right at the floor put its recess floor in the
+  foundation's top face, and the two flickered.

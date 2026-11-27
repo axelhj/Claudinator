@@ -1,10 +1,10 @@
 # town — procedural coastal town (C++20 / OpenGL 4.6, no engine)
 
 Read first: `docs/intro.md` (the project, tech choices, how we work) and `docs/ROADMAP.md`
-(known issues and the next steps, the only step list). `docs/README.md` is the index of the
-domain articles (user wishes, decisions, style, generation, roads, buildings, trees, rendering,
-sky, physics, gameplay, people, NPCs): read the ones a task touches. Keep each current and short;
-finished steps go into their domain article, not the roadmap.
+(known issues and the next steps, the only step list). `docs/README.md` is the index, with what
+the user wants and the cross-cutting decisions; the articles are `environment.md`,
+`rendering.md` and `gameplay.md`: read the ones a task touches. Keep each current and short;
+no step history in the docs.
 
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`): vendored / generated.

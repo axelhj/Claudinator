@@ -1,9 +1,12 @@
 # Gameplay
 
-What the play should feel like is in [user-wishes.md](user-wishes.md). Missions are planned
-in [ROADMAP.md](ROADMAP.md).
+The game on top of the world: the player, physics, people and the traffic and pedestrians
+round the player. What it should feel like is in [README](README.md#what-the-user-wants);
+missions are planned in [ROADMAP](ROADMAP.md).
 
-## Controls
+## Player and controls
+
+### Controls
 - **Mouse:** click to capture it, or hold the right button. Esc frees it and opens the menu.
 - **Fly mode:** WASD, Q/E down/up, Shift fast, the wheel sets the speed.
 - **Third person** (Tab toggles):
@@ -13,9 +16,9 @@ in [ROADMAP.md](ROADMAP.md).
   - E gets in or out of a car.
 - **F5** reloads shaders and rebakes the sky, materials and impostors.
 
-## Player and camera
-- **Player:** a CharacterVirtual capsule ([physics.md](physics.md)) with the procedural
-  human's animator ([people.md](people.md)): idle, walk and run blended by speed, jump, fall
+### Player and camera
+- **Player:** a CharacterVirtual capsule ([physics](#physics)) with the procedural
+  human's animator ([people](#people)): idle, walk and run blended by speed, jump, fall
   and land, plus an aim layer on the right arm.
 - **Follow camera** (`follow_camera`), on springs:
   - It orbits, swings behind the direction of travel after a moment, and aims a little ahead
@@ -28,22 +31,119 @@ in [ROADMAP.md](ROADMAP.md).
 - **Tab back to play** loads the colliders where the camera is and puts the player there,
   out of any car.
 
-## Menu and new game
+### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
   random).
 - **Esc menu:** resume, new game or quit. A new game rebuilds the world, the people and the
   renderer.
 - **Skipping it:** `--no-menu`, shots, `--flyover` and `--frames` never show it.
 
-## Test hooks
+### Test hooks
 - `--play` and `--act aim / run / drive / watch / shoot / knock` take shots of play states.
 - `--view <name>` uses the named views in `src/views.hpp`.
 
-## History
-- **11:** third person.
-- **13:** animation and the item.
-- **14:** driving.
-- **18:** guns.
-- **21:** menu.
-- **24:** the cast hits cars.
-- **27:** the camera lead.
+## Physics
+
+Only the 3×3 cells round the player have colliders (`play` streams them). Everything here is
+pure, with Jolt and no GL, and tested.
+
+### Colliders (`physics`, `gen/colliders`)
+- **Ground:** the LOD 0 terrain and road triangles themselves, not a heightfield. Feet sit on
+  what is drawn, kerbs included.
+- **Buildings:** one box each round the main body. Porches have no collider yet (step 37).
+- **Hedges and walls:** static boxes. **Tree trunks and bushes:** static cylinders, in one
+  compound body per cell.
+- **Fence panels:** each cut-out panel is a 20 kg board, asleep until hit, then it falls
+  loose.
+  - A knocked panel is drawn skinned (bit 31 of the id) and cut out of the cell mesh where it
+    stood: the 48 nearest holes (`fence.glsl`).
+  - The posts stay, and so does the shadow of the baked panel.
+- **Player:** a CharacterVirtual capsule (`player`).
+
+### Cars (`vehicle`, `cars`)
+- **Parked cars** in collider cells are dynamic boxes that sleep until touched. Once moved or
+  driven, a car is drawn from its body through the skinned path, and its instance is scaled
+  to zero.
+  - Knocked cars go back to their slot when the cell's colliders drop.
+  - Driven cars stay until 400 m away.
+  - Ground friction is 0.8.
+- **Arcade handling:**
+  - Four-wheel drive. Tyre friction is 2–3× Jolt's (Jolt grips with sqrt(tyre × ground)),
+    and the rear grips more than the front, so the tail stays put.
+  - 0–72 km/h in 2.7 s; a 20 m turning radius at 65 km/h with 2.5° slip.
+- **Stable on four wheels:**
+  - The centre of mass sits 0.12 m up, below the axles.
+  - Downforce grows with speed squared (0.8 g at 30 m/s), and gravity is 1.5 g stronger in
+    the air.
+  - The result: a full-lock turn at 140 km/h keeps four wheels down, and a hump is a hop.
+- **Crash kicks** are faked: a car meeting a car or a wall at over 5 m/s gets an up, sideways
+  and spin velocity, once per 0.6 s. It goes sideways by its own normal, so a head-on pair
+  parts.
+- **Shot tyres** go flat: a smaller wheel radius and less grip, so that corner sags.
+
+### People
+- **Ragdolls only while down:**
+  - A person knocked over (by a car, a shot, or a sprinting player) becomes an 11-part
+    ragdoll from the animated pose.
+  - When it lies still (3 s for walkers, 2.5 s for the player), the animator takes the pose
+    and plays getting up from the back or from the front.
+- **Pedestrian bodies:** kinematic capsules on their own layer, met only by the player and by
+  rays. Cars knock walkers over by footprint (over 3 m/s), not by contact.
+- **No wheel contact:** wheels never meet people or limbs, because cars would climb them.
+- **Shots are rays from the camera**, not from the gun: the crosshair is what hits.
+
+### On purpose
+- **No stiff anti-roll bars:** they made the car unstable.
+- **A car never stops dead on a person:** pedestrians are not solid to cars (see above).
+
+## People
+
+Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see every variant.
+
+### How they are made
+- **Rig:** 20 bones, sized by sex, height and girth. Rest rotations are identity, so clip
+  rotations are about the character's own axes.
+- **Clips:**
+  - Authored as key poses, with the legs solved by IK: feet planted, torso upright, arms calm.
+  - Clips play in place; the controller moves the body.
+  - Aiming blends the Aim clip on a right-arm mask.
+- **Animator:** a locomotion state machine with crossfades and lean, an aim layer, and an
+  item in the hand or at the hip.
+- **Bodies:**
+  - Elliptic tubes blended across the joints.
+  - Painted per triangle, so clothes have crisp edges.
+  - Faces with nose, ears and eyes; skin tones; hair or a hat.
+- **Outfits:** tracksuits, flannel and jeans, polos, blazers, dresses.
+- **Variants:** 24 per seed, with 0 the player. Each is one skinned mesh. Skin weights are
+  quantised to sum to exactly 255, and the matrices carry the render offset.
+- **Getting up after a ragdoll:** from the back (Death played backwards) or from the front
+  (GetUpFront) ([physics](#physics)).
+
+## Traffic and pedestrians
+
+Both live only near the player. None exist in fly mode.
+
+### Traffic (`traffic/*`)
+- **Lane graph:** built from the roads, driving on the right. Lanes run inside kerbside
+  parking, and links join them at junctions. Dead ends turn round.
+- **Cars:** up to 20, and every one is a Jolt vehicle, so crashes are physical.
+  - They spawn 70–200 m away on lanes over loaded colliders.
+  - They are removed past 260 m, or when wrecked out of the way.
+- **Drivers:** pure pursuit with a state machine: cruise, follow, yield, crashed, recover and
+  rejoin.
+  - They sense along their route, not along a straight ray, so bends work.
+  - They see traffic, the player, driven and knocked cars, and pedestrians (cars stop for
+    them).
+- **Junctions:** held first come, first served, with 6 s of patience so nothing deadlocks.
+- **Hit cars** react physically, then carry on where they were going.
+
+### Pedestrians (`crowd/*`)
+- **Sidewalk graph:** walkways on the sidewalks, links round corners and marked crossings.
+- **Walkers:** 40 of them.
+  - They stand on the colliders by a ray down.
+  - Each has its own Animator and one of the people variants ([people](#people)).
+- **What they do:**
+  - Walk, wait at crossings (12 s patience), and mostly turn corners rather than cross.
+  - Dodge, flee threats, get knocked down, get up and carry on.
+- **Bodies:** a kinematic capsule on its own layer ([physics](#physics)). People shove
+  each other aside by steering, not by physics.

@@ -1,7 +1,7 @@
 # Roadmap
 
-Known issues and the next steps, and nothing else. Finished work goes into its domain article
-(index: [README.md](README.md)) and git history; its line here is deleted.
+Known issues and the next steps, and nothing else. When a step is done, its entry is deleted
+here and the article it touches is updated (index: [README.md](README.md)).
 
 ## Known issues
 - **Roads:**
