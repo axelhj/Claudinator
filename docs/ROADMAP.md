@@ -48,6 +48,10 @@ details of finished steps are in git history (tags `stage-N`).
   drawn with early depth tests (`pbr_solid.frag`), bark knots close the branch joints; palms
   keep billboards, live oaks lost their moss. Plants 0.52 ms avg / 5.3 ms p99 (was 1.41 /
   18.7, ~9 % of the frame); flyover 173 fps, p99 12.2 ms.
+- **21** Menu: a crude ImGui start screen over the town (start, seed typed or random, new game
+  rebuilds world, people and renderer), Esc opens it (resume, new game, quit); `--no-menu`,
+  shots, flyover and `--frames` skip it. Lanes no longer go NaN on repeated road points (seeds
+  1, 7, 99 crashed). Flyover 172 fps, p99 12.3 ms.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -70,6 +74,3 @@ details of finished steps are in git history (tags `stage-N`).
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
 - **19 Missions** (was 17; not yet).
-- **21 Menu:** a crude start screen (start, seed typed or random, new game with it); Esc
-  returns there (resume, new game, quit). `--no-menu` skips it; shots, flyover and `--frames`
-  never show it.

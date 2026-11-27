@@ -19,6 +19,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
+./build/debug/town.exe --no-menu                           # straight into the town (no start menu)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
 ./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive
 ./build/release/town.exe --view streets --play --act watch --shot out.png  # traffic, camera at the view
@@ -30,12 +31,12 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --building highrise --bseed 2 --view hr-south-far --off mullions --shot out.png  # feature off
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
-the mouse (Esc frees, Esc again quits) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
+the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
 Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right button aim, E car in / out), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (args, window, loop), `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (window, loop, `Game` per seed), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked

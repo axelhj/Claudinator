@@ -8,6 +8,8 @@
 
 #include <doctest.h>
 
+#include <cmath>
+
 #include <chrono>
 
 namespace {
@@ -236,4 +238,12 @@ TEST_CASE("traffic: fills the loop round the player and keeps its gaps") {
     CHECK(crashed <= 3);
     for (std::size_t i = 0; i < cars.size(); ++i)
         for (std::size_t j = i + 1; j < cars.size(); ++j) CHECK(glm::distance(cars[i].pos, cars[j].pos) > 3.0f);
+}
+
+TEST_CASE("lanes: offset lines survive repeated points and turning back") {
+    const std::vector<glm::dvec2> line{{0, 0}, {10, 0}, {10, 0}, {20, 0}, {10, 0}};
+    const std::vector<glm::dvec2> out = traffic::offsetLine(line, 2.0);
+    REQUIRE(out.size() == 4);
+    for (const glm::dvec2& q : out) CHECK((std::isfinite(q.x) && std::isfinite(q.y)));
+    CHECK(out[0].y == doctest::Approx(2.0));  // right of +x travel is +y here
 }

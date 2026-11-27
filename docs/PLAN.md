@@ -109,6 +109,9 @@ mostly on the ground: what the street shows matters most.
   hit goes flat (smaller wheel radius, less grip). **Crash kicks** are faked: a car meeting a
   car or a wall over 5 m/s gets an up, sideways (by its own normal, so a head-on pair parts)
   and spin velocity, once per 0.6 s.
+- **A new game rebuilds everything:** World, People and Play are one `Game` per seed (main.cpp);
+  the renderer is re-made too (drops every streamed cell, re-bakes in a second or two) rather
+  than taught to forget a world.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

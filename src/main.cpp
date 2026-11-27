@@ -16,9 +16,11 @@
 //   --play         start in third person at the view's position (--shot waits for the
 //                  player to stand); --act run / aim / drive keeps the player doing that,
 //                  --act shoot fires at the nearest pedestrian, --act knock throws the
-//                  player as if hit by a car, --act watch stands 25 s (traffic comes by), the camera kept at the view
-// Controls: left-click the scene to capture the mouse for looking (Esc releases;
-//           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
+//                  player as if hit by a car, --act watch stands 25 s (traffic comes by),
+//                  the camera kept at the view
+//   --no-menu      no start menu (shots, --flyover and --frames never show it)
+// Controls: left-click the scene to capture the mouse for looking (Esc releases it and opens
+//           the menu: menu.hpp), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
 //           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right button
 //           (mouse captured) aim, E get in / out of a car (WASD drive, Space handbrake).
@@ -28,6 +30,8 @@
 #include "gen/building.hpp"
 #include "gl.hpp"
 #include "input.hpp"
+#include "menu.hpp"
+#include "options.hpp"
 #include "overlay.hpp"
 #include "people.hpp"
 #include "plan.hpp"
@@ -48,8 +52,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
-#include <cstdlib>
-#include <cstring>
+#include <memory>
 #include <string>
 #include <thread>
 #include <utility>
@@ -75,57 +78,14 @@ constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / upl
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
 
-struct Options {
-    unsigned long seed = 42;
-    std::string view = "default";
-    std::string shot, map;  // empty = interactive / no island map
-    std::string act;        // with --play: "run", "aim" or "drive" (for shots)
-    long frames = -1;  // -1 = run until closed
-    bool lodTint = false, flyover = false, play = false, lineup = false;
-    std::string building;  // showcase type, empty = none
-    unsigned long bseed = 1;
-    int blod = 0;
-    unsigned debugOff = 0;  // Renderer::DebugOff bits
+// What one seed makes: the world streamed round the camera, its people, the game (play.hpp).
+struct Game {
+    unsigned long seed;
+    World world;
+    People people;
+    Play play;
+    Game(unsigned long s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
 };
-
-unsigned parseDebugOff(const std::string& list) {
-    unsigned mask = 0;
-    if (list.find("shadows") != std::string::npos) mask |= Renderer::kNoShadows;
-    if (list.find("mullions") != std::string::npos) mask |= Renderer::kNoMullions;
-    if (list.find("interior") != std::string::npos) mask |= Renderer::kNoInterior;
-    if (list.find("painted") != std::string::npos) mask |= Renderer::kNoPainted;
-    return mask;
-}
-
-Options parseArgs(int argc, char** argv) {
-    Options o;
-    for (int i = 1; i < argc; ++i) {
-        const char* a = argv[i];
-        const bool hasValue = i + 1 < argc;
-        if (!std::strcmp(a, "--lod-tint")) o.lodTint = true;
-        else if (!std::strcmp(a, "--flyover")) o.flyover = true;
-        else if (!std::strcmp(a, "--play")) o.play = true;
-        else if (!std::strcmp(a, "--lineup")) o.lineup = true;
-        else if (!hasValue) break;
-        else if (!std::strcmp(a, "--seed")) o.seed = std::strtoul(argv[++i], nullptr, 10);
-        else if (!std::strcmp(a, "--view")) o.view = argv[++i];
-        else if (!std::strcmp(a, "--shot")) o.shot = argv[++i];
-        else if (!std::strcmp(a, "--act")) o.act = argv[++i];
-        else if (!std::strcmp(a, "--map")) o.map = argv[++i];
-        else if (!std::strcmp(a, "--frames")) o.frames = std::strtol(argv[++i], nullptr, 10);
-        else if (!std::strcmp(a, "--building")) o.building = argv[++i];
-        else if (!std::strcmp(a, "--bseed")) o.bseed = std::strtoul(argv[++i], nullptr, 10);
-        else if (!std::strcmp(a, "--off")) o.debugOff = parseDebugOff(argv[++i]);
-        else if (!std::strcmp(a, "--blod")) o.blod = int(std::strtol(argv[++i], nullptr, 10));
-    }
-    return o;
-}
-
-const View* findView(const std::string& name) {
-    for (const View& v : kViews)
-        if (name == v.name) return &v;
-    return nullptr;
-}
 
 bool fail(const char* what) {
     std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
@@ -195,28 +155,31 @@ bool run(const Options& opt) {
     ImGui_ImplOpenGL3_Init("#version 460 core");
 
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    World world(opt.seed, threads);
-    const terrain::Island& island = world.island();
-    const float plaza = float(island.plazaHeight());
-    renderer.setPlazaHeight(plaza);
-
+    auto game = std::make_unique<Game>(opt.seed, threads);
     Camera camera;
-    camera.ground = &island;
-    placeView(camera, *view, island);
+    const auto setUp = [&] {  // the renderer and camera for the game's seed
+        const terrain::Island& island = game->world.island();
+        renderer.setPlazaHeight(island.plazaHeight());
+        // The player (variant 0) and the pedestrians: procedural people (people.hpp).
+        const People& people = game->people;
+        renderer.initCharacters(people.rigs(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
+        camera = Camera{};
+        camera.ground = &island;
+        placeView(camera, *view, island);
+    };
+    setUp();
     const Camera viewCamera = camera;  // --act watch keeps looking from here
-
-    // The player (variant 0) and the pedestrians: procedural people (people.hpp).
-    const People people(opt.seed);
-    renderer.initCharacters(people.rigs(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
-    Play play(world.plan(), &people);
+    Menu menu;
+    menu.open = opt.menu();
+    menu.setSeed(opt.seed);
     bool playing = opt.play;
     if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
         const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
         const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
-        play.spawn({at.x, at.y}, camera.yaw);
+        game->play.spawn({at.x, at.y}, camera.yaw);
     } else if (playing) {
-        play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+        game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
     }
 
     FrameStats stats;
@@ -232,6 +195,9 @@ bool run(const Options& opt) {
     float flown = 0.0f;  // metres
     FlyoverReport report;
     for (long frame = 0; running && frame != opt.frames; ++frame) {
+        World& world = game->world;
+        Play& play = game->play;
+        const float plaza = float(world.island().plazaHeight());
         glm::vec2 mouseDelta{0.0f};
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -241,10 +207,12 @@ bool run(const Options& opt) {
                 case SDL_EVENT_QUIT: running = false; break;
                 case SDL_EVENT_KEY_DOWN:
                     if (event.key.key == SDLK_ESCAPE) {
-                        if (captured) captured = false;
+                        if (opt.menu()) menu.open = !(menu.open && menu.inGame), captured = false;
+                        else if (captured) captured = false;
                         else running = false;
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
+                    if (menu.open) break;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing) play.toggleCar();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
@@ -253,7 +221,7 @@ bool run(const Options& opt) {
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                    if (uiMouse && !captured) break;
+                    if ((uiMouse && !captured) || menu.open) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
                     if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
@@ -291,6 +259,7 @@ bool run(const Options& opt) {
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
+        } else if (menu.open) {  // paused
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
@@ -317,7 +286,7 @@ bool run(const Options& opt) {
             if (playing && opt.act != "watch" && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
             if (playing) play.walkers(variants, feetOf, joints);
             if (opt.lineup)  // every variant in rows from the view's target on
-                lineup(people, {view->target.x, island.ground({view->target.x, view->target.z}), view->target.z},
+                lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
             renderer.setCharacters(variants, feetOf, joints);
             std::vector<VehicleDraw> cars;
@@ -337,8 +306,28 @@ bool run(const Options& opt) {
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : 2.0f))
                       ? settled + 1 : 0;
 
-        if (playing && play.aiming()) drawCrosshair();
-        if (opt.shot.empty()) {
+        if (playing && play.aiming() && !menu.open) drawCrosshair();
+        switch (menu.draw(SDL_GetPerformanceCounter())) {
+            case MenuAction::NewGame:
+                if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch
+                    game.reset();
+                    renderer = Renderer();
+                    if (!renderer.init(TOWN_SHADER_DIR)) return false;
+                    if (type) renderer.setShowcase(showcase.mesh());
+                    game = std::make_unique<Game>(menu.seed(), threads);
+                    std::printf("new game, seed %lu\n", menu.seed());
+                    setUp();
+                }
+                playing = true;
+                game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+                menu.open = false, menu.inGame = true;
+                ImGui::EndFrame();
+                continue;  // the old world's references are gone
+            case MenuAction::Resume: menu.open = false; break;
+            case MenuAction::Quit: running = false; break;
+            case MenuAction::None: break;
+        }
+        if (opt.shot.empty() && !menu.open) {
             drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),
                         lodTint, debugOff);
             if (showcase.drawPanel()) renderer.setShowcase(showcase.mesh());

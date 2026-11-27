@@ -1,0 +1,54 @@
+// The start menu (ImGui, app only): a crude screen over the town. New game (with the seed typed
+// in, or a random one), resume a game in progress, quit. Esc in the game opens it again; Esc in
+// the menu resumes. --no-menu (and scripted runs) never show it.
+#pragma once
+
+#include "rng.hpp"
+
+#include <imgui.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+
+enum class MenuAction { None, NewGame, Resume, Quit };
+
+struct Menu {
+    bool open = false;
+    bool inGame = false;   // a game is running (Resume shown)
+    char seedText[24] = "42";
+
+    void setSeed(unsigned long seed) { std::snprintf(seedText, sizeof seedText, "%lu", seed); }
+    unsigned long seed() const { return std::strtoul(seedText, nullptr, 10); }
+
+    // Draws the menu if open; `ticks` (any changing number) seeds the random button.
+    MenuAction draw(std::uint64_t ticks) {
+        if (!open) return MenuAction::None;
+        const ImGuiIO& io = ImGui::GetIO();
+        ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, io.DisplaySize, IM_COL32(10, 14, 20, 140));
+        ImGui::SetNextWindowPos({io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
+        ImGui::SetNextWindowSize({320, 0});
+        const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
+                                       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
+        MenuAction action = MenuAction::None;
+        if (ImGui::Begin("menu", nullptr, flags)) {
+            ImGui::SetWindowFontScale(1.6f);
+            ImGui::TextUnformatted("town");
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::TextDisabled("a procedural coastal town");
+            ImGui::Separator();
+            const ImVec2 wide(-1.0f, 34.0f);
+            if (inGame && ImGui::Button("Resume", wide)) action = MenuAction::Resume;
+            ImGui::TextUnformatted("Seed");
+            ImGui::SetNextItemWidth(200.0f);
+            ImGui::InputText("##seed", seedText, sizeof seedText, ImGuiInputTextFlags_CharsDecimal);
+            ImGui::SameLine();
+            if (ImGui::Button("Random")) setSeed((unsigned long)(rng::hash(ticks, 0x5EED) % 1000000u));
+            if (ImGui::Button(inGame ? "New game" : "Start", wide)) action = MenuAction::NewGame;
+            if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
+            ImGui::TextDisabled("Esc: menu   Tab: walk / fly");
+        }
+        ImGui::End();
+        return action;
+    }
+};

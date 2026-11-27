@@ -36,15 +36,19 @@ void measure(Lane& l) {
     for (std::size_t i = 1; i < l.pts.size(); ++i) l.at[i] = l.at[i - 1] + glm::length(l.pts[i] - l.pts[i - 1]);
 }
 
-std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& p, double d) {
+std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& line, double d) {
+    // Repeated points (some roads have them) would make zero-length directions: NaN.
+    std::vector<glm::dvec2> p;
+    for (const glm::dvec2& q : line)
+        if (p.empty() || glm::distance(p.back(), q) > 1e-4) p.push_back(q);
+    if (p.size() < 2) return p;
     std::vector<glm::dvec2> out;
     for (std::size_t i = 0; i < p.size(); ++i) {
-        const glm::dvec2 a = glm::normalize(p[std::min(i + 1, p.size() - 1)] - p[i == 0 ? 0 : i - 1]);
-        glm::dvec2 n = rightOf(a);
-        if (i > 0 && i + 1 < p.size()) {
-            const glm::dvec2 r0 = rightOf(glm::normalize(p[i] - p[i - 1]));
-            n = r0 / std::max(glm::dot(r0, n), 0.5);
-        }
+        const glm::dvec2 r0 = rightOf(glm::normalize(i == 0 ? p[1] - p[0] : p[i] - p[i - 1]));
+        glm::dvec2 n = r0;
+        const glm::dvec2 span = p[std::min(i + 1, p.size() - 1)] - p[i == 0 ? 0 : i - 1];
+        if (i > 0 && i + 1 < p.size() && glm::length(span) > 1e-9)  // mitred at a bend
+            n = r0 / std::max(glm::dot(r0, rightOf(glm::normalize(span))), 0.5);
         out.push_back(p[i] + n * d);
     }
     return out;
