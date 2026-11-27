@@ -6,6 +6,7 @@
 // arc length: lane -> link -> lane...
 #pragma once
 
+#include "grid.hpp"
 #include "plan.hpp"
 
 #include <glm/glm.hpp>
@@ -22,6 +23,7 @@ struct Lane {
     std::vector<int> next;   // lanes that may follow (links after a road lane, a lane after a link)
     int node = -1;           // a road lane: the node it arrives at; a link: the node it crosses
     bool link = false;
+    bool crossing = false;   // sidewalks: a link over a road
     float speed = 10.0f;     // m/s
     double halfWidth = 4.5;  // half the road's carriageway (links: the widest arriving)
 
@@ -49,5 +51,19 @@ struct Lanes {
 // Lane offset from the centre line for a road of this kind and width.
 double laneOffset(const town::Road& road);
 Lanes buildLanes(const town::Plan& plan);
+
+// Shared by the lane and sidewalk graphs (sidewalks.hpp).
+// A road between two nodes: points [i0, i1] of roads[road].
+struct Stretch {
+    std::size_t road, i0, i1;
+    int n0, n1;
+};
+// The nodes (pos and degree) and stretches of the road net.
+void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, std::vector<Stretch>& out);
+void measure(Lane& l);
+// The polyline offset `d` right of travel (mitred), and with metres cut off each end.
+std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& p, double d);
+std::vector<glm::dvec2> trimLine(const std::vector<glm::dvec2>& p, double from, double to);
+std::uint64_t cellKey(grid::CellCoord c);
 
 }  // namespace traffic
