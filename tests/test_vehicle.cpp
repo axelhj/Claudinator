@@ -107,3 +107,43 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
     cars.dropCell({0, 0});  // the knocked car goes back to its slot; the driven one stays
     CHECK(cars.hidden().size() == 1);
 }
+
+TEST_CASE("vehicle: quick off the line, grips and turns tightly at speed") {
+    phys::World w;
+    floor(w);
+    phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
+    run(w, car, {}, 1.0f);
+    float t = 0.0f;
+    while (car.forwardSpeed() < 20.0f && t < 15.0f) run(w, car, {1.0f, 0.0f, false}, 0.1f), t += 0.1f;
+    MESSAGE("0-72 km/h in " << t << " s");
+    CHECK(t < 4.5f);
+    // Full lock at speed for a second and a half: the turning radius and how far the velocity
+    // points away from the nose (drift).
+    float yawRate = 0.0f, slip = 0.0f;
+    for (int i = 0; i < 15; ++i) {
+        const float h0 = car.heading();
+        run(w, car, {0.15f, 1.0f, false}, 0.1f);
+        yawRate = std::remainder(car.heading() - h0, 6.2831853f) / 0.1f;
+        const glm::vec3 v = car.velocity(), f = glm::vec3(car.body(1.0f)[2]);
+        slip = std::max(slip, std::acos(std::clamp(glm::dot(glm::normalize(glm::vec2(v.x, v.z)),
+                                                            glm::normalize(glm::vec2(f.x, f.z))), -1.0f, 1.0f)));
+    }
+    const float speed = glm::length(car.velocity()), radius = speed / std::max(std::abs(yawRate), 1e-3f);
+    MESSAGE("at " << speed << " m/s: radius " << radius << " m, slip " << slip * 57.3f << " deg");
+    CHECK(speed > 14.0f);
+    CHECK(radius < 25.0f);
+    CHECK(slip < 0.1f);  // no drift
+}
+
+TEST_CASE("vehicle: every model gets going quickly") {
+    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Hatchback, gen::Model::Pickup, gen::Model::Van}) {
+        phys::World w;
+        floor(w);
+        phys::Vehicle car(w, gen::carSpec(m), {0.0f, 0.3f, -150.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        float t = 0.0f;
+        while (car.forwardSpeed() < 15.0f && t < 15.0f) run(w, car, {1.0f, 0.0f, false}, 0.1f), t += 0.1f;
+        MESSAGE("model " << int(m) << ": 0-54 km/h in " << t << " s");
+        CHECK(t < 3.5f);
+    }
+}

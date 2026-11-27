@@ -38,7 +38,21 @@ struct FenceSpec {
 // Absolute ground height at a cell-local xz.
 using GroundFn = std::function<float(glm::vec2)>;
 
+// One panel between two posts, for physics (gen/colliders): cut-out panels become loose boards
+// a car knocks over, hedges and walls (solid) stay put.
+struct FencePanel {
+    glm::vec3 a{0.0f}, b{0.0f};  // cell-local ends of its bottom edge (y absolute)
+    float height = 1.0f;
+    float width = 0.06f;          // thickness (solid: the block's)
+    bool solid = false;           // hedge or wall
+    std::uint32_t windowId = 0;   // fenceId (cut-out panels)
+    glm::vec3 color{1.0f};
+};
+// A cut-out panel's mesh on its own: centred on the origin, along x, `height` up y.
+std::vector<Vertex> fencePanelMesh(float length, float height, std::uint32_t windowId, glm::vec3 color);
+
+// With `panels`, also lists the panels there are at LOD 0 (missing ones left out).
 void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec& spec,
-              const GroundFn& ground, int lod);
+              const GroundFn& ground, int lod, std::vector<FencePanel>* panels = nullptr);
 
 }  // namespace gen

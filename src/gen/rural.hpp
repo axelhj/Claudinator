@@ -3,7 +3,7 @@
 // farmhouse in the farmyard of each farm whose site is farmland, off the main roads).
 #pragma once
 
-#include "mesh.hpp"
+#include "gen/fence.hpp"
 #include "plan.hpp"
 
 #include <glm/glm.hpp>
@@ -20,6 +20,7 @@ struct Farmstead {
 };
 std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell);
 
-void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
+                    std::vector<FencePanel>* panels = nullptr);
 
 }  // namespace gen

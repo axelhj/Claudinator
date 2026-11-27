@@ -7,12 +7,12 @@
 // and a wide gate; downtown and offices are open.
 #pragma once
 
-#include "mesh.hpp"
+#include "gen/fence.hpp"
 #include "plan.hpp"
 
 namespace gen {
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
-                   const town::Plot& plot, int lod);
+                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels = nullptr);
 
 }  // namespace gen

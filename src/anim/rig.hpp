@@ -55,6 +55,7 @@ struct SkinVertex {
     glm::u8vec4 joints{0};  // indices into Rig::joints
     glm::vec4 weights{1.0f, 0.0f, 0.0f, 0.0f};
     Material material = Material::TrimPaint;
+    std::uint32_t windowId = 0;  // a fence panel's pattern (fenceId)
 };
 
 struct Rig {

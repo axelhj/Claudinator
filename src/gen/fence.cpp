@@ -60,8 +60,17 @@ std::uint32_t fenceId(FencePattern p, float height) {
     return std::uint32_t(p) | cm << 8;
 }
 
+std::vector<Vertex> fencePanelMesh(float length, float height, std::uint32_t windowId, glm::vec3 color) {
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    m.surface = {Material::Fence, color};
+    m.windowId = windowId;
+    panel(m, {-0.5f * length, 0.0f}, {0.5f * length, 0.0f}, -0.5f * height, height, 0.0f, 0.0f);
+    return v;
+}
+
 void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec& s,
-              const GroundFn& ground, int lod) {
+              const GroundFn& ground, int lod, std::vector<FencePanel>* sink) {
     if (lod >= 2 || pts.size() < 2) return;
     Rng r(s.seed);
     const Look look = lookOf(s);
@@ -77,8 +86,9 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
             const glm::vec2 p = glm::mix(a, b, float(k) / panels), q = glm::mix(a, b, float(k + 1) / panels);
             const float gp = ground(p), gq = ground(q), base = std::max(gp, gq) - 0.03f;
             const float pu = u + len * float(k) / panels;
-            const bool gone = lod == 0 && r.chance(s.missing);
-            const float lean = lod == 0 && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
+            const bool detail = lod == 0 || sink;  // the same random draws as LOD 0
+            const bool gone = detail && r.chance(s.missing);
+            const float lean = detail && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
             const float jitter = r.uniform(-0.08f, 0.08f);
             switch (s.style) {
                 case FenceStyle::Hedge:
@@ -99,6 +109,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                                 : s.style == FenceStyle::BrickWall ? Surface{Material::Brick, s.color}
                                                                    : Surface{Material::Rock, s.color};
                     m.block(f, {{-over, -0.4f}, {l + over, h}}, -w * 0.5f, w * 0.5f, kNoBottomFaces);
+                    if (sink) sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, h, w, true, 0, s.color});
                     if (s.style == FenceStyle::BrickWall && lod == 0) {
                         m.surface = {Material::Concrete, {0.85f, 0.83f, 0.8f}};
                         m.block(f, {{-0.02f, h}, {l + 0.02f, h + 0.07f}}, -w * 0.5f - 0.03f,
@@ -110,6 +121,8 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                     m.surface = {Material::Fence, s.color};
                     m.windowId = id;
                     if (!gone) panel(m, p, q, base, s.height, pu, lean);
+                    if (sink && !gone && lean == 0.0f)  // a leaning panel stays (it is drawn leaning)
+                        sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, s.height, 0.06f, false, id, s.color});
                     m.windowId = 0;
                     if (lod != 0) break;
                     // Posts at both ends of the first panel, then at each panel's far end.

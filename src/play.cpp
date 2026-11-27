@@ -47,6 +47,7 @@ void Play::streamColliders(glm::dvec2 at) {
             it->second.bodies = world_.addStatic(c);
             it->second.loaded = true;
             cars_.addCell(c);
+            fences_.add(c.cell, c.panels);
         }
         done_.clear();
     }
@@ -69,6 +70,7 @@ void Play::streamColliders(glm::dvec2 at) {
         workers_.cancel(entry.first);
         world_.remove(entry.second.bodies);
         cars_.dropCell(c);
+        fences_.remove(c);
         return true;
     });
 }
@@ -79,7 +81,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (aiming_) in.face = true, in.faceYaw = camera.yaw;
     const phys::Vehicle* car = cars_.driven();
     const glm::vec3 focus = car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
-    const glm::dvec2 at = player_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
+    // A spawn (Tab back from flying) loads the colliders where the player is going.
+    const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
     streamColliders(at);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
@@ -87,7 +90,10 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const float ground = float(plan_.island().ground(spawnAt_));
         world_.step();  // the broad phase sees the new bodies
         const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
-        if (player_) player_->teleport(feet);
+        if (cars_.driving()) cars_.leave();  // the car stays where it was
+        doll_.reset();
+        getUp_ = 0.0f;
+        if (player_) player_->teleport(feet), player_->face(spawnYaw_);
         else player_ = std::make_unique<phys::Player>(world_, feet);
         follow_ = FollowCamera{};
         follow_.snap(feet, spawnYaw_);
@@ -128,14 +134,20 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         }
         kicks_.apply(world_, dt);
         updateDoll(dt);
+        fences_.update(focus);
+        focus_ = focus;
     }
     cars_.update(focus);
-    const auto cast = [this](glm::vec3 from, glm::vec3 dir, float maxDist) {
-        return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius);
+    // Other cars block the camera too. The driven one cannot get in front of it: the focus is
+    // over its roof and the camera may not look up past level, so it stays above.
+    const JPH::BodyID own = car ? car->id() : JPH::BodyID();
+    const auto cast = [this, own](glm::vec3 from, glm::vec3 dir, float maxDist) {
+        return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius, true, own);
     };
+    follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
     follow_.aiming = aiming_;
     follow_.range = car ? kCarRange : FollowCamera::kDistance;
-    follow_.height = car ? kCarHeight : FollowCamera::kFocusHeight;
+    follow_.height = car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
     else if (doll_) follow_.update(doll_->hips() - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
     else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);

@@ -68,8 +68,10 @@ public:
     void remove(const std::vector<JPH::BodyID>& ids);
 
     // Distance a sphere of `radius` moves from `from` along unit `dir` before it touches static
-    // scenery; maxDist if nothing is in the way.
-    float sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius) const;
+    // scenery (and, with `cars`, moving bodies but `ignore`: the follow camera keeps out of
+    // cars); maxDist if nothing is in the way.
+    float sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius, bool cars = false,
+                     JPH::BodyID ignore = {}) const;
     // Height of the first static surface below (x, yTop, z), down to yBottom; yBottom if none.
     float groundBelow(float x, float z, float yTop, float yBottom) const;
 

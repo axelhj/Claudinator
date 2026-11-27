@@ -61,6 +61,12 @@ details of finished steps are in git history (tags `stage-N`).
   `clouds-above`); small low puffs and big towering clouds, some grey (coverage map gains
   darkness and height); far plane grows with height, sea quad 50 km. Clouds 0.99 ms (sky was
   0.44); flyover 146 fps, p99 15.5 ms.
+- **24** Driving: four-wheel drive, grippier tyres (rear more), steering kept at speed (0-72
+  km/h 6.4 -> 2.7 s; a 23 -> 20 m turning circle radius at speed with 2.5 deg slip instead of 9); the follow
+  camera's cast hits other cars and stays over the driven car's roof; fence panels are loose
+  boards a car knocks over (drawn skinned, holes cut in the fence), hedges and walls, trunks
+  and bushes solid; Tab back to play loads the colliders where the camera is and puts the
+  player there (out of the car).
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -83,5 +89,3 @@ details of finished steps are in git history (tags `stage-N`).
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
 - **19 Missions** (was 17; not yet).
-- **24 Driving:** more power, grip and steering at speed; the follow camera keeps out of cars;
-  cars hit fences and hedges; Tab back to play puts the player where the camera flew.

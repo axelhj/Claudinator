@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace phys {
 
@@ -58,14 +59,28 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
+        // Grippy, arcade tyres: Jolt grips with sqrt(tyre x ground friction), so these give
+        // about 1.4 to 2.1 on the road (its defaults about 1). The rear grips a little more, so
+        // the tail stays behind the car in a fast turn (the handbrake still swings it out).
+        const float lateral = i < 2 ? 4.6f : 7.0f;
+        w->mLongitudinalFriction.Clear();
+        for (const auto [slip, mu] : {std::pair{0.0f, 0.0f}, {0.06f, 2.6f}, {0.2f, 2.3f}, {1.0f, 1.8f}})
+            w->mLongitudinalFriction.AddPoint(slip, mu);
+        w->mLateralFriction.Clear();
+        for (const auto [deg, mu] : {std::pair{0.0f, 0.0f}, {3.0f, lateral}, {20.0f, lateral * 0.85f}})
+            w->mLateralFriction.AddPoint(deg, mu);
         vehicle.mWheels.push_back(w);
     }
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
-    controller->mEngine.mMaxTorque = 0.8f * spec.mass;  // N m: 0-100 km/h in about 9 s
+    controller->mEngine.mMaxTorque = 0.75f * spec.mass;  // N m: 0-72 km/h in ~3.5 s (vehicle test)
+    controller->mEngine.mMaxRPM = 7000.0f;
     controller->mTransmission.mClutchStrength = 40.0f;
-    controller->mDifferentials.resize(1);
-    controller->mDifferentials[0].mLeftWheel = 0;  // front-wheel drive
-    controller->mDifferentials[0].mRightWheel = 1;
+    controller->mDifferentials.resize(2);  // four-wheel drive: power without wheelspin
+    for (int d = 0; d < 2; ++d) {
+        controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
+        controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
+        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = 0.5f;
+    }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
     vehicle.mAntiRollBars[0].mLeftWheel = 0, vehicle.mAntiRollBars[0].mRightWheel = 1;
@@ -106,9 +121,9 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
-    // Steering eases toward the stick and narrows with speed.
-    const float limit = 1.0f / (1.0f + std::abs(speed) * 0.06f);
-    steer_ += (std::clamp(in.steer, -1.0f, 1.0f) * limit - steer_) * std::min(dt * 6.0f, 1.0f);
+    // Steering eases toward the stick and narrows a little with speed.
+    const float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
+    steer_ += (std::clamp(in.steer, -1.0f, 1.0f) * limit - steer_) * std::min(dt * 8.0f, 1.0f);
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);

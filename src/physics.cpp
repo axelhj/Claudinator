@@ -1,18 +1,22 @@
 #include "physics.hpp"
 
 #include <Jolt/Core/Factory.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/RegisterTypes.h>
 
+#include <algorithm>
 #include <cmath>
 #include <mutex>
 #include <utility>
@@ -101,7 +105,7 @@ World::World() {
     jobs_ = std::make_unique<JPH::JobSystemThreadPool>(JPH::cMaxPhysicsJobs,
                                                        JPH::cMaxPhysicsBarriers, 2);
     system_ = std::make_unique<JPH::PhysicsSystem>();
-    system_->Init(16384, 0, 16384, 8192, layers_->broadPhase, layers_->objectVsBroadPhase,
+    system_->Init(65536, 0, 65536, 16384, layers_->broadPhase, layers_->objectVsBroadPhase,
                   layers_->pairs);
     crashes_ = std::make_unique<Crashes>();
     system_->SetContactListener(crashes_.get());
@@ -165,6 +169,21 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c) {
         s.mFriction = World::kGroundFriction;
         ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
     }
+    if (!c.posts.empty()) {  // trunks and bushes: one compound body
+        JPH::StaticCompoundShapeSettings posts;
+        for (const gen::ColliderPost& p : c.posts) {
+            const float half = 0.5f * p.height;
+            posts.AddShape(toJolt(p.base + glm::vec3(0.0f, half - 0.2f, 0.0f)), JPH::Quat::sIdentity(),
+                           new JPH::CylinderShapeSettings(half, p.radius, std::min(0.05f, 0.5f * p.radius)));
+        }
+        const JPH::ShapeSettings::ShapeResult r = posts.Create();
+        if (r.IsValid()) {
+            JPH::BodyCreationSettings s(r.Get(), origin, JPH::Quat::sIdentity(), JPH::EMotionType::Static,
+                                        layers::kStatic);
+            s.mFriction = World::kGroundFriction;
+            ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
+        }
+    }
     return ids;
 }
 
@@ -176,17 +195,23 @@ void World::remove(const std::vector<JPH::BodyID>& ids) {
     }
 }
 
-float World::sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius) const {
+float World::sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius, bool cars,
+                        JPH::BodyID ignore) const {
+    struct Layers final : JPH::ObjectLayerFilter {
+        bool cars = false;
+        bool ShouldCollide(JPH::ObjectLayer l) const override {
+            return l == layers::kStatic || (cars && l == layers::kMoving);
+        }
+    } layersHit;
+    layersHit.cars = cars;
+    const JPH::IgnoreSingleBodyFilter notIgnored(ignore);
     JPH::SphereShape sphere(radius);
     sphere.SetEmbedded();
     const JPH::RShapeCast cast(&sphere, JPH::Vec3::sReplicate(1.0f),
                                JPH::RMat44::sTranslation(toJolt(from)), toJolt(dir * maxDist));
     JPH::ShapeCastSettings settings;
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> hit;
-    system_->GetNarrowPhaseQuery().CastShape(
-        cast, settings, JPH::RVec3::sZero(), hit,
-        JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(layers::kStatic)),
-        JPH::SpecifiedObjectLayerFilter(layers::kStatic));
+    system_->GetNarrowPhaseQuery().CastShape(cast, settings, JPH::RVec3::sZero(), hit, {}, layersHit, notIgnored);
     return hit.HadHit() ? hit.mHit.mFraction * maxDist : maxDist;
 }
 

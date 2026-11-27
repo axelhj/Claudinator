@@ -299,6 +299,10 @@ bool run(const Options& opt) {
             if (playing) play.vehicles(cars);
             renderer.setVehicles(cars);
             renderer.setHiddenCars(playing ? play.hiddenCars() : std::vector<glm::dvec3>{});
+            std::vector<phys::FenceDraw> panels;
+            std::vector<phys::FenceHole> holes;
+            if (playing) play.fences(panels, holes);
+            renderer.setFences(panels, holes);
         }
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);

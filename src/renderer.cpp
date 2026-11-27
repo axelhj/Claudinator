@@ -79,6 +79,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     glUniform1i(ditherLoc, 0);
     for (const Skinned& c : characters_) triangles += c.draw(program);
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
+    for (const auto& [key, f] : fences_) triangles += f.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
     // Plants: opaque models first with early depth tests (closed meshes, culled), then the
@@ -258,6 +259,16 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
     setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
     setFloats(p, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
     glUniform3fv(glGetUniformLocation(p.get(), "uSkySH"), 9, glm::value_ptr(skyBake_.irradiance()[0]));
+    // Knocked fence panels: a, then b and height, in render space.
+    std::vector<glm::vec4> holes;
+    const glm::dvec3 o(origin.x, 0.0, origin.y);
+    for (const phys::FenceHole& h : fenceHoles_) {
+        holes.push_back(glm::vec4(glm::vec3(h.a - o), 0.0f));
+        holes.push_back(glm::vec4(glm::vec3(h.b - o), h.height));
+    }
+    glUniform1i(glGetUniformLocation(p.get(), "uFenceHoleCount"), GLint(fenceHoles_.size()));
+    if (!holes.empty())
+        glUniform4fv(glGetUniformLocation(p.get(), "uFenceHoles"), GLsizei(holes.size()), glm::value_ptr(holes[0]));
 }
 
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
@@ -287,6 +298,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
 
     for (Skinned& c : characters_) c.prepare(renderOrigin);
     for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
+    for (auto& [key, f] : fences_) f.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
     const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =

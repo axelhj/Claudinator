@@ -38,3 +38,26 @@ bool fenceKeep(uint id, vec2 uv) {
     if (pixel > 0.05) return fenceDither() < 0.3;
     return rails < 0.06;
 }
+
+// Knocked panels (src/fences.hpp): where each stood, its bottom edge a -> b and height (b.w),
+// in render space. Their place in the fence is cut out; the panel itself is drawn loose (bit 31
+// of its id), so it is never cut.
+const int kFenceHoles = 48;  // = Renderer::kFenceHoles
+uniform vec4 uFenceHoles[2 * kFenceHoles];
+uniform int uFenceHoleCount;
+const uint kLoosePanel = 0x80000000u;
+
+bool fenceHole(uint id, vec3 p) {
+    if ((id & kLoosePanel) != 0u) return false;
+    for (int i = 0; i < uFenceHoleCount; ++i) {
+        vec3 a = uFenceHoles[2 * i].xyz, b = uFenceHoles[2 * i + 1].xyz;
+        vec2 ab = b.xz - a.xz;
+        float t = dot(p.xz - a.xz, ab) / max(dot(ab, ab), 1e-6);
+        vec2 q = a.xz + ab * clamp(t, 0.0, 1.0);
+        float base = mix(a.y, b.y, clamp(t, 0.0, 1.0));
+        if (t > 0.0 && t < 1.0 && distance(p.xz, q) < 0.12 && p.y > base - 0.05 &&
+            p.y < base + uFenceHoles[2 * i + 1].w + 0.05)
+            return true;
+    }
+    return false;
+}

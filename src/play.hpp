@@ -14,6 +14,7 @@
 #include "crash.hpp"
 #include "crowd/crowd.hpp"
 #include "crowd/sidewalks.hpp"
+#include "fences.hpp"
 #include "follow_camera.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
@@ -35,7 +36,7 @@ class Play {
 public:
     static constexpr int kColliderRing = 1;  // cells each side of the player's cell
     static constexpr int kDropRing = 2;      // colliders further away are removed
-    static constexpr float kCarRange = 7.5f, kCarHeight = 2.0f;  // follow camera in a car
+    static constexpr float kCarRange = 7.5f, kCarHeight = 0.5f;  // follow camera in a car (over the roof)
     static constexpr float kKnockSpeed = 3.0f;   // m/s a car knocks the player over at
     static constexpr float kShotRange = 150.0f;  // m
     static constexpr float kShotImpulse = 45.0f; // N s on a person (cars get 20 times that)
@@ -72,6 +73,11 @@ public:
         traffic_.draws(world_.alpha(), out);
     }
     const traffic::Traffic& traffic() const { return traffic_; }
+    // Knocked fence panels and where they stood (Renderer::setFences).
+    void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
+        fences_.draws(focus_, out, holes);
+    }
+    std::size_t fencePanels() const { return fences_.count(); }
     // Appends the pedestrians to draw (Crowd::draws).
     void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
         if (crowd_) crowd_->draws(variants, feet, joints);
@@ -107,6 +113,8 @@ private:
     phys::World world_;
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
+    phys::Fences fences_{world_};
+    glm::vec3 focus_{0.0f};  // the player or the car driven
     traffic::Traffic traffic_;
     std::future<traffic::Lanes> lanes_, walks_;  // built on their own threads at the start
     std::optional<crowd::Crowd> crowd_;          // needs the people

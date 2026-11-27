@@ -13,6 +13,7 @@
 #include "camera.hpp"
 #include "cell_meshes.hpp"
 #include "cull.hpp"
+#include "fence_draw.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
 #include "gpu_timer.hpp"
@@ -62,6 +63,9 @@ public:
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra, int joints);
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setVehicles(const std::vector<VehicleDraw>& vehicles);
+    // Knocked fence panels (skinned, one joint each) and the holes they leave in the fences.
+    void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
+    static constexpr std::size_t kFenceHoles = 48;  // = kFenceHoles in pbr.frag
     // Parked-car slots (world xz) whose instance is not drawn: their car is among the vehicles.
     void setHiddenCars(const std::vector<glm::dvec3>& slots) { plants_.setHiddenCars(slots); }
     // The people this frame: each one's variant, world feet and joint matrices (Skinned::set).
@@ -127,6 +131,8 @@ private:
     std::vector<Skinned> characters_;  // per variant
     int characterJoints_ = 0;
     std::map<std::uint64_t, Skinned> vehicles_;  // per model and paint
+    std::map<std::uint64_t, Skinned> fences_;    // knocked panels, per look and length
+    std::vector<phys::FenceHole> fenceHoles_;    // at most kFenceHoles, nearest first
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     CellMeshes cells_;

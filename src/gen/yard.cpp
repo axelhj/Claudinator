@@ -47,7 +47,7 @@ FenceSpec spec(S style, bool front, Rng& r) {
 }  // namespace
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
-                   const town::Plot& plot, int lod) {
+                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels) {
     if (lod >= 2) return;
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) {
@@ -63,7 +63,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         Rng rr(rng::hash(plot.seed, 0xFE11));
         FenceSpec s = spec(S::ChainLink, false, rr);
         s.height = 2.1f, s.barbed = true;
-        fenceRun(m, {at(-gate, 1), at(-1, 1), at(-1, -1), at(1, -1), at(1, 1), at(gate, 1)}, s, ground, lod);
+        fenceRun(m, {at(-gate, 1), at(-1, 1), at(-1, -1), at(1, -1), at(1, 1), at(gate, 1)}, s, ground, lod, panels);
         return;
     }
     if (plot.zone != grid::Zone::Residential) return;
@@ -73,8 +73,8 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng rr(rng::hash(plot.seed, 0xFE12));
     if (!rr.chance(0.2f)) {  // a few front yards stay open
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
-        fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod);
-        fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod);
+        fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod, panels);
+        fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod, panels);
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
@@ -84,7 +84,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     run.push_back(at(-1, -1));
     run.push_back(at(1, -1));
     if (!(plot.shared & town::Plot::kSharedRight)) run.push_back(at(1, frontYard));
-    fenceRun(m, run, s, ground, lod);
+    fenceRun(m, run, s, ground, lod, panels);
 }
 
 }  // namespace gen

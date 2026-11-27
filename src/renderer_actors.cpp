@@ -1,10 +1,13 @@
-// Renderer: the people and the moving cars (skinned draws), set once per frame.
+// Renderer: the people, the moving cars and knocked fence panels (skinned draws), set once per frame.
 #include "renderer.hpp"
 
 #include "gen/car.hpp"
+#include "gen/fence.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -70,4 +73,38 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
         if (it == batches.end()) s.set({}, {});
         else s.set(std::move(it->second.origins), std::move(it->second.joints));
     }
+}
+
+void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes) {
+    struct Batch {
+        std::vector<glm::dvec3> origins;
+        std::vector<glm::mat4> joints;
+    };
+    std::map<std::uint64_t, Batch> batches;
+    for (const phys::FenceDraw& d : panels) {
+        const glm::uvec3 c(glm::clamp(d.color, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const std::uint64_t cm = std::uint64_t(std::lround(d.length * 20.0f)) & 0xFFF;  // 5 cm steps
+        const std::uint64_t key = std::uint64_t(d.windowId) << 36 | cm << 24 | c.r << 16 | c.g << 8 | c.b;
+        Skinned& s = fences_[key];
+        if (!s.ready()) {
+            std::vector<anim::SkinVertex> v;
+            for (const Vertex& x : gen::fencePanelMesh(d.length, d.height, d.windowId, d.color)) {
+                anim::SkinVertex sv;
+                sv.pos = x.pos, sv.normal = x.normal, sv.uv = x.uv, sv.color = x.color;
+                sv.material = Material(x.material), sv.windowId = x.windowId | 0x80000000u;  // loose (fence.glsl)
+                v.push_back(sv);
+            }
+            s.init(v, 1);
+        }
+        Batch& b = batches[key];
+        b.origins.push_back(d.origin);
+        b.joints.push_back(d.rot);
+    }
+    for (auto& [key, s] : fences_) {
+        const auto it = batches.find(key);
+        if (it == batches.end()) s.set({}, {});
+        else s.set(std::move(it->second.origins), std::move(it->second.joints));
+    }
+    fenceHoles_ = holes;
+    if (fenceHoles_.size() > kFenceHoles) fenceHoles_.resize(kFenceHoles);  // the shader's array
 }

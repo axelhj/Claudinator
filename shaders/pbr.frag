@@ -178,7 +178,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 
 void main() {
     if (!lodFadeKeep(vFade)) discard;
-    if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
+    if (vMaterial == kFenceMaterial && (!fenceKeep(vWindowId, vUv) || fenceHole(vWindowId, vWorldPos))) discard;
     bool impostor = vMaterial == kImpostorMaterial;
     vec4 impostorAlbedo = vec4(0.0);
     if (impostor && (!impostorKeep(vWindowId, vUv, impostorAlbedo) ||

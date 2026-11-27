@@ -40,6 +40,7 @@ struct FollowCamera {
     float sinceLook = 1e3f, still = 0.0f;  // seconds
     bool placed = false;
     bool aiming = false;  // set before update()
+    float maxPitch = kMaxPitch;  // a car lowers it (the camera stays over the roof)
     float aim = 0.0f;     // 0..1 toward the shoulder view
 
     glm::vec3 forward() const {
@@ -68,7 +69,7 @@ struct FollowCamera {
         if (!placed) snap(feet, facingYaw);
         if (look != glm::vec2(0.0f)) {
             yaw = wrap(yaw + look.x * kSensitivity);
-            pitch = std::clamp(pitch - look.y * kSensitivity, kMinPitch, kMaxPitch);
+            pitch = std::clamp(pitch - look.y * kSensitivity, kMinPitch, maxPitch);
             sinceLook = 0.0f;
         } else {
             sinceLook += dt;
@@ -91,6 +92,7 @@ struct FollowCamera {
             pitch += (kPitch - pitch) * ease(kRecentreRate, dt);
         }
 
+        pitch = std::min(pitch, maxPitch);
         const glm::vec3 right(std::cos(yaw), 0.0f, std::sin(yaw));
         const glm::vec3 target = feet + glm::vec3(0.0f, height, 0.0f) + flat * kLead +
                                  right * (kAimShoulder * aim);

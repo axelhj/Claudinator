@@ -94,6 +94,16 @@ mostly on the ground: what the street shows matters most.
   until touched; once moved (or driven) the car is drawn from its body through the skinned path
   (body + 4 wheel joints) and its instance's scale is zeroed. Knocked cars go back to their slot
   when the cell's colliders drop; driven cars stay until 400 m away. Ground friction is 0.8.
+- **Arcade cars:** four-wheel drive, tyre friction 2-3x Jolt's (it grips with sqrt(tyre x
+  ground)), the rear gripping more than the front so the tail stays put; steering narrows only
+  a little with speed. 0-72 km/h in 2.7 s, a 20 m turning circle radius at 65 km/h, 2.5 deg slip (tests).
+  The follow camera's cast hits other cars; in a car it may not look up past level, so it
+  stays over the roof.
+- **Fences round the player:** each cut-out panel in a collider cell is a 20 kg board, asleep
+  where it stands until hit (car, player, body), then it falls loose. Knocked panels are drawn
+  skinned (bit 31 of the id) and cut out of the cell mesh where they stood (48 nearest holes,
+  `fence.glsl`; the posts stay; the shadow of the baked panel stays). Hedges and walls are
+  static boxes; tree trunks and bushes static cylinders (one compound body per cell).
 - **Traffic only near the player:** every traffic car is a Jolt vehicle (crashes are physical),
   spawned 70–200 m away on lanes over loaded colliders and removed past 260 m; none exist in fly
   mode. Drivers sense along their route, not a straight ray, so bends work. Junctions are held

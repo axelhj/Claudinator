@@ -1,11 +1,15 @@
 #include "follow_camera.hpp"
 #include "physics.hpp"
+#include "plan.hpp"
+#include "play.hpp"
 #include "player.hpp"
 
 #include <doctest.h>
 
+#include <chrono>
 #include <cmath>
 #include <numbers>
+#include <thread>
 
 using phys::Player;
 
@@ -156,4 +160,25 @@ TEST_CASE("follow camera: aiming moves in over the right shoulder and holds the 
     cam.aiming = false;
     for (int i = 0; i < 600; ++i) cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, {});
     CHECK(cam.distance == doctest::Approx(FollowCamera::kDistance).epsilon(0.02));
+}
+
+TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far from the last") {
+    const town::Plan plan(42);
+    Play play(plan, nullptr);
+    Camera camera;
+    const auto settle = [&] {
+        // The colliders come from worker threads: give them time (debug builds are slow).
+        for (int i = 0; i < 6000 && !play.settled(); ++i) {
+            play.update({}, glm::vec2(0.0f), 1.0f / 60.0f, camera);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return play.settled();
+    };
+    play.spawn({-1612.0, -823.0}, 0.0f);  // a front yard in the suburbs
+    REQUIRE(settle());
+    CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(-1612.0f, -823.0f)) < 1.0f);
+    play.spawn({0.0, 30.0}, 1.0f);  // the plaza, 1.8 km away
+    REQUIRE(settle());
+    CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(0.0f, 30.0f)) < 1.0f);
+    CHECK(play.yaw() == doctest::Approx(1.0f).epsilon(0.05));
 }
