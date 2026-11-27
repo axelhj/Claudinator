@@ -85,6 +85,8 @@ details of finished steps are in git history (tags `stage-N`).
   see-through leaf shells (needle shells on pines, bushes too). Plants about the same cost.
 - **29** Clouds at half resolution with a depth-aware composite (`cloud_pass`, `cloud_up.frag`):
   inside a cloud 4.2 -> 1.6 ms, from the ground 1.3 -> 0.6 ms.
+- **30** Leaf bake at 1024 (was 512): sharper leaves within a metre or two (no closer plant
+  LOD exists; the leaf texture is what blurs up close). Same cost, +35 MB.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them

@@ -17,6 +17,7 @@ public:
     static constexpr int kSize = 512;  // texels per side: 4 mm per texel over a 2 m tile
     static constexpr int kLevels = 10;
     static constexpr int kLeafVariants = 4, kLeafLayers = 2 + 4 * kLeafVariants;
+    static constexpr int kLeafSize = 1024, kLeafLevels = 11;  // sharp leaves within a metre or two
 
     // On a shader error keeps the previous bake and returns false.
     bool bake(const std::string& shaderDir);

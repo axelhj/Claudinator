@@ -5,10 +5,11 @@
 
 namespace {
 
-gl::Texture createArray(GLenum format, int layers = kMaterialCount) {
+gl::Texture createArray(GLenum format, int layers = kMaterialCount, int size = Materials::kSize,
+                        int levels = Materials::kLevels) {
     GLuint id = 0;
     glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &id);
-    glTextureStorage3D(id, Materials::kLevels, format, Materials::kSize, Materials::kSize, layers);
+    glTextureStorage3D(id, levels, format, size, size, layers);
     glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);  // ground at grazing angles
@@ -24,14 +25,14 @@ bool Materials::bakeLeaves(const std::string& shaderDir) {
         std::fprintf(stderr, "bake_leaves.frag failed, keeping previous leaves:\n%s\n", log.c_str());
         return false;
     }
-    if (!leaves_) leaves_ = createArray(GL_RG8, kLeafLayers);
+    if (!leaves_) leaves_ = createArray(GL_RG8, kLeafLayers, kLeafSize, kLeafLevels);
     GLuint id = 0;
     glCreateFramebuffers(1, &id);
     const gl::Framebuffer fbo(id);
     glCreateVertexArrays(1, &id);
     const gl::VertexArray emptyVao(id);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo.get());
-    glViewport(0, 0, kSize, kSize);
+    glViewport(0, 0, kLeafSize, kLeafSize);
     glUseProgram(program.get());
     glBindVertexArray(emptyVao.get());
     const GLint layerLoc = glGetUniformLocation(program.get(), "uLayer");
