@@ -310,6 +310,33 @@ Clip deathClip(const Rig& rig, const Build& b) {
     return makeClip("Death", {0.0f, 0.35f, 0.7f, 1.2f}, poses);
 }
 
+// From lying face down (head to -z): push up, crawl onto the knees, a foot forward, stand.
+Clip getUpFrontClip(const Rig& rig, const Build& b) {
+    std::vector<Pose> poses;
+    const auto key = [&](float hipY, float hipZ, float pitch, float thighL, float shinL, float thighR, float shinR,
+                         float arms, float elbow) {
+        Poser p(rig, b);
+        const float s = p.scale(), rest = p.joint(bone::Hips).y;
+        p.hips({0.0f, hipY * s - rest, hipZ * s}, euler(-pitch));
+        p.torso(0.0f, 0.0f, std::min(pitch, 1.0f) * 0.6f);
+        p.rot(bone::UpperLegL, euler(thighL));
+        p.rot(bone::LowerLegL, euler(shinL));
+        p.rot(bone::UpperLegR, euler(thighR));
+        p.rot(bone::LowerLegR, euler(shinR));
+        p.rot(bone::FootL, euler(-0.6f));
+        p.rot(bone::FootR, euler(-0.6f));
+        p.arm(0, arms, 0.25f, elbow);
+        p.arm(1, arms, 0.25f, elbow);
+        poses.push_back(p.pose);
+    };
+    key(0.12f, -0.45f, 1.52f, 0.0f, -0.1f, 0.0f, -0.1f, 0.4f, 1.6f);    // 0: prone, hands by the shoulders
+    key(0.3f, -0.3f, 1.25f, 0.2f, -0.3f, 0.2f, -0.3f, 1.25f, 0.1f);     // 0.5: pushed up
+    key(0.47f, -0.05f, 0.35f, 0.35f, -1.6f, 0.35f, -1.6f, 0.6f, 0.3f);  // 1.0: on the knees
+    key(0.5f, 0.0f, 0.25f, 1.6f, -1.5f, 0.25f, -1.55f, 0.4f, 0.4f);     // 1.4: a foot forward
+    poses.push_back(standing(rig, b));                                   // 1.9: up
+    return makeClip("GetUpFront", {0.0f, 0.5f, 1.0f, 1.4f, 1.9f}, poses);
+}
+
 }  // namespace
 
 void addHumanClips(Rig& rig, const Build& b) {
@@ -319,6 +346,7 @@ void addHumanClips(Rig& rig, const Build& b) {
     rig.clips.push_back(jumpClip(rig, b));
     rig.clips.push_back(aimClip(rig, b));
     rig.clips.push_back(deathClip(rig, b));
+    rig.clips.push_back(getUpFrontClip(rig, b));
 }
 
 }  // namespace anim

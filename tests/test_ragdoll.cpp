@@ -1,0 +1,57 @@
+#include "ragdoll.hpp"
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+
+#include <doctest.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <cmath>
+
+namespace {
+
+void ground(phys::World& world) {
+    JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(50.0f, 1.0f, 50.0f)), JPH::RVec3(0.0f, -1.0f, 0.0f),
+                                JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
+}
+
+}  // namespace
+
+TEST_CASE("ragdoll: falls in a heap, joints bend the right way, hands over a pose to stand up in") {
+    using namespace anim::bone;
+    phys::World world;
+    ground(world);
+    const anim::Build build{anim::Sex::Male, 1.8f, 1.0f};
+    const anim::Rig rig = anim::humanRig(build);
+    std::vector<glm::mat4> nodes = anim::globals(rig, anim::restPose(rig));
+    for (glm::mat4& m : nodes) m = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.2f, 0.0f)) * m;
+    phys::Ragdoll doll(world, rig, build, nodes, {0.0f, 0.5f, -3.0f}, 0);  // knocked forward
+    for (int i = 0; i < 300; ++i) world.step();
+    CHECK(doll.resting());
+    doll.nodes(nodes);
+    CHECK(doll.hips().y < 0.35f);
+    CHECK(doll.hips().z < -0.3f);
+    for (const glm::mat4& m : nodes) CHECK(m[3].y > -0.05f);  // nothing through the ground
+    for (int thigh : {UpperLegL, UpperLegR}) {  // knees bend backward only
+        const glm::vec3 knee(nodes[std::size_t(thigh + 1)][3]), ankle(nodes[std::size_t(thigh + 2)][3]);
+        const glm::vec3 local = glm::inverse(glm::mat3(nodes[std::size_t(thigh)])) * glm::normalize(ankle - knee);
+        CHECK(local.z > -0.15f);
+    }
+    for (int upper : {UpperArmL, UpperArmR}) {  // elbows forward only
+        const glm::vec3 elbow(nodes[std::size_t(upper + 1)][3]), wrist(nodes[std::size_t(upper + 2)][3]);
+        const glm::vec3 local = glm::inverse(glm::mat3(nodes[std::size_t(upper)])) * glm::normalize(wrist - elbow);
+        CHECK(local.z < 0.15f);
+    }
+
+    glm::vec3 feet;
+    float yaw = 0.0f;
+    const anim::Pose pose = doll.standFrame(0.0f, feet, yaw);
+    const glm::mat4 frame = glm::translate(glm::mat4(1.0f), feet) * glm::rotate(glm::mat4(1.0f), -yaw, glm::vec3(0, 1, 0));
+    const std::vector<glm::mat4> again = anim::globals(rig, pose);
+    for (std::size_t n = 0; n < nodes.size(); ++n) CHECK(glm::length(glm::vec3((frame * again[n])[3]) - glm::vec3(nodes[n][3])) < 1e-3f);
+    // Fell forward: lying face down, head ahead of the hips in the new frame (-z).
+    CHECK_FALSE(doll.faceUp());
+    CHECK(glm::vec3(again[Head][3]).z < glm::vec3(again[Hips][3]).z);
+}

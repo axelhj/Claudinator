@@ -6,8 +6,10 @@
 //   snapshot of the pose at that moment. Turning leans the body into the turn.
 //   Arms: the item (a pistol stand-in) is holstered at the right hip, held in the right hand,
 //   or aimed: the right arm (Shoulder.R and below) blends to the Aim clip's arm-out pose.
-//   Down (knocked over: the Death clip, held at its end) and GetUp (the same clip backwards)
-//   override the rest while MotionInput::act asks for them.
+//   Down (knocked over: the Death clip, held at its end), GetUp (the same clip backwards: up
+//   from the back) and GetUpFront (crawling up from lying face down) override the rest while
+//   MotionInput::act asks for them. takeOver() starts from a pose given from outside (a
+//   ragdoll's), so getting up crossfades from wherever the body came to lie.
 // The item is one extra joint after the rig's, so it is drawn with the character.
 #pragma once
 
@@ -18,8 +20,8 @@
 
 namespace anim {
 
-enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp };
-enum class Act : std::uint8_t { None, Down, GetUp };
+enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp, GetUpFront };
+enum class Act : std::uint8_t { None, Down, GetUp, GetUpFront };
 enum class Arms : std::uint8_t { Holstered, Equipped, Aiming };
 
 struct MotionInput {
@@ -38,6 +40,8 @@ public:
 
     explicit Animator(const Rig& rig);
     void update(const MotionInput& in, float dt);
+    // Lies as `pose` (state Down) until the next act.
+    void takeOver(const Pose& pose);
     // Joint matrices relative to the feet (the rig's joints, then the item), turned to `yaw`.
     void skin(float yaw, std::vector<glm::mat4>& out) const;
     int joints() const { return int(rig_->joints.size()) + 1; }
@@ -54,7 +58,7 @@ private:
     Pose evaluate() const;
 
     const Rig* rig_;
-    int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_, downClip_;
+    int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_, downClip_, upFrontClip_;
     int handNode_, hipNode_;
     std::vector<float> armMask_;
     Loco state_ = Loco::Idle;

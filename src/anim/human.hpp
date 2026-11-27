@@ -38,7 +38,8 @@ enum : int {
 std::array<glm::vec3, bone::Count> humanJoints(const Build& b);
 
 // Skeleton (one joint per bone, named like the robot's where the Animator looks: Hips,
-// Shoulder.R, Hand.R) with clips Idle, Walking, Running, Jump, Aim and Death (human_clips.cpp).
+// Shoulder.R, Hand.R) with clips Idle, Walking, Running, Jump, Aim, Death and GetUpFront
+// (human_clips.cpp).
 // No vertices: add humanMesh (human_mesh.hpp).
 Rig humanRig(const Build& b);
 void addHumanClips(Rig& rig, const Build& b);

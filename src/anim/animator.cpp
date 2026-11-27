@@ -31,6 +31,7 @@ Animator::Animator(const Rig& rig)
       jumpClip_(rig.clip("Jump")),
       aimClip_(rig.clip("Aim")),
       downClip_(rig.clip("Death")),
+      upFrontClip_(rig.clip("GetUpFront")),
       handNode_(std::max(rig.node("Hand.R"), 0)),
       hipNode_(std::max(rig.node("Hips"), 0)) {
     const int shoulder = rig.node("Shoulder.R");
@@ -47,14 +48,23 @@ void Animator::enter(Loco s, float fade) {
     fadeLen_ = fade;
 }
 
+void Animator::takeOver(const Pose& pose) {
+    pose_ = from_ = pose;
+    state_ = Loco::Down;
+    time_ = 0.0f;
+    fade_ = 0.0f;
+    fadeLen_ = 1e3f;  // hold the given pose (blending toward Down barely moves it)
+}
+
 void Animator::update(const MotionInput& in, float dt) {
     time_ += dt;
     air_ = in.onGround ? 0.0f : air_ + dt;
     const bool moving = in.speed > (state_ == Loco::Move ? 0.25f : 0.4f);
     const bool grounded = state_ == Loco::Idle || state_ == Loco::Move;
-    const bool overridden = state_ == Loco::Down || state_ == Loco::GetUp;
+    const bool overridden = state_ == Loco::Down || state_ == Loco::GetUp || state_ == Loco::GetUpFront;
     if (in.act == Act::Down) enter(Loco::Down, 0.15f);
-    else if (in.act == Act::GetUp) enter(Loco::GetUp, 0.1f);
+    else if (in.act == Act::GetUp) enter(Loco::GetUp, 0.3f);
+    else if (in.act == Act::GetUpFront) enter(Loco::GetUpFront, 0.3f);
     else if (overridden) enter(moving ? Loco::Move : Loco::Idle, 0.3f);
     else if (grounded && !in.onGround && in.verticalSpeed > 1.0f) enter(Loco::Jump, 0.1f);
     else if (grounded && air_ > kCoyote) enter(Loco::Fall, 0.25f);
@@ -115,6 +125,9 @@ Pose Animator::evaluate() const {
             break;
         case Loco::GetUp:  // the fall backwards, a little quicker
             if (const Clip* c = clip(downClip_)) sample(*c, std::max(c->duration - 1.3f * time_, 0.0f), false, p);
+            break;
+        case Loco::GetUpFront:
+            if (const Clip* c = clip(upFrontClip_)) sample(*c, time_, false, p);
             break;
     }
     if (aim_ > 0.001f)
