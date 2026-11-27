@@ -11,15 +11,6 @@
 
 namespace gen {
 
-namespace {
-
-constexpr std::uint64_t kSalt = 0xCA55;
-
-std::uint64_t pointKey(glm::dvec2 p) {
-    return (std::uint64_t(std::uint32_t(std::int32_t(std::llround(p.x * 100.0)))) << 32) |
-           std::uint32_t(std::int32_t(std::llround(p.y * 100.0)));
-}
-
 Model pickModel(Rng& r, bool work) {
     const float u = r.uniform();
     if (work) return u < 0.4f ? Model::Van : u < 0.8f ? Model::Pickup : Model::Sedan;
@@ -32,6 +23,15 @@ glm::vec3 pickPaint(Rng& r) {
         {0.5f, 0.52f, 0.55f},  {0.5f, 0.52f, 0.55f},  {0.2f, 0.21f, 0.22f},  {0.45f, 0.03f, 0.03f},
         {0.04f, 0.1f, 0.32f},  {0.05f, 0.16f, 0.09f}, {0.5f, 0.44f, 0.33f},  {0.1f, 0.3f, 0.55f}};
     return r.pick(kPaints) * r.uniform(0.92f, 1.05f);
+}
+
+namespace {
+
+constexpr std::uint64_t kSalt = 0xCA55;
+
+std::uint64_t pointKey(glm::dvec2 p) {
+    return (std::uint64_t(std::uint32_t(std::int32_t(std::llround(p.x * 100.0)))) << 32) |
+           std::uint32_t(std::int32_t(std::llround(p.y * 100.0)));
 }
 
 float occupancy(grid::Zone z) {

@@ -83,6 +83,10 @@ mostly on the ground: what the street shows matters most.
   until touched; once moved (or driven) the car is drawn from its body through the skinned path
   (body + 4 wheel joints) and its instance's scale is zeroed. Knocked cars go back to their slot
   when the cell's colliders drop; driven cars stay until 400 m away. Ground friction is 0.8.
+- **Traffic only near the player:** every traffic car is a Jolt vehicle (crashes are physical),
+  spawned 70–200 m away on lanes over loaded colliders and removed past 260 m; none exist in fly
+  mode. Drivers sense along their route, not a straight ray, so bends work. Junctions are held
+  first come, first served, with a 6 s patience so nothing deadlocks.
 - **LOD switches dither** (`lod_fade.glsl`) instead of popping: trees by distance, cells by time.
 - **GPU data:** 32 B packed vertices (uv stays float: it is metres); one buffer per mesh,
   vertices then uint32 indices, filled 4 MB per frame and swapped in when complete.

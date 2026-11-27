@@ -3,6 +3,7 @@
 #include "physics.hpp"
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
+#include "traffic/traffic.hpp"
 #include "vehicle.hpp"
 
 #include <doctest.h>
@@ -204,4 +205,35 @@ TEST_CASE("driver: follows, yields at a held junction, recovers from a crash") {
     CHECK(in.throttle < 0.0f);  // backs up
     for (int i = 0; i < 20; ++i) d.update(s, 0.1f);
     CHECK(d.state() != traffic::DriverState::Crashed);  // back on a lane
+}
+
+TEST_CASE("traffic: fills the loop round the player and keeps its gaps") {
+    phys::World w;
+    for (int cx : {-1, 0})
+        for (int cz : {-1, 0}) {
+            gen::CellColliders c;
+            c.cell = {cx, cz};
+            c.triangles = {{0, 0, 0}, {0, 0, 256}, {256, 0, 0}, {256, 0, 0}, {0, 0, 256}, {256, 0, 256}};
+            w.addStatic(c);
+        }
+    traffic::Traffic t(w, 3);
+    t.setLanes(std::make_shared<const traffic::Lanes>(squareLoop(3)));
+    const glm::vec3 player(120.0f, 0.0f, 120.0f);  // 70..200 m from much of the loop
+    const auto loaded = [](glm::dvec2 p) { return std::abs(p.x) < 250.0 && std::abs(p.y) < 250.0; };
+    int crashed = 0;
+    for (int frame = 0; frame < 60 * 60; ++frame) {
+        t.update(player, loaded, {}, phys::World::kStep);
+        t.drive(phys::World::kStep);
+        w.step();
+        t.afterStep();
+        if (frame % 60 == 0)
+            for (int i = 0; i < t.count(); ++i) crashed += t.driver(i)->state() == traffic::DriverState::Crashed;
+    }
+    std::vector<traffic::Obstacle> cars;
+    t.obstacles(cars);
+    MESSAGE(t.count(), " cars, crashed samples ", crashed);
+    CHECK(t.count() >= 8);
+    CHECK(crashed <= 3);
+    for (std::size_t i = 0; i < cars.size(); ++i)
+        for (std::size_t j = i + 1; j < cars.size(); ++j) CHECK(glm::distance(cars[i].pos, cars[j].pos) > 3.0f);
 }

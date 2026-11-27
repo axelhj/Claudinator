@@ -11,11 +11,13 @@
 #include "physics.hpp"
 #include "plan.hpp"
 #include "player.hpp"
+#include "traffic/traffic.hpp"
 #include "workers.hpp"
 
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -45,7 +47,11 @@ public:
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
     // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
-    void vehicles(std::vector<VehicleDraw>& out) const { cars_.draws(world_.alpha(), out); }
+    void vehicles(std::vector<VehicleDraw>& out) const {
+        cars_.draws(world_.alpha(), out);
+        traffic_.draws(world_.alpha(), out);
+    }
+    const traffic::Traffic& traffic() const { return traffic_; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     // The body to draw: feet (world) and joint matrices relative to them; false if none.
     bool body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
@@ -72,6 +78,8 @@ private:
     phys::World world_;
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
+    traffic::Traffic traffic_;
+    std::future<traffic::Lanes> lanes_;  // built on its own thread at the start
     phys::DriveInput drive_;
     FollowCamera follow_;
     bool spawnPending_ = false;

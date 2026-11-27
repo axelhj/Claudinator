@@ -58,7 +58,7 @@ private:
     float plannedSpeed();
     void enter(DriverState s) { state_ = s, timer_ = 0.0f; }
 
-    const Lanes& lanes_;
+    const Lanes* lanes_;
     int lane_;
     double s_;
     float wheelbase_;

@@ -11,7 +11,10 @@ std::uint64_t key(grid::CellCoord c) {
 
 }  // namespace
 
-Play::Play(const town::Plan& plan, const anim::Rig* rig) : plan_(plan) {
+Play::Play(const town::Plan& plan, const anim::Rig* rig)
+    : plan_(plan),
+      traffic_(world_, plan.seed()),
+      lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })) {
     if (rig) animator_.emplace(*rig);
 }
 
@@ -89,12 +92,20 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
 
     // Hold the player still while the ground under it is not in yet.
     if (loaded(at)) {
+        if (lanes_.valid() && lanes_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
+        std::vector<traffic::Obstacle> others;
+        cars_.obstacles(others);
+        if (!car) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f});
+        traffic_.update(focus, [this](glm::dvec2 p) { return loaded(p); }, others, dt);
         const int steps = world_.due(dt);
         cars_.drive(drive_, dt);
+        traffic_.drive(dt);
         for (int i = 0; i < steps; ++i) {
             if (!car) player_->step(in, phys::World::kStep);
             world_.step();
             cars_.afterStep();
+            traffic_.afterStep();
             settledSteps_ = car || player_->onGround() ? settledSteps_ + 1 : 0;
         }
     }

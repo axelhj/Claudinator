@@ -13,7 +13,8 @@
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
 //   --play         start in third person at the view's position (--shot waits for the
-//                  player to stand); --act run / aim / drive keeps the player doing that
+//                  player to stand); --act run / aim / drive keeps the player doing that,
+//                  --act watch stands 25 s (traffic comes by), the camera kept at the view
 // Controls: left-click the scene to capture the mouse for looking (Esc releases;
 //           Esc again quits), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
@@ -198,6 +199,7 @@ bool run(const Options& opt) {
     Camera camera;
     camera.ground = &island;
     placeView(camera, *view, island);
+    const Camera viewCamera = camera;  // --act watch keeps looking from here
 
     // The player's body: a CC0 robot (assets/characters/README.md).
     std::string rigError;
@@ -292,6 +294,7 @@ bool run(const Options& opt) {
             }
             play.setDrive(drive);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
+            if (opt.act == "watch") camera = viewCamera;
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
@@ -314,7 +317,8 @@ bool run(const Options& opt) {
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && play.settled() ? acted + dt : 0.0f;
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled()) &&
-                          (opt.act.empty() || acted > 2.0f) ? settled + 1 : 0;
+                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : 2.0f))
+                      ? settled + 1 : 0;
 
         if (opt.shot.empty()) {
             drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),

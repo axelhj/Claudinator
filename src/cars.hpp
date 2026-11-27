@@ -8,6 +8,7 @@
 
 #include "gen/colliders.hpp"
 #include "physics.hpp"
+#include "traffic/obstacle.hpp"
 #include "vehicle.hpp"
 #include "vehicle_draw.hpp"
 
@@ -46,6 +47,8 @@ public:
     void update(glm::vec3 focus);
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
+    // Driven and knocked cars, for traffic to keep clear of.
+    void obstacles(std::vector<traffic::Obstacle>& out) const;
     // Slots whose instance is not drawn (world positions); changes when a car moves or goes.
     const std::vector<glm::dvec3>& hidden() const { return hidden_; }
 

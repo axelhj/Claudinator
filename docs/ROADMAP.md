@@ -29,6 +29,9 @@ details of finished steps are in git history (tags `stage-N`).
 - **14** Driving: Jolt wheeled vehicle sized from the car model, E in / out, car camera; parked
   cars near the player are sleeping bodies that wake when hit (instance hidden, drawn skinned).
   Flyover 123 fps, p99 28.9 ms.
+- **15** Traffic: lane graph from the roads (right-hand, inside kerbside parking, junction
+  links), 20 Jolt cars round the player with pure-pursuit drivers (cruise, follow, yield at held
+  junctions, crashed, recover, rejoin); `--act watch`. Flyover unchanged (123 fps).
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
@@ -49,9 +52,6 @@ details of finished steps are in git history (tags `stage-N`).
 ## Next
 Each stage is split into steps under 7 min when reached; the arrows are its rough
 steps. The feel the user asked for is under "Play" in `PLAN.md`.
-- **15 Traffic:** lane graph from the plan's roads (pure) → cars spawned in a ring round the
-  player, keeping gaps and yielding at junctions → driver FSM (cruise, follow, yield, crashed,
-  recover, rejoin route); cars near the player are Jolt vehicles, so crashes are physical.
 - **16 Pedestrians:** sidewalk graph with crossings → walkers on the player's rig (instanced
   skinning) → FSM (walk, wait, dodge, flee, knocked down, get up, carry on).
 - **17 Missions.**

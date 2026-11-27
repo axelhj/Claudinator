@@ -169,6 +169,21 @@ void Cars::refreshHidden() {
         hidden_.push_back({double(std::int32_t(d.slot >> 32)) / 10.0, 0.0, double(std::int32_t(d.slot & 0xffffffffu)) / 10.0});
 }
 
+void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
+    std::vector<VehicleDraw> d;
+    draws(1.0f, d);
+    for (const VehicleDraw& v : d) {
+        const glm::vec3 h = gen::carHalfExtents(v.model);
+        const glm::vec2 f = glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z) + glm::vec2(0.0f, 1e-6f));
+        out.push_back({glm::vec2(v.origin.x, v.origin.z), f, glm::vec2(0.0f), h.z, h.x});
+    }
+    if (const phys::Vehicle* car = driven()) {  // the one driven moves
+        const glm::vec3 vel = car->velocity();
+        for (traffic::Obstacle& o : out)
+            if (glm::distance(o.pos, glm::vec2(car->position().x, car->position().z)) < 0.01f) o.vel = {vel.x, vel.z};
+    }
+}
+
 void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
     const auto add = [&](gen::Model m, glm::vec3 paint, glm::mat4 body, const std::array<glm::mat4, 4>& wheels) {
         VehicleDraw d;
