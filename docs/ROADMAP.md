@@ -43,7 +43,7 @@ details of finished steps are in git history (tags `stage-N`).
   a car, shot or (walkers) run down by a sprinter; getting up from the back or crawling up from
   the front; pedestrian capsules the player bumps, walkers shove each other aside; left click
   fires along the crosshair (people, cars, flat tyres); crash kicks throw cars up and apart even
-  head-on; `--act shoot / knock`.
+  head-on; `--act shoot / knock`. Flyover 140 fps, p99 25.1 ms.
 
 ## Known issues
 - Plant drawing (leaf cards, LOD0 trees) makes the worst frames (GPU plants p99 17 ms).
