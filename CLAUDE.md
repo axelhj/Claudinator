@@ -52,11 +52,11 @@ sky, materials and impostors.
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
   `human_head` + `look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
 - **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
-  `neighbourhood`, `roads` + `streets`, `plots`, `fields`, `plan` (ties them together, `--map`).
+  `neighbourhood`, `roads` + `streets`, `plots`, `fields`, `tracks` (farm tracks), `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
   (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`),
-  `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh`, `fence` / `yard` / `rural`, `city_ground` (paving, parks),
+  `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks),
   `vegetation` / `forest` / `grass`.
 - **Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;

@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
+#include "gen/field_mesh.hpp"
 
 #include <doctest.h>
 
@@ -115,4 +116,20 @@ TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt"
         CHECK(gen::CityGround(plan, c).paved(p.centre) == 0.0f);
         for (const gen::Placement& b : gen::planCell(plan, c)) CHECK(b.plot != int(i));
     }
+}
+
+TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them") {
+    const town::Plan plan(42);
+    REQUIRE(!plan.tracks().empty());
+    const town::Track& t = plan.tracks().front();
+    const glm::dvec2 mid = (t.pts[t.pts.size() / 2 - 1] + t.pts[t.pts.size() / 2]) * 0.5;
+    const grid::CellCoord cell = grid::cellAt(mid.x, mid.y);
+    const glm::dvec2 o = grid::cellOrigin(cell);
+    std::vector<Vertex> v;
+    gen::addTracks(v, plan, cell, 0);
+    CHECK(!v.empty());
+    std::vector<Vertex> fields;
+    gen::addFields(fields, plan, cell, 0);
+    for (const Vertex& p : fields)
+        CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
 }

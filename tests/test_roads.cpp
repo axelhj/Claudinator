@@ -105,3 +105,27 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
     }
     CHECK(bulbs > 100);
 }
+
+TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear of crop fields") {
+    const town::Plan plan(42);
+    const int n = int(std::ceil(grid::kWorldHalf / town::kFarmPitch));
+    int farmsteads = 0;
+    for (int j = -n; j < n; ++j)
+        for (int i = -n; i < n; ++i) {
+            const town::Farm f = town::farm(plan.seed(), i, j);
+            if (plan.island().shore(f.site) < 0.0 || !town::hasFarmstead(plan.island(), plan.hoods(), plan.roads(), f))
+                continue;
+            ++farmsteads;
+            const auto t = std::find_if(plan.tracks().begin(), plan.tracks().end(),
+                                        [&](const town::Track& tr) { return tr.farmI == i && tr.farmJ == j; });
+            REQUIRE(t != plan.tracks().end());
+            CHECK(glm::length(t->pts.front() - f.site) < 1e-6);
+            double road = 1e9;  // ends on a road's centre line
+            for (const town::Road& r : plan.roads().roads)
+                for (std::size_t k = 1; k < r.pts.size(); ++k)
+                    road = std::min(road, town::segmentDistance(t->pts.back(), r.pts[k - 1], r.pts[k]));
+            CHECK(road < 0.01);
+        }
+    CHECK(farmsteads > 10);
+    CHECK(plan.tracks().size() == std::size_t(farmsteads));
+}

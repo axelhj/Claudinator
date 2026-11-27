@@ -57,7 +57,7 @@ mostly on the ground: what the street shows matters most.
   back from other carriageways and closed by corner pieces; bends are mitred; cul-de-sacs get bulbs.
 - **Buildings** are built at the origin facing +z, then turned; the pad is the highest ground
   under the footprint with a skirt down. Houses and barns sit a few degrees askew.
-- **Draped on the LOD's own triangles:** crop fields (clipped, so borders are sharp) and grass
+- **Draped on the LOD's own triangles:** crop fields (clipped, so borders are sharp), farm tracks and grass
   tufts. Terrain uv.x is the 4 m slope (far LODs keep their rock). Border noise is rotated or
   warped, else it shows axis-aligned patterns.
 - **Cut-outs** (fences, leaf cards) are single quads patterned in the shader, dithered when finer

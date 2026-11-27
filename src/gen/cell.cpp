@@ -173,6 +173,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     const CityGround city(plan, cell);
     addTerrain(v, plan.island(), cell, lod, &city);
     addFields(v, plan, cell, lod);
+    addTracks(v, plan, cell, lod);
     addCanopy(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
     MeshBuilder m(v);

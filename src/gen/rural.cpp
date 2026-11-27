@@ -41,8 +41,8 @@ void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
 std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Farmstead> out;
     forFarmsNear(plan, cell, [&](const Farm& f) {
-        if (grid::cellAt(f.site.x, f.site.y) != cell || !plan.farmland(f.site)) return;
-        if (town::distanceToMainRoad(plan.roads(), f.site) < 40.0) return;
+        if (grid::cellAt(f.site.x, f.site.y) != cell) return;
+        if (!town::hasFarmstead(plan.island(), plan.hoods(), plan.roads(), f)) return;
         out.push_back({f.site, f.v, f.u, f.seed});
     });
     return out;
@@ -71,7 +71,8 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                 const glm::dvec2 start = p + side * (s * (road.width * 0.5 + kRoadFence));
                 const auto owned = [&](int k) {
                     const glm::dvec2 c = start + a * ((k + 0.5) * kPiece);
-                    return grid::cellAt(c.x, c.y) == cell && plan.farmland(c, false);
+                    return grid::cellAt(c.x, c.y) == cell && plan.farmland(c, false) &&
+                           town::trackDistance(plan.tracks(), c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;
                 };
                 for (int k = 1; k < pieces - 1; ++k) {  // not right at the ends (junctions)
                     if (!owned(k)) continue;

@@ -3,6 +3,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "rng.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <optional>
@@ -50,6 +51,74 @@ struct Corner {
     int i, j;
 };
 
+// Convex polygon `local` (cell-local, either winding) draped on the grid's triangles, `lift`
+// above; vertex(p, y, n) makes each vertex.
+template <typename F>
+void drape(std::vector<Vertex>& out, const TerrainGrid& g, const std::vector<P2>& local, double lift, F&& vertexAt) {
+    P2 pl(1e9), ph(-1e9);
+    for (const P2 p : local) pl = glm::min(pl, p), ph = glm::max(ph, p);
+    const bool flip = cross(local[1] - local[0], local[2] - local[0]) > 0.0;
+    const int qi0 = std::max(0, int(std::floor(pl.x / g.step))), qi1 = std::min(g.n - 1, int(std::floor(ph.x / g.step)));
+    const int qj0 = std::max(0, int(std::floor(pl.y / g.step))), qj1 = std::min(g.n - 1, int(std::floor(ph.y / g.step)));
+    for (int j = qj0; j <= qj1; ++j)
+        for (int i = qi0; i <= qi1; ++i) {
+            // The terrain's two triangles of this quad (see addTerrain).
+            const Corner A{P2(i, j) * g.step, i, j}, B{P2(i + 1, j) * g.step, i + 1, j};
+            const Corner C{P2(i + 1, j + 1) * g.step, i + 1, j + 1}, D{P2(i, j + 1) * g.step, i, j + 1};
+            for (const auto& t : {std::array<Corner, 3>{A, D, B}, std::array<Corner, 3>{B, D, C}}) {
+                const double s = cross(t[1].p - t[0].p, t[2].p - t[0].p);
+                std::vector<P2> piece = local;
+                for (int e = 0; e < 3 && piece.size() >= 3; ++e)
+                    piece = clip(piece, t[std::size_t(e)].p, t[std::size_t((e + 1) % 3)].p, s);
+                if (piece.size() < 3) continue;
+                const auto vertex = [&](P2 p) {
+                    const double w1 = cross(p - t[0].p, t[2].p - t[0].p) / s;
+                    const double w2 = cross(t[1].p - t[0].p, p - t[0].p) / s, w0 = 1.0 - w1 - w2;
+                    const double y = w0 * g.H(t[0].i, t[0].j) + w1 * g.H(t[1].i, t[1].j) + w2 * g.H(t[2].i, t[2].j) + lift;
+                    const glm::vec3 n = glm::normalize(float(w0) * g.normal(t[0].i, t[0].j) +
+                                                       float(w1) * g.normal(t[1].i, t[1].j) +
+                                                       float(w2) * g.normal(t[2].i, t[2].j));
+                    return vertexAt(p, y, n);
+                };
+                const Vertex v0 = vertex(piece[0]);
+                for (std::size_t k = 1; k + 1 < piece.size(); ++k) {
+                    const Vertex v1 = vertex(piece[k]), v2 = vertex(piece[k + 1]);
+                    if (flip) out.insert(out.end(), {v0, v2, v1});
+                    else out.insert(out.end(), {v0, v1, v2});
+                }
+            }
+        }
+}
+
+double segmentGap(P2 a, P2 b, P2 c, P2 d) {  // between segments a-b and c-d
+    if (town::segmentCross(a, b, c, d)) return 0.0;
+    return std::min({town::segmentDistance(a, c, d), town::segmentDistance(b, c, d),
+                     town::segmentDistance(c, a, b), town::segmentDistance(d, a, b)});
+}
+
+// The convex polygon (world) comes within `gap` of a track.
+bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& poly, double gap) {
+    P2 pl(1e9), ph(-1e9);
+    for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
+    for (const town::Track& t : tracks) {
+        if (t.hi.x < pl.x - gap || t.lo.x > ph.x + gap || t.hi.y < pl.y - gap || t.lo.y > ph.y + gap) continue;
+        for (std::size_t k = 1; k < t.pts.size(); ++k) {
+            const P2 a = t.pts[k - 1], b = t.pts[k];
+            bool inside = true;  // a inside the polygon (either winding)
+            double sign = 0.0;
+            for (std::size_t e = 0; e < poly.size() && inside; ++e) {
+                const double c = cross(poly[(e + 1) % poly.size()] - poly[e], a - poly[e]);
+                if (sign == 0.0) sign = c;
+                else inside = c * sign >= 0.0;
+            }
+            if (inside) return true;
+            for (std::size_t e = 0; e < poly.size(); ++e)
+                if (segmentGap(a, b, poly[e], poly[(e + 1) % poly.size()]) < gap) return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
@@ -84,53 +153,57 @@ void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                         ok = plan.farmAt(q) == f && plan.farmland(q) &&
                              town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * 0.5 + 3.0;
                     }
-                    if (!ok) continue;
+                    if (!ok || nearTrack(plan.tracks(), poly, town::kTrackHalf + 0.3)) continue;
                     if (!tg) tg.emplace(plan.island(), o, lod);
-                    const TerrainGrid& g = *tg;
                     Rng r(rng::hash(f.seed, a, b, 7));
                     const P2 along = r.chance(0.5f) ? f.u : f.v, across(-along.y, along.x);
                     const glm::vec3 tint = town::cropColour(crop) * 2.0f;
                     std::vector<P2> local;
                     for (const P2 p : poly) local.push_back(p - o);
-                    const bool flip = cross(local[1] - local[0], local[2] - local[0]) > 0.0;
-                    const int qi0 = std::max(0, int(std::floor((pl.x - o.x) / g.step)));
-                    const int qi1 = std::min(g.n - 1, int(std::floor((ph.x - o.x) / g.step)));
-                    const int qj0 = std::max(0, int(std::floor((pl.y - o.y) / g.step)));
-                    const int qj1 = std::min(g.n - 1, int(std::floor((ph.y - o.y) / g.step)));
-                    for (int j = qj0; j <= qj1; ++j)
-                        for (int i = qi0; i <= qi1; ++i) {
-                            // The terrain's two triangles of this quad (see addTerrain).
-                            const Corner A{P2(i, j) * g.step, i, j}, B{P2(i + 1, j) * g.step, i + 1, j};
-                            const Corner C{P2(i + 1, j + 1) * g.step, i + 1, j + 1}, D{P2(i, j + 1) * g.step, i, j + 1};
-                            for (const auto& t : {std::array<Corner, 3>{A, D, B}, std::array<Corner, 3>{B, D, C}}) {
-                                const double s = cross(t[1].p - t[0].p, t[2].p - t[0].p);
-                                std::vector<P2> piece = local;
-                                for (int e = 0; e < 3 && piece.size() >= 3; ++e)
-                                    piece = clip(piece, t[std::size_t(e)].p, t[std::size_t((e + 1) % 3)].p, s);
-                                if (piece.size() < 3) continue;
-                                const auto vertex = [&](P2 p) {
-                                    const double w1 = cross(p - t[0].p, t[2].p - t[0].p) / s;
-                                    const double w2 = cross(t[1].p - t[0].p, p - t[0].p) / s, w0 = 1.0 - w1 - w2;
-                                    const double y = w0 * g.H(t[0].i, t[0].j) + w1 * g.H(t[1].i, t[1].j) +
-                                                     w2 * g.H(t[2].i, t[2].j) + lift;
-                                    const glm::vec3 n = glm::normalize(float(w0) * g.normal(t[0].i, t[0].j) +
-                                                                       float(w1) * g.normal(t[1].i, t[1].j) +
-                                                                       float(w2) * g.normal(t[2].i, t[2].j));
-                                    const P2 w = p + o - f.site;
-                                    return Vertex{{float(p.x), float(y), float(p.y)}, n,
-                                                  {float(glm::dot(w, across)), float(glm::dot(w, along))},
-                                                  tint, std::uint32_t(Material::Crop), 0};
-                                };
-                                const Vertex v0 = vertex(piece[0]);
-                                for (std::size_t k = 1; k + 1 < piece.size(); ++k) {
-                                    const Vertex v1 = vertex(piece[k]), v2 = vertex(piece[k + 1]);
-                                    if (flip) out.insert(out.end(), {v0, v2, v1});
-                                    else out.insert(out.end(), {v0, v1, v2});
-                                }
-                            }
-                        }
+                    drape(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
+                        const P2 w = p + o - f.site;
+                        return Vertex{{float(p.x), float(y), float(p.y)}, n,
+                                      {float(glm::dot(w, across)), float(glm::dot(w, along))},
+                                      tint, std::uint32_t(Material::Crop), 0};
+                    });
                 }
         }
+}
+
+void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
+    const double lift = lod == 0 ? 0.05 : lod == 1 ? 0.12 : 0.32;  // just over the crop fields
+    std::optional<TerrainGrid> tg;
+    // Two wheel ruts (one dirt strip on the coarse LODs), each segment a quad run on a little
+    // past its ends so bends close; uv in world metres, so overlaps shade alike.
+    const std::vector<std::pair<double, double>> ruts =
+        lod == 0 ? std::vector<std::pair<double, double>>{{-town::kTrackHalf, -0.55}, {0.55, town::kTrackHalf}}
+                 : std::vector<std::pair<double, double>>{{-town::kTrackHalf, town::kTrackHalf}};
+    for (const town::Track& t : plan.tracks()) {
+        if (t.hi.x < o.x - 4.0 || t.lo.x > mx.x + 4.0 || t.hi.y < o.y - 4.0 || t.lo.y > mx.y + 4.0) continue;
+        for (std::size_t k = 1; k < t.pts.size(); ++k) {
+            const P2 a = t.pts[k - 1], b = t.pts[k];
+            const double len = glm::length(b - a);
+            if (len < 1e-6) continue;
+            const P2 d = (b - a) / len, side(-d.y, d.x), a0 = a - d * 0.4, b0 = b + d * 0.4;
+            for (const auto& [s0, s1] : ruts) {
+                std::vector<P2> local{a0 + side * s0 - o, b0 + side * s0 - o, b0 + side * s1 - o, a0 + side * s1 - o};
+                // Clip to the cell (the next cell draws the rest).
+                for (const auto& [e0, e1] : {std::pair{P2(0, 0), P2(0, 1)}, std::pair{P2(0, 1), P2(1, 1)},
+                                             std::pair{P2(1, 1), P2(1, 0)}, std::pair{P2(1, 0), P2(0, 0)}})
+                    if (local.size() >= 3) local = clip(local, e0 * grid::kCellSize, e1 * grid::kCellSize, -1.0);
+                if (local.size() < 3) continue;
+                if (!tg) tg.emplace(plan.island(), o, lod);
+                const std::uint64_t h = rng::hash(std::uint64_t(t.farmI), t.farmJ);
+                drape(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
+                    const P2 w = p + o;
+                    return Vertex{{float(p.x), float(y), float(p.y)}, n, {float(w.x), float(w.y)},
+                                  glm::vec3(0.44f, 0.35f, 0.25f) * (0.92f + 0.08f * float(h % 3)),
+                                  std::uint32_t(Material::Sand), 0};
+                });
+            }
+        }
+    }
 }
 
 }  // namespace gen

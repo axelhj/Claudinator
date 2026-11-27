@@ -73,6 +73,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             for (std::size_t k = 1; k < road->pts.size(); ++k)
                 if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + 3.0)
                     return false;
+        if (town::trackDistance(plan.tracks(), p, 10.0) < town::kTrackHalf + 2.5) return false;
         for (const town::Plot* q : plots) {
             const glm::dvec2 d = p - q->centre;
             if (std::abs(glm::dot(d, q->right())) < q->size.x * 0.5 + 2.0 &&

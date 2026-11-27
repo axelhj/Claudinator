@@ -17,7 +17,8 @@ Plan::Plan(std::uint64_t seed)
     : island_(seed),
       hoods_(placeNeighbourhoods(island_)),
       roads_(buildRoads(island_, hoods_)),
-      plots_(buildPlots(island_, hoods_, roads_)) {
+      plots_(buildPlots(island_, hoods_, roads_)),
+      tracks_(buildTracks(island_, hoods_, roads_)) {
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[cellKey(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
 }
@@ -73,6 +74,14 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
                 }
         }
     }
+    for (const Track& t : plan.tracks())
+        for (std::size_t i = 1; i < t.pts.size(); ++i) {
+            const double len = glm::length(t.pts[i] - t.pts[i - 1]);
+            for (double s = 0.0; s <= len; s += texel * 0.5) {
+                const glm::ivec2 k(glm::floor((t.pts[i - 1] + (t.pts[i] - t.pts[i - 1]) * (s / len) + grid::kWorldHalf) / texel));
+                if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, {0.45, 0.32, 0.18}, 0.9);
+            }
+        }
     for (const Neighbourhood& h : plan.hoods()) {
         const glm::ivec2 c((h.centre + grid::kWorldHalf) / texel);
         for (int dy = -3; dy <= 3; ++dy)

@@ -1,5 +1,5 @@
 // The countryside of a cell (pure): post-and-rail fences along both sides of arterials through
-// farmland (field edges stay open), and farmsteads (a barn and a
+// farmland (field edges stay open; gaps where a farm track meets the road), and farmsteads (a barn and a
 // farmhouse in the farmyard of each farm whose site is farmland, off the main roads).
 #pragma once
 

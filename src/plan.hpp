@@ -1,5 +1,6 @@
 // The town plan of one seed (pure, read-only once built, shared by the cell workers): the
-// island, its neighbourhoods, the zone of every point, the road network and the building plots.
+// island, its neighbourhoods, the zone of every point, the road network, the building plots
+// and the farm tracks.
 #pragma once
 
 #include "fields.hpp"
@@ -8,6 +9,7 @@
 #include "plots.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
+#include "tracks.hpp"
 
 #include <cstdint>
 #include <unordered_map>
@@ -24,6 +26,7 @@ public:
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
     const RoadNet& roads() const { return roads_; }
     const std::vector<Plot>& plots() const { return plots_; }
+    const std::vector<Track>& tracks() const { return tracks_; }
     // Indices of the plots whose centre lies in the cell.
     const std::vector<std::uint32_t>& plotsIn(grid::CellCoord c) const;
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
@@ -41,6 +44,7 @@ private:
     std::vector<Neighbourhood> hoods_;
     RoadNet roads_;
     std::vector<Plot> plots_;
+    std::vector<Track> tracks_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
 };
 

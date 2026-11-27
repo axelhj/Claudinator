@@ -98,6 +98,11 @@ details of finished steps are in git history (tags `stage-N`).
   standing over slopes); outer road edges slope down to the ground in a 1.6 m grass bank
   (terrain material, paved downtown) instead of a vertical wall; dead ends whose bulb would
   reach another road join it (or end sooner): 125 of 422 bulbs on seed 42 sat on or by a road.
+- **35** Farm tracks (`town::Track`, `tracks.cpp`): every farmstead (28 on seed 42, on average
+  340 m from a road) gets a dirt track: out of the yard, along field edges, to where it first
+  meets a road (or straight on where that route would cross built land). Two draped wheel ruts
+  (one strip on coarse LODs); crop fields it crosses stay grass, forest keeps off it, roadside
+  fences open for it. Shared terrain draping (`drape` in `field_mesh.cpp`); `farm` view; on the map.
 
 ## Known issues
 - Cell meshes would gain from early depth tests too (as trees did), but fences in them
@@ -108,7 +113,6 @@ details of finished steps are in git history (tags `stage-N`).
 - Not yet in a step (user, after stage 9):
   - Roads: sidewalks have gaps at some edges, and at some T-junctions a sidewalk runs across
     the joining street's mouth; ~10 cm gaps between road pieces' sides (now mostly under banks).
-  - Layout: some neighbourhoods and houses have no road or dirt road to them.
   - Buildings: porch railings and pillars are badly placed; with a porch, the bottom of the
     door glitches in one spot.
 
