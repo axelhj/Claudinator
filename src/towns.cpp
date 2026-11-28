@@ -150,6 +150,34 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, Kind::Village, kVillages);
     settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, Kind::Village, kIslandVillages);
+
+    // The island's first town: from one of the mainland settlements nearest the strait over its
+    // bridge (towns.hpp: kBridgeLand).
+    const glm::dvec2 d = glm::normalize(island.straitFar() - island.straitMain());
+    const glm::dvec2 a = island.straitMain() - d * kBridgeLand, b = island.straitFar() + d * kBridgeLand;
+    const auto first = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.far && t.linkedTo < 0; });
+    if (first == towns.end() || island.shore(a) < 50.0 || island.shore(b) < 50.0) return towns;
+    leaving = -1;
+    const std::vector<glm::dvec2> out = routeOverLand(island, b + d * kBridgeLead, first->centre, penalty);
+    if (out.empty()) return towns;
+    std::vector<int> near;
+    for (std::size_t t = 0; t < towns.size(); ++t)
+        if (!towns[t].far) near.push_back(int(t));
+    std::sort(near.begin(), near.end(), [&](int i, int j) {
+        return glm::length(towns[std::size_t(i)].centre - a) < glm::length(towns[std::size_t(j)].centre - a);
+    });
+    for (std::size_t k = 0; k < near.size() && k < 5; ++k) {
+        leaving = near[k];
+        std::vector<glm::dvec2> in = routeOverLand(island, towns[std::size_t(near[k])].centre, a - d * kBridgeLead, penalty);
+        if (in.empty()) continue;
+        const int n = int(std::ceil(glm::length(b - a) / 200.0));
+        for (int i = 0; i <= n; ++i) in.push_back(i == n ? b : glm::mix(a, b, double(i) / n));
+        in.insert(in.end(), out.begin(), out.end());
+        first->route = std::move(in);
+        first->linkedTo = near[k];
+        first->bridged = true, first->bridgeA = a, first->bridgeB = b;
+        break;
+    }
     return towns;
 }
 

@@ -331,6 +331,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     ringArterials(net, island, hoods, verts, ringed);
     pickHighway(net, island);
     linkTowns(net, island, hoods, verts, towns);
+    bridgeStrait(net, island, towns);
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);

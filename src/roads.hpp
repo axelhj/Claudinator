@@ -67,8 +67,16 @@ inline constexpr double kOpenHeight = 4.0;    // m of deck over the ground where
 inline constexpr double kPierSpacing = 30.0;
 inline constexpr double kPierColumns[3] = {-7.0, 0.0, 7.0};  // column offsets across the deck
 inline constexpr double kColumnRadius = 0.6;
+// The strait's bridge (bridgeStrait): long ramps up to a deck kBridgeClear over the sea under
+// its girders, piers kBridgePier apart, none in the kMainSpan between its two pylons, which
+// stand kPylonHeight over the deck.
+inline constexpr double kBridgeRamp = 700.0, kBridgeClear = 40.0, kBridgePier = 60.0;
+inline constexpr double kMainSpan = 560.0, kPylonHeight = 110.0;
 struct Viaduct {
     std::size_t road = 0;
+    double ramp = kRampLength;  // each ramp's length
+    bool bridge = false;        // over the strait: cable-stayed, its main span between the pylons
+    std::vector<double> pylons;
     double s0 = 0.0, s1 = 0.0;  // the ramps' feet
     double h0 = 0.0, h1 = 0.0;  // road heights at the feet (roadHeight)
     double rise = 0.0;          // the plateau above the straight line between them
@@ -84,7 +92,7 @@ struct Viaduct {
     double top(double s, double ground) const;
     bool over(double s) const { return s > s0 && s < s1; }
     // On the plateau: room under it for a road.
-    bool clearUnder(double s) const { return s >= s0 + kRampLength && s <= s1 - kRampLength; }
+    bool clearUnder(double s) const { return s >= s0 + ramp && s <= s1 - ramp; }
 };
 
 // A neighbourhood's square, chosen with its streets: open ground with a street on every side,
@@ -154,6 +162,9 @@ void pickHighway(RoadNet& net, const terrain::Island& island);
 // along till its columns stand clear of the corridors of the roads beneath) and the junctions
 // on the highway (highway.cpp).
 void finishHighway(RoadNet& net);
+// The link over the strait (Town::bridged) split at its bridge's ends; the middle a straight
+// highway with points every 8 m on a bridge viaduct (Viaduct::bridge).
+void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector<Town>& towns);
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
 // shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
 void nodeCrossings(RoadNet& net);

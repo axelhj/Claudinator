@@ -29,7 +29,8 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const RoadNet& net = plan.roads();
-        REQUIRE(net.viaducts.size() == 1);
+        REQUIRE(net.viaducts.size() == 2);  // the town's, and the strait's bridge
+        CHECK_FALSE(net.viaducts[0].bridge);
         const Viaduct& v = net.viaducts[0];
         const Road& h = net.roads[v.road];
         CHECK(h.kind == RoadKind::Highway);
@@ -269,4 +270,51 @@ TEST_CASE("highway: traffic drives over the viaduct and under it on the street")
     MESSAGE("under: ", lo - ground, " .. ", hi - ground, " m above the ground");
     CHECK(hi < ground + 2.0);  // on the street, under the deck
     CHECK(lo > ground - 1.0);
+}
+
+TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over an open main span, joined to the roads") {
+    for (std::uint64_t seed : {42ull, 7ull}) {
+        CAPTURE(seed);
+        const Plan& plan = planOf(seed);
+        const RoadNet& net = plan.roads();
+        const terrain::Island& island = plan.island();
+        int bridges = 0;
+        for (const Viaduct& v : net.viaducts) {
+            if (!v.bridge) continue;
+            ++bridges;
+            const Road& r = net.roads[v.road];
+            const double len = glm::length(r.pts.back() - r.pts.front());
+            CHECK(v.s1 == doctest::Approx(len));
+            // Both ends shared with the link's other parts.
+            for (const glm::dvec2 end : {r.pts.front(), r.pts.back()}) {
+                int shared = 0;
+                for (const Road& o : net.roads)
+                    shared += &o != &r && !o.grade.empty() && std::find(o.pts.begin(), o.pts.end(), end) != o.pts.end();
+                CHECK(shared == 1);
+            }
+            const glm::dvec2 d = (r.pts.back() - r.pts.front()) / len;
+            double prev = v.top(0.0, roadHeight(island, r.pts.front())), steepest = 0.0;
+            int sea = 0;
+            for (double s = 8.0; s <= len; s += 8.0) {
+                const glm::dvec2 p = r.pts.front() + d * s;
+                const double top = v.top(s, roadHeight(island, p));
+                steepest = std::max(steepest, std::abs(top - prev) / 8.0);
+                prev = top;
+                CHECK(top >= island.ground(p));
+                if (island.shore(p) < 0.0) {
+                    ++sea;
+                    CHECK(top >= kBridgeClear + kDeckDepth - 1e-6);
+                }
+            }
+            MESSAGE("bridge " << int(len) << " m, " << sea * 8 << " m over the sea, steepest " << steepest << ", " << v.piers.size() << " piers");
+            CHECK(sea * 8 > 1500);
+            CHECK(steepest < 0.1);
+            REQUIRE(v.pylons.size() == 2);
+            CHECK(v.pylons[1] - v.pylons[0] == doctest::Approx(kMainSpan));
+            for (const double s : v.pylons) CHECK(island.shore(r.pts.front() + d * s) < 0.0);
+            CHECK(v.piers.size() > 20);
+            for (const double s : v.piers) CHECK((s < v.pylons[0] || s > v.pylons[1]));
+        }
+        CHECK(bridges == 1);
+    }
 }

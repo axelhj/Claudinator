@@ -26,6 +26,9 @@ inline constexpr int kCities = 2, kTowns = 5, kVillages = 45;  // on the mainlan
 inline constexpr int kIslandCities = 2, kIslandVillages = 10;  // on the second island
 inline constexpr double kCityMin = 15000.0, kCitySpacing = 6000.0;
 inline constexpr double kCityReach = 340.0, kCityCore = 290.0;  // its downtown, and the grid in it
+// The bridge's ends lie kBridgeLand inland of the strait's coasts on its axis; the roads come
+// straight at them from kBridgeLead further in.
+inline constexpr double kBridgeLand = 900.0, kBridgeLead = 300.0;
 inline constexpr double kTownMin = 4500.0, kTownMax = 13000.0, kTownSpacing = 3500.0;
 inline constexpr double kVillageSpacing = 3000.0;  // m from a village to any other town
 inline constexpr double kCountryWidth = 8.0;       // a village's road, two lanes
@@ -33,10 +36,13 @@ inline constexpr double kCountryWidth = 8.0;       // a village's road, two lane
 struct Town {
     glm::dvec2 centre{0.0};
     int firstHood = 0, hoods = 0;  // its neighbourhoods: [firstHood, firstHood + hoods)
-    int linkedTo = -1;             // the town its road comes from; -1: none (the home town, the island's first)
+    int linkedTo = -1;             // the town its road comes from; -1: none (the home town)
     bool far = false;              // on the second island
     bool village = false;          // one small neighbourhood, linked by a country road
     bool city = false;             // a downtown and neighbourhoods round it
+    // Its route crosses the strait from bridgeA (mainland) to bridgeB (the island): a bridge.
+    bool bridged = false;
+    glm::dvec2 bridgeA{0.0}, bridgeB{0.0};
     std::vector<glm::dvec2> route;  // from linkedTo's centre to this one's, over the land (none if unlinked)
 };
 

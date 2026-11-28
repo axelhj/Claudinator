@@ -55,7 +55,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   country road. A link leaving a town alongside one already built (within 40 m) branches off
   it after their last shared point, at 40° or more; otherwise its ends join the nearest street
   point where it leaves each town. Links go round other towns' neighbourhoods but straight out
-  of their own. The second island's first city has no road yet. Missions stay in the home town. `--map` also writes a 32 km
+  of their own. The second island's first city is linked last, from one of the five mainland
+  settlements nearest the strait, over the strait's bridge. Missions stay in the home town. `--map` also writes a 32 km
   `-region` map; views `town`, `city`, `village`.
 - **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
   town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly
@@ -248,8 +249,16 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     girders, and piers (a cap beam on three round columns) about 30 m apart. Each pier moves
     along till its columns stand clear of the corridors of the roads beneath (tested), so
     streets, their sidewalks and traffic pass between piers.
-  - LOD 2 has no girders, median or poles, a deep fascia and square columns (about a quarter
-    of the vertices). Views `viaduct` and `viaduct-under`.
+  - LOD 2 has no girders, median, poles or stays, a deep fascia and square columns (about a
+    quarter of the vertices). Views `viaduct` and `viaduct-under`.
+- **The strait's bridge** (`bridgeStrait` in `highway.cpp`): the island's link runs straight
+  along the strait's axis from 900 m inland on the mainland to 900 m inland on the island
+  (straight at it from 300 m further in), and that stretch is split off as its own highway on
+  a `Viaduct` with `bridge` set: 700 m ramps, a deck 40 m over the sea under its girders, piers
+  60 m apart, none in the 560 m main span between two pylons in mid strait. Each pylon has a
+  leg either side of the deck, 110 m over it, a beam under the deck and one near the top, and
+  12 stays a leg each way down to the deck edges (tested: over the sea, ramps under 10 %, an
+  open main span, joined to the roads). View `bridge`.
   - It all goes into the cell colliders (LOD 0) with the road mesh: cars drive up the ramps
     and over, players walk the deck, barriers and piers block.
 

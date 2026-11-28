@@ -14,7 +14,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const auto& hoods = plan.hoods();
         REQUIRE(towns.size() >= 4);  // the home town and at least three more
         CHECK(towns.size() <= std::size_t(town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages) + 1);
-        int far = 0, unlinked = 0, villages = 0, farVillages = 0, cities = 0, farCities = 0;
+        int far = 0, unlinked = 0, bridged = 0, villages = 0, farVillages = 0, cities = 0, farCities = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
             CAPTURE(t);
@@ -53,22 +53,30 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 CHECK(tw.hoods == 1);
                 CHECK(hoods[std::size_t(tw.firstHood)].village);
             }
-            if (tw.linkedTo < 0) {  // the island's first: no road yet
-                CHECK(tw.far);
-                CHECK(tw.city);
+            if (tw.linkedTo < 0) {  // none: only were the strait unbridgeable
                 CHECK(tw.route.empty());
                 ++unlinked;
                 continue;
             }
-            CHECK(towns[std::size_t(tw.linkedTo)].far == tw.far);
-            CHECK(std::size_t(tw.linkedTo) < t);
+            // The island's first comes from the mainland over the strait's bridge.
+            CHECK((towns[std::size_t(tw.linkedTo)].far == tw.far) != tw.bridged);
+            if (tw.bridged) {
+                ++bridged;
+                CHECK(tw.far);
+                CHECK(tw.city);
+            }
+            CHECK((std::size_t(tw.linkedTo) < t || tw.bridged));
             // Its route: from the linked town's centre to its own, on dry land all the way.
             REQUIRE(tw.route.size() >= 2);
             CHECK(glm::length(tw.route.front() - towns[std::size_t(tw.linkedTo)].centre) < 1e-6);
             CHECK(glm::length(tw.route.back() - tw.centre) < 1e-6);
-            for (std::size_t k = 1; k < tw.route.size(); ++k)
-                for (double f = 0.0; f < 1.0; f += 0.1)
+            bool across = false;  // between the bridge's ends
+            for (std::size_t k = 1; k < tw.route.size(); ++k) {
+                across = across || (tw.bridged && tw.route[k - 1] == tw.bridgeA);
+                if (tw.bridged && tw.route[k - 1] == tw.bridgeB) across = false;
+                for (double f = 0.0; f < 1.0 && !across; f += 0.1)
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
+            }
         }
         // One road per link: a highway to a town, a country road to a village.
         int links = 0, country = 0;
@@ -81,7 +89,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         }
         MESSAGE("seed " << seed << ": " << towns.size() << " towns, " << villages << " villages on the mainland, " << farVillages
                         << " on the island, " << links << " links (" << country << " country roads)");
-        CHECK(links == int(towns.size()) - 1 - unlinked);
+        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged);  // a bridge splits its link in three
         CHECK(country == villages + farVillages);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
         CHECK(cities == town::kCities);
@@ -89,7 +97,8 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         CHECK(villages >= 40);  // about 45 on the mainland
         CHECK(farVillages >= 8);  // about 10 on the second island
         CHECK(far >= 2);  // towns on the second island
-        CHECK(unlinked == 1);
+        CHECK(unlinked == 0);
+        CHECK(bridged == 1);
         CHECK(plan.roads().towns.size() == towns.size());
     }
 }

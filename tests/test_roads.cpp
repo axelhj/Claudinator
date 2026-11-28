@@ -100,10 +100,11 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
             for (const auto& n : adj[k])
                 if (seen.insert(n).second) todo.push_back(n);
         }
-        // Everything but the second island's roads (no bridge yet).
-        std::size_t here = 0;
-        for (const auto& [k, n] : adj) here += plan.island().farShore(glm::dvec2(k.first, k.second) / 100.0) < 0.0;
-        CHECK(seen.size() == here);
+        // Everything, the second island's roads too (over the strait's bridge).
+        std::size_t far = 0;
+        for (const auto& [k, n] : adj) far += plan.island().farShore(glm::dvec2(k.first, k.second) / 100.0) > 0.0;
+        CHECK(far > 500);
+        CHECK(seen.size() == adj.size());
     }
 }
 

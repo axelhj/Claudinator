@@ -16,6 +16,10 @@ const Surface kSoffit{Material::Concrete, {0.62f, 0.62f, 0.6f}};
 const Surface kBarrier{Material::Concrete, {0.88f, 0.87f, 0.84f}};
 const Surface kPole{Material::Aluminum, {0.55f, 0.57f, 0.6f}};
 const Surface kLamp{Material::TrimPaint, {0.2f, 0.2f, 0.22f}};
+const Surface kPylon{Material::Concrete, {0.86f, 0.85f, 0.82f}};
+const Surface kStay{Material::Aluminum, {0.82f, 0.83f, 0.85f}};
+constexpr int kStays = 12;                       // per pylon leg, each way
+constexpr double kStayFirst = 30.0, kStayStep = 20.0;  // m along the deck from the pylon
 constexpr double kSink = 0.3;        // walls and columns run this far into the ground
 constexpr double kSlab = 0.6;        // the edge beam; girders below it to kDeckDepth
 constexpr double kMedianGap = 15.0;  // m of open median round a junction or an end
@@ -151,6 +155,43 @@ struct Builder {
         }
     }
 
+    // A pylon of the strait's bridge at s: a leg either side of the deck, a beam under the
+    // deck and one near the top, and its stays fanning down to both deck edges either way.
+    void pylon(const town::Road& r, double s) {
+        const Station q = stationAt(r, s);
+        if (!owns(q.c)) return;
+        const glm::dvec2 a = q.along(), n = q.n;
+        const double deck = top(q, 0.0), head = deck + town::kPylonHeight, hw = town::kHighwayWidth * 0.5, leg = hw + 3.0;
+        m.surface = kPylon;
+        for (const double side : {-1.0, 1.0}) {
+            const glm::dvec2 p = q.c + n * (side * leg);
+            box(p, a, n, 2.6, 2.0, ground(p), deck, false);
+            box(p, a, n, 1.8, 1.4, deck, head, false);
+        }
+        box(q.c, a, n, 2.2, leg - 1.4, deck - kDeckDepth - 3.0, deck - kDeckDepth, true);
+        box(q.c, a, n, 1.6, leg - 1.4, head - 14.0, head - 10.0, true);
+        if (lod == 2) return;
+        m.surface = kStay;
+        for (const double dir : {-1.0, 1.0})
+            for (int k = 0; k < kStays; ++k) {
+                const Station d = stationAt(r, s + dir * (kStayFirst + k * kStayStep));
+                const double y = head - 2.0 - (kStays - 1 - k) * 2.4;  // the longest from the top
+                for (const double side : {-1.0, 1.0})
+                    stay(local(q.c + n * (side * (leg - 1.4)) + a * (dir * 1.8), y),
+                         local(d.c + d.n * (side * (hw + 0.2)), top(d, side * hw) + 0.2), 0.09);
+            }
+    }
+    // A cable: a thin square prism from p to q.
+    void stay(glm::vec3 p, glm::vec3 q, float radius) {
+        const glm::vec3 d = glm::normalize(q - p);
+        const glm::vec3 u = glm::normalize(glm::cross(d, glm::vec3(0.0f, 1.0f, 0.0f))), w = glm::cross(u, d);
+        const glm::vec3 o[4] = {u * radius, w * radius, -u * radius, -w * radius};
+        for (int i = 0; i < 4; ++i) {
+            const glm::vec3 a = o[i], b = o[(i + 1) % 4];
+            quad(p + a, q + a, q + b, p + b, a + b);
+        }
+    }
+
     void pole(const Station& q) {
         if (!owns(q.c)) return;
         const glm::dvec2 a = q.along(), n = q.n;
@@ -222,6 +263,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
             }
         }
         for (const double s : v.piers) b.pier(r, s);
+        for (const double s : v.pylons) b.pylon(r, s);
         if (lod < 2)
             for (double s = kPoleEvery * 0.5; s < len - kMedianGap; s += kPoleEvery)
                 if (median(s)) b.pole(Builder::stationAt(r, s));

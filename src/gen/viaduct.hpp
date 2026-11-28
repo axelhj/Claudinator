@@ -7,7 +7,9 @@
 //   between concrete retaining walls; from abutment to abutment (Viaduct::a0, a1) the deck is
 //   open: an edge beam (fascia), a soffit, four girders, and piers (a cap beam on three round
 //   columns) at Viaduct::piers.
-// LOD 2 drops the girders, median, poles and detail (a deep fascia instead, square columns).
+// - The strait's bridge (Viaduct::bridge) also has two pylons, legs either side of the deck,
+//   with stays fanning to the deck edges.
+// LOD 2 drops the girders, median, poles, stays and detail (a deep fascia instead, square columns).
 // The road surface itself is the road mesh's (road_mesh.cpp, heights from deckHeight).
 #pragma once
 

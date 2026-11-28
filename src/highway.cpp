@@ -127,10 +127,11 @@ void finishHighway(RoadNet& net) {
             }
             return true;
         };
-        const int spans = std::max(1, int(std::lround((v.a1 - v.a0) / kPierSpacing)));
+        const int spans = std::max(1, int(std::lround((v.a1 - v.a0) / (v.bridge ? kBridgePier : kPierSpacing))));
         const double step = (v.a1 - v.a0) / spans;
         for (int i = 1; i < spans; ++i) {
             const double s = v.a0 + step * i;
+            if (v.bridge && s > v.pylons.front() - step * 0.5 && s < v.pylons.back() + step * 0.5) continue;  // the main span
             for (double d = 0.0; d < step * 0.45; d += 1.0) {  // the nearest clear spot either way
                 if (clear(s + d)) {
                     v.piers.push_back(s + d);
@@ -148,7 +149,7 @@ void finishHighway(RoadNet& net) {
 double Viaduct::ease(double s) const {
     if (s <= s0 || s >= s1) return 0.0;
     // A constant grade between vertical curves (parabolas) over the first and last 20 %.
-    const double f = std::clamp(std::min(s - s0, s1 - s) / kRampLength, 0.0, 1.0);
+    const double f = std::clamp(std::min(s - s0, s1 - s) / ramp, 0.0, 1.0);
     constexpr double c = 0.2, k = 1.0 / (1.0 - c);  // k: the steepest slope, in rise per ramp
     if (f < c) return k * f * f / (2.0 * c);
     if (f > 1.0 - c) return 1.0 - k * (1.0 - f) * (1.0 - f) / (2.0 * c);
@@ -160,6 +161,55 @@ double Viaduct::top(double s, double ground) const {
     if (e <= 0.0) return ground;
     const double base = glm::mix(h0, h1, std::clamp((s - s0) / (s1 - s0), 0.0, 1.0));
     return glm::mix(ground, base, e) + rise * e;
+}
+
+void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector<Town>& towns) {
+    for (const Town& t : towns) {
+        if (!t.bridged) continue;
+        for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
+            const std::vector<glm::dvec2>& p = net.roads[ri].pts;
+            const std::size_t ia = std::size_t(std::find(p.begin(), p.end(), t.bridgeA) - p.begin());
+            const std::size_t ib = std::size_t(std::find(p.begin(), p.end(), t.bridgeB) - p.begin());
+            if (ia == 0 || ib + 1 >= p.size() || ib <= ia) continue;
+            Road bridge = net.roads[ri], after = net.roads[ri];
+            after.pts.assign(p.begin() + std::ptrdiff_t(ib), p.end());
+            net.roads[ri].pts.resize(ia + 1);
+            const glm::dvec2 a = t.bridgeA, b = t.bridgeB;
+            const double len = glm::length(b - a);
+            const int n = int(std::ceil(len / 8.0));
+            bridge.pts.clear();
+            for (int k = 0; k <= n; ++k) bridge.pts.push_back(k == n ? b : glm::mix(a, b, double(k) / n));
+
+            Viaduct v;
+            v.road = net.roads.size();
+            v.bridge = true;
+            v.s0 = 0.0, v.s1 = len;
+            v.ramp = std::min(kBridgeRamp, len * 0.3);
+            v.h0 = roadHeight(island, a), v.h1 = roadHeight(island, b);
+            const auto at = [&](double s) { return a + (b - a) * (s / len); };
+            const auto base = [&](double s) { return glm::mix(v.h0, v.h1, s / len); };
+            double w0 = len, w1 = 0.0;  // the water
+            for (double s = 0.0; s <= len; s += 8.0) {
+                const bool sea = island.shore(at(s)) < 0.0;
+                if (sea) w0 = std::min(w0, s), w1 = std::max(w1, s);
+                if (s < v.ramp || s > len - v.ramp) continue;
+                const double need = sea ? kBridgeClear + kDeckDepth : roadHeight(island, at(s)) + kDeckDepth + 1.0;
+                v.rise = std::max(v.rise, need - base(s));
+            }
+            const double mid = w0 < w1 ? (w0 + w1) * 0.5 : len * 0.5;
+            v.pylons = {mid - kMainSpan * 0.5, mid + kMainSpan * 0.5};
+            v.a0 = v.s1, v.a1 = v.s0;
+            for (std::size_t k = 0; k <= std::size_t(n); ++k) {
+                const double s = len * double(k) / n;
+                if (v.top(s, roadHeight(island, at(s))) - island.ground(at(s)) < kOpenHeight) continue;
+                v.a0 = std::min(v.a0, s), v.a1 = std::max(v.a1, s);
+            }
+            net.roads.push_back(std::move(bridge));
+            net.roads.push_back(std::move(after));
+            net.viaducts.push_back(std::move(v));
+            break;
+        }
+    }
 }
 
 void pickHighway(RoadNet& net, const terrain::Island& island) {

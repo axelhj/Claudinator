@@ -23,8 +23,9 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **53 A bigger world** (continued):
-  - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall
-    cable-stayed main span with approach viaducts), drivable, with traffic, and on the map.
+  - 53l **City texture:** cities' downtowns get bigger parks (a block or two, not a lot);
+    some neighbourhoods denser houses (narrow lots, terraces); some streets narrower, with
+    houses right on the pavement (no front yard).
 - **57 Shadows:**
   - 57a **LOD switch shadows:** buildings still flash a dark shadow briefly as their LOD
     switches while flying (shorter than before the shadow slack).
