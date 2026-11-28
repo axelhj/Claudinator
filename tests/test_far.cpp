@@ -1,0 +1,78 @@
+// Far ground (world.hpp): which far tiles, their terrain, their streaming.
+#include "rng.hpp"
+#include "world.hpp"
+
+#include <doctest.h>
+
+#include <cmath>
+#include <map>
+#include <thread>
+
+using namespace world;
+
+TEST_CASE("far tiles: each spot past the cells once, big ones far, none the cells cover") {
+    const glm::dvec2 cam{-1200.0, 700.0};
+    const std::vector<world::FarTile> tiles = world::farTiles(cam);
+    int big = 0;
+    for (const world::FarTile& t : tiles) {
+        big += t.level == 1;
+        const double d = world::tileDistance(t, cam);
+        if (t.level == 1) CHECK(d >= world::kFarRange[0]);
+        CHECK(d <= world::kFarRange[1]);
+    }
+    CHECK(big > 20);
+    Rng r(5);
+    for (int i = 0; i < 3000; ++i) {
+        const double a = r.uniform() * 6.2832, d = r.uniform(0.0f, 58000.0f);
+        const glm::dvec2 p = cam + glm::dvec2(std::cos(a), std::sin(a)) * d;
+        int covering = 0;
+        for (const world::FarTile& t : tiles) {
+            const glm::dvec2 lo = t.origin(), hi = lo + glm::dvec2(world::kFarTile[std::size_t(t.level)]);
+            covering += p.x >= lo.x && p.y >= lo.y && p.x < hi.x && p.y < hi.y;
+        }
+        CAPTURE(d);
+        CHECK(covering <= 1);
+        if (d > world::kLodRange.back() + 3000.0) CHECK(covering == 1);  // past the cells: always
+        if (d < world::kLodRange.back() - 3000.0) CHECK(covering == 0);  // well inside: never
+    }
+}
+
+TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
+    const town::Plan plan(42);
+    const world::FarTile land{0, -3, 2};  // inland, farmland and woods
+    const std::vector<Vertex> v = world::farTerrain(plan, land);
+    REQUIRE(!v.empty());
+    int crops = 0, woods = 0, exact = 0;
+    for (const Vertex& x : v) {
+        crops += x.color.x > 1.5f;  // wheat and hay are yellower than grass
+        woods += x.color.y < 0.7f;
+        const glm::dvec2 p = land.origin() + glm::dvec2(x.pos.x, x.pos.z);
+        exact += std::abs(x.pos.y - plan.island().ground(p)) < 0.01;
+    }
+    MESSAGE(v.size() << " vertices, " << crops << " on crops, " << woods << " in woods, " << exact << " exactly on the ground");
+    CHECK(crops > int(v.size()) / 50);
+    CHECK(woods > int(v.size()) / 50);
+    CHECK(exact > int(v.size()) / 3);
+    CHECK(world::farTerrain(plan, {1, 6, -6}).empty());  // 50 km out to sea
+}
+
+TEST_CASE("far tiles stream in round the camera and leave with it") {
+    World w(42, 4);
+    std::map<std::uint64_t, int> far;  // key -> level, as the renderer holds them
+    const auto run = [&](glm::dvec2 camera) {
+        for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {
+            World::Changes ch = w.update(camera, 1 << 24);
+            for (const FarTile& t : ch.farEvictions) REQUIRE(far.erase(t.key()) == 1);
+            for (const FarMesh& m : ch.farUploads) far[m.tile.key()] = m.tile.level;
+            if (ch.farUploads.empty()) std::this_thread::yield();
+        }
+        REQUIRE(w.idle());
+    };
+    const glm::dvec2 a{60000.0, -60000.0}, b{60000.0, -30000.0};  // out at sea: quick to make
+    run(a);
+    CHECK(far.size() == farTiles(a).size());
+    CHECK(w.stats().far == int(far.size()));
+    run(b);  // 30 km on: other tiles, the old ones gone
+    CHECK(far.size() == farTiles(b).size());
+    for (const FarTile& t : farTiles(b)) CHECK(far.contains(t.key()));
+}

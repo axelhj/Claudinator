@@ -39,6 +39,16 @@ How the world is drawn and streamed, and why it is drawn that way.
   - 32 B packed vertices (`vertex_pack`). uv stays float, since it is in metres.
   - One buffer per mesh: vertices, then uint32 indices.
 - **LOD changes** dither over time (`lod_fade.glsl`) rather than popping.
+- **Far ground** (`world::farTiles`, `farTerrain`): past the cells, terrain alone in far
+  tiles of 32 × 32 quads: 2 km ones (64 m apart) out to 20 km, 8 km ones (256 m) out to 60
+  km. A big tile draws itself or, where it comes within 20 km, its 16 small ones, so every
+  spot is drawn once (tested); small tiles the cells cover entirely are left out. Vertex
+  tints stand in for what the cells draw: each farm field's crop over the grass albedo,
+  forest darker green and raised by the canopy height. Made on the cell workers (last, being
+  furthest; about 15 ms a land tile) and uploaded whole; drawn in the camera pass only, and
+  `pbr.frag` discards it on cells within the last LOD ring (`uFarClip`), where the cells draw.
+  The far plane is 70 km (more high up). The fog is unchanged: the far ranges fade into its
+  haze. View `inland`.
 - **Plants and parked cars** ride instancing per 64 m group, with their own distance LOD
   ([trees and plants](#trees-and-plants)). Parked cars are plant models: their instance tint is the paint,
   which `pbr.vert` skips on glass, aluminium and rubber.
@@ -52,7 +62,7 @@ How the world is drawn and streamed, and why it is drawn that way.
   fill-bound and the headroom is slim.
 
 ### On purpose
-- **Reversed Z and camera-relative rendering** keep 5 km views and 50 km of sea precise.
+- **Reversed Z and camera-relative rendering** keep 70 km views precise.
 - **The renderer is re-made for a new game** rather than taught to forget a world
   ([decisions](README.md#decisions)).
 

@@ -2,6 +2,7 @@
 
 #include "gen/car.hpp"
 #include "scene.hpp"
+#include "world.hpp"
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -74,8 +75,12 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     drawOne(testScene_);
     drawOne(showcase_);
     for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
-    if (pass == 0)
+    if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
+        glUniform1f(glGetUniformLocation(program.get(), "uFarClip"), float(world::kLodRange.back()));
+        for (const auto& [key, m] : far_) drawOne(m);
+        glUniform1f(glGetUniformLocation(program.get(), "uFarClip"), 0.0f);
+    }
     glUniform1i(ditherLoc, 0);
     for (const Skinned& c : characters_) triangles += c.draw(program);
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);

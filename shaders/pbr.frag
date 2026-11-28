@@ -24,6 +24,9 @@ uniform vec3 uCameraForward;
 // 8 LOD2 painted windows. A set bit turns the feature off.
 uniform uint uDebugOff;
 uniform float uCloudTime;  // seconds on the cloud clock (clouds.glsl)
+// Far ground (src/world.hpp, far tiles): drawn only on cells further from the camera than
+// this (the cells draw the nearer ones); 0 = off. Render-space cells line up with the world's.
+uniform float uFarClip = 0.0;
 
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
 layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
@@ -178,6 +181,10 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 
 void main() {
     if (!lodFadeKeep(vFade)) discard;
+    if (uFarClip > 0.0) {
+        vec2 lo = floor(vWorldPos.xz / 256.0) * 256.0, c = uCameraPos.xz;
+        if (length(c - clamp(c, lo, lo + 256.0)) <= uFarClip) discard;
+    }
     if (vMaterial == kFenceMaterial && (!fenceKeep(vWindowId, vUv) || fenceHole(vWindowId, vWorldPos))) discard;
     bool impostor = vMaterial == kImpostorMaterial;
     vec4 impostorAlbedo = vec4(0.0);

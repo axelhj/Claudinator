@@ -106,7 +106,7 @@ town_options(town)
 enable_testing()
 set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
-    tests/test_grid.cpp tests/test_world.cpp tests/test_cull.cpp
+    tests/test_grid.cpp tests/test_world.cpp tests/test_far.cpp tests/test_cull.cpp
     tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
     tests/test_terrain.cpp tests/test_terrain_mesh.cpp
     tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_map.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp

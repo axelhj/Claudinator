@@ -14,6 +14,9 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kCoastNoise = 0.27;  // max coast wobble as a fraction of the radius
 constexpr double kShelf = 250.0;      // m offshore where the sea floor steepens
 constexpr double kBlend = 700.0;     // landscape transition width, m
+// Shores further out at sea than this are only bounded, not computed (their sea floor is
+// almost level there, and the other landmass decides the height).
+constexpr double kFarBound = -3000.0;
 
 // Per landscape: shore ramp width (m) and slope over it. Long and gentle on the plain (the
 // beach), short and steep in the mountains (cliffs straight into the sea).
@@ -34,6 +37,9 @@ double terrace(double h, double step) {
 
 // Shore distance in coordinates relative to the island centre.
 double shoreRelative(std::uint64_t seed, glm::dvec2 q) {
+    // Far out at sea (even the furthest coast well away) its bound will do: noise is slow.
+    const double bound = kIslandRadius * (1.0 + kCoastNoise) - glm::length(q);
+    if (bound < kFarBound) return bound;
     // Broad headlands and bays plus smaller coves; scaled up (fBm rarely nears ±1), clamped so
     // the coast always stays within kCoastNoise of the radius.
     const double wobble = 0.6 * noise::fbm(rng::hash(seed, 1), q / 2200.0, 3) +
@@ -131,11 +137,14 @@ double Island::homeShore(glm::dvec2 xz) const { return shoreRelative(seed_, xz -
 double Island::mainShore(glm::dvec2 xz) const {
     const glm::dvec2 q = xz - mainCentre_;
     const double calm = glm::smoothstep(5000.0, 11000.0, glm::length(xz - grid::kTownCentre));
+    const double bound = kMainlandRadius * (1.0 + kCoastNoise * calm) + calm * 1800.0 + 350.0 - glm::length(q);
+    if (bound < kFarBound) return bound;
+    const double coves = 350.0 * noise::fbm(rng::hash(seed_, 32), q / 800.0, 4) - glm::length(q);
+    if (calm <= 0.0) return kMainlandRadius + coves;  // by the town: no bays or capes
     const double wobble = 0.6 * noise::fbm(rng::hash(seed_, 30), q / 22000.0, 3) +
                           0.4 * noise::fbm(rng::hash(seed_, 31), q / 6000.0, 4);
     return kMainlandRadius * (1.0 + kCoastNoise * calm * std::clamp(2.6 * wobble, -1.0, 1.0)) +
-           calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) +
-           350.0 * noise::fbm(rng::hash(seed_, 32), q / 800.0, 4) - glm::length(q);
+           calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
 
 double Island::shore(glm::dvec2 xz) const {
@@ -152,10 +161,17 @@ double Island::ground(glm::dvec2 xz) const {
 
 // Soft Voronoi on a warped position: each site's weight falls from 1 at the nearest site's
 // distance to 0 at kBlend further, so far landscapes are exactly 0 and can be skipped.
-Island::Weighted Island::homeWeights(glm::dvec2 xz) const {
-    const glm::dvec2 p = xz / 2000.0;
-    const glm::dvec2 w = xz + 500.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 2), p, 3),
-                                                 noise::fbm(rng::hash(seed_, 3), p, 3));
+glm::dvec2 Island::warp(Shared& s) const {
+    if (!s.warped) {
+        const glm::dvec2 p = s.xz / 2000.0;
+        s.warp = 500.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 2), p, 3), noise::fbm(rng::hash(seed_, 3), p, 3));
+        s.warped = true;
+    }
+    return s.warp;
+}
+
+Island::Weighted Island::homeWeights(Shared& s) const {
+    const glm::dvec2 w = s.xz + warp(s);
     Weighted out;
     std::array<double, 4> d{};
     for (std::size_t i = 0; i < sites_.size(); ++i) d[i] = glm::length(w - sites_[i].pos);
@@ -173,11 +189,10 @@ Island::Weighted Island::homeWeights(glm::dvec2 xz) const {
 
 // The same over the mainland's site grid (the 3 x 3 cells round the warped point), warped
 // further and blended over kMainBlend.
-Island::Weighted Island::mainWeights(glm::dvec2 xz) const {
+Island::Weighted Island::mainWeights(Shared& s) const {
     constexpr double kMainBlend = 1500.0;
-    const glm::dvec2 p = xz / 2000.0, p2 = xz / 12000.0;
-    const glm::dvec2 w = xz +
-                         500.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 2), p, 3), noise::fbm(rng::hash(seed_, 3), p, 3)) +
+    const glm::dvec2 p2 = s.xz / 12000.0;
+    const glm::dvec2 w = s.xz + warp(s) +
                          2500.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 20), p2, 3), noise::fbm(rng::hash(seed_, 21), p2, 3));
     const glm::ivec2 c = glm::ivec2(glm::floor(w / kSitePitch)) - siteLo_;
     std::array<double, 9> d{};
@@ -204,11 +219,15 @@ Island::Weighted Island::mainWeights(glm::dvec2 xz) const {
     return out;
 }
 
-double Island::landHeight(const Site& site, glm::dvec2 xz) const {
+double Island::landHeight(const Site& site, Shared& s) const {
+    const glm::dvec2 xz = s.xz;
     switch (site.type) {
-        case Landscape::Plain: return 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
+        case Landscape::Plain:
+            if (std::isnan(s.plain)) s.plain = 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
+            return s.plain;
         case Landscape::Hills:
-            return 45.0 + 40.0 * noise::fbm(rng::hash(seed_, 11), xz / 1100.0, 5);
+            if (std::isnan(s.hills)) s.hills = 45.0 + 40.0 * noise::fbm(rng::hash(seed_, 11), xz / 1100.0, 5);
+            return s.hills;
         case Landscape::Mountains: break;
     }
     // Ridged noise along a warped ridge line, terraced into cliffs in places.
@@ -225,7 +244,7 @@ double Island::landHeight(const Site& site, glm::dvec2 xz) const {
     return glm::mix(h, terrace(h, 35.0), bands);
 }
 
-Sample Island::part(const Weighted& w, double shore, glm::dvec2 xz, double minWidth) const {
+Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth) const {
     Sample s;
     s.shore = shore;
     for (int i = 0; i < w.n; ++i) s.weight[std::size_t(w.site[std::size_t(i)]->type)] += w.w[std::size_t(i)];
@@ -241,20 +260,22 @@ Sample Island::part(const Weighted& w, double shore, glm::dvec2 xz, double minWi
         return s;
     }
     double land = 0.0;  // every landscape height is > 0, so land never dips below the sea
-    for (int i = 0; i < w.n; ++i) land += w.w[std::size_t(i)] * landHeight(*w.site[std::size_t(i)], xz);
+    for (int i = 0; i < w.n; ++i) land += w.w[std::size_t(i)] * landHeight(*w.site[std::size_t(i)], shared);
     s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, width, s.shore);
     return s;
 }
 
 // The island and the mainland, each looked up only where it is not far out at sea.
 Sample Island::sample(glm::dvec2 xz) const {
+    Shared shared;
+    shared.xz = xz;
     const auto get = [&](double shore, bool home, double minWidth) {
-        if (shore < kFarSea) {
+        if (shore < kFarSea || (!home && shore < 0.0)) {  // the mainland's sea floor: no landscapes needed
             Sample s;
-            s.shore = shore, s.weight[0] = 1.0, s.height = seaFloor(shore, 0.0);
+            s.shore = shore, s.weight[0] = 1.0, s.height = seaFloor(shore, home ? 0.0 : 0.05);
             return s;
         }
-        return part(home ? homeWeights(xz) : mainWeights(xz), shore, xz, minWidth);
+        return part(home ? homeWeights(shared) : mainWeights(shared), shore, shared, minWidth);
     };
     // Where the mainland's coast runs inside the island, it rises out of the island's ground
     // slowly (no cliff along it).

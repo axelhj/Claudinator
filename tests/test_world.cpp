@@ -87,7 +87,7 @@ TEST_CASE("coarser LODs have fewer vertices") {
 }
 
 TEST_CASE("threaded streaming matches direct generation; moving evicts and refines") {
-    World w(42, 4);
+    World w(42, 4, false);
     Resident res;
     const glm::dvec2 start{100.0, -50.0};
     settle(w, start, res, 64 * 1024);  // small budget: many frames, nearest first
@@ -121,3 +121,4 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
     CHECK(res.at({here.x, here.z}).first == 0);
     CHECK(w.stats().pending == 0);
 }
+

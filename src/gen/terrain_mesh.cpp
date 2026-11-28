@@ -28,9 +28,16 @@ float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city) {
-    const int n = terrainQuads(lod), m = n + 3;  // one ring outside the cell for normals
-    const double step = grid::kCellSize / n;
-    const glm::dvec2 origin = grid::cellOrigin(cell);
+    // Coarse grids smooth cliffs away, so uv.x carries the slope 4 m across (as 1 - normal.y)
+    // for the shader's rock; LOD0's own normals are fine enough.
+    addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, terrainQuads(lod), skirtDepth(lod),
+                    lod > 0 ? 4.0 : 0.0, city);
+}
+
+void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
+                     int n, float skirtDown, double fineStep, const CityGround* city) {
+    const int m = n + 3;  // one ring outside the square for normals
+    const double step = size / n;
     std::vector<double> h(std::size_t(m) * m);
     double top = -std::numeric_limits<double>::infinity();
     for (int j = 0; j < m; ++j)
@@ -50,16 +57,14 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
                                                               float(2.0 * step),
                                                               float(H(i, j - 1) - H(i, j + 1))));
             const glm::vec3 pos(float(i * step), float(H(i, j)), float(j * step));
-            // Coarse grids smooth cliffs away, so uv.x carries the slope 4 m across (as
-            // 1 - normal.y) for the shader's rock; LOD0's own normals are fine enough.
             float fine = 1.0f - normal.y;
-            if (lod > 0) {
+            if (fineStep > 0.0) {
                 const glm::dvec2 p = origin + glm::dvec2(i, j) * step;
                 const auto g = [&](double dx, double dz) {
-                    return island.ground(p + glm::dvec2(dx, dz));
+                    return island.ground(p + glm::dvec2(dx, dz) * fineStep);
                 };
-                fine = 1.0f - glm::normalize(glm::vec3(float(g(-4, 0) - g(4, 0)), 8.0f,
-                                                       float(g(0, -4) - g(0, 4)))).y;
+                fine = 1.0f - glm::normalize(glm::vec3(float(g(-1, 0) - g(1, 0)), float(2.0 * fineStep),
+                                                       float(g(0, -1) - g(0, 1)))).y;
             }
             const float paved = city ? city->paved(origin + glm::dvec2(i, j) * step) : 0.0f;
             verts[std::size_t(j) * (n + 1) + i] = {pos, normal, {fine, paved}, glm::vec3(1.0f),
@@ -78,7 +83,7 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
 
     // Skirts: a vertical strip under each edge, facing out of the cell, shaded like the
     // terrain above it.
-    const float depth = skirtDepth(lod);
+    const float depth = skirtDown;
     const auto skirt = [&](auto edge, glm::vec3 outward) {
         for (int k = 0; k < n; ++k) {
             const Vertex &p = edge(k), &q = edge(k + 1);

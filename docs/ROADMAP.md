@@ -24,11 +24,21 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
+- **54 Surfaces** (done after 53b, before 53c): the plaza's concrete paving looks right;
+  bring the rest up to it.
+  - 54a **Sidewalks:** more detail: slab joints and tone per slab, kerb stones, wear and
+    stains, grass in the cracks.
+  - 54b **Roads:** more varied: patched and resurfaced stretches, worn wheel tracks, cracks,
+    tone changing along a street and between streets.
+  - 54c **Rocky ground:** hillside rock reads as a pale salt flat; give it rock's darker,
+    broken look (strata, scree, shading by slope) at every distance.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
-  - 53b **Far ground:** distant terrain in merged cells (coarser LODs over larger areas), so
-    the horizon is far away without many more draws; fog and the far plane to match.
   - 53c **More towns:** the countryside gets several smaller towns and villages, linked to
-    the town by highways and to each other by arterials; missions stay round the town.
+    the town by highways and to each other by arterials; missions stay round the town. The
+    mainland is all farmland now: give it wild land too (forest on hills and in the
+    mountains, heath), farms round the towns. Far from the town, downtowns show only as
+    ground on the far tiles: low impostors for distant towns. The M map shows the town's
+    16 km only: it needs a world level.
   - 53d **Second island:** another island across a strait, with towns and countryside of its
     own.
   - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall

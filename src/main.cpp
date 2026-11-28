@@ -313,6 +313,8 @@ bool run(const Options& opt) {
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
         for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
+        for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
+        for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
         for (CellMesh& m : changes.uploads)
             renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
         renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);

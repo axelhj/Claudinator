@@ -1,5 +1,7 @@
 #include "world.hpp"
 
+#include "gen/forest.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
 
 #include <algorithm>
@@ -19,6 +21,80 @@ int chooseLod(double d, int current) {
     const bool coarser = current != kNone && (lod == kNone || lod > current);
     if (coarser && d <= kLodRange[current] + kHysteresis) return current;
     return lod;
+}
+
+double tileDistance(const FarTile& t, glm::dvec2 p) {
+    const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
+    return glm::length(p - glm::clamp(p, mn, mx));
+}
+
+std::vector<FarTile> farTiles(glm::dvec2 camera) {
+    std::vector<FarTile> out;
+    const auto inWorld = [](const FarTile& t) {
+        const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
+        return mx.x > -grid::kWorldHalf && mx.y > -grid::kWorldHalf && mn.x < grid::kWorldHalf && mn.y < grid::kWorldHalf;
+    };
+    const auto covered = [&](const FarTile& t) {  // its far corner within the cells' reach
+        const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
+        const glm::dvec2 far = glm::max(glm::abs(camera - mn), glm::abs(camera - mx));
+        return glm::length(far) < kLodRange.back() - grid::kCellSize;
+    };
+    const glm::ivec2 c(glm::floor(camera / kFarTile[1]));
+    const int reach = int(std::ceil(kFarRange[1] / kFarTile[1]));
+    for (int z = c.y - reach; z <= c.y + reach; ++z)
+        for (int x = c.x - reach; x <= c.x + reach; ++x) {
+            const FarTile big{1, x, z};
+            const double d = tileDistance(big, camera);
+            if (d > kFarRange[1] || !inWorld(big)) continue;
+            if (d >= kFarRange[0]) {
+                out.push_back(big);
+                continue;
+            }
+            for (int j = 0; j < 4; ++j)
+                for (int i = 0; i < 4; ++i) {
+                    const FarTile small{0, x * 4 + i, z * 4 + j};
+                    if (inWorld(small) && !covered(small)) out.push_back(small);
+                }
+        }
+    return out;
+}
+
+glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
+    constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f}, kForest{0.42f, 0.55f, 0.45f};  // bake_material.frag's grass
+    forest = gen::forestDensity(plan, p);
+    glm::vec3 tint(1.0f);
+    if (plan.farmland(p)) {
+        const town::Farm f = plan.farmAt(p);
+        const town::Crop c = town::cropOf(f, f.fieldOf(p));
+        if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
+    }
+    return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
+}
+
+std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
+    std::vector<Vertex> out;
+    const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
+    gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f, 0.0);
+    if (out.empty()) return out;
+    // Tint and canopy on the grid points (skirts share their edge's).
+    struct Look {
+        glm::vec3 tint;
+        float raise;
+    };
+    std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
+    for (int j = 0; j <= kFarQuads; ++j)
+        for (int i = 0; i <= kFarQuads; ++i) {
+            const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
+            float forest = 0.0f;
+            const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest) : glm::vec3(1.0f);
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest)};
+        }
+    for (Vertex& v : out) {
+        const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
+        const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
+        v.color = l.tint, v.pos.y += l.raise;
+    }
+    return out;
 }
 
 }  // namespace world
@@ -130,6 +206,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     // 4. Stats and the idle flag.
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
+    updateFar(camera, out, settled);
     for (const auto& [k, s] : cells_) {
         if (s.resident != kNone) {
             ++stats_.resident[std::size_t(s.resident)];
@@ -140,4 +217,45 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     }
     idle_ = settled;
     return out;
+}
+
+void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
+    for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
+    for (const world::FarTile& t : far_ ? world::farTiles(camera) : std::vector<world::FarTile>{}) {
+        FarState& s = farTiles_[t.key()];
+        s.tile = t;
+    }
+    {
+        std::lock_guard lock(doneMutex_);
+        for (FarMesh& m : farDone_) {
+            const auto it = farTiles_.find(m.tile.key());
+            if (it == farTiles_.end() || it->second.tile.level < 0) continue;
+            it->second.resident = true, it->second.requested = false;
+            out.farUploads.push_back(std::move(m));
+        }
+        farDone_.clear();
+    }
+    for (auto it = farTiles_.begin(); it != farTiles_.end();) {
+        FarState& s = it->second;
+        if (s.tile.level < 0) {
+            if (s.requested) workers_.cancel(it->first);
+            s.tile.level = -1 - s.tile.level;
+            if (s.resident) out.farEvictions.push_back(s.tile);
+            it = farTiles_.erase(it);
+            continue;
+        }
+        if (!s.resident && !s.requested) {
+            s.requested = true;
+            const world::FarTile t = s.tile;
+            const double half = world::kFarTile[std::size_t(t.level)] * 0.5;
+            workers_.submit(t.key(), t.origin() + glm::dvec2(half), [this, t] {
+                FarMesh m{t, pack::indexed(world::farTerrain(plan_, t))};
+                std::lock_guard lock(doneMutex_);
+                farDone_.push_back(std::move(m));
+            });
+        }
+        stats_.far += s.resident;
+        settled = settled && s.resident;
+        ++it;
+    }
 }

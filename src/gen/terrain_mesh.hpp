@@ -23,5 +23,10 @@ class CityGround;
 // Appends the cell's terrain (cell-local xz, absolute y) to `out`; uv.y = paved (city).
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city = nullptr);
+// The same over any square: `size` m a side from `origin` (vertices relative to it), n quads a
+// side, skirts `skirt` deep; uv.x the slope `fine` m across when fine > 0, else the grid's own.
+// Far ground (World's far tiles) uses it with no city.
+void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
+                     int n, float skirt, double fine, const CityGround* city = nullptr);
 
 }  // namespace gen

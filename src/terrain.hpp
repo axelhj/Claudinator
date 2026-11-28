@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace terrain {
@@ -72,12 +73,21 @@ private:
         std::array<double, 9> w{};
         int n = 0;
     };
+    // What both landmasses look up at one point, worked out once: the 500 m warp, the plain's
+    // and the hills' heights (NaN until needed).
+    struct Shared {
+        glm::dvec2 xz{0.0};
+        bool warped = false;
+        glm::dvec2 warp{0.0};
+        double plain = std::numeric_limits<double>::quiet_NaN(), hills = std::numeric_limits<double>::quiet_NaN();
+    };
+    glm::dvec2 warp(Shared& s) const;
     // The sites near the (warped) point and their weights (summing to 1).
-    Weighted homeWeights(glm::dvec2 xz) const;
-    Weighted mainWeights(glm::dvec2 xz) const;
-    double landHeight(const Site& site, glm::dvec2 xz) const;
+    Weighted homeWeights(Shared& s) const;
+    Weighted mainWeights(Shared& s) const;
+    double landHeight(const Site& site, Shared& s) const;
     // One landmass's sample; its shore ramp at least minWidth wide.
-    Sample part(const Weighted& w, double shore, glm::dvec2 xz, double minWidth) const;
+    Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;
 
     std::uint64_t seed_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};

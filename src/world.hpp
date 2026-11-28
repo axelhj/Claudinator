@@ -2,6 +2,9 @@
 // from distance rings with hysteresis, generates missing meshes on worker threads (nearest
 // first), and hands finished meshes to the renderer within an upload budget. Cells past the
 // last ring are evicted. A cell keeps drawing its old LOD until the new one is uploaded.
+// Past the cells lies the far ground: terrain alone in far tiles (kFarTile, kFarQuads a side),
+// small ones out to kFarRange[0], big ones (16 small ones each) out to kFarRange[1], made on
+// the same workers (last, being furthest) and handed over whole.
 #pragma once
 
 #include "gen/cell.hpp"
@@ -33,7 +36,34 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
 // boundary does not make cells flip every frame.
 int chooseLod(double d, int current);
 
+inline constexpr std::array<double, 2> kFarTile{2048.0, 8192.0};  // m a side: small, big
+inline constexpr std::array<double, 2> kFarRange{20000.0, 60000.0};
+inline constexpr int kFarQuads = 32;
+struct FarTile {
+    int level = 0, x = 0, z = 0;  // tile (x, z) covers [x, x + 1) * kFarTile[level]
+    glm::dvec2 origin() const { return glm::dvec2(x, z) * kFarTile[std::size_t(level)]; }
+    std::uint64_t key() const { return grid::pack(x + (level + 1) * (1 << 20), z); }  // apart from cells'
+    friend bool operator==(const FarTile&, const FarTile&) = default;
+};
+double tileDistance(const FarTile& t, glm::dvec2 p);
+// The far tiles round the camera, covering each spot once: every big tile in range, or, where
+// it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
+// the cells cover all of (within kLodRange.back()).
+std::vector<FarTile> farTiles(glm::dvec2 camera);
+// A far tile's terrain (no city, rock by the grid's own slope), standing in for what the cells would
+// draw: tinted by the crop of each farm field, and where forest grows darker and raised by
+// its canopy (gen::kCanopyHeight).
+std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
+// The far ground's tint at p: 1 on grass, crop over grass albedo, forest green; and the
+// forest's density there.
+glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest);
+
 }  // namespace world
+
+struct FarMesh {
+    world::FarTile tile;
+    pack::Mesh mesh;  // relative to tile.origin()
+};
 
 struct CellMesh {
     grid::CellCoord cell;
@@ -48,14 +78,18 @@ public:
     struct Changes {
         std::vector<CellMesh> uploads;            // replace the cell's mesh with this one
         std::vector<grid::CellCoord> evictions;  // free the cell's mesh
+        std::vector<FarMesh> farUploads;
+        std::vector<world::FarTile> farEvictions;
     };
     struct Stats {
         std::array<int, gen::kLodCount> resident{};
         int pending = 0;            // generating or waiting for upload budget
         std::size_t bytes = 0;      // vertex + instance bytes resident
+        int far = 0;                // far tiles resident
     };
 
-    World(std::uint64_t seed, int threads) : plan_(seed), workers_(threads) {}
+    // far: also the far ground (tests of the cells alone leave it out).
+    World(std::uint64_t seed, int threads, bool far = true) : plan_(seed), far_(far), workers_(threads) {}
 
     // camera = world xz. At least one mesh is uploaded per call even if it exceeds the budget.
     Changes update(glm::dvec2 camera, std::size_t uploadBudget);
@@ -73,12 +107,20 @@ private:
         std::size_t bytes = 0;
     };
     void request(State& s);
+    void updateFar(glm::dvec2 camera, Changes& out, bool& settled);
+    struct FarState {
+        world::FarTile tile;
+        bool resident = false, requested = false;
+    };
 
     const town::Plan plan_;  // read by the workers
     std::unordered_map<std::uint64_t, State> cells_;
     std::mutex doneMutex_;
     std::vector<CellMesh> done_;   // written by workers under doneMutex_
     std::vector<CellMesh> ready_;  // generated, waiting for upload budget
+    bool far_;
+    std::unordered_map<std::uint64_t, FarState> farTiles_;
+    std::vector<FarMesh> farDone_;  // written by workers under doneMutex_
     bool idle_ = false;
     Stats stats_;
     Workers workers_;  // last: its threads stop before the members they write are freed

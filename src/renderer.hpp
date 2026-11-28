@@ -55,6 +55,12 @@ public:
         cells_.upload(cell, lod, std::move(mesh), std::move(plants));
     }
     void evictCell(grid::CellCoord cell) { cells_.evict(cell, plants_); }
+    // A far tile's ground (World::Changes::farUploads; vertices relative to `origin`), uploaded
+    // at once; drawn in the camera pass only, where the cells do not draw (uFarClip).
+    void uploadFar(std::uint64_t key, glm::dvec2 origin, const pack::Mesh& mesh) {
+        far_[key] = makeGpuMesh(mesh, {origin.x, 0.0, origin.y}, 2, true);
+    }
+    void evictFar(std::uint64_t key) { far_.erase(key); }
     void stream(std::size_t budget, double seconds) {
         now_ = seconds;
         cells_.stream(budget, plants_, now_);
@@ -147,6 +153,7 @@ private:
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
     CellMeshes cells_;
+    std::unordered_map<std::uint64_t, GpuMesh> far_;
     double now_ = 0.0;  // fade clock (s), from stream()
     double envRefreshed_ = -1e9;  // draw() seconds of the last cloud refresh of the cubemap
     static constexpr double kEnvRefreshSeconds = 0.5;
