@@ -107,7 +107,9 @@ hardest against each other.
 - **Cost:**
   - Near trees filling the screen cost 6–8 ms before the bake and the pre-pass, and 1–2 ms
     after. The pre-pass is the big part: without it, far cards cost 3×.
-  - A dense forest seen from above is the expensive view (hillside: about 10 ms of plants).
+  - A dense forest seen from above is the expensive view (hillside: about 10 ms of plants at
+    1280×720). Inside a grove with its understorey (`woods`) about 7 ms; the groves and
+    stands of 41a–b left the flyover's plants at about 3.4 ms average, p99 15 ms.
 
 ### On purpose
 - **No opaque lumps inside crowns:** a dark solid mass looked like balls from below. Inner

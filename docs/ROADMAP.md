@@ -19,10 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **41 Lusher forest:** the forests are the 22 m greenbelt rings round each neighbourhood,
-  and they read as monotonous circles.
-  - 41c **Check:** a forest flyover against the plant budget (the forest from above is
-    already the expensive view).
 - **42 Neighbourhood squares:**
   - 42a **Civic building** (a new type): a court or town hall, symmetric, in brick or
     stone, with a columned portico, a pediment, steps, a cupola and a flagpole. Showcase and
