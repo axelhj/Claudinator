@@ -33,6 +33,8 @@ enum class Material : std::uint32_t {
     Plaid,     // flannel checks in greys: tint with the vertex colour
     Paving,    // sidewalk slabs: uv x across, y along the walk; slabs laid out in shaders/paving.glsl
     Kerb,      // granite kerb stones: uv x along the kerb, y up
+    Sign,      // signs and plates: uv 0..1 over the face, windowId kind and seed (shaders/sign.glsl)
+    Lamp,      // a lamp's lens: tint with the vertex colour (lit at night)
     Count
 };
 

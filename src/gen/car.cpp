@@ -43,6 +43,19 @@ using namespace car_detail;
 using Ring = std::vector<glm::vec2>;  // convex, side view: (z along the car, y up)
 
 const Surface kCab{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};  // a box van's white cab and stripe
+const Surface kHeadlight{Material::Lamp, {0.95f, 0.93f, 0.85f}}, kTaillight{Material::Lamp, {0.75f, 0.03f, 0.02f}};
+const Surface kIndicator{Material::Lamp, {0.95f, 0.45f, 0.03f}};
+constexpr float kPlateW = 0.305f, kPlateH = 0.152f;  // a US plate (sign.glsl draws it at this size)
+constexpr std::uint32_t kPlateKind = 1;               // sign.glsl kPlateSign
+
+// A plate facing +z (dir 1) or -z at c, uv 0..1 across it seen from the front.
+void plate(MeshBuilder& m, glm::vec3 c, float dir) {
+    const glm::vec3 r(dir * kPlateW * 0.5f, 0.0f, 0.0f), u(0.0f, kPlateH * 0.5f, 0.0f), n(0.0f, 0.0f, dir);
+    const glm::vec3 p[4] = {c - r - u, c + r - u, c + r + u, c - r + u};
+    const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (const int i : {0, 1, 2, 0, 2, 3})
+        m.vertices().push_back({p[i], n, t[i], glm::vec3(1.0f), std::uint32_t(Material::Sign), kPlateKind | (0x5A7Eu << 4)});
+}
 
 // Convex polygon (any winding) emitted so its normal points along `out`.
 void cap(MeshBuilder& m, const std::vector<glm::vec3>& pts, glm::vec3 out) {
@@ -142,7 +155,8 @@ std::vector<Vertex> build(Model model, int lod, bool wheels) {
     MeshBuilder m(v);
     const Shape s = shapeOf(model);
     const float hw = s.width * 0.5f, half = s.length * 0.5f;
-    loftBody(m, s, lod, s.box() ? kCab : kPaint);
+    const Surface paint = s.box() ? kCab : kPaint;
+    loftBody(m, s, lod, paint);
     if (s.box()) addBox(m, s, lod);
     if (model == Model::Taxi) {  // the roof sign, lit white, on a dark foot
         const float z = (s.roofFront + s.roofRear) * 0.5f;
@@ -163,18 +177,28 @@ std::vector<Vertex> build(Model model, int lod, bool wheels) {
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
             for (const float x : {hw - kWheelInset, -hw + kWheelInset}) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
 
-    // Bumpers tucked under the ends, a grille, headlights and tail lights.
-    m.surface = kRubber;
-    for (const float e : {1.0f, -1.0f})
-        m.box({0.0f, s.sill + 0.15f, e * (half - 0.07f)}, {hw - s.endRound * 0.55f, 0.11f, 0.1f});
+    // Body-coloured bumpers with a rubber strip, a grille, headlights and tail lights.
+    const float bumperW = hw - s.endRound * 0.75f;
+    for (const float e : {1.0f, -1.0f}) {
+        m.surface = paint;
+        m.box({0.0f, s.sill + 0.15f, e * (half - 0.07f)}, {bumperW, 0.11f, 0.1f});
+        m.surface = kRubber;
+        m.box({0.0f, s.sill + 0.12f, e * (half - 0.07f)}, {bumperW + 0.005f, 0.025f, 0.112f});
+    }
     m.box({0.0f, s.nose - 0.26f, half - 0.03f}, {0.3f, 0.07f, 0.04f});
     const float lightX = hw - s.endRound * 0.5f - 0.2f;
     for (const float x : {lightX, -lightX}) {
-        m.surface = kMetal;
+        m.surface = kHeadlight;
         m.box({x, s.nose - 0.2f, half - 0.03f}, {0.17f, 0.06f, 0.04f});
-        m.surface = Surface{Material::Glass, {0.8f, 0.05f, 0.04f}};
+        m.surface = kIndicator;
+        m.box({x + (x > 0.0f ? 0.2f : -0.2f), s.nose - 0.2f, half - 0.06f}, {0.04f, 0.04f, 0.04f});
+        m.surface = kTaillight;
         m.box({x, s.tail - 0.2f, -half + 0.03f}, {0.16f, 0.07f, 0.04f});
     }
+    // Registration plates, front (on the bumper) and back (over it); the text is drawn (sign.glsl).
+    const float bumperTop = s.sill + 0.26f;
+    plate(m, {0.0f, s.sill + 0.15f, half + 0.035f}, 1.0f);
+    plate(m, {0.0f, std::max(s.tail - 0.32f, bumperTop + 0.09f), -half - 0.005f}, -1.0f);
     return v;
 }
 

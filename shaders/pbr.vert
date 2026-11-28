@@ -77,8 +77,13 @@ void main() {
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
         // The tint colours plants and car paint; trim paint (a box van's cab, a taxi's sign),
-        // glass, aluminium and rubber keep their colour.
-        if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u) color *= iTintScale.rgb;
+        // aluminium, glass, rubber, signs and lamps keep their colour.
+        if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u && aMaterial < 27u)
+            color *= iTintScale.rgb;
+        if (aMaterial == 27u) {  // Material::Sign: a parked car's plate gets its own text
+            uvec3 b = floatBitsToUint(iPosYaw.xyz);
+            vWindowId ^= ((b.x * 0x9E3779B1u) ^ (b.z * 0x85EBCA77u) ^ b.y) & ~15u;
+        }
     }
     vWorldPos = pos + uOffset;
     vNormal = normal;

@@ -15,7 +15,7 @@ const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
           CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24,
-          PAVING = 25, KERB = 26;
+          PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28;
 
 struct Surface {
     vec3 albedo;
@@ -280,6 +280,15 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.36, 0.36, 0.35) * (0.9 + 0.2 * coarse) * (1.0 - 0.55 * dark + 0.4 * light);
         s.roughness = 0.75;
         s.height = 0.0005 * coarse;
+    } else if (id == SIGN) {
+        // Reflective sheeting (the face itself is drawn in sign.glsl).
+        s.albedo = vec3(0.86);
+        s.roughness = 0.35;
+    } else if (id == LAMP) {
+        // A clear moulded lens over a reflector: bright and smooth.
+        s.albedo = vec3(0.9);
+        s.roughness = 0.08;
+        s.metallic = 0.3;
     }
     return s;
 }

@@ -8,6 +8,7 @@
 #include "foliage.glsl"
 #include "impostor.glsl"
 #include "lod_fade.glsl"
+#include "sign.glsl"
 
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 #include "clouds.glsl"
@@ -239,6 +240,7 @@ void main() {
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
     else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
+    else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vec2(0.305, 0.152));
     if (impostor) {
         // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
         vec3 dpdu, dpdv;
@@ -258,7 +260,7 @@ void main() {
     if (paint) roughness = 0.42, metallic = 0.12;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vWindowId != 0u && vMaterial != kFenceMaterial && !leaf) {
+    if (vWindowId != 0u && vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
         // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);

@@ -120,6 +120,12 @@ How the world is drawn and streamed, and why it is drawn that way.
     chrome on every edge; its cab is white trim paint.
   - Paint (`pbr.frag`): a satin, slightly metallic base coat under a smooth clear coat, so the
     sun glints and the sky reflects sharply over the colour.
+  - Body-coloured bumpers with a rubber strip; lamps are `Material::Lamp` lenses tinted
+    white, red or amber (view `car-rear`).
+  - Registration plates front and back are `Material::Sign` quads drawn in `sign.glsl` (white,
+    a black border, a digit, three letters, three digits in a 3 × 5 font, faded to grey where
+    finer than a pixel). `pbr.vert` mixes a parked car's position into the seed, so each has
+    its own.
 
 ## Trees and plants
 
