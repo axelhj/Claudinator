@@ -155,7 +155,7 @@ int trafficAt(const town::Plan& plan, glm::dvec2 p) {
     if (g.hood < 0) return 6;
     const town::Neighbourhood& h = plan.hoods()[std::size_t(g.hood)];
     if (h.town == 0) return h.zone == grid::Zone::Downtown || h.zone == grid::Zone::Office ? 20 : 12;
-    return h.centreReach > 0.0 ? 8 : 5;
+    return h.zone == grid::Zone::Downtown ? 14 : h.centreReach > 0.0 ? 8 : 5;  // a city's downtown, a town's
 }
 
 Lanes buildLanes(const town::Plan& plan) {

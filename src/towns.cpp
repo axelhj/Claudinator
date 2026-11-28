@@ -71,17 +71,24 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     };
 
     // Extra cost per metre through any neighbourhood: the roads go round them.
-    const auto penalty = [&](glm::dvec2 p) { return hoodAt(island, hoods, p).hood >= 0 ? 6.0 : 0.0; };
+    // Links go round other towns' neighbourhoods (7x a metre) but straight out of the one they leave.
+    int leaving = 0;
+    const auto penalty = [&](glm::dvec2 p) {
+        const int h = hoodAt(island, hoods, p).hood;
+        return h < 0 ? 0.0 : hoods[std::size_t(h)].town == leaving ? 1.0 : 6.0;
+    };
 
-    const auto settle = [&](const std::vector<Candidate>& candidates, bool far, bool village, int most) {
+    enum class Kind { City, Town, Village };
+    const auto settle = [&](const std::vector<Candidate>& candidates, bool far, Kind kind, int most) {
+        const bool village = kind == Kind::Village, city = kind == Kind::City;
         int placed = 0;
         for (const Candidate& c : candidates) {
             if (placed >= most) break;
-            const double spacing = village ? kVillageSpacing : kTownSpacing;
-            bool apart = true;
+            const double spacing = village ? kVillageSpacing : city ? kCitySpacing : kTownSpacing;
+            bool apart = glm::length(c.pos - grid::kTownCentre) >= (city ? kCityMin : 0.0);
             for (std::size_t t = 1; t < towns.size() && apart; ++t) apart = glm::length(c.pos - towns[t].centre) >= spacing;
-            if (!apart || hoodDistance(hoods, c.pos) < (village ? kVillageSpacing * 0.6 : kTownClear) ||
-                !gentle(island, c.pos, village ? 110.0 : 150.0, 9.0) ||
+            if (!apart || hoodDistance(hoods, c.pos) < (village ? kVillageSpacing * 0.6 : city ? 2.0 * kTownClear : kTownClear) ||
+                !gentle(island, c.pos, village ? 110.0 : city ? 220.0 : 150.0, city ? 12.0 : 9.0) ||
                 routeDistance(towns, c.pos) < (village ? kRouteClear * 0.6 : kRouteClear))
                 continue;
             int linked = -1;  // the nearest town so far on the same land
@@ -93,8 +100,10 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             town.centre = c.pos;
             town.far = far;
             town.village = village;
+            town.city = city;
             town.linkedTo = linked;
             if (linked >= 0) {
+                leaving = linked;
                 town.route = routeOverLand(island, towns[std::size_t(linked)].centre, c.pos, penalty);
                 if (town.route.empty()) continue;
             }
@@ -105,24 +114,28 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             h.centre = c.pos;
             h.zone = grid::Zone::Residential;
             h.angle = double(r.below(6)) * kStep;
-            h.reach = village ? r.uniform(200.0f, 280.0f) : 330.0;
-            h.density = village ? 0.7f : 0.85f;
-            h.centreReach = village ? 0.0 : kCentreReach;
+            h.reach = village ? r.uniform(200.0f, 280.0f) : city ? kCityReach : 330.0;
+            h.density = village ? 0.7f : city ? 0.95f : 0.85f;
+            h.centreReach = village ? 0.0 : city ? kCityCore : kCentreReach;
+            if (city) h.zone = grid::Zone::Downtown;
             h.town = int(towns.size());
             h.village = village;
             hoods.push_back(h);
-            // A town's other neighbourhoods round it, where the land allows.
-            const int extra = village ? 0 : 1 + int(r.below(2));
-            const double turn = r.uniform(0.0f, 6.2831853f);
+            // A town's (a city's) other neighbourhoods round it, where the land allows: a
+            // city's first an office park, one industry, the rest residential.
+            const int extra = village ? 0 : city ? 3 + int(r.below(2)) : 1 + int(r.below(2));
+            const double turn = r.uniform(0.0f, 6.2831853f), out = city ? 700.0 : 620.0;
             for (int k = 0; k < 6 && int(hoods.size()) - town.firstHood < 1 + extra; ++k) {
                 const double a = turn + k * kPi / 3.0;
                 Neighbourhood o = h;
-                o.centre = c.pos + 620.0 * glm::dvec2(std::cos(a), std::sin(a));
-                if (hoodDistance(hoods, o.centre) < kHoodSpacing || !gentle(island, o.centre, 90.0, 7.0)) continue;
+                o.centre = c.pos + out * glm::dvec2(std::cos(a), std::sin(a));
+                if (hoodDistance(hoods, o.centre) < (city ? out - 1.0 : kHoodSpacing) || !gentle(island, o.centre, 90.0, 7.0)) continue;
                 o.angle = double(r.below(6)) * kStep;
                 o.reach = 330.0;
                 o.centreReach = 0.0;
-                o.zone = r.chance(0.3f) ? grid::Zone::Industrial : grid::Zone::Residential;
+                const int nth = int(hoods.size()) - town.firstHood;  // 1 = the first round it
+                o.zone = city ? (nth == 1 ? grid::Zone::Office : nth == 2 ? grid::Zone::Industrial : grid::Zone::Residential)
+                              : r.chance(0.3f) ? grid::Zone::Industrial : grid::Zone::Residential;
                 o.density = o.zone == grid::Zone::Industrial ? 0.7f : 0.85f;
                 hoods.push_back(o);
             }
@@ -132,10 +145,11 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         }
     };
     const double farReach = terrain::kFarIslandRadius * 1.3, mainReach = terrain::kMainlandRadius * 1.25;
-    settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, false, kTowns);
-    settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, false, kIslandTowns);
-    settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, true, kVillages);
-    settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, true, kIslandVillages);
+    settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x705A, false), false, Kind::City, kCities);
+    settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, Kind::City, kIslandCities);
+    settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
+    settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, Kind::Village, kVillages);
+    settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, Kind::Village, kIslandVillages);
     return towns;
 }
 

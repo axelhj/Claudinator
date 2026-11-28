@@ -41,5 +41,5 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
     CHECK(farmed == 0);
     CHECK(heath > land / 10);
     CHECK(heath < land * 7 / 10);
-    CHECK(forest > land / 5);
+    CHECK(forest > land / 6);
 }

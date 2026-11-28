@@ -1,12 +1,15 @@
-// The countryside's other towns (pure, doubles, metres). Up to kTowns towns on dry, gentle
-// land kTownMin..kTownMax from the town centre, kTownSpacing apart and clear of the roads
-// already routed, and kIslandTowns on the second island; then up to kVillages villages
-// anywhere on the mainland and kIslandVillages on the second island, kVillageSpacing from
-// every other. A town is a residential neighbourhood with a small centre and one or two more
-// round it; a village one smaller neighbourhood with narrow streets, no centre. Each is
+// The countryside's other towns (pure, doubles, metres). First kCities cities on the mainland
+// (at least kCityMin from the town centre) and kIslandCities on the second island,
+// kCitySpacing apart; then up to kTowns towns on dry, gentle land kTownMin..kTownMax from the
+// town centre, kTownSpacing apart and clear of the roads already routed; then up to kVillages
+// villages anywhere on the mainland and kIslandVillages on the second island, kVillageSpacing
+// from every other. A city is a downtown (a grid of short blocks kCityCore round its centre,
+// offices, lofts and some towers) with three or four neighbourhoods round it; a town a
+// residential neighbourhood with a small centre and one or two more round it; a village one
+// smaller neighbourhood with narrow streets, no centre. Each is
 // linked, by a road routed over the land (route.hpp), to the nearest town or village already
-// linked on its land: a town by highway, a village by a country road (buildRoads joins the
-// ends to their streets). The second island's first town has no road yet. The neighbourhoods
+// linked on its land: a city or town by highway, a village by a country road (buildRoads joins
+// the ends to their streets). The second island's first city has no road yet. The neighbourhoods
 // are appended to the home town's, each with its town's index.
 #pragma once
 
@@ -19,8 +22,10 @@
 
 namespace town {
 
-inline constexpr int kTowns = 5, kVillages = 45;              // on the mainland
-inline constexpr int kIslandTowns = 1, kIslandVillages = 10;   // on the second island
+inline constexpr int kCities = 2, kTowns = 5, kVillages = 45;  // on the mainland
+inline constexpr int kIslandCities = 2, kIslandVillages = 10;  // on the second island
+inline constexpr double kCityMin = 15000.0, kCitySpacing = 6000.0;
+inline constexpr double kCityReach = 340.0, kCityCore = 290.0;  // its downtown, and the grid in it
 inline constexpr double kTownMin = 4500.0, kTownMax = 13000.0, kTownSpacing = 3500.0;
 inline constexpr double kVillageSpacing = 3000.0;  // m from a village to any other town
 inline constexpr double kCountryWidth = 8.0;       // a village's road, two lanes
@@ -31,6 +36,7 @@ struct Town {
     int linkedTo = -1;             // the town its road comes from; -1: none (the home town, the island's first)
     bool far = false;              // on the second island
     bool village = false;          // one small neighbourhood, linked by a country road
+    bool city = false;             // a downtown and neighbourhoods round it
     std::vector<glm::dvec2> route;  // from linkedTo's centre to this one's, over the land (none if unlinked)
 };
 

@@ -36,6 +36,8 @@ constexpr std::array<Mix, 5> kMixes{{
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
 // Small centres (town::Neighbourhood::centreReach): offices and brick lofts, nothing tall.
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};
+// Other cities' downtowns (towns.hpp): offices and lofts round fewer towers than the home town's.
+constexpr Mix kCity{0.95f, {0.4f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.0f, 0.0f}};
 // Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 
@@ -163,6 +165,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         const town::Neighbourhood& nb = plan.hoods()[std::size_t(plot.hood)];
         const bool city = plot.zone == grid::Zone::Downtown;
         const Mix& mix = nb.suburb                                         ? kSuburb
+                         : city && plot.hood != 0 && nb.zone == grid::Zone::Downtown ? kCity
                          : city && plot.hood != 0                          ? kCentre
                          : city && lowDowntown(plan, plot.centre)          ? kLowDowntown
                                                                            : kMixes[std::size_t(plot.zone)];

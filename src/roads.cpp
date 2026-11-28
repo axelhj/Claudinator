@@ -167,6 +167,9 @@ void settleDeadEnds(RoadNet& net) {
     roads = std::move(kept);
 }
 
+constexpr double kShareLink = 40.0;  // a link this near one already built shares it
+constexpr double kBranchCos = 0.766;  // and leaves it at 40 degrees or more
+
 void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns) {
     std::vector<std::vector<glm::dvec2>> at(towns.size());  // each town's street points
@@ -178,6 +181,8 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         const Region g = hoodAt(island, hoods, p);
         return g.hood >= 0 && hoods[std::size_t(g.hood)].town == t;
     };
+    const std::size_t first = net.roads.size();  // the links from here on, and their bounds
+    std::vector<std::pair<glm::dvec2, glm::dvec2>> boxes;
     for (std::size_t t = 1; t < towns.size(); ++t) {
         const Town& to = towns[t];
         const int from = std::max(to.linkedTo, 0);
@@ -185,6 +190,17 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         std::size_t s = 0, e = to.route.size() - 1;
         while (s < e && inTown(to.route[s], from)) ++s;
         while (e > s && inTown(to.route[e], int(t))) --e;
+        // Where it runs along a link already built (both leave the same town), it branches off
+        // that one after the last point they share: the nearest point of it, a vertex there.
+        std::size_t onto = 0, seg = 0;
+        for (std::size_t k = s; k + 1 < e; ++k)
+            for (std::size_t o = first; o < net.roads.size(); ++o) {
+                const auto [lo, hi] = boxes[o - first];
+                if (glm::any(glm::lessThan(to.route[k], lo)) || glm::any(glm::greaterThan(to.route[k], hi))) continue;
+                for (std::size_t j = 1; j < net.roads[o].pts.size(); ++j)
+                    if (segmentDistance(to.route[k], net.roads[o].pts[j - 1], net.roads[o].pts[j]) < kShareLink)
+                        s = k + 1, onto = o, seg = j;
+            }
         // Every town by highway, a village by a country road.
         Road r = to.village ? Road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, {}}
                             : Road{RoadKind::Highway, kHighwayWidth, 0.0, -1, false, {}};
@@ -192,12 +208,26 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         const auto add = [&](glm::dvec2 p) {
             if (r.pts.empty() || glm::length(p - r.pts.back()) > 5.0) r.pts.push_back(p);
         };
-        add(nearestPoint(at[std::size_t(from)], to.route[s]));
+        if (onto > 0) {
+            std::vector<glm::dvec2>& o = net.roads[onto].pts;
+            const glm::dvec2 a = o[seg - 1], d = o[seg] - a;
+            const glm::dvec2 q = a + d * std::clamp(glm::dot(to.route[s] - a, d) / glm::dot(d, d), 0.0, 1.0);
+            if (glm::length(q - a) > 1.0 && glm::length(q - o[seg]) > 1.0) o.insert(o.begin() + std::ptrdiff_t(seg), q);
+            add(q);
+            // Off it at a fair angle, so the corner between them stays short.
+            while (s + 1 < e && std::abs(glm::dot(glm::normalize(to.route[s] - q), glm::normalize(d))) > kBranchCos) ++s;
+        } else {
+            add(nearestPoint(at[std::size_t(from)], to.route[s]));
+        }
         for (std::size_t k = s; k <= e; ++k) add(to.route[k]);
         const glm::dvec2 end = nearestPoint(at[t], to.route[e]);
         if (glm::length(end - r.pts.back()) <= 5.0) r.pts.back() = end;
         else r.pts.push_back(end);
-        if (r.pts.size() >= 2) net.roads.push_back(std::move(r));
+        if (r.pts.size() < 2) continue;
+        glm::dvec2 lo = r.pts.front(), hi = lo;
+        for (const glm::dvec2 p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
+        boxes.push_back({lo - kShareLink, hi + kShareLink});
+        net.roads.push_back(std::move(r));
     }
 }
 

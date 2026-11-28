@@ -209,13 +209,13 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
 }
 
 TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined to the rest, downtown plots") {
-    for (const std::uint32_t seed : {42u, 9u}) {
+    for (const std::uint32_t seed : {42u, 7u}) {
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         int centres = 0;
         for (std::size_t h = 1; h < plan.hoods().size(); ++h) {
             const Neighbourhood& nb = plan.hoods()[h];
-            if (nb.centreReach <= 0.0) continue;
+            if (nb.centreReach <= 0.0 || nb.zone == grid::Zone::Downtown) continue;  // cities': test_towns
             CAPTURE(h);
             centres += nb.town == 0;  // the other towns' too (towns.hpp)
             CHECK(!nb.suburb);

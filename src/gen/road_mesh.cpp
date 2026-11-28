@@ -329,7 +329,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
                                (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
             // A loose end (no road meets it, not a cul-de-sac): half its disc stands past the road.
             const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
-            if (r.grade.empty() || std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05)
+            const bool pinned = std::any_of(r.pins.begin(), r.pins.end(), [&](glm::dvec2 pin) { return std::abs(pin.x - at) < 1e-6; });
+            if (r.grade.empty() || (pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
                 disc(c, p, hw, lift - 0.01, std::numeric_limits<double>::quiet_NaN(), loose);
             else if (tight)  // out to the mitre, between the 16-gon's corners too
                 disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));

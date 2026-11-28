@@ -340,7 +340,7 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
     CHECK(t.count() == before - 1);
 }
 
-TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, other towns and out of town") {
+TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, other cities, towns and out of town") {
     const town::Plan& plan = plan42();
     const int downtown = traffic::trafficAt(plan, grid::kTownCentre);
     CHECK(downtown == traffic::Traffic::kCars);
@@ -352,7 +352,7 @@ TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, oth
             ++homes;
         }
         if (h.town > 0) {
-            CHECK(n <= downtown / 2);
+            CHECK(n <= (h.zone == grid::Zone::Downtown ? downtown * 3 / 4 : downtown / 2));  // a city's downtown, the rest
             ++others;
         }
     }

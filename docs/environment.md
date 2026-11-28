@@ -38,20 +38,25 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   side towards the town (40–70° round from it, about 30 km away), across a strait 2.2 km wide
   where its axis crosses (`straitMain`, `straitFar`), inside the world. Its landscapes come
   from the mainland's site grid, grown to cover it; fused like the mainland.
-- **Other towns** (`towns.cpp`): up to five towns 4.5–13 km out and one on the second
-  island, 3.5 km apart; then villages anywhere on the land, about 45 on the mainland and 10 on
-  the second island, 3 km from any other (seed 42: 45 and 9). All on dry, gentle, low land
-  clear of the neighbourhoods and roads already placed. A town is a residential neighbourhood
-  with a small centre and one or two more round it (one may be industrial); a village is one
+- **Other towns** (`towns.cpp`): first two cities on the mainland (15 km or more out) and two
+  on the second island, 6 km apart; then up to five towns 4.5–13 km out, 3.5 km apart; then
+  villages anywhere on the land, about 45 on the mainland and 10 on the second island, 3 km
+  from any other (seed 42: 45 and 9). All on dry, gentle, low land clear of the neighbourhoods
+  and roads already placed. A city is a downtown (a short-block grid 290 m round its centre:
+  offices, lofts and a quarter high-rises, 14 cars a cell) with three or four neighbourhoods
+  700 m round it (an office park, an industrial one, the rest homes); a town is a residential
+  neighbourhood with a small centre and one or two more round it (one may be industrial); a village is one
   smaller neighbourhood of narrow streets (6.5 m, 1.5 m sidewalks, no kerbside parking, no
   square). Each is linked to the nearest town or village already linked on its land by a road
   routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the nodes,
   climbs and mountains cost more, neighbourhoods cost 7× a metre so links go round them; then
   straightened where the ground allows, corners too tight for a 90 m radius dropped, and the
-  rest rounded where the arc stays clear): a town by highway, a village by an 8 m country
-  road. Its ends join the nearest street point where it leaves each town. The second island's
-  first town has no road yet. Missions stay in the home town. `--map` also writes a 32 km
-  `-region` map; views `town`, `village`.
+  rest rounded where the arc stays clear): a city or town by highway, a village by an 8 m
+  country road. A link leaving a town alongside one already built (within 40 m) branches off
+  it after their last shared point, at 40° or more; otherwise its ends join the nearest street
+  point where it leaves each town. Links go round other towns' neighbourhoods but straight out
+  of their own. The second island's first city has no road yet. Missions stay in the home town. `--map` also writes a 32 km
+  `-region` map; views `town`, `city`, `village`.
 - **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
   town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly
   or mountain ground. Beyond
@@ -179,7 +184,8 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   the highest ground under them, smoothed along (never under it), at most 12 % (the low side
   raised into a ramp), and pinned to the draped height at their ends and junctions, blending
   at 8 % at most. Banks widen with the height down to the ground (fill only, no cuts); at
-  bends too tight for a mitre a flat disc at the grade closes the inside. Traffic drives the
+  bends too tight for a mitre a flat disc at the grade closes the inside (draped discs only at
+  its ends and junctions, not where a bend happens to lie on the ground). Traffic drives the
   grade (`surfaceHeight`). View `graded`.
 - **Stacked by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5. The higher road
   covers a junction. Junctions are shared vertices.

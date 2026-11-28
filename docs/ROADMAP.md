@@ -11,7 +11,8 @@ own, each at least about 11 min of work.
   - Green crop rows look like striped lawn.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
-  - The canopy shell reads as lumps from low angles.
+  - Dark vertical slabs stand on the far horizon (seed 42, view `city`, top left): cliffs or a
+    far-tile fault.
 - **Layout:**
   - Office neighbourhoods grow few streets.
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
@@ -22,8 +23,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **53 A bigger world** (continued):
-  - 53k **More cities:** two more downtowns on the mainland and two on the second island, each
-    with high-rises (lower than the home town's) and neighbourhoods round them.
   - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall
     cable-stayed main span with approach viaducts), drivable, with traffic, and on the map.
 - **57 Shadows:**

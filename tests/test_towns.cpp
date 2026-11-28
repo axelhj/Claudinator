@@ -13,8 +13,8 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const auto& towns = plan.towns();
         const auto& hoods = plan.hoods();
         REQUIRE(towns.size() >= 4);  // the home town and at least three more
-        CHECK(towns.size() <= std::size_t(town::kTowns + town::kIslandTowns + town::kVillages + town::kIslandVillages) + 1);
-        int far = 0, unlinked = 0, villages = 0, farVillages = 0;
+        CHECK(towns.size() <= std::size_t(town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages) + 1);
+        int far = 0, unlinked = 0, villages = 0, farVillages = 0, cities = 0, farCities = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
             CAPTURE(t);
@@ -29,6 +29,8 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 CHECK(plan.island().farShore(tw.centre) > 300.0);  // on the second island
             } else if (tw.village) {
                 ++villages;
+            } else if (tw.city) {
+                CHECK(d >= town::kCityMin);
             } else {
                 CHECK(d >= town::kTownMin);
                 CHECK(d <= town::kTownMax);
@@ -36,12 +38,24 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
             CHECK(plan.island().shore(tw.centre) > 300.0);
             for (std::size_t o = 1; o < t; ++o)
                 CHECK(glm::length(tw.centre - towns[o].centre) >= (tw.village ? town::kVillageSpacing : town::kTownSpacing));
+            if (tw.city) {  // a downtown with a grid core, and neighbourhoods round it
+                (tw.far ? farCities : cities) += 1;
+                CHECK(hoods[std::size_t(tw.firstHood)].zone == grid::Zone::Downtown);
+                CHECK(hoods[std::size_t(tw.firstHood)].centreReach > 0.0);
+                int grid = 0;
+                for (const town::Road& r : plan.roads().roads) grid += r.hood == tw.firstHood && r.width == town::kCentreStreet;
+                CHECK(grid >= 6);
+                CHECK(tw.hoods >= 3);
+                for (std::size_t o = 1; o < t; ++o)
+                    if (towns[o].city) CHECK(glm::length(tw.centre - towns[o].centre) >= town::kCitySpacing);
+            }
             if (tw.village) {  // one neighbourhood of narrow streets, no parking
                 CHECK(tw.hoods == 1);
                 CHECK(hoods[std::size_t(tw.firstHood)].village);
             }
             if (tw.linkedTo < 0) {  // the island's first: no road yet
                 CHECK(tw.far);
+                CHECK(tw.city);
                 CHECK(tw.route.empty());
                 ++unlinked;
                 continue;
@@ -69,6 +83,9 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                         << " on the island, " << links << " links (" << country << " country roads)");
         CHECK(links == int(towns.size()) - 1 - unlinked);
         CHECK(country == villages + farVillages);
+        MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
+        CHECK(cities == town::kCities);
+        CHECK(farCities >= 1);
         CHECK(villages >= 40);  // about 45 on the mainland
         CHECK(farVillages >= 8);  // about 10 on the second island
         CHECK(far >= 2);  // towns on the second island

@@ -40,7 +40,7 @@ struct RoadMeshes {
         Cell c;
         addRoads(c.v, plan, {key.first, key.second}, 0);
         for (std::uint32_t i = 0; i + 2 < c.v.size(); i += 3) {
-            if (c.v[i].normal.y < 0.9f) continue;
+            if (c.v[i].normal.y < 0.5f) continue;  // up-facing (mitre slivers on a sloping grade tilt)
             glm::vec3 lo = glm::min(glm::min(c.v[i].pos, c.v[i + 1].pos), c.v[i + 2].pos);
             glm::vec3 hi = glm::max(glm::max(c.v[i].pos, c.v[i + 1].pos), c.v[i + 2].pos);
             for (int z = int(std::floor(lo.z / 4.0f)); z <= int(std::floor(hi.z / 4.0f)); ++z)
