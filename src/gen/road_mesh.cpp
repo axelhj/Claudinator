@@ -3,6 +3,7 @@
 #include "gen/road_parts.hpp"
 
 #include "mesh.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +37,9 @@ struct Strip {
     bool whole = false;  // all of it in this cell (a part the cell owns as a whole: a bulb's ring)
     // A sidewalk's uv x is metres from its kerb (paving.glsl): (offset - kerbAt) * kerbSign.
     double kerbAt = 0.0, kerbSign = 1.0;
+    // A carriageway's (road_parts.hpp): uv y = uvAlong + t; x = the offset, less the median's
+    // half width outside it; the median itself counts as a junction piece.
+    double uvAlong = 0.0, median = 0.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -61,11 +65,17 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     for (std::size_t i = 0; i + 1 < n; ++i) {
         if (s.bands[i] == Band::None || (s.bands[i] == Band::Walk && c.lod == 2)) continue;
         const bool walk = s.bands[i] == Band::Walk;
-        c.m.surface = walk ? kWalk : kAsphalt;
-        const auto across = [&](double off) { return float(walk ? (off - s.kerbAt) * s.kerbSign : off); };
+        c.m.surface = walk ? kWalk : c.asphalt;
+        const double mid = (s.offsets[i] + s.offsets[i + 1]) * 0.5;
+        const auto across = [&](double off) {
+            if (walk) return float((off - s.kerbAt) * s.kerbSign);
+            if (std::abs(mid) < s.median) return kJunctionUv + float(off);
+            return float(off - (mid < 0.0 ? -s.median : s.median));
+        };
         const float s0 = across(s.offsets[i]), s1 = across(s.offsets[i + 1]);
+        const float u0 = float(t0 + (walk ? 0.0 : s.uvAlong)), u1 = float(t1 + (walk ? 0.0 : s.uvAlong));
         c.quad(top(i, i, t0, h0), top(i, i + 1, t0, h0), top(i, i + 1, t1, h1), top(i, i, t1, h1),
-               {s0, t0}, {s1, t0}, {s1, t1}, {s0, t1}, up);
+               {s0, u0}, {s1, u0}, {s1, u1}, {s0, u1}, up);
     }
     if (c.lod == 2) return;
     // On a viaduct the structure (viaduct.cpp) closes the edges.
@@ -188,7 +198,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
 // like the strips): rings ~3 m apart, so a wide cul-de-sac bulb lies on a slope instead of
 // standing over it as one flat plate.
 void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
-    c.m.surface = kAsphalt;
+    c.m.surface = c.asphalt;
     const int seg = r > 4.0 ? 16 : 12;  // the same at every LOD, so the area doesn't change
     const int rings = std::max(1, int(std::ceil(r / 3.0)));
     const double up = lift + c.lodLift();
@@ -197,13 +207,17 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
         const glm::dvec2 q = p + rr * glm::dvec2(std::cos(a), std::sin(a));
         return c.local(q, roadHeight(c.island, q) + up);
     };
+    const auto uv = [&](int ring, int k) {  // metres, a junction piece's (road_parts.hpp)
+        const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
+        return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
+    };
     const glm::vec3 centre = c.local(p, roadHeight(c.island, p) + up);
     for (int k = 0; k < seg; ++k) {
-        c.m.tri(centre, at(1, k + 1), at(1, k), {0, 0}, {1, 1}, {1, 0});
+        c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
         for (int ring = 1; ring < rings; ++ring) {
             const glm::vec3 a = at(ring, k), b = at(ring, k + 1), d = at(ring + 1, k), e = at(ring + 1, k + 1);
-            c.m.tri(a, b, e, {0, 0}, {1, 0}, {1, 1});
-            c.m.tri(a, e, d, {0, 0}, {1, 1}, {0, 1});
+            c.m.tri(a, b, e, uv(ring, k), uv(ring, k + 1), uv(ring + 1, k + 1));
+            c.m.tri(a, e, d, uv(ring, k), uv(ring + 1, k + 1), uv(ring + 1, k));
         }
     }
 }
@@ -268,6 +282,13 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
     }
     c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
+    // Each road its own tone, from fresh black to old grey, and its own stretch of the wear
+    // patterns along it (asphalt.glsl).
+    const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
+                                      std::llround(r.pts.back().x), std::llround(r.pts.back().y));
+    const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
+    c.asphalt = {Material::Asphalt, glm::vec3(0.82f + 0.4f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
+    const double shift = double((h >> 32) % 4096);
     double at = 0.0;  // arc length at pts[i]
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
@@ -280,7 +301,10 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
             std::min(p.y, q.y) > mx.y)
             continue;
         const double len = glm::length(q - p);
-        Strip road{p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift};
+        const bool highway = r.kind == RoadKind::Highway;  // its median: 1.5 m each side
+        Strip road{p, (q - p) / len, len, highway ? std::vector<double>{-hw, -1.5, 1.5, hw} : std::vector<double>{-hw, 0.0, hw},
+                   highway ? std::vector<Band>{Band::Road, Band::Road, Band::Road} : std::vector<Band>{Band::Road, Band::Road}, lift};
+        road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};  // bends close, under the kerbs' line
         road.deck = deck, road.s = segStart;
@@ -291,6 +315,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         disc(c, r.pts.back(), bulbRadius(r), lift - 0.005);
         if (r.sidewalk > 0.0 && c.lod < 2) bulbWalk(c, r), bulbJoins(c, near, r);
     }
+    c.asphalt = kAsphalt;
 }
 
 }  // namespace

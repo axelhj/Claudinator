@@ -138,6 +138,7 @@ void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
 }
 
 #include "paving.glsl"
+#include "asphalt.glsl"
 
 // Aluminium mullions painted on flat glass strips (LOD1, and floors above detailFloors, where
 // there is no frame geometry; at LOD0 the real bars cover them): one on every pane line, rails
@@ -229,6 +230,7 @@ void main() {
         n = t.n;
     }
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
+    else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     if (impostor) {
         // The baked view-space normal, in the frame of this quad's uv (facing the viewer).

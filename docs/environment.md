@@ -153,6 +153,11 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   follow the land.
 - **Stacked by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5. The higher road
   covers a junction. Junctions are shared vertices.
+- **Carriageways** (`asphalt.glsl`): each road its own tone, from fresh black to old grey,
+  drifting along it; resurfaced 40 m stretches (whole or one side) with sealed seams, utility
+  patches, cracks on older stretches (some sealed in black), wheel tracks and an oil line down
+  each 3.5 m lane, manhole covers. uv x is metres across (a highway's from its median's edge),
+  y metres along the road; junction pieces are marked (tested) and get no lane wear.
 - **Sidewalks:**
   - Cut back from other carriageways and closed by rounded corner pieces at junctions.
   - A road ending at a junction ends flat there when cutting: the sidewalk across a

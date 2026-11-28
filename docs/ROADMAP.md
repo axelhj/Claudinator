@@ -26,8 +26,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     a position or a shot from the playtest.
 - **54 Surfaces** (done after 53b, before 53c): the plaza's concrete paving looks right;
   bring the rest up to it.
-  - 54b **Roads:** more varied: patched and resurfaced stretches, worn wheel tracks, cracks,
-    tone changing along a street and between streets.
   - 54c **Rocky ground:** hillside rock reads as a pale salt flat; give it rock's darker,
     broken look (strata, scree, shading by slope) at every distance.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):

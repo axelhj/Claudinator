@@ -158,6 +158,7 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     rim.insert(rim.end(), kerb.begin(), kerb.end());
     rim.push_back(cb.outer);
     const KerbUv walk(kerb);
+    const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };  // road_parts.hpp
     const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));  // slab joints fan out
     c.m.surface = kWalk;
     for (std::size_t k = 1; k < rim.size(); ++k)
@@ -167,7 +168,7 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     c.m.surface = kAsphalt;
     for (std::size_t k = 2; k + 1 < kerb.size(); ++k)
         upTri(c, c.local(kerbCorner, road(kerbCorner)), c.local(kerb[k - 1], road(kerb[k - 1])),
-              c.local(kerb[k], road(kerb[k])), uv(kerbCorner), uv(kerb[k - 1]), uv(kerb[k]));
+              c.local(kerb[k], road(kerb[k])), fill(kerbCorner), fill(kerb[k - 1]), fill(kerb[k]));
     // Kerb faces towards the carriageway; skirts on the two outer edges.
     c.m.surface = kKerb;
     for (std::size_t k = 1; k < kerb.size(); ++k) {

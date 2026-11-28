@@ -19,7 +19,11 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float kSkirtDepth = 1.2f;
 constexpr double kLineWidth = 0.14, kMarkLift = 0.03;
 
+// A carriageway's uv (asphalt.glsl): x = metres across from the centre, or from the median's
+// edge on a highway; y = metres along the road. Junction pieces have x >= kJunctionUv (no lane
+// wear there).
 const Surface kAsphalt{Material::Asphalt};
+constexpr float kJunctionUv = 1000.0f;
 const Surface kWalk{Material::Paving};  // tops only: uv x = metres from the kerb (paving.glsl)
 const Surface kKerb{Material::Kerb};
 const Surface kRoadEdge{Material::Concrete, {0.86f, 0.84f, 0.8f}};  // a carriageway's bare edge
@@ -39,6 +43,7 @@ struct Ctx {
     MeshBuilder m;
     std::function<bool(glm::dvec2)> hideLine = nullptr;  // where painted lines stop (junctions)
     const CityGround* city = nullptr;  // downtown paving, for the banks
+    Surface asphalt = kAsphalt;        // the road being built: its own tone (addPolyline)
 
     glm::vec3 local(glm::dvec2 p, double y) const {
         return {float(p.x - origin.x), float(y), float(p.y - origin.y)};

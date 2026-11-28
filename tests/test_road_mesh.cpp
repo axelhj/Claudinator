@@ -276,3 +276,20 @@ TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)"
     CHECK(atKerb > n / 5);
     CHECK(atEdge > n / 5);
 }
+
+TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces marked (asphalt.glsl)") {
+    RoadMeshes meshes;
+    double widest = 0.0;
+    for (const town::Road& r : meshes.plan.roads().roads) widest = std::max(widest, r.width);
+    int lanes = 0, junctions = 0;
+    for (int z = -3; z <= 2; ++z)
+        for (int x = -3; x <= 2; ++x)
+            for (const Vertex& v : meshes.cell({x, z}).v) {
+                if (v.material != std::uint32_t(Material::Asphalt) || v.normal.y < 0.9f) continue;
+                const bool junction = v.uv.x > roadparts::kJunctionUv - 200.0f;
+                CHECK(std::abs(v.uv.x - (junction ? roadparts::kJunctionUv : 0.0f)) < (junction ? 60.0 : widest * 0.5 + 0.01));
+                ++(junction ? junctions : lanes);
+            }
+    CHECK(lanes > 1000);
+    CHECK(junctions > 100);
+}
