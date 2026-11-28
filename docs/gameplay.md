@@ -181,11 +181,14 @@ runs and one of taxi fares.
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
   count under it, and an arrow at the screen edge points to an objective off screen.
 - **Map** (`map_view`, `map_image`): M while playing opens a full-screen map and pauses the
-  game. The town's 16 km square is drawn once per game on a thread (2048 px, 8 m each: land shaded by
-  height, plots as light blocks, streets thin, main roads white, the highway orange and
-  brighter on its viaduct; tested). The player is an arrow, offered starts are dots in their
-  series colours, a run's next point is a ring. Drag pans, the wheel zooms round the cursor;
-  a scale bar in the corner. `--act map` opens it for a shot.
+  game. Two pictures are drawn once per game on threads (2048 px each): the town's 16 km
+  square at 8 m a pixel and the whole world at 80 m (land shaded by height, plots as light
+  blocks, streets thin, main roads white; tested). The town's square lies over the world and
+  fades out past 16 m a screen pixel, as its roads grow too thin. The highways are lines over
+  both at their true width (at least 2.5 px), orange, brighter on a viaduct. The player is an
+  arrow, offered starts are dots in their series colours, a run's next point is a ring. Drag
+  pans, the wheel zooms round the cursor, out to the whole world (the other towns, the
+  highways between them); a scale bar in the corner. `--act map` opens it for a shot.
 - **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
   passes. A timed run fails at 0:00. Backspace gives a run up. Either way the end shows for
   4 s in the middle ("MISSION PASSED", or "MISSION FAILED" and why); a failed run can be

@@ -3,9 +3,11 @@
 
 #include <doctest.h>
 
+#include <algorithm>
+
 using namespace town;
 
-TEST_CASE("map image: sea, plots, roads and the highway's viaduct where they are") {
+TEST_CASE("map image: sea, plots and roads where they are") {
     const town::Plan& plan = plan42();
     constexpr int kSize = 1024;
     const std::vector<std::uint8_t> img = mapImage(plan, kSize);
@@ -20,16 +22,6 @@ TEST_CASE("map image: sea, plots, roads and the highway's viaduct where they are
     CHECK(sea.z > sea.x + 40);  // blue
     const glm::ivec3 ring = at(plan.roads().roads[0].pts[5]);
     CHECK(ring.x > 230);  // a main road: white
-    REQUIRE_FALSE(plan.roads().viaducts.empty());
-    const Viaduct& v = plan.roads().viaducts[0];
-    const Road& hw = plan.roads().roads[v.road];
-    for (std::size_t i = 1; i < hw.pts.size(); ++i) {
-        const glm::dvec2 mid = (hw.pts[i - 1] + hw.pts[i]) * 0.5;
-        const glm::ivec3 c = at(mid);
-        CHECK(c.x > c.z + 120);  // orange
-        const double at = arcLength(hw, mid);
-        if (at > v.a0 + 40.0 && at < v.a1 - 40.0) CHECK(c.y > 170);  // brighter up on the viaduct
-    }
     for (const Plot& p : plan.plots())
         if (p.zone == grid::Zone::Downtown && !p.square && p.size.x > 24.0 && p.size.y > 24.0) {
             const glm::ivec3 c = at(p.centre);
@@ -37,4 +29,49 @@ TEST_CASE("map image: sea, plots, roads and the highway's viaduct where they are
             CHECK(c.x > 150);
             break;
         }
+}
+
+TEST_CASE("map: the highways as lines, on their viaducts where they are") {
+    const town::Plan& plan = plan42();
+    const std::vector<MapLine> lines = mapHighways(plan);
+    REQUIRE_FALSE(plan.roads().viaducts.empty());
+    const Viaduct& v = plan.roads().viaducts[0];
+    const Road& hw = plan.roads().roads[v.road];
+    int on = 0, decks = 0, far = 0;
+    for (const MapLine& l : lines) {
+        CHECK(l.width > 10.0);
+        const double s = arcLength(hw, (l.a + l.b) * 0.5);
+        const bool mine = std::find(hw.pts.begin(), hw.pts.end(), l.a) != hw.pts.end();  // this road's
+        if (mine && s > v.a0 + 40.0 && s < v.a1 - 40.0) ++on, decks += l.deck;
+        far += std::max(std::abs(l.a.x), std::abs(l.a.y)) > kMapHalf;  // the towns' links past the town's map
+    }
+    CHECK(on > 2);
+    CHECK(decks == on);
+    CHECK(far > 20);
+    std::size_t total = 0;
+    for (const Road& r : plan.roads().roads) total += r.kind == RoadKind::Highway ? r.pts.size() - 1 : 0;
+    CHECK(lines.size() == total);
+}
+
+TEST_CASE("map image: the world level shows the other towns") {
+    const town::Plan& plan = plan42();
+    constexpr int kSize = 1024;
+    const std::vector<std::uint8_t> img = mapImage(plan, kSize, kWorldMapHalf);
+    REQUIRE(img.size() == std::size_t(kSize) * kSize * 4);
+    const auto at = [&](glm::dvec2 p) {
+        const glm::ivec2 k(mapPixel(p, kSize, kWorldMapHalf));
+        const std::uint8_t* v = &img[(std::size_t(k.y) * kSize + std::size_t(k.x)) * 4];
+        return glm::ivec3(v[0], v[1], v[2]);
+    };
+    CHECK(glm::length(mapWorld(mapPixel({12345.0, -45678.0}, kSize, kWorldMapHalf), kSize, kWorldMapHalf) - glm::dvec2(12345.0, -45678.0)) < 1e-6);
+    REQUIRE(plan.towns().size() > 1);
+    int far = 0, light = 0;
+    for (const Plot& p : plan.plots()) {
+        if (std::max(std::abs(p.centre.x), std::abs(p.centre.y)) < kMapHalf) continue;  // past the town's map
+        const glm::ivec3 c = at(p.centre);
+        ++far, light += c.x > 120 && std::abs(c.x - c.z) < 40;  // a light grey block
+    }
+    MESSAGE(far << " plots past the town's map");
+    CHECK(far > 50);
+    CHECK(light > far / 2);
 }

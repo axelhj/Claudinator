@@ -1,7 +1,8 @@
 // The in-game map (app only: ImGui and GL). M opens it while playing (the game pauses, the
-// mouse is free); it shows the island (town::mapImage, built on a thread when the game starts)
-// with the player as an arrow, the offered mission starts as dots in their series colours and a
-// run's next point as a ring. Drag to pan, the wheel zooms round the cursor.
+// mouse is free); it shows the land (town::mapImage, built on threads when the game starts: the
+// whole world coarse, the town's square fine over it) with the player as an arrow, the offered
+// mission starts as dots in their series colours and a run's next point as a ring. Drag to pan,
+// the wheel zooms round the cursor, out to the whole world (the other towns, the highways).
 #pragma once
 
 #include "gl.hpp"
@@ -21,10 +22,12 @@
 
 class MapView {
 public:
-    static constexpr int kSize = 2048;  // pixels a side, 8 m each
+    static constexpr int kSize = 2048;  // pixels a side: 8 m each in the town, 80 m in the world
 
-    explicit MapView(const town::Plan& plan)
-        : pending_(std::async(std::launch::async, [&plan] { return town::mapImage(plan, kSize); })) {}
+    explicit MapView(const town::Plan& plan) : highways_(town::mapHighways(plan)) {
+        for (int i = 0; i < 2; ++i)
+            layers_[i].pending = std::async(std::launch::async, [&plan, i] { return town::mapImage(plan, kSize, kHalf[i]); });
+    }
 
     bool open() const { return open_; }
     // Opens on the player (about 2.5 km tall), or closes.
@@ -45,19 +48,38 @@ public:
         // Zoom round the cursor; drag to pan.
         if (io.MouseWheel != 0.0f) {
             const glm::dvec2 under = world(io.MousePos);
-            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * town::kMapHalf / std::max(1.0f, size.y));
+            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * town::kWorldMapHalf / std::max(1.0f, size.y));
             centre_ += under - world(io.MousePos);
         }
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
-        centre_ = glm::clamp(centre_, glm::dvec2(-town::kMapHalf), glm::dvec2(town::kMapHalf));
+        centre_ = glm::clamp(centre_, glm::dvec2(-town::kWorldMapHalf), glm::dvec2(town::kWorldMapHalf));
 
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
-        if (tex_) {
-            const glm::dvec2 a = town::mapPixel(world({0, 0}), kSize) / double(kSize);
-            const glm::dvec2 b = town::mapPixel(world(size), kSize) / double(kSize);
-            dl->AddImage(ImTextureID(std::uintptr_t(tex_.get())), {0, 0}, size, {float(a.x), float(a.y)}, {float(b.x), float(b.y)});
-        } else {
+        for (int i = 0; i < 2; ++i) {  // the world, then the town's square over it (fading out
+            // as it is shrunk past its detail, its thin roads too thin)
+            const float alpha = i == 0 ? 1.0f : float(std::clamp((32.0 - mpp_) / 16.0, 0.0, 1.0));
+            if (!layers_[i].tex || alpha <= 0.0f) continue;
+            // The layer's square on the screen, clipped to it.
+            const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), glm::dvec2(-kHalf[i]));
+            const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), glm::dvec2(kHalf[i]));
+            if (lo.x >= hi.x || lo.y >= hi.y) continue;
+            const glm::dvec2 a = town::mapPixel(lo, kSize, kHalf[i]) / double(kSize), b = town::mapPixel(hi, kSize, kHalf[i]) / double(kSize);
+            dl->AddImage(ImTextureID(std::uintptr_t(layers_[i].tex.get())), screen(lo), screen(hi), {float(a.x), float(a.y)}, {float(b.x), float(b.y)},
+                         IM_COL32(255, 255, 255, int(alpha * 255.0f)));
+        }
+        // The highways at their width, at least a few pixels (an outline, then the road).
+        const float wide = 2.5f;
+        for (int pass = 0; pass < 2; ++pass)
+            for (const town::MapLine& l : highways_) {
+                const ImVec2 a = screen(l.a), b = screen(l.b);
+                if (std::max(a.x, b.x) < -50.0f || std::min(a.x, b.x) > size.x + 50.0f || std::max(a.y, b.y) < -50.0f || std::min(a.y, b.y) > size.y + 50.0f) continue;
+                const float w = std::max(wide, float(l.width / mpp_)) + (pass == 0 ? 2.0f : 0.0f);
+                const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? IM_COL32(255, 200, 64, 255) : IM_COL32(242, 128, 20, 255);
+                dl->AddLine(a, b, c, w);
+                if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
+            }
+        if (!layers_[0].tex && !layers_[1].tex) {
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         }
         for (const missions::Blip& b : blips) {
@@ -85,12 +107,21 @@ public:
     }
 
 private:
+    struct Layer {
+        std::future<std::vector<std::uint8_t>> pending;
+        gl::Texture tex;
+    };
+    static constexpr double kHalf[2] = {town::kWorldMapHalf, town::kMapHalf};
+
     void upload() {
-        if (tex_ || !pending_.valid() || pending_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        const std::vector<std::uint8_t> rgba = pending_.get();
+        for (Layer& l : layers_) upload(l);
+    }
+    static void upload(Layer& l) {
+        if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        const std::vector<std::uint8_t> rgba = l.pending.get();
         GLuint id = 0;
         glCreateTextures(GL_TEXTURE_2D, 1, &id);
-        tex_ = gl::Texture(id);
+        l.tex = gl::Texture(id);
         glTextureStorage2D(id, 1 + int(std::log2(double(kSize))), GL_RGBA8, kSize, kSize);
         glTextureSubImage2D(id, 0, 0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         glGenerateTextureMipmap(id);
@@ -100,8 +131,8 @@ private:
         glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
-    std::future<std::vector<std::uint8_t>> pending_;
-    gl::Texture tex_;
+    Layer layers_[2];
+    std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};
     double mpp_ = 4.0;  // metres per screen pixel

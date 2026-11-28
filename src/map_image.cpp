@@ -7,11 +7,13 @@
 
 namespace town {
 
-glm::dvec2 mapPixel(glm::dvec2 p, int size) { return (p + kMapHalf) * (size / (2.0 * kMapHalf)); }
-glm::dvec2 mapWorld(glm::dvec2 px, int size) { return px * (2.0 * kMapHalf / size) - kMapHalf; }
+glm::dvec2 mapPixel(glm::dvec2 p, int size, double half) { return (p + half) * (size / (2.0 * half)); }
+glm::dvec2 mapWorld(glm::dvec2 px, int size, double half) { return px * (2.0 * half / size) - half; }
 
-std::vector<std::uint8_t> mapImage(const Plan& plan, int size) {
-    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, kMapHalf);
+std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
+    const auto mapPixel = [&](glm::dvec2 p, int n) { return town::mapPixel(p, n, half); };
+    const auto mapWorld = [&](glm::dvec2 px, int n) { return town::mapWorld(px, n, half); };
+    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, half);
     std::vector<std::uint8_t> out(std::size_t(size) * std::size_t(size) * 4);
     for (std::size_t i = 0; i < std::size_t(size) * std::size_t(size); ++i) {
         for (int k = 0; k < 3; ++k) out[i * 4 + std::size_t(k)] = std::uint8_t(rgb[i * 3 + std::size_t(k)] * 0.85);
@@ -34,7 +36,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size) {
             }
     }
     // Roads: a disc stamped every half pixel along each segment, wider for higher ranks.
-    const double texel = 2.0 * kMapHalf / size;
+    const double texel = 2.0 * half / size;
     const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
         const double len = glm::length(b - a);
         const int r = int(std::ceil(radius));
@@ -48,21 +50,34 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size) {
                 }
         }
     };
-    for (int rank = 0; rank < 3; ++rank)  // streets under main roads under the highway
+    for (int rank = 0; rank < 2; ++rank)  // streets under main roads
         for (const Road& road : plan.roads().roads) {
-            const bool highway = road.kind == RoadKind::Highway;
+            if (road.kind == RoadKind::Highway) continue;  // lines over the map (mapHighways)
             const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
-            if ((highway ? 2 : street ? 0 : 1) != rank) continue;
-            const Viaduct* deck = nullptr;
-            for (const Viaduct& v : plan.roads().viaducts)
-                if (&plan.roads().roads[v.road] == &road) deck = &v;
-            const double radius = std::max(0.5, road.width * 0.5 / texel) + (highway ? 1.0 : street ? 0.0 : 0.5);
-            for (std::size_t i = 1; i < road.pts.size(); ++i)
-                stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2 w) {
-                    if (highway) return deck && deck->over(arcLength(road, w)) ? glm::dvec3(1.0, 0.78, 0.25) : glm::dvec3(0.95, 0.5, 0.08);
-                    return street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
-                });
+            if ((street ? 0 : 1) != rank) continue;
+            const double radius = std::max(0.5, road.width * 0.5 / texel) + (street ? 0.0 : 0.5);
+            const glm::dvec3 c = street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
+            for (std::size_t i = 1; i < road.pts.size(); ++i) stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
         }
+    return out;
+}
+
+std::vector<MapLine> mapHighways(const Plan& plan) {
+    std::vector<MapLine> out;
+    const std::vector<Road>& roads = plan.roads().roads;
+    for (std::size_t ri = 0; ri < roads.size(); ++ri) {
+        const Road& r = roads[ri];
+        if (r.kind != RoadKind::Highway) continue;
+        const Viaduct* deck = nullptr;
+        for (const Viaduct& v : plan.roads().viaducts)
+            if (v.road == ri) deck = &v;
+        double s = 0.0;
+        for (std::size_t i = 1; i < r.pts.size(); ++i) {
+            const double len = glm::length(r.pts[i] - r.pts[i - 1]);
+            out.push_back({r.pts[i - 1], r.pts[i], r.width, deck && deck->over(s + len * 0.5)});
+            s += len;
+        }
+    }
     return out;
 }
 
