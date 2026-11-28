@@ -3,6 +3,8 @@
 
 const float PI = 3.14159265;
 
+#include "daylight.glsl"
+
 // Direction toward the sun. Shadow cascades are fitted on the CPU: keep shadow::kSunDir
 // (src/shadow.hpp) in sync.
 const vec3 kSunDir = normalize(vec3(0.45, 0.8, 0.3));

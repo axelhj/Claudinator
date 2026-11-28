@@ -12,6 +12,8 @@
 
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
+const uint kLampMaterial = 28u;       // Material::Lamp: glows at night
+const float kLampGlow = 2.5;  // kept low: brighter, the tonemap turns red tail lights pink
 #include "clouds.glsl"
 
 in vec3 vWorldPos;
@@ -349,7 +351,11 @@ void main() {
         color = color * (1.0 - coatF) + coatSpec * kSunColor * kSunIlluminance * NdotL * shadow +
                 occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
     }
-    color += emissive * (1.0 - envF);  // light from rooms: less gets out at grazing angles
-
-    oColor = vec4(applyFog(color, uCameraPos, vWorldPos), 1.0);
+    // Glows are not dimmed at night (daylight.glsl): light from rooms (less gets out at grazing
+    // angles, more on at night) and lamps. Fog is linear in colour, so the fogged glow is the
+    // difference of two fogs.
+    vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
+    if (vMaterial == kLampMaterial) glow += vColor * (kLampGlow * uDaylight.z);
+    vec3 lit = applyFog(color, uCameraPos, vWorldPos);
+    oColor = vec4(nightLight(lit) + applyFog(color + glow, uCameraPos, vWorldPos) - lit, 1.0);
 }

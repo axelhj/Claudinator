@@ -40,5 +40,5 @@ void main() {
     vec3 albedo = vec3(0.025 + 0.4 * vInfo.z * vInfo.z);  // oily black .. grey
     vec3 light = kSunColor * kSunIlluminance / PI * (0.35 + 0.65 * max(dot(n, kSunDir), 0.0)) + skyRadiance(vec3(0, 1, 0));
     float a = puff * soft * smoothstep(0.0, 0.08, fade) * (1.0 - fade) * 0.85;
-    fragColor = vec4(albedo * light * a, a);
+    fragColor = vec4(nightLight(albedo * light) * a, a);
 }

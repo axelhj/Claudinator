@@ -2,6 +2,7 @@
 // Controls (CLAUDE.md): click to capture the mouse (Esc frees it, menu.hpp) or hold the right
 // button to look; fly with WASD, Q/E, Shift, wheel = speed; Tab: third person (play.hpp) and
 // back; M the map (map_view.hpp); F5 reloads shaders.
+#include "app_window.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
@@ -22,7 +23,6 @@
 #include "speaker.hpp"
 #include "terrain.hpp"
 #include "views.hpp"
-#include "window_size.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <optional>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -63,25 +62,6 @@ constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / upl
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
 
-bool fail(const char* what) {
-    std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
-    return false;
-}
-
-// Tears down SDL, the GL context and ImGui on every return from run(), in reverse order.
-// Declared before the Renderer, so GL objects are freed while the context still exists.
-struct Teardown {
-    SDL_Window* window = nullptr;
-    SDL_GLContext context = nullptr;
-    bool imgui = false;
-    ~Teardown() {
-        if (imgui) ImGui_ImplOpenGL3_Shutdown(), ImGui_ImplSDL3_Shutdown(), ImGui::DestroyContext();
-        if (context) SDL_GL_DestroyContext(context);
-        if (window) SDL_DestroyWindow(window);
-        SDL_Quit();
-    }
-};
-
 constexpr double kTownMapHalf = 8192.0;  // --map: the town's 16 km square (-region: 32 km, -world: all of it)
 
 bool run(const Options& opt) {
@@ -106,37 +86,8 @@ bool run(const Options& opt) {
         return false;
     }
     Teardown teardown;
-    if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
-
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-#ifndef NDEBUG
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
-#endif
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-
-    SDL_Rect usable{};
-    if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
-    const glm::ivec2 size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover);
-    SDL_Window* window = teardown.window =
-        SDL_CreateWindow("town", size.x, size.y, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
-    if (!window) return fail("SDL_CreateWindow");
-
-    SDL_GLContext context = teardown.context = SDL_GL_CreateContext(window);
-    if (!context) return fail("SDL_GL_CreateContext");
-
-    const int version = gladLoadGL(SDL_GL_GetProcAddress);
-    if (version == 0) {
-        std::fprintf(stderr, "gladLoadGL failed\n");
-        return false;
-    }
-    gl::installDebugCallback();
-    std::printf("OpenGL %d.%d  %s  seed %u\n", GLAD_VERSION_MAJOR(version),
-                GLAD_VERSION_MINOR(version), gl::rendererName(), unsigned(opt.seed));
-    std::fflush(stdout);
-    SDL_GL_SetSwapInterval(opt.flyover ? 0 : 1);
+    SDL_Window* window = openWindow(opt, teardown);
+    if (!window) return false;
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR)) return false;
@@ -156,7 +107,7 @@ bool run(const Options& opt) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;  // no imgui.ini next to the exe
-    ImGui_ImplSDL3_InitForOpenGL(window, context);
+    ImGui_ImplSDL3_InitForOpenGL(window, teardown.context);
     ImGui_ImplOpenGL3_Init("#version 460 core");
     teardown.imgui = true;
 
@@ -177,6 +128,7 @@ bool run(const Options& opt) {
     const Camera viewCamera = camera;  // --act watch keeps looking from here
     Speaker speaker(opt.shot.empty() && !opt.flyover && opt.frames < 0);  // no device in automated runs
     Sounds sounds;
+    double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
     Menu menu;
     menu.open = opt.menu();
     menu.setSeed(opt.seed);
@@ -370,6 +322,8 @@ bool run(const Options& opt) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDebugOff(debugOff);
+        if (opt.shot.empty()) dayClock += dt;  // shots keep the time they were given
+        renderer.setDaylight(dayclock::at(dayClock));
         // Shots freeze the cloud clock, so the sky is the same every run.
         const double now = double(SDL_GetTicks()) / 1000.0;
         renderer.draw(camera, w, h, lodTint, now, opt.shot.empty() ? now : 0.0);

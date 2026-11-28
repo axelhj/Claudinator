@@ -13,6 +13,7 @@
 #include "camera.hpp"
 #include "cell_meshes.hpp"
 #include "cull.hpp"
+#include "daylight.hpp"
 #include "far_mask.hpp"
 #include "fence_draw.hpp"
 #include "gen/plants.hpp"
@@ -90,6 +91,8 @@ public:
     // Debug switches for pbr.frag: features whose bit is set are turned off.
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };
     void setDebugOff(unsigned mask) { debugOff_ = mask; }
+    // The time of day for the next draw (shaders/daylight.glsl).
+    void setDaylight(const dayclock::Light& light) { daylight_ = light; }
     // Leaves the window framebuffer bound with the tonemapped image in it. lodTint colours
     // cells by LOD (red 0, green 1, blue 2); seconds animates the sea, cloudSeconds the clouds.
     void draw(const Camera& camera, int width, int height, bool lodTint = false,
@@ -153,6 +156,8 @@ private:
     std::vector<phys::FenceHole> fenceHoles_;    // at most kFenceHoles, nearest first
     double plazaY_ = 0.0;
     unsigned debugOff_ = 0;
+    dayclock::Light daylight_;
+    gl::Buffer daylightBlock_;  // its uniform block, binding 7
     CellMeshes cells_;
     std::unordered_map<std::uint64_t, GpuMesh> far_;
     FarMask farMask_;  // where the cells cut the far ground away (unit 12)

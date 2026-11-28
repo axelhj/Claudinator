@@ -21,6 +21,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
+./build/release/town.exe --view car-rear --time 480 --shot out.png  # at night (day 0-420 s, night 420-540)
 ./build/debug/town.exe --no-menu                           # straight into the town (no start menu)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
 ./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive
@@ -42,7 +43,7 @@ Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, r
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (window, loop), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
@@ -70,11 +71,11 @@ sky, materials and impostors.
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
   Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).
-- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
+- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars; `renderer_shadows`), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
 - **Shaders:** `pbr.*` (+ `pbr_solid.frag`: plants with early depth tests, `pbr_depth.frag`: the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
-  `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
+  `daylight` (the night dim), `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves`: foliage patterns, `Materials::leaves`), `tonemap.frag`.
 - **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.
 

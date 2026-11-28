@@ -3,6 +3,8 @@
 // SRC_ALPHA): of the four half-size texels round the pixel, those whose march limit is near
 // this pixel's own (its depth) count most, so clouds keep to building and hill edges.
 
+#include "daylight.glsl"
+
 in vec2 vNdc;
 
 layout(binding = 5) uniform sampler2D uSceneDepth;  // resolved opaque depth (reversed Z)
@@ -38,5 +40,5 @@ void main() {
         }
     vec4 clouds = sum / weights;
     if (clouds.a >= 0.999) discard;
-    oColor = clouds;
+    oColor = vec4(nightLight(clouds.rgb), clouds.a);
 }

@@ -25,8 +25,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
-- **65 Night:** a 7 min day and a 2 min night: the sun sets, light and sky dim, car lights
-  (`Material::Lamp`, its vertex colour) and windows show. No full night lighting.
 - **66 Flying:**
   - 66a **Airfields:** an airstrip well out from the larger cities with a big barn-style
     hangar and a Cessna-size plane or a business jet in it; a distant air force base with a

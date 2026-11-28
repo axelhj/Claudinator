@@ -15,6 +15,6 @@ void main() {
     vec3 dir = normalize(far.xyz / far.w - uCameraPos);
     vec3 sky = skyRadiance(dir);
     // Sun disc, ~0.5 degrees across with a soft limb.
-    vec3 c = sky + kSunColor * 40.0 * smoothstep(0.999985, 0.999992, dot(dir, kSunDir));
+    vec3 c = nightLight(sky) + kSunColor * 40.0 * (1.0 - uDaylight.y) * smoothstep(0.999985, 0.999992, dot(dir, kSunDir));
     oColor = vec4(c, 1.0);
 }

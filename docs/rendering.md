@@ -112,8 +112,7 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Windows:** interior-mapped, so rooms show depth without geometry.
 - **Sheen:** glass and corrugated steel add a broad second sun lobe (roughness 0.3 and 0.55)
   beside their sharp one: wavy panes and ribs spread the sun into a gleam. With the sun at 56°
-  a vertical facade gleams only for someone near it looking well up; the moving sun (night
-  step) brings it round.
+  a vertical facade gleams only for someone near it looking well up (the sun does not move).
 - **Cars** (`gen/car`, `car_body`; views `cars`, `vans`): a sedan (and the taxi), a coupe, an
   SUV, a van and a box van (pickModel: work lots get the vans).
   - Each body is one loft along the car (smooth normals): sections rounded at their corners,
@@ -126,7 +125,7 @@ How the world is drawn and streamed, and why it is drawn that way.
   - Paint (`pbr.frag`): a satin, slightly metallic base coat under a smooth clear coat, so the
     sun glints and the sky reflects sharply over the colour.
   - Body-coloured bumpers with a rubber strip; lamps are `Material::Lamp` lenses tinted
-    white, red or amber (view `car-rear`).
+    white, red or amber (view `car-rear`); at night they glow in that colour.
   - Registration plates front and back are `Material::Sign` quads drawn in `sign.glsl` (white,
     a black border, a digit, three letters, three digits in a 3 × 5 font, faded to grey where
     finer than a pixel). `pbr.vert` mixes a parked car's position into the seed, so each has
@@ -182,6 +181,17 @@ hardest against each other.
 ### On purpose
 - **No opaque lumps inside crowns:** a dark solid mass looked like balls from below. Inner
   shells are see-through; only far LOD cores are dark and opaque.
+
+## Night (`daylight.hpp`, `daylight.glsl`)
+- **The clock:** 7 min of day, then 2 min of night, faded over 25 s at dusk and dawn
+  (`dayclock::at`). Play starts a minute into the day; `--time S` sets it, and shots keep it.
+- **A simple dim, not night lighting:** the sun stays put. Everything lit by sun or sky (the
+  scene, sky, sea, clouds, smoke) is scaled to 8 % and turned a moonlit blue by
+  `nightLight` (linear in colour, so it works after fog and on premultiplied colour); the sun
+  disc goes. One uniform block (binding 7, `Renderer::setDaylight`) carries it to every pass.
+- **Glows are not dimmed:** lit windows double their light and car lamps glow in their lens
+  colour (kept at 2.5: brighter, the tonemap turns red tail lights pink). They come on early
+  in the dusk. Fog still covers them (the glow is fogged as a difference of two fogs).
 
 ## Sky and clouds
 

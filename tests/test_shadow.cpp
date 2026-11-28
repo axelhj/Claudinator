@@ -1,3 +1,4 @@
+#include "daylight.hpp"
 #include "shadow.hpp"
 
 #include <doctest.h>
@@ -50,4 +51,30 @@ TEST_CASE("cascade moves in whole texels as the camera moves") {
                         (shadow::kMapSize * 0.5f);
     CHECK(std::abs(d.x - std::round(d.x)) < 1e-2f);
     CHECK(std::abs(d.y - std::round(d.y)) < 1e-2f);
+}
+
+TEST_CASE("the day clock: 7 min of day, 2 of night, faded at dusk and dawn, wrapping round") {
+    using namespace dayclock;
+    CHECK(kDay == 420.0);
+    CHECK(kNight == 120.0);
+    for (const double t : {0.0, 100.0, 400.0, 419.0, kCycle * 3 + 200.0}) {
+        const Light l = at(t);
+        CHECK(l.light == doctest::Approx(1.0f));
+        CHECK(l.night == doctest::Approx(0.0f));
+        CHECK(l.glow == doctest::Approx(0.0f));
+    }
+    for (const double t : {kDay + kFade + 1.0, 500.0, kCycle - kFade - 1.0, -60.0}) {  // night (-60: the day before)
+        const Light l = at(t);
+        CHECK(l.light == doctest::Approx(kNightLight));
+        CHECK(l.night == doctest::Approx(1.0f));
+        CHECK(l.glow == doctest::Approx(1.0f));
+    }
+    float last = 1.0f;  // dusk dims steadily; lamps come on before it is fully dark
+    for (double t = kDay; t <= kDay + kFade; t += 1.0) {
+        const Light l = at(t);
+        CHECK(l.light <= last + 1e-6f);
+        CHECK(l.glow >= l.night);
+        last = l.light;
+    }
+    CHECK(at(kCycle - 0.01).light == doctest::Approx(1.0f).epsilon(0.01));  // dawn is done by the next day
 }
