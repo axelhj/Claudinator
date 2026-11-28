@@ -19,14 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **39 Missions:** about 75 missions in 5 colour-coded series of 15. Four series are crime
-  runs; the fifth is taxi fares.
-  - **Finding them:** mostly by driving about. No titles or descriptions: a compass in the
-    lower corner and markers at the screen edge point the way.
-  - **Series:** each has a home area where most of its starts lie, though they can vary.
-  - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39k **Trophy:** at 100 % an award screen shows a procedural gold cup. It stays in the
-    menu after that, and in the progress file.
 - **40 Bigger window:** play and flyover open at 1920×1080 (2.25× today's area), shrunk to
   fit the display if it is smaller. Shots stay 1280×720, so checkpoints compare. Re-measure
   the flyover baseline.

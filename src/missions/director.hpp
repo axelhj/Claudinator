@@ -50,6 +50,7 @@ public:
     void update(const Status& s, float dt);
     void quit();  // gives up the active run (it fails)
     const Outcome& outcome() const { return outcome_; }
+    float trophyAge() const { return trophyAge_; }  // s since the trophy was won here; -1 if not
 
     // taxi: the player drives a taxi (the next fare shows).
     std::vector<Marker> markers(glm::dvec2 player, bool taxi = false) const;
@@ -72,6 +73,7 @@ private:
     Progress progress_;
     std::optional<Run> run_;
     Outcome outcome_;
+    float trophyAge_ = -1.0f;
 };
 
 }  // namespace missions

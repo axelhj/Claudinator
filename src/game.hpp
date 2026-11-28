@@ -6,6 +6,7 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "hud.hpp"
+#include "trophy_draw.hpp"
 #include "people.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
@@ -84,6 +85,7 @@ struct Game {
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
+        hud::award(missions.trophyAge());
     }
 
 private:

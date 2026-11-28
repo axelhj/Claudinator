@@ -177,6 +177,9 @@ runs and one of taxi fares.
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`
   once the seed is complete. Bad lines and words are skipped; each change saves at once.
 - One percentage per seed, over all 75 missions.
+- **Trophy:** passing the 75th shows an award screen for 8 s, a gold cup painted from
+  `missions/cup` (a turned profile in shaded strips, `trophy_draw.hpp`). The menu shows the
+  cup from then on for that seed.
 
 ## Traffic and pedestrians
 

@@ -5,6 +5,8 @@
 
 #include "rng.hpp"
 
+#include "trophy_draw.hpp"
+
 #include <imgui.h>
 
 #include <cstdint>
@@ -16,6 +18,7 @@ enum class MenuAction { None, NewGame, Resume, Quit };
 struct Menu {
     bool open = false;
     bool inGame = false;   // a game is running (Resume shown)
+    bool trophy = false;   // this seed's missions are all passed (the cup shows)
     char seedText[16] = "42";
 
     void setSeed(std::uint32_t seed) { std::snprintf(seedText, sizeof seedText, "%u", unsigned(seed)); }
@@ -40,6 +43,10 @@ struct Menu {
             ImGui::TextUnformatted("town");
             ImGui::SetWindowFontScale(1.0f);
             ImGui::TextDisabled("a procedural coastal town");
+            if (trophy) {  // the cup, top right of the window
+                const ImVec2 w = ImGui::GetWindowPos();
+                hud::cup(ImGui::GetWindowDrawList(), {w.x + ImGui::GetWindowWidth() - 40.0f, w.y + 62.0f}, 50.0f);
+            }
             ImGui::Separator();
             const ImVec2 wide(-1.0f, 34.0f);
             if (inGame && ImGui::Button("Resume", wide)) action = MenuAction::Resume;

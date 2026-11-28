@@ -321,6 +321,7 @@ bool run(const Options& opt) {
             speaker->pause(menu.open);
             speaker->voice(playing && game->givers.voice(seed, pitch) ? game->givers.talking() : -1, seed, pitch);
         }
+        menu.trophy = game->missions.progress().trophy(game->seed);
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch

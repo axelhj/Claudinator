@@ -24,6 +24,7 @@ bool Director::start(int id) {
 
 void Director::update(const Status& s, float dt) {
     outcome_.age += dt;
+    if (trophyAge_ >= 0.0f) trophyAge_ += dt;
     if (!run_) return;
     run_->update(s, dt);
     finish();
@@ -40,7 +41,7 @@ void Director::finish() {
     if (st != State::Passed && st != State::Failed) return;
     if (st == State::Passed) {
         progress_.pass(seed_, run_->mission().id);
-        if (progress_.count(seed_) == kMissions) progress_.award(seed_);
+        if (progress_.count(seed_) == kMissions && !progress_.trophy(seed_)) progress_.award(seed_), trophyAge_ = 0.0f;
     }
     outcome_ = {run_->mission().id, st, run_->fail(), 0.0f};
     run_.reset();
