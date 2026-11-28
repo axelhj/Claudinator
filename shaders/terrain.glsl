@@ -118,13 +118,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     grass *= 1.0 + m * (0.08 + 0.1 * faded);
     float dry = smoothstep(0.5, 0.8, 0.55 * n4 + 0.3 * n1 + 0.15 * n5);
     grass = mix(grass, luma(grass) * vec3(1.25, 1.05, 0.6), 0.45 * dry);
+    // The vertex tint (heath, far tiles' crops and forest) is the grass's: not the bare earth,
+    // sand or rock.
+    grass *= tint;
     float bare = smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
     grass = mix(grass, earth, bare);
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
-    // The vertex tint (heath, far tiles' crops and forest) is the grass's: not sand or rock.
-    grass *= tint;
     // Scree: grey gravel fans on the slopes just below the rock, grass tufts through it.
     float scree = smoothstep(threshold - 0.16, threshold - 0.04, slope) * (1.0 - sand);
     scree *= smoothstep(0.45, 0.65, 0.6 * n5 + 0.4 * n1);

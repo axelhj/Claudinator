@@ -169,19 +169,21 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.9;
         s.height = 0.0015 * ripple + 0.0008 * grains;
     } else if (id == ROCK) {
-        // Weathered grey-brown stone: big blotches, fractures along the borders of slightly
-        // warped Voronoi plates (value-noise contours wind in axis-aligned loops), grit.
-        float big = fbm(p, 4, 190), fine = fbm(p, 64, 200);
-        vec2 q = p + 0.12 * vec2(fbm(p, 8, 220) - 0.5, fbm(p, 8, 230) - 0.5);  // still tiles
-        float plateTone;
-        float plates = voronoiEdge(q, 3, 210, plateTone), chips = voronoiEdge(q, 8, 240);
-        float crack = max(1.0 - smoothstep(0.0, 0.03, plates),
-                          0.5 * (1.0 - smoothstep(0.0, 0.04, chips)));
-        s.albedo = mix(vec3(0.12, 0.11, 0.1), vec3(0.21, 0.19, 0.16), big) * (0.85 + 0.3 * fine);
-        s.albedo *= (0.7 + 0.6 * plateTone) * (1.0 - 0.45 * crack);  // each block its own tone
+        // Weathered stone: light and dark blotches at three scales; a few long fractures that
+        // wander and break off (ridges of strongly warped noise, masked in patches, so they
+        // never close into cells), finer hairline cracks, pits, grit.
+        float big = fbm(p, 4, 190), mid = fbm(p, 12, 205), fine = fbm(p, 64, 200);
+        vec2 q = p + 0.3 * vec2(fbm(p, 5, 220) - 0.5, fbm(p, 5, 230) - 0.5);  // still tiles
+        float ridge = abs(fbm(q, 5, 210) - 0.5), hair = abs(fbm(q, 13, 240) - 0.5);
+        float crack = (1.0 - smoothstep(0.0, 0.016, ridge)) * smoothstep(0.4, 0.6, fbm(p, 3, 245)) +
+                      0.45 * (1.0 - smoothstep(0.0, 0.01, hair)) * smoothstep(0.5, 0.7, fbm(p, 6, 250));
+        crack = min(crack, 1.0);
+        float pits = smoothstep(0.74, 0.82, noise(p, 96, 255));
+        s.albedo = mix(vec3(0.12, 0.115, 0.105), vec3(0.22, 0.2, 0.175), big) * (0.75 + 0.5 * mid) * (0.88 + 0.24 * fine);
+        s.albedo *= (1.0 - 0.4 * crack) * (1.0 - 0.25 * pits);
         s.roughness = 0.85;
-        s.height = 0.05 * big + 0.01 * fine - 0.02 * crack;
-        s.ao = 1.0 - 0.4 * crack;
+        s.height = 0.05 * big + 0.02 * mid + 0.008 * fine - 0.015 * crack - 0.004 * pits;
+        s.ao = 1.0 - 0.35 * crack - 0.15 * pits;
     } else if (id == FENCE) {
         // Painted timber: paint over a grain running along x (the fence's length).
         float grain = noise(vec2(p.x, p.y * 24.0), ivec2(4, 96), 250), n = noise(p, 32, 255);

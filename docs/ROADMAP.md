@@ -19,11 +19,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. In this order.
 
-- **55 Hillsides** (`artifact.png`, seed 42 near -6244, 2006):
-  - 55a **Heath without pink:** the heather tint turns dirt patches on the hills pink; heath
-    should read as low, dull purple-brown scrub, never pink.
-  - 55b **Hillside rock:** the rock reads as crazy paving (polygon plates with dark seams);
-    a new rock texture (keep its variation in darkness).
 - **56 Faster flying:** a second, much faster fly speed (crossing the bigger world).
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53f **Distant towns:** far from the town, downtowns show only as ground on the far

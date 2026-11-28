@@ -84,12 +84,14 @@ How the world is drawn and streamed, and why it is drawn that way.
   finer than a pixel.
 - **No visible tiling:**
   - Border noise is rotated or warped, else it shows axis-aligned patterns.
-  - Rock multiplies two scales and angles (averaging them halved the cracks), and each block
-    of the bake has its own tone, which survives where the cracks have mipped away.
+  - Rock multiplies two scales and angles (averaging them halved the cracks); the bake's
+    blotches at three scales survive where the cracks have mipped away.
   - Each 4 m paving slab has its own tone.
 - **Terrain layers** (`terrain.glsl`): grass, sand and dunes by height, rock by slope (and the
   4 m slope in uv.x, so far LODs keep their rock). Downtown slabs come from uv.y.
-  - **Rock** is cool grey, not warm: strata a few metres thick and gullies down steep faces,
+  - **Rock** is cool grey, not warm. The bake has no plates (they read as crazy paving):
+    blotches, a few long fractures that wander and break off (ridges of warped noise, masked
+    in patches), hairline cracks, pits. On top: strata a few metres thick and gullies down steep faces,
     darker the steeper, lichen, rubble on gentle peaks; outcrops end in a crisp broken edge
     against the grass. Grey scree fans lie on the slopes just below it (view `rock`).
   - **At a distance** the 2 m grass texture averages to flat colour, so larger scales take

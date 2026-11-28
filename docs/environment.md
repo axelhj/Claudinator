@@ -48,7 +48,7 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly
   or mountain ground. Beyond
   it the land is wild: forest on the hills and mountainsides, open heath in patches, more of
-  it higher up (a heather tint on the grass only, at every distance), open grass between
+  it higher up (a dull purple-brown heather tint on the grass only, not its bare earth, at every distance), open grass between
   (tested).
 - **Neighbourhoods:**
   - About 600 m apart, with greenbelts between them.
