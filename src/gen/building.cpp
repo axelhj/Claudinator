@@ -7,7 +7,7 @@ namespace gen {
 namespace {
 
 constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
-                                                         "barn", "warehouse", "shed"};
+                                                         "barn", "warehouse", "shed", "civic"};
 
 // Four boxes round the edge of f between y0 and y1, `t` thick, `out` proud of the walls.
 void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float out) {
@@ -108,6 +108,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::Barn: p.barn = randomBarn(r, lot, front, seed); break;
         case BuildingType::HighRise: p.highRise = randomHighRise(r, lot, front, seed); break;
         case BuildingType::Shed: p.shed = randomShed(r, lot, front, seed); break;
+        case BuildingType::Civic: p.civic = randomCivic(r, lot, front, seed); break;
         default: p.type = BuildingType::Office, p.office = randomOffice(r, lot, front, seed); break;
     }
     return p;
@@ -137,6 +138,7 @@ Footprint footprintOf(const BuildingParams& p) {
         case BuildingType::Barn: return p.barn.box;
         case BuildingType::HighRise: return p.highRise.box;
         case BuildingType::Shed: return p.shed.box;
+        case BuildingType::Civic: return civicFootprint(p.civic);
         default: return p.office.box;
     }
 }
@@ -148,6 +150,7 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Barn: generateBarn(m, p.barn, lod); break;
         case BuildingType::HighRise: generateHighRise(m, p.highRise, lod); break;
         case BuildingType::Shed: generateShed(m, p.shed, lod); break;
+        case BuildingType::Civic: generateCivic(m, p.civic, lod); break;
         default: generateOffice(m, p.office, lod); break;
     }
 }

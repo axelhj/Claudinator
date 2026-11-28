@@ -20,14 +20,14 @@ namespace {
 // Per zone: chance a plot is built, building type weights.
 struct Mix {
     float build;
-    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed
+    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f}},  // Office
-    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f}},  // Residential
-    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f}},   // Industrial
-    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
+    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f}},  // Residential
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f}},   // Industrial
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f}},    // Rural
 }};
 
 BuildingType pickType(Rng& r, const Mix& mix) {

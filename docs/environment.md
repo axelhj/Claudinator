@@ -138,6 +138,11 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Barn:** at farmsteads. Gable end to the street, sliding doors, a gambrel or gable roof.
 - **Warehouse:** in industry. Corrugated steel with roll-up dock doors and an office annex.
 - **Shed:** a garden shed or garage at the back of a yard.
+- **Civic:** a court or town hall (`civic.cpp`), symmetric, brick or stone on a plinth. A
+  4- or 6-column portico with a pediment (often a clock) over the steps, a cornice, a low
+  hipped roof with a cupola, and a flagpole beside the steps. An odd number of bays puts the
+  door in the middle. Built facing +z and turned to its front; colliders for the plinth,
+  steps, columns and pole.
 
 ### How they are built
 - **Params, then mesh:** `randomBuilding(type, seed, lot, front)` makes params, then

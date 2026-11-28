@@ -217,6 +217,40 @@ TEST_CASE("every building type: valid at every LOD, coarser is smaller, determin
     }
 }
 
+TEST_CASE("civic building: steps on the front of every turn, a centred door, inside its lot") {
+    const Footprint lot{{0, 0}, {40, 36}};
+    const glm::vec2 out[4] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    int six = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        const int front = int(seed % 4);
+        CAPTURE(seed);
+        Rng r(seed);
+        const CivicParams p = randomCivic(r, lot, front, seed);
+        six += p.columns == 6;
+        const Footprint f = civicFootprint(p);
+        CHECK(f.min.x >= lot.min.x - 1e-3f);
+        CHECK(f.min.y >= lot.min.y - 1e-3f);
+        CHECK(f.max.x <= lot.max.x + 1e-3f);
+        CHECK(f.max.y <= lot.max.y + 1e-3f);
+        const bool alongX = front == 0 || front == 2;
+        const float w = alongX ? p.box.size().x : p.box.size().y;
+        CHECK(repeatAlong(w - 2.0f * p.facade.corner, p.facade.bay).count % 2 == 1);
+        // Boxes: plinth, deck, steps (falling by at most a riser, further out each), ...
+        const std::vector<LocalBox> b = civicBoxes(p);
+        REQUIRE(b.size() > 4);
+        float lastTop = b[1].max.y, lastOut = -1e9f;
+        for (std::size_t i = 2; i < b.size() && b[i].min.y <= 0.0f && b[i].max.y < p.plinth - 1e-3f; ++i) {
+            const glm::vec2 c = (glm::vec2(b[i].min.x, b[i].min.z) + glm::vec2(b[i].max.x, b[i].max.z)) * 0.5f;
+            const float along = glm::dot(c - p.box.centre(), out[front]);
+            CHECK(lastTop - b[i].max.y <= 0.19f);
+            CHECK(along > lastOut);
+            lastTop = b[i].max.y, lastOut = along;
+        }
+        CHECK(lastTop < 0.2f);  // the bottom step is a riser high
+    }
+    CHECK(six > 5);
+}
+
 TEST_CASE("office styles all occur") {
     int count[3] = {};
     for (std::uint64_t seed = 1; seed <= 300; ++seed) {

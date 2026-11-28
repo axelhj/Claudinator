@@ -15,7 +15,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 std::optional<BuildingType> parseBuildingType(std::string_view name);
@@ -138,6 +138,29 @@ struct ShedParams {
 ShedParams randomShed(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateShed(MeshBuilder& m, const ShedParams& p, int lod);
 
+// ---- Civic: a court or town hall (civic.cpp). A symmetric block on a plinth, a columned
+// portico with a pediment (a clock) over steps, a hipped roof with a cupola, a flagpole. ----
+struct CivicParams {
+    Footprint box;  // the block (the portico and steps stand in front of it)
+    int front = 0;
+    FacadeSpec facade;
+    int columns = 4;  // 4 or 6
+    float spacing = 2.9f, porticoDepth = 3.6f, plinth = 1.2f;
+    Surface stone{Material::Concrete}, trim{Material::TrimPaint}, roof{Material::StandingSeam};
+    Surface dome{Material::StandingSeam};
+    bool cupola = true, clock = true;
+    glm::vec3 flag{0.1f, 0.2f, 0.6f};
+    int poleSide = 1;  // the flagpole right (+1) or left (-1) of the steps, seen from the front
+    std::uint64_t seed = 0;
+};
+CivicParams randomCivic(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateCivic(MeshBuilder& m, const CivicParams& p, int lod);
+// The ground it takes: block, portico and steps.
+Footprint civicFootprint(const CivicParams& p);
+// Solid parts for colliders besides the block: plinth, portico deck, steps (top first),
+// columns, entablature and pediment, flagpole.
+std::vector<LocalBox> civicBoxes(const CivicParams& p);
+
 // Params of any type (only the one matching `type` is used), so they can be edited and rebuilt.
 struct BuildingParams {
     BuildingType type = BuildingType::Office;
@@ -147,6 +170,7 @@ struct BuildingParams {
     BarnParams barn;
     WarehouseParams warehouse;
     ShedParams shed;
+    CivicParams civic;
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);

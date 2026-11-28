@@ -45,6 +45,7 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
     Footprint f = footprintOf(params);
     if (p.type == BuildingType::Victorian) f = params.victorian.box;
+    if (p.type == BuildingType::Civic) f = params.civic.box;
     std::vector<Vertex> v;
     MeshBuilder m(v);
     generateBuilding(m, params, 2);
@@ -56,6 +57,11 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     if (p.type == BuildingType::Victorian)
         for (LocalBox b : porchBoxes(params.victorian)) {
             if (b.min.y <= 0.0f) b.min.y = footing;  // the deck and steps reach the ground
+            out.push_back(placeBox(p, b.min, b.max));
+        }
+    if (p.type == BuildingType::Civic)
+        for (LocalBox b : civicBoxes(params.civic)) {
+            if (b.min.y <= 0.0f) b.min.y = footing;
             out.push_back(placeBox(p, b.min, b.max));
         }
     return out;

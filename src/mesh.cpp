@@ -44,6 +44,9 @@ void MeshBuilder::tri(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec2 ta, glm::
     const glm::vec3 x = glm::cross(b - a, c - a);
     const float len = glm::length(x);
     if (len < 1e-6f) return;  // degenerate (under ~1 mm²): emits nothing
+    // Two corners within 10 µm: a sliver whose normal is noise (it collapses once moved).
+    const auto near = [](glm::vec3 p, glm::vec3 q) { return glm::dot(p - q, p - q) < 1e-10f; };
+    if (near(a, b) || near(b, c) || near(c, a)) return;
     const glm::vec3 n = x / len;
     push(a, n, ta);
     push(b, n, tb);

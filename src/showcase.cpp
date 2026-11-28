@@ -115,6 +115,16 @@ bool Showcase::editParams() {
             break;
         }
         case gen::BuildingType::Shed: c |= ImGui::Checkbox("garage", &params_.shed.garage); break;
+        case gen::BuildingType::Civic: {
+            gen::CivicParams& p = params_.civic;
+            c |= ImGui::SliderInt("floors", &p.facade.floors, 1, 3);
+            c |= ImGui::SliderFloat("plinth", &p.plinth, 0.4f, 2.0f);
+            c |= ImGui::SliderFloat("portico depth", &p.porticoDepth, 2.5f, 5.0f);
+            c |= ImGui::Checkbox("cupola", &p.cupola);
+            ImGui::SameLine();
+            c |= ImGui::Checkbox("clock", &p.clock);
+            break;
+        }
         default: {
             gen::WarehouseParams& p = params_.warehouse;
             c |= ImGui::SliderFloat("height", &p.height, 5.0f, 12.0f);

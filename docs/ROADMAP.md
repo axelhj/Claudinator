@@ -20,9 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **42 Neighbourhood squares:**
-  - 42a **Civic building** (a new type): a court or town hall, symmetric, in brick or
-    stone, with a columned portico, a pediment, steps, a cupola and a flagpole. Showcase and
-    tests.
   - 42b **Squares:** each residential and office neighbourhood reserves a square on its
     collector near the centre. It is paved, with trees in rows and benches, and the civic
     building stands on one side. Pedestrians walk across it.
