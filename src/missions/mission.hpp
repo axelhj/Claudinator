@@ -17,7 +17,8 @@ enum class Series : std::uint8_t { Red, Green, Blue, Purple, Taxi };
 glm::vec3 seriesColour(Series s);
 
 enum class Kind : std::uint8_t { Checkpoints, Delivery, Fare };
-// KeepCar: the car driven at the pick-up must not be wrecked; Chaser: a car hunts the player.
+// KeepCar: the package is loaded into the car driven at the pick-up, which must reach the
+// drop-off unwrecked; Chaser: a car hunts the player.
 enum class Condition : std::uint8_t { None, KeepCar, Chaser };
 
 struct Mission {
@@ -43,6 +44,7 @@ struct Status {
     bool wrecked = false;      // the car kept since the pick-up is wrecked
     bool caught = false;       // the chaser has the player
     bool taxi = false;         // driving a taxi
+    bool driving = false;      // in a car (a kept-car delivery: the one kept since the pick-up)
 };
 
 class Run {

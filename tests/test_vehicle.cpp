@@ -89,12 +89,25 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
     CHECK(draws[0].joints[1][3].y == doctest::Approx(s.wheelR).epsilon(0.15));
     CHECK(draws[0].joints[1][3].x == doctest::Approx(s.track).epsilon(0.05));
 
+    const std::uint64_t id = cars.drivenId();
+    CHECK(id != Cars::kNone);
+    CHECK(cars.damage(id) == 0.0f);
     for (int i = 0; i < 6 * 60; ++i) {  // full throttle into the hatchback
         cars.drive({1.0f, 0.0f, false}, phys::World::kStep);
         w.step();
         cars.afterStep();
+        cars.hurt(w.takeCrashes(), phys::World::kStep);
         cars.update(cars.driven()->position());
     }
+    // A knock, not a wreck; a few more like it wreck the car.
+    const float knocked = cars.damage(id);
+    MESSAGE("damage after the crash ", knocked);
+    CHECK(knocked > 0.05f);
+    CHECK(knocked < 0.6f);
+    const phys::Crash hard{cars.driven()->id(), JPH::BodyID(), {1.0f, 0.0f, 0.0f}, 25.0f};
+    cars.hurt({hard, hard}, phys::World::kStep);
+    CHECK(cars.damage(id) == 1.0f);
+    CHECK(cars.damage(id + 1) == 1.0f);  // no such car
     CHECK(cars.hidden().size() == 2);  // the hatchback woke and is drawn from its body
     draws.clear();
     cars.draws(1.0f, draws);

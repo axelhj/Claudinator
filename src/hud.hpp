@@ -66,6 +66,18 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     if (*why) centred(why, px * 0.5f, size.y * 0.3f + px * 1.1f, IM_COL32(255, 255, 255, int(230 * alpha)));
 }
 
+// The kept car's damage: a bar at the top right, green to red.
+inline void damage(float d) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const ImVec2 a(size.x - 220.0f, 24.0f), b(size.x - 24.0f, 40.0f);
+    dl->AddRectFilled(a, b, IM_COL32(15, 15, 20, 180));
+    const float left = 1.0f - std::clamp(d, 0.0f, 1.0f);
+    dl->AddRectFilled(a, {a.x + (b.x - a.x) * left, b.y}, colourOf(glm::mix(glm::vec3(0.9f, 0.15f, 0.1f), glm::vec3(0.2f, 0.8f, 0.3f), left)));
+    dl->AddRect(a, b, IM_COL32(255, 255, 255, 200));
+    dl->AddText({a.x, b.y + 4.0f}, IM_COL32(255, 255, 255, 230), "car");
+}
+
 inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
                  const missions::Run* run, float percent) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -113,9 +125,12 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f, 16.0f}, s <= 10 ? IM_COL32(255, 90, 70, 255)
                                                                           : IM_COL32(255, 255, 255, 240), t);
     }
-    if (run && run->mission().kind == missions::Kind::Checkpoints) {  // how far along, under it
+    if (run) {  // how far along, under it
         char n[32];
-        std::snprintf(n, sizeof n, "%d / %d", run->next() + 1, int(run->mission().points.size()));
+        if (run->mission().kind == missions::Kind::Checkpoints)
+            std::snprintf(n, sizeof n, "%d / %d", run->next() + 1, int(run->mission().points.size()));
+        else
+            std::snprintf(n, sizeof n, "%s", run->carrying() ? "drop off" : run->mission().condition == missions::Condition::KeepCar ? "pick up in a car" : "pick up");
         const float px = ImGui::GetFontSize() * 1.4f;
         const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(px, 1e9f, 0.0f, n);
         const float y = 16.0f + ImGui::GetFontSize() * 2.4f;

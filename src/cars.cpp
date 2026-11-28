@@ -137,6 +137,23 @@ void Cars::drive(const phys::DriveInput& in, float dt) {
         driven_[i].vehicle->drive(int(i) == driving_ ? in : phys::DriveInput{0.0f, 0.0f, true}, dt);
 }
 
+void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
+    for (Driven& d : driven_) {
+        const JPH::BodyID id = d.vehicle->id();
+        for (const phys::Crash& c : crashes)
+            if (c.a == id || c.b == id) d.damage += std::max(c.speed - 4.0f, 0.0f) / kWreck;
+        d.tipped = d.vehicle->body(1.0f)[1].y < 0.4f ? d.tipped + dt : 0.0f;
+        if (d.tipped > kTippedTime) d.damage = 1.0f;
+        d.damage = std::min(d.damage, 1.0f);
+    }
+}
+
+float Cars::damage(std::uint64_t id) const {
+    for (const Driven& d : driven_)
+        if (d.slot == id) return d.damage;
+    return 1.0f;
+}
+
 void Cars::afterStep() {
     for (Driven& d : driven_) d.vehicle->afterStep();
 }

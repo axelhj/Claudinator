@@ -4,6 +4,8 @@
 // instance (Renderer::setVehicles), and its slot (world position) is hidden in the instancing.
 // Moved parked cars go back to their slots when their cell's colliders are dropped; driven
 // cars stay until they are kFarAway from the player (then their slot fills again).
+// Driven cars take damage from crashes (hurt) and are wrecked at 1, or after lying on their
+// side or roof for kTippedTime; a mission keeps track of one by its id.
 #pragma once
 
 #include "gen/colliders.hpp"
@@ -24,6 +26,9 @@ class Cars {
 public:
     static constexpr float kReach = 1.6f;      // m from the car's side to get in
     static constexpr float kFarAway = 400.0f;  // m: driven cars left this far are removed
+    static constexpr float kWreck = 40.0f;     // m/s of crash speeds (each less 4) that wreck a car
+    static constexpr float kTippedTime = 2.0f; // s on its side or roof
+    static constexpr std::uint64_t kNone = ~std::uint64_t(0);
 
     explicit Cars(phys::World& world) : world_(world) {}
     ~Cars();
@@ -45,6 +50,12 @@ public:
     void afterStep();                                  // after each step
     // Once per frame: notes parked cars that started moving, drops driven cars far from `focus`.
     void update(glm::vec3 focus);
+
+    // Once per frame: the crashes of the frame's steps damage the driven cars in them.
+    void hurt(const std::vector<phys::Crash>& crashes, float dt);
+    std::uint64_t drivenId() const { return driving() ? driven_[std::size_t(driving_)].slot : kNone; }
+    // 0 unhurt .. 1 wrecked; 1 for a car that is gone.
+    float damage(std::uint64_t id) const;
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
     // The driven cars' vehicles (shots at their tyres).
@@ -68,6 +79,7 @@ private:
         gen::Model model;
         glm::vec3 paint;
         std::uint64_t slot;
+        float damage = 0.0f, tipped = 0.0f;
     };
     static std::uint64_t slotKey(glm::dvec3 p);
     void refreshHidden();

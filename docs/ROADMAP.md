@@ -25,9 +25,8 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39h **Deliveries:** pick up a package and drop it across the island. Crime variants: in a
-    stolen car that must not be wrecked, against the clock, or with a chaser on your tail
-    (a chase mode for drivers).
+  - 39h **Chaser:** a delivery with a chaser on your tail. Traffic drivers get a chase
+    mode: one hunts the player until it catches them or the drop-off is reached.
   - 39i **Taxis:**
     - Yellow taxis (a sedan with a roof sign) appear in traffic and parked.
     - Standing in a taxi's path stops it. E takes over: the driver gets out and walks off.

@@ -72,7 +72,13 @@ TEST_CASE("missions: a delivery carries after the pick-up; a kept car fails only
     r.update(wrecked, 0.1f);
     CHECK(r.state() == State::Active);
     r.update(at({0, 0}), 0.1f);
+    CHECK_FALSE(r.carrying());  // on foot: the package goes only into a car
+    Status driving = at({0, 0});
+    driving.driving = true;
+    r.update(driving, 0.1f);
     CHECK(r.carrying());
+    r.update(at({2000, 0}), 0.1f);
+    CHECK(r.state() == State::Active);  // delivered only in the kept car
     r.update(wrecked, 0.1f);
     CHECK(r.fail() == Fail::Wrecked);
 }

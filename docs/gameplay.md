@@ -158,6 +158,12 @@ runs and one of taxi fares.
   4 s in the middle ("MISSION PASSED", or "MISSION FAILED" and why); a failed run can be
   taken again from its giver. `--mission N` starts one with the player 12 m short of its
   first ring (for shots).
+- **Deliveries:** a ring at the pick-up, then one at the drop-off ("pick up" / "drop off"
+  under the timer). A kept-car delivery loads only into a car and counts only in that car at
+  the drop-off. A bar at the top right shows its damage, and a wreck fails the run.
+- **Car damage** (`Cars::hurt`): each crash adds (closing speed − 4 m/s) / 40 to the driven
+  car in it, so a full-throttle hit on a parked car does about 0.3. Lying on its side or roof
+  for 2 s wrecks it at once. A car that is gone counts as wrecked.
 
 ### Progress (`missions/progress`)
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`

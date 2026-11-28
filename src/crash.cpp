@@ -8,7 +8,8 @@ namespace phys {
 void CrashKicks::apply(World& world, float dt) {
     clock_ += dt;
     std::erase_if(kicked_, [&](const auto& e) { return clock_ - e.second > 5.0f; });
-    for (const Crash& c : world.takeCrashes()) {
+    last_ = world.takeCrashes();
+    for (const Crash& c : last_) {
         kick(world, c.a, c.normal, c.speed);
         if ((world.userData(c.b) & tag::kKind) == tag::kCar) kick(world, c.b, -c.normal, c.speed);
     }

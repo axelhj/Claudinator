@@ -48,6 +48,7 @@ void Run::update(const Status& s, float dt) {
         if (outOfTaxi_ > kOutOfTaxi) return failWith(Fail::LeftTaxi);
         if (!s.taxi) return;  // the fare gets in and out only with a taxi
     }
+    if (m_.condition == Condition::KeepCar && !s.driving) return;
     const glm::dvec2 p = m_.points[std::size_t(next_)];
     if (glm::length(s.at - p) > double(kReach)) return;
     if (++next_ == int(m_.points.size())) state_ = State::Passed;
