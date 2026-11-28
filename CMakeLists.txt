@@ -80,6 +80,7 @@ function(town_options target)
     $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
     "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
   target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+  target_precompile_headers(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>")
 endfunction()
 
 # Pure code (no GL, no SDL): shared by the app and the tests.
