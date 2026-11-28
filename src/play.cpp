@@ -19,6 +19,7 @@ Play::Play(const town::Plan& plan, const People* people)
       lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })),
       walks_(std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); })) {
     if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
+    if (crowd_) crowd_->setBusy([&plan](glm::dvec2 p) { return crowd::footfall(plan, p); });
 }
 
 Play::~Play() {

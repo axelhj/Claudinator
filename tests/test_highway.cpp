@@ -49,8 +49,8 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
             const Road& o = net.roads[j];
             for (const glm::dvec2& q : o.pts) {
                 const double s = arcLength(h, q);
-                bool on = false;
-                for (std::size_t k = 1; k < h.pts.size(); ++k) on = on || segmentDistance(q, h.pts[k - 1], h.pts[k]) < 0.01;
+                bool on = false;  // a shared point (not one that merely lies within mm of the line)
+                for (const glm::dvec2& hp : h.pts) on = on || glm::length(q - hp) < 1e-6;
                 if (on) CHECK_FALSE(v.over(s));  // junctions only off the stretch
             }
             for (std::size_t k = 1; k < h.pts.size(); ++k)

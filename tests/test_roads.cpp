@@ -109,9 +109,13 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
         if (!r.deadEnd) continue;
         ++bulbs;
         const glm::dvec2 e = r.pts.back();
-        for (const town::Road& o : roads)
-            for (std::size_t k = 1; &o != &r && k < o.pts.size(); ++k)
+        for (const town::Road& o : roads) {
+            bool over = false;  // the highway up on its viaduct passes over it
+            for (const town::Viaduct& v : plan.roads().viaducts)
+                over = over || (&roads[v.road] == &o && v.clearUnder(town::arcLength(o, e)));
+            for (std::size_t k = 1; &o != &r && !over && k < o.pts.size(); ++k)
                 CHECK(town::segmentDistance(e, o.pts[k - 1], o.pts[k]) - o.halfCorridor() >= r.width * 0.5 + 3.5 + r.sidewalk);
+        }
     }
     CHECK(bulbs > 100);
 }
@@ -228,7 +232,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
             int city = 0, other = 0;
             for (const Plot& p : plan.plots()) {
                 if (p.hood != int(h)) continue;
-                if (p.zone == grid::Zone::Downtown) {
+                if (p.zone == grid::Zone::Downtown && !p.civic && !p.square) {
                     ++city;
                     CHECK(nb.inCentre(p.centre, kCentreFringe + 40.0));
                     CHECK(p.size.x < 36.0);

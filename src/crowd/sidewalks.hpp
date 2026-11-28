@@ -15,4 +15,9 @@ inline constexpr float kWalkSpeed = 1.4f;  // m/s, the walkways' "speed"
 
 traffic::Lanes buildSidewalks(const town::Plan& plan);
 
+// How busy the sidewalks are at p (Crowd::setBusy): 1 downtown and in the small centres, 0.45
+// in office neighbourhoods, 0.2 in residential ones, 0.12 in industry, hardly any (0.03) in
+// the country; 0.5 more within 70 m of a neighbourhood square.
+float footfall(const town::Plan& plan, glm::dvec2 p);
+
 }  // namespace crowd

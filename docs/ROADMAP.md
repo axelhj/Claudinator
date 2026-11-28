@@ -24,11 +24,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-- **51 Towns:**
-  - 51b **Squares and crowds:** civic squares sit in the town, with a road on every side of
-    the square and the civic building facing it (in the small centres and the
-    neighbourhoods). How many pedestrians walk depends on where: many downtown and in the
-    small centres, a few in residential streets, hardly any in the country.
 - **52 Ground at a distance:** seen from a few metres up, grass and bare ground keep a
   distinct texture out to 100 m instead of averaging to flat colour: several scales of detail
   whose contrast is kept up in the distance, and a coarse variation over tens of metres.

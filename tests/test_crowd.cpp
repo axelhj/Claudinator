@@ -1,3 +1,4 @@
+#include "crowd/crowd.hpp"
 #include "crowd/sidewalks.hpp"
 #include "crowd/walker.hpp"
 #include "gen/square.hpp"
@@ -211,4 +212,38 @@ TEST_CASE("walker: dodges a car at the kerb, flees one on the sidewalk, knocked 
         CHECK(w.state() == WalkerState::Walk);
         CHECK(std::abs(w.pos().y) < 1.6f);  // back on the walkway
     }
+}
+
+TEST_CASE("footfall: crowds downtown and in the small centres, a few in residential streets, hardly any in the country") {
+    const town::Plan& plan = plan42();
+    // Each kind of place: the average over its plots' fronts (houses, offices) or a few points.
+    float city = 0.0f, homes = 0.0f, squares = 0.0f;
+    int nc = 0, nh = 0, ns = 0;
+    for (const town::Plot& p : plan.plots()) {
+        const glm::dvec2 front = p.centre + p.front * (p.size.y * 0.5 + 2.0);
+        const float f = crowd::footfall(plan, front);
+        if (p.square) squares += f, ++ns;
+        else if (p.zone == grid::Zone::Downtown) city += f, ++nc;
+        else if (p.zone == grid::Zone::Residential) homes += f, ++nh;
+    }
+    city /= float(nc), homes /= float(nh), squares /= float(ns);
+    float country = 0.0f;
+    int nf = 0;
+    for (int i = 0; i < 64; ++i) {  // farmland round the island
+        const glm::dvec2 p(-3000.0 + 90.0 * (i % 8), 1200.0 + 90.0 * (i / 8));
+        if (plan.region(p).hood >= 0 || plan.island().shore(p) < 0.0) continue;
+        country += crowd::footfall(plan, p), ++nf;
+    }
+    REQUIRE(nf > 10);
+    country /= float(nf);
+    MESSAGE("footfall: city " << city << ", homes " << homes << ", squares " << squares << ", country " << country);
+    CHECK(city > 0.9f);
+    CHECK(homes < 0.35f);
+    CHECK(homes > 0.15f);
+    CHECK(squares > homes + 0.4f);
+    CHECK(country < 0.05f);
+    // The crowd round the player: about 40 downtown, 8 in residential streets, 1 in the country.
+    CHECK(crowd::Crowd::target(city) >= 36);
+    CHECK(crowd::Crowd::target(homes) <= 12);
+    CHECK(crowd::Crowd::target(country) == 1);
 }

@@ -76,9 +76,19 @@ struct Viaduct {
     bool clearUnder(double s) const { return s >= s0 + kRampLength && s <= s1 - kRampLength; }
 };
 
+// A neighbourhood's square, chosen with its streets: open ground with a street on every side,
+// and the civic building's lot across the back street, facing it. `front` points from the
+// square to its front street (the collector, or a centre's grid row); size: x along the front.
+struct SquareSite {
+    int hood = -1;
+    glm::dvec2 centre{0.0}, front{0.0, 1.0}, size{40.0};
+    glm::dvec2 civic{0.0}, civicSize{36.0, 30.0};  // the civic lot's centre and size (same frame)
+};
+
 struct RoadNet {
     std::vector<Road> roads;  // roads[0] is the ring
     std::vector<Viaduct> viaducts;  // the highway's (none if no main road fits)
+    std::vector<SquareSite> squares;  // one per residential and office neighbourhood that has room
 };
 
 // The highest ground within 4 m plus a little: where a road's surface lies.
@@ -112,9 +122,10 @@ void finishHighway(RoadNet& net);
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
 // shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
 void nodeCrossings(RoadNet& net);
-// One neighbourhood's streets (streets.cpp); empty if it has no room for any.
-std::vector<Road> buildStreets(const terrain::Island& island,
-                               const std::vector<Neighbourhood>& hoods, int hood);
+// One neighbourhood's streets (streets.cpp); empty if it has no room for any. A residential or
+// office neighbourhood (not a suburb) also gets its square, if one fits.
+std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,
+                               std::optional<SquareSite>& square);
 
 struct Segment {
     glm::dvec2 a, b;

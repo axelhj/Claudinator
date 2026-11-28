@@ -158,41 +158,57 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
         CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
 }
 
-TEST_CASE("squares: one per residential and office neighbourhood, on its collector, a civic building at the back") {
+TEST_CASE("squares: a street on every side, the civic building facing it across the back one") {
     const town::Plan plan(42);
-    int hoods = 0, squares = 0, civic = 0;
-    for (const town::Neighbourhood& h : plan.hoods()) hoods += h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office;
+    int hoods = 0, squares = 0, civic = 0, centres = 0;
+    for (const town::Neighbourhood& h : plan.hoods())
+        hoods += (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb;
     for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {
         const town::Plot& sq = plan.plots()[i];
         if (!sq.square) continue;
         ++squares;
         CAPTURE(sq.hood);
-        CHECK((sq.zone == grid::Zone::Residential || sq.zone == grid::Zone::Office));
-        // On its collector: the front edge's middle is a sidewalk's width off it.
-        double d = 1e18;
-        for (const town::Road& r : plan.roads().roads)
-            if (r.kind == town::RoadKind::Collector && r.hood == sq.hood)
+        const town::Neighbourhood& nb = plan.hoods()[std::size_t(sq.hood)];
+        centres += nb.centreReach > 0.0;
+        // A street just off the middle of every side (its corridor within 3 m of the edge).
+        for (const glm::dvec2 side : {glm::dvec2(0, 1), glm::dvec2(0, -1), glm::dvec2(1, 0), glm::dvec2(-1, 0)}) {
+            const glm::dvec2 edge = onPlot(sq, side * sq.size * 0.5);
+            double d = 1e18;
+            for (const town::Road& r : plan.roads().roads)
                 for (std::size_t k = 1; k < r.pts.size(); ++k)
-                    d = std::min(d, town::segmentDistance(onPlot(sq, {0.0, sq.size.y * 0.5}), r.pts[k - 1], r.pts[k]) - r.halfCorridor());
-        CHECK(d < 2.0);
+                    d = std::min(d, town::segmentDistance(edge, r.pts[k - 1], r.pts[k]) - r.halfCorridor());
+            CHECK(d < 3.0);
+            CHECK(d > -0.5);  // no street over it
+        }
         // No other plot on it.
         for (const town::Plot& o : plan.plots()) {
             if (&o == &sq) continue;
             const glm::dvec2 dd = o.centre - sq.centre, h = sq.size * 0.5;
             CHECK(!(std::abs(glm::dot(dd, sq.right())) < h.x && std::abs(glm::dot(dd, sq.front)) < h.y));
         }
-        const grid::CellCoord cell = grid::cellAt(sq.centre.x, sq.centre.y);
-        for (const Placement& b : planCell(plan, cell)) {
-            if (b.plot != int(i)) continue;
-            CHECK(b.type == BuildingType::Civic);
-            ++civic;
+        // Its civic building: behind the back street, facing the square.
+        for (std::uint32_t k = 0; k < plan.plots().size(); ++k) {
+            const town::Plot& c = plan.plots()[k];
+            if (!c.civic || c.hood != sq.hood) continue;
+            CHECK(glm::dot(c.front, sq.front) > 0.99);
+            const double behind = glm::dot(sq.centre - c.centre, sq.front);
+            CHECK(behind > sq.size.y * 0.5 + 10.0);
+            CHECK(behind < sq.size.y * 0.5 + 60.0);
+            for (const Placement& b : planCell(plan, grid::cellAt(c.centre.x, c.centre.y)))
+                if (b.plot == int(k)) {
+                    CHECK(b.type == BuildingType::Civic);
+                    ++civic;
+                }
         }
+        const grid::CellCoord cell = grid::cellAt(sq.centre.x, sq.centre.y);
+        for (const Placement& b : planCell(plan, cell)) CHECK(b.plot != int(i));  // open
         std::vector<Vertex> v;
         addSquares(v, plan, cell, 0);
         mesh_checks::checkValid(v, 0.5f);
     }
-    MESSAGE(squares, " squares in ", hoods, " neighbourhoods, ", civic, " civic buildings");
+    MESSAGE(squares, " squares in ", hoods, " neighbourhoods (", centres, " in small centres), ", civic, " civic buildings");
     CHECK(squares >= hoods * 2 / 3);
+    CHECK(centres >= 2);
     CHECK(civic >= squares * 3 / 4);
 }
 

@@ -126,13 +126,13 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
         Rng r(plot.seed);
-        if (plot.square) {  // the civic building at the back, facing across the square
-            const SquareLayout l = squareLayout(plot);
+        if (plot.square) continue;  // open (gen/square.hpp)
+        if (plot.civic) {  // facing the square across its street
             Placement p;
             p.plot = int(i);
             p.type = BuildingType::Civic;
             p.seed = r.next();
-            p.lot = {glm::vec2(l.civicMin), glm::vec2(l.civicMax)};
+            p.lot = {-glm::vec2(plot.size * 0.5), glm::vec2(plot.size * 0.5)};
             p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             p.centre = glm::vec2(plot.centre - origin);
             p.forward = glm::vec2(plot.front);

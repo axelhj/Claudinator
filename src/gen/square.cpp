@@ -37,10 +37,7 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
 SquareLayout squareLayout(const town::Plot& plot) {
     SquareLayout l;
     const glm::dvec2 h = plot.size * 0.5;
-    const double cw = std::min(h.x - 2.0, 19.0);
-    l.civicMin = {-cw, -h.y + 0.5};
-    l.civicMax = {cw, -h.y + kCivicDepth};
-    l.open = l.civicMax.y;
+    l.open = -h.y + 1.5;
     l.rowX = h.x - 2.5;
     const int n = int((2.0 * h.y - 6.0) / kTreePitch);
     for (int i = 0; i <= n; ++i) l.treeY.push_back(h.y - 3.0 - double(i) * kTreePitch);
@@ -64,7 +61,7 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         const town::Plot& plot = plan.plots()[i];
         if (!plot.square) continue;
         const glm::dvec2 h = plot.size * 0.5;
-        const glm::dvec2 lo(-h.x, -h.y), hi(h.x, h.y + kReach);
+        const glm::dvec2 lo(-h.x - kReach, -h.y - kReach), hi(h.x + kReach, h.y + kReach);  // under the sidewalks round it
         // Heights on a grid, at sidewalk height (roadHeight: the highest ground within 4 m).
         const double step = 4.0 * double(1 << lod);
         const int nx = std::max(2, int(std::ceil((hi.x - lo.x) / step))), ny = std::max(2, int(std::ceil((hi.y - lo.y) / step)));

@@ -37,9 +37,10 @@ std::vector<glm::dvec2> route(const Farm& f, glm::dvec2 t, bool direct) {
     std::vector<glm::dvec2> local{{0.5, 0.5}, {0.5, eb0}, {ea, eb0}, {ea, eb}, {l.x, eb}, l};
     if (direct) local = {{0.5, 0.5}, {0.5, eb0}, l};
     std::vector<glm::dvec2> out;
-    for (const glm::dvec2 q : local) {
-        const glm::dvec2 w = f.pos(q.x, q.y);
+    for (std::size_t i = 0; i < local.size(); ++i) {
+        const glm::dvec2 w = f.pos(local[i].x, local[i].y);
         if (out.empty() || glm::length(w - out.back()) > 1.0) out.push_back(w);
+        else if (i + 1 == local.size() && out.size() > 1) out.back() = w;  // the end (on the road) stays
     }
     return out;
 }

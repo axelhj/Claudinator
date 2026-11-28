@@ -87,13 +87,16 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - farmsteads;
   - parks: no building, trees on a loose 10 m grid, bush clumps, a hedge with a gap in each
     side;
-  - squares (`square.hpp`): each residential and office neighbourhood reserves one before its
-    plots, on its collector as near the centre as it fits within 90 m (46–64 by 48–60 m,
-    checked clear of roads on a 10 m grid, its front's middle 12 m from the collector's
-    junctions so the sidewalks reach it). The back 30 m is the civic building's lot, facing across the square.
-    The square is paved at sidewalk height (Ground with paved uv, run on under the sidewalk),
-    with a stone edge, a row of one tree species down each side and benches facing in.
-    Street trees keep off it. Seed 42: 18 squares; view `square`.
+  - squares (`square.hpp`, chosen with the streets: `SquareSite`): a street on every side.
+    In a small centre it is the grid's middle block (64–80 m). Elsewhere in a residential or
+    office neighbourhood (not a suburb) it is a 38–48 by 34–42 m block beside the collector,
+    as near the centre as fits within 120 m where the collector runs straight past: a street
+    loop out of the collector closes it, and the square and lot are kept clear of the
+    neighbourhood's other streets. The civic building's lot (36 by 30 m) lies across the back
+    street, facing the square. The square is paved at sidewalk height (Ground with paved uv,
+    run on under the sidewalk), with a stone edge, a row of one tree species down each side
+    and benches facing in. Street trees keep off it. Seed 42: 24 squares (3 in small
+    centres), 20 civic buildings; view `square`.
 - **Ground:**
   - terrain;
   - crop fields (draped);

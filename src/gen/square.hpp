@@ -1,8 +1,9 @@
-// Neighbourhood squares (pure, thread-safe). Each residential and office neighbourhood keeps
-// one plot on its collector near the centre as a square (town::Plot::square): the back part is
-// the civic building's lot (gen/civic.cpp), the rest is paved, framed by rows of trees down both
-// sides with benches between them facing in, and walkers loop through it from the sidewalk
-// (crowd/sidewalks.cpp). Plot-local frame: x along `right`, y along `front` (the street side).
+// Neighbourhood squares (pure, thread-safe). Each residential and office neighbourhood that has
+// room keeps a square (town::Plot::square, chosen with its streets: town::SquareSite) with a
+// street on every side; the civic building (gen/civic.cpp) faces it from across the back street
+// (town::Plot::civic). The square is paved, framed by rows of trees down both sides with
+// benches between them facing in, and walkers loop through it from the sidewalk
+// (crowd/sidewalks.cpp). Plot-local frame: x along `right`, y along `front` (the front street).
 #pragma once
 
 #include "grid.hpp"
@@ -15,12 +16,10 @@
 
 namespace gen {
 
-inline constexpr double kCivicDepth = 30.0;  // m of the square's back taken by the civic lot
-inline constexpr double kTreePitch = 7.0;    // m between the trees of a row
+inline constexpr double kTreePitch = 7.0;  // m between the trees of a row
 
 struct SquareLayout {
-    glm::dvec2 civicMin, civicMax;  // the civic building's lot
-    double open = 0.0;              // y where the open paving starts (in front of the lot)
+    double open = 0.0;              // y where the walks may start (near the back edge)
     double rowX = 0.0;              // tree rows at x = ±rowX
     std::vector<double> treeY;      // along each row
     struct Bench {

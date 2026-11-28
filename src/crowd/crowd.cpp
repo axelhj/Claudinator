@@ -162,6 +162,12 @@ bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse) {
 
 void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded) {
     if (int(people_.size()) >= kWalkers) return;
+    if (busy_) {  // round the player: here and 60 m off each way
+        float b = 0.0f;
+        for (const glm::vec2 d : {glm::vec2(0.0f), glm::vec2(60.0f, 0.0f), glm::vec2(-60.0f, 0.0f), glm::vec2(0.0f, 60.0f), glm::vec2(0.0f, -60.0f)})
+            b += busy_(glm::dvec2(player.x + d.x, player.z + d.y)) * 0.2f;
+        if (int(people_.size()) >= target(b)) return;
+    }
     Rng r(rng::hash(seed_, 0x9ED, std::int64_t(spawned_++)));
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     for (int tries = 0; tries < 6; ++tries) {
@@ -175,6 +181,7 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const glm::dvec2 p = l.point(s);
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
         if (dist < kSpawnNear || dist > kSpawnFar || !loaded(p)) continue;
+        if (busy_ && r.uniform() > busy_(p)) continue;  // fewer in quiet places
         bool clear = true;
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
         if (!clear) continue;

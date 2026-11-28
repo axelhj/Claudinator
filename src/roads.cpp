@@ -172,11 +172,14 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     net.roads.push_back(ringRoad(island, hoods));
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());
-    for (int h = 0; h < int(hoods.size()); ++h)
-        for (Road& r : buildStreets(island, hoods, h)) {
+    for (int h = 0; h < int(hoods.size()); ++h) {
+        std::optional<SquareSite> square;
+        for (Road& r : buildStreets(island, hoods, h, square)) {
             verts[std::size_t(h)].insert(verts[std::size_t(h)].end(), r.pts.begin(), r.pts.end());
             net.roads.push_back(std::move(r));
         }
+        if (square) net.squares.push_back(*square);
+    }
     if (verts[0].empty()) return net;  // no downtown streets: nothing to join
 
     // Street ends near the ring run on to it.

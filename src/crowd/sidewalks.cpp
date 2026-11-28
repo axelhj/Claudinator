@@ -60,7 +60,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
                 for (const int li : it->second) {
                     const traffic::Lane& lane = out.lanes[std::size_t(li)];
                     if (lane.link || std::any_of(at.begin(), at.end(), [&](const auto& a) { return a.first == li; })) continue;
-                    double best = 4.0, bestS = -1.0;
+                    double best = 6.0, bestS = -1.0;
                     for (double s = 0.0; s < lane.length(); s += 0.25)
                         if (const double d = glm::length(lane.point(s) - entry); d < best) best = d, bestS = s;
                     if (bestS > 1.0 && bestS < lane.length() - 1.0) at.push_back({li, bestS});
@@ -118,6 +118,26 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
 }
 
 }  // namespace
+
+float footfall(const town::Plan& plan, glm::dvec2 p) {
+    const town::Region r = plan.region(p);
+    float f = 0.03f;
+    if (r.hood >= 0 && !r.green) {
+        if (town::cityAt(plan.hoods(), r, p)) f = 1.0f;
+        else
+            switch (plan.hoods()[std::size_t(r.hood)].zone) {
+                case grid::Zone::Office: f = 0.45f; break;
+                case grid::Zone::Industrial: f = 0.12f; break;
+                default: f = 0.2f; break;
+            }
+    }
+    const grid::CellCoord c = grid::cellAt(p.x, p.y);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx)
+            for (const std::uint32_t i : plan.plotsIn({c.x + dx, c.z + dz}))
+                if (plan.plots()[i].square && glm::length(plan.plots()[i].centre - p) < 70.0) return f + 0.5f;
+    return f;
+}
 
 traffic::Lanes buildSidewalks(const town::Plan& plan) {
     using traffic::Lane;

@@ -1,4 +1,5 @@
-// Pedestrians round the player (pure, Jolt): up to kWalkers crowd::Walker, each one of the
+// Pedestrians round the player (pure, Jolt): up to target(busy) crowd::Walker (how busy the
+// place round the player is: setBusy, crowd::footfall), each one of the
 // people's variants (people.hpp; never variant 0, the player's) animated by its own
 // anim::Animator. Spawned on walkways over loaded colliders kSpawnNear..kSpawnFar from the
 // player, removed past kDespawn. They stand on the colliders' ground (a ray down) and treat a
@@ -19,6 +20,8 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -34,6 +37,10 @@ public:
     static constexpr float kKnockSpeed = 6.0f;        // m/s a sprinting player knocks people over at
 
     Crowd(const People& variants, phys::World& world, std::uint64_t seed) : variants_(variants), world_(world), seed_(seed) {}
+    // How busy a place is (0 empty .. 1 downtown, more by a square): the crowd round the player
+    // is target() of the average round them, and a walker appears at a spot with that chance.
+    void setBusy(std::function<float(glm::dvec2)> busy) { busy_ = std::move(busy); }
+    static int target(float busy) { return std::clamp(int(std::lround(float(kWalkers) * busy)), 1, kWalkers); }
     ~Crowd();
     Crowd(const Crowd&) = delete;
     Crowd& operator=(const Crowd&) = delete;
@@ -85,6 +92,7 @@ private:
     std::shared_ptr<const traffic::Lanes> walks_;
     std::vector<Person> people_;
     std::uint64_t spawned_ = 0;
+    std::function<float(glm::dvec2)> busy_;
 };
 
 }  // namespace crowd

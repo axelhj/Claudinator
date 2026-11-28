@@ -1,6 +1,8 @@
 // Neighbourhood streets: downtown's irregular grid and the grown streets of the others; a
 // neighbourhood with a small centre has a small grid of its own there, its collector grown out
-// from the ends of the grid row through the middle.
+// from the ends of the grid row through the middle. Squares (SquareSite): a centre's middle
+// block; elsewhere a spot on the collector near the middle, framed by three new streets (two
+// legs and a back street), branches kept out of it and of the civic lot behind.
 #include "roads.hpp"
 #include "rng.hpp"
 
@@ -32,14 +34,28 @@ Style styleOf(grid::Zone z) {
     }
 }
 
+constexpr double kCivicDepth = 30.0, kCivicWidth = 36.0;  // m, the civic lot
+constexpr double kLotGap = 0.8;  // m from a street's corridor to a lot
+
+struct Box {  // a turned rectangle
+    glm::dvec2 centre, u, half;
+    bool contains(glm::dvec2 p, double margin = 0.0) const {
+        const glm::dvec2 d = p - centre;
+        return std::abs(glm::dot(d, u)) < half.x + margin && std::abs(d.x * u.y - d.y * u.x) < half.y + margin;
+    }
+};
+
 struct Ctx {
     const terrain::Island& island;
     const std::vector<Neighbourhood>& hoods;
     int hood;
     Rng r;
     std::vector<Road> streets;
+    std::vector<Box> keepOut;  // the square and the civic lot: no street grows into them
 
     bool ok(glm::dvec2 p) const {
+        for (const Box& b : keepOut)
+            if (b.contains(p, 4.0)) return false;
         const Region g = regionAt(island, hoods, p);
         if (g.hood != hood || g.green) return false;
         if (hood != 0) return true;
@@ -93,23 +109,31 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
             joined = true;
             break;
         }
-        if (!c.ok(q)) break;
+        // Close to another street: run on to it and join (not across a square or civic lot).
+        const auto joinNear = [&] {
+            std::optional<Hit> near;
+            double nearD = kJoin;
+            for (std::size_t i = 0; i < c.streets.size(); ++i)
+                for (std::size_t k = 1; k < c.streets[i].pts.size(); ++k) {
+                    const glm::dvec2 a = c.streets[i].pts[k - 1], b = c.streets[i].pts[k];
+                    const glm::dvec2 x = closestOnSegment(p, a, b);
+                    if (glm::length(x - p) < nearD) nearD = glm::length(x - p), near = Hit{i, k - 1, x};
+                }
+            if (!near || crossing(c.streets, p, near->at + (near->at - p) * 1e-6, false)) return false;
+            for (double t = 0.0; t <= 1.0; t += 0.1)
+                for (const Box& b : c.keepOut)
+                    if (b.contains(glm::mix(p, near->at, t))) return false;
+            road.pts.push_back(insertPoint(c.streets[near->road], near->seg, near->at));
+            return true;
+        };
+        if (!c.ok(q)) {  // stopped by a square: join the street round it if near
+            if (len >= kStep && !c.keepOut.empty()) joined = joinNear();
+            break;
+        }
         road.pts.push_back(q);
         p = q, len += kStep;
         if (len < 2.0 * kStep) continue;
-        // Close to another street: run on to it and join.
-        std::optional<Hit> near;
-        double nearD = kJoin;
-        for (std::size_t i = 0; i < c.streets.size(); ++i)
-            for (std::size_t k = 1; k < c.streets[i].pts.size(); ++k) {
-                const glm::dvec2 a = c.streets[i].pts[k - 1], b = c.streets[i].pts[k];
-                const glm::dvec2 x = closestOnSegment(p, a, b);
-                if (glm::length(x - p) < nearD) nearD = glm::length(x - p), near = Hit{i, k - 1, x};
-            }
-        if (near && !crossing(c.streets, p, near->at + (near->at - p) * 1e-6, false)) {
-            road.pts.push_back(insertPoint(c.streets[near->road], near->seg, near->at));
-            joined = true;
-        }
+        joined = joinNear();
     }
     road.deadEnd = !joined;
     if (len + (joined ? kStep : 0.0) < 40.0) road.pts.clear();
@@ -159,7 +183,8 @@ std::vector<double> gridLines(Rng& r, const GridStyle& g) {
 // A grid whose rows and columns are unevenly spaced, nodes jittered by a few metres; nodes and
 // links only where `inside` (and c.ok). Downtown's, or a small centre's.
 template <typename Inside>
-std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside) {
+std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array<glm::dvec2, 4>* middle = nullptr,
+                           bool* hasMiddle = nullptr) {
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
     const std::vector<double> us = gridLines(c.r, g), vs = gridLines(c.r, g);
     const int nu = int(us.size()), nv = int(vs.size());
@@ -204,6 +229,15 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside) {
     }
     std::vector<Road> out;
     if (bestSize < 2) return out;
+    if (middle && hasMiddle) {  // the middle block (between the lines either side of 0), if all four sides are streets
+        const auto mid = [](const std::vector<double>& o) {
+            return int(std::find_if(o.begin(), o.end(), [](double x) { return x > 0.0; }) - o.begin()) - 1;
+        };
+        const int i = mid(us), j = mid(vs);
+        const auto live = [&](int a, int b, bool alongU) { return comp[at(a, b)] == best && link(a, b, alongU); };
+        *hasMiddle = live(i, j, true) && live(i, j + 1, true) && live(i, j, false) && live(i + 1, j, false);
+        *middle = {pos[at(i, j)], pos[at(i + 1, j)], pos[at(i + 1, j + 1)], pos[at(i, j + 1)]};
+    }
     // Runs of linked nodes become polylines: rows (along u) rank above columns.
     for (const bool alongU : {true, false})
         for (int a = 0; a < (alongU ? nv : nu); ++a) {
@@ -221,13 +255,91 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside) {
     return out;
 }
 
+// The square on the collector (c.streets[0]), as near the middle as there is room (steps of
+// 15 m either way, out to 120 m, either side): where the collector runs straight past and the
+// square, its three streets and the civic lot behind lie in the neighbourhood, clear of the
+// collector. Adds the legs and the back street and keeps branches out of the square and lot.
+std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
+    Road& col = c.streets[0];
+    const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
+    std::vector<double> arc{0.0};
+    double centreT = 0.0, best = 1e18;
+    for (std::size_t k = 1; k < col.pts.size(); ++k) {
+        const glm::dvec2 a = col.pts[k - 1], b = col.pts[k], x = closestOnSegment(h.centre, a, b);
+        if (const double d = glm::length(x - h.centre); d < best) best = d, centreT = arc.back() + glm::length(x - a);
+        arc.push_back(arc.back() + glm::length(b - a));
+    }
+    const auto segAt = [&](double t) {
+        std::size_t k = 1;
+        while (k + 1 < col.pts.size() && arc[k] < t) ++k;
+        return k - 1;
+    };
+    const auto pointAt = [&](double t) {
+        const std::size_t k = segAt(t);
+        return glm::mix(col.pts[k], col.pts[k + 1], std::clamp((t - arc[k]) / (arc[k + 1] - arc[k]), 0.0, 1.0));
+    };
+    const double hw = st.width * 0.5 + st.sidewalk;
+    const glm::dvec2 size(c.r.uniform(38.0f, 48.0f), c.r.uniform(34.0f, 42.0f));
+    const double first = c.r.chance(0.5f) ? 1.0 : -1.0, legs = size.x * 0.5 + kLotGap + hw;
+    const double front = hw + kLotGap, back = front + size.y, D = back + kLotGap + hw, far = D + hw + kLotGap + kCivicDepth;
+    for (int step = 0; step <= 16; ++step)
+        for (const double s : {first, -first}) {
+            const double t = centreT + 15.0 * double((step + 1) / 2) * (step % 2 ? 1.0 : -1.0);
+            if (t - legs - 10.0 < 0.0 || t + legs + 10.0 > arc.back()) continue;
+            const glm::dvec2 mid = pointAt(t), dir = glm::normalize(pointAt(t + 4.0) - pointAt(t - 4.0));
+            const glm::dvec2 side = glm::dvec2(-dir.y, dir.x) * s;
+            const glm::dvec2 p0 = pointAt(t - legs), p1 = pointAt(t + legs);
+            if (glm::length(p0 - (mid - dir * legs)) > 1.5 || glm::length(p1 - (mid + dir * legs)) > 1.5) continue;
+            bool room = true;
+            for (double y = front; y <= far && room; y += 10.0)
+                for (double x = -legs - hw; x <= legs + hw && room; x += 10.0) {
+                    const glm::dvec2 q = mid + dir * x + side * y;
+                    room = c.ok(q);
+                    for (std::size_t k = 1; k < col.pts.size() && room; ++k)
+                        room = segmentDistance(q, col.pts[k - 1], col.pts[k]) > hw + 0.5;
+                }
+            if (!room) continue;
+            // p1 first: inserting p0 would shift the later segment.
+            const glm::dvec2 a1 = insertPoint(col, segAt(t + legs), p1), a0 = insertPoint(col, segAt(t - legs), p0);
+            const glm::dvec2 b0 = mid - dir * legs + side * D, b1 = mid + dir * legs + side * D;
+            for (const std::vector<glm::dvec2>& pts : {std::vector{a0, b0}, std::vector{b0, b1}, std::vector{b1, a1}})
+                c.streets.push_back({RoadKind::Street, st.width, st.sidewalk, c.hood, false, pts});
+            SquareSite site;
+            site.hood = c.hood;
+            site.centre = mid + side * ((front + back) * 0.5);
+            site.front = -side;
+            site.size = size;
+            site.civic = mid + side * (far - kCivicDepth * 0.5);
+            site.civicSize = {kCivicWidth, kCivicDepth};
+            c.keepOut.push_back({site.centre, dir, size * 0.5});
+            c.keepOut.push_back({site.civic, dir, site.civicSize * 0.5});
+            return site;
+        }
+    return std::nullopt;
+}
+
 // A small centre: its grid (short blocks, all inside centreReach), then the collector grown on
 // out from both ends of the row nearest the middle, then branches off the collector as
 // elsewhere. The collector comes first (the square goes on it), then the grid.
-std::vector<Road> centreStreets(Ctx& c, const Style& st) {
+std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSite>& square) {
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
-    const std::vector<Road> grid = cityGrid(c, {50.0f, 70.0f, 52.0f, 80.0f, kCentreStreet, 3.0, h.centreReach},
-                                            [&](glm::dvec2 p) { return h.inCentre(p); });
+    std::array<glm::dvec2, 4> block;
+    bool hasBlock = false;
+    const std::vector<Road> grid = cityGrid(c, {64.0f, 80.0f, 52.0f, 80.0f, kCentreStreet, 3.0, h.centreReach},
+                                            [&](glm::dvec2 p) { return h.inCentre(p); }, &block, &hasBlock);
+    if (hasBlock) {  // the middle block is the square; the civic lot across the row behind it
+        const double half = kCentreStreet * 0.5 + 3.0 + kLotGap + 1.0;  // corridor, gap, jitter
+        const double du = glm::dot((block[1] + block[2] - block[0] - block[3]) * 0.5, h.u());
+        const double dv = glm::dot((block[2] + block[3] - block[0] - block[1]) * 0.5, h.v());
+        SquareSite s;
+        s.hood = c.hood;
+        s.centre = (block[0] + block[1] + block[2] + block[3]) * 0.25;
+        s.front = h.v();
+        s.size = {du - 2.0 * half, dv - 2.0 * half};
+        s.civicSize = {std::min(kCivicWidth, s.size.x), kCivicDepth};
+        s.civic = s.centre - h.v() * (dv * 0.5 + half + kCivicDepth * 0.5);
+        if (s.size.x > 30.0 && s.size.y > 30.0) square = s;
+    }
     const Road* middle = nullptr;
     double best = 1e18;
     for (const Road& r : grid) {
@@ -253,13 +365,14 @@ std::vector<Road> centreStreets(Ctx& c, const Style& st) {
 
 }  // namespace
 
-std::vector<Road> buildStreets(const terrain::Island& island,
-                               const std::vector<Neighbourhood>& hoods, int hood) {
-    Ctx c{island, hoods, hood, Rng(rng::hash(island.seed(), 0x57EE7, hood)), {}};
+std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,
+                               std::optional<SquareSite>& square) {
+    Ctx c{island, hoods, hood, Rng(rng::hash(island.seed(), 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
     const Style st = styleOf(h.zone);
-    if (h.centreReach > 0.0) return centreStreets(c, st);
+    const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb;
+    if (h.centreReach > 0.0) return centreStreets(c, st, square);
     // The collector: both ways from the centre along the frame's u, then stitched.
     const double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
     Road a = grow(c, h.centre, heading, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);
@@ -271,6 +384,7 @@ std::vector<Road> buildStreets(const terrain::Island& island,
     }
     if (c.streets.empty()) return {};
     c.streets[0].deadEnd = false;
+    if (squared) square = squareOnCollector(c, st);
     branchOff(c, 0, 0, st);
     return std::move(c.streets);
 }

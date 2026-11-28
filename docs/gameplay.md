@@ -256,7 +256,11 @@ Both live only near the player. None exist in fly mode.
 - **Sidewalk graph:** walkways on the sidewalks, links round corners and marked crossings.
   At a square the walkways along its front split, and two loops lead through it (past the
   civic steps) and back out either way.
-- **Walkers:** 40 of them.
+- **Walkers:** up to 40, by how busy the place round the player is (`footfall`, the average
+  here and 60 m off each way; a walker also appears at a spot with its footfall as chance):
+  1 downtown and in the small centres, 0.45 in office neighbourhoods, 0.2 residential, 0.12
+  industry, 0.03 in the country, 0.5 more by a square. So about 40 in town, 8 in
+  residential streets, one in the country.
   - They stand on the colliders by a ray down.
   - Each has its own Animator and one of the people variants ([people](#people)).
 - **What they do:**

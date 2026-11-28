@@ -33,6 +33,7 @@ struct Plot {
     std::uint8_t shared = 0;
     bool square = false;  // the neighbourhood's square (gen/square.hpp), not a building plot
     bool flex = false;    // takes a flex building (an office front, a workshop behind)
+    bool civic = false;   // the civic building facing the neighbourhood's square across a street
     // The plot's right axis (front × up), so (right, front) is a rotation of (+x, +z).
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {  // k = 0..3, counter-clockwise from back-left

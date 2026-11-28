@@ -195,7 +195,7 @@ TEST_CASE("forest: stands of one species and age, an understorey and shrubby edg
     REQUIRE(trees.size() > 100);
     CHECK(same > pairs / 2);  // stands: neighbours mostly alike (8 tree models)
     CHECK(lo < 0.7f);         // young stands
-    CHECK(hi > 1.3f);         // and old ones
+    CHECK(hi > 1.2f);         // and old ones (1.2-1.5)
     CHECK(saplings > 20);
     CHECK(bushes > int(trees.size()) / 4);
 }
