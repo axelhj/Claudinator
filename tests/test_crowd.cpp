@@ -90,7 +90,7 @@ const traffic::Lanes& loop() {
 
 traffic::Obstacle car(glm::vec2 pos, glm::vec2 vel) {
     const glm::vec2 f = glm::length(vel) > 0.0f ? glm::normalize(vel) : glm::vec2(1, 0);
-    return {pos, f, vel, 2.3f, 0.9f};
+    return {pos, f, vel, 2.3f, 0.9f, 0.0f};
 }
 
 void run(Walker& w, std::vector<traffic::Obstacle>& cars, float seconds, const std::function<void(float)>& each = {}) {

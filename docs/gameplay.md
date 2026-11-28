@@ -193,7 +193,10 @@ Both live only near the player. None exist in fly mode.
   of downtown kerb parking. Like any car, a taxi stops for a player in its path. E beside one
   going slower than 1.5 m/s takes it over (`Traffic::takeTaxi`, `Cars::adopt`): the driver
   steps out as a pedestrian and walks to the nearest walkway.
-  - They spawn 70–200 m away on lanes over loaded colliders.
+  - They spawn 70–200 m away on lanes over loaded colliders, cast down from their lane's
+    surface (`Lanes::height`: the viaduct's deck, or the street under it).
+  - **Levels:** obstacles carry a height; drivers and walkers ignore those more than 3 m
+    above or below them, so traffic on the viaduct and on the street beneath pass (tested).
   - They are removed past 260 m, or when wrecked out of the way.
 - **Drivers:** pure pursuit with a state machine: cruise, follow, yield, crashed, recover,
   rejoin and chase.

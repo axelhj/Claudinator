@@ -196,7 +196,7 @@ void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
     for (const VehicleDraw& v : d) {
         const glm::vec3 h = gen::carHalfExtents(v.model);
         const glm::vec2 f = glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z) + glm::vec2(0.0f, 1e-6f));
-        out.push_back({glm::vec2(v.origin.x, v.origin.z), f, glm::vec2(0.0f), h.z, h.x});
+        out.push_back({glm::vec2(v.origin.x, v.origin.z), f, glm::vec2(0.0f), h.z, h.x, float(v.origin.y)});
     }
     if (const phys::Vehicle* car = driven()) {  // the one driven moves
         const glm::vec3 vel = car->velocity();

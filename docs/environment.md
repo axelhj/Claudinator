@@ -161,6 +161,8 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     streets, their sidewalks and traffic pass between piers.
   - LOD 2 has no girders, median or poles, a deep fascia and square columns (about a quarter
     of the vertices). Views `viaduct` and `viaduct-under`.
+  - It all goes into the cell colliders (LOD 0) with the road mesh: cars drive up the ramps
+    and over, players walk the deck, barriers and piers block.
 
 ### On purpose
 - **Banks instead of walls:** standing on the highest ground means a road sits up to half a

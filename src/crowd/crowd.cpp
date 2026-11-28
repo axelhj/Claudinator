@@ -91,6 +91,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             continue;
         }
         const float y = p.y;
+        t.y = y;
         t.blocked = [&](glm::vec2 q) {
             const float g = world_.groundBelow(q.x, q.y, y + 3.0f, y - 6.0f);
             return g > y + 0.6f;
@@ -211,7 +212,7 @@ void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
 void Crowd::obstacles(std::vector<traffic::Obstacle>& out) const {
     for (const Person& p : people_) {
         const float y = p.walker.yaw();
-        out.push_back({p.walker.pos(), {std::sin(y), -std::cos(y)}, p.walker.velocity(), 0.4f, 0.4f});
+        out.push_back({p.walker.pos(), {std::sin(y), -std::cos(y)}, p.walker.velocity(), 0.4f, 0.4f, p.y});
     }
 }
 

@@ -106,7 +106,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
-        if (!car) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f});
+        if (!car) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
         if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
         if (crowd_ && walks_.valid() && walks_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));

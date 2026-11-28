@@ -30,6 +30,7 @@ struct Threats {
     glm::vec2 player{1e9f};
     glm::vec2 aim{0.0f};          // unit, where the player aims; zero = not aiming
     glm::vec2 alarm{1e9f};        // someone knocked down there this frame
+    float y = 0.0f;               // the walker's height (cars on another level don't count)
     std::function<bool(glm::vec2)> blocked;
 };
 

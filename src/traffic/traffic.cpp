@@ -14,7 +14,7 @@ Obstacle obstacleOf(const phys::Vehicle& v) {
     const glm::mat4 b = v.body(1.0f);
     const glm::vec3 vel = v.velocity();
     return {{b[3].x, b[3].z}, glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f)),
-            {vel.x, vel.z}, v.spec().half.z, v.spec().half.x};
+            {vel.x, vel.z}, v.spec().half.z, v.spec().half.x, b[3].y};
 }
 
 // True if world xz point p lies within the obstacle's box grown by `margin`.
@@ -42,7 +42,7 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
     for (float a = front + 0.5f; a < 40.0f && s.gap > 1e8f; a += 1.5f) {
         const glm::vec2 p(d.ahead(double(a)));
         for (std::size_t i = 0; i < all.size(); ++i) {
-            if (int(i) == self || !inside(all[i], p, 0.9f)) continue;
+            if (int(i) == self || !sameLevel(all[i].y, b[3].y) || !inside(all[i], p, 0.9f)) continue;
             s.gap = std::max(a - front - 0.5f, 0.0f);
             s.gapSpeed = glm::dot(all[i].vel, s.forward);
             break;

@@ -19,10 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **44 Highway viaduct:** in or near the city, a stretch of highway that
-  rises over a street on several spans.
-  - 44d **Play:** the deck, barriers and piers are colliders. Traffic drives over and under,
-    and a `viaduct` view.
 - **45 Sound effects and pavement holes** (the last step):
   - 45a **Mixer:** 39f's SDL3 audio grows into a small mixer of synthesized voices (no
     assets), each with a world position: quieter with distance, panned by the camera.

@@ -1,7 +1,11 @@
+#include "gen/colliders.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/viaduct.hpp"
 #include "plan.hpp"
+#include "physics.hpp"
+#include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
+#include "vehicle.hpp"
 
 #include <doctest.h>
 
@@ -201,4 +205,67 @@ TEST_CASE("highway: piers about 30 m apart, clear of the roads beneath; less at 
     MESSAGE("viaduct vertices by LOD: ", count[0], " ", count[1], " ", count[2]);
     CHECK(count[0] > 3000);
     CHECK(count[2] < count[0] / 2);
+}
+
+TEST_CASE("highway: traffic drives over the viaduct and under it on the street") {
+    const Plan plan(42);
+    const RoadNet& net = plan.roads();
+    const Viaduct& v = net.viaducts[0];
+    const Road& h = net.roads[v.road];
+    // The street crossing under, and its direction.
+    glm::dvec2 p(0.0), along(0.0);
+    for (std::size_t j = 0; j < net.roads.size() && along == glm::dvec2(0.0); ++j)
+        for (std::size_t k = 1; j != v.road && k < h.pts.size(); ++k)
+            for (std::size_t m = 1; m < net.roads[j].pts.size(); ++m)
+                if (const auto x = segmentCross(h.pts[k - 1], h.pts[k], net.roads[j].pts[m - 1], net.roads[j].pts[m]);
+                    x && v.over(arcLength(h, glm::mix(h.pts[k - 1], h.pts[k], x->x)))) {
+                    p = glm::mix(h.pts[k - 1], h.pts[k], x->x);
+                    along = glm::normalize(net.roads[j].pts[m] - net.roads[j].pts[m - 1]);
+                }
+    REQUIRE(along != glm::dvec2(0.0));
+    const double ground = plan.island().ground(p);
+
+    phys::World w;
+    const grid::CellCoord at = grid::cellAt(p.x, p.y);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx) w.addStatic(gen::cellColliders(plan, {at.x + dx, at.z + dz}));
+    const traffic::Lanes lanes = traffic::buildLanes(plan);
+    const glm::dvec2 hd = glm::normalize(h.pts.back() - h.pts.front());
+
+    // Each car starts up to 30 m before the crossing on the lane passing it; returns the lowest
+    // and highest it was within 10 m of the crossing (in plan), and whether it stayed upright.
+    const auto drive = [&](glm::dvec2 dir, double& lo, double& hi) {
+        double s = 0.0;
+        const int lane = lanes.nearest(p, dir, 10.0, s);
+        REQUIRE(lane >= 0);
+        s = std::max(s - 30.0, 1.0);
+        const glm::dvec2 start = lanes.lanes[std::size_t(lane)].point(s), d = lanes.lanes[std::size_t(lane)].dir(s);
+        const gen::CarSpec spec = gen::carSpec(gen::Model::Sedan);
+        phys::Vehicle car(w, spec, {float(start.x), float(*lanes.height(lane, start)) + 0.3f, float(start.y)}, float(std::atan2(d.x, d.y)));
+        traffic::Driver driver(lanes, lane, s, spec.wheelbase, 5);
+        lo = 1e9, hi = -1e9;
+        bool upright = true;
+        for (int i = 0; i < 60 * 12; ++i) {
+            const glm::mat4 b = car.body(1.0f);
+            traffic::Sense sense;
+            sense.pos = {b[3].x, b[3].z};
+            sense.forward = glm::normalize(glm::vec2(b[2].x, b[2].z));
+            sense.speed = car.forwardSpeed();
+            sense.upright = b[1].y > 0.5f;
+            upright = upright && sense.upright;
+            car.drive(driver.update(sense, phys::World::kStep), phys::World::kStep);
+            w.step();
+            car.afterStep();
+            if (glm::length(glm::dvec2(sense.pos) - p) < 10.0) lo = std::min(lo, double(b[3].y)), hi = std::max(hi, double(b[3].y));
+        }
+        return upright;
+    };
+    double lo = 0.0, hi = 0.0;
+    CHECK(drive(hd, lo, hi));
+    MESSAGE("over: ", lo - ground, " .. ", hi - ground, " m above the ground");
+    CHECK(lo > ground + kClearance + kDeckDepth - 0.5);  // on the deck the whole way past
+    CHECK(drive(along, lo, hi));
+    MESSAGE("under: ", lo - ground, " .. ", hi - ground, " m above the ground");
+    CHECK(hi < ground + 2.0);  // on the street, under the deck
+    CHECK(lo > ground - 1.0);
 }

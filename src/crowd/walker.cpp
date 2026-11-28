@@ -66,6 +66,7 @@ void Walker::shove(glm::vec2 d) {
 bool Walker::carComing(glm::vec2 a, glm::vec2 b, float seconds, const Threats& t) const {
     if (!t.cars) return false;
     for (const traffic::Obstacle& c : *t.cars) {
+        if (!traffic::sameLevel(c.y, t.y)) continue;
         const glm::vec2 ab = b - a;
         const float u = glm::dot(ab, ab) > 0.0f ? std::clamp(glm::dot(c.pos - a, ab) / glm::dot(ab, ab), 0.0f, 1.0f) : 0.0f;
         const glm::vec2 near = a + ab * u, to = near - c.pos;
@@ -80,6 +81,7 @@ bool Walker::carComing(glm::vec2 a, glm::vec2 b, float seconds, const Threats& t
 bool Walker::inPath(const Threats& t, float minSpeed, float margin, float seconds, glm::vec2* from) const {
     if (!t.cars) return false;
     for (const traffic::Obstacle& c : *t.cars) {
+        if (!traffic::sameLevel(c.y, t.y)) continue;
         const glm::vec2 to = pos_ - c.pos;
         float along = glm::dot(to, c.forward), v = glm::dot(c.vel, c.forward);
         if (v < 0.0f) along = -along, v = -v;  // backing up
@@ -95,6 +97,7 @@ bool Walker::inPath(const Threats& t, float minSpeed, float margin, float second
 const traffic::Obstacle* Walker::hitBy(const Threats& t) const {
     if (!t.cars) return nullptr;
     for (const traffic::Obstacle& c : *t.cars) {
+        if (!traffic::sameLevel(c.y, t.y)) continue;
         if (glm::length(c.vel) < 3.0f) continue;
         const glm::vec2 d = pos_ - c.pos, r = rightOf(c.forward);
         if (std::abs(glm::dot(d, c.forward)) < c.halfLength + 0.3f && std::abs(glm::dot(d, r)) < c.halfWidth + 0.3f) return &c;
