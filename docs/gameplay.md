@@ -143,12 +143,11 @@ runs and one of taxi fares.
   TV-reporter shot: a 32° lens 2.1 m in front, the giver in the left of the picture, the
   player hidden, a lower-third bar in the series colour with the key. The giver babbles and
   a forearm comes up in stiff gestures. E takes the job; moving 12 m off declines.
-- **Babble** (`audio/babble`, the only sound so far): synthesized gibberish standing in for
+- **Babble** (`audio/babble`; see [sound](#sound)): synthesized gibberish standing in for
   any description. Syllables (a vowel, 60 % after a noise-burst consonant) in phrases of 3–8
   with pauses; a glottal pulse train with intonation and vibrato through two formant
   resonators. A man's voice is 100–135 Hz and a woman's 195–235 Hz, by mission. The jaw
-  reads the same schedule (`openness`), so it moves with the sound. `Speaker` (SDL3, mono
-  float at 48 kHz) plays it in interactive runs only and pauses with the menu.
+  reads the same schedule (`openness`), so it moves with the sound.
 - **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
   each crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
@@ -222,3 +221,18 @@ Both live only near the player. None exist in fly mode.
   - Dodge, flee threats, get knocked down, get up and carry on.
 - **Bodies:** a kinematic capsule on its own layer ([physics](#physics)). People shove
   each other aside by steering, not by physics.
+
+## Sound
+
+Everything is synthesized (no assets) and pure but the device.
+
+- **Mixer** (`audio/mixer`): voices (`audio::Source`) in the head or at world positions,
+  mixed to stereo. Full gain within 4 m, then 4 m / distance, fading to nothing at the voice's
+  reach; panned equal-power by where it lies along the listener's right. Gains glide over
+  each block (no clicks when a voice moves), and a soft limiter holds the mix (tested).
+- **Device** (`speaker`): SDL3, float stereo at 48 kHz, fed from the audio thread under a
+  lock; the game steers the mixer under the same lock. Interactive runs only; it pauses with
+  the menu.
+- **Game side** (`sounds`): once a frame it puts the listener at the camera and starts and
+  stops voices from the game's state; a new game stops them all. A giver's babble plays in
+  the head while they talk.

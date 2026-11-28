@@ -1,4 +1,5 @@
 #include "audio/babble.hpp"
+#include "audio/mixer.hpp"
 
 #include <doctest.h>
 
@@ -76,4 +77,86 @@ TEST_CASE("babble: a higher pitch crosses zero more often") {
     const std::vector<float> low = speak(9, 110.0f, 2.0), high = speak(9, 230.0f, 2.0);
     CHECK(crossings(high) > 0);
     CHECK(period(low) > period(high) * 3 / 2);
+}
+
+namespace {
+
+struct Tone : audio::Source {  // a steady sine, or a set number of samples of it
+    float hz;
+    int left;
+    explicit Tone(float f, int samples = -1) : hz(f), left(samples) {}
+    double phase = 0.0;
+    void render(float* out, int n) override {
+        for (int i = 0; i < n; ++i) {
+            out[i] = left == 0 ? 0.0f : float(std::sin(phase));
+            phase += 2.0 * 3.14159265358979 * hz / audio::kRate;
+            if (left > 0) --left;
+        }
+    }
+    bool done() const override { return left == 0; }
+};
+struct Level : audio::Source {  // a constant 1
+    void render(float* out, int n) override { std::fill(out, out + n, 1.0f); }
+};
+
+// RMS of the left and right channels over n frames.
+glm::vec2 rms(audio::Mixer& m, int n = 4800) {
+    std::vector<float> s(std::size_t(2 * n));
+    m.render(s.data(), n);
+    double l = 0.0, r = 0.0;
+    for (int i = 0; i < n; ++i) l += double(s[std::size_t(2 * i)]) * s[std::size_t(2 * i)], r += double(s[std::size_t(2 * i + 1)]) * s[std::size_t(2 * i + 1)];
+    return {float(std::sqrt(l / n)), float(std::sqrt(r / n))};
+}
+
+}  // namespace
+
+TEST_CASE("mixer: silence, panning by the listener's right, quieter with distance") {
+    audio::Mixer m;
+    CHECK(rms(m) == glm::vec2(0.0f));
+    m.setListener({{0, 0, 0}, {1, 0, 0}});
+    const int id = m.play(std::make_unique<Tone>(440.0f), {20, 0, 0}, 1.0f);  // on the right
+    rms(m);  // settle the glide
+    glm::vec2 right = rms(m);
+    CHECK(right.y > 4.0f * right.x);
+    m.move(id, {-20, 0, 0});
+    rms(m);
+    const glm::vec2 left = rms(m);
+    CHECK(left.x > 4.0f * left.y);
+    m.move(id, {0, 0, -20});  // ahead: centred
+    rms(m);
+    const glm::vec2 ahead = rms(m);
+    CHECK(ahead.x == doctest::Approx(ahead.y).epsilon(0.01));
+    m.move(id, {0, 0, -80});
+    rms(m);
+    const glm::vec2 far = rms(m);
+    CHECK(far.x == doctest::Approx(ahead.x / 4.0f).epsilon(0.05));  // kNear / d
+    m.move(id, {0, 0, -200});  // past its reach
+    rms(m);
+    CHECK(rms(m).x < 1e-6f);
+    CHECK(audio::distanceGain(1.0f, 150.0f) == 1.0f);
+    CHECK(audio::distanceGain(150.0f, 150.0f) == 0.0f);
+}
+
+TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter holds") {
+    audio::Mixer m;
+    m.play(std::make_unique<Tone>(300.0f, 1000));
+    m.play(std::make_unique<Tone>(500.0f));
+    CHECK(m.voices() == 2);
+    rms(m, 2000);
+    CHECK(m.voices() == 1);  // the short one is done
+    m.stopAll();
+    // A constant level jumping from the far left to the far right between blocks.
+    const int id = m.play(std::make_unique<Level>(), {-10, 0, 0}, 1.0f);
+    std::vector<float> s(2048);
+    m.render(s.data(), 1024);
+    m.move(id, {10, 0, 0});
+    m.render(s.data(), 1024);
+    float jump = 0.0f;
+    for (std::size_t i = 2; i < s.size(); i += 2) jump = std::max(jump, std::abs(s[i] - s[i - 2]));
+    CHECK(jump < 0.01f);
+    CHECK(s[2046] < 0.05f);  // the left has glided to silence by the end of the block
+    m.stop(id);
+    for (int k = 0; k < 8; ++k) m.play(std::make_unique<Level>(), 1.0f);  // 8x full scale
+    m.render(s.data(), 1024);
+    for (const float x : s) CHECK(std::abs(x) <= 1.0f);
 }

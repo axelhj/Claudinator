@@ -4,6 +4,7 @@
 // from the seed, and openness() gives the same syllables for the jaw (Animator talk layer).
 #pragma once
 
+#include "audio/source.hpp"
 #include "rng.hpp"
 
 #include <cstdint>
@@ -11,14 +12,12 @@
 
 namespace audio {
 
-inline constexpr int kRate = 48000;  // samples per second (mono)
-
-class Babble {
+class Babble : public Source {
 public:
     Babble(std::uint64_t seed, float pitch);  // pitch: Hz of the voice (about 90-300)
 
     // The next n samples, in [-1, 1].
-    void render(float* out, int n);
+    void render(float* out, int n) override;
     // How open the mouth is t seconds from the start (0 shut .. 1 wide).
     float openness(double t);
     float pitch() const { return pitch_; }

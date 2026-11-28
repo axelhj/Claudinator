@@ -1,15 +1,13 @@
-// The sound device (SDL3 audio, app side): one float mono stream at audio::kRate, fed from
-// SDL's audio thread. For now it plays one voice, a mission giver's babble; silent if there
-// is no device.
+// The sound device (SDL3 audio, app side): one float stereo stream at audio::kRate, fed from
+// SDL's audio thread by an audio::Mixer; the game steers the mixer under the same lock (with).
+// Silent if there is no device.
 #pragma once
 
-#include "audio/babble.hpp"
+#include "audio/mixer.hpp"
 
 #include <SDL3/SDL_audio.h>
 
-#include <cstdint>
 #include <mutex>
-#include <optional>
 #include <vector>
 
 class Speaker {
@@ -20,8 +18,12 @@ public:
     Speaker& operator=(const Speaker&) = delete;
 
     bool ok() const { return stream_ != nullptr; }
-    // Who talks (-1: nobody) with what voice; a new talker starts their voice from its start.
-    void voice(int who, std::uint64_t seed, float pitch);
+    // f(mixer) with the audio thread held off.
+    template <class F>
+    void with(F&& f) {
+        const std::lock_guard lock(mutex_);
+        f(mixer_);
+    }
     void pause(bool paused);  // the whole device (the menu)
 
 private:
@@ -29,8 +31,7 @@ private:
 
     SDL_AudioStream* stream_ = nullptr;
     bool paused_ = false;
-    int who_ = -1;
     std::mutex mutex_;
-    std::optional<audio::Babble> voice_;
+    audio::Mixer mixer_;
     std::vector<float> buffer_;
 };

@@ -22,6 +22,7 @@
 #include "play.hpp"
 #include "renderer.hpp"
 #include "showcase.hpp"
+#include "sounds.hpp"
 #include "speaker.hpp"
 #include "terrain.hpp"
 #include "views.hpp"
@@ -171,6 +172,7 @@ bool run(const Options& opt) {
     const Camera viewCamera = camera;  // --act watch keeps looking from here
     std::optional<Speaker> speaker;  // no sound in automated runs
     if (opt.shot.empty() && !opt.flyover && opt.frames < 0) speaker.emplace();
+    Sounds sounds;
     Menu menu;
     menu.open = opt.menu();
     menu.setSeed(opt.seed);
@@ -320,10 +322,9 @@ bool run(const Options& opt) {
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
-        if (std::uint64_t seed = 0; speaker) {
-            float pitch = 0.0f;
+        if (speaker) {
             speaker->pause(menu.open);
-            speaker->voice(playing && game->givers.voice(seed, pitch) ? game->givers.talking() : -1, seed, pitch);
+            speaker->with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
         }
         menu.trophy = game->missions.progress().trophy(game->seed);
         switch (menu.draw(SDL_GetPerformanceCounter())) {
