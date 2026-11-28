@@ -51,7 +51,11 @@ struct Game {
         play.setChase(r && r->carrying() && r->mission().condition == missions::Condition::Chaser);
         const float speed = dt > 0.0f ? float(glm::length(s.at - last_) / double(dt)) : 0.0f;
         last_ = s.at;
-        givers.update(missions, world.plan(), s.at, speed, play.driving(), dt);
+        givers.update(missions, world.plan(), s.at, speed, play.driving(), dt, play.inTaxi());
+        // A taxi pulling up at the next fare: they get in.
+        if (const int f = missions.nextFare(); !missions.run() && play.inTaxi() && f >= 0 && speed < 2.0f &&
+                                               glm::length(missions.missions()[std::size_t(f)].start - s.at) < missions::Director::kFareReach)
+            missions.start(f);
         glm::dvec3 eye, target;
         camera.fovY = glm::radians(givers.shot(eye, target) ? 32.0f : 60.0f);
         if (givers.talking() >= 0) camera.pos = glm::vec3(eye), camera.lookAt(glm::vec3(target));
@@ -75,7 +79,7 @@ struct Game {
     void overlay(const Camera& cam) const {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
-        std::vector<missions::Blip> blips = missions.blips(at());
+        std::vector<missions::Blip> blips = missions.blips(at(), play.inTaxi());
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
@@ -98,5 +102,5 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing) {
     std::vector<phys::FenceHole> holes;
     if (playing) g.play.fences(panels, holes);
     r.setFences(panels, holes);
-    r.setMarkers(playing ? g.missions.markers(g.at()) : std::vector<missions::Marker>{});
+    r.setMarkers(playing ? g.missions.markers(g.at(), g.play.inTaxi()) : std::vector<missions::Marker>{});
 }

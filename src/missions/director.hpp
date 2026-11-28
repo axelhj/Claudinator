@@ -2,7 +2,8 @@
 // It says what to show: markers standing in the world (a beacon over each open start near the
 // player, a ring at the next point of the active run) and compass blips (the active objective,
 // or else the nearest open start of each crime series). The last run's end stays as outcome()
-// for the HUD.
+// for the HUD. Fares come in order: while the player drives a taxi the next open one shows
+// (a beacon and a blip at its start), and pulling up there starts it (kFareReach).
 #pragma once
 
 #include "missions/mission.hpp"
@@ -40,6 +41,7 @@ struct Outcome {
 class Director {
 public:
     static constexpr double kBeaconRange = 800.0;  // m: start beacons nearer than this stand
+    static constexpr double kFareReach = 10.0;     // m from a fare's start to pull up
 
     Director(const town::Plan& plan, std::filesystem::path progressFile);
 
@@ -49,8 +51,10 @@ public:
     void quit();  // gives up the active run (it fails)
     const Outcome& outcome() const { return outcome_; }
 
-    std::vector<Marker> markers(glm::dvec2 player) const;
-    std::vector<Blip> blips(glm::dvec2 player) const;
+    // taxi: the player drives a taxi (the next fare shows).
+    std::vector<Marker> markers(glm::dvec2 player, bool taxi = false) const;
+    std::vector<Blip> blips(glm::dvec2 player, bool taxi = false) const;
+    int nextFare() const;  // the first open fare; -1 when all are done
 
     const std::vector<Mission>& missions() const { return missions_; }
     const Run* run() const { return run_ ? &*run_ : nullptr; }

@@ -4,7 +4,8 @@
 // starts a talk: the giver speaks to the camera like a TV reporter (shot(): half-body, to one
 // side), jaw flapping, forearms up in stiff gestures. Moving off ends it; the game accepts
 // with E (talking(), then stopTalk()). The jaw follows the giver's babble (voice()), so the
-// sound the app plays from the same seed and pitch is in step.
+// sound the app plays from the same seed and pitch is in step. In a taxi the next fare waits
+// at its start too, as a passer-by (not talking).
 #pragma once
 
 #include "anim/animator.hpp"
@@ -28,7 +29,8 @@ public:
     explicit Givers(const People& people) : people_(people) {}
 
     // player: where the player (or their car) is, and its ground speed.
-    void update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving, float dt);
+    void update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving, float dt,
+                bool taxi = false);
     int talking() const { return talking_; }  // the mission talked about; -1 if none
     void stopTalk() { talking_ = -1, babble_.reset(); }
     // The camera for the talk: eye and the point it looks at (world); false if none.

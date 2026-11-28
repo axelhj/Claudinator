@@ -9,19 +9,21 @@
 namespace missions {
 
 void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving,
-                    float dt) {
+                    float dt, bool taxi) {
     std::vector<int> wanted;
     if (!d.run())
         for (const Mission& m : d.missions())
-            if (m.series != Series::Taxi && !d.progress().passed(plan.island().seed(), m.id) &&
-                glm::length(m.start - player) < kRange)
+            if ((m.series != Series::Taxi || (taxi && m.id == d.nextFare())) &&
+                !d.progress().passed(plan.island().seed(), m.id) && glm::length(m.start - player) < kRange)
                 wanted.push_back(m.id);
     // Drop those no longer wanted, add the new ones.
     std::erase_if(givers_, [&](const Giver& g) { return std::find(wanted.begin(), wanted.end(), g.id) == wanted.end(); });
     for (const int id : wanted) {
         if (std::any_of(givers_.begin(), givers_.end(), [&](const Giver& g) { return g.id == id; })) continue;
         const Mission& m = d.missions()[std::size_t(id)];
-        const int variant = People::giver(int(m.series));
+        // A fare is a passer-by.
+        const int variant = m.series == Series::Taxi ? 1 + int(rng::hash(std::uint64_t(id), 0xFA2E) % (People::kVariants - 1))
+                                                     : People::giver(int(m.series));
         const double y = gen::roadHeight(plan.island(), m.start) + gen::kKerbHeight;
         // Even series have a man (a low voice), odd a woman.
         const float u = float(rng::hash(std::uint64_t(id), 0x701CE) % 1000) / 1000.0f;
@@ -32,7 +34,8 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
     // Talks: begin after standing still close by; end on moving off (or a run starting).
     time_ += dt;
     stopped_ = speed < 1.0f ? stopped_ + dt : 0.0f;
-    const int close = near(player, driving ? kCarReach : kTalkReach);
+    int close = near(player, driving ? kCarReach : kTalkReach);
+    if (close >= 0 && d.missions()[std::size_t(close)].series == Series::Taxi) close = -1;  // fares get in
     if (talking_ < 0 && close >= 0 && stopped_ > kStop) {
         talking_ = close, time_ = 0.0f;
         std::uint64_t seed = 0;

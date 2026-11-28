@@ -161,6 +161,10 @@ runs and one of taxi fares.
 - **Deliveries:** a ring at the pick-up, then one at the drop-off ("pick up" / "drop off"
   under the timer). A kept-car delivery loads only into a car and counts only in that car at
   the drop-off. A bar at the top right shows its damage, and a wreck fails the run.
+- **Fares:** in order, one at a time. While the player drives a taxi the next open fare
+  waits at its start as a passer-by under a yellow beacon, with an arrowed compass blip.
+  Stopping the taxi within 10 m starts it: they get in at once, and the meter (the timer)
+  runs to the drop-off. Out of the taxi for 5 s and they walk off (failed).
 - **Chaser deliveries:** once the package is aboard, a black sedan spawns in traffic 70–200 m
   off and hunts the player (a white compass blip). Staying within 7 m of it for 2 s (net) is
   caught, which fails the run. A lost chaser is replaced after 12 s; at the end it drives on

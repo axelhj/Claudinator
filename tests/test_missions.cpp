@@ -289,6 +289,28 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK_FALSE(d.run());
     CHECK(d.outcome().fail == Fail::Quit);
     CHECK_FALSE(d.progress().passed(plan.island().seed(), timed->id));
+
+    // Fares: only in a taxi, the next open one in order, its beacon and arrowed blip.
+    const int fare = d.nextFare();
+    REQUIRE(fare == kMissions - kPerSeries);
+    const Mission& f = d.missions()[std::size_t(fare)];
+    const auto hasFare = [&](const std::vector<Marker>& ms) {
+        return std::any_of(ms.begin(), ms.end(), [&](const Marker& x) { return glm::length(glm::dvec2(x.pos.x, x.pos.z) - f.start) < 0.1; });
+    };
+    CHECK_FALSE(hasFare(d.markers(f.start)));
+    CHECK(hasFare(d.markers(f.start, true)));
+    const std::vector<Blip> fb = d.blips(home, true);
+    CHECK(std::any_of(fb.begin(), fb.end(), [&](const Blip& b) { return b.objective && b.at == f.start; }));
+    REQUIRE(d.start(fare));
+    Status in = at(f.start);
+    in.taxi = true;
+    d.update(in, 0.1f);  // picked up where they wait
+    REQUIRE(d.run());
+    CHECK(d.run()->carrying());
+    in.at = f.points[1];
+    d.update(in, 0.1f);
+    CHECK(d.outcome().state == State::Passed);
+    CHECK(d.nextFare() == fare + 1);
     std::filesystem::remove(file);
 }
 
@@ -347,5 +369,21 @@ TEST_CASE("missions: givers stand at the open starts near the player, in their s
     g.update(d, plan, m.start, 0.0f, false, 0.1f);
     CHECK(g.talking() == -1);
     CHECK(g.count() == 0);
+    std::filesystem::remove(file);
+}
+
+TEST_CASE("missions: the next fare waits at its start for a taxi, and does not talk") {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.txt";
+    std::filesystem::remove(file);
+    const town::Plan plan(42);
+    const People people(plan.seed());
+    Director d(plan, file);
+    Givers g(people);
+    const Mission& f = d.missions()[std::size_t(d.nextFare())];
+    g.update(d, plan, f.start, 0.0f, true, 0.1f);
+    CHECK(g.near(f.start, 1.0) == -1);  // not without a taxi
+    for (int i = 0; i < 20; ++i) g.update(d, plan, f.start + f.facing * 4.0, 0.0f, true, 0.05f, true);
+    CHECK(g.near(f.start, 1.0) == f.id);
+    CHECK(g.talking() == -1);
     std::filesystem::remove(file);
 }

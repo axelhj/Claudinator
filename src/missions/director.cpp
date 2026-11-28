@@ -46,7 +46,13 @@ void Director::finish() {
     run_.reset();
 }
 
-std::vector<Marker> Director::markers(glm::dvec2 player) const {
+int Director::nextFare() const {
+    for (const Mission& m : missions_)
+        if (m.series == Series::Taxi && open(m)) return m.id;
+    return -1;
+}
+
+std::vector<Marker> Director::markers(glm::dvec2 player, bool taxi) const {
     std::vector<Marker> out;
     if (run_) {
         if (const auto t = run_->target())
@@ -56,10 +62,12 @@ std::vector<Marker> Director::markers(glm::dvec2 player) const {
     for (const Mission& m : missions_)
         if (m.series != Series::Taxi && open(m) && glm::length(m.start - player) < kBeaconRange)
             out.push_back({ground(m.start), seriesColour(m.series), false});
+    if (const int f = nextFare(); taxi && f >= 0)
+        out.push_back({ground(missions_[std::size_t(f)].start), seriesColour(Series::Taxi), false});
     return out;
 }
 
-std::vector<Blip> Director::blips(glm::dvec2 player) const {
+std::vector<Blip> Director::blips(glm::dvec2 player, bool taxi) const {
     std::vector<Blip> out;
     if (run_) {
         if (const auto t = run_->target()) out.push_back({*t, seriesColour(run_->mission().series), true});
@@ -75,6 +83,8 @@ std::vector<Blip> Director::blips(glm::dvec2 player) const {
     }
     for (const Mission* m : nearest)
         if (m) out.push_back({m->start, seriesColour(m->series), false});
+    if (const int f = nextFare(); taxi && f >= 0)  // in a taxi: the next fare, arrowed
+        out.push_back({missions_[std::size_t(f)].start, seriesColour(Series::Taxi), true});
     return out;
 }
 
