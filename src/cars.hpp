@@ -6,7 +6,9 @@
 // cars stay until they are kFarAway from the player (then their slot fills again).
 // Driven cars take damage from crashes (hurt) and are wrecked at 1, or after lying on their
 // side or roof for kTippedTime; a mission keeps track of one by its id. A crash at over
-// kSmokeSpeed sets one smoking, thicker and thicker, and kFireAfter later it burns (fires()).
+// kSmokeSpeed sets one smoking, thicker and thicker, and kFireAfter later it burns (fires());
+// kBurnTime after that it explodes (takeBlasts): thrown up and spun, left a burnt shell that
+// smokes on and cannot be got into.
 #pragma once
 
 #include "fx/particles.hpp"
@@ -22,6 +24,7 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 class Cars {
@@ -32,6 +35,7 @@ public:
     static constexpr float kTippedTime = 2.0f; // s on its side or roof
     static constexpr float kSmokeSpeed = 30.0f;  // m/s closing speed: the engine smokes
     static constexpr float kFireAfter = 8.0f;    // s of smoke before it catches fire
+    static constexpr float kBurnTime = 7.0f;     // s of fire before it explodes
     static constexpr std::uint64_t kNone = ~std::uint64_t(0);
 
     explicit Cars(phys::World& world) : world_(world) {}
@@ -66,6 +70,13 @@ public:
     // Smoke and fire from the driven cars' engines; s since each began to smoke (< 0: not).
     void fires(std::vector<fx::Source>& out) const;
     float smoking(std::uint64_t id) const;
+    struct Blast {
+        glm::vec3 at{0.0f};
+        std::uint64_t id = kNone;
+        bool driven = false;  // the player was in it (they are out now, at `out`)
+        glm::vec3 out{0.0f};
+    };
+    std::vector<Blast> takeBlasts() { return std::exchange(blasts_, {}); }
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
     // The driven cars' vehicles (shots at their tyres).
@@ -91,13 +102,16 @@ private:
         std::uint64_t slot;
         float damage = 0.0f, tipped = 0.0f;
         float smoke = -1.0f;  // s since a crash over kSmokeSpeed; < 0: none
+        bool burnt = false;   // exploded
     };
     static std::uint64_t slotKey(glm::dvec3 p);
     void refreshHidden();
+    void explode(Driven& d);
 
     phys::World& world_;
     std::unordered_map<std::uint64_t, std::vector<Parked>> cells_;  // by cell key
     std::vector<Driven> driven_;
+    std::vector<Blast> blasts_;
     std::unordered_set<std::uint64_t> taken_;  // slots of driven cars
     std::vector<glm::dvec3> hidden_;
     int driving_ = -1;

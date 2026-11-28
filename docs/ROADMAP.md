@@ -25,9 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **50 Driving:**
-  - 50d **Explosion:** the burning car explodes (a flash, a fireball, a thump, the car
-    thrown up and left a burnt dark shell). The player respawns at the start of the run, and
-    the run is failed ("the car blew up").
   - 50e **Flat tyres drawn flat:** a punctured tyre's rubber is drawn squashed to the
     smaller radius it rolls on, flattest where it meets the road, so the hub sits low and
     off-centre in it (the wheel mesh deformed in the skinning shader, or a flat-tyre mesh).

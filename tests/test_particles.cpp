@@ -35,6 +35,28 @@ TEST_CASE("particles: smoke rises, drifts and grows; fire is short; both end onc
     CHECK(p.all().empty());
 }
 
+TEST_CASE("particles: an explosion is a flash, a fireball flung out and black smoke") {
+    Particles p(5);
+    p.burst({0.0, 1.0, 0.0});
+    int fire = 0, smoke = 0;
+    float big = 0.0f;
+    for (const Particle& q : p.all()) {
+        (q.kind == Kind::Fire ? fire : smoke)++;
+        big = std::max(big, q.size);
+        CHECK(q.vel.y > -0.1f);  // out and up, not into the ground
+    }
+    CHECK(fire >= 45);
+    CHECK(smoke >= 30);
+    CHECK(big > 5.0f);  // the flash
+    for (int i = 0; i < 30; ++i) p.update({}, {}, 1.0f / 60.0f);
+    double spread = 0.0;
+    for (const Particle& q : p.all())
+        if (q.kind == Kind::Fire) spread = std::max(spread, glm::length(q.pos - glm::dvec3(0.0, 1.0, 0.0)));
+    CHECK(spread > 2.0);  // flung out
+    for (int i = 0; i < 12 * 60; ++i) p.update({}, {}, 1.0f / 60.0f);
+    CHECK(p.all().empty());
+}
+
 TEST_CASE("particles: the same seed and steps give the same particles; frame rate does not change the rate") {
     Source s;
     s.smoke = 0.5f, s.fire = 0.5f;

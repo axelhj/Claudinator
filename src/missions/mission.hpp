@@ -36,7 +36,7 @@ inline constexpr float kReach = 6.0f;      // m from a point counts as there
 inline constexpr float kOutOfTaxi = 5.0f;  // s a fare waits while the driver is out
 
 enum class State : std::uint8_t { Waiting, Active, Passed, Failed };
-enum class Fail : std::uint8_t { None, Time, Wrecked, Caught, LeftTaxi, Quit };
+enum class Fail : std::uint8_t { None, Time, Wrecked, Caught, LeftTaxi, Quit, BlewUp };
 
 // What the game tells a run each frame.
 struct Status {
@@ -52,7 +52,8 @@ public:
     explicit Run(const Mission& m) : m_(m) {}
 
     void accept();  // Waiting -> Active
-    void quit();    // Active -> Failed (Quit)
+    void quit() { fail(Fail::Quit); }  // Active -> Failed
+    void fail(Fail f);                 // Active -> Failed (f)
     void update(const Status& s, float dt);
 
     const Mission& mission() const { return m_; }

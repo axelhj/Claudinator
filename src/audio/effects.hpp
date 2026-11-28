@@ -62,6 +62,17 @@ private:
     LowPass low_;
 };
 
+// An explosion: a crack, a deep boom sweeping down and a long rumbling tail.
+class Blast : public OneShot {
+public:
+    explicit Blast(std::uint64_t seed);
+
+private:
+    float sample(float t) override;
+    LowPass boom_, boom2_, tail_;
+    double phase_ = 0.0;
+};
+
 class Step : public OneShot {
 public:
     Step(std::uint64_t seed, float weight);  // weight: 0 a walk, 1 a run, more a landing

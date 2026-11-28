@@ -21,8 +21,8 @@ void Run::accept() {
     left_ = m_.time;
 }
 
-void Run::quit() {
-    if (state_ == State::Active) failWith(Fail::Quit);
+void Run::fail(Fail f) {
+    if (state_ == State::Active) failWith(f);
 }
 
 void Run::failWith(Fail f) {

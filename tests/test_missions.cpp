@@ -58,6 +58,13 @@ TEST_CASE("missions: the timer, quitting") {
     q.accept();
     q.quit();
     CHECK(q.fail() == Fail::Quit);
+    Run b(checkpoints());
+    b.fail(Fail::BlewUp);  // not active yet: nothing
+    CHECK(b.state() == State::Waiting);
+    b.accept();
+    b.fail(Fail::BlewUp);
+    CHECK(b.state() == State::Failed);
+    CHECK(b.fail() == Fail::BlewUp);
 }
 
 TEST_CASE("missions: a delivery carries after the pick-up; a kept car fails only once carried") {

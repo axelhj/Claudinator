@@ -47,6 +47,18 @@ float Thump::sample(float t) {
     return std::clamp((body + sub + clank * 0.5f * strength_) * (0.35f + 0.65f * strength_), -1.0f, 1.0f);
 }
 
+Blast::Blast(std::uint64_t seed) : OneShot(seed, 3.5f) {}
+
+float Blast::sample(float t) {
+    const float n = noise(), attack = std::min(t / 0.004f, 1.0f);
+    const float crack = n * decay(t, 0.012f) * 0.8f;
+    const float boom = boom2_(boom_(n, 220.0f), 220.0f) * decay(t, 0.35f) * 9.0f;
+    phase_ += kTwoPi * (32.0 + 70.0 * std::exp(-t / 0.15)) * kDt;
+    const float sub = float(std::sin(phase_)) * decay(t, 0.5f) * 0.8f;
+    const float tail = tail_(n, 140.0f) * decay(t, 1.1f) * 3.5f * std::min(t / 0.1f, 1.0f);
+    return std::clamp((crack + boom + sub + tail) * attack, -1.0f, 1.0f);
+}
+
 Step::Step(std::uint64_t seed, float weight) : OneShot(seed, 0.22f) {
     Rng r(rng::hash(seed, 0x57E9));
     gain_ = (0.18f + 0.14f * std::min(weight, 1.5f)) * r.uniform(0.85f, 1.1f);

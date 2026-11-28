@@ -49,6 +49,21 @@ void Play::knockPlayer(glm::vec3 vel) {
     aiming_ = false;
 }
 
+void Play::explosions() {
+    for (const Cars::Blast& b : cars_.takeBlasts()) {
+        particles_.burst(glm::dvec3(b.at));
+        blasts_.push_back(b.at);
+        if (!player_) continue;
+        if (b.driven) player_->teleport(b.out), ++blownUp_;
+        const glm::vec3 away = player_->feet() - b.at;
+        const float d = glm::length(glm::vec2(away.x, away.z));
+        if (d > kBlastReach) continue;
+        const glm::vec2 dir = d > 0.01f ? glm::vec2(away.x, away.z) / d : glm::vec2(1.0f, 0.0f);
+        const float push = 4.0f + 8.0f * (1.0f - d / kBlastReach);
+        knockPlayer(glm::vec3(dir.x * push, 3.0f + 0.5f * push, dir.y * push));
+    }
+}
+
 // Lying until still (at least a moment), then up where the body lies.
 void Play::updateDoll(float dt) {
     if (!doll_) return;

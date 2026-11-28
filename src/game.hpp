@@ -39,6 +39,7 @@ struct Game {
     // After play.update: what happened to the player this frame; a talking giver takes the
     // camera (a narrow lens, half-body).
     void updateMissions(float dt, Camera& camera) {
+        blownUp(dt);
         missions::Status s;
         s.at = at();
         // A kept-car delivery: the car driven at the pick-up is the one that counts.
@@ -93,7 +94,26 @@ struct Game {
         hud::award(missions.trophyAge());
     }
 
+    static constexpr float kRespawnAfter = 3.5f;  // s after the player's car blew up in a run
+
 private:
+    // The player's car blew up: an active run fails, and a moment later they are back at its
+    // start, facing the carriageway.
+    void blownUp(float dt) {
+        if (play.blownUp() > blownUp_ && missions.run()) {
+            const missions::Mission& m = missions.run()->mission();
+            respawn_ = kRespawnAfter;
+            respawnAt_ = m.start;
+            respawnYaw_ = float(std::atan2(m.facing.x, -m.facing.y));
+            missions.fail(missions::Fail::BlewUp);
+        }
+        blownUp_ = play.blownUp();
+        if (respawn_ > 0.0f && (respawn_ -= dt) <= 0.0f) play.spawn(respawnAt_, respawnYaw_);
+    }
+
+    int blownUp_ = 0;
+    float respawn_ = 0.0f, respawnYaw_ = 0.0f;
+    glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
     std::uint64_t kept_ = Cars::kNone;  // a kept-car delivery's car, once loaded
 };

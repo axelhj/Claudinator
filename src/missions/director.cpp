@@ -28,9 +28,9 @@ void Director::update(const Status& s, float dt) {
     finish();
 }
 
-void Director::quit() {
+void Director::fail(Fail f) {
     if (!run_) return;
-    run_->quit();
+    run_->fail(f);
     finish();
 }
 

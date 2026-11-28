@@ -50,7 +50,7 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     const bool passed = o.state == missions::State::Passed;
     const char* why = o.fail == Fail::Time ? "out of time" : o.fail == Fail::Wrecked ? "the car is wrecked"
                     : o.fail == Fail::Caught ? "caught" : o.fail == Fail::LeftTaxi ? "the fare walked off"
-                    : o.fail == Fail::Quit ? "given up" : "";
+                    : o.fail == Fail::Quit ? "given up" : o.fail == Fail::BlewUp ? "the car blew up" : "";
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     ImFont* font = ImGui::GetFont();

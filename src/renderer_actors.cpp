@@ -44,7 +44,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
     std::map<std::uint64_t, Batch> batches;
     for (const VehicleDraw& d : vehicles) {
         const glm::uvec3 c(glm::clamp(d.paint, 0.0f, 1.0f) * 255.0f + 0.5f);
-        const std::uint64_t key = std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
+        const std::uint64_t key = std::uint64_t(d.burnt) << 40 | std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
         Skinned& s = vehicles_[key];
         if (!s.ready()) {  // body on joint 0, the wheels on 1..4
             std::vector<anim::SkinVertex> v;
@@ -55,6 +55,12 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
                     sv.normal = x.normal;
                     sv.material = Material(x.material);
                     sv.color = sv.material == Material::CarPaint ? x.color * glm::vec3(c) / 255.0f : x.color;
+                    if (d.burnt) {  // charred: paint burnt to a rusty black, glass gone dark, all matt
+                        const float rust = 0.5f + 0.5f * std::sin(x.pos.x * 5.1f + x.pos.z * 3.7f + x.pos.y * 4.3f);
+                        sv.color = glm::mix(glm::vec3(0.07f, 0.065f, 0.06f), glm::vec3(0.3f, 0.13f, 0.06f), rust * rust * 0.8f);
+                        if (sv.material == Material::Glass) sv.color = glm::vec3(0.02f);
+                        sv.material = Material::Rubber;
+                    }
                     sv.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
                     v.push_back(sv);
                 }

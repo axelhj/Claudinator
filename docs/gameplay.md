@@ -140,7 +140,8 @@ runs and one of taxi fares.
   condition: the car driven at the pick-up kept unwrecked, or a chaser.
 - **A run** goes waiting → active (accepted) → passed or failed. A point counts within 6 m.
   - It fails when the time runs out, the kept car is wrecked after the pick-up, the chaser
-    catches the player, or (a fare) the taxi is left for over 5 s.
+    catches the player, (a fare) the taxi is left for over 5 s, or the car the player is in
+    blows up (then, 3.5 s later, they are put back at the run's start: `Game::blownUp`).
   - A fare gets in and out only while the player drives a taxi.
 
 ### Generation (`missions/generate`)
@@ -204,8 +205,14 @@ runs and one of taxi fares.
   car in it, so a full-throttle hit on a parked car does about 0.3. Lying on its side or roof
   for 2 s wrecks it at once. A car that is gone counts as wrecked.
 - **Smoke and fire** (`Cars::fires`): a crash at over 30 m/s sets the engine smoking, thicker
-  over 8 s, blacker once it burns; after 8 s it catches fire. The smoke drifts with
+  over 8 s, black once it burns; after 8 s it catches fire. The smoke drifts with
   `Play::kWind`.
+- **Explosion** (`Cars::explode`, `Play::explosions`): 7 s after catching fire the car blows
+  up once: a flash, a fireball flung out and up with black smoke (`Particles::burst`), a
+  boom, and the car thrown up 7.5 m/s with a spin about a level axis. The driver is thrown
+  out beside it; anyone within 9 m is knocked over (harder nearer). The shell is drawn
+  charred (all matt, rusty black, `VehicleDraw::burnt`), smokes on while its fire dies down
+  over 25 s, and cannot be got into (tested).
 
 ### Progress (`missions/progress`)
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`
@@ -275,6 +282,8 @@ Everything is synthesized (no assets) and pure but the device.
     glide. No noise in it (it hissed).
   - Tyre squeal: a wobbling 0.8–1 kHz tone in a band of hiss, by slip.
   - Crash thump: a low noise burst and a 55 Hz knock with a metal clank, by strength.
+  - Blast: a crack, a deep boom (noise under 220 Hz and a sine sweeping 100 → 32 Hz) and a
+    rumbling tail over 3.5 s; louder and lower than the hardest crash (tested).
   - Footstep: a padded heel (a low sine dropping a little, muffled noise, a soft onset) and a
     faint scuff after it, louder running and landing; tested much less bright than the
     knock. Knock: a short hard tick (twice-filtered noise), the fence hit.
@@ -288,7 +297,8 @@ Everything is synthesized (no assets) and pure but the device.
   - A thump wherever a car's velocity jumps by over 3.5 m/s in a frame (a crash), louder the
     bigger the jump. A footstep at each heel strike (the animator's stride phase crossing 0
     or 0.5, `Animator::footfalls`) and landing, only while the player is on the ground. A
-    knock where a fence panel is hit (`Fences::takeKnocks`).
+    knock where a fence panel is hit (`Fences::takeKnocks`). A boom where a car blows up
+    (`Play::blasts`; heard to 1.2 km).
 - **Ambience** (`audio/ambience`): four endless voices in the head, their levels from where
   the camera is (`ambienceLevels`, tested on seed 42), each gliding so places blend. At level
   1 each is a background (RMS 0.04–0.1, peaks under 0.6).

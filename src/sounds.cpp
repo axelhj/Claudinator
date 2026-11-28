@@ -22,6 +22,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
         *this = Sounds();
         game_ = &game;
         shots_ = game.play.shotsFired();
+        blasts_ = game.play.blasts().size();
     }
     m.setListener({camera.pos, camera.right()});
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
@@ -42,6 +43,8 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     for (; shots_ < play.shotsFired(); ++shots_)
         m.play(std::make_unique<audio::Gunshot>(seed()), play.focus() + glm::vec3(0.0f, 1.4f, 0.0f), 1.0f, 600.0f);
     shots_ = play.shotsFired();
+    for (; blasts_ < play.blasts().size(); ++blasts_)
+        m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::vec3(0.0f, 1.0f, 0.0f), 1.0f, 1200.0f);
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);

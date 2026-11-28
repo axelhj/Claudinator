@@ -40,6 +40,8 @@ public:
     explicit Particles(std::uint64_t seed = 1) : rng_(seed) {}
     // Emits from the sources for dt, then moves and ages everything (wind: m/s, xz).
     void update(const std::vector<Source>& sources, glm::vec2 wind, float dt);
+    // An explosion at `at`: a short flash, a fireball flung out and up, and black smoke.
+    void burst(glm::dvec3 at);
     const std::vector<Particle>& all() const { return p_; }
     void clear() { p_.clear(), carry_.clear(); }
 

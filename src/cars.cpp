@@ -92,6 +92,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
     int bestDriven = -1;
     Parked* bestParked = nullptr;
     for (std::size_t i = 0; i < driven_.size(); ++i) {
+        if (driven_[i].burnt) continue;
         const glm::mat4 b = driven_[i].vehicle->body(1.0f);
         const float g = gap(glm::vec3(b[3]), glm::quat_cast(b), driven_[i].model);
         if (g < best) best = g, bestDriven = int(i);
@@ -153,10 +154,23 @@ void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
                 if (c.speed > kSmokeSpeed && d.smoke < 0.0f) d.smoke = 0.0f;
             }
         if (d.smoke >= 0.0f) d.smoke += dt;
+        if (!d.burnt && d.smoke >= kFireAfter + kBurnTime) explode(d);
         d.tipped = d.vehicle->body(1.0f)[1].y < 0.4f ? d.tipped + dt : 0.0f;
         if (d.tipped > kTippedTime) d.damage = 1.0f;
         d.damage = std::min(d.damage, 1.0f);
     }
+}
+
+void Cars::explode(Driven& d) {
+    d.burnt = true;
+    d.damage = 1.0f;
+    const bool driven = driving() && &driven_[std::size_t(driving_)] == &d;
+    const glm::vec3 out = driven ? leave() : glm::vec3(0.0f);  // the driver is thrown out (Play)
+    // Up and over: a spin about a random level axis, the same for the same car.
+    const float a = float(rng::hash(d.slot, 0xB1A5) % 6283u) * 0.001f;
+    const glm::vec3 axis(std::cos(a), 0.0f, std::sin(a));
+    world_.bodies().AddLinearAndAngularVelocity(d.vehicle->id(), JPH::Vec3(0.0f, 7.5f, 0.0f), phys::toJolt(axis * 2.5f));
+    blasts_.push_back({d.vehicle->position(), d.slot, driven, out});
 }
 
 float Cars::smoking(std::uint64_t id) const {
@@ -176,6 +190,11 @@ void Cars::fires(std::vector<fx::Source>& out) const {
         s.vel = d.vehicle->velocity();
         s.smoke = std::min(0.35f + d.smoke / kFireAfter, 1.0f);
         s.fire = d.smoke >= kFireAfter ? std::min((d.smoke - kFireAfter) / 1.5f, 1.0f) : 0.0f;
+        if (d.burnt) {  // the shell: the fire dies down over 25 s, the smoke thins a little
+            const float after = d.smoke - kFireAfter - kBurnTime;
+            s.fire = std::max(0.6f - after / 25.0f * 0.6f, 0.0f);
+            s.smoke = 0.7f;
+        }
         out.push_back(s);
     }
 }
@@ -241,7 +260,10 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
         for (int i = 0; i < 4; ++i) d.joints[std::size_t(i) + 1] = body * wheels[std::size_t(i)];
         out.push_back(d);
     };
-    for (const Driven& d : driven_) add(d.model, d.paint, d.vehicle->body(alpha), d.vehicle->wheels());
+    for (const Driven& d : driven_) {
+        add(d.model, d.paint, d.vehicle->body(alpha), d.vehicle->wheels());
+        out.back().burnt = d.burnt;
+    }
     const JPH::BodyInterface& bi = world_.bodies();
     for (const auto& [k, list] : cells_)
         for (const Parked& p : list) {

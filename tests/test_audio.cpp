@@ -222,6 +222,19 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
         CHECK(rmsOf(w) < 1.2f * rmsOf(k));
         CHECK(rmsOf(take(run, 4800)) > 1.3f * rmsOf(w));
     }
+    // An explosion: louder and lower than the hardest crash, rumbling on for seconds, bounded.
+    audio::Blast blast(5);
+    audio::Thump crash(5, 1.0f);
+    const auto bl = take(blast, 4 * audio::kRate), th = take(crash, audio::kRate / 2);
+    const std::vector<float> start(bl.begin(), bl.begin() + audio::kRate / 2), late(bl.begin() + 2 * audio::kRate, bl.begin() + 3 * audio::kRate);
+    float peak = 0.0f;
+    for (const float x : bl) peak = std::max(peak, std::abs(x));
+    MESSAGE("blast rms " << rmsOf(start) << " late " << rmsOf(late) << " crash " << rmsOf(th));
+    CHECK(rmsOf(start) > 1.3f * rmsOf(th));
+    CHECK(brightness(std::vector<float>(start.begin() + audio::kRate / 20, start.end())) < brightness(th));  // after the crack
+    CHECK(rmsOf(late) > 0.005f);
+    CHECK(peak <= 1.0f);
+    CHECK(blast.done());
 }
 
 TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal by slip") {

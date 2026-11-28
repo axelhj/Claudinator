@@ -5,7 +5,7 @@
 //   (by how fast it slides sideways); engines on the two nearest traffic cars (revs from their
 //   speed through made-up gears); a thump wherever a car's velocity jumps (a crash); a soft
 //   footstep at each heel strike or landing of the player's animator while on the ground; a
-//   knock where a fence panel is hit.
+//   knock where a fence panel is hit; a boom where a car blows up.
 // - The ambience (wind, surf, birds, a hum of traffic) by where the camera is.
 #pragma once
 
@@ -37,6 +37,7 @@ private:
     const Game* game_ = nullptr;
     int talker_ = -1, babble_ = 0;
     int shots_ = 0;
+    std::size_t blasts_ = 0;  // explosions heard
     int engine_ = 0, squeal_ = 0;  // the driven car's
     std::array<int, 4> ambience_{};  // wind, surf, birds, hum
     struct Slot {

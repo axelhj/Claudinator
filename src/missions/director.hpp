@@ -49,7 +49,8 @@ public:
     // Starts mission `id` at once (its giver's part comes later); false if passed or unknown.
     bool start(int id);
     void update(const Status& s, float dt);
-    void quit();  // gives up the active run (it fails)
+    void quit() { fail(Fail::Quit); }  // gives up the active run (it fails)
+    void fail(Fail f);                 // the active run fails (f)
     const Outcome& outcome() const { return outcome_; }
     float trophyAge() const { return trophyAge_; }  // s since the trophy was won here; -1 if not
 

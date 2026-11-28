@@ -137,6 +137,34 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
 
     cars.dropCell({0, 0});  // the knocked car goes back to its slot; the driven one stays
     CHECK(cars.hidden().size() == 1);
+
+    // Back in the burning car: it blows up with the driver in it.
+    REQUIRE(cars.enter(out));
+    CHECK(cars.takeBlasts().empty());
+    const glm::vec3 before = cars.driven()->velocity();
+    for (int i = 0; i < 6 * 60; ++i) cars.hurt({}, phys::World::kStep);  // past kFireAfter + kBurnTime
+    const std::vector<Cars::Blast> blasts = cars.takeBlasts();
+    REQUIRE(blasts.size() == 1);  // once
+    CHECK(blasts[0].id == id);
+    CHECK(blasts[0].driven);
+    CHECK(!cars.driving());  // the driver is out
+    CHECK(glm::distance(blasts[0].out, blasts[0].at) < 4.0f);
+    w.step();
+    const phys::Vehicle* shell = nullptr;
+    std::vector<phys::Vehicle*> all;
+    cars.vehicles(all);
+    for (const phys::Vehicle* v : all)
+        if (glm::distance(v->position(), blasts[0].at) < 2.0f) shell = v;
+    REQUIRE(shell != nullptr);
+    CHECK(shell->velocity().y > before.y + 5.0f);  // thrown up
+    CHECK(!cars.enter(blasts[0].out));  // a shell cannot be got into
+    std::vector<VehicleDraw> shells;
+    cars.draws(1.0f, shells);
+    CHECK(std::count_if(shells.begin(), shells.end(), [](const VehicleDraw& d) { return d.burnt; }) == 1);
+    fires.clear();
+    cars.fires(fires);
+    REQUIRE(fires.size() == 1);
+    CHECK(fires[0].fire < 0.7f);  // dying down
 }
 
 TEST_CASE("vehicle: quick off the line, grips and turns tightly at speed") {

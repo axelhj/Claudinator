@@ -16,7 +16,7 @@ void Particles::spawn(const Source& s, Kind k) {
         p.life = rng_.uniform(3.5f, 6.0f);
         p.size = rng_.uniform(0.5f, 0.8f);
         p.grow = rng_.uniform(0.5f, 0.8f);
-        p.shade = std::clamp(0.7f - 0.5f * s.fire + rng_.uniform(-0.1f, 0.1f), 0.1f, 1.0f);  // blacker over a fire
+        p.shade = std::clamp(0.7f - 0.7f * s.fire + rng_.uniform(-0.1f, 0.1f), 0.0f, 1.0f);  // black over a fire
     } else {
         p.vel = s.vel * 0.8f + glm::vec3(jitter.x * 0.5f, 2.2f + rng_.uniform(0.0f, 1.2f), jitter.z * 0.5f);
         p.life = rng_.uniform(0.45f, 0.9f);
@@ -25,6 +25,26 @@ void Particles::spawn(const Source& s, Kind k) {
         p.shade = rng_.uniform(0.7f, 1.0f);
     }
     p_.push_back(p);
+}
+
+void Particles::burst(glm::dvec3 at) {
+    const auto add = [&](Kind k, float speed, float up, float size, float grow, float life, float shade) {
+        if (p_.size() >= kMax) return;
+        glm::vec3 d(rng_.uniform(-1.0f, 1.0f), rng_.uniform(0.0f, 1.0f), rng_.uniform(-1.0f, 1.0f));
+        d = glm::normalize(d + glm::vec3(0.0f, 0.3f, 0.0f));
+        Particle p;
+        p.kind = k;
+        p.pos = at + glm::dvec3(d * 0.6f);
+        p.vel = d * speed * rng_.uniform(0.5f, 1.0f) + glm::vec3(0.0f, up, 0.0f);
+        p.size = size * rng_.uniform(0.7f, 1.2f);
+        p.grow = grow;
+        p.life = life * rng_.uniform(0.7f, 1.3f);
+        p.shade = shade;
+        p_.push_back(p);
+    };
+    for (int i = 0; i < 4; ++i) add(Kind::Fire, 1.5f, 0.0f, 6.0f, 3.0f, 0.2f, 0.45f);   // the flash
+    for (int i = 0; i < 50; ++i) add(Kind::Fire, 7.0f, 3.0f, 2.0f, 1.0f, 1.0f, 0.45f);  // the fireball
+    for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f); // black smoke
 }
 
 void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float dt) {

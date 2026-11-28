@@ -11,6 +11,7 @@
 struct VehicleDraw {
     gen::Model model = gen::Model::Sedan;
     glm::vec3 paint{1.0f};
+    bool burnt = false;  // a blown-up shell: charred all over
     glm::dvec3 origin{0.0};  // world
     // Relative to origin: the body (model space: front +z, standing on y = 0), then the
     // wheels front-left, front-right, rear-left, rear-right (gen::carWheel space).
