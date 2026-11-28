@@ -185,3 +185,43 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     CHECK(chased >= 4);
     CHECK(timed >= 4);
 }
+
+#include "missions/progress.hpp"
+
+#include <filesystem>
+#include <fstream>
+
+TEST_CASE("missions: progress is kept per seed in a file, with the percentage and the trophy") {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_missions_test.txt";
+    std::filesystem::remove(file);
+    {
+        Progress p(file);  // no file yet
+        CHECK(p.percent(42) == 0.0f);
+        p.pass(42, 0);
+        p.pass(42, 74);
+        p.pass(42, 74);  // once
+        p.pass(42, 75);  // no such mission
+        p.pass(4294967295ull, 3);
+        CHECK(p.count(42) == 2);
+        CHECK_FALSE(p.trophy(42));
+    }
+    {
+        Progress p(file);
+        CHECK(p.passed(42, 0));
+        CHECK(p.passed(42, 74));
+        CHECK_FALSE(p.passed(42, 1));
+        CHECK(p.passed(4294967295ull, 3));
+        CHECK(p.percent(42) == doctest::Approx(200.0f / 75.0f));
+        for (int id = 0; id < kMissions; ++id) p.pass(7, id);
+        CHECK(p.percent(7) == doctest::Approx(100.0f));
+        p.award(7);
+    }
+    {
+        std::ofstream(file, std::ios::app) << "garbage line\n9: 1 x 999 2\n";
+        Progress p(file);
+        CHECK(p.trophy(7));
+        CHECK_FALSE(p.trophy(42));
+        CHECK(p.count(9) == 2);  // the bad words are skipped
+    }
+    std::filesystem::remove(file);
+}

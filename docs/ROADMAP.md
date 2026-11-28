@@ -23,8 +23,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39c **Progress file:** `missions.txt` next to the exe holds each seed's passed mission
-    ids. The completion percentage covers all series. Tested on a temporary path.
   - 39d **Compass and markers:**
     - A compass in the lower corner shows the active objective, or else the nearest open
       starts in their series colours.

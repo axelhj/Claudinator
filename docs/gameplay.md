@@ -131,6 +131,11 @@ runs and one of taxi fares.
   - Fares run 0.8–3 km against the meter. Later missions get less slack.
 - `--map` marks every start in its series colour.
 
+### Progress (`missions/progress`)
+- `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`
+  once the seed is complete. Bad lines and words are skipped; each change saves at once.
+- One percentage per seed, over all 75 missions.
+
 ## Traffic and pedestrians
 
 Both live only near the player. None exist in fly mode.
