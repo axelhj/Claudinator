@@ -146,9 +146,11 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         if (!clear) continue;
         const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
         const glm::dvec2 d = l.dir(s);
-        const gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
+        gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
+        glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r);
+        if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
+            model = gen::Model::Taxi, paint = gen::kTaxiPaint;
         const gen::CarSpec spec = gen::carSpec(model);
-        const glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r);
         cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::vec3(float(p.x), y + 0.1f, float(p.y)),
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),
@@ -156,6 +158,29 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         if (chaser) cars_.back().driver.chase(glm::dvec2(player.x, player.z));
         return;
     }
+}
+
+std::optional<Traffic::Taken> Traffic::takeTaxi(glm::vec3 feet, float reach) {
+    float best = reach;
+    int pick = -1;
+    for (std::size_t i = 0; i < cars_.size(); ++i) {
+        const Car& c = cars_[i];
+        if (c.model != gen::Model::Taxi || c.chaser || std::abs(c.vehicle->forwardSpeed()) > kTakeSpeed) continue;
+        const glm::mat4 b = c.vehicle->body(1.0f);
+        const glm::vec3 local = glm::transpose(glm::mat3(b)) * (feet - glm::vec3(b[3]));
+        const glm::vec3 h = gen::carHalfExtents(c.model);
+        const float g = glm::length(glm::max(glm::abs(glm::vec2(local.x, local.z)) - glm::vec2(h.x, h.z), glm::vec2(0.0f)));
+        if (std::abs(local.y) < 2.5f && g < best) best = g, pick = int(i);
+    }
+    if (pick < 0) return std::nullopt;
+    Car& c = cars_[std::size_t(pick)];
+    const glm::mat4 b = c.vehicle->body(1.0f);
+    // The driver gets out on the car's +x side (as Cars::leave).
+    const glm::vec3 door = glm::vec3(b[3]) + glm::vec3(b[0]) * (gen::carHalfExtents(c.model).x + 0.6f);
+    Taken t{std::move(c.vehicle), c.model, c.paint, glm::vec3(door.x, b[3].y, door.z)};
+    for (auto it = held_.begin(); it != held_.end();) it = it->second == c.id ? held_.erase(it) : std::next(it);
+    cars_.erase(cars_.begin() + pick);
+    return t;
 }
 
 void Traffic::drive(float dt) {

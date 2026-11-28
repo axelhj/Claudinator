@@ -42,6 +42,7 @@ struct Game {
         s.driving = play.driving() && (kept_ == Cars::kNone || play.carId() == kept_);
         s.wrecked = kept_ != Cars::kNone && play.carDamage(kept_) >= 1.0f;
         s.caught = play.traffic().caught();
+        s.taxi = play.inTaxi();
         missions.update(s, dt);
         if (const missions::Run* r = missions.run();
             r && r->carrying() && r->mission().condition == missions::Condition::KeepCar && kept_ == Cars::kNone)

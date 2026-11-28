@@ -47,6 +47,8 @@ public:
     void lie(glm::vec2 pos);
     // Gets up at `pos` facing `yaw`, from lying face down if `front`.
     void standUp(glm::vec2 pos, float yaw, bool front);
+    // Steps out of a car at `pos` facing `yaw` and walks to the nearest walkway.
+    void stepOut(glm::vec2 pos, float yaw);
     // Pushed aside by `d` metres (someone in the way): eases back to its line.
     void shove(glm::vec2 d);
     bool down() const { return state_ == WalkerState::Down || state_ == WalkerState::GetUp; }

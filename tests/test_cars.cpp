@@ -11,7 +11,7 @@
 using gen::Model;
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
-    for (Model m : {Model::Sedan, Model::Hatchback, Model::Pickup, Model::Van}) {
+    for (Model m : {Model::Sedan, Model::Hatchback, Model::Pickup, Model::Van, Model::Taxi}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
@@ -30,7 +30,7 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
 
 TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a building") {
     const town::Plan plan(42);
-    int kerbside = 0, total = 0;
+    int kerbside = 0, total = 0, taxis = 0;
     for (const grid::CellCoord cell : {grid::CellCoord{-1, -1}, {0, -1}, {-7, -4}, {-7, -3}, {8, 7}}) {
         CAPTURE(cell.x);
         CAPTURE(cell.z);
@@ -46,6 +46,11 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
             const glm::dvec2 w = o + glm::dvec2(c.pos.x, c.pos.z);
             const float road = float(gen::roadHeight(plan.island(), w));
             if (std::abs(c.pos.y - road) < 1e-3f) ++kerbside;
+            if (c.model == Model::Taxi) {  // yellow, at a downtown kerb
+                ++taxis;
+                CHECK(c.tint == gen::kTaxiPaint);
+                CHECK(plan.zoneAt(w) == grid::Zone::Downtown);
+            }
             CHECK(c.pos.x > -12.0f);  // kerb slots are owned by the cell; yard cars stay near
             CHECK(c.pos.x < float(grid::kCellSize) + 12.0f);
             // Cars stay clear of each other.
@@ -54,7 +59,8 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
         }
         total += int(cars.size());
     }
-    MESSAGE("parked cars: ", total, ", at the kerb: ", kerbside);
+    MESSAGE("parked cars: ", total, ", at the kerb: ", kerbside, ", taxis: ", taxis);
+    CHECK(taxis > 0);
     CHECK(total > 20);
     CHECK(kerbside > 10);
 }

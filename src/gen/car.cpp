@@ -113,7 +113,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels);
 
 CarSpec carSpec(Model m) {
     const Shape s = shapeOf(m);
-    const float mass = m == Model::Hatchback ? 1150.0f : m == Model::Sedan ? 1400.0f : 1900.0f;
+    const float mass = m == Model::Hatchback ? 1150.0f : m == Model::Sedan || m == Model::Taxi ? 1400.0f : 1900.0f;
     return {s.length, s.width, s.wheelR, s.wheelbase, s.width * 0.5f - kWheelInset,
             kWheelHalfWidth, mass, carHalfExtents(m)};
 }
@@ -133,6 +133,7 @@ glm::vec3 carHalfExtents(Model m) {
     const Shape s = shapeOf(m);
     float top = 0.0f;
     for (const glm::vec2& q : s.cabin) top = std::max(top, q.y);
+    if (m == Model::Taxi) top = std::min(s.cabin[2].y, s.cabin[3].y) + 0.21f;  // the sign
     return {s.width * 0.5f, top * 0.5f, s.length * 0.5f};
 }
 
@@ -179,6 +180,13 @@ std::vector<Vertex> build(Model model, int lod, bool wheels) {
         }
     } else {
         prism(m, s.cabin, -cx, cx, kGlass, [&](std::size_t i) { return i == roof ? kPaint : kGlass; });
+    }
+    if (model == Model::Taxi) {  // the roof sign, lit white, on a dark foot
+        const float top = std::min(s.cabin[2].y, s.cabin[3].y), z = (s.cabin[2].x + s.cabin[3].x) * 0.5f;
+        m.surface = kRubber;
+        m.box({0.0f, top + 0.02f, z}, {0.3f, 0.03f, 0.1f});
+        m.surface = Surface{Material::TrimPaint, {0.95f, 0.93f, 0.85f}};
+        m.box({0.0f, top + 0.13f, z}, {0.34f, 0.08f, 0.08f});
     }
 
     // Wheels: discs across the wheel arches, tyre outside, hub inside. Far away one dark box

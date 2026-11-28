@@ -181,7 +181,14 @@ bool Play::toggleCar(float reach) {
         player_->teleport(cars_.leave());
         return true;
     }
-    return cars_.enter(player_->feet(), reach);
+    if (cars_.enter(player_->feet(), reach)) return true;
+    // A stopped taxi: its driver gets out and walks off, the player drives.
+    auto taxi = traffic_.takeTaxi(player_->feet(), reach);
+    if (!taxi) return false;
+    const glm::mat4 b = taxi->vehicle->body(1.0f);
+    if (crowd_) crowd_->stepOut(taxi->door, std::atan2(b[0].x, -b[0].z));
+    cars_.adopt(std::move(taxi->vehicle), taxi->model, taxi->paint);
+    return true;
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {

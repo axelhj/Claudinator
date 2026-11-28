@@ -44,6 +44,9 @@ public:
     // Gets out: where the driver stands (left of the car, on the ground below).
     glm::vec3 leave();
     bool driving() const { return driving_ >= 0; }
+    // Takes a car from elsewhere (a taxi from the traffic) and drives it.
+    void adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint);
+    gen::Model drivenModel() const { return driving() ? driven_[std::size_t(driving_)].model : gen::Model::Count; }
     const phys::Vehicle* driven() const { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }
 
     void drive(const phys::DriveInput& in, float dt);  // before a frame's steps
@@ -90,4 +93,5 @@ private:
     std::unordered_set<std::uint64_t> taken_;  // slots of driven cars
     std::vector<glm::dvec3> hidden_;
     int driving_ = -1;
+    std::uint64_t adopted_ = 0;
 };

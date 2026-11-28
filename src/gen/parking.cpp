@@ -110,8 +110,12 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 if (!r.chance(occupancy(plan.zoneAt(p)))) continue;
                 const Model m = pickModel(r, false);
                 const glm::dvec2 along = p + dir * double(r.uniform(-0.6f, 0.6f));
-                out.push_back(car(m, along, dir * double(side), float(roadHeight(plan.island(), along)),
-                                  origin, pickPaint(r)));
+                const glm::vec3 paint = pickPaint(r);
+                // Downtown, a few are taxis waiting at the kerb (their own draw: the rest stay).
+                const bool taxi = plan.zoneAt(p) == grid::Zone::Downtown &&
+                                  rng::hash(plan.seed(), kSalt, 0x7A11, std::int64_t(ri), k, side) % 100 < 12;
+                out.push_back(car(taxi ? Model::Taxi : m, along, dir * double(side),
+                                  float(roadHeight(plan.island(), along)), origin, taxi ? kTaxiPaint : paint));
             }
         }
     }

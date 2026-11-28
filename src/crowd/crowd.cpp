@@ -178,20 +178,32 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
         if (!clear) continue;
         const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
-        const int variant = 1 + int(r.below(std::uint32_t(People::kVariants - 1)));
-        JPH::BodyCreationSettings body(
-            JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * kTall, 0.0f), JPH::Quat::sIdentity(),
-                                                new JPH::CapsuleShape(0.5f * kTall - kRadius, kRadius))
-                .Create()
-                .Get(),
-            JPH::RVec3(float(p.x), y, float(p.y)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic,
-            phys::layers::kPeople);
-        body.mUserData = phys::tag::kPerson | spawned_;
-        const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
-        people_.push_back({Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
-                           anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
+        add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
         return;
     }
+}
+
+void Crowd::stepOut(glm::vec3 feet, float yaw) {
+    if (!walks_) return;
+    double s = 0.0;
+    const int lane = std::max(walks_->nearest({feet.x, feet.z}, glm::dvec2(0.0), 60.0, s), 0);
+    ++spawned_;
+    add(lane, s, {feet.x, feet.z}, feet.y, 1 + int(rng::hash(seed_, 0xD0A, std::int64_t(spawned_)) % (People::kVariants - 1)));
+    people_.back().walker.stepOut({feet.x, feet.z}, yaw);
+}
+
+void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
+    JPH::BodyCreationSettings body(
+        JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * kTall, 0.0f), JPH::Quat::sIdentity(),
+                                            new JPH::CapsuleShape(0.5f * kTall - kRadius, kRadius))
+            .Create()
+            .Get(),
+        JPH::RVec3(float(p.x), y, float(p.y)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic,
+        phys::layers::kPeople);
+    body.mUserData = phys::tag::kPerson | spawned_;
+    const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
+    people_.push_back({Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
+                       anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
 }
 
 void Crowd::obstacles(std::vector<traffic::Obstacle>& out) const {

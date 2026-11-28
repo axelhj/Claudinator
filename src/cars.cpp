@@ -123,6 +123,13 @@ bool Cars::enter(glm::vec3 feet, float reach) {
     return driving();
 }
 
+void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint) {
+    if (driving()) return;
+    // Ids apart from parked slots' keys (no slot to hide or fill).
+    driven_.push_back({std::move(vehicle), model, paint, (std::uint64_t(1) << 63) | ++adopted_});
+    driving_ = int(driven_.size()) - 1;
+}
+
 glm::vec3 Cars::leave() {
     if (!driving()) return glm::vec3(0.0f);
     const phys::Vehicle& v = *driven_[std::size_t(driving_)].vehicle;

@@ -58,6 +58,7 @@ public:
     bool toggleCar(float reach = Cars::kReach);
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
+    bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }  // Cars::kNone on foot
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
     // Fires along the camera's view if aiming on foot; false if not.

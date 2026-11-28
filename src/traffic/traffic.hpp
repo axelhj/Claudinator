@@ -6,7 +6,8 @@
 // junctions are held first come, first served (a car waiting too long goes anyway).
 // A mission's chase (setChase) adds a black sedan that hunts the player (Driver::chase); one
 // that stays within kCaughtReach for kCaughtTime has caught them. A lost chaser is replaced
-// after kChaserRespawn.
+// after kChaserRespawn. About one car in kTaxiShare is a taxi; a stopped one can be taken
+// over (takeTaxi): its vehicle leaves the traffic for the player.
 #pragma once
 
 #include "physics.hpp"
@@ -33,6 +34,8 @@ public:
     static constexpr float kSpawnNear = 70.0f, kSpawnFar = 200.0f, kDespawn = 260.0f;
     static constexpr float kJunctionPatience = 6.0f;  // s waiting before going anyway
     static constexpr float kCaughtReach = 7.0f, kCaughtTime = 2.0f, kChaserRespawn = 12.0f;
+    static constexpr int kTaxiShare = 8;
+    static constexpr float kTakeSpeed = 1.5f;  // m/s: a taxi slower than this can be taken
 
     Traffic(phys::World& world, std::uint64_t seed) : world_(world), seed_(seed) {}
     ~Traffic();
@@ -51,6 +54,14 @@ public:
     void setChase(bool on);
     bool caught() const { return caught_ >= kCaughtTime; }
     std::optional<glm::vec2> chaser() const;  // where it is
+    // A taxi taken over: its vehicle, look, and where its driver gets out (world).
+    struct Taken {
+        std::unique_ptr<phys::Vehicle> vehicle;
+        gen::Model model;
+        glm::vec3 paint, door;
+    };
+    // The nearest taxi within `reach` of `feet` (its footprint) going slower than kTakeSpeed.
+    std::optional<Taken> takeTaxi(glm::vec3 feet, float reach);
     void afterStep();
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;

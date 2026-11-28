@@ -284,3 +284,61 @@ TEST_CASE("traffic: a chaser comes for the player and catches them standing; cal
     CHECK_FALSE(t.caught());
     CHECK_FALSE(t.chaser());  // back to being traffic
 }
+
+TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the others not") {
+    phys::World w;
+    for (int cx : {-1, 0})
+        for (int cz : {-1, 0}) {
+            gen::CellColliders c;
+            c.cell = {cx, cz};
+            c.triangles = {{0, 0, 0}, {0, 0, 256}, {256, 0, 0}, {256, 0, 0}, {0, 0, 256}, {256, 0, 256}};
+            w.addStatic(c);
+        }
+    traffic::Traffic t(w, 3);
+    t.setLanes(std::make_shared<const traffic::Lanes>(squareLoop(3)));
+    const glm::vec3 player(120.0f, 0.0f, 120.0f);
+    const auto loaded = [](glm::dvec2 p) { return std::abs(p.x) < 250.0 && std::abs(p.y) < 250.0; };
+    std::vector<traffic::Obstacle> block;
+    const auto step = [&] {
+        t.update(player, loaded, block, phys::World::kStep);
+        t.drive(phys::World::kStep);
+        w.step();
+        t.afterStep();
+    };
+    // Wait for a taxi on a straight, then block the road 10 m ahead of it.
+    std::optional<glm::vec3> taxi;
+    for (int frame = 0; frame < 120 * 60 && !taxi; ++frame) {
+        step();
+        std::vector<VehicleDraw> d;
+        t.draws(1.0f, d);
+        std::vector<traffic::Obstacle> o;  // the same order: their velocities
+        t.obstacles(o);
+        for (std::size_t i = 0; i < d.size(); ++i) {
+            const VehicleDraw& v = d[i];
+            const glm::vec2 p(v.origin.x, v.origin.z);
+            if (glm::length(o[i].vel) < 6.0f) continue;
+            const bool straight = (std::abs(std::abs(p.x) - 50.0f) < 4.0f && std::abs(p.y) < 25.0f) ||
+                                  (std::abs(std::abs(p.y) - 50.0f) < 4.0f && std::abs(p.x) < 25.0f);
+            if (v.model == gen::Model::Taxi && straight)
+                taxi = glm::vec3(v.origin), block = {{p + glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z)) * 10.0f,
+                                                      {1.0f, 0.0f}, {0.0f, 0.0f}, 1.0f, 1.0f}};
+        }
+    }
+    REQUIRE(taxi);
+    CHECK_FALSE(t.takeTaxi(*taxi + glm::vec3(1.5f, 0.0f, 0.0f), 1.6f));  // still moving
+    for (int i = 0; i < 6 * 60; ++i) step();
+    const int before = t.count();
+    std::vector<VehicleDraw> d;
+    t.draws(1.0f, d);
+    glm::vec3 stopped(1e9f);
+    for (const VehicleDraw& v : d)
+        if (v.model == gen::Model::Taxi && glm::distance(glm::vec2(v.origin.x, v.origin.z), block[0].pos) < 14.0f)
+            stopped = glm::vec3(v.origin) + glm::vec3(v.joints[0][0]) * 1.4f;  // beside its door
+    REQUIRE(stopped.x < 1e8f);
+    std::optional<traffic::Traffic::Taken> taken = t.takeTaxi(stopped, 1.6f);
+    REQUIRE(taken);
+    CHECK(taken->model == gen::Model::Taxi);
+    CHECK(taken->paint == gen::kTaxiPaint);
+    CHECK(glm::distance(taken->door, stopped) < 1.5f);
+    CHECK(t.count() == before - 1);
+}

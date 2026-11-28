@@ -25,9 +25,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39i **Taxis:**
-    - Yellow taxis (a sedan with a roof sign) appear in traffic and parked.
-    - Standing in a taxi's path stops it. E takes over: the driver gets out and walks off.
   - 39j **Fares (the fifth series):** in a taxi, the next of its 15 fares waits at a
     sidewalk beacon. Pull up and they get in; drive them there before the meter runs out.
   - 39k **Trophy:** at 100 % an award screen shows a procedural gold cup. It stays in the

@@ -1,5 +1,6 @@
-// Car models (pure, no GL): sedan, hatchback, pickup and van, instanced like plants
-// (gen/plants.hpp: Model::Sedan..Van) so they stream, cull and switch LOD with the cells.
+// Car models (pure, no GL): sedan, hatchback, pickup, van and taxi (a sedan with a roof
+// sign), instanced like plants (gen/plants.hpp: Model::Sedan..Taxi) so they stream, cull and
+// switch LOD with the cells.
 // Built at the origin standing on y = 0, front toward +z. The body is Material::CarPaint,
 // which the instance tint colours; glass, rubber (tyres, bumpers) and aluminium (wheels,
 // headlights) ignore the tint (pbr.vert). LOD 0 has round wheels, inset glass, lights and
@@ -14,7 +15,8 @@
 
 namespace gen {
 
-inline bool isCar(Model m) { return m >= Model::Sedan && m <= Model::Van; }
+inline bool isCar(Model m) { return m >= Model::Sedan && m <= Model::Taxi; }
+inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};  // linear
 std::vector<Vertex> carMesh(Model m, int lod);
 // Half the car's bounding box (x width, y height, z length); the box stands on y = 0.
 glm::vec3 carHalfExtents(Model m);

@@ -48,6 +48,12 @@ void Walker::standUp(glm::vec2 pos, float yaw, bool front) {
     vel_ = offset_ = glm::vec2(0.0f);
 }
 
+void Walker::stepOut(glm::vec2 pos, float yaw) {
+    enter(WalkerState::CarryOn);
+    pos_ = pos, yaw_ = yaw;
+    vel_ = offset_ = glm::vec2(0.0f);
+}
+
 void Walker::shove(glm::vec2 d) {
     if (state_ == WalkerState::Walk || state_ == WalkerState::Wait || state_ == WalkerState::Dodge) {
         offset_ += d;
