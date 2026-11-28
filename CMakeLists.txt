@@ -123,11 +123,6 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
-# Unity build: the test files compiled 8 to a unit (each keeps its own name, so ctest's per-file
-# filter still works). Test files keep helpers distinct and `using namespace` harmless across
-# files; doctest's implementation (Windows headers: near / far macros) stays alone.
-set_target_properties(town_tests PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
-set_source_files_properties(tests/test_main.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
 # One ctest test per file (doctest's --source-file filter), so `ctest -j` runs files side by
