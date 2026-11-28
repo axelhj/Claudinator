@@ -71,6 +71,20 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
     for (const Car& c : cars_) all.push_back(obstacleOf(*c.vehicle));
     all.insert(all.end(), others.begin(), others.end());
 
+    // The chase: hunt the player; caught after staying close.
+    bool near = false, any = false;
+    for (Car& c : cars_) {
+        if (!c.chaser) continue;
+        any = true;
+        c.driver.chase(chase_ ? std::optional<glm::dvec2>(glm::dvec2(me)) : std::nullopt);
+        const glm::vec3 p = c.vehicle->position();
+        near = near || glm::distance(glm::vec2(p.x, p.z), me) < kCaughtReach;
+        if (!chase_) c.chaser = false;
+    }
+    caught_ = chase_ && near ? caught_ + dt : std::max(caught_ - dt, 0.0f);
+    lost_ = any ? 0.0f : lost_ + dt;
+    if (chase_ && !any && lost_ > kChaserRespawn) spawn(player, loaded, all, true);
+
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
         Sense s = sense(c, all, int(i));
@@ -89,15 +103,31 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
                 c.waiting += dt;
             }
         }
+        if (c.chaser) s.gap = 1e9f;  // rams whatever is there
         c.input = c.driver.update(s, dt);
         c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
     }
-    spawn(player, loaded, all);
+    spawn(player, loaded, all, false);
+}
+
+void Traffic::setChase(bool on) {
+    if (on && !chase_) lost_ = 1e9f;  // the first chaser comes at once
+    chase_ = on;
+    if (!on) caught_ = 0.0f;
+}
+
+std::optional<glm::vec2> Traffic::chaser() const {
+    for (const Car& c : cars_)
+        if (c.chaser) {
+            const glm::vec3 p = c.vehicle->position();
+            return glm::vec2(p.x, p.z);
+        }
+    return std::nullopt;
 }
 
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                    const std::vector<Obstacle>& all) {
-    if (int(cars_.size()) >= kCars) return;
+                    const std::vector<Obstacle>& all, bool chaser) {
+    if (int(cars_.size()) >= kCars && !chaser) return;
     Rng r(rng::hash(seed_, 0x7AFF1C, std::int64_t(spawned_++)));
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     for (int tries = 0; tries < 6; ++tries) {
@@ -116,12 +146,14 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         if (!clear) continue;
         const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
         const glm::dvec2 d = l.dir(s);
-        const gen::Model model = gen::pickModel(r, r.chance(0.2f));
+        const gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
         const gen::CarSpec spec = gen::carSpec(model);
+        const glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r);
         cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::vec3(float(p.x), y + 0.1f, float(p.y)),
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),
-                         model, gen::pickPaint(r), {}, 0.0f, 0.0f, int(spawned_)});
+                         model, paint, {}, 0.0f, 0.0f, int(spawned_), chaser});
+        if (chaser) cars_.back().driver.chase(glm::dvec2(player.x, player.z));
         return;
     }
 }

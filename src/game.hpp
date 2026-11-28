@@ -41,10 +41,13 @@ struct Game {
         if (!missions.run()) kept_ = Cars::kNone;
         s.driving = play.driving() && (kept_ == Cars::kNone || play.carId() == kept_);
         s.wrecked = kept_ != Cars::kNone && play.carDamage(kept_) >= 1.0f;
+        s.caught = play.traffic().caught();
         missions.update(s, dt);
         if (const missions::Run* r = missions.run();
             r && r->carrying() && r->mission().condition == missions::Condition::KeepCar && kept_ == Cars::kNone)
             kept_ = play.carId();
+        const missions::Run* r = missions.run();  // a chaser once the package is aboard
+        play.setChase(r && r->carrying() && r->mission().condition == missions::Condition::Chaser);
         const float speed = dt > 0.0f ? float(glm::length(s.at - last_) / double(dt)) : 0.0f;
         last_ = s.at;
         givers.update(missions, world.plan(), s.at, speed, play.driving(), dt);
@@ -71,7 +74,9 @@ struct Game {
     void overlay(const Camera& cam) const {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
-        hud::draw(cam, at(), play.focus().y, missions.blips(at()), missions.run(), missions.percent());
+        std::vector<missions::Blip> blips = missions.blips(at());
+        if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
+        hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
     }

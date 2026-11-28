@@ -75,6 +75,7 @@ public:
         traffic_.draws(world_.alpha(), out);
     }
     const traffic::Traffic& traffic() const { return traffic_; }
+    void setChase(bool on) { traffic_.setChase(on); }  // a chaser on the player's tail
     // Knocked fence panels and where they stood (Renderer::setFences).
     void fences(std::vector<phys::FenceDraw>& out, std::vector<phys::FenceHole>& holes) const {
         fences_.draws(focus_, out, holes);

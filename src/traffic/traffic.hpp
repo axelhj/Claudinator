@@ -4,6 +4,9 @@
 // or when wrecked and out of the way. Each frame every car senses the road ahead along its
 // route (other traffic, the player, the player's car, knocked parked cars: Obstacle), and
 // junctions are held first come, first served (a car waiting too long goes anyway).
+// A mission's chase (setChase) adds a black sedan that hunts the player (Driver::chase); one
+// that stays within kCaughtReach for kCaughtTime has caught them. A lost chaser is replaced
+// after kChaserRespawn.
 #pragma once
 
 #include "physics.hpp"
@@ -18,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -28,6 +32,7 @@ public:
     static constexpr int kCars = 20;
     static constexpr float kSpawnNear = 70.0f, kSpawnFar = 200.0f, kDespawn = 260.0f;
     static constexpr float kJunctionPatience = 6.0f;  // s waiting before going anyway
+    static constexpr float kCaughtReach = 7.0f, kCaughtTime = 2.0f, kChaserRespawn = 12.0f;
 
     Traffic(phys::World& world, std::uint64_t seed) : world_(world), seed_(seed) {}
     ~Traffic();
@@ -42,6 +47,10 @@ public:
     void update(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                 const std::vector<Obstacle>& others, float dt);
     void drive(float dt);  // applies the decisions; before the steps
+    // A chaser on the player's tail, or none (the one there turns back into traffic).
+    void setChase(bool on);
+    bool caught() const { return caught_ >= kCaughtTime; }
+    std::optional<glm::vec2> chaser() const;  // where it is
     void afterStep();
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
@@ -61,10 +70,11 @@ private:
         phys::DriveInput input;
         float waiting = 0.0f, wrecked = 0.0f;  // s at a held junction, s tipped or given up
         int id;
+        bool chaser = false;
     };
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-               const std::vector<Obstacle>& all);
+               const std::vector<Obstacle>& all, bool chaser);
 
     phys::World& world_;
     std::uint64_t seed_;
@@ -72,6 +82,8 @@ private:
     std::vector<Car> cars_;
     std::unordered_map<int, int> held_;  // junction node -> car id
     std::uint64_t spawned_ = 0;
+    bool chase_ = false;
+    float caught_ = 0.0f, lost_ = 1e9f;  // s near the player; s without a chaser
 };
 
 }  // namespace traffic

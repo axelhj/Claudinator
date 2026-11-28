@@ -13,6 +13,17 @@ int Driver::following(std::size_t k) {
         const int from = next_.empty() ? lane_ : next_.back();
         const std::vector<int>& options = lanes_->lanes[std::size_t(from)].next;
         if (options.empty()) return -1;
+        if (quarry_) {  // the way ending nearest the quarry; turning round only if much better
+            int best = options[0];
+            double bestD = 1e18;
+            for (const int o : options) {
+                const Lane& l = lanes_->lanes[std::size_t(o)];
+                const double d = glm::length(l.pts.back() - *quarry_) + (l.link && l.speed <= 3.0f ? 40.0 : 0.0);
+                if (d < bestD) bestD = d, best = o;
+            }
+            next_.push_back(best);
+            continue;
+        }
         // Prefer not to turn round when there is another way.
         int pick = options[rng_.below(std::uint32_t(options.size()))];
         for (int tries = 0; tries < 3 && options.size() > 1; ++tries) {
@@ -68,9 +79,10 @@ double Driver::toLaneEnd() const { return lanes_->lanes[std::size_t(lane_)].leng
 
 // The fastest speed now that can still slow to every lane's limit and bend ahead in time.
 float Driver::plannedSpeed() {
-    float v = lanes_->lanes[std::size_t(lane_)].speed;
+    float v = quarry_ ? kChaseSpeed : lanes_->lanes[std::size_t(lane_)].speed;
+    const double lateral = quarry_ ? kChaseLateral : kLateralAccel;
     double d = toLaneEnd();
-    for (std::size_t k = 0; k < 4 && d < 60.0; ++k) {
+    for (std::size_t k = 0; k < 4 && d < 60.0 && !quarry_; ++k) {
         const int n = following(k);
         if (n < 0) break;
         v = std::min(v, float(std::sqrt(double(lanes_->lanes[std::size_t(n)].speed) * lanes_->lanes[std::size_t(n)].speed + 2.0 * kBrake * d)));
@@ -84,10 +96,32 @@ float Driver::plannedSpeed() {
         const double turn = std::acos(std::clamp(glm::dot(glm::normalize(u), glm::normalize(w)), -1.0, 1.0));
         const double curvature = turn / 4.0;
         if (curvature < 1e-3) continue;
-        const double bend = std::sqrt(kLateralAccel / curvature);
+        const double bend = std::sqrt(lateral / curvature);
         v = std::min(v, float(std::sqrt(bend * bend + 2.0 * kBrake * std::max(a - 4.0, 0.0))));
     }
     return v;
+}
+
+bool Driver::rejoin(glm::dvec2 pos, glm::vec2 forward) {
+    double s = 0.0;
+    const int l = lanes_->nearest(pos, glm::dvec2(forward), 15.0, s);
+    if (l < 0) return false;
+    lane_ = l, s_ = s, next_.clear(), stuck_ = 0.0f;
+    return true;
+}
+
+phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, float v) const {
+    phys::DriveInput out;
+    const glm::dvec2 d = to - glm::dvec2(in.pos);
+    const float angle = float(std::atan2(in.forward.y * d.x - in.forward.x * d.y,
+                                         in.forward.x * d.x + in.forward.y * d.y));  // + = left
+    const float delta = std::atan(2.0f * wheelbase_ * std::sin(angle) / look);
+    const float limit = 1.0f / (1.0f + std::abs(in.speed) * 0.06f);  // = Vehicle::drive
+    out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
+    const float err = v - in.speed;
+    if (v < 0.3f && in.speed < 0.8f) out.handbrake = true;
+    else out.throttle = std::clamp(err * 0.4f, -1.0f, 1.0f);
+    return out;
 }
 
 phys::DriveInput Driver::update(const Sense& in, float dt) {
@@ -112,15 +146,42 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
         if (timer_ > kRecoverTime) enter(DriverState::Rejoin);
         return out;
     }
+    // The chase: straight at the quarry when close; else its way along the lanes.
+    if (quarry_) {
+        next_.clear();  // chosen afresh as the quarry moves
+        const glm::dvec2 to = *quarry_ - pos;
+        if (glm::length(to) < kChaseDirect || state_ == DriverState::Chase) {
+            if (glm::length(to) < kChaseDirect || !rejoin(pos, in.forward)) {
+                if (state_ != DriverState::Chase) enter(DriverState::Chase);
+                if (!in.upright) {
+                    enter(DriverState::Crashed);
+                    return out;
+                }
+                stuck_ = in.speed < 0.5f ? stuck_ + dt : 0.0f;
+                if (stuck_ > kStuckTime) {
+                    enter(DriverState::Crashed);
+                    timer_ = kCrashTime;
+                    return out;
+                }
+                const float off = std::abs(float(std::atan2(in.forward.y * to.x - in.forward.x * to.y,
+                                                            in.forward.x * to.x + in.forward.y * to.y)));
+                // On its tail: slower the closer, stopping 4 m short (it trails a fleeing car).
+                const float close = std::max(float(glm::length(to)) - 4.0f, 0.0f) * 1.2f;
+                return steerAt(*quarry_, std::max(float(glm::length(to)), 3.0f), in, std::min(kChaseSpeed * (1.0f - 0.7f * off / 3.1416f), close));
+            }
+            enter(DriverState::Cruise);
+        }
+    }
     if (state_ == DriverState::Rejoin) {
-        double s = 0.0;
-        const int l = lanes_->nearest(pos, glm::dvec2(in.forward), 15.0, s);
-        if (l < 0) {
+        if (!rejoin(pos, in.forward)) {
+            if (quarry_) {  // off any lane: drive at it
+                enter(DriverState::Chase);
+                return out;
+            }
             enter(DriverState::Crashed);
             timer_ = -1e9f;  // for good: the traffic removes it out of sight
             return out;
         }
-        lane_ = l, s_ = s, next_.clear(), stuck_ = 0.0f;
         enter(DriverState::Cruise);
     }
 
@@ -136,8 +197,8 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
     float v = plannedSpeed();
     DriverState next = DriverState::Cruise;
     const float follow = in.gap < 1e8f ? std::max(0.0f, std::min(in.gapSpeed + (in.gap - 5.0f) * 0.5f, (in.gap - 3.0f) / 2.0f + in.gapSpeed)) : 1e9f;
-    if (follow < v) v = follow, next = DriverState::Follow;
-    if (in.junctionHeld && !lanes_->lanes[std::size_t(lane_)].link) {
+    if (follow < v && !quarry_) v = follow, next = DriverState::Follow;
+    if (in.junctionHeld && !quarry_ && !lanes_->lanes[std::size_t(lane_)].link) {
         const float stop = float(std::sqrt(2.0 * kBrake * std::max(toLaneEnd() - 1.5, 0.0)));
         if (stop < v) v = stop, next = DriverState::Yield;
     }
@@ -151,19 +212,9 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
         return out;
     }
 
-    // Pure pursuit.
+    // Pure pursuit of a point ahead on the route.
     const double look = std::clamp(4.0 + in.speed * 0.6, 5.0, 18.0);
-    const glm::dvec2 to = ahead(look) - pos;
-    const float angle = float(std::atan2(in.forward.y * to.x - in.forward.x * to.y,
-                                         in.forward.x * to.x + in.forward.y * to.y));  // + = left
-    const float delta = std::atan(2.0f * wheelbase_ * std::sin(angle) / float(look));
-    const float limit = 1.0f / (1.0f + std::abs(in.speed) * 0.06f);  // = Vehicle::drive
-    out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
-
-    const float err = v - in.speed;
-    if (v < 0.3f && in.speed < 0.8f) out.handbrake = true;
-    else out.throttle = std::clamp(err * 0.4f, -1.0f, 1.0f);
-    return out;
+    return steerAt(ahead(look), float(look), in, v);
 }
 
 }  // namespace traffic

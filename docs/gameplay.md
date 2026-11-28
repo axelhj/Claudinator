@@ -161,6 +161,10 @@ runs and one of taxi fares.
 - **Deliveries:** a ring at the pick-up, then one at the drop-off ("pick up" / "drop off"
   under the timer). A kept-car delivery loads only into a car and counts only in that car at
   the drop-off. A bar at the top right shows its damage, and a wreck fails the run.
+- **Chaser deliveries:** once the package is aboard, a black sedan spawns in traffic 70–200 m
+  off and hunts the player (a white compass blip). Staying within 7 m of it for 2 s (net) is
+  caught, which fails the run. A lost chaser is replaced after 12 s; at the end it drives on
+  as traffic.
 - **Car damage** (`Cars::hurt`): each crash adds (closing speed − 4 m/s) / 40 to the driven
   car in it, so a full-throttle hit on a parked car does about 0.3. Lying on its side or roof
   for 2 s wrecks it at once. A car that is gone counts as wrecked.
@@ -180,8 +184,12 @@ Both live only near the player. None exist in fly mode.
 - **Cars:** up to 20, and every one is a Jolt vehicle, so crashes are physical.
   - They spawn 70–200 m away on lanes over loaded colliders.
   - They are removed past 260 m, or when wrecked out of the way.
-- **Drivers:** pure pursuit with a state machine: cruise, follow, yield, crashed, recover and
-  rejoin.
+- **Drivers:** pure pursuit with a state machine: cruise, follow, yield, crashed, recover,
+  rejoin and chase.
+  - **Chase** (a mission's chaser): within 35 m it drives straight at the player, slower the
+    closer and stopping 4 m short, so it trails a fleeing car and pins a stopped one. Further
+    off it takes the lanes, at each choice the one ending nearest the player, at up to
+    26 m/s, ignoring lane speeds, other cars and junction holds.
   - They sense along their route, not along a straight ray, so bends work.
   - They see traffic, the player, driven and knocked cars, and pedestrians (cars stop for
     them).

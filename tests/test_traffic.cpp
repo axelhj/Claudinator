@@ -247,3 +247,40 @@ TEST_CASE("lanes: offset lines survive repeated points and turning back") {
     for (const glm::dvec2& q : out) CHECK((std::isfinite(q.x) && std::isfinite(q.y)));
     CHECK(out[0].y == doctest::Approx(2.0));  // right of +x travel is +y here
 }
+
+TEST_CASE("traffic: a chaser comes for the player and catches them standing; called off, it drives on") {
+    phys::World w;
+    for (int cx : {-1, 0})
+        for (int cz : {-1, 0}) {
+            gen::CellColliders c;
+            c.cell = {cx, cz};
+            c.triangles = {{0, 0, 0}, {0, 0, 256}, {256, 0, 0}, {256, 0, 0}, {0, 0, 256}, {256, 0, 256}};
+            w.addStatic(c);
+        }
+    traffic::Traffic t(w, 5);
+    t.setLanes(std::make_shared<const traffic::Lanes>(squareLoop(3)));
+    const glm::vec3 player(40.0f, 0.0f, 50.0f);  // by the top lane
+    const auto loaded = [](glm::dvec2 p) { return std::abs(p.x) < 250.0 && std::abs(p.y) < 250.0; };
+    const auto step = [&] {
+        t.update(player, loaded, {}, phys::World::kStep);
+        t.drive(phys::World::kStep);
+        w.step();
+        t.afterStep();
+    };
+    for (int i = 0; i < 60; ++i) step();
+    CHECK_FALSE(t.chaser());
+    t.setChase(true);
+    float when = -1.0f, closest = 1e9f;
+    for (int frame = 0; frame < 60 * 60 && when < 0.0f; ++frame) {
+        step();
+        if (const auto c = t.chaser()) closest = std::min(closest, glm::distance(*c, glm::vec2(player.x, player.z)));
+        if (t.caught()) when = float(frame) / 60.0f;
+    }
+    MESSAGE("caught after ", when, " s, closest ", closest, " m");
+    CHECK(when > 0.0f);
+    CHECK(closest > 1.5f);  // pulls up by a standing player, not through them
+    t.setChase(false);
+    step();
+    CHECK_FALSE(t.caught());
+    CHECK_FALSE(t.chaser());  // back to being traffic
+}
