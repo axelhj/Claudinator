@@ -38,7 +38,10 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **GPU data:**
   - 32 B packed vertices (`vertex_pack`). uv stays float, since it is in metres.
   - One buffer per mesh: vertices, then uint32 indices.
-- **LOD changes** dither over time (`lod_fade.glsl`) rather than popping.
+- **LOD changes** dither over time (`lod_fade.glsl`) rather than popping. Only the new LOD
+  casts into the shadow map meanwhile, and the old one's walls lie a little inside it, so both
+  look up their shadow 0.6 m further out along the normal (`uShadowSlack`) while fading: no
+  dark flash on towers.
 - **Far ground** (`world::farTiles`, `farTerrain`): past the cells, terrain alone in far
   tiles of 32 × 32 quads: 2 km ones (64 m apart) out to 20 km, 8 km ones (256 m) out to 60
   km. A big tile draws itself or, where it comes within 20 km, its 16 small ones, so every

@@ -50,6 +50,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
     const GLint ditherLoc = glGetUniformLocation(program.get(), "uDither");
     const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
+    const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");  // see pbr.frag
     int drawn = 0;
     long long triangles = 0;
     glBindVertexArray(vao_.get());
@@ -66,6 +67,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             glUniform3fv(tintLoc, 1, glm::value_ptr(t));
         }
         glUniform1i(ditherLoc, dither);
+        glUniform1f(slackLoc, dither ? 0.6f : 0.0f);
         glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
@@ -81,7 +83,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         for (const auto& [key, m] : far_) drawOne(m);
         glUniform1f(glGetUniformLocation(program.get(), "uFarClip"), 0.0f);
     }
-    glUniform1i(ditherLoc, 0);
+    glUniform1i(ditherLoc, 0), glUniform1f(slackLoc, 0.0f);
     for (const Skinned& c : characters_) triangles += c.draw(program);
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
     for (const auto& [key, f] : fences_) triangles += f.draw(program);

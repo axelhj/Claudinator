@@ -27,6 +27,7 @@ uniform float uCloudTime;  // seconds on the cloud clock (clouds.glsl)
 // Far ground (src/world.hpp, far tiles): drawn only on cells further from the camera than
 // this (the cells draw the nearer ones); 0 = off. Render-space cells line up with the world's.
 uniform float uFarClip = 0.0;
+uniform float uShadowSlack = 0.0;  // m more normal offset: a cell mesh fading (renderer.cpp)
 
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
 layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
@@ -46,8 +47,10 @@ out vec4 oColor;
 
 // 3x3 taps of bilinear 2x2 compares: a smooth ~4-texel-wide penumbra.
 float sampleCascade(int i, vec3 pos, vec3 n) {
-    // Normal offset scaled by texel size keeps flat and sloped surfaces free of acne.
-    vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i]), 1.0)).xyz;
+    // Normal offset scaled by texel size keeps flat and sloped surfaces free of acne. While a
+    // LOD fades (lod_fade.glsl) only the new LOD casts, and the old one's walls lie a little
+    // inside it (frames, recesses): reach past that gap so neither darkens the other.
+    vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;
     for (int y = -1; y <= 1; ++y)
