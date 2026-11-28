@@ -73,6 +73,13 @@ How the world is drawn and streamed, and why it is drawn that way.
   - Each 4 m paving slab has its own tone.
 - **Terrain layers** (`terrain.glsl`): grass, sand and dunes by height, rock by slope (and the
   4 m slope in uv.x, so far LODs keep their rock). Downtown slabs come from uv.y.
+  - **At a distance** the 2 m grass texture averages to flat colour, so larger scales take
+    over by the pixel's footprint (its area, so ground seen at a slant keeps detail across):
+    the grass texture again at 7.1 m and 23 m, turned, its contrast cubed (clumps and
+    tussocks), and a mottle of noise octaves 0.8–25 m, each faded out near the footprint and
+    the rest scaled up to keep the total contrast (`groundMottle`). Over tens of metres:
+    dry patches and, in some areas, worn bare earth. Sand gets a fainter mottle. View
+    `meadow`.
 - **Windows:** interior-mapped, so rooms show depth without geometry.
 
 ## Trees and plants

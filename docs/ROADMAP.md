@@ -24,9 +24,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-- **52 Ground at a distance:** seen from a few metres up, grass and bare ground keep a
-  distinct texture out to 100 m instead of averaging to flat colour: several scales of detail
-  whose contrast is kept up in the distance, and a coarse variation over tens of metres.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53a **Scale:** the world and the island 10 times wider each way, its mountains, coast and
     countryside to match; the town keeps its size. The plan stays fast to build (tests).

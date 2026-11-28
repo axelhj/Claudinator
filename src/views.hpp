@@ -31,7 +31,7 @@ constexpr View kViews[] = {
     // Zones (seed 42: neighbourhood positions from the --map).
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},
     {"suburb", {-1690.0f, 40.0f, -890.0f}, {-1600.0f, 0.0f, -790.0f}},
-    {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},  // a front yard
+    {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},  // a neighbourhood square, eye level
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
@@ -48,6 +48,7 @@ constexpr View kViews[] = {
     {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},  // a cul-de-sac on a slope
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
+    {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices

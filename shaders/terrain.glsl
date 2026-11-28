@@ -35,6 +35,23 @@ float terrainNoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
 }
 
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// Ground tone at a distance, about [-1, 1]: octaves of world noise (0.8 to 25 m), each faded
+// out as the pixel's footprint fp nears its scale (no shimmer), the rest scaled up to keep the
+// total contrast, so the ground stays mottled where the 2 m texture has averaged out.
+// n: the noise at 0.8, 2.3, 5.3, 9 and 25 m.
+float groundMottle(float fp, float n[5]) {
+    const float scale[5] = float[5](0.8, 2.3, 5.3, 9.0, 25.0), amp[5] = float[5](0.5, 0.6, 0.7, 0.8, 0.6);
+    float sum = 0.0, kept = 0.0, full = 0.0;
+    for (int i = 0; i < 5; ++i) {
+        float a = amp[i] * (1.0 - smoothstep(scale[i] * 0.15, scale[i] * 0.45, fp));
+        float clump = i < 3 ? smoothstep(0.25, 0.75, n[i]) : n[i];  // the small ones sharper: tufts
+        sum += a * (clump - 0.5), kept += a * a, full += amp[i] * amp[i];
+    }
+    return sum * min(sqrt(full / max(kept, 1e-3)), 2.5) * 2.5;
+}
+
 vec3 tangentNormal(vec4 detail) {
     vec3 t = vec3(detail.xy * 2.0 - 1.0, 0.0);
     t.z = sqrt(max(1.0 - dot(t.xy, t.xy), 0.0));
@@ -80,6 +97,28 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     vec3 grass = gA.rgb * mix(vec3(0.85, 1.0, 0.8), vec3(1.35, 1.2, 0.75), n3 * 0.8 + 0.2 * dune);
     vec3 sandC = sA.rgb * mix(1.0, 0.55, wet);
     float sandR = mix(sA.a, 0.35, wet);
+
+    // At a distance (fp: metres per pixel, the footprint's area, so seen at a slant it keeps
+    // detail across) the 2 m texture averages to flat colour; detail at larger scales takes
+    // over: the grass texture again at 7.1 m and 23 m (clumps and tussocks), turned, each as
+    // much as the scale below it has faded, and the mottle, stronger the more has faded. Dry
+    // patches over tens of metres, and worn bare earth in some.
+    float fp = max(sqrt(length(dFdx(world)) * length(dFdy(world))), 1e-4);
+    float faded = smoothstep(0.01, 0.12, fp), faded7 = smoothstep(0.05, 0.4, fp);
+    float n0 = terrainNoise(r2 * world / 0.8 + 31.0), n5 = terrainNoise(r4 * world / 5.3 + 5.0);
+    float m = groundMottle(fp, float[5](n0, n2, n5, n1, n4));
+    const mat2 turn7 = mat2(0.96, -0.28, 0.28, 0.96), turn23 = mat2(0.42, 0.91, -0.91, 0.42);
+    float mean = max(luma(textureLod(uAlbedo, vec3(uv, 0.0), 12.0).rgb), 1e-3);
+    float c7 = luma(texture(uAlbedo, vec3(turn7 * world / 7.1, 0.0)).rgb) / mean;
+    float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0, 0.0)).rgb) / mean;
+    grass *= pow(c7, 3.0 * faded) * pow(c23, 3.0 * faded7);  // the texture's own contrast is low
+    grass *= 1.0 + m * (0.08 + 0.1 * faded);
+    float dry = smoothstep(0.5, 0.8, 0.55 * n4 + 0.3 * n1 + 0.15 * n5);
+    grass = mix(grass, luma(grass) * vec3(1.25, 1.05, 0.6), 0.45 * dry);
+    float bare = smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
+    vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
+    grass = mix(grass, earth, bare);
+    sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
     TerrainSurface t;
     t.albedo = mix(grass, sandC, sand);
