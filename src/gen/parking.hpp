@@ -24,6 +24,6 @@ void dropCarsInTrees(std::vector<Plant>& cars, const std::vector<Plant>& plants)
 
 // A car model (work = vans and pickups mostly) and a paint, as parked cars pick them.
 Model pickModel(Rng& r, bool work);
-glm::vec3 pickPaint(Rng& r);
+glm::vec3 pickPaint(Rng& r, Model m);  // box vans get vivid boxes
 
 }  // namespace gen

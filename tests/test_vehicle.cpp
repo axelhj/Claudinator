@@ -69,7 +69,7 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
     gen::CellColliders cell;
     cell.cell = {0, 0};
     gen::Plant a{gen::Model::Sedan, {20.0f, 0.0f, 20.0f}, 0.0f, 1.0f, {0.8f, 0.1f, 0.1f}};
-    gen::Plant b{gen::Model::Hatchback, {20.0f, 0.0f, 45.0f}, 0.0f, 1.0f, {0.1f, 0.1f, 0.8f}};
+    gen::Plant b{gen::Model::Coupe, {20.0f, 0.0f, 45.0f}, 0.0f, 1.0f, {0.1f, 0.1f, 0.8f}};
     cell.cars = {a, b};
     cars.addCell(cell);
     for (int i = 0; i < 60; ++i) w.step();
@@ -196,7 +196,7 @@ TEST_CASE("vehicle: quick off the line; at speed full lock runs wide (the front 
 }
 
 TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a bump") {
-    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Hatchback, gen::Model::Pickup, gen::Model::Van}) {
+    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan}) {
         phys::World w;
         floor(w);
         gen::CellColliders bump;  // a 0.2 m hump across the road, 2 m long, at z = 40
@@ -226,14 +226,14 @@ TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a
                          << "; turn roll " << tilt * 57.3f << " deg, wheel up " << light << " s");
         CHECK(bumpSpeed > 30.0f);
         CHECK(air < 0.45f);   // a hop, not a flight
-        CHECK(lift < 0.8f);
+        CHECK(lift < (m == gen::Model::BoxVan ? 0.85f : 0.8f));  // the box van: tall and heavy
         CHECK(tilt < 0.15f);  // was 60 deg on two wheels, held up by the roll limiter
         CHECK(light < 0.1f);
     }
 }
 
 TEST_CASE("vehicle: every model gets going quickly") {
-    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Hatchback, gen::Model::Pickup, gen::Model::Van}) {
+    for (const gen::Model m : {gen::Model::Sedan, gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan}) {
         phys::World w;
         floor(w);
         phys::Vehicle car(w, gen::carSpec(m), {0.0f, 0.3f, -150.0f}, 0.0f);

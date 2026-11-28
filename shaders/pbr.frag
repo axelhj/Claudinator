@@ -8,6 +8,8 @@
 #include "foliage.glsl"
 #include "impostor.glsl"
 #include "lod_fade.glsl"
+
+const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 #include "clouds.glsl"
 
 in vec3 vWorldPos;
@@ -250,6 +252,10 @@ void main() {
         metallic = 0.0;
         occlusion = 1.0;
     }
+    // Car paint (Material::CarPaint): a satin base coat with a little metal flake, under a
+    // smooth clear coat (below).
+    bool paint = vMaterial == kCarPaintMaterial;
+    if (paint) roughness = 0.42, metallic = 0.12;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (vWindowId != 0u && vMaterial != kFenceMaterial && !leaf) {
@@ -324,6 +330,14 @@ void main() {
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
+    if (paint) {  // the clear coat: crisp sun glints and sky reflections over the base coat
+        const float kCoat = 0.05, aCoat = kCoat * kCoat;
+        float coatF = envBRDF(vec3(0.04), kCoat, NdotV).x;
+        float sunF = fresnelSchlick(max(dot(v, h), 0.0), vec3(0.04)).x;
+        float coatSpec = sunF * distributionGGX(NdotH, aCoat) * visibilitySmith(NdotL, NdotV, aCoat);
+        color = color * (1.0 - coatF) + coatSpec * kSunColor * kSunIlluminance * NdotL * shadow +
+                occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
+    }
     color += emissive * (1.0 - envF);  // light from rooms: less gets out at grazing angles
 
     oColor = vec4(applyFog(color, uCameraPos, vWorldPos), 1.0);

@@ -13,11 +13,15 @@ namespace gen {
 
 Model pickModel(Rng& r, bool work) {
     const float u = r.uniform();
-    if (work) return u < 0.4f ? Model::Van : u < 0.8f ? Model::Pickup : Model::Sedan;
-    return u < 0.4f ? Model::Sedan : u < 0.68f ? Model::Hatchback : u < 0.86f ? Model::Pickup : Model::Van;
+    if (work) return u < 0.35f ? Model::Van : u < 0.65f ? Model::BoxVan : u < 0.85f ? Model::Suv : Model::Sedan;
+    return u < 0.4f ? Model::Sedan : u < 0.6f ? Model::Coupe : u < 0.88f ? Model::Suv : u < 0.94f ? Model::Van : Model::BoxVan;
 }
 
-glm::vec3 pickPaint(Rng& r) {
+glm::vec3 pickPaint(Rng& r, Model m) {
+    static constexpr glm::vec3 kVivid[] = {  // box vans' boxes
+        {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
+        {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
+    if (m == Model::BoxVan) return r.pick(kVivid);
     static constexpr glm::vec3 kPaints[] = {
         {0.85f, 0.85f, 0.83f}, {0.85f, 0.85f, 0.83f}, {0.02f, 0.02f, 0.02f}, {0.02f, 0.02f, 0.025f},
         {0.5f, 0.52f, 0.55f},  {0.5f, 0.52f, 0.55f},  {0.2f, 0.21f, 0.22f},  {0.45f, 0.03f, 0.03f},
@@ -110,7 +114,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 if (!r.chance(occupancy(plan.zoneAt(p)))) continue;
                 const Model m = pickModel(r, false);
                 const glm::dvec2 along = p + dir * double(r.uniform(-0.6f, 0.6f));
-                const glm::vec3 paint = pickPaint(r);
+                const glm::vec3 paint = pickPaint(r, m);
                 // Downtown, a few are taxis waiting at the kerb (their own draw: the rest stay).
                 const bool taxi = plan.zoneAt(p) == grid::Zone::Downtown &&
                                   rng::hash(plan.seed(), kSalt, 0x7A11, std::int64_t(ri), k, side) % 100 < 12;
@@ -142,7 +146,8 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             if (std::max(left, right) < 2.6f) continue;
             const float x = right >= left ? (f.max.x + l.max.x) * 0.5f : (f.min.x + l.min.x) * 0.5f;
             const glm::dvec2 p = lotPoint(b, origin, x, f.max.y - 2.6f);
-            out.push_back(car(pickModel(r, false), p, street, ground(p), origin, pickPaint(r)));
+            const Model m = pickModel(r, false);
+            out.push_back(car(m, p, street, ground(p), origin, pickPaint(r, m)));
         } else if (b.type == BuildingType::Villa && r.chance(0.7f)) {
             // On the driveway, nose to the garage (or beside the house without one).
             const std::vector<LocalBox> g = villaBoxes(randomBuilding(b.type, b.seed, l, 0).villa);
@@ -150,17 +155,19 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             const float y = g.empty() ? f.max.y - 2.6f : g[0].max.z + 3.0f;
             if (x + 1.2f > l.max.x || y + 2.5f > l.max.y) continue;
             const glm::dvec2 p = lotPoint(b, origin, x, y);
-            out.push_back(car(pickModel(r, false), p, -street, ground(p), origin, pickPaint(r)));
+            const Model m = pickModel(r, false);
+            out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
         } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
             // Nose-in spaces along the front, 3 m apart.
             for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {
                 if (!r.chance(0.45f)) continue;
                 const glm::dvec2 p = lotPoint(b, origin, x, f.max.y + 3.0f);
-                out.push_back(car(pickModel(r, true), p, -street, ground(p), origin, pickPaint(r)));
+                const Model m = pickModel(r, true);
+                out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
             }
         } else if (b.type == BuildingType::Barn && r.chance(0.7f)) {
             const glm::dvec2 p = lotPoint(b, origin, f.max.x + 2.5f, f.centre().y);
-            out.push_back(car(Model::Pickup, p, street, ground(p), origin, pickPaint(r)));
+            out.push_back(car(Model::Suv, p, street, ground(p), origin, pickPaint(r, Model::Suv)));
         }
     }
 }

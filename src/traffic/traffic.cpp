@@ -150,7 +150,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
         const glm::dvec2 d = l.dir(s);
         gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
-        glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r);
+        glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);
         if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
             model = gen::Model::Taxi, paint = gen::kTaxiPaint;
         const gen::CarSpec spec = gen::carSpec(model);

@@ -105,7 +105,9 @@ std::vector<Plant> plantShowcase() {
     for (int m = 0; m < kModelCount; ++m) {
         if (isCar(Model(m))) {  // cars side on in a row south of the cube, 7 m apart
             const float x = (float(m - int(Model::Sedan)) - 1.5f) * 7.0f;
-            const glm::vec3 paint[] = {{0.6f, 0.05f, 0.04f}, {0.1f, 0.2f, 0.5f}, {0.85f, 0.85f, 0.8f}, {0.12f, 0.3f, 0.2f}};
+            const glm::vec3 paint[] = {{0.6f, 0.05f, 0.04f}, {0.1f, 0.2f, 0.5f}, {0.85f, 0.85f, 0.8f}, {0.12f, 0.3f, 0.2f},
+                                       {0.02f, 0.22f, 0.6f}, kTaxiPaint};
+            static_assert(std::size(paint) == std::size_t(kModelCount - int(Model::Sedan)));
             out.push_back({Model(m), {x, 0.0f, -14.0f}, 1.5708f, 1.0f, paint[m - int(Model::Sedan)]});
             continue;
         }

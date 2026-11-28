@@ -69,7 +69,7 @@ sky, materials and impostors.
 - **Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
-  Cars: `car` (models), `parking` (slots per cell).
+  Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).
 - **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.

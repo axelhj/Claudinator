@@ -23,10 +23,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **62 Cars that flow:**
-  - 62a **Bodies:** rounded roofs, corners and sides from more polygons and smooth normals,
-    wheel arches with flares and liners; low-metallic paint with a clear-coat sheen in the sun.
-    Models: a sports coupe, a family sedan (and the taxi), an SUV, a utility van, a small box
-    van with colourful sides and chrome trim round the box.
   - 62b **Lights and plates:** head- and taillights (glowing at night), registration plates
     drawn like small road signs.
 - **63 Houses:**

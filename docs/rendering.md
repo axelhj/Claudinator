@@ -61,7 +61,7 @@ How the world is drawn and streamed, and why it is drawn that way.
   haze. View `inland`.
 - **Plants and parked cars** ride instancing per 64 m group, with their own distance LOD
   ([trees and plants](#trees-and-plants)). Parked cars are plant models: their instance tint is the paint,
-  which `pbr.vert` skips on glass, aluminium and rubber.
+  which `pbr.vert` skips on trim paint, glass, aluminium and rubber.
 
 ### Budget
 - **Target:** a release flyover at ≥ 60 fps with p99 < 33 ms on the GTX 1650.
@@ -109,6 +109,17 @@ How the world is drawn and streamed, and why it is drawn that way.
     dry patches and, in some areas, worn bare earth. Sand gets a fainter mottle. View
     `meadow`.
 - **Windows:** interior-mapped, so rooms show depth without geometry.
+- **Cars** (`gen/car`, `car_body`; views `cars`, `vans`): a sedan (and the taxi), a coupe, an
+  SUV, a van and a box van (pickModel: work lots get the vans).
+  - Each body is one loft along the car (smooth normals): sections rounded at their corners,
+    the ends rounded in plan, the glasshouse leaning in, its height folding down to the bonnet
+    and boot. At LOD 0 the wheel arches lift the sections' undersides over the wheels with a
+    flare round them; the underside is dark, so the arches show liners. Glass where a strip
+    of side or roof lies between the pillars. About 1,900 triangles near, 360 at LOD 1.
+  - A box van's box takes the paint (vivid colours, `pickPaint`) with a white stripe and
+    chrome on every edge; its cab is white trim paint.
+  - Paint (`pbr.frag`): a satin, slightly metallic base coat under a smooth clear coat, so the
+    sun glints and the sky reflects sharply over the colour.
 
 ## Trees and plants
 

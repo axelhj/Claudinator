@@ -14,12 +14,12 @@
 using gen::Model;
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
-    for (Model m : {Model::Sedan, Model::Hatchback, Model::Pickup, Model::Van, Model::Taxi}) {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
             const std::vector<Vertex> v = gen::carMesh(m, lod);
-            mesh_checks::checkValid(v);
+            mesh_checks::checkValid(v, 0.3f);  // smooth normals
             glm::vec3 lo(1e9f), hi(-1e9f);
             for (const Vertex& x : v) lo = glm::min(lo, x.pos), hi = glm::max(hi, x.pos);
             CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));

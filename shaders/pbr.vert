@@ -76,8 +76,9 @@ void main() {
             scale *= 1.0 - smoothstep(30.0, 45.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
-        // The tint colours plants and car paint; glass, aluminium and rubber keep their colour.
-        if (aMaterial != 9u && aMaterial != 10u && aMaterial != 20u) color *= iTintScale.rgb;
+        // The tint colours plants and car paint; trim paint (a box van's cab, a taxi's sign),
+        // glass, aluminium and rubber keep their colour.
+        if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u) color *= iTintScale.rgb;
     }
     vWorldPos = pos + uOffset;
     vNormal = normal;
