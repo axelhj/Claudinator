@@ -25,7 +25,7 @@ commands and controls are in `CLAUDE.md`.
 - **Not until needed:** ECS, scene graph, editor, asset pipeline, splines.
 
 ## How we work
-- **Steps under about 7 min:** one idea, about 1–3 files; split anything bigger first.
+- **Steps of at least about 11 min:** one area of work each; split only what is much bigger.
   Questions to the user go as numbered plain text.
 - **Every step:**
   - a release build with zero warnings;
@@ -41,7 +41,8 @@ commands and controls are in `CLAUDE.md`.
 Check new work against this before showing it.
 - **No visible grids:**
   - Streets curve, branch and end in cul-de-sacs.
-  - Only downtown has a grid, and an irregular one.
+  - Only town centres have a grid feel (downtown and the small centres), loose and
+    irregular.
   - Nothing lines up with the cells.
 - **Houses:**
   - Modest, varied, unevenly placed: 1–3 storeys, 2–3 windows across.
@@ -58,6 +59,9 @@ Check new work against this before showing it.
   - Lush, mixed forest, not uniform rings.
 - **Roads:** kerbs and sidewalks join up. No floating discs, and no kerb rings in
   junctions.
+- **Ground:** grass and bare ground keep a visible texture out to 100 m.
+- **Play:** few markers at once; the map shows where things are. Crashes and cars should
+  feel physical (handbrake turns, locking brakes, roll-overs, wrecks that burn).
 - **Trees:**
   - Full crowns of leaf cards round see-through shells, with no opaque balls.
   - Detail out to about 120–150 m.
