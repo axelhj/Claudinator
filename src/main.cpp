@@ -1,11 +1,7 @@
 // town: window, GL 4.6 core context, input, ImGui overlay, main loop. Flags: options.hpp.
-// Controls: left-click the scene to capture the mouse for looking (Esc releases it and opens
-//           the menu: menu.hpp), or hold the right button to look. Fly: WASD move, Q/E down/up,
-//           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
-//           WASD run, Space jump, Shift sprint, Ctrl walk, F draw / holster, right click
-//           (mouse captured) aim on / off, left click fire, E get in / out of a car (WASD drive,
-//           Space handbrake).
-//           F5 reload shaders.
+// Controls (CLAUDE.md): click to capture the mouse (Esc frees it, menu.hpp) or hold the right
+// button to look; fly with WASD, Q/E, Shift, wheel = speed; Tab: third person (play.hpp) and
+// back; M the map (map_view.hpp); F5 reloads shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
@@ -222,6 +218,7 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
+                    if (event.key.key == SDLK_M && playing) game->map.toggle(game->at()), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
@@ -232,7 +229,7 @@ bool run(const Options& opt) {
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                    if ((uiMouse && !captured) || menu.open) break;
+                    if ((uiMouse && !captured) || menu.open || game->map.open()) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
                     // Right button: aim on / off in play (one button at a time on a touchpad),
@@ -273,7 +270,7 @@ bool run(const Options& opt) {
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
-        } else if (menu.open) {  // paused
+        } else if (menu.open || game->map.open()) {  // paused (the menu, the map)
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
@@ -316,6 +313,7 @@ bool run(const Options& opt) {
         renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && play.settled() ? acted + dt : 0.0f;
+        if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : 2.0f))
                       ? settled + 1 : 0;

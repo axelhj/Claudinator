@@ -21,10 +21,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
-- **46 Missions in play:**
-  - 46b **Map:** M opens a full-screen map of the island (water, land, roads, the highway
-    and its viaduct in orange) with the player, the offered starts in series colours and a
-    run's next point. Pan with the mouse, zoom with the wheel.
 - **47 Sound fixes:** footsteps become a soft, low thud (a padded heel and a scuff) when a
   foot plants on the ground (the animator's foot contacts, the player standing), not by
   distance walked; the old step sound (a pan-like knock) becomes the fence hit. Engines lose

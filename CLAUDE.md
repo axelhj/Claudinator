@@ -27,6 +27,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act watch --shot out.png  # traffic, camera at the view
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
+./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
@@ -36,11 +37,11 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out (a stopped taxi too) or take a mission, Backspace give it up), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out (a stopped taxi too) or take a mission, Backspace give it up, M the map), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (window, loop), `game.hpp` (`Game` per seed: world, people, play, missions), `hud.hpp` (compass, timer), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (window, loop), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked

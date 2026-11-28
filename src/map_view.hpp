@@ -1,0 +1,108 @@
+// The in-game map (app only: ImGui and GL). M opens it while playing (the game pauses, the
+// mouse is free); it shows the island (town::mapImage, built on a thread when the game starts)
+// with the player as an arrow, the offered mission starts as dots in their series colours and a
+// run's next point as a ring. Drag to pan, the wheel zooms round the cursor.
+#pragma once
+
+#include "gl.hpp"
+#include "hud.hpp"
+#include "map_image.hpp"
+#include "missions/director.hpp"
+
+#include <imgui.h>
+
+#include <glm/glm.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <future>
+#include <vector>
+
+class MapView {
+public:
+    static constexpr int kSize = 2048;  // pixels a side, 8 m each
+
+    explicit MapView(const town::Plan& plan)
+        : pending_(std::async(std::launch::async, [&plan] { return town::mapImage(plan, kSize); })) {}
+
+    bool open() const { return open_; }
+    // Opens on the player (about 2.5 km tall), or closes.
+    void toggle(glm::dvec2 player) {
+        open_ = !open_;
+        if (open_) centre_ = player, mpp_ = 2500.0 / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
+    }
+
+    // Draws the open map over everything; facing: the player's view direction (xz).
+    void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips) {
+        if (!open_) return;
+        upload();
+        ImGuiIO& io = ImGui::GetIO();
+        const ImVec2 size = io.DisplaySize;
+        const glm::dvec2 mid(size.x * 0.5, size.y * 0.5);
+        const auto screen = [&](glm::dvec2 w) { const glm::dvec2 s = mid + (w - centre_) / mpp_; return ImVec2(float(s.x), float(s.y)); };
+        const auto world = [&](ImVec2 s) { return centre_ + (glm::dvec2(s.x, s.y) - mid) * mpp_; };
+        // Zoom round the cursor; drag to pan.
+        if (io.MouseWheel != 0.0f) {
+            const glm::dvec2 under = world(io.MousePos);
+            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * grid::kWorldHalf / std::max(1.0f, size.y));
+            centre_ += under - world(io.MousePos);
+        }
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
+        centre_ = glm::clamp(centre_, glm::dvec2(-grid::kWorldHalf), glm::dvec2(grid::kWorldHalf));
+
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
+        if (tex_) {
+            const glm::dvec2 a = town::mapPixel(world({0, 0}), kSize) / double(kSize);
+            const glm::dvec2 b = town::mapPixel(world(size), kSize) / double(kSize);
+            dl->AddImage(ImTextureID(std::uintptr_t(tex_.get())), {0, 0}, size, {float(a.x), float(a.y)}, {float(b.x), float(b.y)});
+        } else {
+            dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
+        }
+        for (const missions::Blip& b : blips) {
+            const ImVec2 p = screen(b.at);
+            if (b.objective) {
+                dl->AddCircle(p, 11.0f, IM_COL32(0, 0, 0, 220), 0, 6.0f);
+                dl->AddCircle(p, 11.0f, hud::colourOf(b.colour), 0, 3.5f);
+            } else {
+                dl->AddCircleFilled(p, 8.0f, IM_COL32(0, 0, 0, 220));
+                dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
+            }
+        }
+        const float f = glm::length(facing);
+        hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
+        // A scale bar and the keys.
+        const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));  // 1, 2 or 5 of them
+        const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
+        const float px = float(metres / mpp_), y = size.y - 30.0f;
+        dl->AddRectFilled({16.0f, y - 30.0f}, {std::max(330.0f, 40.0f + px), size.y - 10.0f}, IM_COL32(15, 15, 20, 190));
+        dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
+        char text[64];
+        std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
+        dl->AddText({30.0f + px, y - 8.0f}, IM_COL32(255, 255, 255, 255), text);
+        dl->AddText({26.0f, y - 24.0f}, IM_COL32(220, 220, 220, 255), "M close   drag to pan   wheel to zoom");
+    }
+
+private:
+    void upload() {
+        if (tex_ || !pending_.valid() || pending_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        const std::vector<std::uint8_t> rgba = pending_.get();
+        GLuint id = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &id);
+        tex_ = gl::Texture(id);
+        glTextureStorage2D(id, 1 + int(std::log2(double(kSize))), GL_RGBA8, kSize, kSize);
+        glTextureSubImage2D(id, 0, 0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glGenerateTextureMipmap(id);
+        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+
+    std::future<std::vector<std::uint8_t>> pending_;
+    gl::Texture tex_;
+    bool open_ = false;
+    glm::dvec2 centre_{0.0};
+    double mpp_ = 4.0;  // metres per screen pixel
+};

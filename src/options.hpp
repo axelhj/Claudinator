@@ -124,7 +124,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--act") {
                 o.act = v;
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
-                     o.act == "knock" || o.act == "watch" || o.act == "talk";
+                     o.act == "knock" || o.act == "watch" || o.act == "talk" || o.act == "map";
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;
             else ok = false;
             if (!ok) return bad("bad value for", argv[i - 1]);

@@ -6,6 +6,7 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "hud.hpp"
+#include "map_view.hpp"
 #include "trophy_draw.hpp"
 #include "people.hpp"
 #include "play.hpp"
@@ -25,8 +26,10 @@ struct Game {
     Play play;
     missions::Director missions;
     missions::Givers givers{people};
+    MapView map;
     Game(std::uint32_t s, int threads)
-        : seed(s), world(s, threads), people(s), play(world.plan(), &people), missions(world.plan(), progressFile()) {}
+        : seed(s), world(s, threads), people(s), play(world.plan(), &people), missions(world.plan(), progressFile()),
+          map(world.plan()) {}
 
     static std::filesystem::path progressFile() {
         const char* base = SDL_GetBasePath();
@@ -76,11 +79,13 @@ struct Game {
         play.spawn({float(at.x), float(at.y)}, float(std::atan2(d.x, -d.y)));
         return true;
     }
-    // The HUD while playing: a talking giver's offer, or the compass, timer and outcome.
-    void overlay(const Camera& cam) const {
+    // The HUD while playing: the map if open, a talking giver's offer, or the compass, timer
+    // and outcome.
+    void overlay(const Camera& cam) {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
-        if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
         std::vector<missions::Blip> blips = missions.blips(at(), play.inTaxi());
+        if (map.open()) return map.draw(at(), {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
+        if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));

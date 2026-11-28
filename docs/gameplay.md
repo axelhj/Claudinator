@@ -156,6 +156,12 @@ runs and one of taxi fares.
   crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
   count under it, and an arrow at the screen edge points to an objective off screen.
+- **Map** (`map_view`, `map_image`): M while playing opens a full-screen map and pauses the
+  game. The island is drawn once per game on a thread (2048 px, 8 m each: land shaded by
+  height, plots as light blocks, streets thin, main roads white, the highway orange and
+  brighter on its viaduct; tested). The player is an arrow, offered starts are dots in their
+  series colours, a run's next point is a ring. Drag pans, the wheel zooms round the cursor;
+  a scale bar in the corner. `--act map` opens it for a shot.
 - **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
   passes. A timed run fails at 0:00. Backspace gives a run up. Either way the end shows for
   4 s in the middle ("MISSION PASSED", or "MISSION FAILED" and why); a failed run can be

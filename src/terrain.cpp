@@ -154,7 +154,7 @@ Sample Island::sample(glm::dvec2 xz) const {
     return s;
 }
 
-std::vector<std::uint8_t> debugMap(const Island& island, int size) {
+std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre) {
     const double texel = 2.0 * grid::kWorldHalf / size;
     const auto at = [&](int x, int y) {
         return glm::dvec2(-grid::kWorldHalf + (x + 0.5) * texel,
@@ -194,7 +194,7 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size) {
                     c *= 0.7;
             }
             const glm::dvec2 p = at(x, y);
-            if (glm::length(p - grid::kTownCentre) < 2.5 * texel) c = {0.9, 0.1, 0.1};
+            if (centre && glm::length(p - grid::kTownCentre) < 2.5 * texel) c = {0.9, 0.1, 0.1};
             for (int k = 0; k < 3; ++k)
                 rgb[(std::size_t(y) * size + x) * 3 + k] =
                     static_cast<std::uint8_t>(std::clamp(c[k], 0.0, 1.0) * 255.0 + 0.5);
