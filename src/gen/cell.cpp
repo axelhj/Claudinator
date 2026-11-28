@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 
+#include "gen/airfield.hpp"
 #include "gen/city_ground.hpp"
 
 #include "gen/field_mesh.hpp"
@@ -244,6 +245,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
+    addAirfields(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);

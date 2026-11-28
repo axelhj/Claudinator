@@ -2,10 +2,13 @@
 // near neighbourhoods, and junctions where main roads cross other roads (see roads.hpp).
 #include "roads.hpp"
 
+#include "airfields.hpp"
+
 #include "rng.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace town {
 namespace {
@@ -126,6 +129,41 @@ void nodeCrossings(RoadNet& net) {
             for (int guard = 0; guard < 16 && nodeOne(roads[i], roads[j], skip); ++guard) {
             }
         }
+    }
+}
+
+void linkAirfields(RoadNet& net, const std::vector<Airfield>& airfields) {
+    for (const Airfield& a : airfields) {
+        const glm::dvec2 gate = a.gate(), behind = a.at(kGateU, a.apronTo() + 40.0);
+        double best = std::numeric_limits<double>::max();
+        std::size_t road = 0, seg = 0;
+        glm::dvec2 at{0.0};
+        for (const bool highways : {false, true}) {
+            if (best < 1e17) break;
+            for (std::size_t i = 0; i < net.roads.size(); ++i) {
+                const Road& r = net.roads[i];
+                if (r.hood >= 0 || r.kind != (highways ? RoadKind::Highway : RoadKind::Arterial)) continue;
+                if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == i; })) continue;
+                for (std::size_t k = 1; k < r.pts.size(); ++k) {
+                    const glm::dvec2 p = r.pts[k - 1], d = r.pts[k] - p;
+                    const glm::dvec2 q = p + d * std::clamp(glm::dot(behind - p, d) / std::max(glm::dot(d, d), 1e-9), 0.0, 1.0);
+                    const double e = glm::length(q - behind);
+                    if (e < best && a.local(q).y > a.apronFrom() + 20.0 && !a.covers(q, 30.0)) best = e, road = i, seg = k, at = q;
+                }
+            }
+        }
+        if (best > 1e17) continue;
+        std::vector<glm::dvec2>& pts = net.roads[road].pts;
+        if (glm::length(at - pts[seg - 1]) < kSnap) at = pts[seg - 1];
+        else if (glm::length(at - pts[seg]) < kSnap) at = pts[seg];
+        else pts.insert(pts.begin() + std::ptrdiff_t(seg), at);
+        Road r{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, {at}};
+        r.town = -1;
+        const double len = glm::length(behind - at);
+        for (int i = 1, n = int(len / 150.0); i < n; ++i) r.pts.push_back(glm::mix(at, behind, double(i) / n));
+        if (len > 5.0) r.pts.push_back(behind);
+        r.pts.push_back(gate);
+        net.roads.push_back(std::move(r));
     }
 }
 

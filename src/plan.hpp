@@ -1,8 +1,9 @@
 // The town plan of one seed (pure, read-only once built, shared by the cell workers): the
-// island, its neighbourhoods, the zone of every point, the road network, the building plots
-// and the farm tracks.
+// island, its neighbourhoods, the zone of every point, the airfields, the road network, the
+// building plots and the farm tracks.
 #pragma once
 
+#include "airfields.hpp"
 #include "fields.hpp"
 #include "grid.hpp"
 #include "neighbourhood.hpp"
@@ -28,6 +29,13 @@ public:
     std::uint64_t seed() const { return island_.seed(); }
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
     const std::vector<Town>& towns() const { return towns_; }  // the home town first
+    const std::vector<Airfield>& airfields() const { return airfields_; }
+    // On an airfield's pad (grown by margin): no fields, farms or trees there.
+    bool onAirfield(glm::dvec2 p, double margin = 0.0) const {
+        for (const Airfield& a : airfields_)
+            if (a.covers(p, margin)) return true;
+        return false;
+    }
     const RoadNet& roads() const { return roads_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const std::vector<Track>& tracks() const { return tracks_; }
@@ -42,7 +50,7 @@ public:
     // ground (3 more samples).
     bool farmland(glm::dvec2 p, bool steep = true) const {
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
-        return r.hood < 0 && !r.green && land(p).cultivation > 0.5;
+        return r.hood < 0 && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0);
     }
     Land land(glm::dvec2 p) const { return landAt(island_, roads_, p); }
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
@@ -51,6 +59,7 @@ private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
+    std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     RoadNet roads_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;

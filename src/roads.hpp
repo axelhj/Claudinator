@@ -13,6 +13,7 @@
 // streets it crosses: there it has no junction, the streets run on beneath.
 #pragma once
 
+#include "airfields.hpp"
 #include "neighbourhood.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -140,8 +141,10 @@ double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road
 
 // The roads between `towns` (their routes) join each end to the nearest point of its town's
 // streets where the route leaves the town's neighbourhoods.
+// Each airfield gets an access road (a country road) from the nearest main road on its apron's
+// side to its gate, joining that road at a new vertex.
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                   const std::vector<Town>& towns = {});
+                   const std::vector<Town>& towns = {}, const std::vector<Airfield>& airfields = {});
 
 // Building blocks of buildRoads (road_links.cpp); `verts` are each neighbourhood's street points.
 // Downtown street ends at or past the ring, heading out, carry on (an arterial) to the nearest
@@ -168,6 +171,9 @@ void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
 // shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
 void nodeCrossings(RoadNet& net);
+// The airfields' access roads (see buildRoads), from a country road or an arterial between
+// towns (a highway off its viaducts if none is near), never across the runway.
+void linkAirfields(RoadNet& net, const std::vector<Airfield>& airfields);
 // One neighbourhood's streets (streets.cpp); empty if it has no room for any. A residential or
 // office neighbourhood (not a suburb) also gets its square, if one fits.
 std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,

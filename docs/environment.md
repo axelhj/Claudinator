@@ -128,6 +128,20 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - It crosses at most half a field to the nearest road and ends where it first meets one.
   - Where that route would cross built land or sea, it goes straight from the yard's edge
     instead.
+- **Airfields** (`airfields.cpp`, `gen/airfield.cpp`; views `airstrip`, `airbase`):
+  - An airstrip 4–12 km from the town (a 1,200 × 30 m asphalt runway) and an air force base
+    at least 16 km out on the mainland (2,400 × 45 m, concrete).
+  - The site is the flattest found (sampled every 100 m over the pad, 12 headings), on land,
+    clear of the neighbourhoods, the cities and the routes between towns. Its pad is levelled
+    into the terrain (`terrain::Pad`, through `Island::ground`), blending back over 80 m. No
+    fields, farmsteads or trees on it.
+  - Along one side lies a 240 × 130 m concrete apron, facing the nearest road between towns;
+    a country road runs from that road (a new vertex, so a junction) to the apron's gate, so it
+    never crosses the runway.
+  - Markings (not at LOD 2): edge lines, centre line dashes, threshold bars, aiming points, a
+    yellow taxi line to the hangar. A big barn-style hangar (red with white trim at the
+    airstrip, olive at the base) stands open to the runway; a control tower by the gate.
+    Colliders: its walls, a roof box, the tower. On the map: the runway dark, the apron pale.
 
 ### Cells (`gen::generateCell`, on worker threads)
 - **Placements:**

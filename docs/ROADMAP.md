@@ -26,11 +26,8 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **66 Flying:**
-  - 66a **Airfields:** an airstrip well out from the larger cities with a big barn-style
-    hangar and a Cessna-size plane or a business jet in it; a distant air force base with a
-    fighter. On the map.
-
-  - 66b **Planes:** W/S throttle, left/right arrows roll, up/down arrows pitch, a/d arrows rudder,
+  - 66b **Planes:** a Cessna-size plane or a business jet in the airstrip's hangar, a fighter
+    on the air force base's apron (`gen::hangarOf`); E takes one. W/S throttle, left/right arrows roll, up/down arrows pitch, a/d arrows rudder,
     Q the landing gear, Space wheel brakes and airbrake; lift from speed (off at about 250
     km/h); top speed 350 km/h (Cessna), 900 (jet), Mach 2.5 (fighter).
   - 66c **News helicopter:** on a small building's roof (a fixed place in the home town); E
@@ -44,3 +41,12 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
   - 68a **Detailed bodies:** a smooth high-poly body and face in place of the boxy one.
   - 68b **Skin and cloth:** skin a little shiny (sebum) and slightly translucent (light
     wrapping into it), not perfectly smooth; clothes with faked creases and a weave.
+- **69 Street life** (decorative):
+  - 69a **Storefronts and carports:** some buildings get shop fronts (big windows, a sign, an
+    awning) on their street side; some houses a carport.
+  - 69b **Benches** along city sidewalks and in parks and squares.
+- **70 Landscape:**
+  - 70a **Hills and old trees:** the flat land gets more hills, mostly smooth, and now and
+    then an ancient, very tall tree.
+  - 70b **Twistier roads:** country roads and highways wind more; a city may take in hills,
+    its roads twisting up them; neighbouring cities may grow into one metropolis.

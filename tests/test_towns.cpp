@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods theirs, linked by roads over land") {
     for (const std::uint64_t seed : {42ull, 7ull}) {
@@ -78,7 +79,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
             }
         }
-        // One road per link: a highway to a town, a country road to a village.
+        // One road per link: a highway to a town, a country road to a village or an airfield.
         int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
@@ -89,8 +90,9 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         }
         MESSAGE("seed " << seed << ": " << towns.size() << " towns, " << villages << " villages on the mainland, " << farVillages
                         << " on the island, " << links << " links (" << country << " country roads)");
-        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged);  // a bridge splits its link in three
-        CHECK(country == villages + farVillages);
+        const int access = int(plan.airfields().size());  // each airfield's road
+        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);  // a bridge splits its link in three
+        CHECK(country == villages + farVillages + access);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
         CHECK(cities == town::kCities);
         CHECK(farCities >= 1);
@@ -179,4 +181,47 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     CHECK(graded > 10);
     CHECK(checked > 300);
     CHECK(steepest < 0.2);  // the router allows 11 % between its nodes, 120 m apart
+}
+
+TEST_CASE("airfields: an airstrip out from the town and a far air force base, levelled, clear, reached by road") {
+    for (const std::uint64_t seed : {42ull, 7ull}) {
+        CAPTURE(seed);
+        const town::Plan& plan = planOf(seed);
+        const auto& fields = plan.airfields();
+        REQUIRE(fields.size() == 2);
+        CHECK_FALSE(fields[0].military);
+        CHECK(fields[1].military);
+        const double home0 = glm::length(fields[0].centre - grid::kTownCentre), home1 = glm::length(fields[1].centre - grid::kTownCentre);
+        CHECK(home0 >= town::kStripFrom);
+        CHECK(home0 <= town::kStripTo);
+        CHECK(home1 >= town::kBaseFrom);
+        for (const town::Airfield& a : fields) {
+            std::printf("seed %llu airfield %s at (%.0f, %.0f) height %.1f along (%.2f, %.2f) side (%.2f, %.2f)\n",
+                        (unsigned long long)seed, a.military ? "base" : "strip", a.centre.x, a.centre.y, a.height,
+                        a.along.x, a.along.y, a.side.x, a.side.y);
+            const terrain::Island& island = plan.island();
+            // Flat over the runway and apron, on land.
+            for (double u = -a.length * 0.5; u <= a.length * 0.5; u += 50.0)
+                for (const double v : {-a.width * 0.5, 0.0, a.apronFrom(), a.apronTo()}) {
+                    const glm::dvec2 p = a.at(u, v);
+                    CHECK(island.ground(p) == doctest::Approx(a.height));
+                    CHECK(island.shore(p) > 0.0);
+                    CHECK_FALSE(plan.farmland(p));
+                }
+            // No neighbourhood on it, no road across the runway, and one road ends at the gate.
+            CHECK(plan.region(a.centre).hood < 0);
+            bool reached = false;
+            int across = 0;
+            for (const town::Road& r : plan.roads().roads) {
+                reached = reached || glm::length(r.pts.back() - a.gate()) < 0.5;
+                for (std::size_t i = 1; i < r.pts.size(); ++i)
+                    for (double t = 0.0; t <= 1.0; t += 0.02) {
+                        const glm::dvec2 q = a.local(glm::mix(r.pts[i - 1], r.pts[i], t));
+                        across += std::abs(q.x) < a.length * 0.5 + 20.0 && std::abs(q.y) < a.width * 0.5 + 15.0;
+                    }
+            }
+            CHECK(across == 0);
+            CHECK(reached);
+        }
+    }
 }

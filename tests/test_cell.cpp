@@ -1,3 +1,4 @@
+#include "gen/airfield.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -306,4 +307,47 @@ TEST_CASE("buildings: foundations reach from the pad down to the ground, no deep
     CHECK(deep == 0);
     CHECK(placements > 30);
     CHECK(reaching == placements);
+}
+
+TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar open to the runway, its colliders") {
+    const town::Plan& plan = plan42();
+    REQUIRE_FALSE(plan.airfields().empty());
+    for (const town::Airfield& a : plan.airfields()) {
+        const Hangar h = hangarOf(a);
+        const glm::dvec2 mid = a.at(h.u, (h.front + h.back) * 0.5);
+        const grid::CellCoord cell = grid::cellAt(mid.x, mid.y);
+        for (int lod = 0; lod < kLodCount; ++lod) {
+            CAPTURE(lod);
+            std::vector<Vertex> v;
+            addAirfields(v, plan, cell, lod);
+            REQUIRE_FALSE(v.empty());
+            CHECK(v.size() % 3 == 0);
+            mesh_checks::checkValid(v, 0.99f);
+            int steel = 0, flat = 0, under = 0;
+            for (const Vertex& x : v) {
+                steel += x.material == std::uint32_t(Material::CorrugatedSteel);
+                if (x.normal.y < 0.999f || x.pos.y > a.height + 0.1) continue;
+                ++flat;
+                under += x.pos.y < a.height;
+            }
+            CHECK(steel > 0);
+            CHECK(flat > 0);
+            CHECK(under == 0);
+        }
+        std::vector<ColliderBox> boxes;
+        airfieldBoxes(boxes, plan, cell);
+        CHECK(boxes.size() == 8);  // back, sides, jambs, lintel, roof, tower
+        // Through the door: the hangar's middle at head height, and the door's, are clear.
+        for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
+            const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
+            const glm::vec3 q(float(p.x), float(a.height + 2.0), float(p.y));
+            for (const ColliderBox& b : boxes) {
+                const glm::vec3 d = q - b.centre;
+                const glm::vec2 f = b.forward, r(f.y, -f.x);
+                const bool inside = std::abs(d.x * r.x + d.z * r.y) <= b.half.x && std::abs(d.y) <= b.half.y &&
+                                    std::abs(d.x * f.x + d.z * f.y) <= b.half.z;
+                CHECK_FALSE(inside);
+            }
+        }
+    }
 }

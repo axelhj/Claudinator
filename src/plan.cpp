@@ -9,11 +9,15 @@ Plan::Plan(std::uint64_t seed)
     : island_(seed),
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_)),
-      roads_(buildRoads(island_, hoods_, towns_)),
+      airfields_(placeAirfields(island_, hoods_, towns_)),
+      roads_(buildRoads(island_, hoods_, towns_, airfields_)),
       plots_(buildPlots(island_, hoods_, roads_)),
       tracks_(buildTracks(island_, hoods_, roads_)) {
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
+    std::erase_if(tracks_, [&](const Track& t) {  // a farm cut by an airfield has no farmstead
+        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0); });
+    });
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
 }
 

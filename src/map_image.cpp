@@ -37,6 +37,18 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
     }
     // Roads: a disc stamped every half pixel along each segment, wider for higher ranks.
     const double texel = 2.0 * half / size;
+    // Airfields: the runway dark (at least a pixel wide), the apron pale.
+    for (const Airfield& a : plan.airfields()) {
+        const double reach = a.length * 0.5 + a.apronTo() + texel;
+        const glm::dvec2 lo = mapPixel(a.centre - reach, size), hi = mapPixel(a.centre + reach, size);
+        for (int y = int(std::floor(lo.y)); y <= int(std::ceil(hi.y)); ++y)
+            for (int x = int(std::floor(lo.x)); x <= int(std::ceil(hi.x)); ++x) {
+                const glm::dvec2 q = a.local(mapWorld({x + 0.5, y + 0.5}, size));
+                const double slack = texel * 0.5;
+                if (std::abs(q.x) <= a.length * 0.5 && std::abs(q.y) <= a.width * 0.5 + slack) blend(x, y, glm::dvec3(0.3), 1.0);
+                else if (std::abs(q.x) <= kApronHalf && q.y > a.apronFrom() && q.y <= a.apronTo()) blend(x, y, glm::dvec3(0.8, 0.79, 0.75), 0.9);
+            }
+    }
     const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
         const double len = glm::length(b - a);
         const int r = int(std::ceil(radius));

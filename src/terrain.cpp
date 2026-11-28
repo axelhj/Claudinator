@@ -192,6 +192,14 @@ double Island::shore(glm::dvec2 xz) const {
 double Island::ground(glm::dvec2 xz) const {
     const double r = glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
+    for (const Pad& p : pads_) {
+        const glm::dvec2 d = xz - p.centre;
+        const glm::dvec2 out = glm::max(glm::abs(glm::dvec2(glm::dot(d, p.axis), d.x * p.axis.y - d.y * p.axis.x)) - p.half, 0.0);
+        if (out.x >= p.blend || out.y >= p.blend) continue;
+        const double t = glm::length(out);
+        if (t <= 0.0) return p.height;
+        if (t < p.blend) return glm::mix(p.height, height(xz), glm::smoothstep(0.0, p.blend, t));
+    }
     const double h = height(xz);
     return glm::mix(plaza_, h, glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
 }

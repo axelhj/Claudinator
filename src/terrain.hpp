@@ -38,6 +38,14 @@ inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // blends back into the terrain over kPadBlend (the test scene and showcase stand on it).
 inline constexpr double kPadRadius = 70.0, kPadBlend = 40.0;
 
+// A levelled oriented rectangle (an airfield's, town/airfields.hpp): ground() is `height` on it,
+// blending back into the terrain over `blend` round it.
+struct Pad {
+    glm::dvec2 centre{0.0}, axis{1.0, 0.0};  // axis: unit, along half.x
+    glm::dvec2 half{0.0};
+    double height = 0.0, blend = 80.0;
+};
+
 struct Sample {
     double height = 0.0;  // m above sea level; < 0 is sea
     double shore = 0.0;   // ~ signed metres to the coastline, > 0 on land
@@ -54,8 +62,9 @@ public:
     double homeShore(glm::dvec2 xz) const;  // the town's island alone
     double mainShore(glm::dvec2 xz) const;  // the mainland alone
     double farShore(glm::dvec2 xz) const;   // the second island alone
-    // The walkable ground: height() with the plaza levelled to plazaHeight().
+    // The walkable ground: height() with the plaza levelled to plazaHeight() and the pads.
     double ground(glm::dvec2 xz) const;
+    void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
     double plazaHeight() const { return plaza_; }
 
     std::uint64_t seed() const { return seed_; }
@@ -107,6 +116,7 @@ private:
     int siteN_ = 0;
     std::vector<Site> mainSites_;
     double plaza_ = 0.0;
+    std::vector<Pad> pads_;
 };
 
 // Top-down RGB map of the square [-half, half)² round the origin (size × size, row 0 = -z,
