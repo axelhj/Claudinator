@@ -3,13 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 
 namespace town {
 namespace {
 
 constexpr double kCorner = 7.0;  // m, the radius corners are rounded to
 
-// The nearest point of each road, nearest first: the 12 nearest roads and every main road.
+// The nearest point of each road, nearest first: the 12 nearest roads and every main road
+// within three times kFarmReach (not kilometres along a field edge to a far one).
 std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     std::vector<glm::dvec2> out, main;
     for (const Road& r : net.roads) {
@@ -24,7 +26,8 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     const auto nearer = [&](glm::dvec2 a, glm::dvec2 b) { return glm::length(a - p) < glm::length(b - p); };
     std::sort(out.begin(), out.end(), nearer);
     if (out.size() > 12) out.resize(12);
-    out.insert(out.end(), main.begin(), main.end());
+    for (const glm::dvec2 m : main)
+        if (glm::length(m - p) < 3.0 * kFarmReach) out.push_back(m);
     std::sort(out.begin(), out.end(), nearer);
     return out;
 }
@@ -109,8 +112,11 @@ std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
 
 bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                   const RoadNet& roads, const Farm& f) {
-    if (glm::any(glm::lessThan(f.site, roads.lo - kFarmReach)) || glm::any(glm::greaterThan(f.site, roads.hi + kFarmReach)))
-        return false;
+    bool near = false;  // round some town's roads
+    for (const RoadNet::Box& b : roads.towns)
+        near = near || (!b.empty() && glm::all(glm::greaterThanEqual(f.site, b.lo - kFarmReach)) &&
+                        glm::all(glm::lessThanEqual(f.site, b.hi + kFarmReach)));
+    if (!near) return false;
     const Region r = regionAt(island, hoods, f.site);
     if (r.hood >= 0 || r.green || distanceToMainRoad(roads, f.site) < 40.0) return false;
     for (const Road& road : roads.roads)
@@ -122,25 +128,30 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
 std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                const RoadNet& roads) {
     std::vector<Track> out;
-    const glm::ivec2 lo(glm::floor((roads.lo - kFarmReach) / kFarmPitch) - 1.0), hi(glm::ceil((roads.hi + kFarmReach) / kFarmPitch) + 1.0);
-    for (int j = lo.y; j <= hi.y; ++j)
-        for (int i = lo.x; i <= hi.x; ++i) {
-            const Farm f = farm(island.seed(), i, j);
-            if (island.shore(f.site) < 0.0 || !hasFarmstead(island, hoods, roads, f)) continue;
-            const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
-            bool done = false;
-            for (const bool direct : {false, true})
-                for (std::size_t k = 0; k < targets.size() && !done; ++k) {
-                    std::vector<glm::dvec2> pts = route(f, targets[k], direct);
-                    endAtRoad(roads, pts);
-                    if (pts.size() < 2 || !fits(island, hoods, pts)) continue;
-                    Track tr{i, j, rounded(pts)};
-                    tr.lo = tr.hi = tr.pts[0];
-                    for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
-                    out.push_back(std::move(tr));
-                    done = true;
-                }
-        }
+    std::set<std::pair<int, int>> seen;  // farms round more than one town's roads: once
+    for (const RoadNet::Box& box : roads.towns) {
+        if (box.empty()) continue;
+        const glm::ivec2 lo(glm::floor((box.lo - kFarmReach) / kFarmPitch) - 1.0), hi(glm::ceil((box.hi + kFarmReach) / kFarmPitch) + 1.0);
+        for (int j = lo.y; j <= hi.y; ++j)
+            for (int i = lo.x; i <= hi.x; ++i) {
+                if (!seen.insert({i, j}).second) continue;
+                const Farm f = farm(island.seed(), i, j);
+                if (island.shore(f.site) < 0.0 || !hasFarmstead(island, hoods, roads, f)) continue;
+                const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
+                bool done = false;
+                for (const bool direct : {false, true})
+                    for (std::size_t k = 0; k < targets.size() && !done; ++k) {
+                        std::vector<glm::dvec2> pts = route(f, targets[k], direct);
+                        endAtRoad(roads, pts);
+                        if (pts.size() < 2 || !fits(island, hoods, pts)) continue;
+                        Track tr{i, j, rounded(pts)};
+                        tr.lo = tr.hi = tr.pts[0];
+                        for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
+                        out.push_back(std::move(tr));
+                        done = true;
+                    }
+            }
+    }
     return out;
 }
 

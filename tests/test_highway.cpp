@@ -36,8 +36,8 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
         CHECK(h.width == kHighwayWidth);
         CHECK(h.hood < 0);
         int highways = 0;
-        for (const Road& r : net.roads) highways += r.kind == RoadKind::Highway;
-        CHECK(highways == 1);
+        for (const Road& r : net.roads) highways += r.kind == RoadKind::Highway && r.town == 0;
+        CHECK(highways == 1);  // the town's (more lead to other towns: towns.hpp)
         const std::vector<double> at = arcs(h);
         CHECK(v.s0 >= 10.0);
         CHECK(v.s1 <= at.back() - 10.0);

@@ -205,7 +205,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
             const Neighbourhood& nb = plan.hoods()[h];
             if (nb.centreReach <= 0.0) continue;
             CAPTURE(h);
-            ++centres;
+            centres += nb.town == 0;  // the other towns' too (towns.hpp)
             CHECK(!nb.suburb);
             CHECK((nb.zone == grid::Zone::Residential || nb.zone == grid::Zone::Office));
             // Its grid: straight streets along the frame, inside the centre.
@@ -245,8 +245,8 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
             }
             MESSAGE("centre of hood " << h << " at " << int(nb.centre.x) << ", " << int(nb.centre.y) << ": " << gridStreets << " grid streets (" << int(length) << " m), " << city << " city plots, "
                                       << other << " others");
-            CHECK(city >= 25);
-            CHECK(other > 20);  // houses round it
+            CHECK(city >= (nb.town == 0 ? 25 : 15));  // the other towns' are smaller
+            CHECK(other > (nb.town == 0 ? 20 : 8));  // houses round it
             CHECK(plan.zoneAt(nb.centre + glm::dvec2(10.0, 10.0)) == grid::Zone::Downtown);
         }
         CHECK(centres == kCentres);

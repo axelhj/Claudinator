@@ -20,9 +20,8 @@ own, each at least about 11 min of work.
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
-  - 53c **More towns:** the countryside gets several smaller towns and villages, linked to
-    the town by highways and to each other by arterials, each with its own farm belt
-    (`wild.hpp`); missions stay round the town.
+  - 53h **Graded roads:** roads drape over the ground, so a wide road on rough hillside
+    leans (the router keeps off the roughest ground); cut and fill to level them.
   - 53f **Distant towns:** far from the town, downtowns show only as ground on the far
     tiles: low impostors (blocks with painted windows) for distant towns.
   - 53g **World map:** the M map shows the town's 16 km only; give it a world level (zoom

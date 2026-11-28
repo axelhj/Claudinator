@@ -31,11 +31,21 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   the town; past 11 km come broad bays and headlands, capes and coves. Its landscapes come
   from sites on a 6 km grid, typed by broad noise so mountains make ranges (their ridges
   running much the same way, 7–16 km long, up to about 1.2 km high), none within 12 km of the
-  town. Where its coast lies inside the island it rises over 3 km, no cliff. Neighbourhoods
-  stay on the island (its own shore). The plan still builds in about a second (tested); view
-  `inland`.
-- **Wild land** (`wild.cpp`): farms only within a 2.5 km belt round the town's road network
-  (its edge wandering 1–4 km with noise), and less on high, hilly or mountain ground. Beyond
+  town. Where its coast lies inside the island it rises over 3 km, no cliff. The town's
+  neighbourhoods stay on the island (its own shore). The plan still builds in about a second
+  (tested); view `inland`.
+- **Other towns** (`towns.cpp`): up to five, 4.5–13 km out, on dry, gentle, low land, 3.5 km
+  apart and clear of the neighbourhoods and roads already placed. A town is a residential
+  neighbourhood with a small centre and one or two more round it (one may be industrial); a
+  village is one smaller neighbourhood. Each is linked to the nearest town already linked by a
+  road routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs, climbs and
+  mountains cost more, neighbourhoods are skirted; then straightened where the ground allows
+  and its corners rounded): a highway from the home town, arterials between the others. Its
+  ends join the nearest street point where it leaves each town. Missions stay in the home
+  town. `--map` also writes a 32 km `-region` map; view `town`.
+- **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
+  town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly
+  or mountain ground. Beyond
   it the land is wild: forest on the hills and mountainsides, open heath in patches, more of
   it higher up (a heather tint on the grass only, at every distance), open grass between
   (tested).

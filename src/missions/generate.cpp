@@ -30,6 +30,7 @@ std::vector<Spot> roadSpots(const town::Plan& plan) {
     std::vector<Spot> out;
     for (const int i : connectedRoads(plan.roads())) {
         const town::Road& r = roads[std::size_t(i)];
+        if (r.town != 0) continue;  // missions stay round the town
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 a = r.pts[k - 1], b = r.pts[k];
             const double len = glm::length(b - a);
@@ -91,7 +92,8 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
             walks[std::size_t(road.hood)] += glm::length(road.pts[k] - road.pts[k - 1]);
     std::vector<int> others;
     for (int i = 1; i < int(plan.hoods().size()); ++i)
-        if (walks[std::size_t(i)] > 1500.0 && !plan.hoods()[std::size_t(i)].suburb) others.push_back(i);
+        if (walks[std::size_t(i)] > 1500.0 && !plan.hoods()[std::size_t(i)].suburb && plan.hoods()[std::size_t(i)].town == 0)
+            others.push_back(i);
     for (std::size_t i = others.size(); i > 1; --i) std::swap(others[i - 1], others[r.below(std::uint32_t(i))]);
     std::array<int, kSeries> homes{};
     for (int s = 1; s < kSeries - 1; ++s) homes[std::size_t(s)] = others.empty() ? 0 : others[std::size_t(s - 1) % others.size()];

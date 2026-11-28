@@ -1,0 +1,163 @@
+#include "route.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <queue>
+
+namespace town {
+namespace {
+
+constexpr double kTolerance = 45.0;  // m the simplified road may stray from the grid path
+constexpr double kMinShore = 60.0;   // m inland, the grid nodes
+constexpr double kRoughSlope = 0.25;  // within 20 m of a node
+constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+
+struct Grid {
+    const terrain::Island& island;
+    const std::function<double(glm::dvec2)>& penalty;
+    glm::dvec2 lo{0.0};
+    int nx = 0, ny = 0;
+    std::vector<double> height, extra;  // NaN until sampled; height NaN after: not passable
+    std::vector<bool> sampled;
+
+    glm::dvec2 at(int i) const { return lo + glm::dvec2(i % nx, i / nx) * kRoutePitch; }
+    int nearest(glm::dvec2 p) const {
+        const glm::ivec2 c = glm::clamp(glm::ivec2(glm::round((p - lo) / kRoutePitch)), glm::ivec2(0), glm::ivec2(nx - 1, ny - 1));
+        return c.y * nx + c.x;
+    }
+    void sample(int i) {
+        if (sampled[std::size_t(i)]) return;
+        sampled[std::size_t(i)] = true;
+        const glm::dvec2 p = at(i);
+        const terrain::Sample s = island.sample(p);
+        if (s.shore <= kMinShore) return;
+        for (const glm::dvec2 d : {glm::dvec2(40, 0), glm::dvec2(-40, 0), glm::dvec2(0, 40), glm::dvec2(0, -40)})
+            if (std::abs(island.height(p + d) - s.height) > 40.0 * kRouteMaxSlope * 2.0 ||
+                std::abs(island.height(p + d * 0.5) - s.height) > 20.0 * kRoughSlope)
+                return;  // a cliff or a rough slope near: a road there would lean steeply
+        height[std::size_t(i)] = s.height;
+        extra[std::size_t(i)] = penalty(p) + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];
+    }
+};
+
+// Dry and gentle from a to b (samples every 20 m).
+bool clear(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b) {
+    const double len = glm::length(b - a);
+    const int n = std::max(1, int(std::ceil(len / 20.0)));
+    double last = island.height(a);
+    for (int k = 1; k <= n; ++k) {
+        const terrain::Sample s = island.sample(glm::mix(a, b, double(k) / n));
+        if (s.shore < 25.0 || std::abs(s.height - last) > 20.0 * 0.15) return false;
+        last = s.height;
+    }
+    return true;
+}
+
+// Douglas-Peucker, also splitting where a straight run would leave dry, gentle ground.
+void simplify(const terrain::Island& island, const std::vector<glm::dvec2>& p, std::size_t i, std::size_t j,
+              std::vector<glm::dvec2>& out) {
+    if (j <= i + 1) {
+        out.push_back(p[j]);
+        return;
+    }
+    double worst = -1.0;
+    std::size_t k = i + 1;
+    const glm::dvec2 d = p[j] - p[i];
+    const double len = std::max(glm::length(d), 1e-9);
+    for (std::size_t m = i + 1; m < j; ++m) {
+        const glm::dvec2 q = p[m] - p[i];
+        const double off = std::abs(q.x * d.y - q.y * d.x) / len;
+        if (off > worst) worst = off, k = m;
+    }
+    if (worst <= kTolerance && clear(island, p[i], p[j])) {
+        out.push_back(p[j]);
+        return;
+    }
+    simplify(island, p, i, k, out);
+    simplify(island, p, k, j, out);
+}
+
+std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
+    std::vector<glm::dvec2> out{pts.front()};
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+        const glm::dvec2 a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
+        const double la = glm::length(a), lb = glm::length(b);
+        const double turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
+        const double cut = std::min({kRouteCorner * std::tan(turn * 0.5), la * 0.4, lb * 0.4});
+        if (turn < 0.05 || cut < 2.0) {
+            out.push_back(pts[i]);
+            continue;
+        }
+        const glm::dvec2 p0 = pts[i] - a / la * cut, p1 = pts[i] + b / lb * cut;
+        const int steps = std::clamp(int(turn / 0.2), 2, 8);
+        for (int k = 0; k <= steps; ++k) {  // a quadratic Bézier through the corner
+            const double t = double(k) / steps;
+            out.push_back((1 - t) * (1 - t) * p0 + 2 * t * (1 - t) * pts[i] + t * t * p1);
+        }
+    }
+    out.push_back(pts.back());
+    return out;
+}
+
+}  // namespace
+
+std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
+                                      const std::function<double(glm::dvec2)>& penalty) {
+    Grid g{island, penalty, {}, 0, 0, {}, {}, {}};
+    g.lo = glm::min(a, b) - kRouteMargin;
+    const glm::dvec2 hi = glm::max(a, b) + kRouteMargin;
+    g.nx = int(std::ceil((hi.x - g.lo.x) / kRoutePitch)) + 1;
+    g.ny = int(std::ceil((hi.y - g.lo.y) / kRoutePitch)) + 1;
+    const std::size_t n = std::size_t(g.nx) * std::size_t(g.ny);
+    g.height.assign(n, kNaN), g.extra.assign(n, 0.0), g.sampled.assign(n, false);
+    const int start = g.nearest(a), goal = g.nearest(b);
+    for (const int e : {start, goal}) {  // the ends may lie on a beach: always passable
+        g.sampled[std::size_t(e)] = true;
+        g.height[std::size_t(e)] = island.height(g.at(e)), g.extra[std::size_t(e)] = 0.0;
+    }
+
+    std::vector<double> cost(n, std::numeric_limits<double>::max());
+    std::vector<int> from(n, -1);
+    using Open = std::pair<double, int>;
+    std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
+    const glm::dvec2 end = g.at(goal);
+    cost[std::size_t(start)] = 0.0;
+    open.push({glm::length(end - g.at(start)), start});
+    while (!open.empty()) {
+        const auto [f, i] = open.top();
+        open.pop();
+        if (i == goal) break;
+        const glm::dvec2 p = g.at(i);
+        if (f - glm::length(end - p) > cost[std::size_t(i)] + 1e-6) continue;  // stale
+        const int x = i % g.nx, y = i / g.nx;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                if ((dx == 0 && dy == 0) || x + dx < 0 || y + dy < 0 || x + dx >= g.nx || y + dy >= g.ny) continue;
+                const int j = (y + dy) * g.nx + x + dx;
+                g.sample(j);
+                const double hj = g.height[std::size_t(j)];
+                if (std::isnan(hj)) continue;
+                const double len = kRoutePitch * ((dx != 0 && dy != 0) ? std::sqrt(2.0) : 1.0);
+                const double slope = std::abs(hj - g.height[std::size_t(i)]) / len;
+                if (slope > kRouteMaxSlope) continue;
+                const double c = cost[std::size_t(i)] +
+                                 len * (1.0 + (slope / 0.04) * (slope / 0.04) +
+                                        0.5 * (g.extra[std::size_t(i)] + g.extra[std::size_t(j)]));
+                if (c >= cost[std::size_t(j)]) continue;
+                cost[std::size_t(j)] = c, from[std::size_t(j)] = i;
+                open.push({c + glm::length(end - g.at(j)), j});
+            }
+    }
+    if (from[std::size_t(goal)] < 0 && goal != start) return {};
+
+    std::vector<glm::dvec2> path;
+    for (int i = goal; i >= 0; i = from[std::size_t(i)]) path.push_back(g.at(i));
+    std::reverse(path.begin(), path.end());
+    path.front() = a, path.back() = b;
+    std::vector<glm::dvec2> out{path.front()};
+    simplify(island, path, 0, path.size() - 1, out);
+    return rounded(out);
+}
+
+}  // namespace town

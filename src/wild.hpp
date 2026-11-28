@@ -1,5 +1,6 @@
-// Wild land (pure): the countryside is farmed only round the town, kFarmBelt metres past its
-// road network (the edge wandering with noise), and less on high, hilly or mountain ground;
+// Wild land (pure): the countryside is farmed only round the towns, kFarmBelt metres past the
+// home town's road network and kTownBelt of that past the others' (the edge wandering with
+// noise), and less on high, hilly or mountain ground;
 // beyond that it is wild: forest on the hills and mountainsides (gen/forest.hpp) and open
 // heath in patches, more of it higher up.
 #pragma once
@@ -11,6 +12,7 @@
 
 namespace town {
 
+inline constexpr double kTownBelt = 0.6;  // the other towns' belts, of kFarmBelt
 inline constexpr double kFarmBelt = 2500.0;
 
 struct Land {

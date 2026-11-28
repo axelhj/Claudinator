@@ -15,6 +15,7 @@
 
 #include "neighbourhood.hpp"
 #include "terrain.hpp"
+#include "towns.hpp"
 
 #include <glm/glm.hpp>
 
@@ -46,6 +47,7 @@ struct Road {
     // Drawn kLayerLift x this higher: roads of a kind sharing a vertex differ, so where their
     // carriageways overlap at a junction they don't z-fight (each has its own tone).
     int layer = 0;
+    int town = 0;  // whose road: a town's index (towns.hpp); -1 = a road between towns
     // Half the road corridor: carriageway + sidewalk each side.
     double halfCorridor() const { return width * 0.5 + sidewalk; }
 };
@@ -95,6 +97,11 @@ struct RoadNet {
     std::vector<Road> roads;  // roads[0] is the ring
     std::vector<Viaduct> viaducts;  // the highway's (none if no main road fits)
     std::vector<SquareSite> squares;  // one per residential and office neighbourhood that has room
+    struct Box {
+        glm::dvec2 lo{1e18}, hi{-1e18};
+        bool empty() const { return lo.x > hi.x; }
+    };
+    std::vector<Box> towns;  // each town's road bounds (the home town first)
     glm::dvec2 lo{0.0}, hi{0.0};  // bounds of every road point
 };
 
@@ -105,7 +112,10 @@ double arcLength(const Road& r, glm::dvec2 p);
 // The surface of road `road` (an index; -1 = any at ground) at p: roadHeight, or the deck.
 double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road, glm::dvec2 p);
 
-RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods);
+// The roads between `towns` (their routes) join each end to the nearest point of its town's
+// streets where the route leaves the town's neighbourhoods.
+RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                   const std::vector<Town>& towns = {});
 
 // Building blocks of buildRoads (road_links.cpp); `verts` are each neighbourhood's street points.
 // Downtown street ends at or past the ring, heading out, carry on (an arterial) to the nearest

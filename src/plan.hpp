@@ -9,6 +9,7 @@
 #include "plots.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
+#include "towns.hpp"
 #include "tracks.hpp"
 #include "wild.hpp"
 
@@ -25,6 +26,7 @@ public:
     const terrain::Island& island() const { return island_; }
     std::uint64_t seed() const { return island_.seed(); }
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
+    const std::vector<Town>& towns() const { return towns_; }  // the home town first
     const RoadNet& roads() const { return roads_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const std::vector<Track>& tracks() const { return tracks_; }
@@ -45,6 +47,7 @@ public:
 private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
+    std::vector<Town> towns_;
     RoadNet roads_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;

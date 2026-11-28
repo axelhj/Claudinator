@@ -8,7 +8,8 @@ namespace town {
 Plan::Plan(std::uint64_t seed)
     : island_(seed),
       hoods_(placeNeighbourhoods(island_)),
-      roads_(buildRoads(island_, hoods_)),
+      towns_(placeTowns(island_, hoods_)),
+      roads_(buildRoads(island_, hoods_, towns_)),
       plots_(buildPlots(island_, hoods_, roads_)),
       tracks_(buildTracks(island_, hoods_, roads_)) {
     for (std::uint32_t i = 0; i < plots_.size(); ++i)

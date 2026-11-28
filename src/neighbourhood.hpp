@@ -49,6 +49,7 @@ struct Neighbourhood {
     float density = 0.85f;  // chance a plot is built
     bool suburb = false;    // Residential: villas round downtown (placed last)
     double centreReach = 0.0;  // > 0: a small centre this far round `centre`
+    int town = 0;              // its town (towns.hpp); 0 = the home town
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

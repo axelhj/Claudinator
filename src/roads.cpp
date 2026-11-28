@@ -167,9 +167,43 @@ void settleDeadEnds(RoadNet& net) {
     roads = std::move(kept);
 }
 
+void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+               const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns) {
+    std::vector<std::vector<glm::dvec2>> at(towns.size());  // each town's street points
+    for (std::size_t h = 0; h < hoods.size() && h < verts.size(); ++h)
+        if (std::size_t(hoods[h].town) < at.size())
+            at[std::size_t(hoods[h].town)].insert(at[std::size_t(hoods[h].town)].end(), verts[h].begin(), verts[h].end());
+    if (!at.empty()) at[0].insert(at[0].end(), net.roads[0].pts.begin(), net.roads[0].pts.end());
+    const auto inTown = [&](glm::dvec2 p, int t) {
+        const Region g = hoodAt(island, hoods, p);
+        return g.hood >= 0 && hoods[std::size_t(g.hood)].town == t;
+    };
+    for (std::size_t t = 1; t < towns.size(); ++t) {
+        const Town& to = towns[t];
+        const int from = std::max(to.linkedTo, 0);
+        if (to.route.size() < 2 || at[std::size_t(from)].empty() || at[t].empty()) continue;
+        std::size_t s = 0, e = to.route.size() - 1;
+        while (s < e && inTown(to.route[s], from)) ++s;
+        while (e > s && inTown(to.route[e], int(t))) --e;
+        const bool highway = from == 0;
+        Road r{highway ? RoadKind::Highway : RoadKind::Arterial, highway ? kHighwayWidth : kArterialWidth, 0.0, -1, false, {}};
+        r.town = -1;
+        const auto add = [&](glm::dvec2 p) {
+            if (r.pts.empty() || glm::length(p - r.pts.back()) > 5.0) r.pts.push_back(p);
+        };
+        add(nearestPoint(at[std::size_t(from)], to.route[s]));
+        for (std::size_t k = s; k <= e; ++k) add(to.route[k]);
+        const glm::dvec2 end = nearestPoint(at[t], to.route[e]);
+        if (glm::length(end - r.pts.back()) <= 5.0) r.pts.back() = end;
+        else r.pts.push_back(end);
+        if (r.pts.size() >= 2) net.roads.push_back(std::move(r));
+    }
+}
+
 }  // namespace
 
-RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
+RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                   const std::vector<Town>& towns) {
     RoadNet net;
     net.roads.push_back(ringRoad(island, hoods));
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
@@ -178,6 +212,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         std::optional<SquareSite> square;
         for (Road& r : buildStreets(island, hoods, h, square)) {
             verts[std::size_t(h)].insert(verts[std::size_t(h)].end(), r.pts.begin(), r.pts.end());
+            r.town = hoods[std::size_t(h)].town;
             net.roads.push_back(std::move(r));
         }
         if (square) net.squares.push_back(*square);
@@ -223,31 +258,40 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
     }
 
-    // Arterials along a minimum spanning tree (Prim) of the neighbourhoods that have streets
-    // (not the suburbs: they hang off the ring).
+    // Arterials along a minimum spanning tree (Prim) of each town's neighbourhoods that have
+    // streets (not the suburbs: they hang off the ring), from the first of each.
     const auto endpoint = [&](int h, glm::dvec2 toward) {
         return nearestPoint(h == 0 ? ring : verts[std::size_t(h)], toward);
     };
     std::vector<int> joined{0};
     std::vector<int> waiting;
-    for (int h = 1; h < int(hoods.size()); ++h)
-        if (!verts[std::size_t(h)].empty() && !hoods[std::size_t(h)].suburb) waiting.push_back(h);
+    std::vector<bool> seeded(towns.size() + 1, false);
+    seeded[0] = true;
+    for (int h = 1; h < int(hoods.size()); ++h) {
+        if (verts[std::size_t(h)].empty() || hoods[std::size_t(h)].suburb) continue;
+        const std::size_t t = std::size_t(hoods[std::size_t(h)].town);
+        if (t < seeded.size() && !seeded[t]) seeded[t] = true, joined.push_back(h);
+        else waiting.push_back(h);
+    }
     while (!waiting.empty()) {
         double best = std::numeric_limits<double>::max();
         std::size_t bw = 0;
         int bj = 0;
         for (std::size_t w = 0; w < waiting.size(); ++w)
             for (const int j : joined) {
+                if (hoods[std::size_t(j)].town != hoods[std::size_t(waiting[w])].town) continue;
                 const double d = glm::length(hoods[std::size_t(waiting[w])].centre -
                                              hoods[std::size_t(j)].centre);
                 if (d < best) best = d, bw = w, bj = j;
             }
+        if (best == std::numeric_limits<double>::max()) break;
         const int h = waiting[bw];
         const glm::dvec2 a = endpoint(bj, hoods[std::size_t(h)].centre);
         const glm::dvec2 b = endpoint(h, hoods[std::size_t(bj)].centre);
         Rng r(rng::hash(island.seed(), 0xA27E, h, bj));
         const glm::dvec2 side = glm::dvec2(a.y - b.y, b.x - a.x) * double(r.uniform(-0.12f, 0.12f));
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, (a + b) * 0.5 + side, b}});
+        net.roads.back().town = hoods[std::size_t(h)].town;
         if (bj == 0) ringed[std::size_t(h)] = true;
         joined.push_back(h);
         waiting.erase(waiting.begin() + std::ptrdiff_t(bw));
@@ -255,13 +299,20 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     linkDowntown(net, island, hoods, verts);
     ringArterials(net, island, hoods, verts, ringed);
     pickHighway(net, island);
+    linkTowns(net, island, hoods, verts, towns);
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);
     finishHighway(net);
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
+    net.towns.assign(std::max<std::size_t>(towns.size(), 1), {});
     for (const Road& r : net.roads)
-        for (const glm::dvec2 p : r.pts) net.lo = glm::min(net.lo, p), net.hi = glm::max(net.hi, p);
+        for (const glm::dvec2 p : r.pts) {
+            net.lo = glm::min(net.lo, p), net.hi = glm::max(net.hi, p);
+            if (r.town < 0 || std::size_t(r.town) >= net.towns.size()) continue;
+            RoadNet::Box& b = net.towns[std::size_t(r.town)];
+            b.lo = glm::min(b.lo, p), b.hi = glm::max(b.hi, p);
+        }
     // Layers: greedy, each road the lowest one its kind's neighbours at its vertices lack.
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> at;
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };

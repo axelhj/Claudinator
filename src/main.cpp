@@ -82,17 +82,21 @@ struct Teardown {
     }
 };
 
-constexpr double kTownMapHalf = 8192.0;  // --map: the town's 16 km square (and -world: all of it)
+constexpr double kTownMapHalf = 8192.0;  // --map: the town's 16 km square (-region: 32 km, -world: all of it)
 
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
         const town::Plan plan(opt.seed);
         std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
         missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
+        const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
         const std::vector<std::uint8_t> world = town::debugMap(plan, 1024);
         const std::size_t dot = opt.map.rfind('.');
-        const std::string worldPath = opt.map.substr(0, dot) + "-world" + (dot == std::string::npos ? "" : opt.map.substr(dot));
-        return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(worldPath, 1024, 1024, world.data());
+        const auto named = [&](const char* tag) {
+            return opt.map.substr(0, dot) + tag + (dot == std::string::npos ? "" : opt.map.substr(dot));
+        };
+        return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(named("-region"), 1024, 1024, region.data()) &&
+               gl::writePng(named("-world"), 1024, 1024, world.data());
     }
     const View* view = findView(opt.view);
     if (!view) {
