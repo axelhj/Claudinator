@@ -24,7 +24,11 @@ How the world is drawn and streamed, and why it is drawn that way.
   particles on the sea's depth copy). Puffs rise, drift with the wind and grow; flames are
   short and shrink. Emission is by rate, so the frame rate does not change it (tested).
 - **Actors:** people and moving cars are drawn skinned (`skinned`, `skin.glsl`). A moving car
-  is a body plus 4 wheel joints.
+  is a body plus 4 wheel joints. A flat tyre's joint carries its sag and rolling radius in
+  its bottom row (unused by an affine matrix; kept through the move into render space,
+  tested): `skin.glsl` squashes the rubber below the hub deeper than that radius down to a
+  fifth and bulges it out a little sideways, so the tyre lies flat on the road with the hub
+  low in it.
 
 ### Streaming (`world`, `cell_meshes`)
 - **Cells and rings:** 256 m cells in LOD rings of 250 / 1000 / 5000 m. A built-up LOD 0

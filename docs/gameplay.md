@@ -84,7 +84,8 @@ pure, with Jolt and no GL, and tested.
   (tested). Tipped past 60° the car takes a real centre of mass (0.55 m up, not the low
   arcade one), so it does not right itself like a weeble; upright on four wheels it gets
   the low one back. Normal cornering stays flat (tested).
-- **Shot tyres** go flat: a smaller wheel radius and less grip, so that corner sags.
+- **Shot tyres** go flat: a smaller wheel radius (0.62) and less grip, so that corner sags;
+  the tyre is drawn squashed onto the road ([rendering](rendering.md)).
 
 ### People
 - **Ragdolls only while down:**

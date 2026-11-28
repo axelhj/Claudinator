@@ -56,10 +56,13 @@ public:
     // braking for over 2 s more and more of all four (most of the front's: understeer; from
     // about 40 m/s the rear's more: oversteer).
     float grip(int wheel) const { return grip_[std::size_t(wheel)]; }
+    static constexpr float kFlatRadius = 0.62f;  // of the wheel's: what a flat tyre rolls on
     static constexpr float kLockAfter = 2.0f;  // s of hard braking before the wheels lock
     static constexpr float kTripSpeed = 4.0f;  // m/s sideways: a kerb struck trips the car
     int trips() const { return trips_; }       // kerbs struck sideways so far
     bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
+    // Its wheel joints for drawing (body * wheels()), a flat tyre's marked (setFlat).
+    void wheelJoints(const glm::mat4& body, glm::mat4* out) const;
     const gen::CarSpec& spec() const { return spec_; }
 
 private:

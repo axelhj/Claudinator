@@ -1,6 +1,7 @@
 #include "skinned.hpp"
 
 #include "instancing.hpp"
+#include "vehicle_draw.hpp"
 #include "vertex_pack.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -76,10 +77,10 @@ void Skinned::prepare(glm::dvec3 renderOrigin) {
     if (origins_.empty() || perCharacter_ == 0) return;
     render_.resize(local_.size());
     for (std::size_t i = 0; i < origins_.size(); ++i) {
-        const glm::mat4 move = glm::translate(glm::mat4(1.0f), glm::vec3(origins_[i] - renderOrigin));
+        const glm::vec3 move(origins_[i] - renderOrigin);
         for (int j = 0; j < perCharacter_; ++j) {
             const std::size_t k = i * std::size_t(perCharacter_) + std::size_t(j);
-            render_[k] = move * local_[k];
+            render_[k] = movedJoint(local_[k], move);  // a flat tyre's data stays (vehicle_draw.hpp)
         }
     }
     glNamedBufferData(joints_.get(), GLsizeiptr(render_.size() * sizeof(glm::mat4)), render_.data(),

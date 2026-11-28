@@ -34,7 +34,7 @@ void main() {
     vFade = uFade;
     if (skinned()) {
         vec3 n = vec3(0.0, 1.0, 0.0);
-        skin(pos, n);
+        skin(pos, n, aMaterial == 20u);
     }
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {

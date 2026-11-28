@@ -1,5 +1,7 @@
 #include "vehicle.hpp"
 
+#include "vehicle_draw.hpp"
+
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
@@ -194,6 +196,14 @@ std::array<glm::mat4, 4> Vehicle::wheels() const {
     return out;
 }
 
+void Vehicle::wheelJoints(const glm::mat4& body, glm::mat4* out) const {
+    const std::array<glm::mat4, 4> w = wheels();
+    for (std::size_t i = 0; i < 4; ++i) {
+        out[i] = body * w[i];
+        if (flat_[i]) setFlat(out[i], spec_.wheelR * (1.0f - kFlatRadius), spec_.wheelR * kFlatRadius);
+    }
+}
+
 int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
     const glm::mat4 b = body(1.0f);
     const std::array<glm::mat4, 4> w = wheels();
@@ -259,7 +269,7 @@ void Vehicle::puncture(int wheel) {
     flat_[std::size_t(wheel)] = true;
     // The settings are this car's own (made per car above); Jolt reads them every step.
     JPH::WheelSettingsWV& s = *wheelSettings_[std::size_t(wheel)];
-    s.mRadius = spec_.wheelR * 0.62f;
+    s.mRadius = spec_.wheelR * kFlatRadius;
     s.mLongitudinalFriction.Clear();
     s.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
     s.mLongitudinalFriction.AddPoint(0.1f, 0.5f);

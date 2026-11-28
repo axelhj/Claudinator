@@ -1,5 +1,6 @@
 #include "crash.hpp"
 #include "vehicle.hpp"
+#include "vehicle_draw.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -54,4 +55,17 @@ TEST_CASE("vehicle: a shot tyre goes flat and that corner sags") {
     const glm::vec3 after = glm::vec3(car.body(1.0f) * car.wheels()[0][3]);
     MESSAGE("hub ", hub.y, " -> ", after.y);
     CHECK(after.y < hub.y - 0.05f);
+    // Drawn flat: its joint carries the sag and rolling radius (the others none), and they
+    // survive the move into render space while the wheel's placement moves as usual.
+    std::array<glm::mat4, 4> joints;
+    const glm::mat4 body = car.body(1.0f);
+    car.wheelJoints(body, joints.data());
+    CHECK(joints[0][0][3] == doctest::Approx(spec.wheelR * (1.0f - phys::Vehicle::kFlatRadius)));
+    CHECK(joints[0][1][3] == doctest::Approx(spec.wheelR * phys::Vehicle::kFlatRadius));
+    for (int i = 1; i < 4; ++i) CHECK(joints[std::size_t(i)][0][3] == 0.0f);
+    const glm::mat4 moved = movedJoint(joints[0], {10.0f, 0.0f, -5.0f});
+    CHECK(moved[0][3] == joints[0][0][3]);
+    CHECK(moved[1][3] == joints[0][1][3]);
+    CHECK(glm::vec3(moved[3]) == glm::vec3(joints[0][3]) + glm::vec3(10.0f, 0.0f, -5.0f));
+    CHECK(glm::vec3(moved[0]) == glm::vec3(joints[0][0]));  // the rotation as it was
 }

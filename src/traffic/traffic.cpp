@@ -202,8 +202,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         d.origin = glm::dvec3(body[3]);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         d.joints[0] = body;
-        const std::array<glm::mat4, 4> wheels = c.vehicle->wheels();
-        for (std::size_t i = 0; i < 4; ++i) d.joints[i + 1] = body * wheels[i];
+        c.vehicle->wheelJoints(body, &d.joints[1]);
         out.push_back(d);
     }
 }

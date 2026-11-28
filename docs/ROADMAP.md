@@ -24,10 +24,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-- **50 Driving:**
-  - 50e **Flat tyres drawn flat:** a punctured tyre's rubber is drawn squashed to the
-    smaller radius it rolls on, flattest where it meets the road, so the hub sits low and
-    off-centre in it (the wheel mesh deformed in the skinning shader, or a flat-tyre mesh).
 - **51 Towns:**
   - 51a **Small centres:** a few larger neighbourhoods get a small city centre, on a smaller
     scale than downtown: a loose grid of short streets with three-to-six-storey buildings on

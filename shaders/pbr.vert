@@ -52,7 +52,7 @@ void main() {
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     vFade = uFade;
     if (skinned()) {
-        skin(pos, normal);
+        skin(pos, normal, aMaterial == 20u);  // Material::Rubber: a flat tyre squashes
         if (aMaterial == 19u) color *= skinTint();  // Material::CarPaint
     }
     if (uInstanced) {

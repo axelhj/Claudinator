@@ -15,5 +15,22 @@ struct VehicleDraw {
     glm::dvec3 origin{0.0};  // world
     // Relative to origin: the body (model space: front +z, standing on y = 0), then the
     // wheels front-left, front-right, rear-left, rear-right (gen::carWheel space).
+    // A flat tyre's wheel joint carries, in its bottom row (unused by an affine matrix), how
+    // far the rubber sags (m) and the radius it rolls on; skin.glsl squashes the rubber below
+    // the hub to that radius (setFlat). Zero for a sound tyre.
     std::array<glm::mat4, 5> joints{};
 };
+
+inline void setFlat(glm::mat4& wheel, float sag, float rolling) {
+    wheel[0][3] = sag;
+    wheel[1][3] = rolling;
+}
+
+// A joint moved by `t` (into render space), keeping its bottom row's data.
+inline glm::mat4 movedJoint(glm::mat4 m, glm::vec3 t) {
+    const glm::vec4 data(m[0][3], m[1][3], m[2][3], m[3][3]);
+    m[0][3] = m[1][3] = m[2][3] = 0.0f, m[3][3] = 1.0f;
+    m[3] += glm::vec4(t, 0.0f);
+    m[0][3] = data.x, m[1][3] = data.y, m[2][3] = data.z, m[3][3] = data.w;
+    return m;
+}
