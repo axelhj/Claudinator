@@ -78,7 +78,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - **Groves** gather round each neighbourhood: blobs of a noise field, much likelier near its
     border, so they leave gaps and spill up to 160 m out (70 m in) instead of drawing a ring.
     Full in the middle, ragged at the edge. In farmland only on pasture, never on crops or a
-    farmyard (tested on a seed 42 suburb). How they are drawn is in
+    farmyard (tested on a seed 42 suburb).
+  - **Stands:** 70 m Voronoi patches, each led by one species (80 % of its trees) and of one
+    age, from young (0.5–0.7 scale) to old (1.2–1.5). Up close (LOD 0) saplings of the stand
+    (more in young ones) and bushes grow under the trees, and shrubs fill the thin band at
+    a grove's edge. Views `forest` (from above) and `woods` (inside). How they are drawn is in
   [Rendering](rendering.md#trees-and-plants).
 
 ### On purpose

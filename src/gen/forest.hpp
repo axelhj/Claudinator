@@ -5,7 +5,9 @@
 // shows; in farmland only on pasture. Trees stand on a jittered
 // kForestPitch grid in world space, each grid square owned by the cell it lies in, so cells
 // agree at their borders. Palms and live oaks near the coast, pines up the mountains, mixed
-// patches (broadleaf, live oak, pine) elsewhere; bushes under them near the camera.
+// patches (broadleaf, live oak, pine) elsewhere. Stands (70 m Voronoi cells) are mostly one
+// species and one age (young ones small trees, old ones big). Near the camera (LOD 0) an
+// understorey of saplings and bushes grows under them, and shrubs fill the groves' edges.
 #pragma once
 
 #include "gen/plants.hpp"

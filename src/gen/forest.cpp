@@ -33,6 +33,31 @@ Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
                                                                 : pick(r, Model::BroadleafA, 3);
 }
 
+// A stand: the Voronoi cell of a jittered kStand grid; one species leads it and all its trees
+// share an age (young stands are small trees, old ones big).
+struct Stand {
+    Model lead;
+    float age;  // 0 young .. 1 old
+};
+constexpr double kStand = 70.0;  // m
+
+Stand standAt(const town::Plan& plan, glm::dvec2 p) {
+    const glm::ivec2 g(glm::floor(p / kStand));
+    double best = 1e18;
+    glm::ivec2 pick = g;
+    glm::dvec2 centre = p;
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const glm::ivec2 q = g + glm::ivec2(dx, dz);
+            Rng j(rng::hash(plan.seed(), 0x57A, q.x, q.y));
+            const glm::dvec2 c = (glm::dvec2(q) + glm::dvec2(j.uniform(0.15f, 0.85f), j.uniform(0.15f, 0.85f))) * kStand;
+            if (const double d = glm::length(c - p); d < best) best = d, pick = q, centre = c;
+        }
+    Rng r(rng::hash(plan.seed(), 0x57B, pick.x, pick.y));
+    const Model lead = forestTree(plan, centre, plan.island().ground(centre), r);
+    return {lead, r.uniform()};
+}
+
 }  // namespace
 
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
@@ -107,22 +132,40 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const float u = r.uniform();
             if (u > 0.85f) continue;  // cheap early out before any terrain sampling
             const glm::dvec2 p = (glm::dvec2(g) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kForestPitch;
-            if (u > forestDensity(plan, p) || !clear(p)) continue;
+            const float density = forestDensity(plan, p);
+            const auto bush = [&](glm::dvec2 q, Model tree, float scale, float tone) {
+                const bool palmetto = tree >= Model::PalmA && tree <= Model::PineC && r.chance(0.6f);
+                const Model b = palmetto ? pick(r, Model::PalmettoA, 2) : pick(r, Model::BushA, 3);
+                out.push_back({b, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
+                               r.uniform(0.0f, 2.0f * kPi), scale, glm::vec3(tone)});
+            };
+            if (u > density) {  // shrubby edges: the thin band just outside a stand, near the camera
+                if (lod == 0 && density > 0.03f && u < density + 0.2f && clear(p))
+                    bush(p, standAt(plan, p).lead, r.uniform(1.0f, 1.6f), r.uniform(0.85f, 1.1f));
+                continue;
+            }
+            if (!clear(p)) continue;
             const double h = plan.island().ground(p);
-            const Model m = forestTree(plan, p, h, r);
+            const Stand st = standAt(plan, p);
+            const Model m = r.chance(0.8f) ? st.lead : forestTree(plan, p, h, r);
             const float tone = r.uniform(0.85f, 1.1f);
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.8f, 1.25f),
+                           r.uniform(0.0f, 2.0f * kPi), glm::mix(0.6f, 1.35f, st.age) * r.uniform(0.85f, 1.15f),
                            glm::vec3(tone * r.uniform(0.9f, 1.05f), tone, tone * r.uniform(0.85f, 1.0f))});
-            if (lod > 0 || !r.chance(0.3f)) continue;
-            // Understorey: a bush beside the tree (palmettos by the coast and under pines).
-            const float a = r.uniform(0.0f, 2.0f * kPi);
-            const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.5f));
-            if (!clear(q) || grid::cellAt(q.x, q.y) != cell) continue;
-            const bool palmetto = m >= Model::PalmA && m <= Model::PineC && r.chance(0.6f);
-            const Model b = palmetto ? pick(r, Model::PalmettoA, 2) : pick(r, Model::BushA, 3);
-            out.push_back({b, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.9f, 1.4f), glm::vec3(tone)});
+            if (lod > 0) continue;
+            // Understorey near the camera: a sapling of the stand (more in young stands) and a
+            // bush (palmettos by the coast and under pines) beside the tree.
+            for (int k = 0; k < 2; ++k) {
+                if (!r.chance(k == 0 ? 0.1f + 0.35f * (1.0f - st.age) : 0.35f)) continue;
+                const float a = r.uniform(0.0f, 2.0f * kPi);
+                const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.8f));
+                if (!clear(q) || grid::cellAt(q.x, q.y) != cell) continue;
+                if (k == 0)
+                    out.push_back({st.lead, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
+                                   r.uniform(0.0f, 2.0f * kPi), r.uniform(0.28f, 0.45f), glm::vec3(tone)});
+                else
+                    bush(q, m, r.uniform(0.9f, 1.4f), tone);
+            }
         }
 }
 

@@ -163,6 +163,43 @@ TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, 
     CHECK(crops == 0);
 }
 
+TEST_CASE("forest: stands of one species and age, an understorey and shrubby edges up close") {
+    const town::Plan plan(42);
+    const grid::CellCoord cell = grid::cellAt(-1360.0, -1000.0);  // a grove (view woods)
+    std::vector<gen::Plant> near, far;
+    gen::addForest(near, plan, cell, 0);
+    gen::addForest(far, plan, cell, 1);
+    const auto isBush = [](gen::Model m) { return int(m) >= gen::kFirstBush && int(m) < int(gen::Model::GrassA); };
+    std::vector<const gen::Plant*> trees;
+    int bushes = 0, saplings = 0;
+    float lo = 9.0f, hi = 0.0f;
+    for (const gen::Plant& p : near) {
+        if (isBush(p.model)) {
+            ++bushes;
+            continue;
+        }
+        if (p.scale < 0.5f) {
+            ++saplings;
+            continue;
+        }
+        trees.push_back(&p);
+        lo = std::min(lo, p.scale), hi = std::max(hi, p.scale);
+    }
+    CHECK(std::none_of(far.begin(), far.end(), [&](const gen::Plant& p) { return isBush(p.model) || p.scale < 0.5f; }));
+    int pairs = 0, same = 0;
+    for (std::size_t i = 0; i < trees.size(); ++i)
+        for (std::size_t j = i + 1; j < trees.size(); ++j)
+            if (glm::distance(trees[i]->pos, trees[j]->pos) < 15.0f) ++pairs, same += trees[i]->model == trees[j]->model;
+    MESSAGE(trees.size(), " trees (scale ", lo, "-", hi, "), ", saplings, " saplings, ", bushes, " bushes; neighbours alike ",
+            same, "/", pairs);
+    REQUIRE(trees.size() > 100);
+    CHECK(same > pairs / 2);  // stands: neighbours mostly alike (8 tree models)
+    CHECK(lo < 0.7f);         // young stands
+    CHECK(hi > 1.3f);         // and old ones
+    CHECK(saplings > 20);
+    CHECK(bushes > int(trees.size()) / 4);
+}
+
 TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out") {
     const town::Plan plan(42);
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);
