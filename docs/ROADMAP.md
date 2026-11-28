@@ -20,8 +20,6 @@ own, each at least about 11 min of work.
 Playtest after step 45 (seed 42), grouped. In this order.
 
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
-  - 53f **Distant towns:** far from the town, downtowns show only as ground on the far
-    tiles: low impostors (blocks with painted windows) for distant towns.
   - 53g **World map:** the M map shows the town's 16 km only; give it a world level (zoom
     out) with the other towns, the highways and the second island.
   - 53d **Second island:** another island across a strait, with towns and countryside of its

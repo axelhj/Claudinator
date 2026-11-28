@@ -281,3 +281,29 @@ TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad i
     CHECK(checked > 200);
     CHECK(turrets > 3);
 }
+
+TEST_CASE("buildings: foundations reach from the pad down to the ground, no deeper") {
+    const town::Plan& plan = plan42();
+    int deep = 0, reaching = 0, placements = 0;
+    for (int z = -8; z <= 8; z += 4)
+        for (int x = -8; x <= 8; x += 4) {
+            const grid::CellCoord c{x, z};
+            const glm::dvec2 o = grid::cellOrigin(c);
+            std::vector<Vertex> v;
+            addCellBuildings(v, plan, c, 0);
+            for (const Vertex& q : v) deep += q.pos.y < plan.island().ground(o + glm::dvec2(q.pos.x, q.pos.z)) - kMaxPadDrop - 1.0;
+            for (const Placement& p : planCell(plan, c)) {
+                ++placements;
+                // Some concrete at the footing, under the building's corner.
+                for (const Vertex& q : v)
+                    if (q.material == std::uint32_t(Material::Concrete) && std::abs(q.pos.y - p.footing) < 0.01f &&
+                        glm::length(glm::vec2(q.pos.x, q.pos.z) - p.centre) < 60.0f) {
+                        ++reaching;
+                        break;
+                    }
+            }
+        }
+    CHECK(deep == 0);
+    CHECK(placements > 30);
+    CHECK(reaching == placements);
+}

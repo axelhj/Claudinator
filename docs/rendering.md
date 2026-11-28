@@ -45,8 +45,10 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Far ground** (`world::farTiles`, `farTerrain`): past the cells, terrain alone in far
   tiles of 32 × 32 quads: 2 km ones (64 m apart) out to 20 km, 8 km ones (256 m) out to 60
   km. A big tile draws itself or, where it comes within 20 km, its 16 small ones, so every
-  spot is drawn once (tested); small tiles the cells cover entirely are left out. Vertex
-  tints stand in for what the cells draw: each farm field's crop over the grass albedo,
+  spot is drawn once (tested); small tiles the cells cover entirely are left out. Small
+  tiles also carry the buildings in them at the coarsest LOD (blocks with painted windows,
+  on their pads), so downtown and the other towns stand on the skyline from afar (view
+  `skyline`; tested). Vertex tints stand in for the rest of what the cells draw: each farm field's crop over the grass albedo,
   forest darker green and raised by the canopy height. Made on the cell workers (last, being
   furthest; about 15 ms a land tile) and uploaded whole; drawn in the camera pass only, and
   `pbr.frag` discards it on the cells that draw a mesh (`far_mask.hpp`: a 160-cell mask

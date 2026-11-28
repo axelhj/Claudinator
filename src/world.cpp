@@ -94,6 +94,23 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
         v.color = l.tint, v.pos.y += l.raise;
     }
+    // Small tiles: the buildings of the towns in them at the coarsest LOD (blocks with painted
+    // windows), so a distant town stands up on the skyline, not just as ground.
+    if (t.level == 0) {
+        const int n = int(size / grid::kCellSize);
+        const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
+        std::vector<Vertex> b;
+        for (int z = 0; z < n; ++z)
+            for (int x = 0; x < n; ++x) {
+                const grid::CellCoord c{c0.x + x, c0.y + z};
+                if (!grid::inWorld(c) || plan.plotsIn(c).empty()) continue;
+                b.clear();
+                gen::addCellBuildings(b, plan, c, gen::kLodCount - 1);
+                const glm::vec3 shift(glm::dvec3(grid::cellOrigin(c).x - t.origin().x, 0.0, grid::cellOrigin(c).y - t.origin().y));
+                for (Vertex& v : b) v.pos += shift;
+                out.insert(out.end(), b.begin(), b.end());
+            }
+    }
     return out;
 }
 

@@ -48,5 +48,8 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell);
 // The result depends only on (seed, cell, lod), never on what was generated before.
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod);
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod);
+// The cell's buildings alone (planCell), on their pads with their foundations, cell-local;
+// the far ground draws distant towns with them (world::farTerrain).
+void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod);
 
 }  // namespace gen

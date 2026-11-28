@@ -95,7 +95,8 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
 // has one. The terrain round the building stays as it is.
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
     const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
-    const float half = (p.footing - p.base) * 0.5f;  // < 0: the building is lifted by p.base after
+    // Absolute heights (only the building's own vertices are lifted by p.base after).
+    const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
     const std::size_t end = v.size();
     for (std::size_t i = first; i + 2 < end; i += 3) {
         const glm::vec3 t[3] = {v[i].pos, v[i + 1].pos, v[i + 2].pos};
@@ -111,7 +112,7 @@ void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p
         if (glm::length(u) < 0.125f) continue;
         const glm::vec3 w(0.0f, half, 0.0f);
         if (glm::dot(glm::cross(u, w), fn) < 0.0f) u = -u;
-        addQuad(v, (a + b) * 0.5f + w, u, w, side);
+        addQuad(v, glm::vec3((a.x + b.x) * 0.5f, mid, (a.z + b.z) * 0.5f), u, w, side);
     }
 }
 
@@ -237,6 +238,12 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);
+    addCellBuildings(v, plan, cell, lod);
+    return v;
+}
+
+void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    MeshBuilder m(v);
     for (const Placement& p : planCell(plan, cell)) {
         const std::size_t first = v.size();
         generateBuilding(m, p.type, p.seed, p.lot, 0, lod);  // on y = 0, street at +z
@@ -252,7 +259,6 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
             v[i].normal = {r.x * n.x + f.x * n.z, n.y, r.y * n.x + f.y * n.z};
         }
     }
-    return v;
 }
 
 }  // namespace gen

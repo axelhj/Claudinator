@@ -45,6 +45,7 @@ constexpr View kViews[] = {
     {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},  // another town (53c), from the south-east
     {"graded", {-760.0f, 75.0f, 1400.0f}, {-830.0f, 42.0f, 1500.0f}},  // the highway graded along a hillside (53h)
     {"hillside", {-6200.0f, 60.0f, 2040.0f}, {-6160.0f, 45.0f, 2075.0f}},  // rock faces among hills, heath
+    {"skyline", {6000.0f, 500.0f, 3000.0f}, {0.0f, 40.0f, 0.0f}},  // downtown 6.7 km off: far tiles' buildings (53f)
     {"junctions", {-1638.0f, 18.0f, -826.0f}, {-1672.0f, 0.0f, -836.0f}},  // shallow junctions, end-to-end roads (48a)
     {"mouth", {-125.0f, 14.0f, -83.0f}, {-106.0f, 0.0f, -86.0f}},  // a downtown T-junction: the far sidewalk runs on
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
