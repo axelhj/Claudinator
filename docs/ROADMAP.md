@@ -97,7 +97,7 @@ own, each under about 7 min.
   - 43e **Downtown links:** downtown streets carry on across the ring into the nearest
     neighbourhoods' streets, and every neighbourhood within about 1.5 km gets its own
     arterial to the ring, not only the spanning-tree link.
-- **44 Highway viaduct** (the last step): in or near the city, a stretch of highway that
+- **44 Highway viaduct:** in or near the city, a stretch of highway that
   rises over a street on several spans.
   - 44a **Route:** a highway road kind, 2 × 2 lanes with shoulders and a median barrier
     (about 24 m), on the main road into downtown. Where it crosses a street it passes over:
@@ -109,3 +109,14 @@ own, each under about 7 min.
     the piers.
   - 44d **Play:** the deck, barriers and piers are colliders. Traffic drives over and under,
     and a `viaduct` view.
+- **45 Sound effects and pavement holes** (the last step):
+  - 45a **Mixer:** 39f's SDL3 audio grows into a small mixer of synthesized voices (no
+    assets), each with a world position: quieter with distance, panned by the camera.
+    Pure and tested.
+  - 45b **Effects:** gunshots, a car engine whose pitch follows the revs (the player's car
+    and the nearest traffic), tyre squeal, crash thumps, footsteps, knocked fence panels.
+  - 45c **Ambience:** wind, surf near the coast, birds in the countryside, a hum of traffic
+    downtown.
+  - 45d **Pavement holes:** rectangular holes show through where some pavements meet
+    (sidewalks, downtown paving, the plaza). Find them on seed 42, close them, and test that
+    the ground there is covered.
