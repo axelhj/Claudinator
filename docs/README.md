@@ -20,7 +20,7 @@ commands and controls are in `CLAUDE.md`.
 ## Tech choices
 - **Stack:** C++20, OpenGL 4.6 core (glad2), SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
   Ninja.
-- **No assets:** our own hash noise; buildings, plants, cars and people are all code.
+- **No assets:** our own hash noise; buildings, plants, cars, people and sounds are all code.
 - **Small renderer:** forward PBR, not deferred.
 - **Not until needed:** ECS, scene graph, editor, asset pipeline, splines.
 

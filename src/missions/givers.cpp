@@ -23,22 +23,30 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
         const Mission& m = d.missions()[std::size_t(id)];
         const int variant = People::giver(int(m.series));
         const double y = gen::roadHeight(plan.island(), m.start) + gen::kKerbHeight;
-        givers_.push_back({id, variant, {m.start.x, y, m.start.y}, float(std::atan2(m.facing.x, -m.facing.y)),
+        // Even series have a man (a low voice), odd a woman.
+        const float u = float(rng::hash(std::uint64_t(id), 0x701CE) % 1000) / 1000.0f;
+        const float pitch = int(m.series) % 2 ? 195.0f + 40.0f * u : 100.0f + 35.0f * u;
+        givers_.push_back({id, variant, {m.start.x, y, m.start.y}, float(std::atan2(m.facing.x, -m.facing.y)), pitch,
                            anim::Animator(people_.rig(variant))});
     }
     // Talks: begin after standing still close by; end on moving off (or a run starting).
     time_ += dt;
     stopped_ = speed < 1.0f ? stopped_ + dt : 0.0f;
     const int close = near(player, driving ? kCarReach : kTalkReach);
-    if (talking_ < 0 && close >= 0 && stopped_ > kStop) talking_ = close, time_ = 0.0f;
+    if (talking_ < 0 && close >= 0 && stopped_ > kStop) {
+        talking_ = close, time_ = 0.0f;
+        std::uint64_t seed = 0;
+        float pitch = 0.0f;
+        voice(seed, pitch);
+        babble_.emplace(seed, pitch);
+    }
     glm::dvec3 feet;
     float yaw = 0.0f;
     if (talking_ >= 0 && (!where(talking_, feet, yaw) || glm::length(glm::dvec2(feet.x, feet.z) - player) > kLeave))
         talking_ = -1;
-    // Syllables of about 0.16 s, in bursts with pauses; gestures change every 1.1 s.
-    const int syllable = int(time_ / 0.16f), beat = int(time_ / 1.1f);
-    const bool voiced = (rng::hash(std::uint64_t(talking_ + 1), syllable / 6) % 5) != 0 && syllable % 6 != 5;
-    jaw_ = talking_ >= 0 && voiced ? std::abs(std::sin(time_ * 3.14159f / 0.16f)) * 0.85f : 0.0f;
+    if (talking_ < 0) babble_.reset();
+    jaw_ = babble_ ? babble_->openness(time_) : 0.0f;
+    const int beat = int(time_ / 1.1f);  // gestures change every 1.1 s
     for (Giver& g : givers_) {
         anim::Talk t;
         if (g.id == talking_) {
@@ -60,6 +68,15 @@ bool Givers::shot(glm::dvec3& eye, glm::dvec3& target) const {
     eye = feet + ahead * 2.1 + glm::dvec3(0.0, 1.55, 0.0);
     target = feet + glm::dvec3(0.0, 1.5, 0.0) - right * 0.45;
     return true;
+}
+
+bool Givers::voice(std::uint64_t& seed, float& pitch) const {
+    for (const Giver& g : givers_)
+        if (g.id == talking_) {
+            seed = rng::hash(std::uint64_t(g.id), 0xB0CA1), pitch = g.pitch;
+            return true;
+        }
+    return false;
 }
 
 int Givers::near(glm::dvec2 p, double reach) const {

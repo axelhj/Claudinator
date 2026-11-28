@@ -22,6 +22,7 @@
 #include "play.hpp"
 #include "renderer.hpp"
 #include "showcase.hpp"
+#include "speaker.hpp"
 #include "terrain.hpp"
 #include "views.hpp"
 #include "world.hpp"
@@ -38,6 +39,7 @@
 #include <optional>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -163,6 +165,8 @@ bool run(const Options& opt) {
     };
     setUp();
     const Camera viewCamera = camera;  // --act watch keeps looking from here
+    std::optional<Speaker> speaker;  // no sound in automated runs
+    if (opt.shot.empty() && !opt.flyover && opt.frames < 0) speaker.emplace();
     Menu menu;
     menu.open = opt.menu();
     menu.setSeed(opt.seed);
@@ -315,6 +319,11 @@ bool run(const Options& opt) {
                       game->missions.percent());
         if (playing && !menu.open && game->givers.talking() >= 0)
             hud::offer(missions::seriesColour(game->missions.missions()[std::size_t(game->givers.talking())].series));
+        if (std::uint64_t seed = 0; speaker) {
+            float pitch = 0.0f;
+            speaker->pause(menu.open);
+            speaker->voice(playing && game->givers.voice(seed, pitch) ? game->givers.talking() : -1, seed, pitch);
+        }
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch

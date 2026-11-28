@@ -293,12 +293,16 @@ TEST_CASE("missions: givers stand at the open starts near the player, in their s
     // Standing by the giver starts a talk: the jaw moves, the camera frames them from the front.
     CHECK(g.talking() == -1);
     float jaw = 0.0f;
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 40; ++i) {
         g.update(d, plan, m.start + m.facing * 2.0, 0.0f, false, 0.05f);
         jaw = std::max(jaw, g.jaw());
     }
     CHECK(g.talking() == m.id);
     CHECK(jaw > 0.3f);
+    std::uint64_t seed = 0;
+    float pitch = 0.0f;
+    CHECK(g.voice(seed, pitch));
+    CHECK(pitch > 90.0f);
     glm::dvec3 eye, target;
     REQUIRE(g.shot(eye, target));
     CHECK(glm::dot(glm::dvec2(eye.x, eye.z) - m.start, m.facing) > 1.5);

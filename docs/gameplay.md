@@ -141,9 +141,14 @@ runs and one of taxi fares.
   24 variants). They go while a run is on.
 - **Talks:** standing still for 0.6 s within 3 m of a giver (8 m in a car) cuts to a
   TV-reporter shot: a 32° lens 2.1 m in front, the giver in the left of the picture, the
-  player hidden, a lower-third bar in the series colour with the key. The giver's jaw flaps
-  in syllable bursts and a forearm comes up in stiff gestures. E takes the job; moving 12 m
-  off declines.
+  player hidden, a lower-third bar in the series colour with the key. The giver babbles and
+  a forearm comes up in stiff gestures. E takes the job; moving 12 m off declines.
+- **Babble** (`audio/babble`, the only sound so far): synthesized gibberish standing in for
+  any description. Syllables (a vowel, 60 % after a noise-burst consonant) in phrases of 3–8
+  with pauses; a glottal pulse train with intonation and vibrato through two formant
+  resonators. A man's voice is 100–135 Hz and a woman's 195–235 Hz, by mission. The jaw
+  reads the same schedule (`openness`), so it moves with the sound. `Speaker` (SDL3, mono
+  float at 48 kHz) plays it in interactive runs only and pauses with the menu.
 - **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
   each crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top, and an arrow at the screen edge points to an
