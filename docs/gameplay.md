@@ -76,7 +76,14 @@ pure, with Jolt and no GL, and tested.
   - The result: a full-lock turn at 140 km/h keeps four wheels down, and a hump is a hop.
 - **Crash kicks** are faked: a car meeting a car or a wall at over 5 m/s gets an up, sideways
   and spin velocity, once per 0.6 s. It goes sideways by its own normal, so a head-on pair
-  parts.
+  parts. Over 12 m/s it also rolls away from the blow, enough to roll it over when hard.
+- **Roll-overs:** no roll limit. The wheels are rays and ride up onto kerbs, so a kerb
+  struck sideways (a wheel on the side it slides towards jolted up, over 4 m/s across) trips
+  the car: a roll spin about its long axis, more the faster. Sliding tyres grip, so a slide
+  begun at 14 m/s rolls it onto its side or roof, at 12.5 m/s it tips and drops back
+  (tested). Tipped past 60° the car takes a real centre of mass (0.55 m up, not the low
+  arcade one), so it does not right itself like a weeble; upright on four wheels it gets
+  the low one back. Normal cornering stays flat (tested).
 - **Shot tyres** go flat: a smaller wheel radius and less grip, so that corner sags.
 
 ### People

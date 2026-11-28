@@ -232,3 +232,29 @@ TEST_CASE("vehicle: the handbrake swings the tail out; long hard braking locks t
     run(w, car, {0.0f, 0.0f, false}, 0.1f);
     CHECK(car.grip(0) == doctest::Approx(1.0f));  // let go: grip again
 }
+
+TEST_CASE("vehicle: a kerb struck sideways at speed rolls it over; slower it tips back") {
+    const auto slide = [](float speed, int& trips) {  // sliding +x into a 0.15 m kerb at x = 4
+        phys::World w;
+        floor(w);
+        gen::CellColliders kerb;
+        kerb.cell = {0, 0};
+        const float h = 0.15f;
+        kerb.triangles = {{4, 0, 0}, {4, h, 0}, {4, 0, 100}, {4, 0, 100}, {4, h, 0}, {4, h, 100},       // its face
+                          {4, h, 0}, {60, h, 0}, {4, h, 100}, {4, h, 100}, {60, h, 0}, {60, h, 100}};  // its top
+        w.addStatic(kerb);
+        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, 50.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        w.bodies().SetLinearVelocity(car.id(), JPH::Vec3(speed, 0.0f, 0.0f));
+        run(w, car, {}, 4.0f);
+        trips = car.trips();
+        return glm::vec3(car.body(1.0f)[1]).y;  // up: 1 on its wheels, < 0 on its roof
+    };
+    int fastTrips = 0, slowTrips = 0;
+    const float fast = slide(14.0f, fastTrips), slow = slide(12.5f, slowTrips);
+    MESSAGE("up after a kerb at 14 m/s " << fast << " (trips " << fastTrips << "), at 12.5 m/s " << slow << " (trips " << slowTrips << ")");
+    CHECK(fastTrips >= 1);
+    CHECK(fast < 0.3f);  // over on its side or roof
+    CHECK(slowTrips >= 1);
+    CHECK(slow > 0.95f);  // slower at the kerb (sliding tyres grip): it tips, then drops back
+}

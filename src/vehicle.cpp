@@ -23,7 +23,9 @@ constexpr float kRestLength = 0.23f;  // the spring's length under the car's wei
 // of tyre grip would lift it onto two wheels), and air presses the car down with speed squared
 // (kDownforce g at 30 m/s) and falls faster off the ground, so it stays on the road through
 // fast turns and only hops over humps (vehicle test). Stiffer anti-roll bars made it unstable.
-constexpr float kComHeight = 0.12f;  // m above the ground
+// Tipped well over (rolling), the car takes a real centre of mass, so on its side it falls on
+// over onto its roof instead of righting itself like a weeble (setTipped).
+constexpr float kComHeight = 0.12f, kComTipped = 0.55f;  // m above the ground
 constexpr float kDownforce = 0.8f;
 constexpr float kAirGravity = 1.5f;  // extra g while no wheel touches
 
@@ -38,10 +40,12 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
     JPH::RefConst<JPH::Shape> placed =
         JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * (top + bottom), 0.0f),
                                             JPH::Quat::sIdentity(), box).Create().Get();
-    JPH::RefConst<JPH::Shape> shape =
-        JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, kComHeight - 0.5f * (top + bottom), 0.0f), placed)
-            .Create().Get();
-    JPH::BodyCreationSettings body(shape, JPH::RVec3(pos.x, pos.y, pos.z),
+    const auto withCom = [&](float com) {
+        return JPH::RefConst<JPH::Shape>(
+            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com - 0.5f * (top + bottom), 0.0f), placed).Create().Get());
+    };
+    shapes_ = {withCom(kComHeight), withCom(kComTipped)};
+    JPH::BodyCreationSettings body(shapes_[0], JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
@@ -51,7 +55,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
     body_ = bi.CreateAndAddBody(body, JPH::EActivation::Activate);
 
     JPH::VehicleConstraintSettings vehicle;
-    vehicle.mMaxPitchRollAngle = JPH::DegreesToRadians(60.0f);
+    vehicle.mMaxPitchRollAngle = JPH::JPH_PI;  // no limit: a car can roll over (tripped, crashes)
     const float fz = spec.wheelbase * 0.5f;
     const JPH::Vec3 at[4] = {{spec.track, 0.0f, fz}, {-spec.track, 0.0f, fz},
                              {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
@@ -158,6 +162,10 @@ float Vehicle::rpm() const {
 void Vehicle::afterStep() {
     prev_ = cur_;
     cur_ = read();
+    trip();
+    const float up = (cur_.rot * glm::vec3(0, 1, 0)).y;
+    if (!tipped_ && up < 0.5f) setTipped(true);
+    else if (tipped_ && up > 0.9f && wheelsOnGround() == 4) setTipped(false);
     // Downforce and the airborne pull for the next step (Jolt clears forces after each).
     const glm::vec3 v = velocity();
     const float push = kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
@@ -198,6 +206,40 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
         if (glm::distance(from + dir * t, c) < spec_.wheelR) best = i, bestT = t;
     }
     return best;
+}
+
+// A kerb struck sideways: a wheel on the side the car slides towards is jolted up while the
+// car slides fast. The wheels are rays and ride up onto it, so the trip is a roll spin about
+// the long axis, top towards the slide, more the faster: from about 7 m/s across at the kerb
+// it rolls over (sliding tyres grip, so a car that starts sliding at 12 m/s gets there).
+void Vehicle::trip() {
+    const glm::vec3 right = cur_.rot * glm::vec3(1, 0, 0), up = cur_.rot * glm::vec3(0, 1, 0);
+    const float lateral = glm::dot(velocity(), right);
+    tripped_ = std::max(tripped_ - World::kStep, 0.0f);
+    for (int i = 0; i < 4; ++i) {
+        const JPH::Wheel* w = constraint_->GetWheel(JPH::uint(i));
+        const float length = w->HasContact() ? w->GetSuspensionLength() : kSuspensionMax;
+        const float jolt = suspension_[std::size_t(i)] - length;
+        suspension_[std::size_t(i)] = length;
+        const float side = i % 2 == 0 ? 1.0f : -1.0f;  // wheels 0, 2 at +x (Jolt's left)
+        if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || up.y < 0.7f) continue;
+        tripped_ = 1.0f;
+        const float spin = std::min((std::abs(lateral) - kTripSpeed) * 1.1f + 1.5f, 10.0f);
+        const glm::vec3 axis = glm::normalize(glm::cross(up, right * side));
+        world_.bodies().AddLinearAndAngularVelocity(body_, toJolt(up * 1.0f), toJolt(axis * spin));
+        ++trips_;
+    }
+}
+
+void Vehicle::setTipped(bool tipped) {
+    tipped_ = tipped;
+    const JPH::Shape* shape = shapes_[tipped ? 1 : 0].GetPtr();
+    world_.bodies().SetShape(body_, shape, false, JPH::EActivation::Activate);  // stays in place
+    JPH::BodyLockWrite lock(world_.system().GetBodyLockInterface(), body_);
+    if (!lock.Succeeded()) return;
+    JPH::MassProperties m = shape->GetMassProperties();
+    m.ScaleToMass(spec_.mass);
+    lock.GetBody().GetMotionProperties()->SetMassProperties(JPH::EAllowedDOFs::All, m);
 }
 
 void Vehicle::setGrip(int wheel, float scale) {

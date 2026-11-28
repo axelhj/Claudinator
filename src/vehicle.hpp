@@ -57,6 +57,8 @@ public:
     // about 40 m/s the rear's more: oversteer).
     float grip(int wheel) const { return grip_[std::size_t(wheel)]; }
     static constexpr float kLockAfter = 2.0f;  // s of hard braking before the wheels lock
+    static constexpr float kTripSpeed = 4.0f;  // m/s sideways: a kerb struck trips the car
+    int trips() const { return trips_; }       // kerbs struck sideways so far
     bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
     const gen::CarSpec& spec() const { return spec_; }
 
@@ -73,6 +75,13 @@ private:
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
     void setGrip(int wheel, float scale);
+    void trip();
+    void setTipped(bool tipped);  // the centre of mass: real (rolling) or low (on its wheels)
+    std::array<JPH::RefConst<JPH::Shape>, 2> shapes_;  // low, real centre of mass
+    bool tipped_ = false;
+    std::array<float, 4> suspension_{0.3f, 0.3f, 0.3f, 0.3f};  // last step's lengths
+    float tripped_ = 0.0f;  // s before another trip
+    int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};

@@ -25,9 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **50 Driving:**
-  - 50b **Roll-overs:** a kerb hit sideways at speed, or a crash, can roll a car (a higher
-    centre of mass, softer anti-roll, kerbs that the wheels strike). Tested: a fast sideways
-    kerb hit rolls it, normal cornering does not.
   - 50c **Smoke and fire:** a particle system (camera-facing quads, soft, lit by the sun,
     drawn after the opaque scene). A crash at over 30 m/s makes the car smoke; after a while
     it catches fire.
