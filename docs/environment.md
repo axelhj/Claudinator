@@ -154,6 +154,9 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     road or turn back on itself.
 - **Banks:** the outer edges slope down to the ground in a 1.6 m bank of terrain material
   (grass, or paving downtown), ending just under the ground. Under them is a skirt.
+  Roads lie at small lifts by kind (ring over arterial over collector over street), so
+  where a carriageway's edge crosses another road's mouth it has no bank and an asphalt
+  skirt: a faint lip, not a pale line across the lower road (tested).
 
 - **Viaduct** (`Viaduct` in `roads.hpp`, mesh in `gen/viaduct`): ramps of 145 m from each
   foot, a constant grade between parabolic vertical curves (6.4 % for the usual 7.4 m), up to

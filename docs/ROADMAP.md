@@ -5,8 +5,6 @@ and its article is updated (index: [README.md](README.md)). Lettered parts are s
 own, each at least about 11 min of work.
 
 ## Known issues
-- **Roads:** a hairline crack runs across the carriageway from some kerb corners downtown
-  (`--view sidewalk --play`).
 - **Look:**
   - Ocean swells streak at grazing angles.
   - Asphalt looks navy in sun.
@@ -22,9 +20,10 @@ own, each at least about 11 min of work.
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
 - **48 Roads and bushes:**
-  - 48a **Wide T-junction gap:** a small gap in the middle of the crossbar where wide roads
-    meet. Find it on seed 42 (scan the carriageway at junctions of wide roads), close it, and
-    test.
+  - 48a **Kerb gap at a wide T-junction:** a small gap in the kerb in the middle of the
+    crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
+    find none (and the pale lines across junction mouths are fixed), so it needs the place:
+    a position or a shot from the playtest.
   - 48b **Soft bushes:** cars no longer stop dead at bushes. Each bush near a moving car
     becomes a soft ball on a very soft spring anchored to the ground: a car pushes it aside
     and slows a little, and the bush is drawn leaning with the ball, then springs back.

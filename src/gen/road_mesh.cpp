@@ -81,11 +81,18 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             wall(h0[k], h0[k] + kKerbHeight, h1[k], h1[k] + kKerbHeight, walkL ? side : -side);
         }
         if ((k == 0 || k + 1 == n) && !raised) {
-            c.m.surface = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerb : kWalk;
+            const Band edge = s.bands[k == 0 ? 0 : n - 2];
+            c.m.surface = edge == Band::Walk ? kKerb : kWalk;
+            // A carriageway's edge across another road's (a junction's mouth): roads of
+            // different kinds lie at different lifts, so a skirt or bank there would show above
+            // the lower one as a pale line across it; an asphalt skirt reads as a lip.
+            const auto across = [&](double t) { return c.hideLine(s.at(t, s.offsets[k])); };
+            const bool mouth = edge == Band::Road && c.hideLine && (across(t0) || across((t0 + t1) * 0.5) || across(t1));
+            if (mouth) c.m.surface = kAsphalt;
             const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
                  k == 0 ? -side : side);
-            if (s.bank[k == 0 ? 0 : 1]) {  // down to a little under the ground
+            if (s.bank[k == 0 ? 0 : 1] && !mouth) {  // down to a little under the ground
                 const double out = s.offsets[k] + (k == 0 ? -kBank : kBank), sink = 0.08 + c.lodLift();
                 const glm::dvec2 q0 = s.at(t0, out), q1 = s.at(t1, out);
                 const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };

@@ -1,4 +1,5 @@
 #include "gen/road_mesh.hpp"
+#include "gen/road_parts.hpp"
 
 #include <doctest.h>
 
@@ -47,9 +48,12 @@ struct RoadMeshes {
         return cells.emplace(key, std::move(c)).first->second;
     }
 
-    // An up-facing triangle of `m` lies over world point p (in p's cell or one within 25 m,
+    // An up-facing triangle of `m` lies over world point p (`top`: the highest one's height) (in p's cell or one within 25 m,
     // since a piece belongs to the cell its middle is in and a corner to its junction's).
+    float top = -1e9f;
     bool covered(glm::dvec2 p, Material m) {
+        top = -1e9f;
+        bool hit = false;
         std::set<std::pair<int, int>> keys;
         for (const double dx : {-25.0, 0.0, 25.0})
             for (const double dz : {-25.0, 0.0, 25.0}) {
@@ -70,10 +74,14 @@ struct RoadMeshes {
                     return (p1.x - p0.x) * (q.y - p0.y) - (p1.y - p0.y) * (q.x - p0.x);
                 };
                 const double s0 = side(a, b), s1 = side(b, d), s2 = side(d, a);
-                if ((s0 >= 0 && s1 >= 0 && s2 >= 0) || (s0 <= 0 && s1 <= 0 && s2 <= 0)) return true;
+                if ((s0 >= 0 && s1 >= 0 && s2 >= 0) || (s0 <= 0 && s1 <= 0 && s2 <= 0)) {
+                    hit = true;
+                    const double w = s0 + s1 + s2;
+                    if (w != 0.0) top = std::max(top, float((s1 * v[i].pos.y + s2 * v[i + 1].pos.y + s0 * v[i + 2].pos.y) / w));
+                }
             }
         }
-        return false;
+        return hit;
     }
 };
 
@@ -214,4 +222,36 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
     MESSAGE(points, " points");
     CHECK(points > 40000);
     CHECK(holes == 0);
+}
+
+TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or pale skirt") {
+    // Roads lie at lifts by kind, so the edge of a higher road without sidewalks (its bank of
+    // ground, its skirt) ran across a lower one's mouth as a pale line.
+    RoadMeshes meshes;
+    const std::vector<town::Road>& roads = meshes.plan.roads().roads;
+    int mouths = 0, points = 0;
+    for (const town::Road& r : roads) {
+        if (r.sidewalk > 0.0 || r.kind == town::RoadKind::Highway) continue;
+        for (const glm::dvec2 v : r.pts) {
+            if (glm::length(v) > 1500.0) continue;
+            for (const town::Road& o : roads) {
+                if (&o == &r || roadparts::liftOf(o.kind) >= roadparts::liftOf(r.kind)) continue;
+                const bool first = glm::length(o.pts.front() - v) < 1e-6, last = glm::length(o.pts.back() - v) < 1e-6;
+                if (!first && !last) continue;
+                ++mouths;
+                const glm::dvec2 in = glm::normalize((first ? o.pts[1] : o.pts[o.pts.size() - 2]) - v), n(-in.y, in.x);
+                for (double d = r.width * 0.5 - 0.3; d < r.width * 0.5 + 2.0; d += 0.05)
+                    for (double x = -o.width * 0.5 + 1.0; x < o.width * 0.5 - 1.0; x += 0.5) {
+                        const glm::dvec2 p = v + in * d + n * x;
+                        REQUIRE(meshes.covered(p, Material::Asphalt));
+                        const float road = meshes.top;
+                        ++points;
+                        if (meshes.covered(p, Material::Ground)) CHECK(meshes.top < road);
+                        if (meshes.covered(p, Material::Concrete)) CHECK(meshes.top < road);
+                    }
+            }
+        }
+    }
+    MESSAGE(mouths, " mouths, ", points, " points");
+    CHECK(mouths >= 5);
 }
