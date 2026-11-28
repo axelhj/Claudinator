@@ -17,6 +17,12 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Sky and clouds:** come after the scene ([sky and clouds](#sky-and-clouds)).
 - **Mission markers** (`markers`): additive light after the sea, depth-tested but not
   written. Built on the CPU each frame and pulled from a storage buffer.
+- **Smoke and fire** (`fx/particles`, pure; `particle_pass`): camera-facing quads after the
+  markers, sorted back to front and blended premultiplied, so smoke covers what is behind it
+  and fire (alpha 0) adds light. Round lumpy puffs, each turned by a seed. Smoke is lit by the
+  sun on a sphere-ish normal plus the sky; both fade where they cut into the scene (soft
+  particles on the sea's depth copy). Puffs rise, drift with the wind and grow; flames are
+  short and shrink. Emission is by rate, so the frame rate does not change it (tested).
 - **Actors:** people and moving cars are drawn skinned (`skinned`, `skin.glsl`). A moving car
   is a body plus 4 wheel joints.
 

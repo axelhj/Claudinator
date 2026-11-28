@@ -21,6 +21,7 @@
 #include "impostors.hpp"
 #include "instancing.hpp"
 #include "markers.hpp"
+#include "particle_pass.hpp"
 #include "materials.hpp"
 #include "cloud_pass.hpp"
 #include "ocean.hpp"
@@ -76,6 +77,7 @@ public:
                        const std::vector<glm::mat4>& joints);
     // Mission markers this frame (markers.hpp).
     void setMarkers(std::vector<missions::Marker> m) { markers_.set(std::move(m)); }
+    void setParticles(const std::vector<fx::Particle>& p) { particles_.set(p); }
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
@@ -128,6 +130,7 @@ private:
     Materials materials_;
     Ocean ocean_;
     Markers markers_;
+    ParticlePass particles_;
 
     // Sun shadow cascades: one layer of a depth array each, one FBO per layer.
     gl::Texture shadowMap_;

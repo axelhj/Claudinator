@@ -25,9 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **50 Driving:**
-  - 50c **Smoke and fire:** a particle system (camera-facing quads, soft, lit by the sun,
-    drawn after the opaque scene). A crash at over 30 m/s makes the car smoke; after a while
-    it catches fire.
   - 50d **Explosion:** the burning car explodes (a flash, a fireball, a thump, the car
     thrown up and left a burnt dark shell). The player respawns at the start of the run, and
     the run is failed ("the car blew up").

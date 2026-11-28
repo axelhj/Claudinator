@@ -1,0 +1,47 @@
+#include "fx/particles.hpp"
+
+#include <doctest.h>
+
+using namespace fx;
+
+TEST_CASE("particles: smoke rises, drifts and grows; fire is short; both end once the source stops") {
+    Particles p(3);
+    Source s;
+    s.at = {10.0, 2.0, 10.0};
+    s.smoke = 1.0f;
+    for (int i = 0; i < 120; ++i) p.update({s}, {2.0f, 0.0f}, 1.0f / 60.0f);  // 2 s
+    const std::size_t smoke = p.all().size();
+    CHECK(smoke == doctest::Approx(2.0 * Particles::kSmokeRate).epsilon(0.1));  // by rate, not frame
+    double y = 0.0, x = 0.0;
+    float size = 0.0f;
+    for (const Particle& q : p.all()) y += q.pos.y, x += q.pos.x, size = std::max(size, q.size);
+    CHECK(y / double(smoke) > 3.0);   // risen
+    CHECK(x / double(smoke) > 10.3);  // drifting downwind
+    CHECK(size > 1.2f);               // grown
+    for (const Particle& q : p.all()) CHECK(q.kind == Kind::Smoke);
+
+    s.fire = 1.0f;
+    for (int i = 0; i < 60; ++i) p.update({s}, {2.0f, 0.0f}, 1.0f / 60.0f);
+    int fire = 0;
+    for (const Particle& q : p.all())
+        if (q.kind == Kind::Fire) {
+            ++fire;
+            CHECK(q.life < 1.0f);
+        }
+    CHECK(fire > 20);
+    CHECK(p.all().size() <= Particles::kMax);
+
+    for (int i = 0; i < 7 * 60; ++i) p.update({}, {2.0f, 0.0f}, 1.0f / 60.0f);  // the source gone
+    CHECK(p.all().empty());
+}
+
+TEST_CASE("particles: the same seed and steps give the same particles; frame rate does not change the rate") {
+    Source s;
+    s.smoke = 0.5f, s.fire = 0.5f;
+    Particles a(7), b(7), c(7);
+    for (int i = 0; i < 60; ++i) a.update({s}, {}, 1.0f / 60.0f), b.update({s}, {}, 1.0f / 60.0f);
+    for (int i = 0; i < 20; ++i) c.update({s}, {}, 1.0f / 20.0f);
+    REQUIRE(a.all().size() == b.all().size());
+    for (std::size_t i = 0; i < a.all().size(); ++i) CHECK(a.all()[i].pos == b.all()[i].pos);
+    CHECK(std::abs(int(a.all().size()) - int(c.all().size())) <= 2);
+}

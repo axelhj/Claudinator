@@ -148,10 +148,35 @@ void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
     for (Driven& d : driven_) {
         const JPH::BodyID id = d.vehicle->id();
         for (const phys::Crash& c : crashes)
-            if (c.a == id || c.b == id) d.damage += std::max(c.speed - 4.0f, 0.0f) / kWreck;
+            if (c.a == id || c.b == id) {
+                d.damage += std::max(c.speed - 4.0f, 0.0f) / kWreck;
+                if (c.speed > kSmokeSpeed && d.smoke < 0.0f) d.smoke = 0.0f;
+            }
+        if (d.smoke >= 0.0f) d.smoke += dt;
         d.tipped = d.vehicle->body(1.0f)[1].y < 0.4f ? d.tipped + dt : 0.0f;
         if (d.tipped > kTippedTime) d.damage = 1.0f;
         d.damage = std::min(d.damage, 1.0f);
+    }
+}
+
+float Cars::smoking(std::uint64_t id) const {
+    for (const Driven& d : driven_)
+        if (d.slot == id) return d.smoke;
+    return -1.0f;
+}
+
+void Cars::fires(std::vector<fx::Source>& out) const {
+    for (const Driven& d : driven_) {
+        if (d.smoke < 0.0f) continue;
+        const glm::vec3 h = gen::carHalfExtents(d.model);
+        const glm::mat4 body = d.vehicle->body(1.0f);
+        const glm::vec3 engine(body * glm::vec4(0.0f, h.y * 1.6f, h.z * 0.6f, 1.0f));  // under the bonnet
+        fx::Source s;
+        s.at = glm::dvec3(engine);
+        s.vel = d.vehicle->velocity();
+        s.smoke = std::min(0.35f + d.smoke / kFireAfter, 1.0f);
+        s.fire = d.smoke >= kFireAfter ? std::min((d.smoke - kFireAfter) / 1.5f, 1.0f) : 0.0f;
+        out.push_back(s);
     }
 }
 

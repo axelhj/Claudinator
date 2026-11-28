@@ -135,6 +135,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         }
         kicks_.apply(world_, dt);
         cars_.hurt(kicks_.crashes(), dt);
+        std::vector<fx::Source> fires;
+        cars_.fires(fires);
+        particles_.update(fires, kWind, dt);
         updateDoll(dt);
         fences_.update(focus);
         focus_ = focus;

@@ -106,6 +106,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing) {
     r.setVehicles(cars);
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
+    r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});
     std::vector<phys::FenceDraw> panels;
     std::vector<phys::FenceHole> holes;
     if (playing) g.play.fences(panels, holes);

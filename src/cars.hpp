@@ -5,9 +5,11 @@
 // Moved parked cars go back to their slots when their cell's colliders are dropped; driven
 // cars stay until they are kFarAway from the player (then their slot fills again).
 // Driven cars take damage from crashes (hurt) and are wrecked at 1, or after lying on their
-// side or roof for kTippedTime; a mission keeps track of one by its id.
+// side or roof for kTippedTime; a mission keeps track of one by its id. A crash at over
+// kSmokeSpeed sets one smoking, thicker and thicker, and kFireAfter later it burns (fires()).
 #pragma once
 
+#include "fx/particles.hpp"
 #include "gen/colliders.hpp"
 #include "physics.hpp"
 #include "traffic/obstacle.hpp"
@@ -28,6 +30,8 @@ public:
     static constexpr float kFarAway = 400.0f;  // m: driven cars left this far are removed
     static constexpr float kWreck = 40.0f;     // m/s of crash speeds (each less 4) that wreck a car
     static constexpr float kTippedTime = 2.0f; // s on its side or roof
+    static constexpr float kSmokeSpeed = 30.0f;  // m/s closing speed: the engine smokes
+    static constexpr float kFireAfter = 8.0f;    // s of smoke before it catches fire
     static constexpr std::uint64_t kNone = ~std::uint64_t(0);
 
     explicit Cars(phys::World& world) : world_(world) {}
@@ -59,6 +63,9 @@ public:
     std::uint64_t drivenId() const { return driving() ? driven_[std::size_t(driving_)].slot : kNone; }
     // 0 unhurt .. 1 wrecked; 1 for a car that is gone.
     float damage(std::uint64_t id) const;
+    // Smoke and fire from the driven cars' engines; s since each began to smoke (< 0: not).
+    void fires(std::vector<fx::Source>& out) const;
+    float smoking(std::uint64_t id) const;
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
     // The driven cars' vehicles (shots at their tyres).
@@ -83,6 +90,7 @@ private:
         glm::vec3 paint;
         std::uint64_t slot;
         float damage = 0.0f, tipped = 0.0f;
+        float smoke = -1.0f;  // s since a crash over kSmokeSpeed; < 0: none
     };
     static std::uint64_t slotKey(glm::dvec3 p);
     void refreshHidden();

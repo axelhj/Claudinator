@@ -105,8 +105,25 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
     CHECK(knocked > 0.05f);
     CHECK(knocked < 0.6f);
     const phys::Crash hard{cars.driven()->id(), JPH::BodyID(), {1.0f, 0.0f, 0.0f}, 25.0f};
+    std::vector<fx::Source> fires;
+    cars.fires(fires);
+    CHECK(fires.empty());  // knocks do not smoke
     cars.hurt({hard, hard}, phys::World::kStep);
     CHECK(cars.damage(id) == 1.0f);
+    CHECK(cars.smoking(id) < 0.0f);  // 25 m/s: wrecked, not smoking
+    const phys::Crash harder{cars.driven()->id(), JPH::BodyID(), {1.0f, 0.0f, 0.0f}, 35.0f};
+    cars.hurt({harder}, phys::World::kStep);
+    CHECK(cars.smoking(id) >= 0.0f);
+    cars.fires(fires);
+    REQUIRE(fires.size() == 1);
+    CHECK(fires[0].smoke > 0.3f);
+    CHECK(fires[0].fire == 0.0f);
+    for (int i = 0; i < 10 * 60; ++i) cars.hurt({}, phys::World::kStep);
+    fires.clear();
+    cars.fires(fires);
+    REQUIRE(fires.size() == 1);
+    CHECK(fires[0].smoke == 1.0f);
+    CHECK(fires[0].fire > 0.9f);  // burning kFireAfter later
     CHECK(cars.damage(id + 1) == 1.0f);  // no such car
     CHECK(cars.hidden().size() == 2);  // the hatchback woke and is drawn from its body
     draws.clear();

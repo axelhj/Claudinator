@@ -203,6 +203,9 @@ runs and one of taxi fares.
 - **Car damage** (`Cars::hurt`): each crash adds (closing speed − 4 m/s) / 40 to the driven
   car in it, so a full-throttle hit on a parked car does about 0.3. Lying on its side or roof
   for 2 s wrecks it at once. A car that is gone counts as wrecked.
+- **Smoke and fire** (`Cars::fires`): a crash at over 30 m/s sets the engine smoking, thicker
+  over 8 s, blacker once it burns; after 8 s it catches fire. The smoke drifts with
+  `Play::kWind`.
 
 ### Progress (`missions/progress`)
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`
