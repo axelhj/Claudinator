@@ -110,6 +110,10 @@ How the world is drawn and streamed, and why it is drawn that way.
     dry patches and, in some areas, worn bare earth. Sand gets a fainter mottle. View
     `meadow`.
 - **Windows:** interior-mapped, so rooms show depth without geometry.
+- **Sheen:** glass and corrugated steel add a broad second sun lobe (roughness 0.3 and 0.55)
+  beside their sharp one: wavy panes and ribs spread the sun into a gleam. With the sun at 56°
+  a vertical facade gleams only for someone near it looking well up; the moving sun (night
+  step) brings it round.
 - **Cars** (`gen/car`, `car_body`; views `cars`, `vans`): a sedan (and the taxi), a coupe, an
   SUV, a van and a box van (pickModel: work lots get the vans).
   - Each body is one loft along the car (smooth normals): sections rounded at their corners,

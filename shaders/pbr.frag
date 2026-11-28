@@ -11,6 +11,7 @@
 #include "sign.glsl"
 
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
+const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
 #include "clouds.glsl"
 
 in vec3 vWorldPos;
@@ -326,6 +327,14 @@ void main() {
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
+    // Sheen: big panes of glass and ribbed steel are never quite flat (wavy panes, the ribs),
+    // so beside the sharp glint the sun spreads into a broad gleam over the facade or roof.
+    float sheenRough = vMaterial == kGlassMaterial ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : 0.0;
+    if (sheenRough > 0.0) {
+        float aS = sheenRough * sheenRough;
+        vec3 sheen = F * distributionGGX(NdotH, aS) * visibilitySmith(NdotL, NdotV, aS);
+        color += (vMaterial == kGlassMaterial ? 0.5 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
+    }
 
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.
     vec3 r = reflect(-v, n);
