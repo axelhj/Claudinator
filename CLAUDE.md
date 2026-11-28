@@ -71,7 +71,7 @@ sky, materials and impostors.
   Cars: `car` (models), `parking` (slots per cell).
 - **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
-  `ocean`, `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
+  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
 - **Shaders:** `pbr.*` (+ `pbr_solid.frag`: plants with early depth tests, `pbr_depth.frag`: the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
   `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt` (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves`: foliage patterns, `Materials::leaves`), `tonemap.frag`.

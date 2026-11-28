@@ -125,3 +125,41 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
     CHECK(w.stats().pending == 0);
 }
 
+
+TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replaces them is in") {
+    World w(42, 4, true);
+    Resident res;
+    std::map<std::uint64_t, FarTile> far;
+    const auto apply = [&](const World::Changes& ch) {
+        for (const grid::CellCoord c : ch.evictions) REQUIRE(res.erase({c.x, c.z}) == 1);
+        for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, 0};
+        for (const FarTile& t : ch.farEvictions) REQUIRE(far.erase(t.key()) == 1);
+        for (const FarMesh& m : ch.farUploads) far[m.tile.key()] = m.tile;
+    };
+    glm::dvec2 camera{100.0, -50.0};
+    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {
+        apply(w.update(camera, 1 << 22));
+        std::this_thread::yield();
+    }
+    REQUIRE(w.idle());
+    // 300 m a frame (18 km/s at 60 fps) west, then back east: far quicker than the workers.
+    int holes = 0;
+    for (int frame = 0; frame < 24; ++frame) {
+        camera.x += frame < 12 ? -300.0 : 300.0;
+        apply(w.update(camera, 1 << 22));
+        const grid::CellCoord cc = grid::cellAt(camera.x, camera.y);
+        for (int z = cc.z - 32; z <= cc.z + 32; ++z)
+            for (int x = cc.x - 32; x <= cc.x + 32; ++x) {
+                const grid::CellCoord c{x, z};
+                if (!grid::inWorld(c) || cellDistance(c, camera) > 8000.0 || res.count({x, z})) continue;
+                const glm::dvec2 mid = grid::cellOrigin(c) + grid::kCellSize * 0.5;
+                bool covered = false;
+                for (const auto& [k, t] : far) {
+                    const glm::dvec2 o = t.origin(), d = mid - o;
+                    covered = covered || (d.x >= 0 && d.y >= 0 && d.x < kFarTile[std::size_t(t.level)] && d.y < kFarTile[std::size_t(t.level)]);
+                }
+                holes += !covered;
+            }
+    }
+    CHECK(holes == 0);
+}

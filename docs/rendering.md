@@ -49,7 +49,10 @@ How the world is drawn and streamed, and why it is drawn that way.
   tints stand in for what the cells draw: each farm field's crop over the grass albedo,
   forest darker green and raised by the canopy height. Made on the cell workers (last, being
   furthest; about 15 ms a land tile) and uploaded whole; drawn in the camera pass only, and
-  `pbr.frag` discards it on cells within the last LOD ring (`uFarClip`), where the cells draw.
+  `pbr.frag` discards it on the cells that draw a mesh (`far_mask.hpp`: a 160-cell mask
+  texture refilled each frame), not by distance. Nothing goes before what replaces it is
+  in: a far tile stays till the cells (or tiles) over it are resident, and a cell past the
+  range till the far tile under it is, so flying fast opens no ring of nothing (tested).
   The far plane is 70 km (more high up). The fog is unchanged: the far ranges fade into its
   haze. View `inland`.
 - **Plants and parked cars** ride instancing per 64 m group, with their own distance LOD

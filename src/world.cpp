@@ -167,7 +167,14 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     for (auto it = cells_.begin(); it != cells_.end();) {
         State& s = it->second;
         if (s.target == kNone) {
-            if (s.requested != kNone) workers_.cancel(key(s.cell));
+            if (s.requested != kNone) workers_.cancel(key(s.cell)), s.requested = kNone;
+            // Past the range, still drawn till the far ground there is in (flying fast, a hole
+            // opened between them); not if the camera jumped away.
+            if (s.resident != kNone && far_ && !farCovers(s.cell) &&
+                world::cellDistance(s.cell, camera) < world::kFarRange[0]) {
+                ++it;
+                continue;
+            }
             if (s.resident != kNone) out.evictions.push_back(s.cell);
             it = cells_.erase(it);
             continue;
@@ -219,6 +226,37 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     return out;
 }
 
+bool World::farCovers(grid::CellCoord c) const {
+    const glm::dvec2 o = grid::cellOrigin(c);
+    for (int level = 0; level < 2; ++level) {
+        const double size = world::kFarTile[std::size_t(level)];
+        const world::FarTile t{level, int(std::floor(o.x / size)), int(std::floor(o.y / size))};
+        const auto it = farTiles_.find(t.key());
+        if (it != farTiles_.end() && it->second.resident) return true;
+    }
+    return false;
+}
+
+// An unwanted far tile stays drawn while what replaces it is not in yet: a cell in it that is
+// wanted (the cells came nearer) or a far tile over it (small for big, or back).
+bool World::farNeeded(const world::FarTile& t) const {
+    const double size = world::kFarTile[std::size_t(t.level)];
+    const int n = int(size / grid::kCellSize);
+    const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
+    for (int z = 0; z < n; ++z)
+        for (int x = 0; x < n; ++x) {
+            const auto it = cells_.find(key({c0.x + x, c0.y + z}));
+            if (it != cells_.end() && it->second.target != kNone && it->second.resident == kNone) return true;
+        }
+    for (const auto& [k, o] : farTiles_) {
+        if (o.tile.level < 0 || o.resident) continue;  // unwanted, or in
+        const double os = world::kFarTile[std::size_t(o.tile.level)];
+        const glm::dvec2 a = o.tile.origin(), b = t.origin();
+        if (a.x < b.x + size && b.x < a.x + os && a.y < b.y + size && b.y < a.y + os) return true;
+    }
+    return false;
+}
+
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
     for (const world::FarTile& t : far_ ? world::farTiles(camera) : std::vector<world::FarTile>{}) {
@@ -238,8 +276,13 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
     for (auto it = farTiles_.begin(); it != farTiles_.end();) {
         FarState& s = it->second;
         if (s.tile.level < 0) {
-            if (s.requested) workers_.cancel(it->first);
+            if (s.requested) workers_.cancel(it->first), s.requested = false;
             s.tile.level = -1 - s.tile.level;
+            if (s.resident && world::tileDistance(s.tile, camera) < world::kFarRange.back() && farNeeded(s.tile)) {
+                s.tile.level = -1 - s.tile.level;  // still unwanted: marked till the loop ends
+                ++it;
+                continue;
+            }
             if (s.resident) out.farEvictions.push_back(s.tile);
             it = farTiles_.erase(it);
             continue;
@@ -258,4 +301,6 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
         settled = settled && s.resident;
         ++it;
     }
+    for (auto& [k, s] : farTiles_)  // the unwanted ones kept: unmarked for the next frame
+        if (s.tile.level < 0) s.tile.level = -1 - s.tile.level, settled = false;
 }

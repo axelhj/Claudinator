@@ -1,7 +1,8 @@
 // Cell residency (pure, no GL). Each frame World picks a LOD for every cell around the camera
 // from distance rings with hysteresis, generates missing meshes on worker threads (nearest
 // first), and hands finished meshes to the renderer within an upload budget. Cells past the
-// last ring are evicted. A cell keeps drawing its old LOD until the new one is uploaded.
+// last ring are evicted once the far ground there is in. A cell keeps drawing its old LOD
+// until the new one is uploaded; a far tile stays till the cells or tiles replacing it are in.
 // Past the cells lies the far ground: terrain alone in far tiles (kFarTile, kFarQuads a side),
 // small ones out to kFarRange[0], big ones (16 small ones each) out to kFarRange[1], made on
 // the same workers (last, being furthest) and handed over whole.
@@ -108,6 +109,8 @@ private:
     };
     void request(State& s);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled);
+    bool farCovers(grid::CellCoord c) const;
+    bool farNeeded(const world::FarTile& t) const;
     struct FarState {
         world::FarTile tile;
         bool resident = false, requested = false;

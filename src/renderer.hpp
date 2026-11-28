@@ -13,6 +13,7 @@
 #include "camera.hpp"
 #include "cell_meshes.hpp"
 #include "cull.hpp"
+#include "far_mask.hpp"
 #include "fence_draw.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
@@ -154,6 +155,7 @@ private:
     unsigned debugOff_ = 0;
     CellMeshes cells_;
     std::unordered_map<std::uint64_t, GpuMesh> far_;
+    FarMask farMask_;  // where the cells cut the far ground away (unit 12)
     double now_ = 0.0;  // fade clock (s), from stream()
     double envRefreshed_ = -1e9;  // draw() seconds of the last cloud refresh of the cubemap
     static constexpr double kEnvRefreshSeconds = 0.5;

@@ -24,9 +24,11 @@ uniform vec3 uCameraForward;
 // 8 LOD2 painted windows. A set bit turns the feature off.
 uniform uint uDebugOff;
 uniform float uCloudTime;  // seconds on the cloud clock (clouds.glsl)
-// Far ground (src/world.hpp, far tiles): drawn only on cells further from the camera than
-// this (the cells draw the nearer ones); 0 = off. Render-space cells line up with the world's.
-uniform float uFarClip = 0.0;
+// Far ground (src/world.hpp, far tiles): cut away where a cell mesh is drawn (src/far_mask.hpp):
+// xy = the render-space cell of the mask's texel (0, 0), z = 1 while drawing far tiles.
+// Render-space cells line up with the world's.
+uniform ivec3 uFarMask = ivec3(0);
+layout(binding = 12) uniform usampler2D uFarCells;
 uniform float uShadowSlack = 0.0;  // m more normal offset: a cell mesh fading (renderer.cpp)
 
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
@@ -187,9 +189,11 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 
 void main() {
     if (!lodFadeKeep(vFade)) discard;
-    if (uFarClip > 0.0) {
-        vec2 lo = floor(vWorldPos.xz / 256.0) * 256.0, c = uCameraPos.xz;
-        if (length(c - clamp(c, lo, lo + 256.0)) <= uFarClip) discard;
+    if (uFarMask.z != 0) {
+        ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
+        if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0))) &&
+            texelFetch(uFarCells, c, 0).r != 0u)
+            discard;
     }
     if (vMaterial == kFenceMaterial && (!fenceKeep(vWindowId, vUv) || fenceHole(vWindowId, vWorldPos))) discard;
     bool impostor = vMaterial == kImpostorMaterial;

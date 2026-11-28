@@ -19,9 +19,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. In this order.
 
-- **59 Streaming at speed:** flying very fast, a ring of nothing opens thousands of metres
-  ahead: cells loaded at one LOD are dropped before the LOD replacing them has loaded (seen
-  turning back at speed). Keep drawing the old LOD till the new one is in.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53i **Highways to every town:** each town is reached by highway (now only the first
     links are); and less traffic in towns (their streets are busy as a city's).
