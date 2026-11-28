@@ -251,6 +251,36 @@ TEST_CASE("civic building: steps on the front of every turn, a centred door, ins
     CHECK(six > 5);
 }
 
+TEST_CASE("villa: low and modest, a garage beside the house now and then, in its lot") {
+    const Footprint lot{{0, 0}, {24, 36}};
+    int garages = 0, oneFloor = 0;
+    for (std::uint64_t seed = 1; seed <= 60; ++seed) {
+        CAPTURE(seed);
+        const int front = int(seed % 4);
+        const BuildingParams p = randomBuilding(BuildingType::Villa, seed, front % 2 ? Footprint{{0, 0}, {36, 24}} : lot, front);
+        const VillaParams& v = p.villa;
+        oneFloor += v.facade.floors == 1;
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        generateVilla(m, v, 0);
+        float top = 0.0f;
+        for (const Vertex& x : mesh) top = std::max(top, x.pos.y);
+        CHECK(top < 11.0f);  // low
+        const Footprint f = villaFootprint(v);
+        CHECK(std::max(f.size().x, f.size().y) < 21.0f);  // not very wide
+        const std::vector<LocalBox> g = villaBoxes(v);
+        if (g.empty()) continue;
+        ++garages;
+        // The garage touches the house's side and is lower than its eave + roof.
+        const glm::vec2 gmin(g[0].min.x, g[0].min.z), gmax(g[0].max.x, g[0].max.z);
+        const glm::vec2 gap = glm::max(v.box.min - gmax, gmin - v.box.max);
+        CHECK(std::max(gap.x, gap.y) == doctest::Approx(0.0f).epsilon(0.01));
+        CHECK(g[0].max.y < top);
+    }
+    CHECK(garages > 25);
+    CHECK(oneFloor > 20);
+}
+
 TEST_CASE("office styles all occur") {
     int count[3] = {};
     for (std::uint64_t seed = 1; seed <= 300; ++seed) {

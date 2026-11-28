@@ -140,6 +140,11 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Loft:** an old brick loft or office (the office generator's Loft style), 3–5 storeys of
   big arched or casement windows over shopfronts, a cornice and belt course, 60 % with a
   wooden water tank on legs on the roof.
+- **Villa:** an American suburban house (`villa.cpp`), not Victorian. 1–2 storeys, low
+  (under 11 m) and at most about 20 m wide with its garage. Pale low-saturation siding
+  (sometimes a brick ground floor), a low hipped or side-gabled roof, plain windows, a door
+  with a concrete step. Two in three have an attached garage beside the house, set back a
+  little, with its own low roof and a panelled door; some have a chimney.
 - **Low downtown patches** (`lowDowntown`): noise picks blocks at least 160 m from the town
   centre (likelier further out), about a quarter of downtown's plots. They take lofts, low
   offices and small warehouses, never high-rises. View `lofts`.

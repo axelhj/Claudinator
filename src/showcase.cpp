@@ -117,6 +117,16 @@ bool Showcase::editParams() {
             break;
         }
         case gen::BuildingType::Shed: c |= ImGui::Checkbox("garage", &params_.shed.garage); break;
+        case gen::BuildingType::Villa: {
+            gen::VillaParams& p = params_.villa;
+            c |= ImGui::SliderInt("floors", &p.facade.floors, 1, 2);
+            c |= ImGui::Checkbox("hip roof", &p.hip);
+            c |= ImGui::SliderFloat("pitch", &p.pitch, 0.2f, 0.7f);
+            c |= ImGui::Checkbox("chimney", &p.chimney);
+            c |= ImGui::SliderInt("garage side", &p.garageSide, -1, 1);
+            if (p.garageSide == 0) p.garageSide = 1;
+            break;
+        }
         case gen::BuildingType::Civic: {
             gen::CivicParams& p = params_.civic;
             c |= ImGui::SliderInt("floors", &p.facade.floors, 1, 3);

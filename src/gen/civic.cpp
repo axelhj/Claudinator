@@ -43,19 +43,9 @@ Layout layout(const CivicParams& p) {
     return l;
 }
 
-// Canonical (x, z) to the building's turn (front 0 = +z, 1 = +x, 2 = -z, 3 = -x).
-glm::vec3 turn(glm::vec3 v, int front) {
-    switch (front) {
-        case 1: return {v.z, v.y, -v.x};
-        case 2: return {-v.x, v.y, -v.z};
-        case 3: return {-v.z, v.y, v.x};
-        default: return v;
-    }
-}
-
 LocalBox placed(const CivicParams& p, glm::vec3 lo, glm::vec3 hi) {
     const glm::vec3 c(p.box.centre().x, 0.0f, p.box.centre().y);
-    const glm::vec3 a = turn(lo, p.front) + c, b = turn(hi, p.front) + c;
+    const glm::vec3 a = turnFront(lo, p.front) + c, b = turnFront(hi, p.front) + c;
     return {glm::min(a, b), glm::max(a, b)};
 }
 
@@ -209,13 +199,7 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
         m.box({px + float(p.poleSide) * 0.87f, l.poleH - 0.65f, l.poleZ}, {0.8f, 0.5f, 0.015f}, kAllFaces);
     }
 
-    // Turn and move onto the box.
-    const glm::vec3 c(p.box.centre().x, 0.0f, p.box.centre().y);
-    for (std::size_t i = first; i < m.size(); ++i) {
-        Vertex& v = m.vertices()[i];
-        v.pos = turn(v.pos, p.front) + c;
-        v.normal = turn(v.normal, p.front);
-    }
+    placeFrom(m, first, p.box.centre(), p.front);
 }
 
 Footprint civicFootprint(const CivicParams& p) {

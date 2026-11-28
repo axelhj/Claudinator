@@ -15,7 +15,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 std::optional<BuildingType> parseBuildingType(std::string_view name);
@@ -165,6 +165,26 @@ Footprint civicFootprint(const CivicParams& p);
 // columns, entablature and pediment, flagpole.
 std::vector<LocalBox> civicBoxes(const CivicParams& p);
 
+// ---- Villa: an American suburban house (villa.cpp), 1-2 floors, low and wide, a low hipped
+// or side-gabled roof, plain windows, low-saturation pastel siding, often an attached garage
+// set back a little at one side, a chimney now and then. --------------------------------
+struct VillaParams {
+    Footprint box;  // the house (the garage stands beside it)
+    int front = 0;
+    FacadeSpec facade;
+    bool hip = true;
+    float pitch = 0.4f;  // rise / half span
+    Surface roof{Material::Shingles};
+    float garageWidth = 0.0f, garageDepth = 6.5f, garageSet = 0.8f;  // width 0 = none
+    int garageSide = 1;  // +1 right of the house seen from the street, -1 left
+    bool chimney = false;
+    std::uint64_t seed = 0;
+};
+VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateVilla(MeshBuilder& m, const VillaParams& p, int lod);
+Footprint villaFootprint(const VillaParams& p);  // house and garage
+std::vector<LocalBox> villaBoxes(const VillaParams& p);  // the garage (none without one)
+
 // Params of any type (only the one matching `type` is used), so they can be edited and rebuilt.
 struct BuildingParams {
     BuildingType type = BuildingType::Office;
@@ -175,6 +195,7 @@ struct BuildingParams {
     WarehouseParams warehouse;
     ShedParams shed;
     CivicParams civic;  // Loft uses `office`
+    VillaParams villa;
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);
@@ -188,6 +209,11 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
 inline const Footprint kShowcaseLot{{-60.0f, -12.0f}, {-36.0f, 12.0f}};
 
 // ---- Shared parts ----------------------------------------------------------------------
+// A building built facing +z round the origin (x along its front): canonical (x, z) turned to
+// `front` (0 = +z, 1 = +x, 2 = -z, 3 = -x); placeFrom turns vertices [first, end) and moves
+// them onto `centre`.
+glm::vec3 turnFront(glm::vec3 v, int front);
+void placeFrom(MeshBuilder& m, std::size_t first, glm::vec2 centre, int front);
 // A box `width` along the front wall and `depth` deep, centred along the front, its front wall
 // `setback` behind the lot's front edge.
 Footprint frontBox(Footprint lot, int front, float width, float depth, float setback);

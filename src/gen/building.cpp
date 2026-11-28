@@ -7,7 +7,7 @@ namespace gen {
 namespace {
 
 constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
-                                                         "barn", "warehouse", "shed", "civic", "loft"};
+                                                         "barn", "warehouse", "shed", "civic", "loft", "villa"};
 
 // Four boxes round the edge of f between y0 and y1, `t` thick, `out` proud of the walls.
 void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float out) {
@@ -29,6 +29,24 @@ std::optional<BuildingType> parseBuildingType(std::string_view name) {
     for (int i = 0; i < kBuildingTypes; ++i)
         if (name == kNames[std::size_t(i)]) return static_cast<BuildingType>(i);
     return std::nullopt;
+}
+
+glm::vec3 turnFront(glm::vec3 v, int front) {
+    switch (front) {
+        case 1: return {v.z, v.y, -v.x};
+        case 2: return {-v.x, v.y, -v.z};
+        case 3: return {-v.z, v.y, v.x};
+        default: return v;
+    }
+}
+
+void placeFrom(MeshBuilder& m, std::size_t first, glm::vec2 centre, int front) {
+    const glm::vec3 c(centre.x, 0.0f, centre.y);
+    for (std::size_t i = first; i < m.size(); ++i) {
+        Vertex& v = m.vertices()[i];
+        v.pos = turnFront(v.pos, front) + c;
+        v.normal = turnFront(v.normal, front);
+    }
 }
 
 Footprint frontBox(Footprint lot, int front, float width, float depth, float setback) {
@@ -110,6 +128,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::Shed: p.shed = randomShed(r, lot, front, seed); break;
         case BuildingType::Civic: p.civic = randomCivic(r, lot, front, seed); break;
         case BuildingType::Loft: p.office = randomLoft(r, lot, front, seed); break;
+        case BuildingType::Villa: p.villa = randomVilla(r, lot, front, seed); break;
         default: p.type = BuildingType::Office, p.office = randomOffice(r, lot, front, seed); break;
     }
     return p;
@@ -140,6 +159,7 @@ Footprint footprintOf(const BuildingParams& p) {
         case BuildingType::HighRise: return p.highRise.box;
         case BuildingType::Shed: return p.shed.box;
         case BuildingType::Civic: return civicFootprint(p.civic);
+        case BuildingType::Villa: return villaFootprint(p.villa);
         default: return p.office.box;
     }
 }
@@ -153,6 +173,7 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Shed: generateShed(m, p.shed, lod); break;
         case BuildingType::Civic: generateCivic(m, p.civic, lod); break;
         case BuildingType::Loft: generateOffice(m, p.office, lod); break;
+        case BuildingType::Villa: generateVilla(m, p.villa, lod); break;
         default: generateOffice(m, p.office, lod); break;
     }
 }

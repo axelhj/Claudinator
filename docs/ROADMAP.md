@@ -20,9 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **43 City variety:**
-  - 43b **Suburban villa** (a new type): American, not Victorian. 1–2 floors, low and wide,
-    with a low-pitch roof, often an attached garage, plain windows, and plain low-saturation
-    pastels.
   - 43c **Suburbs round downtown:** the land between the ring and the first neighbourhoods
     becomes suburban streets of these villas, not greenbelt and woods.
   - 43d **Mixed neighbourhoods:** one or two flex buildings per neighbourhood (a low office
