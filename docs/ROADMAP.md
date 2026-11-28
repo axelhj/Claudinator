@@ -20,8 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **43 City variety:**
-  - 43a **Low downtown patches:** some downtown blocks, chosen by noise away from the plaza,
-    are low-rise (at most 5 floors): old offices, brick lofts, small warehouses.
   - 43b **Suburban villa** (a new type): American, not Victorian. 1–2 floors, low and wide,
     with a low-pitch roof, often an attached garage, plain windows, and plain low-saturation
     pastels.

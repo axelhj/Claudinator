@@ -137,6 +137,12 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   a parapet and plant on the roof.
 - **High-rise:** an optional podium, a tower of 1–3 setback tiers and a crown (spire,
   pyramid, stepped, mast or flat with plant).
+- **Loft:** an old brick loft or office (the office generator's Loft style), 3–5 storeys of
+  big arched or casement windows over shopfronts, a cornice and belt course, 60 % with a
+  wooden water tank on legs on the roof.
+- **Low downtown patches** (`lowDowntown`): noise picks blocks at least 160 m from the town
+  centre (likelier further out), about a quarter of downtown's plots. They take lofts, low
+  offices and small warehouses, never high-rises. View `lofts`.
 - **Victorian:**
   - 1–3 storeys, sash windows with trim, bay windows and a turret on some.
   - A front, side or hip gable roof with dormers or an attic window, and a chimney.

@@ -174,3 +174,27 @@ TEST_CASE("squares: one per residential and office neighbourhood, on its collect
     CHECK(squares >= hoods * 2 / 3);
     CHECK(civic >= squares * 3 / 4);
 }
+
+TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no high-rises") {
+    const town::Plan plan(42);
+    std::map<BuildingType, int> low, high;
+    for (int z = -4; z <= 3; ++z)
+        for (int x = -4; x <= 3; ++x)
+            for (const Placement& b : planCell(plan, {x, z})) {
+                const glm::dvec2 c = grid::cellOrigin({x, z}) + glm::dvec2(b.centre);
+                if (plan.zoneAt(c) != grid::Zone::Downtown) continue;
+                const bool isLow = lowDowntown(plan, c);
+                ++(isLow ? low : high)[b.type];
+                if (!isLow) continue;
+                CHECK(glm::length(c - grid::kTownCentre) >= kLowFromCentre);
+                if (b.type == BuildingType::Office || b.type == BuildingType::Loft)
+                    CHECK(randomBuilding(b.type, b.seed, b.lot, 0).office.facade.floors <= 5);
+            }
+    MESSAGE("low: ", low[BuildingType::Loft], " lofts, ", low[BuildingType::Office], " offices, ", low[BuildingType::Warehouse],
+            " warehouses; elsewhere ", high[BuildingType::HighRise], " high-rises");
+    CHECK(low[BuildingType::HighRise] == 0);
+    CHECK(low[BuildingType::Loft] > 10);
+    CHECK(low[BuildingType::Warehouse] > 3);
+    CHECK(high[BuildingType::HighRise] > 100);
+    CHECK(high[BuildingType::Loft] == 0);
+}

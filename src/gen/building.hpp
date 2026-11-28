@@ -15,7 +15,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 std::optional<BuildingType> parseBuildingType(std::string_view name);
@@ -28,8 +28,10 @@ struct Footprint {
 };
 
 // ---- Office: 2-5 floors; curtain wall, ribbon windows over spandrels or punched precast;
-// parapet, rooftop plant (HVAC), stair penthouse, entrance canopy. -------------------------
-enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched };
+// parapet, rooftop plant (HVAC), stair penthouse, entrance canopy. Loft (its own type, low
+// downtown patches): an old brick loft or office, 3-5 floors of big arched or casement
+// windows over shopfronts, a cornice, often a wooden water tank on the roof. ----------------
+enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched, Loft };
 struct OfficeParams {
     Footprint box;  // the building's footprint
     int front = 0;
@@ -38,9 +40,11 @@ struct OfficeParams {
     float parapet = 1.0f;  // height above the roof
     int hvac = 2;          // rooftop units
     bool canopy = true;
+    bool waterTank = false;  // Loft
     std::uint64_t seed = 0;
 };
 OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
+OfficeParams randomLoft(Rng& r, Footprint lot, int front, std::uint64_t seed);
 // Rebuilds the facade from the style and the other fields (after editing them).
 void styleOffice(Rng& r, OfficeParams& p);
 void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod);
@@ -170,7 +174,7 @@ struct BuildingParams {
     BarnParams barn;
     WarehouseParams warehouse;
     ShedParams shed;
-    CivicParams civic;
+    CivicParams civic;  // Loft uses `office`
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);

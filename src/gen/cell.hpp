@@ -36,6 +36,11 @@ struct Placement {
 };
 
 // The buildings of a cell (same for every LOD). Depends only on (island seed, cell).
+// Low downtown patches: noise picks some blocks at least kLowFromCentre from the town centre
+// (likelier further out), where buildings stay at 5 floors or under: lofts, old offices, small
+// warehouses instead of high-rises.
+inline constexpr double kLowFromCentre = 160.0;
+bool lowDowntown(const town::Plan& plan, glm::dvec2 p);
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell);
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell);
 

@@ -64,10 +64,11 @@ bool Showcase::drawPanel() {
 bool Showcase::editParams() {
     bool c = false;
     switch (params_.type) {
-        case gen::BuildingType::Office: {
-            static const char* kStyles[] = {"curtain", "ribbon", "punched"};
+        case gen::BuildingType::Office:
+        case gen::BuildingType::Loft: {
+            static const char* kStyles[] = {"curtain", "ribbon", "punched", "loft"};
             gen::OfficeParams& p = params_.office;
-            bool restyle = comboEnum("style", p.style, kStyles, 3);
+            bool restyle = comboEnum("style", p.style, kStyles, 4);
             restyle |= ImGui::SliderInt("floors", &p.facade.floors, 2, 8);
             if (restyle) {  // the facade follows the style and floor count
                 Rng r(rng::hash(p.seed, 7));
@@ -77,6 +78,7 @@ bool Showcase::editParams() {
             c |= ImGui::SliderFloat("parapet", &p.parapet, 0.2f, 2.5f);
             c |= ImGui::SliderInt("hvac units", &p.hvac, 0, 6);
             c |= ImGui::Checkbox("canopy", &p.canopy);
+            c |= ImGui::Checkbox("water tank", &p.waterTank);
             break;
         }
         case gen::BuildingType::HighRise: {

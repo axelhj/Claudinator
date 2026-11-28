@@ -1,5 +1,6 @@
 // Office: 2-5 storeys of curtain wall, ribbon windows over spandrels, or punched precast,
 // a lobby (storefront entrance) at the front, parapet, plant on the roof, entrance canopy.
+// Loft: an old brick one, a cornice and belt course, often a water tank on legs on the roof.
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -26,6 +27,23 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed) 
     p.parapet = r.uniform(0.6f, 1.4f);
     p.hvac = r.range(1, 4);
     p.canopy = r.chance(0.7f);
+    styleOffice(r, p);
+    return p;
+}
+
+OfficeParams randomLoft(Rng& r, Footprint lot, int front, std::uint64_t seed) {
+    OfficeParams p;
+    p.seed = seed;
+    p.front = front;
+    p.box = lot.inset(r.uniform(0.5f, 1.5f));
+    p.style = OfficeStyle::Loft;
+    p.facade.floors = r.range(3, 5);
+    p.facade.groundHeight = r.uniform(4.2f, 4.8f);
+    p.facade.floorHeight = r.uniform(3.6f, 4.0f);
+    p.parapet = r.uniform(0.8f, 1.4f);
+    p.hvac = r.range(0, 1);
+    p.canopy = false;
+    p.waterTank = r.chance(0.6f);
     styleOffice(r, p);
     return p;
 }
@@ -77,6 +95,29 @@ void styleOffice(Rng& r, OfficeParams& p) {
             f.ground = defaultWindow(WindowKind::Storefront);
             f.swapEvery = r.chance(0.3f) ? 2 : 0;
             break;
+        case OfficeStyle::Loft: {
+            static constexpr std::array<glm::vec3, 4> kBricks{{{0.75f, 0.42f, 0.32f},
+                                                               {0.6f, 0.38f, 0.3f},
+                                                               {0.85f, 0.7f, 0.55f},
+                                                               {0.55f, 0.45f, 0.4f}}};
+            const bool arched = r.chance(0.5f);
+            f.a = randomWindow(r, arched ? WindowKind::Arched : WindowKind::Casement);
+            f.a.width = r.uniform(1.5f, 1.9f), f.a.height = std::min(r.uniform(2.2f, 2.6f), f.floorHeight - 1.2f);
+            f.a.sill = 0.8f;
+            f.a.lintel = f.a.sillTrim = true;
+            f.a.shutters = false;
+            f.a.frameSurface = {Material::TrimPaint, r.chance(0.5f) ? glm::vec3(0.15f, 0.2f, 0.17f) : glm::vec3(0.1f)};
+            f.b = f.a;
+            f.bay = r.uniform(2.6f, 3.2f);
+            f.corner = r.uniform(0.7f, 1.1f);
+            f.wall = f.groundWall = {Material::Brick, r.pick(kBricks)};
+            f.groundOwn = true;
+            f.ground = defaultWindow(WindowKind::Storefront);
+            f.topOwn = arched && r.chance(0.5f);
+            f.top = randomWindow(r, WindowKind::Arched);
+            f.top.width = f.a.width * 0.8f, f.top.height = std::min(1.8f, f.floorHeight - 1.3f);
+            break;
+        }
     }
 }
 
@@ -88,6 +129,11 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
                                     ? Surface{Material::Aluminum, {0.7f, 0.72f, 0.74f}}
                                     : f.wall;
     flatRoof(m, p.box, H, p.parapet, parapetWall, lod);
+    if (p.style == OfficeStyle::Loft && lod < 2) {  // a cornice and a belt over the shops
+        m.surface = {Material::Concrete, {0.78f, 0.74f, 0.66f}};
+        m.trimBand(p.box.min, p.box.max, H - 0.5f, H, 0.3f);
+        if (lod == 0) m.trimBand(p.box.min, p.box.max, f.groundHeight - 0.25f, f.groundHeight, 0.1f);
+    }
 
     // Roof layout from its own stream, so editing params doesn't reshuffle it.
     Rng r(rng::hash(p.seed, 77));
@@ -98,6 +144,18 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const glm::vec2 pc = roof.min + ph + (rs - 2.0f * ph) * glm::vec2(r.uniform(), r.uniform());
     m.surface = {Material::Concrete, {0.8f, 0.8f, 0.78f}};
     m.box({pc.x, H + 1.6f, pc.y}, {ph.x, 1.6f, ph.y}, kNoBottom);
+    if (p.waterTank) {  // a wooden tank on four legs, a conical lid (it shapes the skyline)
+        const glm::vec2 tc = roof.min + 2.2f + (rs - 4.4f) * glm::vec2(r.uniform(), r.uniform());
+        if (glm::any(glm::greaterThan(glm::abs(tc - pc), ph + 2.0f))) {
+            m.surface = {Material::Aluminum, {0.18f, 0.18f, 0.18f}};
+            for (const glm::vec2 d : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
+                m.cylinder({tc.x + d.x * 1.1f, H, tc.y + d.y * 1.1f}, 0.12f, 3.0f, lod == 0 ? 6 : 4, false);
+            m.surface = {Material::Clapboard, {0.42f, 0.3f, 0.2f}};
+            m.cylinder({tc.x, H + 3.0f, tc.y}, 1.6f, 3.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6, true);
+            m.surface = {Material::StandingSeam, {0.3f, 0.3f, 0.3f}};
+            m.cone({tc.x, H + 6.2f, tc.y}, 1.75f, 1.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6);
+        }
+    }
     if (lod >= 2) return;
 
     for (int i = 0; i < p.hvac; ++i) {

@@ -9,6 +9,7 @@
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/yard.hpp"
+#include "noise.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -21,15 +22,17 @@ namespace {
 // Per zone: chance a plot is built, building type weights.
 struct Mix {
     float build;
-    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic
+    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
-    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f}},  // Residential
-    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f}},   // Industrial
-    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
+    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Residential
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f}},   // Industrial
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
 }};
+// Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
+constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f}};
 
 BuildingType pickType(Rng& r, const Mix& mix) {
     float total = 0.0f;
@@ -51,6 +54,7 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
         case BuildingType::Office: fw = r.uniform(0.55f, 0.9f), fd = r.uniform(0.5f, 0.85f), set = r.uniform(2.0f, 8.0f); break;
         case BuildingType::Warehouse: fw = r.uniform(0.65f, 0.95f), fd = r.uniform(0.6f, 0.9f), set = r.uniform(3.0f, 8.0f); break;
         case BuildingType::HighRise: fw = r.uniform(0.8f, 1.0f), fd = r.uniform(0.8f, 1.0f), set = r.uniform(0.0f, 2.0f); break;
+        case BuildingType::Loft: fw = r.uniform(0.85f, 1.0f), fd = r.uniform(0.7f, 0.95f), set = r.uniform(0.0f, 1.5f); break;
         default: return plot;
     }
     const glm::vec2 size = plot.size();
@@ -100,6 +104,13 @@ void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p
 
 }  // namespace
 
+bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
+    const double out = glm::length(p - grid::kTownCentre);
+    if (out < kLowFromCentre) return false;
+    const double n = noise::fbm(rng::hash(plan.seed(), 0x10DA), p / 260.0, 2);
+    return n + 0.25 * glm::smoothstep(kLowFromCentre, kLowFromCentre + 150.0, out) > 0.36;
+}
+
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
     return planCell(town::Plan(seed), cell);
 }
@@ -123,7 +134,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             if (fitPad(plan.island(), origin, p)) out.push_back(p);
             continue;
         }
-        const Mix& mix = kMixes[std::size_t(plot.zone)];
+        const Mix& mix = plot.zone == grid::Zone::Downtown && lowDowntown(plan, plot.centre) ? kLowDowntown : kMixes[std::size_t(plot.zone)];
         if (isPark(plot) || !r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
         Placement p;
         p.plot = int(i);
