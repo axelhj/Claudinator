@@ -48,6 +48,11 @@ struct Road {
     // carriageways overlap at a junction they don't z-fight (each has its own tone).
     int layer = 0;
     int town = 0;  // whose road: a town's index (towns.hpp); -1 = a road between towns
+    // A graded main road's surface every kGradeStep along (gradeRoads); empty: it drapes over
+    // the ground (roadHeight).
+    std::vector<float> grade{};
+    std::vector<glm::dvec2> pins{};  // (arc, height over the grade): ends and junctions, ascending
+    double gradeAt(double s) const;  // s: arc length
     // Half the road corridor: carriageway + sidewalk each side.
     double halfCorridor() const { return width * 0.5 + sidewalk; }
 };
@@ -105,11 +110,18 @@ struct RoadNet {
     glm::dvec2 lo{0.0}, hi{0.0};  // bounds of every road point
 };
 
+// Main roads (not the ring, nor the highway with its viaduct) are graded: level across at the
+// highest ground under them, smoothed along (a max filter then a mean, so never under it; at
+// most 12 % steep, the low side raised into a ramp), and
+// at their ends and every junction pinned to the draped height (roadHeight) the other roads
+// there have, blending to it at 8 % at most (less if the next pin is near). Banks fill down to the ground beside them.
+inline constexpr double kGradeStep = 4.0;
+void gradeRoads(RoadNet& net, const terrain::Island& island);
 // The highest ground within 4 m plus a little: where a road's surface lies.
 double roadHeight(const terrain::Island& island, glm::dvec2 p);
 // Arc length along r of the point of r nearest to p.
 double arcLength(const Road& r, glm::dvec2 p);
-// The surface of road `road` (an index; -1 = any at ground) at p: roadHeight, or the deck.
+// The surface of road `road` (an index; -1 = any at ground) at p: roadHeight, its grade or the deck.
 double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road, glm::dvec2 p);
 
 // The roads between `towns` (their routes) join each end to the nearest point of its town's

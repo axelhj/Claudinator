@@ -3,6 +3,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 
 TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked by roads over land") {
@@ -73,10 +74,59 @@ TEST_CASE("route over land: round the sea and cliffs, gentle, exactly from a to 
         }
     }
     MESSAGE("route " << int(len) << " m, straight " << int(glm::length(b - a)) << " m, steepest 20 m " << worst);
-    CHECK(len < 2.0 * glm::length(b - a));
-    CHECK(worst < 0.2);
+    CHECK(len < 2.0 * glm::length(b - a));  // (steep 20 m stretches remain: grading ramps over them)
     // Deterministic.
     CHECK(town::routeOverLand(island, a, b, none) == r);
     // Into the sea: no way.
     CHECK(town::routeOverLand(island, a, a + island.beachDir() * 6000.0, none).empty());
+}
+
+TEST_CASE("graded roads: main roads level across, over the ground, smooth along, at the draped height at junctions") {
+    const town::Plan& plan = plan42();
+    const auto& island = plan.island();
+    const town::RoadNet& net = plan.roads();
+    int graded = 0, checked = 0;
+    double steepest = 0.0, highest = 0.0;  // steepest: the links between towns (routed)
+    for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
+        const town::Road& r = net.roads[ri];
+        const bool main = r.hood < 0 && r.kind != town::RoadKind::Ring;
+        bool viaduct = false;
+        for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || v.road == ri;
+        CHECK(r.grade.empty() == (!main || viaduct));
+        if (r.grade.empty()) continue;
+        ++graded;
+        // Its ends at the draped height, which the roads meeting it use.
+        double len = 0.0;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) len += glm::length(r.pts[k] - r.pts[k - 1]);
+        CHECK(r.gradeAt(0.0) == doctest::Approx(town::roadHeight(island, r.pts.front())).epsilon(1e-4));
+        CHECK(r.gradeAt(len) == doctest::Approx(town::roadHeight(island, r.pts.back())).epsilon(1e-4));
+        for (double x = 4.0; r.town == -1 && x <= len; x += 4.0)
+            steepest = std::max(steepest, std::abs(r.gradeAt(x) - r.gradeAt(x - 4.0)) / 4.0);
+        // Over the ground across its width (away from where it blends into a junction), and
+        // traffic drives on it.
+        double s = 0.0;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], d = glm::normalize(b - a), n(-d.y, d.x);
+            const double seg = glm::length(b - a);
+            for (double t = 0.0; t < seg; t += 50.0) {
+                const glm::dvec2 p = a + d * t;
+                const double g = r.gradeAt(s + t);
+                // Where no end or junction pulls it: the bare grade.
+                const double x = std::min((s + t) / town::kGradeStep, double(r.grade.size() - 1));
+                const std::size_t i0 = std::size_t(x), i1 = std::min(i0 + 1, r.grade.size() - 1);
+                if (std::abs(g - (r.grade[i0] + (r.grade[i1] - r.grade[i0]) * (x - double(i0)))) > 0.01) continue;
+                ++checked;
+                for (double o = -r.width * 0.5; o <= r.width * 0.5; o += r.width / 4.0) {
+                    CHECK(g >= island.ground(p + n * o) - 0.05);
+                    highest = std::max(highest, g - island.ground(p + n * o));
+                }
+                CHECK(town::surfaceHeight(island, net, int(ri), p) == doctest::Approx(g).epsilon(1e-4));
+            }
+            s += seg;
+        }
+    }
+    MESSAGE(graded << " graded roads, " << checked << " points; steepest " << steepest << ", up to " << highest << " m over the ground");
+    CHECK(graded > 10);
+    CHECK(checked > 300);
+    CHECK(steepest < 0.2);  // the router allows 11 % between its nodes, 120 m apart
 }

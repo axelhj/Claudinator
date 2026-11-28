@@ -38,9 +38,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   apart and clear of the neighbourhoods and roads already placed. A town is a residential
   neighbourhood with a small centre and one or two more round it (one may be industrial); a
   village is one smaller neighbourhood. Each is linked to the nearest town already linked by a
-  road routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs, climbs and
-  mountains cost more, neighbourhoods are skirted; then straightened where the ground allows
-  and its corners rounded): a highway from the home town, arterials between the others. Its
+  road routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the
+  nodes, climbs and mountains cost more, neighbourhoods are skirted; then straightened where
+  the ground allows, corners too tight for a 90 m radius dropped, and the rest rounded where
+  the arc stays clear): a highway from the home town, arterials between the others. Its
   ends join the nearest street point where it leaves each town. Missions stay in the home
   town. `--map` also writes a 32 km `-region` map; view `town`.
 - **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
@@ -164,8 +165,13 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Polylines of straight segments.** Bends are mitred, carriageway and sidewalks alike, so
   neighbouring strips meet on the bisector with no gap (tested). No sidewalk crosses another
   road's carriageway (tested at every T-junction mouth on seed 42).
-- **Height:** the highest ground within 4 m plus 0.12 m, taken at every vertex, so roads
-  follow the land.
+- **Height:** streets and the ring drape: the highest ground within 4 m plus 0.12 m, taken at
+  every vertex, so they follow the land. Main roads are graded (`grade.cpp`): level across at
+  the highest ground under them, smoothed along (never under it), at most 12 % (the low side
+  raised into a ramp), and pinned to the draped height at their ends and junctions, blending
+  at 8 % at most. Banks widen with the height down to the ground (fill only, no cuts); at
+  bends too tight for a mitre a flat disc at the grade closes the inside. Traffic drives the
+  grade (`surfaceHeight`). View `graded`.
 - **Stacked by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5. The higher road
   covers a junction. Junctions are shared vertices.
 - **Carriageways** (`asphalt.glsl`): each road its own tone, from fresh black to old grey,

@@ -9,6 +9,7 @@
 #include <array>
 #include <functional>
 #include <cmath>
+#include <limits>
 #include <tuple>
 
 namespace gen {
@@ -33,6 +34,7 @@ struct Strip {
     std::array<bool, 2> joined{};  // the end meets the next strip of the same road: no cap
     std::array<bool, 2> bank{};    // a grass bank off the first / last offset's edge (kBank)
     const town::Viaduct* deck = nullptr;  // the highway's: heights from its deck (s = arc at o)
+    const town::Road* graded = nullptr;   // a graded road's: level across at its grade
     double s = 0.0;
     bool whole = false;  // all of it in this cell (a part the cell owns as a whole: a bulb's ring)
     // A sidewalk's uv x is metres from its kerb (paving.glsl): (offset - kerbAt) * kerbSign.
@@ -107,8 +109,13 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
                  k == 0 ? -side : side);
             if (s.bank[k == 0 ? 0 : 1] && !mouth) {  // down to a little under the ground
-                const double out = s.offsets[k] + (k == 0 ? -kBank : kBank), sink = 0.08 + c.lodLift();
-                const glm::dvec2 q0 = s.at(t0, out), q1 = s.at(t1, out);
+                // A graded road's bank widens with its height over the ground (about 1:1.6).
+                const auto out = [&](double t, double h) {
+                    const double drop = s.graded ? std::max(0.0, h - c.island.ground(s.at(t, s.offsets[k]))) : 0.0;
+                    return s.offsets[k] + (k == 0 ? -1.0 : 1.0) * (kBank + 1.6 * drop);
+                };
+                const double sink = 0.08 + c.lodLift();
+                const glm::dvec2 q0 = s.at(t0, out(t0, h0[k])), q1 = s.at(t1, out(t1, h1[k]));
                 const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
                 c.m.surface = kBankSurface;
                 c.quad(c.local(p0, h0[k] + kerb), c.local(p1, h1[k] + kerb), c.local(q1, c.island.ground(q1) - sink),
@@ -165,7 +172,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     const auto section = [&](double t) {
         std::vector<double> h(s.offsets.size());
         for (std::size_t k = 0; k < h.size(); ++k) {
-            const double g = roadHeight(c.island, s.at(t, s.offsets[k]));
+            const double g = s.graded ? s.graded->gradeAt(s.s + t) : roadHeight(c.island, s.at(t, s.offsets[k]));
             h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift + c.lodLift();
         }
         return h;
@@ -197,7 +204,8 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
 // A disc of asphalt (radius r) at p, following the road height (roadHeight at every vertex,
 // like the strips): rings ~3 m apart, so a wide cul-de-sac bulb lies on a slope instead of
 // standing over it as one flat plate.
-void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
+// `level`: flat at that height instead (a graded road's).
+void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN()) {
     c.m.surface = c.asphalt;
     const int seg = r > 4.0 ? 16 : 12;  // the same at every LOD, so the area doesn't change
     const int rings = std::max(1, int(std::ceil(r / 3.0)));
@@ -205,13 +213,13 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift) {
     const auto at = [&](int ring, int k) {
         const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
         const glm::dvec2 q = p + rr * glm::dvec2(std::cos(a), std::sin(a));
-        return c.local(q, roadHeight(c.island, q) + up);
+        return c.local(q, (std::isnan(level) ? roadHeight(c.island, q) : level) + up);
     };
     const auto uv = [&](int ring, int k) {  // metres, a junction piece's (road_parts.hpp)
         const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
         return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
     };
-    const glm::vec3 centre = c.local(p, roadHeight(c.island, p) + up);
+    const glm::vec3 centre = c.local(p, (std::isnan(level) ? roadHeight(c.island, p) : level) + up);
     for (int k = 0; k < seg; ++k) {
         c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
         for (int ring = 1; ring < rings; ++ring) {
@@ -292,7 +300,19 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
     double at = 0.0;  // arc length at pts[i]
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
-        if (c.owns(p) && !(deck && deck->over(at))) disc(c, p, hw, lift - 0.01);  // round joints and ends
+        // Round joints and ends. A graded road has them where it lies at the draped height (its
+        // ends and junctions) and, flat at its grade, at bends too tight for its width (the
+        // inside of a strip would fold over); elsewhere its mitred strips close the bends.
+        if (c.owns(p) && !(deck && deck->over(at))) {
+            const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
+            // The inside of a segment shortens by both its ends' mitres.
+            const double here = std::abs(halfTurn(r, i)) * hw;
+            const bool tight = (i > 0 && here + std::abs(halfTurn(r, i - 1)) * hw > 0.9 * prev) ||
+                               (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
+            if (r.grade.empty() || std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05) disc(c, p, hw, lift - 0.01);
+            else if (tight)  // out to the mitre, between the 16-gon's corners too
+                disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));
+        }
         if (i + 1 == r.pts.size()) continue;
         const glm::dvec2 q = r.pts[i + 1];
         const double segStart = at;
@@ -308,6 +328,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};  // bends close, under the kerbs' line
         road.deck = deck, road.s = segStart;
+        if (!r.grade.empty()) road.graded = &r;
         emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }

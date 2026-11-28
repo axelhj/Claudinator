@@ -8,7 +8,8 @@
 namespace town {
 namespace {
 
-constexpr double kTolerance = 45.0;  // m the simplified road may stray from the grid path
+constexpr double kTolerance = 70.0;  // m the simplified road may stray from the grid path
+constexpr double kMinRadius = 90.0;  // m: corners that can't be rounded this wide go, where clear
 constexpr double kMinShore = 60.0;   // m inland, the grid nodes
 constexpr double kRoughSlope = 0.25;  // within 20 m of a node
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
@@ -78,23 +79,28 @@ void simplify(const terrain::Island& island, const std::vector<glm::dvec2>& p, s
     simplify(island, p, k, j, out);
 }
 
-std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
+// Corners rounded (a quadratic Bézier each), each cut back by half till its arc keeps to dry,
+// gentle ground; else left sharp.
+std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector<glm::dvec2>& pts) {
     std::vector<glm::dvec2> out{pts.front()};
     for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
         const glm::dvec2 a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
         const double la = glm::length(a), lb = glm::length(b);
         const double turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
-        const double cut = std::min({kRouteCorner * std::tan(turn * 0.5), la * 0.4, lb * 0.4});
-        if (turn < 0.05 || cut < 2.0) {
-            out.push_back(pts[i]);
-            continue;
-        }
-        const glm::dvec2 p0 = pts[i] - a / la * cut, p1 = pts[i] + b / lb * cut;
+        double cut = std::min({kRouteCorner * std::tan(turn * 0.5), la * 0.4, lb * 0.4});
         const int steps = std::clamp(int(turn / 0.2), 2, 8);
-        for (int k = 0; k <= steps; ++k) {  // a quadratic Bézier through the corner
-            const double t = double(k) / steps;
-            out.push_back((1 - t) * (1 - t) * p0 + 2 * t * (1 - t) * pts[i] + t * t * p1);
+        std::vector<glm::dvec2> arc;
+        for (; turn >= 0.05 && cut >= 2.0 && arc.empty(); cut *= 0.5) {
+            const glm::dvec2 p0 = pts[i] - a / la * cut, p1 = pts[i] + b / lb * cut;
+            for (int k = 0; k <= steps; ++k) {
+                const double t = double(k) / steps;
+                arc.push_back((1 - t) * (1 - t) * p0 + 2 * t * (1 - t) * pts[i] + t * t * p1);
+            }
+            for (std::size_t k = 1; k < arc.size() && !arc.empty(); ++k)
+                if (!clear(island, arc[k - 1], arc[k])) arc.clear();
         }
+        if (arc.empty()) arc.push_back(pts[i]);
+        out.insert(out.end(), arc.begin(), arc.end());
     }
     out.push_back(pts.back());
     return out;
@@ -142,7 +148,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
                 const double slope = std::abs(hj - g.height[std::size_t(i)]) / len;
                 if (slope > kRouteMaxSlope) continue;
                 const double c = cost[std::size_t(i)] +
-                                 len * (1.0 + (slope / 0.04) * (slope / 0.04) +
+                                 len * (1.0 + (slope / 0.07) * (slope / 0.07) +
                                         0.5 * (g.extra[std::size_t(i)] + g.extra[std::size_t(j)]));
                 if (c >= cost[std::size_t(j)]) continue;
                 cost[std::size_t(j)] = c, from[std::size_t(j)] = i;
@@ -157,7 +163,22 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     path.front() = a, path.back() = b;
     std::vector<glm::dvec2> out{path.front()};
     simplify(island, path, 0, path.size() - 1, out);
-    return rounded(out);
+    // Corners too tight for kMinRadius (between short runs) are dropped where the straight
+    // line past them stays dry and gentle, the tightest first.
+    for (bool changed = true; changed && out.size() > 2;) {
+        changed = false;
+        double worst = 0.0;
+        std::size_t drop = 0;
+        for (std::size_t i = 1; i + 1 < out.size(); ++i) {
+            const glm::dvec2 a = out[i] - out[i - 1], b = out[i + 1] - out[i];
+            const double la = glm::length(a), lb = glm::length(b);
+            const double turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
+            const double need = kMinRadius * std::tan(turn * 0.5) / (0.4 * std::min(la, lb));
+            if (need > 1.0 && need > worst && clear(island, out[i - 1], out[i + 1])) worst = need, drop = i;
+        }
+        if (drop > 0) out.erase(out.begin() + std::ptrdiff_t(drop)), changed = true;
+    }
+    return rounded(island, out);
 }
 
 }  // namespace town

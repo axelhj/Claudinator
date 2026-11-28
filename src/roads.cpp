@@ -304,6 +304,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     joinLooseEnds(net);
     settleDeadEnds(net);
     finishHighway(net);
+    gradeRoads(net, island);
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
     net.towns.assign(std::max<std::size_t>(towns.size(), 1), {});
     for (const Road& r : net.roads)
