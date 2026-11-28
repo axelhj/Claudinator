@@ -107,9 +107,12 @@ Island::Island(std::uint64_t seed) : seed_(seed) {
     const glm::dvec2 join = centre_ - beachDir_ * (coast(-beachDir_) - kMainlandOverlap);
     mainCentre_ = join - beachDir_ * kMainlandRadius;
     for (int i = 0; i < 6; ++i) mainCentre_ -= beachDir_ * mainShore(join);
+    placeFarIsland();
     Rng m(rng::hash(seed, 0x3A1A));
-    siteLo_ = glm::ivec2(glm::floor((mainCentre_ - 1.3 * kMainlandRadius) / kSitePitch));
-    siteN_ = int(std::ceil(2.6 * kMainlandRadius / kSitePitch)) + 1;
+    const glm::dvec2 lo = glm::min(mainCentre_ - 1.3 * kMainlandRadius, farCentre_ - 1.5 * kFarIslandRadius);
+    const glm::dvec2 hi = glm::max(mainCentre_ + 1.3 * kMainlandRadius, farCentre_ + 1.5 * kFarIslandRadius);
+    siteLo_ = glm::ivec2(glm::floor(lo / kSitePitch));
+    siteN_ = int(std::ceil(std::max(hi.x - lo.x, hi.y - lo.y) / kSitePitch)) + 2;
     for (int j = 0; j < siteN_; ++j)
         for (int i = 0; i < siteN_; ++i) {
             Site s;
@@ -147,9 +150,43 @@ double Island::mainShore(glm::dvec2 xz) const {
            calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
 
+// Off the mainland's side towards the town (40-70° round from it), inside the world: the
+// mainland's coast along the axis found, the island slid out till its own coast is kStrait on.
+void Island::placeFarIsland() {
+    Rng r(rng::hash(seed_, 0xF1A5));
+    const double start = r.uniform() * 2.0 * kPi;
+    for (int k = 0; k < 48; ++k) {
+        const double a = start + k * kPi / 24.0;
+        const glm::dvec2 dir(std::cos(a), std::sin(a));
+        const double front = glm::dot(dir, beachDir_);
+        if (front < 0.35 || front > 0.75) continue;
+        double coast = 0.0;  // the outermost crossing along the axis
+        for (double d = 0.5 * kMainlandRadius; d < 1.8 * kMainlandRadius; d += 50.0)
+            if (mainShore(mainCentre_ + dir * d) >= 0.0) coast = d;
+        straitMain_ = mainCentre_ + dir * coast;
+        straitFar_ = straitMain_ + dir * kStrait;
+        farCentre_ = straitFar_ + dir * kFarIslandRadius;
+        for (int i = 0; i < 6; ++i) farCentre_ += dir * farShore(straitFar_);
+        const glm::dvec2 far = glm::abs(farCentre_) + 1.35 * kFarIslandRadius + 3000.0;
+        if (std::max(far.x, far.y) < grid::kWorldHalf) return;
+    }
+}
+
+// A circle with bays and headlands and coves, as the mainland's.
+double Island::farShore(glm::dvec2 xz) const {
+    const glm::dvec2 q = xz - farCentre_;
+    const double bound = kFarIslandRadius * (1.0 + kCoastNoise) + 1200.0 - glm::length(q);
+    if (bound < kFarBound) return bound;
+    const double wobble = 0.6 * noise::fbm(rng::hash(seed_, 50), q / 9000.0, 3) +
+                          0.4 * noise::fbm(rng::hash(seed_, 51), q / 3000.0, 4);
+    return kFarIslandRadius * (1.0 + kCoastNoise * std::clamp(2.2 * wobble, -1.0, 1.0)) +
+           900.0 * noise::fbm(rng::hash(seed_, 52), q / 1500.0, 4) + 300.0 * noise::fbm(rng::hash(seed_, 53), q / 600.0, 3) -
+           glm::length(q);
+}
+
 double Island::shore(glm::dvec2 xz) const {
     double t = 0.0;
-    return smax(homeShore(xz), mainShore(xz), 200.0, t);
+    return smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
 }
 
 double Island::ground(glm::dvec2 xz) const {
@@ -281,12 +318,15 @@ Sample Island::sample(glm::dvec2 xz) const {
     // slowly (no cliff along it).
     const double hs = homeShore(xz);
     const Sample h = get(hs, true, 0.0), m = get(mainShore(xz), false, 3000.0 * glm::smoothstep(-400.0, 400.0, hs));
-    Sample s;
-    double t = 0.0;
-    s.shore = smax(h.shore, m.shore, 200.0, t);
-    s.height = smax(h.height, m.height, 12.0, t);
-    for (int l = 0; l < kLandscapes; ++l) s.weight[l] = glm::mix(h.weight[l], m.weight[l], t);
-    return s;
+    const auto fuse = [](const Sample& a, const Sample& b) {
+        Sample s;
+        double t = 0.0;
+        s.shore = smax(a.shore, b.shore, 200.0, t);
+        s.height = smax(a.height, b.height, 12.0, t);
+        for (int l = 0; l < kLandscapes; ++l) s.weight[l] = glm::mix(a.weight[l], b.weight[l], t);
+        return s;
+    };
+    return fuse(fuse(h, m), get(farShore(xz), false, 0.0));
 }
 
 std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, double half) {

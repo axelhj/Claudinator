@@ -107,6 +107,11 @@ struct RoadNet {
         bool empty() const { return lo.x > hi.x; }
     };
     std::vector<Box> towns;  // each town's road bounds (the home town first)
+    std::vector<Box> bounds;  // each road's (as roads; empty until buildRoads ends)
+    // Whether road i may come within d of p (its bounds grown by d).
+    bool near(std::size_t i, glm::dvec2 p, double d) const {
+        return i >= bounds.size() || (p.x >= bounds[i].lo.x - d && p.x <= bounds[i].hi.x + d && p.y >= bounds[i].lo.y - d && p.y <= bounds[i].hi.y + d);
+    }
     glm::dvec2 lo{0.0}, hi{0.0};  // bounds of every road point
 };
 

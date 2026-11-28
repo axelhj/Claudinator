@@ -13,7 +13,8 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
         const auto& towns = plan.towns();
         const auto& hoods = plan.hoods();
         REQUIRE(towns.size() >= 4);  // the home town and at least three more
-        CHECK(towns.size() <= std::size_t(town::kTowns) + 1);
+        CHECK(towns.size() <= std::size_t(town::kTowns + town::kIslandTowns) + 1);
+        int far = 0, unlinked = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
             CAPTURE(t);
@@ -23,11 +24,22 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
             if (t == 0) continue;
             MESSAGE("town " << t << " at " << int(tw.centre.x) << ", " << int(tw.centre.y) << ": " << tw.hoods << " neighbourhoods, from " << tw.linkedTo);
             const double d = glm::length(tw.centre - grid::kTownCentre);
-            CHECK(d >= town::kTownMin);
-            CHECK(d <= town::kTownMax);
+            if (tw.far) {
+                ++far;
+                CHECK(plan.island().farShore(tw.centre) > 300.0);  // on the second island
+            } else {
+                CHECK(d >= town::kTownMin);
+                CHECK(d <= town::kTownMax);
+            }
             CHECK(plan.island().shore(tw.centre) > 300.0);
             for (std::size_t o = 1; o < t; ++o) CHECK(glm::length(tw.centre - towns[o].centre) >= town::kTownSpacing);
-            REQUIRE(tw.linkedTo >= 0);
+            if (tw.linkedTo < 0) {  // the island's first: no road yet
+                CHECK(tw.far);
+                CHECK(tw.route.empty());
+                ++unlinked;
+                continue;
+            }
+            CHECK(towns[std::size_t(tw.linkedTo)].far == tw.far);
             CHECK(std::size_t(tw.linkedTo) < t);
             // Its route: from the linked town's centre to its own, on dry land all the way.
             REQUIRE(tw.route.size() >= 2);
@@ -44,7 +56,9 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
             ++links;
             CHECK(r.kind == town::RoadKind::Highway);
         }
-        CHECK(links == int(towns.size()) - 1);
+        CHECK(links == int(towns.size()) - 1 - unlinked);
+        CHECK(far >= 2);  // towns on the second island
+        CHECK(unlinked == 1);
         CHECK(plan.roads().towns.size() == towns.size());
     }
 }

@@ -10,6 +10,8 @@
 // sites on a kSitePitch grid, its ranges longer and higher; its coast runs kMainlandOverlap
 // inside the town island's back coast, calm near the town (no big bays reach it), and the two
 // fuse by a smooth maximum of shore and height, so the town's island keeps its own ground.
+// Across a strait (about kStrait wide) off the mainland's side lies a second island
+// (kFarIslandRadius), its landscapes from the same site grid.
 #pragma once
 
 #include <glm/glm.hpp>
@@ -28,6 +30,8 @@ inline constexpr double kIslandRadius = 3500.0;  // the town's island: mean, bef
 inline constexpr double kMainlandRadius = 30000.0;
 inline constexpr double kMainlandOverlap = 1200.0;  // m the mainland's coast runs inside the island's
 inline constexpr double kSitePitch = 6000.0;        // mainland landscape sites
+inline constexpr double kFarIslandRadius = 9000.0;  // the second island
+inline constexpr double kStrait = 2200.0;           // its strait, where its axis meets the mainland
 inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
@@ -49,6 +53,7 @@ public:
     double shore(glm::dvec2 xz) const;
     double homeShore(glm::dvec2 xz) const;  // the town's island alone
     double mainShore(glm::dvec2 xz) const;  // the mainland alone
+    double farShore(glm::dvec2 xz) const;   // the second island alone
     // The walkable ground: height() with the plaza levelled to plazaHeight().
     double ground(glm::dvec2 xz) const;
     double plazaHeight() const { return plaza_; }
@@ -59,6 +64,10 @@ public:
     glm::dvec2 ridgeA() const { return sites_[3].a; }
     glm::dvec2 ridgeB() const { return sites_[3].b; }
     glm::dvec2 mainCentre() const { return mainCentre_; }
+    glm::dvec2 farCentre() const { return farCentre_; }
+    // Where the second island's axis crosses the strait: the mainland's coast and the island's.
+    glm::dvec2 straitMain() const { return straitMain_; }
+    glm::dvec2 straitFar() const { return straitFar_; }
 
 private:
     struct Site {
@@ -85,6 +94,7 @@ private:
     // The sites near the (warped) point and their weights (summing to 1).
     Weighted homeWeights(Shared& s) const;
     Weighted mainWeights(Shared& s) const;
+    void placeFarIsland();
     double landHeight(const Site& site, Shared& s) const;
     // One landmass's sample; its shore ramp at least minWidth wide.
     Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;
@@ -92,7 +102,7 @@ private:
     std::uint64_t seed_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     std::array<Site, 4> sites_{};  // the town's island; [3] its mountains
-    glm::dvec2 mainCentre_{0.0};
+    glm::dvec2 mainCentre_{0.0}, farCentre_{0.0}, straitMain_{0.0}, straitFar_{0.0};
     glm::ivec2 siteLo_{0};  // the mainland's site grid: cells siteLo_ + [0, siteN_)
     int siteN_ = 0;
     std::vector<Site> mainSites_;

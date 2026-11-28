@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace town {
@@ -30,6 +31,8 @@ public:
     const RoadNet& roads() const { return roads_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const std::vector<Track>& tracks() const { return tracks_; }
+    // A farmstead stands where its track could be laid (hasFarmstead, and a track that fits).
+    bool farmstead(const Farm& f) const { return farmsteads_.contains(grid::pack(f.i, f.j)); }
     // Indices of the plots whose centre lies in the cell.
     const std::vector<std::uint32_t>& plotsIn(grid::CellCoord c) const;
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
@@ -52,6 +55,7 @@ private:
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
+    std::unordered_set<std::uint64_t> farmsteads_;
 };
 
 // terrain::debugMap (of [-half, half)², 0 = the whole world) with the plan drawn over it:

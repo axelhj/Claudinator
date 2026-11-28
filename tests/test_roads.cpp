@@ -100,7 +100,10 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
             for (const auto& n : adj[k])
                 if (seen.insert(n).second) todo.push_back(n);
         }
-        CHECK(seen.size() == adj.size());
+        // Everything but the second island's roads (no bridge yet).
+        std::size_t here = 0;
+        for (const auto& [k, n] : adj) here += plan.island().farShore(glm::dvec2(k.first, k.second) / 100.0) < 0.0;
+        CHECK(seen.size() == here);
     }
 }
 
@@ -126,12 +129,14 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
 TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear of crop fields") {
     const town::Plan& plan = plan42();
     const int n = int(std::ceil(grid::kWorldHalf / town::kFarmPitch));
-    int farmsteads = 0;
+    int farmsteads = 0, sites = 0;
     for (int j = -n; j < n; ++j)
         for (int i = -n; i < n; ++i) {
             const town::Farm f = town::farm(plan.seed(), i, j);
             if (plan.island().shore(f.site) < 0.0 || !town::hasFarmstead(plan.island(), plan.hoods(), plan.roads(), f))
                 continue;
+            ++sites;  // a farmstead stands only where its track fits: most of them
+            if (!plan.farmstead(f)) continue;
             ++farmsteads;
             const auto t = std::find_if(plan.tracks().begin(), plan.tracks().end(),
                                         [&](const town::Track& tr) { return tr.farmI == i && tr.farmJ == j; });
@@ -144,6 +149,7 @@ TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear 
             CHECK(road < 0.01);
         }
     CHECK(farmsteads > 10);
+    CHECK(farmsteads > sites * 9 / 10);
     CHECK(plan.tracks().size() == std::size_t(farmsteads));
 }
 

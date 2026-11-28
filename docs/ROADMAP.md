@@ -20,8 +20,6 @@ own, each at least about 11 min of work.
 Playtest after step 45 (seed 42), grouped. In this order.
 
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
-  - 53d **Second island:** another island across a strait, with towns and countryside of its
-    own.
   - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall
     cable-stayed main span with approach viaducts), drivable, with traffic, and on the map.
 - **57 Shadows** (after 53):

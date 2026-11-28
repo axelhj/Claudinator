@@ -52,34 +52,48 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         glm::dvec2 pos;
         std::uint64_t order;
     };
-    std::vector<Candidate> candidates;
-    const int n = int(std::ceil(kTownMax / kSitePitch));
-    for (int j = -n; j <= n; ++j)
-        for (int i = -n; i <= n; ++i) {
-            Rng r(rng::hash(island.seed(), 0x7055, i, j));
-            const glm::dvec2 p = grid::kTownCentre + (glm::dvec2(i, j) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kSitePitch;
-            const double d = glm::length(p - grid::kTownCentre);
-            if (d >= kTownMin && d <= kTownMax) candidates.push_back({p, r.next()});
-        }
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.order < b.order; });
+    // Sites kTownMin..kTownMax from the town, then on the second island (its own salt), each
+    // set in a seeded order.
+    const auto sites = [&](glm::dvec2 centre, double lo, double hi, bool far) {
+        std::vector<Candidate> out;
+        const int n = int(std::ceil(hi / kSitePitch));
+        for (int j = -n; j <= n; ++j)
+            for (int i = -n; i <= n; ++i) {
+                Rng r(rng::hash(island.seed(), far ? 0x7057 : 0x7055, i, j));
+                const glm::dvec2 p = centre + (glm::dvec2(i, j) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kSitePitch;
+                const double d = glm::length(p - centre);
+                if (d >= lo && d <= hi && (!far || island.farShore(p) > 300.0)) out.push_back({p, r.next()});
+            }
+        std::sort(out.begin(), out.end(), [](const Candidate& a, const Candidate& b) { return a.order < b.order; });
+        return out;
+    };
 
     // Extra cost per metre through any neighbourhood: the roads go round them.
     const auto penalty = [&](glm::dvec2 p) { return hoodAt(island, hoods, p).hood >= 0 ? 2.0 : 0.0; };
-    for (const Candidate& c : candidates) {
-        if (int(towns.size()) > kTowns) break;
+    for (const bool far : {false, true})
+    for (const Candidate& c : far ? sites(island.farCentre(), 0.0, terrain::kFarIslandRadius * 1.3, true)
+                                  : sites(grid::kTownCentre, kTownMin, kTownMax, false)) {
+        int here = 0;  // towns on this land so far
+        for (const Town& t : towns) here += t.far == far && &t != &towns[0];
+        if (here >= (far ? kIslandTowns : kTowns)) break;
         bool apart = true;
         for (std::size_t t = 1; t < towns.size(); ++t) apart = apart && glm::length(c.pos - towns[t].centre) >= kTownSpacing;
         if (!apart || hoodDistance(hoods, c.pos) < kTownClear || !gentle(island, c.pos, 150.0, 9.0) ||
             routeDistance(towns, c.pos) < kRouteClear)
             continue;
-        int linked = 0;  // the nearest town so far
-        for (std::size_t t = 1; t < towns.size(); ++t)
-            if (glm::length(c.pos - towns[t].centre) < glm::length(c.pos - towns[std::size_t(linked)].centre)) linked = int(t);
+        int linked = -1;  // the nearest town so far on the same land
+        for (std::size_t t = 0; t < towns.size(); ++t)
+            if ((t == 0 ? !far : towns[t].far == far) &&
+                (linked < 0 || glm::length(c.pos - towns[t].centre) < glm::length(c.pos - towns[std::size_t(linked)].centre)))
+                linked = int(t);
         Town town;
         town.centre = c.pos;
+        town.far = far;
         town.linkedTo = linked;
-        town.route = routeOverLand(island, towns[std::size_t(linked)].centre, c.pos, penalty);
-        if (town.route.empty()) continue;
+        if (linked >= 0) {
+            town.route = routeOverLand(island, towns[std::size_t(linked)].centre, c.pos, penalty);
+            if (town.route.empty()) continue;
+        }
         town.firstHood = int(hoods.size());
 
         Rng r(rng::hash(island.seed(), 0x7056, towns.size()));

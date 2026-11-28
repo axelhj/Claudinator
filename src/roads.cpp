@@ -306,8 +306,11 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     gradeRoads(net, island);
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
     net.towns.assign(std::max<std::size_t>(towns.size(), 1), {});
-    for (const Road& r : net.roads)
-        for (const glm::dvec2 p : r.pts) {
+    net.bounds.assign(net.roads.size(), {});
+    for (std::size_t i = 0; i < net.roads.size(); ++i)
+        for (const glm::dvec2 p : net.roads[i].pts) {
+            const Road& r = net.roads[i];
+            net.bounds[i].lo = glm::min(net.bounds[i].lo, p), net.bounds[i].hi = glm::max(net.bounds[i].hi, p);
             net.lo = glm::min(net.lo, p), net.hi = glm::max(net.hi, p);
             if (r.town < 0 || std::size_t(r.town) >= net.towns.size()) continue;
             RoadNet::Box& b = net.towns[std::size_t(r.town)];
@@ -340,9 +343,11 @@ std::vector<Segment> segments(const RoadNet& net) {
 
 double distanceToMainRoad(const RoadNet& net, glm::dvec2 p) {
     double d = std::numeric_limits<double>::max();
-    for (const Road& r : net.roads)
-        for (std::size_t i = 1; r.hood < 0 && i < r.pts.size(); ++i)
-            d = std::min(d, segmentDistance(p, r.pts[i - 1], r.pts[i]));
+    for (std::size_t k = 0; k < net.roads.size(); ++k) {
+        const Road& r = net.roads[k];
+        if (r.hood >= 0 || (d < 1e17 && !net.near(k, p, d))) continue;
+        for (std::size_t i = 1; i < r.pts.size(); ++i) d = std::min(d, segmentDistance(p, r.pts[i - 1], r.pts[i]));
+    }
     return d;
 }
 

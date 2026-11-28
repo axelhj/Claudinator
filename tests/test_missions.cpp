@@ -148,7 +148,9 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     const std::vector<Mission> again = generateMissions(plan);
     const auto& roads = plan.roads().roads;
     const std::vector<int> connected = connectedRoads(plan.roads());
-    CHECK(connected.size() > roads.size() * 9 / 10);
+    std::size_t here = 0;  // roads but the second island's (no bridge yet)
+    for (const town::Road& r : roads) here += plan.island().farShore(r.pts.front()) < 0.0;
+    CHECK(connected.size() > here * 9 / 10);
     CHECK(std::find(connected.begin(), connected.end(), 0) != connected.end());  // the ring
     // On one of the connected roads (the carriageway, or a giver on its sidewalk).
     const auto onRoad = [&](glm::dvec2 p) {

@@ -34,7 +34,12 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   town. Where its coast lies inside the island it rises over 3 km, no cliff. The town's
   neighbourhoods stay on the island (its own shore). The plan still builds in about a second
   (tested); view `inland`.
-- **Other towns** (`towns.cpp`): up to five, 4.5–13 km out, on dry, gentle, low land, 3.5 km
+- **Second island:** a noisy disc (radius 9 km, bays, headlands, coves) off the mainland's
+  side towards the town (40–70° round from it, about 30 km away), across a strait 2.2 km wide
+  where its axis crosses (`straitMain`, `straitFar`), inside the world. Its landscapes come
+  from the mainland's site grid, grown to cover it; fused like the mainland.
+- **Other towns** (`towns.cpp`): up to five, 4.5–13 km out, and up to three on the second
+  island (linked among themselves; the first has no road yet), on dry, gentle, low land, 3.5 km
   apart and clear of the neighbourhoods and roads already placed. A town is a residential
   neighbourhood with a small centre and one or two more round it (one may be industrial); a
   village is one smaller neighbourhood. Each is linked to the nearest town already linked by a
@@ -100,7 +105,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     its farmyard field is pasture.
   - A farmstead (barn and farmhouse) stands where the site is farmland at least 40 m off the
     main roads and within 1.2 km of some road (`kFarmReach`; further out, fields only).
-- **Farm tracks** (`tracks.cpp`): every farmstead gets one.
+- **Farm tracks** (`tracks.cpp`): every farmstead gets one; a site whose track finds no way
+  (through a neighbourhood, over water) gets no farmstead (`Plan::farmstead`).
   - The track leaves the yard to the front and runs along field edges.
   - It crosses at most half a field to the nearest road and ends where it first meets one.
   - Where that route would cross built land or sea, it goes straight from the yard's edge

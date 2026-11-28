@@ -42,7 +42,7 @@ std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell
     std::vector<Farmstead> out;
     forFarmsNear(plan, cell, [&](const Farm& f) {
         if (grid::cellAt(f.site.x, f.site.y) != cell) return;
-        if (!town::hasFarmstead(plan.island(), plan.hoods(), plan.roads(), f)) return;
+        if (!plan.farmstead(f)) return;
         out.push_back({f.site, f.v, f.u, f.seed});
     });
     return out;

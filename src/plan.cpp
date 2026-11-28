@@ -14,6 +14,7 @@ Plan::Plan(std::uint64_t seed)
       tracks_(buildTracks(island_, hoods_, roads_)) {
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
+    for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
 }
 
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {

@@ -14,14 +14,30 @@ constexpr double kCorner = 7.0;  // m, the radius corners are rounded to
 // within three times kFarmReach (not kilometres along a field edge to a far one).
 std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     std::vector<glm::dvec2> out, main;
-    for (const Road& r : net.roads) {
+    // Roads by the distance to their bounds (never more than to the road), nearest first:
+    // past both the 12th nearest found and three times kFarmReach, no road can count.
+    std::vector<std::pair<double, std::size_t>> order;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const RoadNet::Box b = i < net.bounds.size() ? net.bounds[i] : RoadNet::Box{glm::dvec2(-1e18), glm::dvec2(1e18)};
+        order.push_back({glm::length(glm::max(glm::max(b.lo - p, p - b.hi), 0.0)), i});
+    }
+    std::sort(order.begin(), order.end());
+    std::vector<double> found;  // the non-main roads' distances, a max-heap of the 12 nearest
+    for (const auto& [bound, i] : order) {
+        if (bound > 3.0 * kFarmReach && found.size() >= 12 && bound > found.front()) break;
+        const Road& r = net.roads[i];
         double best = std::numeric_limits<double>::max();
         glm::dvec2 at{0.0};
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 x = closestOnSegment(p, r.pts[k - 1], r.pts[k]);
             if (glm::length(x - p) < best) best = glm::length(x - p), at = x;
         }
-        if (!r.pts.empty()) (r.hood < 0 ? main : out).push_back(at);
+        if (r.pts.empty()) continue;
+        (r.hood < 0 ? main : out).push_back(at);
+        if (r.hood >= 0) {
+            found.push_back(best), std::push_heap(found.begin(), found.end());
+            if (found.size() > 12) std::pop_heap(found.begin(), found.end()), found.pop_back();
+        }
     }
     const auto nearer = [&](glm::dvec2 a, glm::dvec2 b) { return glm::length(a - p) < glm::length(b - p); };
     std::sort(out.begin(), out.end(), nearer);
@@ -54,11 +70,16 @@ void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const glm::dvec2 p = pts[i - 1], q = pts[i];
         double bestT = 2.0;
-        for (const Road& r : net.roads)
+        const glm::dvec2 lo = glm::min(p, q), hi = glm::max(p, q);
+        for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
+            const Road& r = net.roads[ri];
+            if (ri < net.bounds.size() && (glm::any(glm::lessThan(net.bounds[ri].hi, lo)) || glm::any(glm::greaterThan(net.bounds[ri].lo, hi))))
+                continue;  // its bounds miss the step's
             for (std::size_t k = 1; k < r.pts.size(); ++k)
                 if (const auto x = segmentCross(p, q, r.pts[k - 1], r.pts[k]); x && x->x < bestT &&
                                                                                 walked + x->x * glm::length(q - p) > 10.0)
                     bestT = x->x;
+        }
         walked += glm::length(q - p);
         if (bestT <= 1.0) {
             pts[i] = p + (q - p) * bestT;
@@ -119,9 +140,12 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
     if (!near) return false;
     const Region r = regionAt(island, hoods, f.site);
     if (r.hood >= 0 || r.green || distanceToMainRoad(roads, f.site) < 40.0) return false;
-    for (const Road& road : roads.roads)
+    for (std::size_t i = 0; i < roads.roads.size(); ++i) {
+        if (!roads.near(i, f.site, kFarmReach)) continue;
+        const Road& road = roads.roads[i];
         for (std::size_t k = 1; k < road.pts.size(); ++k)
             if (segmentDistance(f.site, road.pts[k - 1], road.pts[k]) < kFarmReach) return true;
+    }
     return false;
 }
 
