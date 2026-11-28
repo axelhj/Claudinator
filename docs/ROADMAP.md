@@ -19,11 +19,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
-- **48 Roads:**
-  - 48a **Kerb gap at a wide T-junction:** a small gap in the kerb in the middle of the
-    crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
-    find none (and the pale lines across junction mouths are fixed), so it needs the place:
-    a position or a shot from the playtest.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53c **More towns:** the countryside gets several smaller towns and villages, linked to
     the town by highways and to each other by arterials, each with its own farm belt

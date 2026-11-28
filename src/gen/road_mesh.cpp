@@ -267,7 +267,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
 
 void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viaduct* deck) {
     const double hw = r.width * 0.5;
-    const double lift = liftOf(r.kind);
+    const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
     const double reach = r.halfCorridor() + 12.0;
     const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
     std::vector<Line> lines;
@@ -287,7 +287,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
     const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
-    c.asphalt = {Material::Asphalt, glm::vec3(0.82f + 0.4f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
+    c.asphalt = {Material::Asphalt, glm::vec3(0.88f + 0.26f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
     const double shift = double((h >> 32) % 4096);
     double at = 0.0;  // arc length at pts[i]
     for (std::size_t i = 0; i < r.pts.size(); ++i) {

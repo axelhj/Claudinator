@@ -293,3 +293,40 @@ TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces m
     CHECK(lanes > 1000);
     CHECK(junctions > 100);
 }
+
+TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (any angle)") {
+    RoadMeshes meshes;
+    const auto& roads = meshes.plan.roads().roads;
+    int cases = 0;
+    for (const town::Road& o : roads) {
+        if (cases >= 80) break;
+        for (const bool front : {true, false}) {
+            const std::size_t m = o.pts.size();
+            const glm::dvec2 e = front ? o.pts.front() : o.pts.back();
+            glm::dvec2 in = front ? o.pts[1] : o.pts[m - 2];  // 4 m or more from e (ends can be stubs)
+            for (std::size_t k = 1; k < m && glm::length(in - e) < 4.0; ++k) in = front ? o.pts[k] : o.pts[m - 1 - k];
+            for (const town::Road& r : roads) {
+                if (&r == &o || r.sidewalk <= 0.0 || r.hood < 0) continue;
+                for (std::size_t i = 1; i + 1 < r.pts.size(); ++i) {
+                    if (glm::length(r.pts[i] - e) > 1e-6) continue;
+                    // A lone junction: only o meets r here, and no other road comes within 25 m.
+                    bool lone = true;
+                    for (const town::Road& x : roads)
+                        for (std::size_t k = 1; &x != &r && &x != &o && k < x.pts.size() && lone; ++k)
+                            lone = town::segmentDistance(e, x.pts[k - 1], x.pts[k]) > 25.0;
+                    if (!lone) continue;
+                    const glm::dvec2 d = glm::normalize(r.pts[i + 1] - r.pts[i - 1]), n(-d.y, d.x);
+                    const double side = glm::dot(in - e, n) > 0.0 ? -1.0 : 1.0;  // away from o
+                    const glm::dvec2 p = e + n * (side * (r.width * 0.5 + r.sidewalk * 0.5));
+                    const double ex = e.x, ez = e.y;
+                    CAPTURE(ex);
+                    CAPTURE(ez);
+                    for (const double along : {-0.3, 0.3})  // not on the mitre line itself
+                        CHECK(meshes.covered(p + d * along, Material::Paving));
+                    ++cases;
+                }
+            }
+        }
+    }
+    CHECK(cases > 20);
+}

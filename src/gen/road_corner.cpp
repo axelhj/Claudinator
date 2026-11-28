@@ -69,7 +69,9 @@ Cut cutOf(const Near& near, const Arm& a, double s) {
         const auto runs = sidewalkRuns(near, r, seg, s);
         if (!runs.empty()) {
             const double t = a.forward ? runs.front().first : runs.back().second, local = a.forward ? t : len - t;
-            if (before > 0.0 && local > r.width * 0.5 + r.sidewalk + 1.0) return {};  // cut along, not at a corner
+            // Cut along (by a road beside it), not at a corner; an acute corner's carriageways
+            // part only after a while, so its cut may lie some way into the next segment.
+            if (before > 0.0 && local > 2.0 * (r.width * 0.5 + r.sidewalk) + 1.0) return {};
             const glm::dvec2 c = p + u * t, hw = n * (r.width * 0.5);
             return {before + local, local, a.forward ? p : q, a.forward ? u : -u, c + hw, c + hw + n * r.sidewalk};
         }

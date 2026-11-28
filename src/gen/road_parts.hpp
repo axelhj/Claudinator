@@ -118,8 +118,9 @@ struct Near {
     // True if p is on another road's carriageway (plus `margin`) or in a cul-de-sac bulb (plus
     // `bulbMargin`, by default the same). Roads apart (one up on a viaduct) don't block.
     // `flat`: a road ending at one of self's vertices (a junction) ends flat there, not in a
-    // round cap, so it blocks only ahead of its end: the sidewalk across a T-junction's mouth
-    // and the outside of a bend between two roads stay whole.
+    // round cap, so it blocks only ahead of its end and on its own side of self: the sidewalk
+    // across a T-junction's mouth (also one met at a shallow angle) and the outside of a bend
+    // between two roads stay whole.
     bool blocked(glm::dvec2 p, const town::Road* self, double margin, double bulbMargin = -1.0,
                  bool flat = false) const {
         if (bulbMargin < 0.0) bulbMargin = margin;
@@ -130,8 +131,10 @@ struct Near {
             const std::size_t n = r->pts.size();
             for (std::size_t k = 1; k < n; ++k) {
                 if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) >= r->width * 0.5 + margin) continue;
-                if (flat && self && ((k == 1 && behind(p, *self, r->pts[0], r->pts[1])) ||
-                                     (k + 1 == n && behind(p, *self, r->pts[n - 1], r->pts[n - 2]))))
+                // Its end segment, or one starting within 4 m of the end (ends can be stubs).
+                const bool front = k == 1 || glm::length(r->pts[k - 1] - r->pts[0]) < 4.0;
+                const bool back = k + 1 == n || glm::length(r->pts[k] - r->pts[n - 1]) < 4.0;
+                if (flat && self && ((front && apart(p, *self, *r, true)) || (back && apart(p, *self, *r, false))))
                     continue;
                 if (raisedAt(r, p)) break;
                 return true;
@@ -139,12 +142,21 @@ struct Near {
         }
         return false;
     }
-    // A road's end e (next point toward its middle: in) is one of self's vertices, and p lies
-    // behind e (beyond the road's end).
-    static bool behind(glm::dvec2 p, const town::Road& self, glm::dvec2 e, glm::dvec2 in) {
-        if (glm::dot(p - e, in - e) >= 0.0) return false;
-        for (const glm::dvec2 q : self.pts)
-            if (glm::length(q - e) < 1e-6) return true;
+    // Road o's front or back end e is self's vertex j, and p lies behind e (beyond o's end) or
+    // across self from o (judged by o's first point 4 m or more from e: ends can be stubs).
+    static bool apart(glm::dvec2 p, const town::Road& self, const town::Road& o, bool front) {
+        const std::size_t m = o.pts.size();
+        const glm::dvec2 e = front ? o.pts[0] : o.pts[m - 1];
+        glm::dvec2 in = front ? o.pts[1] : o.pts[m - 2];
+        for (std::size_t k = 1; k < m && glm::length(in - e) < 4.0; ++k) in = front ? o.pts[k] : o.pts[m - 1 - k];
+        const std::size_t n = self.pts.size();
+        for (std::size_t j = 0; j < n; ++j) {
+            if (glm::length(self.pts[j] - e) >= 1e-6) continue;
+            if (glm::dot(p - e, in - e) < 0.0) return true;
+            const glm::dvec2 d = self.pts[std::min(j + 1, n - 1)] - self.pts[j > 0 ? j - 1 : 0];
+            const auto side = [&](glm::dvec2 q) { return d.x * (q.y - e.y) - d.y * (q.x - e.x); };
+            return side(p) * side(in) < 0.0;
+        }
         return false;
     }
 };

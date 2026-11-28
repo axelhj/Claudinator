@@ -43,6 +43,9 @@ struct Road {
     int hood = -1;                  // the neighbourhood of a street; -1 = main road
     bool deadEnd = false;           // a cul-de-sac (turning circle) at the last point
     std::vector<glm::dvec2> pts;
+    // Drawn kLayerLift x this higher: roads of a kind sharing a vertex differ, so where their
+    // carriageways overlap at a junction they don't z-fight (each has its own tone).
+    int layer = 0;
     // Half the road corridor: carriageway + sidewalk each side.
     double halfCorridor() const { return width * 0.5 + sidewalk; }
 };
@@ -84,6 +87,9 @@ struct SquareSite {
     glm::dvec2 centre{0.0}, front{0.0, 1.0}, size{40.0};
     glm::dvec2 civic{0.0}, civicSize{36.0, 30.0};  // the civic lot's centre and size (same frame)
 };
+
+inline constexpr double kLayerLift = 0.0015;  // m; kMaxLayer of them stay under the kinds' 15 mm steps
+inline constexpr int kMaxLayer = 7;
 
 struct RoadNet {
     std::vector<Road> roads;  // roads[0] is the ring

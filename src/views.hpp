@@ -42,6 +42,7 @@ constexpr View kViews[] = {
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
     {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
     {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},  // a downtown junction, from above
+    {"junctions", {-1638.0f, 18.0f, -826.0f}, {-1672.0f, 0.0f, -836.0f}},  // shallow junctions, end-to-end roads (48a)
     {"mouth", {-125.0f, 14.0f, -83.0f}, {-106.0f, 0.0f, -86.0f}},  // a downtown T-junction: the far sidewalk runs on
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road

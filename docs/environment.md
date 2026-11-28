@@ -162,11 +162,16 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   drifting along it; resurfaced 40 m stretches (whole or one side) with sealed seams, utility
   patches, cracks on older stretches (some sealed in black), wheel tracks and an oil line down
   each 3.5 m lane, manhole covers. uv x is metres across (a highway's from its median's edge),
-  y metres along the road; junction pieces are marked (tested) and get no lane wear.
+  y metres along the road; junction pieces are marked (tested) and get no lane wear. Roads of
+  a kind sharing a vertex lie at different layers, 1.5 mm apart, so their overlaps at
+  junctions don't z-fight.
 - **Sidewalks:**
   - Cut back from other carriageways and closed by rounded corner pieces at junctions.
-  - A road ending at a junction ends flat there when cutting: the sidewalk across a
-    T-junction's mouth runs on whole (view `mouth`).
+  - A road ending at a junction ends flat there when cutting, and cuts only on its own side:
+    the sidewalk across a T-junction's mouth runs on whole, also where the road meets at a
+    shallow angle or ends in a short stub (tested on lone junctions; views `mouth`,
+    `junctions`). An acute corner's cut may lie some way into the next segment, so it still
+    gets its pointed sidewalk.
   - Corners also between two roads meeting end to end; the outside of such a bend gets a
     ring sector round the vertex. Where the other road has no sidewalk (the ring road), the
     sidewalk runs on square to its carriageway edge.

@@ -1,10 +1,12 @@
 #include "roads.hpp"
 
+#include "grid.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_map>
 
 namespace town {
 namespace {
@@ -260,6 +262,20 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
     for (const Road& r : net.roads)
         for (const glm::dvec2 p : r.pts) net.lo = glm::min(net.lo, p), net.hi = glm::max(net.hi, p);
+    // Layers: greedy, each road the lowest one its kind's neighbours at its vertices lack.
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> at;
+    const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
+    for (std::size_t i = 0; i < net.roads.size(); ++i)
+        for (const glm::dvec2 p : net.roads[i].pts) at[key(p)].push_back(i);
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        unsigned used = 0;
+        for (const glm::dvec2 p : net.roads[i].pts)
+            for (const std::size_t o : at[key(p)])
+                if (o < i && net.roads[o].kind == net.roads[i].kind) used |= 1u << net.roads[o].layer;
+        int l = 0;
+        while (l < kMaxLayer && (used >> l & 1u)) ++l;
+        net.roads[i].layer = l;
+    }
     return net;
 }
 
