@@ -1,4 +1,6 @@
 #include "follow_camera.hpp"
+#include "gen/building.hpp"
+#include "gen/cell.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
 #include "play.hpp"
@@ -90,6 +92,42 @@ TEST_CASE("player: steps up a kerb, climbs 30 degrees, stopped by 60") {
         if (degrees < Player::kMaxSlope) CHECK(p.feet().y > 4.0f);
         else CHECK(p.feet().y < 1.0f);
     }
+}
+
+TEST_CASE("porch: the player walks up the steps onto the deck, and the rails stop them") {
+    // A Victorian with room on the deck right of the steps (so a front rail runs there).
+    gen::Placement pl;
+    pl.type = gen::BuildingType::Victorian;
+    pl.lot = {{-8.0f, -20.0f}, {8.0f, 20.0f}};
+    pl.centre = {50.0f, 50.0f};
+    pl.footing = -0.3f;
+    std::vector<gen::LocalBox> porch;
+    for (std::uint64_t seed = 1; seed < 200; ++seed) {
+        pl.seed = seed;
+        porch = gen::porchBoxes(gen::randomBuilding(pl.type, seed, pl.lot, 0).victorian);
+        if (porch.size() > 2 && porch[0].max.x - porch[1].max.x > 1.0f) break;
+    }
+    REQUIRE(porch.size() > 2);
+    const gen::LocalBox deck = porch[0], top = porch[1];
+    REQUIRE(deck.max.y > 0.4f);
+    for (std::size_t i = 1; i < porch.size() && porch[i].min.y <= 0.0f; ++i)  // the risers
+        CHECK(porch[i - 1].max.y - porch[i].max.y < Player::kStepUp);
+
+    const std::vector<gen::ColliderBox> boxes = gen::buildingBoxes(pl);
+    REQUIRE(boxes.size() == porch.size() + 1);
+    phys::World w;
+    w.addStatic(ground({}, boxes));
+    w.step();
+    const float x = 50.0f + (top.min.x + top.max.x) * 0.5f;
+    Player p(w, {x, 0.05f, 50.0f + deck.max.z + 2.5f});
+    run(w, p, {{0.0f, -1.0f}}, 2.0f);  // up the steps to the door
+    CHECK(p.feet().y == doctest::Approx(deck.max.y).epsilon(0.05));
+    CHECK(p.feet().z < 50.0f + deck.max.z - 0.3f);
+    run(w, p, {{1.0f, 0.0f}}, 2.0f);  // along the deck to the side rail
+    CHECK(p.feet().x < 50.0f + deck.max.x - 0.3f);
+    run(w, p, {{0.0f, 1.0f}}, 2.0f);  // out to the street: the front rail
+    CHECK(p.feet().z < 50.0f + deck.max.z - 0.3f);
+    CHECK(p.feet().y == doctest::Approx(deck.max.y).epsilon(0.05));
 }
 
 TEST_CASE("follow camera: swings behind the run, not when running at it") {

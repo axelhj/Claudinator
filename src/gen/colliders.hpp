@@ -1,7 +1,8 @@
 // Collision geometry of one cell (pure, thread-safe), for the physics world near the player.
 // The ground is the LOD0 terrain and road triangles themselves, so the player stands exactly on
-// what is drawn (kerbs included); buildings are boxes round their main body (a Victorian's
-// porch stays outside, so it can be walked onto), from the footing to the top of the roof.
+// what is drawn (kerbs included); buildings are boxes round their main body, from the footing
+// to the top of the roof, and a Victorian's porch is boxes of its own (deck, steps, posts,
+// rails: each riser under the player's step-up, so the deck is walkable and the rails block).
 // The parked cars (gen/parking.hpp) come along: they become movable bodies (cars.hpp). Hedges and
 // walls are boxes too; cut-out fence panels become loose boards (fences.hpp); tree trunks and
 // bushes are upright cylinders.
@@ -40,6 +41,10 @@ struct CellColliders {
 
 // The collider of one plant model at scale 1, if it has one (trees: the trunk; bushes).
 bool plantPost(Model m, float& radius, float& height);
+
+// A building's boxes: the main body first, then a Victorian's porch (porchBoxes), placed.
+struct Placement;
+std::vector<ColliderBox> buildingBoxes(const Placement& p);
 
 CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell);
 

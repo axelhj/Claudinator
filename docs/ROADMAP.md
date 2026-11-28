@@ -20,9 +20,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **37 Porch collision:** static boxes for the deck, steps, posts and rails. Each riser is
-  under the player's 0.35 m step-up, so the deck is walkable and the rails block. Test: a
-  capsule walks up onto the deck and a rail stops it.
 - **38 T-junction sidewalks:** cut a sidewalk where another street's mouth meets it, and
   close the edge gaps.
 - **39 Missions:** about 75 missions in 5 colour-coded series of 15. Four series are crime

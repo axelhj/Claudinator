@@ -16,23 +16,14 @@ namespace gen {
 
 namespace {
 
-// The building's main body (no porch) and its height above the pad, from its LOD2 mesh.
-ColliderBox bodyBox(const Placement& p) {
-    const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
-    Footprint f = footprintOf(params);
-    if (p.type == BuildingType::Victorian) f = params.victorian.box;
-    std::vector<Vertex> v;
-    MeshBuilder m(v);
-    generateBuilding(m, params, 2);
-    float top = 3.0f;
-    for (const Vertex& x : v) top = std::max(top, x.pos.y);
-
-    const glm::vec2 c = f.centre(), r(p.forward.y, -p.forward.x);
-    const glm::vec2 xz = p.centre + r * c.x + p.forward * c.y;
-    const float bottom = p.footing, height = p.base + top - bottom;
+// A box in the building's own space (y up from the pad), turned and moved as its mesh is.
+ColliderBox placeBox(const Placement& p, glm::vec3 lo, glm::vec3 hi) {
+    const glm::vec3 c = (lo + hi) * 0.5f;
+    const glm::vec2 r(p.forward.y, -p.forward.x);
+    const glm::vec2 xz = p.centre + r * c.x + p.forward * c.z;
     ColliderBox b;
-    b.centre = {xz.x, bottom + height * 0.5f, xz.y};
-    b.half = {f.size().x * 0.5f, height * 0.5f, f.size().y * 0.5f};
+    b.centre = {xz.x, p.base + c.y, xz.y};
+    b.half = (hi - lo) * 0.5f;
     b.forward = p.forward;
     return b;
 }
@@ -49,6 +40,26 @@ ColliderBox wallBox(const FencePanel& f) {
 }
 
 }  // namespace
+
+std::vector<ColliderBox> buildingBoxes(const Placement& p) {
+    const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
+    Footprint f = footprintOf(params);
+    if (p.type == BuildingType::Victorian) f = params.victorian.box;
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    generateBuilding(m, params, 2);
+    float top = 3.0f;
+    for (const Vertex& x : v) top = std::max(top, x.pos.y);
+
+    const float footing = p.footing - p.base;  // down to the lowest ground under the building
+    std::vector<ColliderBox> out{placeBox(p, {f.min.x, footing, f.min.y}, {f.max.x, top, f.max.y})};
+    if (p.type == BuildingType::Victorian)
+        for (LocalBox b : porchBoxes(params.victorian)) {
+            if (b.min.y <= 0.0f) b.min.y = footing;  // the deck and steps reach the ground
+            out.push_back(placeBox(p, b.min, b.max));
+        }
+    return out;
+}
 
 bool plantPost(Model m, float& radius, float& height) {
     if (m <= Model::LiveOakB || (m >= Model::PineA && m <= Model::PineC)) radius = 0.3f, height = 3.0f;
@@ -67,7 +78,13 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     c.triangles.reserve(v.size());
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
     const std::vector<Placement> buildings = planCell(plan, cell);
-    for (const Placement& p : buildings) c.boxes.push_back(bodyBox(p));
+    std::vector<ColliderBox> porches;  // after the bodies, so box i is building i's
+    for (const Placement& p : buildings) {
+        const std::vector<ColliderBox> b = buildingBoxes(p);
+        c.boxes.push_back(b[0]);
+        porches.insert(porches.end(), b.begin() + 1, b.end());
+    }
+    c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
     c.cars = parkCars(plan, cell, buildings);
 
     // Fences as at LOD 0 (the mesh made on the way is LOD 1's, thrown away).

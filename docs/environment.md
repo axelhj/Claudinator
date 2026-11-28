@@ -146,8 +146,9 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     split evenly.
   - Front and side rails with balusters (LOD 0), a beam, and a shingled lean-to roof under
     the main eaves.
-- **Colliders:** one box round the main body. The porch is outside it and has no collider
-  yet (see [ROADMAP.md](ROADMAP.md)).
+- **Colliders:** one box round the main body, and boxes for the porch's deck, steps, posts
+  and rails (`porchBoxes`, from the same layout as its mesh). Each riser is under the
+  player's step-up, so the deck is walkable and the rails block.
 
 ### On purpose
 - **Door threshold of 3 cm:** a door opening right at the floor put its recess floor in the

@@ -85,6 +85,13 @@ struct VictorianParams {
 };
 VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod);
+// An axis-aligned box in the building's own space (y up from the pad).
+struct LocalBox {
+    glm::vec3 min{0.0f}, max{0.0f};
+};
+// The porch's solid parts, for colliders: the deck first, then the steps (top riser first),
+// the posts and the rails (balusters and all). None without a porch.
+std::vector<LocalBox> porchBoxes(const VictorianParams& p);
 
 // ---- Barn-house: a tall single-volume shell, gable end to the street with big sliding doors
 // and a loft door, gambrel or gable roof, sparse small windows, optional cupola. -----------

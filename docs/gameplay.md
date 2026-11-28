@@ -36,7 +36,8 @@ pure, with Jolt and no GL, and tested.
 ### Colliders (`physics`, `gen/colliders`)
 - **Ground:** the LOD 0 terrain and road triangles themselves, not a heightfield. Feet sit on
   what is drawn, kerbs included.
-- **Buildings:** one box each round the main body. Porches have no collider yet (step 37).
+- **Buildings:** one box each round the main body. Porches get boxes for the deck, steps,
+  posts and rails, after all the bodies.
 - **Hedges and walls:** static boxes. **Tree trunks and bushes:** static cylinders, in one
   compound body per cell.
 - **Fence panels:** each cut-out panel is a 20 kg board, asleep until hit, then it falls
