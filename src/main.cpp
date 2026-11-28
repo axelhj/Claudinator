@@ -176,7 +176,7 @@ bool run(const Options& opt) {
         const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
         game->play.spawn({at.x, at.y}, camera.yaw);
-    } else if (playing) {
+    } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission))) {
         game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
     }
 
@@ -219,6 +219,7 @@ bool run(const Options& opt) {
                     if (menu.open) break;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
+                    if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
@@ -314,11 +315,7 @@ bool run(const Options& opt) {
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
-        if (playing && !menu.open && game->givers.talking() < 0)
-            hud::draw(camera, game->at(), play.focus().y, game->missions.blips(game->at()), game->missions.run(),
-                      game->missions.percent());
-        if (playing && !menu.open && game->givers.talking() >= 0)
-            hud::offer(missions::seriesColour(game->missions.missions()[std::size_t(game->givers.talking())].series));
+        if (playing && !menu.open) game->overlay(camera);
         if (std::uint64_t seed = 0; speaker) {
             float pitch = 0.0f;
             speaker->pause(menu.open);

@@ -43,6 +43,29 @@ inline void offer(glm::vec3 colour) {
     dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "E  take the job");
 }
 
+// The end of a run, for 4 s: passed or failed (and why), big in the middle.
+inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
+    if (o.id < 0 || o.age > 4.0f) return;
+    using missions::Fail;
+    const bool passed = o.state == missions::State::Passed;
+    const char* why = o.fail == Fail::Time ? "out of time" : o.fail == Fail::Wrecked ? "the car is wrecked"
+                    : o.fail == Fail::Caught ? "caught" : o.fail == Fail::LeftTaxi ? "the fare walked off"
+                    : o.fail == Fail::Quit ? "given up" : "";
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    ImFont* font = ImGui::GetFont();
+    const float alpha = std::min(1.0f, (4.0f - o.age) / 0.5f);
+    const auto centred = [&](const char* text, float px, float y, ImU32 c) {
+        const ImVec2 ts = font->CalcTextSizeA(px, 1e9f, 0.0f, text);
+        dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f + 2.0f, y + 2.0f}, IM_COL32(0, 0, 0, int(180 * alpha)), text);
+        dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f, y}, c, text);
+    };
+    const float px = ImGui::GetFontSize() * 3.0f;
+    centred(passed ? "MISSION PASSED" : "MISSION FAILED", px, size.y * 0.3f,
+            passed ? colourOf(colour, alpha) : IM_COL32(230, 60, 50, int(255 * alpha)));
+    if (*why) centred(why, px * 0.5f, size.y * 0.3f + px * 1.1f, IM_COL32(255, 255, 255, int(230 * alpha)));
+}
+
 inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
                  const missions::Run* run, float percent) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -86,8 +109,19 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         ImFont* font = ImGui::GetFont();
         const float px = ImGui::GetFontSize() * 2.2f;
         const ImVec2 ts = font->CalcTextSizeA(px, 1e9f, 0.0f, t);
+        dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f + 2.0f, 18.0f}, IM_COL32(0, 0, 0, 180), t);
         dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f, 16.0f}, s <= 10 ? IM_COL32(255, 90, 70, 255)
                                                                           : IM_COL32(255, 255, 255, 240), t);
+    }
+    if (run && run->mission().kind == missions::Kind::Checkpoints) {  // how far along, under it
+        char n[32];
+        std::snprintf(n, sizeof n, "%d / %d", run->next() + 1, int(run->mission().points.size()));
+        const float px = ImGui::GetFontSize() * 1.4f;
+        const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(px, 1e9f, 0.0f, n);
+        const float y = 16.0f + ImGui::GetFontSize() * 2.4f;
+        dl->AddText(ImGui::GetFont(), px, {size.x * 0.5f - ts.x * 0.5f + 1.5f, y + 1.5f}, IM_COL32(0, 0, 0, 180), n);
+        dl->AddText(ImGui::GetFont(), px, {size.x * 0.5f - ts.x * 0.5f, y},
+                    colourOf(missions::seriesColour(run->mission().series)), n);
     }
 
     // The objective off screen (or behind): an arrow at the edge, towards it.

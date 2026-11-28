@@ -20,6 +20,7 @@
 //                  player as if hit by a car, --act watch stands 25 s (traffic comes by),
 //                  --act talk stands 2 s (a mission giver close by starts talking),
 //                  the camera kept at the view
+//   --mission N    with --play: start mission N, the player 12 m short of its first point
 //   --no-menu      no start menu (shots, --flyover and --frames never show it)
 //   --help         print the flag list and exit
 #pragma once
@@ -48,6 +49,7 @@ struct Options {
     std::string building;  // showcase type, empty = none
     std::uint32_t bseed = 1;
     int blod = 0;
+    int mission = -1;  // --mission: start this run
     unsigned debugOff = 0;  // Renderer::DebugOff bits
     // The start menu shows unless turned off or the run is scripted.
     bool menu() const { return !noMenu && shot.empty() && !flyover && frames < 0; }
@@ -57,7 +59,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --off shadows,mullions,interior,painted  --building TYPE  --bseed N  --blod L\n"
-    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk  --no-menu  --help\n"
+    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk  --mission N  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
 // Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
@@ -106,7 +108,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--no-menu") o.noMenu = true;
         else if (a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
                  a == "--frames" || a == "--building" || a == "--bseed" || a == "--off" ||
-                 a == "--blod") {
+                 a == "--blod" || a == "--mission") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
             bool ok = true;
@@ -114,6 +116,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--bseed") ok = number(v, o.bseed);
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--blod") ok = number(v, o.blod);
+            else if (a == "--mission") ok = number(v, o.mission);
             else if (a == "--view") o.view = v;
             else if (a == "--shot") o.shot = v;
             else if (a == "--map") o.map = v;

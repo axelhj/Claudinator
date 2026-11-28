@@ -5,6 +5,7 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "camera.hpp"
+#include "hud.hpp"
 #include "people.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
@@ -49,6 +50,22 @@ struct Game {
         const int id = givers.talking();
         givers.stopTalk();
         return id >= 0 && missions.start(id);
+    }
+
+    // Starts mission `id` with the player 12 m short of its first point, facing it (--mission).
+    bool begin(int id) {
+        if (!missions.start(id)) return false;
+        const missions::Mission& m = missions.missions()[std::size_t(id)];
+        const glm::dvec2 p = m.points[0], d = glm::normalize(p - m.start), at = p - d * 12.0;
+        play.spawn({float(at.x), float(at.y)}, float(std::atan2(d.x, -d.y)));
+        return true;
+    }
+    // The HUD while playing: a talking giver's offer, or the compass, timer and outcome.
+    void overlay(const Camera& cam) const {
+        const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
+        if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
+        hud::draw(cam, at(), play.focus().y, missions.blips(at()), missions.run(), missions.percent());
+        if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
     }
 
 private:

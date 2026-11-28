@@ -23,13 +23,27 @@ bool Director::start(int id) {
 }
 
 void Director::update(const Status& s, float dt) {
+    outcome_.age += dt;
     if (!run_) return;
     run_->update(s, dt);
-    if (run_->state() == State::Passed) {
+    finish();
+}
+
+void Director::quit() {
+    if (!run_) return;
+    run_->quit();
+    finish();
+}
+
+void Director::finish() {
+    const State st = run_->state();
+    if (st != State::Passed && st != State::Failed) return;
+    if (st == State::Passed) {
         progress_.pass(seed_, run_->mission().id);
         if (progress_.count(seed_) == kMissions) progress_.award(seed_);
     }
-    if (run_->state() == State::Passed || run_->state() == State::Failed) run_.reset();
+    outcome_ = {run_->mission().id, st, run_->fail(), 0.0f};
+    run_.reset();
 }
 
 std::vector<Marker> Director::markers(glm::dvec2 player) const {

@@ -151,8 +151,13 @@ runs and one of taxi fares.
   float at 48 kHz) plays it in interactive runs only and pauses with the menu.
 - **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
   each crime series as dots, or the objective as an arrow on the rim with its distance. The
-  percentage is under it, a timer at the top, and an arrow at the screen edge points to an
-  objective off screen.
+  percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
+  count under it, and an arrow at the screen edge points to an objective off screen.
+- **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
+  passes. A timed run fails at 0:00. Backspace gives a run up. Either way the end shows for
+  4 s in the middle ("MISSION PASSED", or "MISSION FAILED" and why); a failed run can be
+  taken again from its giver. `--mission N` starts one with the player 12 m short of its
+  first ring (for shots).
 
 ### Progress (`missions/progress`)
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`

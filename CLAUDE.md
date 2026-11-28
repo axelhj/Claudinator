@@ -26,6 +26,8 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --view garden --play --act aim --shot out.png  # or --act run / drive
 ./build/release/town.exe --view streets --play --act watch --shot out.png  # traffic, camera at the view
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
+./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
+./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
 ./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
@@ -34,7 +36,7 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out or take a mission, Backspace give it up), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are

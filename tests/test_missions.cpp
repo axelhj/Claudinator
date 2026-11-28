@@ -261,6 +261,28 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK(d.progress().passed(plan.island().seed(), m.id));
     CHECK(d.percent() > 1.0f);
     CHECK_FALSE(d.start(m.id));  // passed: not again
+    CHECK(d.outcome().id == m.id);
+    CHECK(d.outcome().state == State::Passed);
+
+    // A timed run left standing fails on time; quitting fails too; neither counts as passed.
+    const Mission* timed = nullptr;
+    for (const Mission& x : d.missions())
+        if (x.kind == Kind::Checkpoints && x.time > 0.0f && x.id != m.id) timed = &x;
+    REQUIRE(timed);
+    REQUIRE(d.start(timed->id));
+    Status s;
+    s.at = timed->start;
+    for (float t = 0.0f; t < timed->time + 1.0f && d.run(); t += 0.5f) d.update(s, 0.5f);
+    CHECK_FALSE(d.run());
+    CHECK(d.outcome().state == State::Failed);
+    CHECK(d.outcome().fail == Fail::Time);
+    d.update(s, 3.0f);
+    CHECK(d.outcome().age == doctest::Approx(3.0f));
+    REQUIRE(d.start(timed->id));  // failed runs can be tried again
+    d.quit();
+    CHECK_FALSE(d.run());
+    CHECK(d.outcome().fail == Fail::Quit);
+    CHECK_FALSE(d.progress().passed(plan.island().seed(), timed->id));
     std::filesystem::remove(file);
 }
 

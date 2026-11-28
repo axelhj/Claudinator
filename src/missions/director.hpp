@@ -1,7 +1,8 @@
 // The missions of one game (pure): the seed's missions, the progress file, and the run in play.
 // It says what to show: markers standing in the world (a beacon over each open start near the
 // player, a ring at the next point of the active run) and compass blips (the active objective,
-// or else the nearest open start of each crime series).
+// or else the nearest open start of each crime series). The last run's end stays as outcome()
+// for the HUD.
 #pragma once
 
 #include "missions/mission.hpp"
@@ -28,6 +29,14 @@ struct Blip {
     bool objective = false;  // the active run's next point (the edge arrow points to it)
 };
 
+// How the last run ended.
+struct Outcome {
+    int id = -1;  // -1: no run has ended yet
+    State state = State::Waiting;
+    Fail fail = Fail::None;
+    float age = 0.0f;  // s since
+};
+
 class Director {
 public:
     static constexpr double kBeaconRange = 800.0;  // m: start beacons nearer than this stand
@@ -37,6 +46,8 @@ public:
     // Starts mission `id` at once (its giver's part comes later); false if passed or unknown.
     bool start(int id);
     void update(const Status& s, float dt);
+    void quit();  // gives up the active run (it fails)
+    const Outcome& outcome() const { return outcome_; }
 
     std::vector<Marker> markers(glm::dvec2 player) const;
     std::vector<Blip> blips(glm::dvec2 player) const;
@@ -49,12 +60,14 @@ public:
 private:
     bool open(const Mission& m) const { return !progress_.passed(seed_, m.id); }
     glm::dvec3 ground(glm::dvec2 p) const;
+    void finish();  // records a run that has ended and drops it
 
     const town::Plan& plan_;
     std::uint64_t seed_;
     std::vector<Mission> missions_;
     Progress progress_;
     std::optional<Run> run_;
+    Outcome outcome_;
 };
 
 }  // namespace missions
