@@ -67,16 +67,13 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
         // Grippy, arcade tyres: Jolt grips with sqrt(tyre x ground friction), so these give
-        // about 1.4 to 2.1 on the road (its defaults about 1). The rear grips a little more, so
-        // the tail stays behind the car in a fast turn (the handbrake still swings it out).
-        const float lateral = i < 2 ? 4.6f : 7.0f;
+        // about 1.4 to 2.1 on the road (its defaults about 1). Side grip: setGrip.
         w->mLongitudinalFriction.Clear();
         for (const auto [slip, mu] : {std::pair{0.0f, 0.0f}, {0.06f, 2.6f}, {0.2f, 2.3f}, {1.0f, 1.8f}})
             w->mLongitudinalFriction.AddPoint(slip, mu);
-        w->mLateralFriction.Clear();
-        for (const auto [deg, mu] : {std::pair{0.0f, 0.0f}, {3.0f, lateral}, {20.0f, lateral * 0.85f}})
-            w->mLateralFriction.AddPoint(deg, mu);
         vehicle.mWheels.push_back(w);
+        grip_[std::size_t(i)] = 0.0f;
+        setGrip(i, 1.0f);
     }
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
     controller->mEngine.mMaxTorque = 0.75f * spec.mass;  // N m: 0-72 km/h in ~3.5 s (vehicle test)
@@ -140,6 +137,15 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
+    // Locking up: hard braking at speed for over kLockAfter s takes more and more side grip.
+    braking_ = brake > 0.0f && std::abs(speed) > 3.0f ? braking_ + dt : 0.0f;
+    const auto smooth = [](float x) {
+        x = std::clamp(x, 0.0f, 1.0f);
+        return x * x * (3.0f - 2.0f * x);
+    };
+    const float lock = smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
+    const float front = 1.0f - 0.55f * lock, rear = 1.0f - lock * (0.2f + 0.6f * fast);
+    for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear);
     load_ = std::abs(forward);
     if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
         world_.bodies().ActivateBody(body_);
@@ -192,6 +198,18 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
         if (glm::distance(from + dir * t, c) < spec_.wheelR) best = i, bestT = t;
     }
     return best;
+}
+
+void Vehicle::setGrip(int wheel, float scale) {
+    const std::size_t i = std::size_t(wheel);
+    if (flat_[i] || std::abs(grip_[i] - scale) < 0.01f) return;
+    grip_[i] = scale;
+    // The rear grips a little more, so the tail stays behind the car in a fast turn.
+    const float lateral = (wheel < 2 ? 4.6f : 7.0f) * scale;
+    JPH::WheelSettingsWV& s = *wheelSettings_[i];
+    s.mLateralFriction.Clear();
+    for (const auto [deg, mu] : {std::pair{0.0f, 0.0f}, {3.0f, lateral}, {20.0f, lateral * 0.85f}})
+        s.mLateralFriction.AddPoint(deg, mu);
 }
 
 void Vehicle::puncture(int wheel) {

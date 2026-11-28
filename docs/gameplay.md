@@ -63,6 +63,11 @@ pure, with Jolt and no GL, and tested.
 - **Arcade handling:**
   - Four-wheel drive. Tyre friction is 2–3× Jolt's (Jolt grips with sqrt(tyre × ground)),
     and the rear grips more than the front, so the tail stays put.
+  - Space is the handbrake: it brakes the rear wheels and takes 85 % of their side grip, so
+    the tail swings out (a handbrake turn; tested: 104° in a second of full lock from 16 m/s
+    against 62°). Braking hard for over 2 s locks the wheels more and more: side grip falls
+    to 45 % at the front (understeer) and from about 40 m/s to 20 % at the rear (oversteer);
+    letting go grips again (`Vehicle::grip`, tested).
   - 0–72 km/h in 2.7 s; a 20 m turning radius at 65 km/h with 2.5° slip.
 - **Stable on four wheels:**
   - The centre of mass sits 0.12 m up, below the axles.

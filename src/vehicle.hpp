@@ -52,6 +52,11 @@ public:
     // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
     void puncture(int wheel);
+    // Side grip of a wheel now, times its own (1 = full): the handbrake takes the rear's, and
+    // braking for over 2 s more and more of all four (most of the front's: understeer; from
+    // about 40 m/s the rear's more: oversteer).
+    float grip(int wheel) const { return grip_[std::size_t(wheel)]; }
+    static constexpr float kLockAfter = 2.0f;  // s of hard braking before the wheels lock
     bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
     const gen::CarSpec& spec() const { return spec_; }
 
@@ -67,7 +72,9 @@ private:
     JPH::BodyID body_;
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
-    float steer_ = 0.0f, load_ = 0.0f;
+    void setGrip(int wheel, float scale);
+    float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
+    std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
     // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.
     std::array<JPH::WheelSettingsWV*, 4> wheelSettings_{};

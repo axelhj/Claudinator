@@ -25,10 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **50 Driving:**
-  - 50a **Handbrake and locking brakes:** Space locks the rear wheels (a strong rear-only
-    brake and less rear side grip while held), so handbrake turns work. Braking hard for over
-    about 2 s locks the wheels more and more (less grip): understeer when turning under
-    braking, slight oversteer at 45 m/s and over.
   - 50b **Roll-overs:** a kerb hit sideways at speed, or a crash, can roll a car (a higher
     centre of mass, softer anti-roll, kerbs that the wheels strike). Tested: a fast sideways
     kerb hit rolls it, normal cornering does not.
@@ -38,6 +34,9 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
   - 50d **Explosion:** the burning car explodes (a flash, a fireball, a thump, the car
     thrown up and left a burnt dark shell). The player respawns at the start of the run, and
     the run is failed ("the car blew up").
+  - 50e **Flat tyres drawn flat:** a punctured tyre's rubber is drawn squashed to the
+    smaller radius it rolls on, flattest where it meets the road, so the hub sits low and
+    off-centre in it (the wheel mesh deformed in the skinning shader, or a flat-tyre mesh).
 - **51 Towns:**
   - 51a **Small centres:** a few larger neighbourhoods get a small city centre, on a smaller
     scale than downtown: a loose grid of short streets with three-to-six-storey buildings on

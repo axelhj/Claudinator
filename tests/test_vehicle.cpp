@@ -198,3 +198,37 @@ TEST_CASE("vehicle: every model gets going quickly") {
         CHECK(t < 3.5f);
     }
 }
+
+TEST_CASE("vehicle: the handbrake swings the tail out; long hard braking locks the wheels") {
+    const auto turn = [](bool handbrake) {  // heading change over 1 s of full lock from 16 m/s
+        phys::World w;
+        floor(w);
+        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        while (car.forwardSpeed() < 16.0f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+        const float h0 = car.heading();
+        run(w, car, {0.0f, 1.0f, handbrake}, 1.0f);
+        if (handbrake) CHECK(car.grip(2) < 0.2f);
+        CHECK(car.grip(0) == doctest::Approx(1.0f));
+        return std::abs(std::remainder(car.heading() - h0, 6.2831853f));
+    };
+    const float plain = turn(false), swung = turn(true);
+    MESSAGE("turned " << plain * 57.3f << " deg, with the handbrake " << swung * 57.3f << " deg");
+    CHECK(swung > plain * 1.3f);
+
+    phys::World w;
+    floor(w);
+    phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
+    run(w, car, {}, 1.0f);
+    while (car.forwardSpeed() < 20.0f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+    w.bodies().SetLinearVelocity(car.id(), phys::toJolt(glm::vec3(car.body(1.0f)[2]) * 55.0f));  // 200 km/h
+    run(w, car, {-1.0f, 0.0f, false}, 1.0f);
+    CHECK(car.grip(0) == doctest::Approx(1.0f));  // not locked yet
+    run(w, car, {-1.0f, 0.0f, false}, phys::Vehicle::kLockAfter);
+    MESSAGE("braking 3 s from 55 m/s: " << car.forwardSpeed() << " m/s, grip front " << car.grip(0) << " rear " << car.grip(2));
+    REQUIRE(car.forwardSpeed() > 3.0f);
+    CHECK(car.grip(0) < 0.9f);  // locking: less grip, the front most
+    CHECK(car.grip(0) <= car.grip(2));
+    run(w, car, {0.0f, 0.0f, false}, 0.1f);
+    CHECK(car.grip(0) == doctest::Approx(1.0f));  // let go: grip again
+}
