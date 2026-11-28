@@ -67,6 +67,33 @@ inline double liftOf(RoadKind k) {
 
 inline double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }
 
+// The bulb's asphalt is a 16-gon: the radius its chords keep to.
+inline double bulbInscribed(const town::Road& r) { return bulbRadius(r) * std::cos(kPi / 16.0); }
+
+// The sidewalk ring round a cul-de-sac bulb: n pieces of `step` radians from angle a0 round the
+// back, starting and ending where its middle line meets the straight sidewalks' middle lines.
+// Each piece is a straight strip along the chord of its middle line, sw / 2 out and sw / 2 +
+// grow in, so its inner edge keeps inside the asphalt's chords.
+struct BulbRing {
+    double a0, step, grow;
+    int n;
+    // The ring's end edge at piece boundary k (0 or n): inner and outer points.
+    std::pair<glm::dvec2, glm::dvec2> edge(const town::Road& r, int k) const {
+        const double a = a0 + step * k, mid = bulbRadius(r) + r.sidewalk * 0.5, c = std::cos(step * 0.5);
+        const glm::dvec2 u(std::cos(a), std::sin(a)), e = r.pts.back();
+        return {e + u * (mid - (r.sidewalk * 0.5 + grow) / c), e + u * (mid + r.sidewalk * 0.5 / c)};
+    }
+};
+inline BulbRing bulbRing(const town::Road& r) {
+    const glm::dvec2 in = glm::normalize(r.pts[r.pts.size() - 2] - r.pts.back());
+    const double phi = std::asin(std::min((r.width * 0.5 + r.sidewalk * 0.5) / (bulbRadius(r) + r.sidewalk * 0.5), 1.0));
+    const double sweep = 2.0 * kPi - 2.0 * phi;
+    const int n = std::max(2, int(std::ceil(sweep / (2.0 * kPi / 16.0))));
+    const double step = sweep / n, c = std::cos(step * 0.5), mid = bulbRadius(r) + r.sidewalk * 0.5;
+    const double grow = std::max(0.0, (mid - r.sidewalk * 0.5 / c - bulbInscribed(r)) * c) + 0.02;
+    return {std::atan2(in.y, in.x) + phi, step, grow, n};
+}
+
 // Roads near the cell (for cutting sidewalks where another road meets this one).
 struct Near {
     std::vector<const town::Road*> roads;
@@ -84,18 +111,34 @@ struct Near {
     }
     // True if p is on another road's carriageway (plus `margin`) or in a cul-de-sac bulb (plus
     // `bulbMargin`, by default the same). Roads apart (one up on a viaduct) don't block.
-    bool blocked(glm::dvec2 p, const town::Road* self, double margin, double bulbMargin = -1.0) const {
+    // `flat`: a road ending at one of self's vertices (a junction) ends flat there, not in a
+    // round cap, so it blocks only ahead of its end: the sidewalk across a T-junction's mouth
+    // and the outside of a bend between two roads stay whole.
+    bool blocked(glm::dvec2 p, const town::Road* self, double margin, double bulbMargin = -1.0,
+                 bool flat = false) const {
         if (bulbMargin < 0.0) bulbMargin = margin;
         if (self && raisedAt(self, p)) return false;
         for (const town::Road* r : roads) {
             if (r->deadEnd && glm::length(p - r->pts.back()) < bulbRadius(*r) + bulbMargin) return true;
             if (r == self) continue;
-            for (std::size_t k = 1; k < r->pts.size(); ++k)
-                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) < r->width * 0.5 + margin) {
-                    if (raisedAt(r, p)) break;
-                    return true;
-                }
+            const std::size_t n = r->pts.size();
+            for (std::size_t k = 1; k < n; ++k) {
+                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) >= r->width * 0.5 + margin) continue;
+                if (flat && self && ((k == 1 && behind(p, *self, r->pts[0], r->pts[1])) ||
+                                     (k + 1 == n && behind(p, *self, r->pts[n - 1], r->pts[n - 2]))))
+                    continue;
+                if (raisedAt(r, p)) break;
+                return true;
+            }
         }
+        return false;
+    }
+    // A road's end e (next point toward its middle: in) is one of self's vertices, and p lies
+    // behind e (beyond the road's end).
+    static bool behind(glm::dvec2 p, const town::Road& self, glm::dvec2 e, glm::dvec2 in) {
+        if (glm::dot(p - e, in - e) >= 0.0) return false;
+        for (const glm::dvec2 q : self.pts)
+            if (glm::length(q - e) < 1e-6) return true;
         return false;
     }
 };
@@ -119,7 +162,7 @@ inline std::vector<std::pair<double, double>> sidewalkRuns(const Near& near, con
     const glm::dvec2 a = (q - p) / len, b(-a.y, a.x);
     const auto free = [&](double t) {
         // The bulb's own sidewalk ring meets the straight one half a sidewalk out.
-        return !near.blocked(p + a * t + b * (s * (hw + sw * 0.5)), &r, sw + 0.8, sw * 0.5 + 0.3);
+        return !near.blocked(p + a * t + b * (s * (hw + sw * 0.5)), &r, sw + 0.8, sw * 0.5 + 0.3, true);
     };
     std::vector<std::pair<double, double>> out;
     const int n = int(std::ceil(len));
@@ -140,5 +183,7 @@ inline std::vector<std::pair<double, double>> sidewalkRuns(const Near& near, con
 // Rounded sidewalk corners between neighbouring roads at shared junction vertices the cell
 // owns (road_corner.cpp).
 void addCorners(Ctx& c, const Near& near);
+// Pieces joining a dead end's straight sidewalks, where they were cut, to its bulb's ring.
+void bulbJoins(Ctx& c, const Near& near, const town::Road& r);
 
 }  // namespace gen::roadparts

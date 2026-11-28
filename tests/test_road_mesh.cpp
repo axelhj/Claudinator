@@ -22,31 +22,48 @@ double asphaltArea(const std::vector<Vertex>& v) {
     return area;
 }
 
-// The roads' LOD 0 meshes of seed 42, per cell, built when first asked for.
+// The roads' LOD 0 meshes of seed 42, per cell, built when first asked for, their up-facing
+// triangles indexed on a 4 m grid.
 struct RoadMeshes {
+    struct Cell {
+        std::vector<Vertex> v;
+        std::map<std::pair<int, int>, std::vector<std::uint32_t>> grid;  // first vertex of each
+    };
     town::Plan plan{42};
-    std::map<std::pair<int, int>, std::vector<Vertex>> cells;
+    std::map<std::pair<int, int>, Cell> cells;
 
-    // An up-facing triangle of `m` lies over world point p (in p's cell or one within 10 m,
-    // since a piece belongs to the cell its middle is in).
+    const Cell& cell(std::pair<int, int> key) {
+        auto it = cells.find(key);
+        if (it != cells.end()) return it->second;
+        Cell c;
+        addRoads(c.v, plan, {key.first, key.second}, 0);
+        for (std::uint32_t i = 0; i + 2 < c.v.size(); i += 3) {
+            if (c.v[i].normal.y < 0.9f) continue;
+            glm::vec3 lo = glm::min(glm::min(c.v[i].pos, c.v[i + 1].pos), c.v[i + 2].pos);
+            glm::vec3 hi = glm::max(glm::max(c.v[i].pos, c.v[i + 1].pos), c.v[i + 2].pos);
+            for (int z = int(std::floor(lo.z / 4.0f)); z <= int(std::floor(hi.z / 4.0f)); ++z)
+                for (int x = int(std::floor(lo.x / 4.0f)); x <= int(std::floor(hi.x / 4.0f)); ++x) c.grid[{x, z}].push_back(i);
+        }
+        return cells.emplace(key, std::move(c)).first->second;
+    }
+
+    // An up-facing triangle of `m` lies over world point p (in p's cell or one within 25 m,
+    // since a piece belongs to the cell its middle is in and a corner to its junction's).
     bool covered(glm::dvec2 p, Material m) {
         std::set<std::pair<int, int>> keys;
-        for (const glm::dvec2 d : {glm::dvec2(0), glm::dvec2(10, 0), glm::dvec2(-10, 0), glm::dvec2(0, 10),
-                                   glm::dvec2(0, -10)}) {
-            const grid::CellCoord c = grid::cellAt(p.x + d.x, p.y + d.y);
-            keys.insert({c.x, c.z});
-        }
-        for (const auto& key : keys) {
-            auto it = cells.find(key);
-            if (it == cells.end()) {
-                std::vector<Vertex> v;
-                addRoads(v, plan, {key.first, key.second}, 0);
-                it = cells.emplace(key, std::move(v)).first;
+        for (const double dx : {-25.0, 0.0, 25.0})
+            for (const double dz : {-25.0, 0.0, 25.0}) {
+                const grid::CellCoord c = grid::cellAt(p.x + dx, p.y + dz);
+                keys.insert({c.x, c.z});
             }
+        for (const auto& key : keys) {
+            const Cell& c = cell(key);
             const glm::dvec2 q = p - grid::cellOrigin({key.first, key.second});
-            const std::vector<Vertex>& v = it->second;
-            for (std::size_t i = 0; i + 2 < v.size(); i += 3) {
-                if (v[i].material != std::uint32_t(m) || v[i].normal.y < 0.9f) continue;
+            const auto bucket = c.grid.find({int(std::floor(q.x / 4.0)), int(std::floor(q.y / 4.0))});
+            if (bucket == c.grid.end()) continue;
+            const std::vector<Vertex>& v = c.v;
+            for (const std::uint32_t i : bucket->second) {
+                if (v[i].material != std::uint32_t(m)) continue;
                 const glm::dvec2 a(v[i].pos.x, v[i].pos.z), b(v[i + 1].pos.x, v[i + 1].pos.z),
                     d(v[i + 2].pos.x, v[i + 2].pos.z);
                 const auto side = [&](glm::dvec2 p0, glm::dvec2 p1) {
@@ -106,7 +123,7 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
                         for (const town::Viaduct& v : meshes.plan.roads().viaducts)
                             raised = raised || (&roads[v.road] == &o && v.over(town::arcLength(o, m)));
                         if (raised) continue;
-                        CAPTURE(m);
+                        INFO("m ", m.x, " ", m.y, " o ", &o - roads.data(), " r ", &r - roads.data(), " ends ", o.pts.front().x, " ", o.pts.front().y, " / ", o.pts.back().x, " ", o.pts.back().y);
                         CHECK_FALSE(meshes.covered(m, Material::Concrete));
                     }
             }
@@ -144,4 +161,57 @@ TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
         }
     }
     CHECK(bends > 10);
+}
+
+TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)") {
+    RoadMeshes meshes;
+    const std::vector<town::Road>& roads = meshes.plan.roads().roads;
+    // Junction vertices (shared by two roads) near the centre, and dead ends' last vertices.
+    std::map<std::pair<long long, long long>, int> shared;
+    for (const town::Road& r : roads)
+        for (const glm::dvec2 p : r.pts) ++shared[{std::llround(p.x * 100.0), std::llround(p.y * 100.0)}];
+    std::map<std::pair<long long, long long>, std::vector<glm::dvec2>> spots;  // in 32 m buckets
+    const auto bucket = [](glm::dvec2 p) { return std::make_pair(std::llround(p.x / 32.0), std::llround(p.y / 32.0)); };
+    for (const town::Road& r : roads) {
+        if (r.sidewalk <= 0.0) continue;
+        for (const glm::dvec2 p : r.pts)
+            if (r.hood == 0 && shared[{std::llround(p.x * 100.0), std::llround(p.y * 100.0)}] > 1 && glm::length(p) < 600.0)
+                spots[bucket(p)].push_back(p);
+        if (r.deadEnd && glm::length(r.pts.back()) < 1000.0) spots[bucket(r.pts.back())].push_back(r.pts.back());
+    }
+    const auto nearSpot = [&](glm::dvec2 p) {
+        const auto [bx, bz] = bucket(p);
+        for (long long dx = -1; dx <= 1; ++dx)
+            for (long long dz = -1; dz <= 1; ++dz) {
+                const auto it = spots.find({bx + dx, bz + dz});
+                if (it == spots.end()) continue;
+                for (const glm::dvec2 s : it->second)
+                    if (glm::length(p - s) < 16.0) return true;
+            }
+        return false;
+    };
+    // Every point of a street's carriageway and sidewalks near them has asphalt or sidewalk over it.
+    int points = 0, holes = 0;
+    for (const town::Road& r : roads) {
+        if (r.sidewalk <= 0.0) continue;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], t = glm::normalize(b - a), n(-t.y, t.x);
+            const double len = glm::length(b - a);
+            if (!nearSpot(a) && !nearSpot(b) && len < 40.0) continue;
+            for (double s = 0.5; s < len; s += 1.0)
+                for (double o = -r.halfCorridor() + 0.25; o < r.halfCorridor(); o += 0.5) {
+                    const glm::dvec2 p = a + t * s + n * o;
+                    if (!nearSpot(p)) continue;
+                    ++points;
+                    if (meshes.covered(p, Material::Asphalt) || meshes.covered(p, Material::Concrete)) continue;
+                    ++holes;
+                    if (holes < 40) {
+                        FAIL_CHECK("a hole at " << p.x << " " << p.y);
+                    }
+                }
+        }
+    }
+    MESSAGE(points, " points");
+    CHECK(points > 40000);
+    CHECK(holes == 0);
 }

@@ -19,7 +19,4 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **45 Sound effects and pavement holes** (the last step):
-  - 45d **Pavement holes:** rectangular holes show through where some pavements meet
-    (sidewalks, downtown paving, the plaza). Find them on seed 42, close them, and test that
-    the ground there is covered.
+None planned: steps 1–45 are done.

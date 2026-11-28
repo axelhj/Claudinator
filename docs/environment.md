@@ -132,10 +132,21 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   covers a junction. Junctions are shared vertices.
 - **Sidewalks:**
   - Cut back from other carriageways and closed by rounded corner pieces at junctions.
+  - A road ending at a junction ends flat there when cutting: the sidewalk across a
+    T-junction's mouth runs on whole (view `mouth`).
+  - Corners also between two roads meeting end to end; the outside of such a bend gets a
+    ring sector round the vertex. Where the other road has no sidewalk (the ring road), the
+    sidewalk runs on square to its carriageway edge.
+  - A corner's arm whose short first segment is cut away whole carries on into the next
+    (not through another junction, bending under 20°).
   - Kerb faces where they meet the carriageway.
+  - No holes: every point of a street's corridor near a downtown junction or a cul-de-sac
+    mouth (within 1 km) has asphalt or sidewalk over it (tested on seed 42).
   - Painted lines stop at junctions.
 - **Cul-de-sacs:**
-  - A bulb of radius width/2 + 3.5 m with a sidewalk ring.
+  - A bulb of radius width/2 + 3.5 m with a sidewalk ring. The ring starts where it meets the
+    straight sidewalks, which are joined to it; its inner edge keeps inside the bulb's 16-gon,
+    and the whole ring belongs to the end's cell.
   - Bulbs and joint discs are fans in rings about 3 m apart, each vertex at road height, so
     they lie on slopes.
   - After the network is grown, a dead end whose bulb would reach another road either runs on

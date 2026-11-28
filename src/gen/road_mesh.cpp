@@ -33,6 +33,7 @@ struct Strip {
     std::array<bool, 2> bank{};    // a grass bank off the first / last offset's edge (kBank)
     const town::Viaduct* deck = nullptr;  // the highway's: heights from its deck (s = arc at o)
     double s = 0.0;
+    bool whole = false;  // all of it in this cell (a part the cell owns as a whole: a bulb's ring)
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -151,7 +152,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     int k = 0;
     while (k < pieces) {
         const auto owned = [&](int i) {
-            return c.owns(s.at(std::min((i + 0.5) * kRoadPiece, s.len), 0.0));
+            return s.whole || c.owns(s.at(std::min((i + 0.5) * kRoadPiece, s.len), 0.0));
         };
         if (!owned(k)) {
             ++k;
@@ -217,23 +218,22 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
         }
 }
 
-// A ring of sidewalk round a cul-de-sac bulb, open where the street comes in.
+// A ring of sidewalk round a cul-de-sac bulb, open where the street comes in (bulbRing).
 void bulbWalk(Ctx& c, const town::Road& r) {
-    const glm::dvec2 e = r.pts.back(), in = glm::normalize(r.pts[r.pts.size() - 2] - e);
+    const glm::dvec2 e = r.pts.back();
     const double r0 = bulbRadius(r), sw = r.sidewalk;
-    constexpr int kSeg = 16;
-    for (int k = 0; k < kSeg; ++k) {
-        const double a0 = 2.0 * kPi * k / kSeg, a1 = 2.0 * kPi * (k + 1) / kSeg;
-        const glm::dvec2 d((std::cos(a0) + std::cos(a1)) * 0.5, (std::sin(a0) + std::sin(a1)) * 0.5);
-        if (glm::dot(d, in) > 0.0 && std::abs(d.x * in.y - d.y * in.x) * r0 < r.width * 0.5 + sw) continue;
+    const BulbRing ring = bulbRing(r);
+    for (int k = 0; k < ring.n; ++k) {
+        const double a0 = ring.a0 + ring.step * k, a1 = a0 + ring.step;
         const glm::dvec2 d0(std::cos(a0), std::sin(a0)), d1(std::cos(a1), std::sin(a1));
         // A short straight strip along the chord, outward of the bulb, mitred to the next
         // (b() points into the bulb, so the outer edge, with the bank, is the first).
         const glm::dvec2 m0 = e + d0 * (r0 + sw * 0.5), m1 = e + d1 * (r0 + sw * 0.5);
-        const double len = glm::length(m1 - m0), mitre = std::tan(kPi / kSeg);
-        Strip w{m0, (m1 - m0) / len, len, {-sw * 0.5, sw * 0.5}, {Band::Walk}, 0.0, false};
+        const double len = glm::length(m1 - m0), mitre = std::tan(ring.step * 0.5);
+        Strip w{m0, (m1 - m0) / len, len, {-sw * 0.5, sw * 0.5 + ring.grow}, {Band::Walk}, 0.0, false};
         w.mitre = {mitre, -mitre};
         w.bank[0] = true;
+        w.whole = true;  // the bulb belongs to its end's cell
         emitStrip(c, w);
     }
 }
@@ -276,7 +276,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
     }
     if (r.deadEnd && c.owns(r.pts.back())) {
         disc(c, r.pts.back(), bulbRadius(r), lift - 0.005);
-        if (r.sidewalk > 0.0 && c.lod < 2) bulbWalk(c, r);
+        if (r.sidewalk > 0.0 && c.lod < 2) bulbWalk(c, r), bulbJoins(c, near, r);
     }
 }
 
