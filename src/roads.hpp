@@ -45,6 +45,20 @@ struct RoadNet {
 };
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods);
+
+// Building blocks of buildRoads (road_links.cpp); `verts` are each neighbourhood's street points.
+// Downtown street ends at or past the ring, heading out, carry on (an arterial) to the nearest
+// street point of another neighbourhood ahead (within 450 m and 35°; two per neighbourhood).
+void linkDowntown(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                  const std::vector<std::vector<glm::dvec2>>& verts);
+// Every neighbourhood (not a suburb) within kRingArterialReach of the town centre and not yet
+// `linked` to the ring gets its own arterial from the ring's nearest point.
+inline constexpr double kRingArterialReach = 1500.0;
+void ringArterials(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
+                   const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<bool>& linked);
+// Where a main road (not the ring) crosses another road, both get the crossing point as a
+// shared vertex, so it is a junction (snapped to a vertex within 3 m).
+void nodeCrossings(RoadNet& net);
 // One neighbourhood's streets (streets.cpp); empty if it has no room for any.
 std::vector<Road> buildStreets(const terrain::Island& island,
                                const std::vector<Neighbourhood>& hoods, int hood);

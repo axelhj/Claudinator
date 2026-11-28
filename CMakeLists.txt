@@ -84,7 +84,7 @@ endfunction()
 
 # Pure code (no GL, no SDL): shared by the app and the tests.
 add_library(townlib STATIC src/shader_src.cpp src/scene.cpp src/vertex_pack.cpp src/mesh.cpp src/world.cpp
-                           src/terrain.cpp src/neighbourhood.cpp src/roads.cpp
+                           src/terrain.cpp src/neighbourhood.cpp src/roads.cpp src/road_links.cpp
     src/streets.cpp src/plots.cpp src/fields.cpp src/tracks.cpp src/plan.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/cars.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/play.cpp src/play_hits.cpp src/crash.cpp src/fences.cpp src/gen/colliders.cpp src/gen/car.cpp src/gen/parking.cpp src/anim/rig.cpp src/anim/animator.cpp src/anim/human.cpp src/anim/human_clips.cpp src/anim/skin_builder.cpp src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/look.cpp src/people.cpp src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp src/missions/givers.cpp src/audio/babble.cpp
                            src/gen/cell.cpp src/gen/city_ground.cpp src/gen/square.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp src/gen/plants.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp
                            src/gen/facade.cpp

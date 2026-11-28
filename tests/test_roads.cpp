@@ -139,3 +139,45 @@ TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear 
     CHECK(farmsteads > 10);
     CHECK(plan.tracks().size() == std::size_t(farmsteads));
 }
+
+TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods reach the ring, crossings are junctions") {
+    for (std::uint64_t seed : {42ull, 77ull}) {
+        CAPTURE(seed);
+        const Plan plan(seed);
+        const std::vector<Road>& roads = plan.roads().roads;
+        std::set<std::pair<long long, long long>> ringPts, hoodPts[64];
+        for (const glm::dvec2 p : roads[0].pts) ringPts.insert(key(p));
+        for (const Road& r : roads)
+            if (r.hood >= 0 && r.hood < 64)
+                for (const glm::dvec2 p : r.pts) hoodPts[r.hood].insert(key(p));
+        // No two roads cross but at a shared vertex.
+        int crossings = 0;
+        for (std::size_t i = 0; i < roads.size(); ++i)
+            for (std::size_t j = i + 1; j < roads.size(); ++j)
+                for (std::size_t a = 1; a < roads[i].pts.size(); ++a)
+                    for (std::size_t b = 1; b < roads[j].pts.size(); ++b) {
+                        const auto x = segmentCross(roads[i].pts[a - 1], roads[i].pts[a], roads[j].pts[b - 1], roads[j].pts[b]);
+                        crossings += x && x->x > 1e-6 && x->x < 1.0 - 1e-6 && x->y > 1e-6 && x->y < 1.0 - 1e-6;
+                    }
+        CHECK(crossings == 0);
+        // Links: main roads from a downtown street point to another neighbourhood's.
+        int links = 0;
+        for (const Road& r : roads)
+            if (r.hood < 0 && r.kind == RoadKind::Arterial && hoodPts[0].count(key(r.pts.front())))
+                for (std::size_t h = 1; h < plan.hoods().size() && h < 64; ++h) links += hoodPts[h].count(key(r.pts.back())) > 0;
+        CHECK(links >= 3);
+        // Every neighbourhood within 1.5 km meets the ring: a street of its own or an arterial.
+        for (std::size_t h = 1; h < plan.hoods().size() && h < 64; ++h) {
+            const Neighbourhood& nb = plan.hoods()[h];
+            if (hoodPts[h].empty() || glm::length(nb.centre - grid::kTownCentre) > kRingArterialReach) continue;
+            CAPTURE(h);
+            bool reached = false;
+            for (const auto& p : hoodPts[h]) reached = reached || ringPts.count(p);
+            for (const Road& r : roads)
+                if (r.hood < 0 && r.kind == RoadKind::Arterial)
+                    reached = reached || (ringPts.count(key(r.pts.front())) && hoodPts[h].count(key(r.pts.back()))) ||
+                              (ringPts.count(key(r.pts.back())) && hoodPts[h].count(key(r.pts.front())));
+            CHECK(reached);
+        }
+    }
+}

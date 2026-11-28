@@ -44,6 +44,12 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - A wandering ring road (330–650 m out) runs through built land round downtown.
   - Spokes join it.
   - Arterials link the neighbourhoods (not the suburbs) along a minimum spanning tree.
+  - Downtown links (`road_links.cpp`): downtown street ends at or past the ring, heading
+    out, carry on to the nearest street point of another neighbourhood ahead (450 m, 35°, two
+    per neighbourhood). Every neighbourhood within 1.5 km that no street or arterial joins to
+    the ring gets its own arterial to it.
+  - Where a main road crosses another road, both get the crossing point (snapped to a vertex
+    within 3 m): a junction. No two roads cross without one (tested). View `links`.
 - **Plots** line the streets. Downtown plots are 18–34 m; 7 % of them, and the plaza, are
   parks.
 - **Farms:**

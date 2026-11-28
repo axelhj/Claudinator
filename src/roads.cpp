@@ -218,9 +218,13 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         Rng r(rng::hash(island.seed(), 0xA27E, h, bj));
         const glm::dvec2 side = glm::dvec2(a.y - b.y, b.x - a.x) * double(r.uniform(-0.12f, 0.12f));
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, (a + b) * 0.5 + side, b}});
+        if (bj == 0) ringed[std::size_t(h)] = true;
         joined.push_back(h);
         waiting.erase(waiting.begin() + std::ptrdiff_t(bw));
     }
+    linkDowntown(net, island, hoods, verts);
+    ringArterials(net, island, hoods, verts, ringed);
+    nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);
     return net;

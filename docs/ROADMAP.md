@@ -19,10 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **43 City variety:**
-  - 43e **Downtown links:** downtown streets carry on across the ring into the nearest
-    neighbourhoods' streets, and every neighbourhood within about 1.5 km gets its own
-    arterial to the ring, not only the spanning-tree link.
 - **44 Highway viaduct:** in or near the city, a stretch of highway that
   rises over a street on several spans.
   - 44a **Route:** a highway road kind, 2 × 2 lanes with shoulders and a median barrier
