@@ -46,6 +46,8 @@ FetchContent_Declare(JoltPhysics
   SYSTEM)
 
 FetchContent_MakeAvailable(SDL3 glm imgui JoltPhysics)
+# Debug Jolt at -O1 too: unoptimised it dominates the physics tests, and we never step into it.
+target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O1>)
 
 # ImGui has no CMake build of its own: compile the core plus SDL3/OpenGL3 backends.
 add_library(imgui STATIC
@@ -68,10 +70,15 @@ target_include_directories(stb SYSTEM PUBLIC third_party/stb)
 
 # ---- Our code --------------------------------------------------------------
 # Flags for every target we write: zero warnings; Debug adds undefined-behaviour
-# checks that trap (no runtime library needed) and bounds-checked std containers.
+# checks that trap (no runtime library needed) and bounds-checked std containers, at -O1
+# (the checks still run; unoptimised glm and generation code made the debug suite crawl).
+# The assertions make us instantiate std::string ourselves, and optimised clang puts its cold
+# _M_replace_cold in .text$unlikely$, which ld does not merge with libstdc++.a's copy (multiple
+# definition): no hot / cold section prefixes.
 function(town_options target)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror
-    $<$<CONFIG:Debug>:-fsanitize=undefined -fsanitize-trap=undefined>)
+    $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
+    "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
   target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
 endfunction()
 
@@ -97,15 +104,23 @@ town_options(town)
 
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
-add_executable(town_tests tests/test_main.cpp tests/test_camera.cpp tests/test_shader_src.cpp
-                          tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
-                          tests/test_grid.cpp tests/test_world.cpp tests/test_cull.cpp
-                          tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
-                          tests/test_terrain.cpp tests/test_terrain_mesh.cpp
-                          tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_road_mesh.cpp
-                          tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_cars.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp)
+set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
+    tests/test_shadow.cpp tests/test_sh.cpp tests/test_rng.cpp
+    tests/test_grid.cpp tests/test_world.cpp tests/test_cull.cpp
+    tests/test_mesh.cpp tests/test_gen.cpp tests/test_cell.cpp
+    tests/test_terrain.cpp tests/test_terrain_mesh.cpp
+    tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_road_mesh.cpp
+    tests/test_plants.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_cars.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp)
+add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib)
 target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
-add_test(NAME unit COMMAND town_tests)
+# One ctest test per file (doctest's --source-file filter), so `ctest -j` runs files side by
+# side. Per file, not per case: case names hold commas and semicolons that filters and CMake
+# lists split on. `town_tests` alone still runs everything.
+foreach(file IN LISTS TOWN_TEST_FILES)
+  get_filename_component(name ${file} NAME_WE)
+  string(REPLACE "test_" "" name ${name})
+  add_test(NAME ${name} COMMAND town_tests --source-file=*/${file})
+endforeach()
