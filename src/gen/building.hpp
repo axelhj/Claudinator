@@ -15,7 +15,7 @@
 
 namespace gen {
 
-enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Count };
+enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
 std::optional<BuildingType> parseBuildingType(std::string_view name);
@@ -185,6 +185,21 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod);
 Footprint villaFootprint(const VillaParams& p);  // house and garage
 std::vector<LocalBox> villaBoxes(const VillaParams& p);  // the garage (none without one)
 
+// ---- Flex: a low office front with a workshop hall behind (flex.cpp), one or two per
+// neighbourhood, by its square or on the outskirts. --------------------------------------
+struct FlexParams {
+    Footprint box;  // office and hall
+    int front = 0;
+    FacadeSpec office;
+    float officeDepth = 8.0f, hallHeight = 8.0f;
+    Surface cladding{Material::CorrugatedSteel};
+    int doors = 1;     // roll-up doors in the hall's side wall
+    int doorSide = 1;  // +1 right seen from the street, -1 left
+    std::uint64_t seed = 0;
+};
+FlexParams randomFlex(Rng& r, Footprint lot, int front, std::uint64_t seed);
+void generateFlex(MeshBuilder& m, const FlexParams& p, int lod);
+
 // Params of any type (only the one matching `type` is used), so they can be edited and rebuilt.
 struct BuildingParams {
     BuildingType type = BuildingType::Office;
@@ -196,6 +211,7 @@ struct BuildingParams {
     ShedParams shed;
     CivicParams civic;  // Loft uses `office`
     VillaParams villa;
+    FlexParams flex;
 };
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);

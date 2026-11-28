@@ -22,19 +22,19 @@ namespace {
 // Per zone: chance a plot is built, building type weights.
 struct Mix {
     float build;
-    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa
+    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
-    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Residential
-    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Industrial
-    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
+    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Residential
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Industrial
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
 }};
 // Suburbs round downtown: villas, a Victorian now and then.
-constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f}};
+constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
 // Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
-constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f}};
+constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 
 BuildingType pickType(Rng& r, const Mix& mix) {
     float total = 0.0f;
@@ -130,6 +130,18 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             p.type = BuildingType::Civic;
             p.seed = r.next();
             p.lot = {glm::vec2(l.civicMin), glm::vec2(l.civicMax)};
+            p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
+            p.centre = glm::vec2(plot.centre - origin);
+            p.forward = glm::vec2(plot.front);
+            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+            continue;
+        }
+        if (plot.flex) {
+            Placement p;
+            p.plot = int(i);
+            p.type = BuildingType::Flex;
+            p.seed = r.next();
+            p.lot = {-glm::vec2(plot.size * 0.5), glm::vec2(plot.size * 0.5)};
             p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             p.centre = glm::vec2(plot.centre - origin);
             p.forward = glm::vec2(plot.front);

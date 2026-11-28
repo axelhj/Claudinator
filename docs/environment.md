@@ -151,6 +151,11 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   (sometimes a brick ground floor), a low hipped or side-gabled roof, plain windows, a door
   with a concrete step. Two in three have an attached garage beside the house, set back a
   little, with its own low roof and a panelled door; some have a chimney.
+- **Flex:** a low office front (two storeys, ribbon or punched windows, a glass door, a
+  canopy, plant on the parapet roof) with a taller corrugated workshop hall behind it, roll-up
+  doors in one side wall, a low gabled roof (`flex.cpp`). Plots marked at plan time: in each
+  residential (not suburb) and office neighbourhood the roomy plot nearest its square, and
+  half the time the one furthest out (seed 42: 32 built in 22 neighbourhoods).
 - **Low downtown patches** (`lowDowntown`): noise picks blocks at least 160 m from the town
   centre (likelier further out), about a quarter of downtown's plots. They take lofts, low
   offices and small warehouses, never high-rises. View `lofts`.

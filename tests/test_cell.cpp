@@ -66,7 +66,8 @@ TEST_CASE("zones get their building types") {
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
             for (const Placement& p : planCell(plan, {x, z})) {
-                if (p.type == BuildingType::Shed) continue;  // extras in yards
+                // Extras: sheds in yards, civic and flex buildings (squares, marked plots).
+                if (p.type == BuildingType::Shed || p.type == BuildingType::Civic || p.type == BuildingType::Flex) continue;
                 if (p.plot >= 0 && plan.hoods()[std::size_t(plan.plots()[std::size_t(p.plot)].hood)].suburb) {
                     ++suburb[p.type == BuildingType::Villa];
                     continue;
@@ -203,4 +204,26 @@ TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no hig
     CHECK(low[BuildingType::Warehouse] > 3);
     CHECK(high[BuildingType::HighRise] > 100);
     CHECK(high[BuildingType::Loft] == 0);
+}
+
+TEST_CASE("flex buildings: one or two per residential and office neighbourhood, one by the square") {
+    const town::Plan plan(42);
+    std::map<int, int> perHood;
+    int built = 0, nearSquare = 0;
+    for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {
+        const town::Plot& p = plan.plots()[i];
+        if (!p.flex) continue;
+        CHECK(!p.square);
+        CHECK(!plan.hoods()[std::size_t(p.hood)].suburb);
+        ++perHood[p.hood];
+        for (const town::Plot& sq : plan.plots())
+            if (sq.square && sq.hood == p.hood && glm::length(sq.centre - p.centre) < 120.0) ++nearSquare;
+        for (const Placement& b : planCell(plan, grid::cellAt(p.centre.x, p.centre.y)))
+            if (b.plot == int(i)) built += b.type == BuildingType::Flex;
+    }
+    for (const auto& [hood, n] : perHood) CHECK((n >= 1 && n <= 2));
+    MESSAGE(perHood.size(), " neighbourhoods with flex plots, ", built, " built, ", nearSquare, " by a square");
+    CHECK(perHood.size() >= 15);
+    CHECK(nearSquare >= 12);
+    CHECK(built >= int(perHood.size()));
 }

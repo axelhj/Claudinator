@@ -247,6 +247,24 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0)
             for (const double s : {1.0, -1.0}) b.line(i, s);
+    std::vector<Plot>& out = b.out;
+    for (std::size_t h = 1; h < hoods.size(); ++h) {
+        const Neighbourhood& nb = hoods[h];
+        if ((nb.zone != grid::Zone::Residential && nb.zone != grid::Zone::Office) || nb.suburb) continue;
+        const auto sq = std::find_if(out.begin(), out.end(), [&](const Plot& p) { return p.square && p.hood == int(h); });
+        std::size_t nearest = out.size(), furthest = out.size();
+        double bn = 1e18, bf = -1.0;
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const Plot& p = out[i];
+            if (p.hood != int(h) || p.square || p.size.x < 20.0 || p.size.y < 28.0) continue;
+            if (sq != out.end()) {
+                if (const double d = glm::length(p.centre - sq->centre); d < bn) bn = d, nearest = i;
+            }
+            if (const double d = glm::length(p.centre - nb.centre); d > bf) bf = d, furthest = i;
+        }
+        if (nearest < out.size()) out[nearest].flex = true;
+        if (furthest < out.size() && rng::hash(island.seed(), 0xF1E7, h) % 2 == 0) out[furthest].flex = true;
+    }
     return std::move(b.out);
 }
 

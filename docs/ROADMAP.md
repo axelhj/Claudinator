@@ -20,8 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **43 City variety:**
-  - 43d **Mixed neighbourhoods:** one or two flex buildings per neighbourhood (a low office
-    front with a workshop hall behind) at the square or on the outskirts.
   - 43e **Downtown links:** downtown streets carry on across the ring into the nearest
     neighbourhoods' streets, and every neighbourhood within about 1.5 km gets its own
     arterial to the ring, not only the spanning-tree link.
