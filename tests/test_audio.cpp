@@ -1,3 +1,4 @@
+#include "audio/ambience.hpp"
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
 #include "audio/mixer.hpp"
@@ -220,4 +221,35 @@ TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal 
     take(still, audio::kRate), take(slide, audio::kRate);
     CHECK(rmsOf(take(still, 4800)) < 1e-4f);
     CHECK(rmsOf(take(slide, 4800)) > 0.05f);
+}
+
+TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wind up high") {
+    const town::Plan plan(42);
+    const auto at = [&](float x, float z, float up) {
+        return audio::ambienceLevels(plan, {x, float(plan.island().ground({x, z})) + up, z});
+    };
+    const audio::AmbienceLevels beach = at(660.0f, 120.0f, 1.7f), farm = at(-730.0f, 250.0f, 1.7f),
+                                town = at(-150.0f, -170.0f, 1.7f), high = at(-730.0f, 250.0f, 300.0f);
+    CHECK(beach.surf > 0.5f);
+    CHECK(farm.surf < 0.1f);
+    CHECK(farm.birds > 2.0f * town.birds);
+    CHECK(town.hum > 0.4f);
+    CHECK(farm.hum < 0.2f);
+    CHECK(high.wind > 2.0f * farm.wind);
+    CHECK(high.birds < 0.05f);
+    // Each voice: silent at level 0, sounding and bounded at 1.
+    std::vector<std::unique_ptr<audio::Ambient>> voices;
+    voices.push_back(std::make_unique<audio::Wind>(1));
+    voices.push_back(std::make_unique<audio::Surf>(1));
+    voices.push_back(std::make_unique<audio::Birds>(1));
+    voices.push_back(std::make_unique<audio::Hum>(1));
+    for (auto& v : voices) {
+        CHECK(rmsOf(take(*v, 4800)) == 0.0f);
+        v->set(1.0f);
+        const std::vector<float> a = take(*v, 10 * audio::kRate);  // ten seconds: a wave, a song
+        CHECK(rmsOf(std::vector<float>(a.begin() + 2 * audio::kRate, a.end())) > 0.01f);
+        float peak = 0.0f;
+        for (const float x : a) peak = std::max(peak, std::abs(x));
+        CHECK(peak < 0.6f);  // a background
+    }
 }

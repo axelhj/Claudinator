@@ -5,6 +5,7 @@
 //   (by how fast it slides sideways); engines on the two nearest traffic cars (revs from their
 //   speed through made-up gears); a thump wherever a car's velocity jumps (a crash); footsteps
 //   by distance walked; a clatter where fence panels are knocked.
+// - The ambience (wind, surf, birds, a hum of traffic) by where the camera is.
 #pragma once
 
 #include "audio/mixer.hpp"
@@ -28,6 +29,7 @@ private:
     void traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
     void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
     void steps(const Play& play, float dt, audio::Mixer& m);
+    void ambience(const Game& game, glm::vec3 at, audio::Mixer& m);
     void quiet(audio::Mixer& m);  // the continuous voices off
     std::uint64_t seed() { return rng::hash(0x50D5, n_++); }
 
@@ -35,6 +37,7 @@ private:
     int talker_ = -1, babble_ = 0;
     int shots_ = 0;
     int engine_ = 0, squeal_ = 0;  // the driven car's
+    std::array<int, 4> ambience_{};  // wind, surf, birds, hum
     struct Slot {
         int voice = 0;
         glm::vec2 at{1e9f};

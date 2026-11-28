@@ -250,3 +250,14 @@ Everything is synthesized (no assets) and pure but the device.
   - A thump wherever a car's velocity jumps by over 3.5 m/s in a frame (a crash), louder the
     bigger the jump. Footsteps every 0.75 m walked (1.3 m running). A clatter where a fence
     panel is knocked (`Fences::takeKnocks`).
+- **Ambience** (`audio/ambience`): four endless voices in the head, their levels from where
+  the camera is (`ambienceLevels`, tested on seed 42), each gliding so places blend. At level
+  1 each is a background (RMS 0.04–0.1, peaks under 0.6).
+  - Wind: low-passed noise drifting in gusts every 1–4 s; 0.15, more higher up (to 0.8 by
+    100 m) and in open country.
+  - Surf: a wave every 6–10 s (a 2 s swell, the break, a long wash); full at the shore, gone
+    250 m from it.
+  - Birds: songs of 3–8 chirps (2–4 kHz sweeps, some trilled) between pauses; 0.6 in the
+    countryside, 0.3 in neighbourhoods, a trace downtown, none 80 m up.
+  - Hum: distant traffic, brown-noise rumble and slow-beating low tones; downtown, fading
+    out 900 m from the centre.

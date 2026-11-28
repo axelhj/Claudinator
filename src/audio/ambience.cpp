@@ -1,0 +1,105 @@
+#include "audio/ambience.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace audio {
+namespace {
+
+constexpr double kTwoPi = 6.283185307179586;
+constexpr double kDt = 1.0 / kRate;
+
+}  // namespace
+
+AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
+    const glm::dvec2 p(listener.x, listener.z);
+    const terrain::Island& island = plan.island();
+    const float above = std::max(listener.y - float(island.ground(p)), 0.0f);
+    const town::Region r = plan.region(p);
+    const bool country = r.hood < 0 || r.green;
+    const bool downtown = !country && plan.hoods()[std::size_t(r.hood)].zone == grid::Zone::Downtown;
+    AmbienceLevels l;
+    l.wind = std::clamp(0.15f + above / 150.0f + (country ? 0.1f : 0.0f), 0.0f, 0.8f);
+    l.surf = std::clamp(1.0f - float(std::abs(island.shore(p))) / 250.0f, 0.0f, 1.0f) * 0.8f;
+    l.birds = (country ? 0.6f : downtown ? 0.05f : 0.3f) * std::clamp(1.0f - above / 80.0f, 0.0f, 1.0f);
+    const float centre = float(glm::length(p - grid::kTownCentre));
+    l.hum = std::max(downtown ? 0.6f : 0.0f, 0.6f * std::clamp(1.0f - centre / 900.0f, 0.0f, 1.0f));
+    return l;
+}
+
+void Wind::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (--untilGust_ <= 0) {  // a new gust target every 1-4 s
+            gustTarget_ = noise_.uniform(0.2f, 1.0f);
+            untilGust_ = int(noise_.uniform(1.0f, 4.0f) * float(kRate));
+        }
+        gust_ += (gustTarget_ - gust_) * 0.00003f;
+        const float x = noise();
+        const float s = b_(a_(x, 250.0f + 650.0f * gust_), 400.0f + 900.0f * gust_);
+        out[i] = s * (0.6f + 1.4f * gust_) * level() * 0.72f;
+    }
+}
+
+void Surf::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (t_ >= next_) {
+            wave_ = t_;
+            size_ = noise_.uniform(0.6f, 1.0f);
+            next_ = t_ + noise_.uniform(6.0f, 10.0f);
+        }
+        const float u = float(t_ - wave_);
+        // A 2 s swell, the break, a 4 s wash.
+        const float swell = std::clamp(u / 2.0f, 0.0f, 1.0f), wash = std::exp(-std::max(u - 2.0f, 0.0f) / 1.8f);
+        const float env = (0.15f + 0.85f * swell * wash) * size_;
+        const float x = noise();
+        const float s = b_(a_(x, 300.0f + 1500.0f * env), 2500.0f);
+        out[i] = s * env * level() * 1.0f;
+        t_ += kDt;
+    }
+}
+
+void Birds::song(double from) {
+    const int n = 3 + int(noise_.below(6));
+    const float base = noise_.uniform(2200.0f, 4200.0f);
+    double at = from;
+    for (int k = 0; k < n; ++k) {
+        const float len = noise_.uniform(0.04f, 0.12f);
+        const float f = base * noise_.uniform(0.85f, 1.2f);
+        chirps_.push_back({at, len, f, f * noise_.uniform(0.7f, 1.4f), noise_.uniform(0.0f, 1.0f) < 0.4f ? noise_.uniform(25.0f, 45.0f) : 0.0f});
+        at += len + noise_.uniform(0.03f, 0.15f);
+    }
+    next_ = at + noise_.uniform(0.6f, 4.0f);
+}
+
+void Birds::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        if (t_ >= next_) song(t_);
+        float s = 0.0f;
+        for (const Chirp& c : chirps_) {
+            const double u = t_ - c.at;
+            if (u < 0.0 || u > c.length) continue;
+            const double f = c.from + (c.to - c.from) * (u / c.length);
+            phase_ += kTwoPi * f * kDt;
+            const float env = float(std::sin(3.14159265 * u / c.length));
+            const float trill = c.trill > 0.0f ? 0.5f + 0.5f * float(std::sin(kTwoPi * c.trill * u)) : 1.0f;
+            s += float(std::sin(phase_)) * env * env * trill;
+        }
+        std::erase_if(chirps_, [&](const Chirp& c) { return t_ - c.at > c.length; });
+        out[i] = s * 0.25f * level();
+        t_ += kDt;
+    }
+}
+
+void Hum::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        brown_ = std::clamp(brown_ * 0.998f + noise() * 0.03f, -1.0f, 1.0f);
+        const float rumble = a_(brown_, 180.0f) * 2.5f;
+        float tones = 0.0f;
+        for (const double hz : {62.0, 87.0, 119.0})  // engines far off, beating slowly
+            tones += float(std::sin(kTwoPi * hz * t_) * (0.6 + 0.4 * std::sin(kTwoPi * 0.13 * hz / 60.0 * t_)));
+        out[i] = (rumble + tones * 0.05f) * level() * 0.16f;
+        t_ += kDt;
+    }
+}
+
+}  // namespace audio

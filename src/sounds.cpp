@@ -1,5 +1,6 @@
 #include "sounds.hpp"
 
+#include "audio/ambience.hpp"
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
 #include "game.hpp"
@@ -53,10 +54,23 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     }
     crashes(cars, dt, m);
     steps(play, dt, m);
+    ambience(game, camera.pos, m);
+}
+
+void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
+    if (!m.playing(ambience_[0])) {
+        ambience_ = {m.play(std::make_unique<audio::Wind>(seed())), m.play(std::make_unique<audio::Surf>(seed())),
+                     m.play(std::make_unique<audio::Birds>(seed())), m.play(std::make_unique<audio::Hum>(seed()))};
+    }
+    const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
+    const float levels[4] = {l.wind, l.surf, l.birds, l.hum};
+    for (std::size_t k = 0; k < 4; ++k)
+        if (auto* a = static_cast<audio::Ambient*>(m.source(ambience_[k]))) a->set(levels[k]);
 }
 
 void Sounds::quiet(audio::Mixer& m) {
     for (int* id : {&engine_, &squeal_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     onFoot_ = false;
 }

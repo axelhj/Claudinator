@@ -20,8 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **45 Sound effects and pavement holes** (the last step):
-  - 45c **Ambience:** wind, surf near the coast, birds in the countryside, a hum of traffic
-    downtown.
   - 45d **Pavement holes:** rectangular holes show through where some pavements meet
     (sidewalks, downtown paving, the plaza). Find them on seed 42, close them, and test that
     the ground there is covered.
