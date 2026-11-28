@@ -5,6 +5,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Build speed, for every target (ours and fetched): Debug keeps line tables only (backtraces and
+# stepping by line, no variables: the debugger is rarely used); Release is -O2 (as fast here as
+# -O3, measured with --flyover).
+set(CMAKE_C_FLAGS_DEBUG "-gline-tables-only")
+set(CMAKE_CXX_FLAGS_DEBUG "-gline-tables-only")
+set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
+set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
 
 # ---- Third-party (fetched) -------------------------------------------------
 include(FetchContent)

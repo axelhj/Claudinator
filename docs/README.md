@@ -19,7 +19,8 @@ commands and controls are in `CLAUDE.md`.
 
 ## Tech choices
 - **Stack:** C++20, OpenGL 4.6 core (glad2), SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
-  Ninja. One precompiled header (`src/pch.hpp`: std, glm, Jolt) for our targets.
+  Ninja. One precompiled header (`src/pch.hpp`: std, glm, Jolt) for our targets; Debug has
+  line tables only (`-gline-tables-only`), Release is `-O2` (frames are GPU-bound).
 - **No assets:** our own hash noise; buildings, plants, cars, people and sounds are all code.
 - **Small renderer:** forward PBR, not deferred.
 - **Not until needed:** ECS, scene graph, editor, asset pipeline, splines.
