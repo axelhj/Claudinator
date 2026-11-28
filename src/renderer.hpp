@@ -70,6 +70,7 @@ public:
     static constexpr std::size_t kFenceHoles = 48;  // = kFenceHoles in pbr.frag
     // Parked-car slots (world xz) whose instance is not drawn: their car is among the vehicles.
     void setHiddenCars(const std::vector<glm::dvec3>& slots) { plants_.setHiddenCars(slots); }
+    void setBends(const std::vector<phys::BushBend>& bends) { plants_.setBends(bends); }
     // The people this frame: each one's variant, world feet and joint matrices (Skinned::set).
     void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
                        const std::vector<glm::mat4>& joints);

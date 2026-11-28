@@ -27,6 +27,7 @@ uniform vec3 uEye;  // camera, render space: side billboards turn to face it
 uniform int uDither;
 uniform float uFade;
 uniform vec2 uFadeRange;
+#include "bend.glsl"
 
 out vec3 vWorldPos;  // render space
 out vec3 vNormal;
@@ -73,7 +74,7 @@ void main() {
         float scale = iTintScale.w;
         if (aMaterial == 16u && (aWindowId & 15u) == 4u)  // grass: shrinks away 30-45 m out
             scale *= 1.0 - smoothstep(30.0, 45.0, length((uEye - iPosYaw.xyz - uOffset).xz));
-        pos = vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz;
+        pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
         // The tint colours plants and car paint; glass, aluminium and rubber keep their colour.
         if (aMaterial != 9u && aMaterial != 10u && aMaterial != 20u) color *= iTintScale.rgb;

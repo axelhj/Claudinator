@@ -18,6 +18,7 @@ uniform vec3 uEye;     // camera, render space: plant LODs follow it here too
 uniform int uDither;   // LOD fade, as in pbr.vert
 uniform float uFade;
 uniform vec2 uFadeRange;
+#include "bend.glsl"
 
 out vec2 vUv;
 flat out uint vMaterial;
@@ -50,7 +51,7 @@ void main() {
             yaw = atan(d.x, d.y);
         }
         float c = cos(yaw), s = sin(yaw);
-        pos = vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz;
+        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz, iPosYaw.xyz);
     }
     gl_Position = uLightViewProj * vec4(pos + uOffset, 1.0);
 }

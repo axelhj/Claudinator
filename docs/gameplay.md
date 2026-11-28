@@ -39,8 +39,13 @@ pure, with Jolt and no GL, and tested.
   what is drawn, kerbs included.
 - **Buildings:** one box each round the main body. Porches get boxes for the deck, steps,
   posts and rails, after all the bodies.
-- **Hedges and walls:** static boxes. **Tree trunks and bushes:** static cylinders, in one
-  compound body per cell.
+- **Hedges and walls:** static boxes. **Tree trunks:** static cylinders, in one compound
+  body per cell.
+- **Bushes** (`bushes`, pure, tested): no bodies. Each is a soft ball (its radius) on a very
+  soft spring from its base. Moving cars (driven, knocked, traffic) and the player, as boxes,
+  push the ball out of their way; once free it springs back in about 1.7 s, wobbling. A car
+  running into one at over 3 m/s loses 5 % of its speed (1.2 m/s at most), once a hit. The
+  eight nearest bent bushes are drawn leaning with their ball (`bend.glsl`).
 - **Fence panels:** each cut-out panel is a 20 kg board, asleep until hit, then it falls
   loose.
   - A knocked panel is drawn skinned (bit 31 of the id) and cut out of the cell mesh where it

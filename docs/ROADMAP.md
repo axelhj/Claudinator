@@ -19,14 +19,11 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
-- **48 Roads and bushes:**
+- **48 Roads:**
   - 48a **Kerb gap at a wide T-junction:** a small gap in the kerb in the middle of the
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-  - 48b **Soft bushes:** cars no longer stop dead at bushes. Each bush near a moving car
-    becomes a soft ball on a very soft spring anchored to the ground: a car pushes it aside
-    and slows a little, and the bush is drawn leaning with the ball, then springs back.
 - **49 Player jump:** a jump is a slow stride in the air, a lunge, not a two-footed hop. The
   take-off leg pushes off and the other swings forward; the pose follows the vertical speed
   through the rise, the top and the fall, landing on the front foot.

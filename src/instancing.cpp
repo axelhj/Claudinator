@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -219,6 +220,14 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
                         glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
+    const std::size_t bends = std::min(bends_.size(), kBends);
+    const GLint bendCount = glGetUniformLocation(p, "uBendCount");
+    for (std::size_t i = 0; i < bends; ++i) {
+        const glm::vec3 at(bends_[i].base - renderOrigin);
+        glUniform4f(glGetUniformLocation(p, ("uBendAt[" + std::to_string(i) + "]").c_str()), at.x, at.y, at.z, bends_[i].height);
+        glUniform2f(glGetUniformLocation(p, ("uBendBy[" + std::to_string(i) + "]").c_str()), bends_[i].by.x, bends_[i].by.y);
+    }
+    glUniform1i(bendCount, GLint(bends));
     glBindVertexArray(vao_.get());
     auto weight = [now](const Set& s) {
         return float(std::clamp((now - s.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
@@ -232,6 +241,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
         for (const auto& [key, s] : leaving_)
             drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
     glUniform1i(instancedLoc, 0);
+    glUniform1i(bendCount, 0);
     glUniform1i(loc.dither, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;

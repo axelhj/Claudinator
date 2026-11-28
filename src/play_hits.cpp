@@ -6,6 +6,22 @@
 #include <algorithm>
 #include <cmath>
 
+void Play::pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt) {
+    std::vector<traffic::Obstacle> pushers = moving;
+    if (!car && player_) {
+        const glm::vec3 f = player_->feet(), v = player_->velocity();
+        pushers.push_back({{f.x, f.z}, {0.0f, 1.0f}, {v.x, v.z}, 0.3f, 0.3f, f.y});
+    }
+    const std::vector<float> slow = bushes_.update(pushers, dt);
+    if (!car) return;
+    const glm::vec3 p = car->position(), v = car->velocity();
+    for (std::size_t i = 0; i < moving.size(); ++i)
+        if (slow[i] > 0.0f && glm::distance(moving[i].pos, glm::vec2(p.x, p.z)) < 0.01f && glm::length(v) > 1e-3f) {
+            const glm::vec3 dv = -glm::normalize(v) * std::min(slow[i], glm::length(v));
+            world_.bodies().AddLinearVelocity(car->id(), phys::toJolt(dv));
+        }
+}
+
 void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
     if (!player_ || !people_) return;
     const glm::vec3 feet = player_->feet();

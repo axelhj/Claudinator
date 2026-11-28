@@ -35,12 +35,14 @@ struct CellColliders {
     std::vector<glm::vec3> triangles;  // cell-local xz, absolute y; 3 per triangle
     std::vector<ColliderBox> boxes;
     std::vector<Plant> cars;  // parked, cell-local
-    std::vector<ColliderPost> posts;   // trunks and bushes
+    std::vector<ColliderPost> posts;   // trunks
+    std::vector<ColliderPost> bushes;  // soft (bushes.hpp), not bodies
     std::vector<FencePanel> panels;    // cut-out fence panels (not solid ones: those are boxes)
 };
 
 // The collider of one plant model at scale 1, if it has one (trees: the trunk; bushes).
 bool plantPost(Model m, float& radius, float& height);
+inline bool softPlant(Model m) { return m >= Model::BushA && m <= Model::AzaleaB; }  // bushes
 
 // A building's boxes: the main body first, then a Victorian's porch (porchBoxes), placed.
 struct Placement;

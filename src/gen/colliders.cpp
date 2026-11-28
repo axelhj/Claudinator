@@ -117,7 +117,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         if (!plantPost(g.model, radius, height)) continue;
         for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
             const Instance& in = plants.data[i];
-            c.posts.push_back({in.pos, radius * in.scale, height * in.scale});
+            (softPlant(g.model) ? c.bushes : c.posts).push_back({in.pos, radius * in.scale, height * in.scale});
         }
     }
     return c;

@@ -73,7 +73,8 @@ hardest against each other.
 ### What is drawn
 - **Models:** broadleaf, live oak and pine trees, plus bushes, palms and grass. They are
   instanced from a few models per kind (`gen/tree`, `bush`, `plants`, `plant_parts`). The
-  instance tint and scale vary each tree.
+  instance tint and scale vary each tree. Up to 8 bushes pushed aside by a car lean
+  (`bend.glsl`: found by their base, sheared more the higher up; `Instancing::setBends`).
 - **LOD by camera distance** per 64 m group, not by the cell ring:
   - **Within 120 m (LOD 0):** each crown cluster is an inner see-through shell of tiled leaves
     (needles on pines), with cut-out leaf cards through and round it.

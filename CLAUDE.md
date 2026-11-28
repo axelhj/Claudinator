@@ -46,7 +46,7 @@ sky, materials and impostors.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked
   bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks),
-  `fences` (loose fence panels; `fence_draw.hpp`); `input` (keyboard).
+  `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),

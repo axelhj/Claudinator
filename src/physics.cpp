@@ -171,7 +171,7 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c) {
         s.mFriction = World::kGroundFriction;
         ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
     }
-    if (!c.posts.empty()) {  // trunks and bushes: one compound body
+    if (!c.posts.empty()) {  // trunks: one compound body
         JPH::StaticCompoundShapeSettings posts;
         for (const gen::ColliderPost& p : c.posts) {
             const float half = 0.5f * p.height;

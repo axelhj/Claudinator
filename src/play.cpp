@@ -46,6 +46,7 @@ void Play::streamColliders(glm::dvec2 at) {
             it->second.loaded = true;
             cars_.addCell(c);
             fences_.add(c.cell, c.panels);
+            bushes_.add(c.cell, c.bushes);
         }
         done_.clear();
     }
@@ -69,6 +70,7 @@ void Play::streamColliders(glm::dvec2 at) {
         world_.remove(entry.second.bodies);
         cars_.dropCell(c);
         fences_.remove(c);
+        bushes_.remove(c);
         return true;
     });
 }
@@ -116,6 +118,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
         if (!car && !down()) hitByCar(moving);
+        pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
             crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt);

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "anim/animator.hpp"
+#include "bushes.hpp"
 #include "camera.hpp"
 #include "cars.hpp"
 #include "crash.hpp"
@@ -82,6 +83,12 @@ public:
         fences_.draws(focus_, out, holes);
     }
     std::size_t fencePanels() const { return fences_.count(); }
+    // Bushes pushed aside (Renderer::setBends), nearest first.
+    std::vector<phys::BushBend> bends() const {
+        std::vector<phys::BushBend> out;
+        bushes_.bends(focus_, 8, out);
+        return out;
+    }
     std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }  // panels knocked (sounds)
     const phys::Vehicle* car() const { return cars_.driven(); }          // the one driven, or null
     // Appends the pedestrians to draw (Crowd::draws).
@@ -114,6 +121,8 @@ private:
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
+    // Moving cars and the player push bushes aside; the driven car loses a little speed.
+    void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
     void updateDoll(float dt);
 
     const town::Plan& plan_;
@@ -122,6 +131,7 @@ private:
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
     phys::Fences fences_{world_};
+    phys::Bushes bushes_;
     glm::vec3 focus_{0.0f};  // the player or the car driven
     traffic::Traffic traffic_;
     std::future<traffic::Lanes> lanes_, walks_;  // built on their own threads at the start

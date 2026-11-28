@@ -7,6 +7,7 @@
 // with a LOD change (LOD 1 <-> 2) fades its whole set in or out over kLodFadeSeconds.
 #pragma once
 
+#include "bushes.hpp"
 #include "cull.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
@@ -43,6 +44,9 @@ public:
     // car moves on its own now (Renderer::setVehicles).
     void setHiddenCars(const std::vector<glm::dvec3>& slots);
     void setShowcaseOrigin(glm::dvec3 origin) { showcase_.origin = origin; }
+    // Bushes pushed aside (bend.glsl): at most kBends, the rest stand.
+    static constexpr std::size_t kBends = 8;
+    void setBends(const std::vector<phys::BushBend>& bends) { bends_ = bends; }
 
     struct Counts {
         long long instances = 0, triangles = 0;
@@ -62,6 +66,7 @@ public:
 
 private:
     std::vector<glm::dvec3> hidden_;
+    std::vector<phys::BushBend> bends_;
     struct Set {
         gl::Buffer buffer;
         gen::Instances instances;  // groups (data is only kept on the GPU)
