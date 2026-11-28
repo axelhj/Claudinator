@@ -1,8 +1,9 @@
 // Sound effects (pure, no SDL), synthesized from noise, sines and one-pole filters; each
 // follows from its seed. One-shots: a gunshot (crack, boom, tail), a crash thump (a low burst
-// with a metal clank, by strength), a footstep (a soft filtered tick), a fence clatter (a few
-// wooden knocks). Continuous: an engine (firing pulses at the revs, brighter and louder under
-// load), a tyre squeal (a wobbling tone in hiss, by slip).
+// with a metal clank, by strength), a footstep (a padded heel's low thud and a soft scuff), a
+// knock (a short hard tick: a fence panel hit). Continuous: an engine (firing pulses at the
+// revs with a low rumble, brighter and louder under load), a tyre squeal (a wobbling tone in
+// hiss, by slip).
 #pragma once
 
 #include "audio/source.hpp"
@@ -63,25 +64,23 @@ private:
 
 class Step : public OneShot {
 public:
-    Step(std::uint64_t seed, bool run);
+    Step(std::uint64_t seed, float weight);  // weight: 0 a walk, 1 a run, more a landing
+
+private:
+    float sample(float t) override;
+    float gain_, heel_, scuffAt_;
+    double phase_ = 0.0;
+    LowPass low_, low2_, hiss_, hissLow_;
+};
+
+class Knock : public OneShot {
+public:
+    explicit Knock(std::uint64_t seed);
 
 private:
     float sample(float t) override;
     float gain_, cutoff_;
     LowPass low_, low2_;
-};
-
-class Clatter : public OneShot {
-public:
-    explicit Clatter(std::uint64_t seed);
-
-private:
-    float sample(float t) override;
-    struct Knock {
-        float at, hz, gain;
-    };
-    std::vector<Knock> knocks_;
-    LowPass band_;
 };
 
 class Engine : public Source {

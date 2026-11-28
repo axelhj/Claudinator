@@ -175,6 +175,12 @@ float rmsOf(const std::vector<float>& x) {
     for (const float v : x) e += double(v) * v;
     return float(std::sqrt(e / double(x.size())));
 }
+// How bright: the RMS of the first difference over the RMS (higher for higher frequencies).
+float brightness(const std::vector<float>& x) {
+    std::vector<float> d(x.size() - 1);
+    for (std::size_t i = 1; i < x.size(); ++i) d[i - 1] = x[i] - x[i - 1];
+    return rmsOf(d) / std::max(rmsOf(x), 1e-9f);
+}
 int crossings(const std::vector<float>& x) {
     int n = 0;
     for (std::size_t i = 1; i < x.size(); ++i) n += (x[i - 1] < 0.0f) != (x[i] < 0.0f);
@@ -187,8 +193,9 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
     std::vector<std::unique_ptr<audio::Source>> shots;
     shots.push_back(std::make_unique<audio::Gunshot>(1));
     shots.push_back(std::make_unique<audio::Thump>(1, 0.8f));
-    shots.push_back(std::make_unique<audio::Step>(1, false));
-    shots.push_back(std::make_unique<audio::Clatter>(1));
+    shots.push_back(std::make_unique<audio::Step>(1, 0.0f));
+    shots.push_back(std::make_unique<audio::Step>(1, 1.5f));
+    shots.push_back(std::make_unique<audio::Knock>(1));
     for (auto& s : shots) {
         const std::vector<float> a = take(*s, audio::kRate);  // a second
         CHECK(s->done());
@@ -205,6 +212,16 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
     // A harder crash is louder.
     audio::Thump soft(3, 0.1f), hard(3, 1.0f);
     CHECK(rmsOf(take(hard, 20000)) > 1.5f * rmsOf(take(soft, 20000)));
+    // A footstep is soft and low: much less bright than the knock (the fence hit) and no
+    // louder; a run louder than a walk.
+    for (std::uint64_t seed = 1; seed < 6; ++seed) {
+        audio::Step walk(seed, 0.0f), run(seed, 1.0f);
+        audio::Knock knock(seed);
+        const auto w = take(walk, 4800), k = take(knock, 4800);
+        CHECK(brightness(w) * 2.0f < brightness(k));
+        CHECK(rmsOf(w) < 1.2f * rmsOf(k));
+        CHECK(rmsOf(take(run, 4800)) > 1.3f * rmsOf(w));
+    }
 }
 
 TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal by slip") {

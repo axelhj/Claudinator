@@ -47,32 +47,34 @@ float Thump::sample(float t) {
     return std::clamp((body + sub + clank * 0.5f * strength_) * (0.35f + 0.65f * strength_), -1.0f, 1.0f);
 }
 
-Step::Step(std::uint64_t seed, bool run) : OneShot(seed, 0.14f) {
+Step::Step(std::uint64_t seed, float weight) : OneShot(seed, 0.22f) {
     Rng r(rng::hash(seed, 0x57E9));
-    gain_ = (run ? 0.5f : 0.35f) * r.uniform(0.8f, 1.1f);
+    gain_ = (0.18f + 0.14f * std::min(weight, 1.5f)) * r.uniform(0.85f, 1.1f);
+    heel_ = r.uniform(95.0f, 135.0f);
+    scuffAt_ = r.uniform(0.025f, 0.05f);
+}
+
+// A padded heel: a low sine dropping a little and muffled noise, both soft at the onset; then
+// a faint scuff of the sole (noise between about 600 Hz and 2.5 kHz).
+float Step::sample(float t) {
+    const float n = noise(), attack = std::min(t / 0.006f, 1.0f);
+    phase_ += kTwoPi * heel_ * (0.8 + 0.2 * std::exp(-t / 0.03)) * kDt;
+    const float thud = float(std::sin(phase_)) * decay(t, 0.035f) * 0.7f + low2_(low_(n, 320.0f), 320.0f) * decay(t, 0.03f) * 4.0f;
+    const float band = hiss_(n, 2500.0f) - hissLow_(n, 600.0f);
+    const float u = t - scuffAt_;
+    const float scuff = u > 0.0f ? band * std::min(u / 0.015f, 1.0f) * decay(u, 0.04f) * 0.12f : 0.0f;
+    return std::clamp((thud * attack + scuff) * gain_, -1.0f, 1.0f);
+}
+
+Knock::Knock(std::uint64_t seed) : OneShot(seed, 0.14f) {
+    Rng r(rng::hash(seed, 0xC1A7));
+    gain_ = 0.5f * r.uniform(0.8f, 1.1f);
     cutoff_ = r.uniform(700.0f, 1300.0f);
 }
 
-float Step::sample(float t) {
+float Knock::sample(float t) {
     const float attack = std::min(t / 0.003f, 1.0f);
     return low2_(low_(noise(), cutoff_), cutoff_) * attack * decay(t, 0.025f) * gain_ * 3.0f;
-}
-
-Clatter::Clatter(std::uint64_t seed) : OneShot(seed, 0.9f) {
-    Rng r(rng::hash(seed, 0xC1A7));
-    const int n = 3 + int(r.below(3));
-    for (int i = 0; i < n; ++i) knocks_.push_back({i == 0 ? 0.0f : r.uniform(0.04f, 0.45f), r.uniform(180.0f, 420.0f), r.uniform(0.4f, 1.0f)});
-}
-
-float Clatter::sample(float t) {
-    const float hiss = band_(noise(), 1800.0f);
-    float s = 0.0f;
-    for (const Knock& k : knocks_) {
-        if (t < k.at) continue;
-        const float u = t - k.at;
-        s += (hiss * decay(u, 0.012f) * 1.5f + float(std::sin(kTwoPi * k.hz * u)) * decay(u, 0.05f)) * k.gain;
-    }
-    return std::clamp(s * 0.5f, -1.0f, 1.0f);
 }
 
 Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ = noise_.uniform(0.94f, 1.06f); }
@@ -85,8 +87,9 @@ void Engine::render(float* out, int n) {
         phase_ += kTwoPi * f * kDt;
         if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
         const double p = phase_;
-        float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) + 0.3 * std::sin(0.5 * p));
-        s += noise_.uniform(-1.0f, 1.0f) * (0.2f + 0.6f * loadNow_);
+        // The firing pulses, and a rumble (the half order) that grows under load.
+        const float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
+                              (0.3 + 0.35 * loadNow_) * std::sin(0.5 * p));
         const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
         out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);
     }

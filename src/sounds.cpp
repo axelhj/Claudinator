@@ -42,7 +42,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     for (; shots_ < play.shotsFired(); ++shots_)
         m.play(std::make_unique<audio::Gunshot>(seed()), play.focus() + glm::vec3(0.0f, 1.4f, 0.0f), 1.0f, 600.0f);
     shots_ = play.shotsFired();
-    for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Clatter>(seed()), at, 0.8f, 120.0f);
+    for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);
     std::vector<traffic::Obstacle> cars;
@@ -53,7 +53,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
         cars.push_back({{p.x, p.z}, {0.0f, 1.0f}, {vel.x, vel.z}, 2.0f, 1.0f, p.y});
     }
     crashes(cars, dt, m);
-    steps(play, dt, m);
+    steps(play, m);
     ambience(game, camera.pos, m);
 }
 
@@ -72,7 +72,7 @@ void Sounds::quiet(audio::Mixer& m) {
     for (int* id : {&engine_, &squeal_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
-    onFoot_ = false;
+    footfalls_ = -1;
 }
 
 void Sounds::car(const Play& play, audio::Mixer& m) {
@@ -142,22 +142,16 @@ void Sounds::crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio
     last_ = cars;
 }
 
-void Sounds::steps(const Play& play, float dt, audio::Mixer& m) {
-    const glm::vec3 feet = play.focus();
-    if (play.driving() || play.down()) {
-        onFoot_ = false;
+void Sounds::steps(const Play& play, audio::Mixer& m) {
+    const anim::Animator* a = play.animator();
+    if (!a || play.driving() || play.down()) {
+        footfalls_ = -1;
         return;
     }
-    const glm::vec3 d = feet - feet_;
-    feet_ = feet;
-    const float moved = glm::length(glm::vec2(d.x, d.z));
-    if (!onFoot_ || moved > 2.0f || std::abs(d.y) > 0.25f) {  // a start, a teleport, in the air
-        onFoot_ = true, walked_ = 0.0f;
-        return;
-    }
-    walked_ += moved;
-    const bool run = moved > 3.2f * dt;
-    if (walked_ < (run ? 1.3f : 0.75f)) return;
-    walked_ = 0.0f;
-    m.play(std::make_unique<audio::Step>(seed(), run), feet, 0.7f, 40.0f);
+    const int n = a->footfalls();
+    const bool fell = footfalls_ >= 0 && n != footfalls_ && play.onGround();
+    footfalls_ = n;
+    if (!fell) return;
+    const float weight = a->state() == anim::Loco::Land ? 1.5f : a->runWeight();
+    m.play(std::make_unique<audio::Step>(seed(), weight), play.focus(), 0.8f, 40.0f);
 }

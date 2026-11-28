@@ -3,8 +3,9 @@
 // - A mission giver's babble plays in the head while they talk.
 // - Gunshots at the player; the driven car's engine (its revs and throttle) and tyre squeal
 //   (by how fast it slides sideways); engines on the two nearest traffic cars (revs from their
-//   speed through made-up gears); a thump wherever a car's velocity jumps (a crash); footsteps
-//   by distance walked; a clatter where fence panels are knocked.
+//   speed through made-up gears); a thump wherever a car's velocity jumps (a crash); a soft
+//   footstep at each heel strike or landing of the player's animator while on the ground; a
+//   knock where a fence panel is hit.
 // - The ambience (wind, surf, birds, a hum of traffic) by where the camera is.
 #pragma once
 
@@ -28,7 +29,7 @@ private:
     void car(const Play& play, audio::Mixer& m);
     void traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
     void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
-    void steps(const Play& play, float dt, audio::Mixer& m);
+    void steps(const Play& play, audio::Mixer& m);
     void ambience(const Game& game, glm::vec3 at, audio::Mixer& m);
     void quiet(audio::Mixer& m);  // the continuous voices off
     std::uint64_t seed() { return rng::hash(0x50D5, n_++); }
@@ -45,8 +46,6 @@ private:
     std::array<Slot, 2> traffic_{};
     std::vector<traffic::Obstacle> last_;  // the cars last frame
     float sinceThump_ = 1.0f;
-    glm::vec3 feet_{0.0f};
-    float walked_ = 0.0f;
-    bool onFoot_ = false;
+    int footfalls_ = -1;  // the animator's count last frame; -1: not on foot
     std::uint64_t n_ = 0;
 };

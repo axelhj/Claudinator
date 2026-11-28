@@ -69,12 +69,12 @@ void Animator::update(const MotionInput& in, float dt) {
     else if (in.act == Act::GetUpFront) enter(Loco::GetUpFront, 0.3f);
     else if (overridden) enter(moving ? Loco::Move : Loco::Idle, 0.3f);
     else if (grounded && !in.onGround && in.verticalSpeed > 1.0f) enter(Loco::Jump, 0.1f);
+    else if ((state_ == Loco::Jump && in.onGround && time_ > 0.15f) || (state_ == Loco::Fall && in.onGround))
+        enter(Loco::Land, 0.08f), ++footfalls_;
     else if (grounded && air_ > kCoyote) enter(Loco::Fall, 0.25f);
     else if (state_ == Loco::Idle && moving) enter(Loco::Move, 0.25f);
     else if (state_ == Loco::Move && !moving) enter(Loco::Idle, 0.3f);
-    else if (state_ == Loco::Jump && in.onGround && time_ > 0.15f) enter(Loco::Land, 0.08f);
     else if (state_ == Loco::Jump && time_ > kTakeOff) enter(Loco::Fall, 0.15f);
-    else if (state_ == Loco::Fall && in.onGround) enter(Loco::Land, 0.08f);
     else if (state_ == Loco::Land && time_ > kLandTime) enter(moving ? Loco::Move : Loco::Idle, 0.2f);
 
     // One stride phase for walk and run; the rate follows the ground speed.
@@ -84,7 +84,10 @@ void Animator::update(const MotionInput& in, float dt) {
         const float rate = std::clamp(in.speed / matched, 0.5f, 1.8f);
         const float duration = glm::mix(rig_->clips[std::size_t(walkClip_)].duration,
                                         rig_->clips[std::size_t(runClip_)].duration, run_);
+        const float was = phase_;
         phase_ = std::fmod(phase_ + dt * rate / std::max(duration, 0.1f), 1.0f);
+        // A heel strikes at 0 (left) and 0.5 (right) in both gaits.
+        if (state_ == Loco::Move && in.onGround && (phase_ < was || (was < 0.5f && phase_ >= 0.5f))) ++footfalls_;
     }
     arms_ = in.arms;
     aim_ += ((arms_ == Arms::Aiming ? 1.0f : 0.0f) - aim_) * (1.0f - std::exp(-12.0f * dt));

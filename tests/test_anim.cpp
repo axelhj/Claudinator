@@ -88,9 +88,11 @@ TEST_CASE("animator: idle, move, jump, fall and land") {
     in.verticalSpeed = -3.0f;
     run(a, in, 0.5f);
     CHECK(a.state() == anim::Loco::Fall);
+    const int before = a.footfalls();
     in.onGround = true, in.verticalSpeed = 0.0f, in.speed = 0.0f;
     run(a, in, 0.05f);
     CHECK(a.state() == anim::Loco::Land);
+    CHECK(a.footfalls() == before + 1);  // landing is a footfall
     run(a, in, 0.5f);
     CHECK(a.state() == anim::Loco::Idle);
 
@@ -156,4 +158,20 @@ TEST_CASE("animator: knocked down lies low, gets up, walks on") {
     bounds(rig, a.pose(), lo, hi);
     CHECK(hi.y > 0.9f * standing);
 
+}
+
+TEST_CASE("animator: a footfall at each heel strike, two a stride, none standing or in the air") {
+    anim::Animator a(person());
+    anim::MotionInput in;
+    in.speed = anim::Animator::kWalkSpeed;
+    run(a, in, 1.0f);
+    const float stride = person().clips[std::size_t(person().clip("Walking"))].duration;
+    int n = a.footfalls();
+    run(a, in, 4.0f * stride);
+    CHECK(std::abs(a.footfalls() - n - 8) <= 1);
+    in.speed = 0.0f;
+    run(a, in, 1.0f);
+    n = a.footfalls();
+    run(a, in, 2.0f);
+    CHECK(a.footfalls() == n);  // standing
 }

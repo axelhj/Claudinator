@@ -95,6 +95,7 @@ public:
     const anim::Animator* animator() const { return animator_ ? &*animator_ : nullptr; }
 
     bool spawned() const { return player_ != nullptr; }
+    bool onGround() const { return player_ && player_->onGround(); }
     // Spawned, standing, and no colliders on the way (shots wait for it).
     bool settled() const;
     glm::vec3 drawnFeet() const;

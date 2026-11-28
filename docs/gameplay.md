@@ -245,11 +245,14 @@ Everything is synthesized (no assets) and pure but the device.
   runs open no device; the mixer is pumped into nothing, so the same code runs.
 - **Effects** (`audio/effects`, tested: they sound, stay bounded, end, follow their seed):
   - Gunshot: a noise crack, a low-passed boom, a thud sweeping down, a tail.
-  - Engine: firing pulses at two a turn of the revs (harmonics and a half-order rumble) and
-    noise, low-passed brighter and louder with the throttle; revs and load glide.
+  - Engine: firing pulses at two a turn of the revs (harmonics and a half-order rumble that
+    grows under load), low-passed brighter and louder with the throttle; revs and load
+    glide. No noise in it (it hissed).
   - Tyre squeal: a wobbling 0.8–1 kHz tone in a band of hiss, by slip.
   - Crash thump: a low noise burst and a 55 Hz knock with a metal clank, by strength.
-  - Footstep: a soft twice-filtered tick; fence clatter: a few wooden knocks.
+  - Footstep: a padded heel (a low sine dropping a little, muffled noise, a soft onset) and a
+    faint scuff after it, louder running and landing; tested much less bright than the
+    knock. Knock: a short hard tick (twice-filtered noise), the fence hit.
 - **Game side** (`sounds`): once a frame it puts the listener at the camera and starts and
   stops voices from the game's state; a new game stops them all.
   - A giver's babble plays in the head while they talk.
@@ -258,8 +261,9 @@ Everything is synthesized (no assets) and pure but the device.
     heading). The two nearest traffic cars within 70 m get engines too, revs from speed
     through made-up gears; a voice stays on its car while it can.
   - A thump wherever a car's velocity jumps by over 3.5 m/s in a frame (a crash), louder the
-    bigger the jump. Footsteps every 0.75 m walked (1.3 m running). A clatter where a fence
-    panel is knocked (`Fences::takeKnocks`).
+    bigger the jump. A footstep at each heel strike (the animator's stride phase crossing 0
+    or 0.5, `Animator::footfalls`) and landing, only while the player is on the ground. A
+    knock where a fence panel is hit (`Fences::takeKnocks`).
 - **Ambience** (`audio/ambience`): four endless voices in the head, their levels from where
   the camera is (`ambienceLevels`, tested on seed 42), each gliding so places blend. At level
   1 each is a background (RMS 0.04–0.1, peaks under 0.6).

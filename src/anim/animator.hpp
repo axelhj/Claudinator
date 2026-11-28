@@ -57,6 +57,8 @@ public:
     static std::vector<SkinVertex> itemMesh(int joint);
 
     Loco state() const { return state_; }
+    // Heel strikes and landings so far (a running count: footsteps play where it moves on).
+    int footfalls() const { return footfalls_; }
     float runWeight() const { return run_; }
     float aimWeight() const { return aim_; }
     const Pose& pose() const { return pose_; }
@@ -77,6 +79,7 @@ private:
     Pose from_, pose_;
     Arms arms_ = Arms::Holstered;
     float aim_ = 0.0f, lean_ = 0.0f;
+    int footfalls_ = 0;
 };
 
 }  // namespace anim

@@ -21,10 +21,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
-- **47 Sound fixes:** footsteps become a soft, low thud (a padded heel and a scuff) when a
-  foot plants on the ground (the animator's foot contacts, the player standing), not by
-  distance walked; the old step sound (a pan-like knock) becomes the fence hit. Engines lose
-  the hiss under them, keeping the firing pulses and a low rumble under load.
 - **48 Roads and bushes:**
   - 48a **Wide T-junction gap:** a small gap in the middle of the crossbar where wide roads
     meet. Find it on seed 42 (scan the carriageway at junctions of wide roads), close it, and
