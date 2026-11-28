@@ -7,6 +7,7 @@
 #include "gen/road_mesh.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
+#include "gen/signs.hpp"
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/yard.hpp"
@@ -246,6 +247,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);
+    addSigns(m, plan, cell, lod);
     addCellBuildings(v, plan, cell, lod);
     return v;
 }

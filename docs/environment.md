@@ -183,6 +183,13 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 `road_corner`, `road_parts.hpp`).
 
+- **Traffic signs** (`gen/signs`, tested; view `sign`): white faces with a black border on
+  shiny aluminium posts, by the kerb (on the verge without a sidewalk), about every 140 m
+  along every road but the highway, alternating sides, and before a third of road ends,
+  each facing the traffic coming. Two in three carry a short text (SPEED LIMIT 25, ONE WAY,
+  YIELD...), the rest a symbol (arrows, chevrons, a slashed ring); `sign.glsl` draws them
+  from the seed in the face's window id.
+
 ### How they are built
 - **Polylines of straight segments.** Bends are mitred, carriageway and sidewalks alike, so
   neighbouring strips meet on the bisector with no gap (tested). No sidewalk crosses another

@@ -26,6 +26,7 @@ constexpr View kViews[] = {
     {"cars", {4.0f, 2.2f, -5.5f}, {-1.0f, 0.6f, -14.0f}},  // sedan, coupe, SUV side on
     {"vans", {20.0f, 2.4f, -4.5f}, {13.0f, 0.8f, -14.0f}},  // SUV, van, box van, taxi
     {"car-rear", {-15.2f, 1.0f, -12.6f}, {-12.9f, 0.62f, -14.0f}},  // the sedan's back: lamps, plate
+    {"sign", {-158.0f, 1.9f, -213.3f}, {-162.3f, 2.4f, -211.0f}},  // a traffic sign by a street
     {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
     {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},

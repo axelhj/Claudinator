@@ -17,15 +17,14 @@ own, each at least about 11 min of work.
   - Office neighbourhoods grow few streets.
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
 - **Performance:** cell meshes could use early depth tests (as trees do), but their fences
-  discard and would need their own draw.
+  discard and would need their own draw. The flyover reads 57-58 fps since step 63 even
+  with each of 62b-64a's additions switched off (66 at 62a): the machine's clocks, it seems;
+  measure again when idle.
+- **Play:** sign posts have no colliders (cars pass through them).
 
 ## Next
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
-- **64 Roads:**
-  - 64a **Traffic signs:** at sparse intervals and at some junctions, white with a black
-    border on shiny metal posts, each a random symbol or a very short text (`sign.glsl`:
-    new kinds beside the plate).
 - **65 Night:** a 7 min day and a 2 min night: the sun sets, light and sky dim, car lights
   (`Material::Lamp`, its vertex colour) and windows show. No full night lighting.
 - **66 Flying:**

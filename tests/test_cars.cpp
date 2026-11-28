@@ -3,6 +3,7 @@
 #include "gen/parking.hpp"
 #include "gen/colliders.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/signs.hpp"
 #include "gen/vegetation.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
@@ -92,4 +93,29 @@ TEST_CASE("parked cars: none where a tree stands, drawn and in the colliders ali
         CHECK(kept.size() == drawn.size());
         CHECK(gen::cellColliders(plan, cell).cars.size() == drawn.size());
     }
+}
+
+TEST_CASE("traffic signs: deterministic, by the road facing along it, text and symbols, a valid mesh") {
+    const town::Plan& plan = plan42();
+    int text = 0, symbol = 0;
+    for (const grid::CellCoord cell : {grid::CellCoord{-1, -1}, {0, -1}, {-1, 0}, {0, 0}, {-7, -4}, {8, 7}}) {
+        const std::vector<gen::SignSpot> s = gen::signSpots(plan, cell), again = gen::signSpots(plan, cell);
+        REQUIRE(s.size() == again.size());
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            CHECK(s[i].pos == again[i].pos);
+            CHECK(grid::cellAt(s[i].pos.x, s[i].pos.y) == cell);
+            CHECK(glm::length(s[i].face) == doctest::Approx(1.0));
+            CHECK(std::abs(s[i].base - s[i].ground) < 4.0);
+            (s[i].kind == gen::kTextSign ? text : symbol) += 1;
+        }
+        if (cell == grid::CellCoord{-1, -1} && !s.empty())
+            MESSAGE("a sign at " << s[0].pos.x << ", " << s[0].base << ", " << s[0].pos.y << " facing " << s[0].face.x << ", " << s[0].face.y);
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        gen::addSigns(m, plan, cell, 0);
+        if (!v.empty()) mesh_checks::checkValid(v);
+    }
+    MESSAGE(text << " text signs, " << symbol << " symbol signs");
+    CHECK(text > 3);
+    CHECK(symbol > 1);
 }

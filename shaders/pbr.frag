@@ -241,7 +241,7 @@ void main() {
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
     else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
-    else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vec2(0.305, 0.152));
+    else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv);
     if (impostor) {
         // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
         vec3 dpdu, dpdv;
