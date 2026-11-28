@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -9,15 +10,16 @@ using namespace town;
 TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frames") {
     for (std::uint64_t seed : {1ull, 42ull, 77ull}) {
         CAPTURE(seed);
-        const Plan plan(seed), again(seed);
-        const auto& hoods = plan.hoods();
-        REQUIRE(hoods.size() == again.hoods().size());
+        // The neighbourhoods alone (a whole plan builds roads and plots too).
+        const terrain::Island island(seed);
+        const std::vector<Neighbourhood> hoods = placeNeighbourhoods(island), again = placeNeighbourhoods(island);
+        REQUIRE(hoods.size() == again.size());
         CHECK(hoods.size() >= 5);
         CHECK(hoods[0].zone == grid::Zone::Downtown);
         CHECK(hoods[0].centre == grid::kTownCentre);
         int residential = 0, suburbs = 0;
         for (std::size_t i = 0; i < hoods.size(); ++i) {
-            CHECK(hoods[i].centre == again.hoods()[i].centre);
+            CHECK(hoods[i].centre == again[i].centre);
             CHECK(hoods[i].zone != grid::Zone::Rural);
             residential += hoods[i].zone == grid::Zone::Residential;
             const double steps = hoods[i].angle / (3.14159265358979323846 / 12.0);
@@ -26,8 +28,8 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
             if (hoods[i].suburb) {  // past downtown, apart from each other, on left-over land
                 ++suburbs;
                 CHECK(hoods[i].zone == grid::Zone::Residential);
-                CHECK(plan.island().shore(hoods[i].centre) > 200.0);
-                CHECK(plan.region(hoods[i].centre).hood == int(i));
+                CHECK(island.shore(hoods[i].centre) > 200.0);
+                CHECK(regionAt(island, hoods, hoods[i].centre).hood == int(i));
                 const double out = glm::length(hoods[i].centre - grid::kTownCentre);
                 CHECK(out > kRingMinRadius + kPastRing);
                 CHECK(out < kRingMaxRadius + kPastRing + kSuburbOut + 1.0);
@@ -36,7 +38,7 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
                 continue;
             }
             CHECK(!suburbs);  // suburbs come last
-            CHECK(plan.island().shore(hoods[i].centre) > 300.0);
+            CHECK(island.shore(hoods[i].centre) > 300.0);
             for (std::size_t j = 0; j < i; ++j)
                 CHECK(glm::length(hoods[i].centre - hoods[j].centre) >= (j == 0 ? kDowntownSpacing : kHoodSpacing));
         }
@@ -46,7 +48,7 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
 }
 
 TEST_CASE("regions: centres own themselves, borders and the beach are green") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     const auto& hoods = plan.hoods();
     for (std::size_t i = 0; i < hoods.size(); ++i) {
         const Region r = plan.region(hoods[i].centre + glm::dvec2(20.0, 10.0));
@@ -69,7 +71,7 @@ TEST_CASE("regions: centres own themselves, borders and the beach are green") {
 }
 
 TEST_CASE("farms: nearest site owns a point, field grid round the farmyard") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     for (const glm::dvec2 p : {glm::dvec2(-1144.0, 1416.0), glm::dvec2(2500.0, -900.0), glm::dvec2(-30.0, 4000.0)}) {
         const Farm f = plan.farmAt(p);
         CHECK(f == plan.farmAt(p));

@@ -6,6 +6,7 @@
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
 #include "vehicle.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -26,7 +27,7 @@ std::vector<double> arcs(const Road& r) {
 TEST_CASE("highway: a main road into town, over the streets it crosses on a viaduct, no junctions there") {
     for (std::uint64_t seed : {42ull, 77ull}) {
         CAPTURE(seed);
-        const Plan plan(seed);
+        const town::Plan& plan = planOf(seed);
         const RoadNet& net = plan.roads();
         REQUIRE(net.viaducts.size() == 1);
         const Viaduct& v = net.viaducts[0];
@@ -67,7 +68,7 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
 }
 
 TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and back down") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     const terrain::Island& island = plan.island();
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
@@ -107,7 +108,7 @@ TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and b
 }
 
 TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets run on beneath") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
     const Road& h = net.roads[v.road];
@@ -164,7 +165,7 @@ TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets ru
 }
 
 TEST_CASE("highway: piers about 30 m apart, clear of the roads beneath; less at coarser LODs") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
     const Road& h = net.roads[v.road];
@@ -208,7 +209,7 @@ TEST_CASE("highway: piers about 30 m apart, clear of the roads beneath; less at 
 }
 
 TEST_CASE("highway: traffic drives over the viaduct and under it on the street") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
     const Road& h = net.roads[v.road];

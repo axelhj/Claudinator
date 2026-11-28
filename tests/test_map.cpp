@@ -1,11 +1,12 @@
 #include "map_image.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
 using namespace town;
 
 TEST_CASE("map image: sea, plots, roads and the highway's viaduct where they are") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     constexpr int kSize = 1024;
     const std::vector<std::uint8_t> img = mapImage(plan, kSize);
     REQUIRE(img.size() == std::size_t(kSize) * kSize * 4);

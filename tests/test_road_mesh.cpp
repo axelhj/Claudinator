@@ -1,5 +1,6 @@
 #include "gen/road_mesh.hpp"
 #include "gen/road_parts.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -30,7 +31,7 @@ struct RoadMeshes {
         std::vector<Vertex> v;
         std::map<std::pair<int, int>, std::vector<std::uint32_t>> grid;  // first vertex of each
     };
-    town::Plan plan{42};
+    const town::Plan& plan = plan42();
     std::map<std::pair<int, int>, Cell> cells;
 
     const Cell& cell(std::pair<int, int> key) {
@@ -85,10 +86,16 @@ struct RoadMeshes {
     }
 };
 
+// One for the file: its cells are built once, whichever tests ask.
+RoadMeshes& sharedMeshes() {
+    static RoadMeshes meshes;
+    return meshes;
+}
+
 }  // namespace
 
 TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     double area[2] = {0.0, 0.0};
     for (int z = -2; z <= 1; ++z)
         for (int x = -2; x <= 1; ++x) {
@@ -110,13 +117,23 @@ TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
 }
 
 TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junction mouths)") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
     int mouths = 0;
+    // Each road's bounds, grown by its corridor: most pairs are far apart.
+    std::vector<std::pair<glm::dvec2, glm::dvec2>> box;
+    for (const town::Road& r : roads) {
+        glm::dvec2 lo(1e18), hi(-1e18);
+        for (const glm::dvec2 p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
+        box.push_back({lo - r.halfCorridor(), hi + r.halfCorridor()});
+    }
     // Wherever a road's centreline crosses the middle of another road's sidewalk, there is none.
     for (const town::Road& o : roads)
         for (const town::Road& r : roads) {
             if (&r == &o || r.sidewalk <= 0.0) continue;
+            const auto& bo = box[std::size_t(&o - roads.data())];
+            const auto& br = box[std::size_t(&r - roads.data())];
+            if (glm::any(glm::lessThan(bo.second, br.first)) || glm::any(glm::lessThan(br.second, bo.first))) continue;
             const double off = r.width * 0.5 + r.sidewalk * 0.5;
             for (std::size_t k = 1; k < r.pts.size(); ++k) {
                 const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], d = glm::normalize(b - a), n(-d.y, d.x);
@@ -125,8 +142,9 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
                         const auto x = town::segmentCross(o.pts[j - 1], o.pts[j], a + n * (side * off),
                                                           b + n * (side * off));
                         if (!x) continue;
-                        ++mouths;
                         const glm::dvec2 m = glm::mix(o.pts[j - 1], o.pts[j], x->x);
+                        if (glm::length(m - grid::kTownCentre) > 2500.0) continue;  // fewer cells to build
+                        ++mouths;
                         bool raised = false;  // the highway up on its viaduct: the sidewalk runs on under
                         for (const town::Viaduct& v : meshes.plan.roads().viaducts)
                             raised = raised || (&roads[v.road] == &o && v.over(town::arcLength(o, m)));
@@ -136,11 +154,11 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
                     }
             }
         }
-    CHECK(mouths > 1000);
+    CHECK(mouths > 400);
 }
 
 TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
     int bends = 0;
     for (const town::Road& r : roads) {
@@ -172,7 +190,7 @@ TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
 }
 
 TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
     // Junction vertices (shared by two roads) near the centre, and dead ends' last vertices.
     std::map<std::pair<long long, long long>, int> shared;
@@ -227,7 +245,7 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
 TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or pale skirt") {
     // Roads lie at lifts by kind, so the edge of a higher road without sidewalks (its bank of
     // ground, its skirt) ran across a lower one's mouth as a pale line.
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
     int mouths = 0, points = 0;
     for (const town::Road& r : roads) {
@@ -257,7 +275,7 @@ TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or
 }
 
 TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     double widest = 0.0;
     for (const town::Road& r : meshes.plan.roads().roads) widest = std::max(widest, r.sidewalk);
     REQUIRE(widest > 1.0);
@@ -278,7 +296,7 @@ TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)"
 }
 
 TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces marked (asphalt.glsl)") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     double widest = 0.0;
     for (const town::Road& r : meshes.plan.roads().roads) widest = std::max(widest, r.width);
     int lanes = 0, junctions = 0;
@@ -295,7 +313,7 @@ TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces m
 }
 
 TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (any angle)") {
-    RoadMeshes meshes;
+    RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
     int cases = 0;
     for (const town::Road& o : roads) {

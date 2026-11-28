@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/colliders.hpp"
 #include "physics.hpp"
+#include "shared_plan.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -53,7 +54,7 @@ TEST_CASE("physics: fixed steps and the sphere cast") {
 }
 
 TEST_CASE("cell colliders: ground triangles and one box round each building first") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const grid::CellCoord cell{-1, -1};  // downtown: roads and offices
     const gen::CellColliders c = gen::cellColliders(plan, cell);
     REQUIRE(c.triangles.size() % 3 == 0);

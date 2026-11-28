@@ -3,6 +3,7 @@
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
 #include "plan.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -25,7 +26,7 @@ Status at(glm::dvec2 p, bool taxi = false) {
 TEST_CASE("missions: givers stand at the offered starts near the player, in their series' look") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.txt";
     std::filesystem::remove(file);
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const People people(42);
     Director d(plan, file);
     Givers g(people);
@@ -83,7 +84,7 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
 TEST_CASE("missions: the next fare waits at its start for a taxi, and does not talk") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_fares_test.txt";
     std::filesystem::remove(file);
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const People people(plan.seed());
     Director d(plan, file);
     Givers g(people);
@@ -114,7 +115,7 @@ TEST_CASE("missions: the trophy cup's profile rises from its plinth to a wide ri
 TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress file") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_trophy_test.txt";
     std::filesystem::remove(file);
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     {
         Director d(plan, file);
         for (const Mission& m : d.missions()) {

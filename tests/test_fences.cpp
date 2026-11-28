@@ -2,6 +2,7 @@
 #include "gen/colliders.hpp"
 #include "plan.hpp"
 #include "vehicle.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -60,7 +61,7 @@ TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
 }
 
 TEST_CASE("colliders: a town cell has fence panels, hedges or walls, and trunks") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     std::size_t panels = 0, posts = 0;
     for (const grid::CellCoord c : {grid::CellCoord{-7, -4}, grid::CellCoord{-6, -4}, grid::CellCoord{-7, -3}}) {
         const gen::CellColliders col = gen::cellColliders(plan, c);

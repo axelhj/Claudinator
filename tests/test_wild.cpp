@@ -1,12 +1,13 @@
 #include "gen/forest.hpp"
 #include "plan.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
 #include <cmath>
 
 TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const town::RoadNet& roads = plan.roads();
     // Inside the road network's bounds every point is farmable.
     for (int j = 0; j <= 8; ++j)

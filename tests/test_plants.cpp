@@ -3,6 +3,7 @@
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
 #include "gen/vegetation.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -52,7 +53,7 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
 }
 
 TEST_CASE("garden plants are deterministic and keep off buildings") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);  // a residential street
     const gen::Instances a = gen::plantCell(plan, cell, 0), b = gen::plantCell(plan, cell, 0);
     REQUIRE(a.data.size() > 10);
@@ -69,7 +70,7 @@ TEST_CASE("garden plants are deterministic and keep off buildings") {
 }
 
 TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     int trees = 0, small = 0;
     for (const grid::CellCoord cell : {grid::cellAt(-1610.0, -804.0), grid::cellAt(-150.0, -200.0), grid::cellAt(10.0, -300.0)}) {
         std::vector<gen::Placement> near;
@@ -102,7 +103,7 @@ TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
 }
 
 TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     std::size_t trees = 0;
     for (const grid::CellCoord cell : {grid::cellAt(-1830.0, 520.0), grid::cellAt(-1610.0, -804.0)}) {
         std::vector<gen::Plant> out;
@@ -124,7 +125,7 @@ TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
 }
 
 TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, never on crops") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const glm::dvec2 at(-1610.0, -804.0);  // a suburb (view garden)
     std::size_t hood = 0;
     for (std::size_t i = 0; i < plan.hoods().size(); ++i)
@@ -164,7 +165,7 @@ TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, 
 }
 
 TEST_CASE("forest: stands of one species and age, an understorey and shrubby edges up close") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1360.0, -1000.0);  // a grove (view woods)
     std::vector<gen::Plant> near, far;
     gen::addForest(near, plan, cell, 0);
@@ -201,7 +202,7 @@ TEST_CASE("forest: stands of one species and age, an understorey and shrubby edg
 }
 
 TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);
     const auto grass = [](const gen::Instances& in) {
         return std::count_if(in.groups.begin(), in.groups.end(),

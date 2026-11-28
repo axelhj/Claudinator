@@ -4,6 +4,7 @@
 #include "gen/square.hpp"
 
 #include "mesh_checks.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -123,7 +124,7 @@ TEST_CASE("cell vertex budget per LOD (52-byte vertices)") {
 }
 
 TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     int parks = 0, downtown = 0;
     for (const town::Plot& p : plan.plots()) downtown += p.zone == grid::Zone::Downtown, parks += gen::isPark(p);
     MESSAGE(parks << " parks of " << downtown << " downtown plots");
@@ -143,7 +144,7 @@ TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt"
 }
 
 TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     REQUIRE(!plan.tracks().empty());
     const town::Track& t = plan.tracks().front();
     const glm::dvec2 mid = (t.pts[t.pts.size() / 2 - 1] + t.pts[t.pts.size() / 2]) * 0.5;
@@ -159,7 +160,7 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
 }
 
 TEST_CASE("squares: a street on every side, the civic building facing it across the back one") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     int hoods = 0, squares = 0, civic = 0, centres = 0;
     for (const town::Neighbourhood& h : plan.hoods())
         hoods += (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb;
@@ -213,7 +214,7 @@ TEST_CASE("squares: a street on every side, the civic building facing it across 
 }
 
 TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no high-rises") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     std::map<BuildingType, int> low, high;
     for (int z = -4; z <= 3; ++z)
         for (int x = -4; x <= 3; ++x)
@@ -237,7 +238,7 @@ TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no hig
 }
 
 TEST_CASE("flex buildings: one or two per residential and office neighbourhood, one by the square") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     std::map<int, int> perHood;
     int built = 0, nearSquare = 0;
     for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {

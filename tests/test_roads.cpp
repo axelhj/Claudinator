@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -20,7 +21,7 @@ std::pair<long long, long long> key(glm::dvec2 p) {
 }  // namespace
 
 TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
-    const Plan plan(42);
+    const town::Plan& plan = plan42();
     int streets = 0, deadEnds = 0;
     std::set<int> hoods;
     const std::vector<glm::dvec2>& ring = plan.roads().roads[0].pts;
@@ -57,7 +58,7 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
 TEST_CASE("road network: ring round downtown to the shore, everything connected") {
     for (std::uint64_t seed : {1ull, 42ull, 77ull}) {
         CAPTURE(seed);
-        const Plan plan(seed);
+        const town::Plan& plan = planOf(seed);
         const Road& ring = plan.roads().roads.at(0);
         CHECK(ring.kind == RoadKind::Ring);
         double lo = 1e9, hi = 0.0;
@@ -104,7 +105,7 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
 }
 
 TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const auto& roads = plan.roads().roads;
     int bulbs = 0;
     for (const town::Road& r : roads) {
@@ -123,7 +124,7 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
 }
 
 TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear of crop fields") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const int n = int(std::ceil(grid::kWorldHalf / town::kFarmPitch));
     int farmsteads = 0;
     for (int j = -n; j < n; ++j)
@@ -149,7 +150,7 @@ TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear 
 TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods reach the ring, crossings are junctions") {
     for (std::uint64_t seed : {42ull, 77ull}) {
         CAPTURE(seed);
-        const Plan plan(seed);
+        const town::Plan& plan = planOf(seed);
         const std::vector<Road>& roads = plan.roads().roads;
         std::set<std::pair<long long, long long>> ringPts, hoodPts[64];
         for (const glm::dvec2 p : roads[0].pts) ringPts.insert(key(p));
@@ -198,7 +199,7 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
 TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined to the rest, downtown plots") {
     for (const std::uint32_t seed : {42u, 9u}) {
         CAPTURE(seed);
-        const Plan plan(seed);
+        const town::Plan& plan = planOf(seed);
         int centres = 0;
         for (std::size_t h = 1; h < plan.hoods().size(); ++h) {
             const Neighbourhood& nb = plan.hoods()[h];

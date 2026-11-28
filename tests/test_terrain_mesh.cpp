@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -72,7 +73,7 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
 }
 
 TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const terrain::Island& island = plan.island();
     for (int lod = 0; lod < kLodCount; ++lod) {
         CHECK(generateCell(plan, {grid::kMinCell, grid::kMinCell}, lod).empty());
@@ -86,7 +87,7 @@ TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
 
 TEST_CASE("buildings stand on level pads on dry, gentle ground") {
     for (const std::uint64_t seed : {1ull, 42ull, 1234567ull}) {
-        const town::Plan plan(seed);
+        const town::Plan& plan = planOf(seed);
         const terrain::Island& island = plan.island();
         CAPTURE(seed);
         int placed = 0;

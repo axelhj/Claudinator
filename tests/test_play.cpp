@@ -5,6 +5,7 @@
 #include "plan.hpp"
 #include "play.hpp"
 #include "player.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -201,7 +202,7 @@ TEST_CASE("follow camera: aiming moves in over the right shoulder and holds the 
 }
 
 TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far from the last") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     Play play(plan, nullptr);
     Camera camera;
     const auto settle = [&] {

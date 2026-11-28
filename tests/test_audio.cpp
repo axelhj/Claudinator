@@ -2,6 +2,7 @@
 #include "audio/babble.hpp"
 #include "audio/effects.hpp"
 #include "audio/mixer.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -254,7 +255,7 @@ TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal 
 }
 
 TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wind up high") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const auto at = [&](float x, float z, float up) {
         return audio::ambienceLevels(plan, {x, float(plan.island().ground({x, z})) + up, z});
     };

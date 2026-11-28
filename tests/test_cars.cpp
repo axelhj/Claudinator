@@ -3,6 +3,7 @@
 #include "gen/parking.hpp"
 #include "gen/road_mesh.hpp"
 #include "mesh_checks.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -29,7 +30,7 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
 }
 
 TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a building") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     int kerbside = 0, total = 0, taxis = 0;
     for (const grid::CellCoord cell : {grid::CellCoord{-1, -1}, {0, -1}, {-7, -4}, {-7, -3}, {8, 7}}) {
         CAPTURE(cell.x);

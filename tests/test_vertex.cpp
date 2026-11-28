@@ -2,6 +2,7 @@
 #include "gen/plants.hpp"
 #include "plan.hpp"
 #include "vertex_pack.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -34,7 +35,7 @@ TEST_CASE("oct normals: within 0.1 degree, zero -> +z") {
 }
 
 TEST_CASE("packed cells and plants keep position, uv, material and window exactly") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     std::vector<Vertex> v = gen::generateCell(plan, {0, 0}, 0);
     const std::vector<Vertex> tree = gen::plantMesh(gen::Model(0), 0);
     v.insert(v.end(), tree.begin(), tree.end());
@@ -54,7 +55,7 @@ TEST_CASE("packed cells and plants keep position, uv, material and window exactl
 }
 
 TEST_CASE("indexed meshes: same triangles, each packed vertex once") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     for (int lod = 0; lod < 3; ++lod) {
         const std::vector<Vertex> v = gen::generateCell(plan, {0, 0}, lod);
         const pack::Mesh m = pack::indexed(v);

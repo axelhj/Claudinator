@@ -137,11 +137,12 @@ TEST_CASE("missions: series colours differ") {
 
 #include "missions/generate.hpp"
 #include "plan.hpp"
+#include "shared_plan.hpp"
 
 #include <set>
 
 TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round their homes") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const std::vector<Mission> ms = generateMissions(plan);
     REQUIRE(ms.size() == std::size_t(kMissions));
     const std::vector<Mission> again = generateMissions(plan);
@@ -244,7 +245,7 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
 TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_director_test.txt";
     std::filesystem::remove(file);
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     Director d(plan, file);
     const glm::dvec2 home = plan.hoods()[0].centre;
     const std::vector<Blip> idle = d.blips(home);

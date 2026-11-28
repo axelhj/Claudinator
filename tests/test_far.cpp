@@ -1,6 +1,7 @@
 // Far ground (world.hpp): which far tiles, their terrain, their streaming.
 #include "rng.hpp"
 #include "world.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -38,7 +39,7 @@ TEST_CASE("far tiles: each spot past the cells once, big ones far, none the cell
 }
 
 TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     const world::FarTile land{0, -3, 2};  // inland, farmland and woods
     const std::vector<Vertex> v = world::farTerrain(plan, land);
     REQUIRE(!v.empty());
