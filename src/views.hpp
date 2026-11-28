@@ -49,6 +49,7 @@ constexpr View kViews[] = {
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
+    {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices

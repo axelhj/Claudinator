@@ -82,12 +82,17 @@ struct Teardown {
     }
 };
 
+constexpr double kTownMapHalf = 8192.0;  // --map: the town's 16 km square (and -world: all of it)
+
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
         const town::Plan plan(opt.seed);
-        std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024);
-        missions::mapMissions(missions::generateMissions(plan), rgb, 1024);
-        return gl::writePng(opt.map, 1024, 1024, rgb.data());
+        std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
+        missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
+        const std::vector<std::uint8_t> world = town::debugMap(plan, 1024);
+        const std::size_t dot = opt.map.rfind('.');
+        const std::string worldPath = opt.map.substr(0, dot) + "-world" + (dot == std::string::npos ? "" : opt.map.substr(dot));
+        return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(worldPath, 1024, 1024, world.data());
     }
     const View* view = findView(opt.view);
     if (!view) {

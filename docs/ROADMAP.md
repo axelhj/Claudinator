@@ -25,8 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
-  - 53a **Scale:** the world and the island 10 times wider each way, its mountains, coast and
-    countryside to match; the town keeps its size. The plan stays fast to build (tests).
   - 53b **Far ground:** distant terrain in merged cells (coarser LODs over larger areas), so
     the horizon is far away without many more draws; fog and the far plane to match.
   - 53c **More towns:** the countryside gets several smaller towns and villages, linked to

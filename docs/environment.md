@@ -1,7 +1,8 @@
 # Environment
 
 The world the seed makes: its look, the plan, roads, buildings and where plants grow. All of
-it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the plan.
+it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the plan (the town's
+16 km square; `out-world.png` beside it: the whole world).
 
 ## Direction
 
@@ -20,9 +21,19 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 ## Generation
 
 ### The plan (one per seed, `town::Plan`)
+- **World:** 640 × 640 cells of 256 m (164 km a side), mostly sea.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
   a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island
   slides to fit the town, not the other way round.
+- **Mainland:** behind the island, ten times as wide (radius 30 km, 60–75 km across), fused to
+  it: the larger of the two shores and (smoothly) heights, so the town's island keeps its own
+  ground. Its coast runs 1.2 km inside the island's back coast and stays calm within 5 km of
+  the town; past 11 km come broad bays and headlands, capes and coves. Its landscapes come
+  from sites on a 6 km grid, typed by broad noise so mountains make ranges (their ridges
+  running much the same way, 7–16 km long, up to about 1.2 km high), none within 12 km of the
+  town. Where its coast lies inside the island it rises over 3 km, no cliff. Neighbourhoods
+  stay on the island (its own shore). The plan still builds in about a second (tested); view
+  `inland`.
 - **Neighbourhoods:**
   - About 600 m apart, with greenbelts between them.
   - Each has a zone (downtown, office, residential or industrial), a street frame turned in
@@ -73,7 +84,7 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - Each farm has its own field grid (100–160 × 80–130 m, turned) with a crop per field, and
     its farmyard field is pasture.
   - A farmstead (barn and farmhouse) stands where the site is farmland at least 40 m off the
-    main roads.
+    main roads and within 1.2 km of some road (`kFarmReach`; further out, fields only).
 - **Farm tracks** (`tracks.cpp`): every farmstead gets one.
   - The track leaves the yard to the front and runs along field edges.
   - It crosses at most half a field to the nearest road and ends where it first meets one.

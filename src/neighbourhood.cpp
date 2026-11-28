@@ -151,7 +151,7 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
         for (const Neighbourhood& h : out)
             apart = apart && glm::length(c.pos - h.centre) >=
                                  (h.zone == grid::Zone::Downtown ? kDowntownSpacing : kHoodSpacing);
-        if (!apart || island.shore(c.pos) < 300.0) continue;
+        if (!apart || island.homeShore(c.pos) < 300.0) continue;  // the town stays on its island
         const double h0 = island.ground(c.pos);
         if (h0 < 3.0 || h0 > kMaxHoodHeight) continue;
         double rise = 0.0;  // flat enough across ~100 m

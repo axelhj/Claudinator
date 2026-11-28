@@ -1,5 +1,5 @@
 // World grid (pure). A tile is 8 m, a cell is 32×32 tiles (256 m, the unit of streaming and LOD),
-// and the world is 64×64 cells (16 km) centred on the origin. World positions are doubles so
+// and the world is 640×640 cells (164 km) centred on the origin. World positions are doubles so
 // they stay exact far from the origin; meshes are built cell-local in floats.
 // Tile (x, z) covers world [8x, 8x + 8) × [8z, 8z + 8) metres; negative indices are normal.
 #pragma once
@@ -14,7 +14,7 @@ namespace grid {
 inline constexpr double kTileSize = 8.0;  // metres
 inline constexpr int kCellTiles = 32;     // tiles per cell side
 inline constexpr double kCellSize = kTileSize * kCellTiles;
-inline constexpr int kWorldCells = 64;  // cells per world side
+inline constexpr int kWorldCells = 640;  // cells per world side
 inline constexpr int kMinCell = -kWorldCells / 2;
 inline constexpr int kMaxCell = kWorldCells / 2 - 1;
 inline constexpr double kWorldHalf = kCellSize * kWorldCells / 2;  // world is [-half, half)

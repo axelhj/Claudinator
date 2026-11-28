@@ -48,8 +48,8 @@ private:
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
 };
 
-// terrain::debugMap with the plan drawn over it: neighbourhoods tinted by zone, greenbelts
-// darker, roads, centres as dots.
-std::vector<std::uint8_t> debugMap(const Plan& plan, int size);
+// terrain::debugMap (of [-half, half)², 0 = the whole world) with the plan drawn over it:
+// neighbourhoods tinted by zone, greenbelts darker, roads, centres as dots.
+std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half = 0.0);
 
 }  // namespace town

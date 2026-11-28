@@ -1,11 +1,15 @@
 // Island terrain maps (pure, doubles, metres; sea level = 0).
-// The island is a noisy disc whose coast is where the signed shore distance crosses zero. Land
-// is a blend of landscapes (coastal plain, rolling hills, mountains with a ridge and terraced
-// cliffs), weighted by soft Voronoi distances to a few seeded sites, so they join without
-// seams. The town centre stays at the world origin (grid::kTownCentre): the island is placed
-// so that a stretch of coast lies kBeachInland metres from it along a seeded direction, and a
-// plain site sits on the origin, which gives a wide gentle beach in front of downtown.
+// The town's island is a noisy disc whose coast is where the signed shore distance crosses
+// zero. Land is a blend of landscapes (coastal plain, rolling hills, mountains with a ridge and
+// terraced cliffs), weighted by soft Voronoi distances to a few seeded sites, so they join
+// without seams. The town centre stays at the world origin (grid::kTownCentre): the island is
+// placed so that a stretch of coast lies kBeachInland metres from it along a seeded direction,
+// and a plain site sits on the origin, which gives a wide gentle beach in front of downtown.
 // Where mountains or hills reach the sea, the shore ramp is short and steep (rocky coast).
+// Behind it lies the mainland (kMainlandRadius, ten times as wide): the same landscapes from
+// sites on a kSitePitch grid, its ranges longer and higher; its coast runs kMainlandOverlap
+// inside the town island's back coast, calm near the town (no big bays reach it), and the two
+// fuse by a smooth maximum of shore and height, so the town's island keeps its own ground.
 #pragma once
 
 #include <glm/glm.hpp>
@@ -19,7 +23,10 @@ namespace terrain {
 enum class Landscape : std::uint8_t { Plain, Hills, Mountains };
 inline constexpr int kLandscapes = 3;
 
-inline constexpr double kIslandRadius = 3500.0;  // mean, before coast noise
+inline constexpr double kIslandRadius = 3500.0;  // the town's island: mean, before coast noise
+inline constexpr double kMainlandRadius = 30000.0;
+inline constexpr double kMainlandOverlap = 1200.0;  // m the mainland's coast runs inside the island's
+inline constexpr double kSitePitch = 6000.0;        // mainland landscape sites
 inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
@@ -39,6 +46,8 @@ public:
     Sample sample(glm::dvec2 xz) const;
     double height(glm::dvec2 xz) const { return sample(xz).height; }
     double shore(glm::dvec2 xz) const;
+    double homeShore(glm::dvec2 xz) const;  // the town's island alone
+    double mainShore(glm::dvec2 xz) const;  // the mainland alone
     // The walkable ground: height() with the plaza levelled to plazaHeight().
     double ground(glm::dvec2 xz) const;
     double plazaHeight() const { return plaza_; }
@@ -46,27 +55,43 @@ public:
     std::uint64_t seed() const { return seed_; }
     glm::dvec2 centre() const { return centre_; }
     glm::dvec2 beachDir() const { return beachDir_; }  // unit, town centre -> sea
-    glm::dvec2 ridgeA() const { return ridgeA_; }
-    glm::dvec2 ridgeB() const { return ridgeB_; }
+    glm::dvec2 ridgeA() const { return sites_[3].a; }
+    glm::dvec2 ridgeB() const { return sites_[3].b; }
+    glm::dvec2 mainCentre() const { return mainCentre_; }
 
 private:
     struct Site {
-        glm::dvec2 pos;
-        Landscape type;
+        glm::dvec2 pos{0.0};
+        Landscape type = Landscape::Plain;
+        glm::dvec2 a{0.0}, b{0.0};  // mountains: the ridge crest line
+        double width = 1100.0;      // ... the crest's falloff, m
+        double scale = 1.0;         // ... and its height
     };
-    std::array<double, kLandscapes> weights(glm::dvec2 xz) const;
-    double landHeight(Landscape type, glm::dvec2 xz) const;
+    struct Weighted {
+        std::array<const Site*, 9> site{};
+        std::array<double, 9> w{};
+        int n = 0;
+    };
+    // The sites near the (warped) point and their weights (summing to 1).
+    Weighted homeWeights(glm::dvec2 xz) const;
+    Weighted mainWeights(glm::dvec2 xz) const;
+    double landHeight(const Site& site, glm::dvec2 xz) const;
+    // One landmass's sample; its shore ramp at least minWidth wide.
+    Sample part(const Weighted& w, double shore, glm::dvec2 xz, double minWidth) const;
 
     std::uint64_t seed_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
-    glm::dvec2 ridgeA_{0.0}, ridgeB_{0.0};  // mountain ridge crest line
-    std::array<Site, 4> sites_{};
+    std::array<Site, 4> sites_{};  // the town's island; [3] its mountains
+    glm::dvec2 mainCentre_{0.0};
+    glm::ivec2 siteLo_{0};  // the mainland's site grid: cells siteLo_ + [0, siteN_)
+    int siteN_ = 0;
+    std::vector<Site> mainSites_;
     double plaza_ = 0.0;
 };
 
-// Top-down RGB map of the whole world (size × size, row 0 = -z, column 0 = -x): sea by depth,
-// sand, landscapes by colour, rock on steep ground, hill shading, 50 m contours, and the
-// town centre as a red dot.
-std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre = true);  // centre: mark the town centre
+// Top-down RGB map of the square [-half, half)² round the origin (size × size, row 0 = -z,
+// column 0 = -x; half 0 = the whole world): sea by depth, sand, landscapes by colour, rock on
+// steep ground, hill shading, 50 m contours, and the town centre as a red dot.
+std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre = true, double half = 0.0);  // centre: mark the town centre
 
 }  // namespace terrain

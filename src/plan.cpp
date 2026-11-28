@@ -28,12 +28,13 @@ grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     return h.inCentre(p, kCentreFringe) ? grid::Zone::Downtown : h.zone;
 }
 
-std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
-    std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size);
-    const double texel = 2.0 * grid::kWorldHalf / size;
+std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
+    if (half <= 0.0) half = grid::kWorldHalf;
+    std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, true, half);
+    const double texel = 2.0 * half / size;
     const auto at = [&](int x, int y) {
-        return glm::dvec2(-grid::kWorldHalf + (x + 0.5) * texel,
-                          -grid::kWorldHalf + (y + 0.5) * texel);
+        return glm::dvec2(-half + (x + 0.5) * texel,
+                          -half + (y + 0.5) * texel);
     };
     constexpr std::array<glm::dvec3, 5> kZone{{{0.85, 0.25, 0.25},   // Downtown
                                                {0.95, 0.6, 0.2},     // Office
@@ -61,7 +62,7 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
         const double r = street ? 0.0 : highway ? 1.6 : 0.8;
         const glm::dvec3 c = street ? glm::dvec3(0.25) : highway ? glm::dvec3(0.75, 0.4, 0.05) : glm::dvec3(0.08);
         for (double t = 0.0; t <= len; t += texel * 0.5) {
-            const glm::dvec2 q = (s.a + (s.b - s.a) * (t / len) + grid::kWorldHalf) / texel;
+            const glm::dvec2 q = (s.a + (s.b - s.a) * (t / len) + half) / texel;
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx) {
                     const glm::ivec2 k(glm::floor(q + glm::dvec2(dx, dy) * r));
@@ -73,12 +74,12 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
         for (std::size_t i = 1; i < t.pts.size(); ++i) {
             const double len = glm::length(t.pts[i] - t.pts[i - 1]);
             for (double s = 0.0; s <= len; s += texel * 0.5) {
-                const glm::ivec2 k(glm::floor((t.pts[i - 1] + (t.pts[i] - t.pts[i - 1]) * (s / len) + grid::kWorldHalf) / texel));
+                const glm::ivec2 k(glm::floor((t.pts[i - 1] + (t.pts[i] - t.pts[i - 1]) * (s / len) + half) / texel));
                 if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, {0.45, 0.32, 0.18}, 0.9);
             }
         }
     for (const Neighbourhood& h : plan.hoods()) {
-        const glm::ivec2 c((h.centre + grid::kWorldHalf) / texel);
+        const glm::ivec2 c((h.centre + half) / texel);
         for (int dy = -3; dy <= 3; ++dy)
             for (int dx = -3; dx <= 3; ++dx) {
                 const glm::ivec2 q = c + glm::ivec2(dx, dy);

@@ -112,3 +112,32 @@ TEST_CASE("terrain: continuous everywhere, including landscape borders") {
         CHECK(borders > 50);  // the sample did cross landscape borders
     }
 }
+
+TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fused to it") {
+    for (const auto seed : kSeeds) {
+        const Island island(seed);
+        CAPTURE(seed);
+        // Land all the way from the town to the mainland's middle: the two are one.
+        const glm::dvec2 mid = island.mainCentre();
+        const double far = glm::length(mid);
+        for (double d = 400.0; d < far; d += 100.0) CHECK(island.shore(mid * (d / far)) > 0.0);
+        // About 60 km across, ranges far higher than the island's ridge.
+        double across = 0.0, top = 0.0;
+        for (int a = 0; a < 16; ++a) {
+            const glm::dvec2 dir(std::cos(a * 0.3927), std::sin(a * 0.3927));
+            double reach = 0.0;
+            for (double d = 0.0; d < 80000.0; d += 250.0) {
+                const glm::dvec2 p = mid + dir * d;
+                if (island.mainShore(p) > 0.0) reach = d;
+                if (d < 40000.0 && int(d) % 1000 == 0) top = std::max(top, island.height(p));
+            }
+            across = std::max(across, reach);
+        }
+        MESSAGE("mainland reach " << across << " m, top " << top << " m");
+        CHECK(across > 22000.0);
+        CHECK(top > 700.0);
+        // The town keeps its own island: the mainland's coast stays well behind it.
+        CHECK(island.mainShore(grid::kTownCentre) < -3000.0);
+        CHECK(island.shore(island.beachDir() * 1500.0) < 0.0);
+    }
+}

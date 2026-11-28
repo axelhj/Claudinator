@@ -160,10 +160,10 @@ std::vector<Mission> generateMissions(const town::Plan& plan) {
     return out;
 }
 
-void mapMissions(const std::vector<Mission>& ms, std::vector<std::uint8_t>& rgb, int size) {
-    const double texel = 2.0 * grid::kWorldHalf / size;
+void mapMissions(const std::vector<Mission>& ms, std::vector<std::uint8_t>& rgb, int size, double half) {
+    const double texel = 2.0 * half / size;
     for (const Mission& m : ms) {
-        const glm::ivec2 c((m.start + grid::kWorldHalf) / texel);
+        const glm::ivec2 c((m.start + half) / texel);
         const glm::vec3 colour = seriesColour(m.series);
         for (int dy = -3; dy <= 3; ++dy)
             for (int dx = -3; dx <= 3; ++dx) {

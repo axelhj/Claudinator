@@ -21,6 +21,6 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan);
 // All kMissions; missions[i].id == i.
 std::vector<Mission> generateMissions(const town::Plan& plan);
 // Marks each start on a debugMap image (rgb, size x size) in its series colour.
-void mapMissions(const std::vector<Mission>& ms, std::vector<std::uint8_t>& rgb, int size);
+void mapMissions(const std::vector<Mission>& ms, std::vector<std::uint8_t>& rgb, int size, double half);
 
 }  // namespace missions

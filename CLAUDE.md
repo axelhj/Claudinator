@@ -30,7 +30,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
-./build/debug/town.exe --seed 42 --map out.png             # island + plan map, no window
+./build/debug/town.exe --seed 42 --map out.png             # the town's plan map (+ out-world.png), no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
 ./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
 ./build/debug/town.exe --building highrise --bseed 2 --view hr-south-far --off mullions --shot out.png  # feature off

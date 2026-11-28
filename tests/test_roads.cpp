@@ -2,6 +2,8 @@
 
 #include <doctest.h>
 
+#include <chrono>
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -248,4 +250,12 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
         }
         CHECK(centres == kCentres);
     }
+}
+
+TEST_CASE("plan: fast to build, though the world is 164 km wide") {
+    const auto t0 = std::chrono::steady_clock::now();
+    const town::Plan plan(7);
+    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    MESSAGE("plan built in " << s << " s");
+    CHECK(s < 8.0);  // release about 1 s
 }

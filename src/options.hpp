@@ -4,7 +4,8 @@
 //   --view NAME    start at a named camera pose (see views.hpp)
 //   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
 //   --frames N     quit after N frames (for automated checks)
-//   --map PATH     write the seed's island + town plan map (town::debugMap, 1024 px) as PNG and exit
+//   --map PATH     write the seed's town plan map (town::debugMap, 1024 px, 16 km) as PNG, and
+//                  the whole world's beside it (PATH-world.png), and exit
 //   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
 //   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated;
 //                  overlay checkboxes toggle them)

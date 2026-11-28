@@ -109,16 +109,22 @@ std::vector<glm::dvec2> rounded(const std::vector<glm::dvec2>& pts) {
 
 bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                   const RoadNet& roads, const Farm& f) {
+    if (glm::any(glm::lessThan(f.site, roads.lo - kFarmReach)) || glm::any(glm::greaterThan(f.site, roads.hi + kFarmReach)))
+        return false;
     const Region r = regionAt(island, hoods, f.site);
-    return r.hood < 0 && !r.green && distanceToMainRoad(roads, f.site) >= 40.0;
+    if (r.hood >= 0 || r.green || distanceToMainRoad(roads, f.site) < 40.0) return false;
+    for (const Road& road : roads.roads)
+        for (std::size_t k = 1; k < road.pts.size(); ++k)
+            if (segmentDistance(f.site, road.pts[k - 1], road.pts[k]) < kFarmReach) return true;
+    return false;
 }
 
 std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                const RoadNet& roads) {
     std::vector<Track> out;
-    const int n = int(std::ceil(grid::kWorldHalf / kFarmPitch));
-    for (int j = -n; j < n; ++j)
-        for (int i = -n; i < n; ++i) {
+    const glm::ivec2 lo(glm::floor((roads.lo - kFarmReach) / kFarmPitch) - 1.0), hi(glm::ceil((roads.hi + kFarmReach) / kFarmPitch) + 1.0);
+    for (int j = lo.y; j <= hi.y; ++j)
+        for (int i = lo.x; i <= hi.x; ++i) {
             const Farm f = farm(island.seed(), i, j);
             if (island.shore(f.site) < 0.0 || !hasFarmstead(island, hoods, roads, f)) continue;
             const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);

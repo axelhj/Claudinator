@@ -59,11 +59,11 @@ TEST_CASE("positions round-trip through tiles and cells") {
 
 TEST_CASE("world bounds") {
     CHECK(kCellSize == 256.0);
-    CHECK(kWorldHalf == 8192.0);
+    CHECK(kWorldHalf == 81920.0);
     CHECK(inWorld(cellAt(-kWorldHalf, -kWorldHalf)));
     CHECK(inWorld(cellAt(kWorldHalf - 0.01, kWorldHalf - 0.01)));
     CHECK_FALSE(inWorld(cellAt(kWorldHalf, 0.0)));
     CHECK_FALSE(inWorld(cellAt(0.0, -kWorldHalf - 0.01)));
-    CHECK(inWorld(TileCoord{-1024, 1023}));
-    CHECK_FALSE(inWorld(TileCoord{1024, 0}));
+    CHECK(inWorld(TileCoord{-10240, 10239}));
+    CHECK_FALSE(inWorld(TileCoord{10240, 0}));
 }

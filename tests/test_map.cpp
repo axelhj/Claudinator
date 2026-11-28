@@ -15,7 +15,7 @@ TEST_CASE("map image: sea, plots, roads and the highway's viaduct where they are
         return glm::ivec3(v[0], v[1], v[2]);
     };
     CHECK(glm::length(mapWorld(mapPixel({123.0, -456.0}, kSize), kSize) - glm::dvec2(123.0, -456.0)) < 1e-6);
-    const glm::ivec3 sea = at({-grid::kWorldHalf + 50.0, -grid::kWorldHalf + 50.0});
+    const glm::ivec3 sea = at(plan.island().beachDir() * 4000.0);  // off the beach
     CHECK(sea.z > sea.x + 40);  // blue
     const glm::ivec3 ring = at(plan.roads().roads[0].pts[5]);
     CHECK(ring.x > 230);  // a main road: white

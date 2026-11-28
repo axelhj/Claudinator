@@ -7,11 +7,11 @@
 
 namespace town {
 
-glm::dvec2 mapPixel(glm::dvec2 p, int size) { return (p + grid::kWorldHalf) * (size / (2.0 * grid::kWorldHalf)); }
-glm::dvec2 mapWorld(glm::dvec2 px, int size) { return px * (2.0 * grid::kWorldHalf / size) - grid::kWorldHalf; }
+glm::dvec2 mapPixel(glm::dvec2 p, int size) { return (p + kMapHalf) * (size / (2.0 * kMapHalf)); }
+glm::dvec2 mapWorld(glm::dvec2 px, int size) { return px * (2.0 * kMapHalf / size) - kMapHalf; }
 
 std::vector<std::uint8_t> mapImage(const Plan& plan, int size) {
-    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false);
+    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, kMapHalf);
     std::vector<std::uint8_t> out(std::size_t(size) * std::size_t(size) * 4);
     for (std::size_t i = 0; i < std::size_t(size) * std::size_t(size); ++i) {
         for (int k = 0; k < 3; ++k) out[i * 4 + std::size_t(k)] = std::uint8_t(rgb[i * 3 + std::size_t(k)] * 0.85);
@@ -34,7 +34,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size) {
             }
     }
     // Roads: a disc stamped every half pixel along each segment, wider for higher ranks.
-    const double texel = 2.0 * grid::kWorldHalf / size;
+    const double texel = 2.0 * kMapHalf / size;
     const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
         const double len = glm::length(b - a);
         const int r = int(std::ceil(radius));

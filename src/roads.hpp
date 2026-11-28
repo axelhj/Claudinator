@@ -89,6 +89,7 @@ struct RoadNet {
     std::vector<Road> roads;  // roads[0] is the ring
     std::vector<Viaduct> viaducts;  // the highway's (none if no main road fits)
     std::vector<SquareSite> squares;  // one per residential and office neighbourhood that has room
+    glm::dvec2 lo{0.0}, hi{0.0};  // bounds of every road point
 };
 
 // The highest ground within 4 m plus a little: where a road's surface lies.

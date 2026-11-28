@@ -45,11 +45,11 @@ public:
         // Zoom round the cursor; drag to pan.
         if (io.MouseWheel != 0.0f) {
             const glm::dvec2 under = world(io.MousePos);
-            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * grid::kWorldHalf / std::max(1.0f, size.y));
+            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * town::kMapHalf / std::max(1.0f, size.y));
             centre_ += under - world(io.MousePos);
         }
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
-        centre_ = glm::clamp(centre_, glm::dvec2(-grid::kWorldHalf), glm::dvec2(grid::kWorldHalf));
+        centre_ = glm::clamp(centre_, glm::dvec2(-town::kMapHalf), glm::dvec2(town::kMapHalf));
 
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
