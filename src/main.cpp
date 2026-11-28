@@ -1,24 +1,4 @@
-// town: window, GL 4.6 core context, input, ImGui overlay, main loop.
-//   --seed N       world seed
-//   --view NAME    start at a named camera pose (see views.hpp)
-//   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
-//   --frames N     quit after N frames (for automated checks)
-//   --map PATH     write the seed's island + town plan map (town::debugMap, 1024 px) as PNG and exit
-//   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
-//   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated;
-//                  overlay checkboxes toggle them)
-//   --building T   put a building of type T (office, highrise, ...) on the showcase lot
-//   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
-//                  changes type, seed (reroll), LOD and the main params live
-//   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
-//                  shoots its last pose
-//   --lineup       every person variant in rows from the view's target on (people.hpp)
-//   --play         start in third person at the view's position (--shot waits for the
-//                  player to stand); --act run / aim / drive keeps the player doing that,
-//                  --act shoot fires at the nearest pedestrian, --act knock throws the
-//                  player as if hit by a car, --act watch stands 25 s (traffic comes by),
-//                  the camera kept at the view
-//   --no-menu      no start menu (shots, --flyover and --frames never show it)
+// town: window, GL 4.6 core context, input, ImGui overlay, main loop. Flags: options.hpp.
 // Controls: left-click the scene to capture the mouse for looking (Esc releases it and opens
 //           the menu: menu.hpp), or hold the right button to look. Fly: WASD move, Q/E down/up,
 //           Shift fast, wheel = fly speed. Tab switches to third person (play.hpp) and back:
@@ -82,17 +62,31 @@ constexpr long kShotTimeoutFrames = 3000;
 
 // What one seed makes: the world streamed round the camera, its people, the game (play.hpp).
 struct Game {
-    unsigned long seed;
+    std::uint64_t seed;
     World world;
     People people;
     Play play;
-    Game(unsigned long s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
+    Game(std::uint64_t s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
 };
 
 bool fail(const char* what) {
     std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
     return false;
 }
+
+// Tears down SDL, the GL context and ImGui on every return from run(), in reverse order.
+// Declared before the Renderer, so GL objects are freed while the context still exists.
+struct Teardown {
+    SDL_Window* window = nullptr;
+    SDL_GLContext context = nullptr;
+    bool imgui = false;
+    ~Teardown() {
+        if (imgui) ImGui_ImplOpenGL3_Shutdown(), ImGui_ImplSDL3_Shutdown(), ImGui::DestroyContext();
+        if (context) SDL_GL_DestroyContext(context);
+        if (window) SDL_DestroyWindow(window);
+        SDL_Quit();
+    }
+};
 
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
@@ -106,6 +100,7 @@ bool run(const Options& opt) {
         std::fprintf(stderr, "\n");
         return false;
     }
+    Teardown teardown;
     if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -117,11 +112,11 @@ bool run(const Options& opt) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
-    SDL_Window* window = SDL_CreateWindow("town", 1280, 720,
-                                          SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    SDL_Window* window = teardown.window =
+        SDL_CreateWindow("town", 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!window) return fail("SDL_CreateWindow");
 
-    SDL_GLContext context = SDL_GL_CreateContext(window);
+    SDL_GLContext context = teardown.context = SDL_GL_CreateContext(window);
     if (!context) return fail("SDL_GL_CreateContext");
 
     const int version = gladLoadGL(SDL_GL_GetProcAddress);
@@ -130,8 +125,8 @@ bool run(const Options& opt) {
         return false;
     }
     gl::installDebugCallback();
-    std::printf("OpenGL %d.%d  %s  seed %lu\n", GLAD_VERSION_MAJOR(version),
-                GLAD_VERSION_MINOR(version), gl::rendererName(), opt.seed);
+    std::printf("OpenGL %d.%d  %s  seed %llu\n", GLAD_VERSION_MAJOR(version),
+                GLAD_VERSION_MINOR(version), gl::rendererName(), (unsigned long long)opt.seed);
     std::fflush(stdout);
     SDL_GL_SetSwapInterval(opt.flyover ? 0 : 1);
 
@@ -145,8 +140,8 @@ bool run(const Options& opt) {
     Showcase showcase(type ? &*type : nullptr, opt.bseed, std::clamp(opt.blod, 0, 2));
     if (type) {
         const std::vector<Vertex> v = showcase.mesh();
-        std::printf("building %s seed %lu lod %d: %zu vertices\n", opt.building.c_str(),
-                    opt.bseed, opt.blod, v.size());
+        std::printf("building %s seed %llu lod %d: %zu vertices\n", opt.building.c_str(),
+                    (unsigned long long)opt.bseed, opt.blod, v.size());
         renderer.setShowcase(v);
     }
 
@@ -155,6 +150,7 @@ bool run(const Options& opt) {
     ImGui::GetIO().IniFilename = nullptr;  // no imgui.ini next to the exe
     ImGui_ImplSDL3_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 460 core");
+    teardown.imgui = true;
 
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     auto game = std::make_unique<Game>(opt.seed, threads);
@@ -323,10 +319,10 @@ bool run(const Options& opt) {
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch
                     game.reset();
                     renderer = Renderer();
-                    if (!renderer.init(TOWN_SHADER_DIR)) return false;
+                    if (!renderer.init(TOWN_SHADER_DIR)) return ImGui::EndFrame(), false;
                     if (type) renderer.setShowcase(showcase.mesh());
                     game = std::make_unique<Game>(menu.seed(), threads);
-                    std::printf("new game, seed %lu\n", menu.seed());
+                    std::printf("new game, seed %llu\n", (unsigned long long)menu.seed());
                     setUp();
                 }
                 playing = true;
@@ -376,16 +372,14 @@ bool run(const Options& opt) {
         SDL_GL_SwapWindow(window);
     }
 
-    renderer = Renderer();  // free GL objects while the context still exists
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
-    ImGui::DestroyContext();
-    SDL_GL_DestroyContext(context);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return shotOk;
+    return shotOk;  // the renderer, then teardown
 }
 
 }  // namespace
 
-int main(int argc, char** argv) { return run(parseArgs(argc, argv)) ? 0 : 1; }
+int main(int argc, char** argv) {
+    const std::optional<Options> opt = parseArgs(argc, argv);
+    if (!opt) return 1;
+    if (opt->help) return 0;
+    return run(*opt) ? 0 : 1;
+}

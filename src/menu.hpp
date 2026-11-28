@@ -18,8 +18,8 @@ struct Menu {
     bool inGame = false;   // a game is running (Resume shown)
     char seedText[24] = "42";
 
-    void setSeed(unsigned long seed) { std::snprintf(seedText, sizeof seedText, "%lu", seed); }
-    unsigned long seed() const { return std::strtoul(seedText, nullptr, 10); }
+    void setSeed(std::uint64_t seed) { std::snprintf(seedText, sizeof seedText, "%llu", (unsigned long long)seed); }
+    std::uint64_t seed() const { return std::strtoull(seedText, nullptr, 10); }
 
     // Draws the menu if open; `ticks` (any changing number) seeds the random button.
     MenuAction draw(std::uint64_t ticks) {
@@ -43,7 +43,7 @@ struct Menu {
             ImGui::SetNextItemWidth(200.0f);
             ImGui::InputText("##seed", seedText, sizeof seedText, ImGuiInputTextFlags_CharsDecimal);
             ImGui::SameLine();
-            if (ImGui::Button("Random")) setSeed((unsigned long)(rng::hash(ticks, 0x5EED) % 1000000u));
+            if (ImGui::Button("Random")) setSeed(rng::hash(ticks, 0x5EED) % 1000000u);
             if (ImGui::Button(inGame ? "New game" : "Start", wide)) action = MenuAction::NewGame;
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
             ImGui::TextDisabled("Esc: menu   Tab: walk / fly");
