@@ -61,11 +61,16 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
 TEST_CASE("zones get their building types") {
     std::map<grid::Zone, std::array<int, kBuildingTypes>> count;
     std::map<grid::Zone, int> lots;
+    int suburb[2] = {};  // others, villas
     const town::Plan plan(9);
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
             for (const Placement& p : planCell(plan, {x, z})) {
                 if (p.type == BuildingType::Shed) continue;  // extras in yards
+                if (p.plot >= 0 && plan.hoods()[std::size_t(plan.plots()[std::size_t(p.plot)].hood)].suburb) {
+                    ++suburb[p.type == BuildingType::Villa];
+                    continue;
+                }
                 ++count[zoneOf(plan, {x, z}, p)][std::size_t(p.type)];
                 ++lots[zoneOf(plan, {x, z}, p)];
             }
@@ -81,6 +86,7 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Rural, T::HighRise) == 0.0f);
     CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);  // farmsteads: a barn and a house
     CHECK(lots[grid::Zone::Rural] > 4);
+    CHECK(suburb[1] > 4 * suburb[0]);  // suburbs: villas
     // Some downtown plots are wide (they run 18-34 m).
     int big = 0;
     for (int z = -2; z <= 1; ++z)

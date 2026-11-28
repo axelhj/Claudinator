@@ -156,17 +156,20 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
 
     // Street ends near the ring run on to it.
     std::vector<double> joins;  // ringDegrees of each junction
+    std::vector<bool> ringed(hoods.size(), false);  // a street of the neighbourhood meets the ring
     for (std::size_t i = 1; i < net.roads.size(); ++i) {
         Road& r = net.roads[i];
         const std::size_t n = r.pts.size();
         if (const auto at = joinRing(net, i, r.pts[1], r.pts[0])) {
             r.pts.insert(r.pts.begin(), *at);
             joins.push_back(ringDegrees(island, *at));
+            ringed[std::size_t(r.hood)] = true;
         }
         if (const auto at = joinRing(net, i, r.pts[n - 2], r.pts[n - 1])) {
             r.pts.push_back(*at);
             r.deadEnd = false;
             joins.push_back(ringDegrees(island, *at));
+            ringed[std::size_t(r.hood)] = true;
         }
     }
     const std::vector<glm::dvec2> ring = net.roads[0].pts;  // a copy: roads grows below
@@ -183,14 +186,22 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
                              {p, nearestPoint(verts[0], p)}});
     }
 
-    // Arterials along a minimum spanning tree (Prim) of the neighbourhoods that have streets.
+    // Suburbs whose streets don't reach the ring: an arterial from the ring's nearest point.
+    for (std::size_t h = 1; h < hoods.size(); ++h) {
+        if (!hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
+        const glm::dvec2 a = nearestPoint(ring, hoods[h].centre), b = nearestPoint(verts[h], a);
+        net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
+    }
+
+    // Arterials along a minimum spanning tree (Prim) of the neighbourhoods that have streets
+    // (not the suburbs: they hang off the ring).
     const auto endpoint = [&](int h, glm::dvec2 toward) {
         return nearestPoint(h == 0 ? ring : verts[std::size_t(h)], toward);
     };
     std::vector<int> joined{0};
     std::vector<int> waiting;
     for (int h = 1; h < int(hoods.size()); ++h)
-        if (!verts[std::size_t(h)].empty()) waiting.push_back(h);
+        if (!verts[std::size_t(h)].empty() && !hoods[std::size_t(h)].suburb) waiting.push_back(h);
     while (!waiting.empty()) {
         double best = std::numeric_limits<double>::max();
         std::size_t bw = 0;

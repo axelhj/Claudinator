@@ -20,8 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **43 City variety:**
-  - 43c **Suburbs round downtown:** the land between the ring and the first neighbourhoods
-    becomes suburban streets of these villas, not greenbelt and woods.
   - 43d **Mixed neighbourhoods:** one or two flex buildings per neighbourhood (a low office
     front with a workshop hall behind) at the square or on the outskirts.
   - 43e **Downtown links:** downtown streets carry on across the ring into the nearest

@@ -194,7 +194,7 @@ void gardens(Ctx& c) {
         if (!c.bushes) continue;
         // Foundation planting along the house's front.
         for (const Placement& b : c.buildings) {
-            if (b.plot != int(i) || b.type != BuildingType::Victorian) continue;
+            if (b.plot != int(i) || (b.type != BuildingType::Victorian && b.type != BuildingType::Villa)) continue;
             const Model m = gardenBush(r, palmetto * 0.5f);
             const glm::vec2 bright(b.forward.y, -b.forward.x);
             for (float x = b.footprint.min.x + 0.6f; x < b.footprint.max.x - 0.4f;

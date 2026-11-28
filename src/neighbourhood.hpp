@@ -4,6 +4,9 @@
 // A point belongs to the nearest neighbourhood whose reach covers it (else to the countryside).
 // Greenbelts are the strips along every region border, the beach and steep ground: nothing is
 // built there (stage 7 plants forest on them).
+// Suburbs: after the others, smaller residential neighbourhoods are seeded in a band just past
+// downtown's reach, round the ring's arc (kSuburbOut out, kSuburbSpacing apart). They take only
+// land the others leave as countryside, so they change no other region (nor the ring).
 #pragma once
 
 #include "grid.hpp"
@@ -26,6 +29,9 @@ inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;
 inline constexpr double kRingArc0 = 45.0, kRingArc1 = 315.0;  // degrees from the beach direction
 inline constexpr double kPastRing = 100.0;  // m downtown reaches beyond the ring road
 inline constexpr double kRingClear = 80.0;  // m, at least, from the ring to another hood's border
+inline constexpr double kSuburbOut = 190.0;      // m past downtown's reach to a suburb's centre
+inline constexpr double kSuburbReach = 250.0;    // a suburb's mean radius
+inline constexpr double kSuburbSpacing = 380.0;  // m between suburb centres, at least
 
 struct Neighbourhood {
     glm::dvec2 centre{0.0};
@@ -33,6 +39,7 @@ struct Neighbourhood {
     double angle = 0.0;   // street-grid frame, radians, a multiple of 15°
     double reach = 400.0;  // mean radius; the border wobbles round it
     float density = 0.85f;  // chance a plot is built
+    bool suburb = false;    // Residential: villas round downtown (placed last)
     glm::dvec2 u() const { return {std::cos(angle), std::sin(angle)}; }
     glm::dvec2 v() const { return {-std::sin(angle), std::cos(angle)}; }
 };

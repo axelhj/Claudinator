@@ -143,6 +143,14 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             const float x = right >= left ? (f.max.x + l.max.x) * 0.5f : (f.min.x + l.min.x) * 0.5f;
             const glm::dvec2 p = lotPoint(b, origin, x, f.max.y - 2.6f);
             out.push_back(car(pickModel(r, false), p, street, ground(p), origin, pickPaint(r)));
+        } else if (b.type == BuildingType::Villa && r.chance(0.7f)) {
+            // On the driveway, nose to the garage (or beside the house without one).
+            const std::vector<LocalBox> g = villaBoxes(randomBuilding(b.type, b.seed, l, 0).villa);
+            const float x = g.empty() ? f.max.x + 1.6f : (g[0].min.x + g[0].max.x) * 0.5f;
+            const float y = g.empty() ? f.max.y - 2.6f : g[0].max.z + 3.0f;
+            if (x + 1.2f > l.max.x || y + 2.5f > l.max.y) continue;
+            const glm::dvec2 p = lotPoint(b, origin, x, y);
+            out.push_back(car(pickModel(r, false), p, -street, ground(p), origin, pickPaint(r)));
         } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
             // Nose-in spaces along the front, 3 m apart.
             for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {

@@ -27,6 +27,12 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - About 600 m apart, with greenbelts between them.
   - Each has a zone (downtown, office, residential or industrial), a street frame turned in
     15° steps, a reach and a density.
+  - **Suburbs:** placed last, every 4° round the ring's arc, 190 m past downtown's reach
+    (380 m apart, 250 m reach) on dry, gentle land left over by the others. They take only
+    what was countryside, so no other region (nor the ring) changes. Their plots are villas
+    (a Victorian now and then); no square. They hang off the ring (a street end running on to
+    it, else a short arterial) and stay out of the spanning tree and the mission homes.
+    Seed 42 has 4 (about 120 plots); view `villas`.
 - **Streets** are grown, not gridded:
   - A collector runs both ways from the centre, with branches every 60–115 m to one or both
     sides.
@@ -37,7 +43,7 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 - **Main roads:**
   - A wandering ring road (330–650 m out) runs through built land round downtown.
   - Spokes join it.
-  - Arterials link the neighbourhoods along a minimum spanning tree.
+  - Arterials link the neighbourhoods (not the suburbs) along a minimum spanning tree.
 - **Plots** line the streets. Downtown plots are 18–34 m; 7 % of them, and the plaza, are
   parks.
 - **Farms:**
@@ -64,7 +70,7 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     roads on a 10 m grid). The back 30 m is the civic building's lot, facing across the square.
     The square is paved at sidewalk height (Ground with paved uv, run on under the sidewalk),
     with a stone edge, a row of one tree species down each side and benches facing in.
-    Street trees keep off it. Seed 42: 18 squares in 24 neighbourhoods; view `square`.
+    Street trees keep off it. Seed 42: 18 squares; view `square`.
 - **Ground:**
   - terrain;
   - crop fields (draped);

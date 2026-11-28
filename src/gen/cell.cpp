@@ -31,6 +31,8 @@ constexpr std::array<Mix, 5> kMixes{{
     {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Industrial
     {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
 }};
+// Suburbs round downtown: villas, a Victorian now and then.
+constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f}};
 // Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f}};
 
@@ -134,7 +136,9 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             if (fitPad(plan.island(), origin, p)) out.push_back(p);
             continue;
         }
-        const Mix& mix = plot.zone == grid::Zone::Downtown && lowDowntown(plan, plot.centre) ? kLowDowntown : kMixes[std::size_t(plot.zone)];
+        const Mix& mix = plan.hoods()[std::size_t(plot.hood)].suburb                     ? kSuburb
+                         : plot.zone == grid::Zone::Downtown && lowDowntown(plan, plot.centre) ? kLowDowntown
+                                                                                              : kMixes[std::size_t(plot.zone)];
         if (isPark(plot) || !r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
         Placement p;
         p.plot = int(i);
@@ -145,7 +149,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
-        if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn) {
+        if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn || p.type == BuildingType::Villa) {
             // Houses and barns sit a little askew and off centre.
             const float a = r.uniform(-0.06f, 0.06f), c = std::cos(a), s = std::sin(a);
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
@@ -153,7 +157,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         }
         if (!fitPad(plan.island(), origin, p)) continue;
         out.push_back(p);
-        if (p.type != BuildingType::Victorian || !r.chance(0.6f)) continue;
+        if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
         // A shed or garage at the back of the yard, clear of the house.
         Placement shed;
         shed.type = BuildingType::Shed;

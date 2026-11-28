@@ -91,7 +91,7 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
             walks[std::size_t(road.hood)] += glm::length(road.pts[k] - road.pts[k - 1]);
     std::vector<int> others;
     for (int i = 1; i < int(plan.hoods().size()); ++i)
-        if (walks[std::size_t(i)] > 1500.0) others.push_back(i);
+        if (walks[std::size_t(i)] > 1500.0 && !plan.hoods()[std::size_t(i)].suburb) others.push_back(i);
     for (std::size_t i = others.size(); i > 1; --i) std::swap(others[i - 1], others[r.below(std::uint32_t(i))]);
     std::array<int, kSeries> homes{};
     for (int s = 1; s < kSeries - 1; ++s) homes[std::size_t(s)] = others.empty() ? 0 : others[std::size_t(s - 1) % others.size()];

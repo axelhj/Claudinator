@@ -15,7 +15,7 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
         CHECK(hoods.size() >= 5);
         CHECK(hoods[0].zone == grid::Zone::Downtown);
         CHECK(hoods[0].centre == grid::kTownCentre);
-        int residential = 0;
+        int residential = 0, suburbs = 0;
         for (std::size_t i = 0; i < hoods.size(); ++i) {
             CHECK(hoods[i].centre == again.hoods()[i].centre);
             CHECK(hoods[i].zone != grid::Zone::Rural);
@@ -23,11 +23,25 @@ TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frame
             const double steps = hoods[i].angle / (3.14159265358979323846 / 12.0);
             CHECK(std::abs(steps - std::round(steps)) < 1e-9);
             if (i == 0) continue;
+            if (hoods[i].suburb) {  // past downtown, apart from each other, on left-over land
+                ++suburbs;
+                CHECK(hoods[i].zone == grid::Zone::Residential);
+                CHECK(plan.island().shore(hoods[i].centre) > 200.0);
+                CHECK(plan.region(hoods[i].centre).hood == int(i));
+                const double out = glm::length(hoods[i].centre - grid::kTownCentre);
+                CHECK(out > kRingMinRadius + kPastRing);
+                CHECK(out < kRingMaxRadius + kPastRing + kSuburbOut + 1.0);
+                for (std::size_t j = 0; j < i; ++j)
+                    if (hoods[j].suburb) CHECK(glm::length(hoods[i].centre - hoods[j].centre) >= kSuburbSpacing);
+                continue;
+            }
+            CHECK(!suburbs);  // suburbs come last
             CHECK(plan.island().shore(hoods[i].centre) > 300.0);
             for (std::size_t j = 0; j < i; ++j)
                 CHECK(glm::length(hoods[i].centre - hoods[j].centre) >= (j == 0 ? kDowntownSpacing : kHoodSpacing));
         }
         CHECK(residential >= 2);
+        CHECK(suburbs >= 2);
     }
 }
 
@@ -72,5 +86,8 @@ TEST_CASE("farms: nearest site owns a point, field grid round the farmyard") {
     // Downtown and the sea are never farmland; the countryside between towns is.
     CHECK_FALSE(plan.farmland(grid::kTownCentre));
     CHECK_FALSE(plan.farmland({7000.0, 7000.0}));
-    CHECK(plan.farmland({-699.0, -41.0}));
+    int farmland = 0;
+    for (double z = -3000.0; z <= 3000.0; z += 250.0)
+        for (double x = -3000.0; x <= 3000.0; x += 250.0) farmland += plan.farmland({x, z});
+    CHECK(farmland > 20);
 }

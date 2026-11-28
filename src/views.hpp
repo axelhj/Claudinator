@@ -50,6 +50,7 @@ constexpr View kViews[] = {
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-1667.0f, 24.0f, -805.0f}, {-1646.0f, 13.0f, -866.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
+    {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},  // villas in a suburb past the ring
     {"giver", {66.2f, 1.8f, -445.8f}, {65.2f, 1.3f, -447.6f}},  // Red's first giver, 2 m off (--play --act talk)
     {"porch", {-45.0f, 4.5f, 16.0f}, {-50.0f, 1.8f, 4.0f}},  // the showcase house porch
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings

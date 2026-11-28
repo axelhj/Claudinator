@@ -128,7 +128,7 @@ struct Builder {
     // 15 m either way, both sides, then a smaller one).
     void square(int hood) {
         const Neighbourhood& nb = hoods[std::size_t(hood)];
-        if (nb.zone != grid::Zone::Residential && nb.zone != grid::Zone::Office) return;
+        if ((nb.zone != grid::Zone::Residential && nb.zone != grid::Zone::Office) || nb.suburb) return;
         const auto it = std::find_if(net.roads.begin(), net.roads.end(), [&](const Road& r) {
             return r.kind == RoadKind::Collector && r.hood == hood;
         });

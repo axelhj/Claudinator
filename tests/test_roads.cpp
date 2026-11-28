@@ -21,6 +21,8 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
     const Plan plan(42);
     int streets = 0, deadEnds = 0;
     std::set<int> hoods;
+    const std::vector<glm::dvec2>& ring = plan.roads().roads[0].pts;
+    const auto onRing = [&](glm::dvec2 p) { return std::find(ring.begin(), ring.end(), p) != ring.end(); };
     for (const Road& r : plan.roads().roads) {
         if (r.hood < 0) continue;
         CAPTURE(r.hood);
@@ -30,6 +32,7 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
         CHECK(r.pts.size() >= 2);
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
             const glm::dvec2 mid = (r.pts[i - 1] + r.pts[i]) * 0.5;
+            if (r.hood > 0 && (onRing(r.pts[i - 1]) || onRing(r.pts[i]))) continue;  // run on to the ring
             const Region g = plan.region(mid);
             CHECK(g.hood == r.hood);
             if (r.hood == 0) CHECK(glm::length(mid) >= kPlazaClear - 1.0);
@@ -56,8 +59,15 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
         const Road& ring = plan.roads().roads.at(0);
         CHECK(ring.kind == RoadKind::Ring);
         double lo = 1e9, hi = 0.0;
+        // Junctions on the straight runs out to the shore at both ends lie further out.
+        std::size_t a = 1, b = ring.pts.size() - 2;
+        while (a < b && glm::length(ring.pts[a]) > kRingMaxRadius + 1e-6) ++a;
+        while (b > a && glm::length(ring.pts[b]) > kRingMaxRadius + 1e-6) --b;
         for (std::size_t i = 1; i + 1 < ring.pts.size(); ++i) {
             const double r = glm::length(ring.pts[i]);
+            if (i < a) CHECK(segmentDistance(ring.pts[i], ring.pts.front(), ring.pts[a]) < 1e-3);
+            if (i > b) CHECK(segmentDistance(ring.pts[i], ring.pts[b], ring.pts.back()) < 1e-3);
+            if (i < a || i > b) continue;
             CHECK(r >= kRingMinRadius - 1e-6);
             CHECK(r <= kRingMaxRadius + 1e-6);
             lo = std::min(lo, r), hi = std::max(hi, r);
