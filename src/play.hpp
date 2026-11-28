@@ -5,7 +5,8 @@
 // Hits (play_hits.cpp): a car into the player at more than kKnockSpeed throws them as a
 // ragdoll for a while, then they get up (input ignored meanwhile); shots along the camera
 // knock people over, push cars and flatten tyres; cars that crash are kicked up and aside
-// (crash.hpp).
+// (crash.hpp). The airfields' planes (planes.hpp) are flown much as cars are driven; a crash
+// throws the pilot out.
 #pragma once
 
 #include "anim/animator.hpp"
@@ -20,6 +21,7 @@
 #include "follow_camera.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
+#include "planes.hpp"
 #include "player.hpp"
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
@@ -61,6 +63,11 @@ public:
     bool toggleCar(float reach = Cars::kReach);
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
+    bool flying() const { return planes_.flying(); }
+    void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
+    void toggleGear() { planes_.toggleGear(); }      // the Q key
+    const phys::Aircraft* plane() const { return planes_.flown(); }  // the one flown, or null
+    void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out); }
     bool flipCar() { return cars_.flip(); }  // the I key: an upset car back on its wheels
     void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp)
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
@@ -128,7 +135,7 @@ private:
         bool loaded = false;
         std::vector<JPH::BodyID> bodies;
     };
-    void streamColliders(glm::dvec2 at);
+    void streamColliders(glm::dvec2 at, bool submit = true);  // submit: ask for missing cells
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
@@ -142,6 +149,7 @@ private:
     phys::World world_;
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
+    Planes planes_{world_, plan_};
     phys::Fences fences_{world_};
     phys::Bushes bushes_;
     fx::Particles particles_;

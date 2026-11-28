@@ -1,6 +1,7 @@
-// Keyboard state read into the inputs of the free camera, the player and a driven car.
+// Keyboard state read into the inputs of the free camera, the player, a driven car and a flown plane.
 #pragma once
 
+#include "aircraft.hpp"
 #include "camera.hpp"
 #include "player.hpp"
 #include "vehicle.hpp"
@@ -47,5 +48,17 @@ inline phys::DriveInput readDriveInput() {
     in.throttle = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     in.steer = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     in.handbrake = k[SDL_SCANCODE_SPACE];
+    return in;
+}
+// W / S throttle up and down, the arrows pitch (up: nose down) and roll, A / D rudder, Space brakes.
+inline phys::FlightInput readFlightInput() {
+    phys::FlightInput in;
+    if (ImGui::GetIO().WantCaptureKeyboard) return in;
+    const bool* k = SDL_GetKeyboardState(nullptr);
+    in.throttle = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
+    in.pitch = float(k[SDL_SCANCODE_DOWN]) - float(k[SDL_SCANCODE_UP]);
+    in.roll = float(k[SDL_SCANCODE_RIGHT]) - float(k[SDL_SCANCODE_LEFT]);
+    in.rudder = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
+    in.brake = k[SDL_SCANCODE_SPACE];
     return in;
 }

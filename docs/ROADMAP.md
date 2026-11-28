@@ -26,10 +26,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **66 Flying:**
-  - 66b **Planes:** a Cessna-size plane or a business jet in the airstrip's hangar, a fighter
-    on the air force base's apron (`gen::hangarOf`); E takes one. W/S throttle, left/right arrows roll, up/down arrows pitch, a/d arrows rudder,
-    Q the landing gear, Space wheel brakes and airbrake; lift from speed (off at about 250
-    km/h); top speed 350 km/h (Cessna), 900 (jet), Mach 2.5 (fighter).
   - 66c **News helicopter:** on a small building's roof (a fixed place in the home town); E
     at its door takes you up to the pad. 240 km/h top speed.
 - **67 Railway:**
@@ -50,3 +46,5 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
     then an ancient, very tall tree.
   - 70b **Twistier roads:** country roads and highways wind more; a city may take in hills,
     its roads twisting up them; neighbouring cities may grow into one metropolis.
+- **71 Highway steering:** from about 40 mph (18 m/s) a car steers very lightly until the key
+  has been held for half a second, then fully, so small corrections at speed stay small.

@@ -74,7 +74,7 @@ void runway(const Ctx& c, int lod) {
 
 void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
-    const Surface concrete{Material::Concrete, {0.6f, 0.59f, 0.56f}};
+    const Surface concrete{Material::Concrete, {0.5f, 0.49f, 0.47f}};
     for (double u = -town::kApronHalf; u < town::kApronHalf - 1e-6; u += kTile)
         for (double v = a.apronFrom(); v < a.apronTo() - 1e-6; v += kTile)
             c.flat(u, std::min(u + kTile, town::kApronHalf), v, std::min(v + kTile, a.apronTo()), kApronLift, concrete,

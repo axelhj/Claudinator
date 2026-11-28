@@ -37,7 +37,7 @@ bool Play::loaded(glm::dvec2 at) const {
     return it != cells_.end() && it->second.loaded;
 }
 
-void Play::streamColliders(glm::dvec2 at) {
+void Play::streamColliders(glm::dvec2 at, bool submit) {
     {
         std::lock_guard lock(doneMutex_);
         for (gen::CellColliders& c : done_) {
@@ -56,7 +56,7 @@ void Play::streamColliders(glm::dvec2 at) {
     for (int dz = -kColliderRing; dz <= kColliderRing; ++dz)
         for (int dx = -kColliderRing; dx <= kColliderRing; ++dx) {
             const grid::CellCoord c{centre.x + dx, centre.z + dz};
-            if (!grid::inWorld(c) || cells_.contains(key(c))) continue;
+            if (!submit || !grid::inWorld(c) || cells_.contains(key(c))) continue;
             cells_[key(c)] = Cell{c, false, {}};
             workers_.submit(key(c), grid::cellOrigin(c) + grid::kCellSize * 0.5, [this, c] {
                 gen::CellColliders colliders = gen::cellColliders(plan_, c);
@@ -81,10 +81,12 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (down()) in = {}, aiming_ = false;
     if (aiming_) in.face = true, in.faceYaw = camera.yaw;
     const phys::Vehicle* car = cars_.driven();
-    const glm::vec3 focus = car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
-    // A spawn (Tab back from flying) loads the colliders where the player is going.
+    const phys::Aircraft* plane = planes_.flown();
+    const glm::vec3 focus = plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
+    // A spawn (Tab back from flying) loads the colliders where the player is going. High up in
+    // a plane none are needed (its gear finds the island's ground anyway).
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
-    streamColliders(at);
+    streamColliders(at, !plane || plane->altitude() < 150.0f);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
         const float x = float(spawnAt_.x), z = float(spawnAt_.y);
@@ -92,6 +94,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         world_.step();  // the broad phase sees the new bodies
         const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
         if (cars_.driving()) cars_.leave();  // the car stays where it was
+        planes_.abandon();
         doll_.reset();
         getUp_ = 0.0f;
         if (player_) player_->teleport(feet), player_->face(spawnYaw_);
@@ -103,13 +106,15 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     }
     if (!player_) return;
 
-    // Hold the player still while the ground under it is not in yet.
-    if (loaded(at)) {
+    // Hold the player still while the ground under it is not in yet (not a plane: it may outrun
+    // the colliders).
+    planes_.update(focus);
+    if (loaded(at) || plane) {
         if (lanes_.valid() && lanes_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
-        if (!car) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
+        if (!car && !plane) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
         if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
         if (crowd_ && walks_.valid() && walks_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
@@ -118,7 +123,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
-        if (!car && !down()) hitByCar(moving);
+        if (!car && !plane && !down()) hitByCar(moving);
         pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
@@ -127,17 +132,25 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const int steps = world_.due(dt);
         cars_.drive(drive_, dt);
         traffic_.drive(dt);
+        planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
-            if (!car && !doll_) player_->step(in, phys::World::kStep);
+            if (!car && !plane && !doll_) player_->step(in, phys::World::kStep);
             world_.step();
             cars_.afterStep();
             traffic_.afterStep();
-            settledSteps_ = car || player_->onGround() ? settledSteps_ + 1 : 0;
+            planes_.afterStep();
+            settledSteps_ = car || plane || player_->onGround() ? settledSteps_ + 1 : 0;
+        }
+        if (const auto crash = planes_.takeCrash()) {  // the pilot thrown clear, the wreck burning
+            player_->teleport(crash->first + glm::vec3(0.0f, 2.0f, 0.0f));
+            knockPlayer(crash->second * 0.25f + glm::vec3(0.0f, 4.0f, 0.0f));
+            blasts_.push_back(crash->first);
         }
         kicks_.apply(world_, dt);
         cars_.hurt(kicks_.crashes(), dt);
         std::vector<fx::Source> fires;
         cars_.fires(fires);
+        planes_.fires(fires);
         particles_.update(fires, kWind, dt);
         explosions();
         updateDoll(dt);
@@ -180,6 +193,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         carCam_.update(car->body(world_.alpha()), car->spec().half, car->velocity(), look, dt, cast);
         camera.pos = carCam_.pos, camera.yaw = carCam_.yaw, camera.pitch = carCam_.pitch;
     }
+    if (planes_.flying()) planes_.camera(world_.alpha(), look, dt, camera);
 }
 
 bool Play::settled() const {
@@ -190,7 +204,13 @@ bool Play::settled() const {
 }
 
 bool Play::toggleCar(float reach) {
-    if (!player_) return false;
+    if (!player_ || down()) return false;
+    if (planes_.flying()) {
+        const auto feet = planes_.leave();
+        if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f));
+        return feet.has_value();
+    }
+    if (!cars_.driving() && planes_.enter(player_->feet())) return true;
     if (cars_.driving()) {
         player_->teleport(cars_.leave());
         return true;
@@ -206,7 +226,7 @@ bool Play::toggleCar(float reach) {
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || cars_.driving()) return false;
+    if (!player_ || !animator_ || cars_.driving() || planes_.flying()) return false;
     joints.clear();
     if (doll_) {  // from the parts, relative to the hips
         std::vector<glm::mat4> nodes;

@@ -29,6 +29,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act cockpit --shot out.png  # driving, first person (or roadside / side)
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
+./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
@@ -39,7 +40,7 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x40), wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out (a traffic car under 8 m/s too) or take a mission, 5-8 car cameras, I flips an upset car, Backspace give it up, M the map), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 car cameras, I flips an upset car, Backspace give it up, M the map), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
@@ -47,7 +48,7 @@ sky, materials and impostors.
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
-  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks),
+  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model) + `planes` (the airfields' planes, flying),
   `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
@@ -67,7 +68,7 @@ sky, materials and impostors.
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
-- **Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
+- **Aircraft: `gen/aircraft` (models). Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
   Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).

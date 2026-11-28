@@ -12,6 +12,7 @@
 
 #include <glm/glm.hpp>
 
+#include <cmath>
 #include <vector>
 
 namespace town {
@@ -42,6 +43,12 @@ struct Airfield {
     terrain::Pad pad() const;
     // On the pad (grown by margin).
     bool covers(glm::dvec2 p, double margin = 0.0) const;
+    // On the runway or the apron (grown by margin): no grass.
+    bool paved(glm::dvec2 p, double margin = 0.0) const {
+        const glm::dvec2 q = local(p);
+        return (std::abs(q.x) <= length * 0.5 + margin && std::abs(q.y) <= width * 0.5 + margin) ||
+               (std::abs(q.x) <= kApronHalf + margin && q.y >= apronFrom() - margin && q.y <= apronTo() + margin);
+    }
 };
 
 // Places them (the airstrip first; either may be missing where no site fits) and levels

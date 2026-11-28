@@ -90,6 +90,8 @@ struct Game {
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
+        if (const phys::Aircraft* a = play.plane())
+            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->throttle(), a->gear());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
         hud::award(missions.trophyAge());
     }
@@ -122,8 +124,9 @@ private:
 // (nothing of play while flying).
 inline void feedRenderer(Renderer& r, const Game& g, bool playing) {
     std::vector<VehicleDraw> cars;
-    if (playing) g.play.vehicles(cars);
-    r.setVehicles(cars);
+    std::vector<AircraftDraw> planes;
+    if (playing) g.play.vehicles(cars), g.play.planes(planes);
+    r.setVehicles(cars, planes);
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
     r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});

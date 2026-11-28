@@ -184,6 +184,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && playing) play.flipCar();
+                    if (event.key.key == SDLK_Q && playing) play.toggleGear();
                     if (playing && event.key.key >= SDLK_5 && event.key.key <= SDLK_8)  // car cameras
                         play.setCarView(CarCamera::View(int(event.key.key - SDLK_5)));
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
@@ -238,7 +239,7 @@ bool run(const Options& opt) {
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
-            if (play.driving() || play.down()) aimOn = false;
+            if (play.driving() || play.flying() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
@@ -251,6 +252,13 @@ bool run(const Options& opt) {
                 drive.throttle = 1.0f;
             }
             play.setDrive(drive);
+            phys::FlightInput flight = readFlightInput();
+            if (opt.act == "fly") {  // into the airfield's plane, full throttle, then up
+                if (!play.flying() && play.settled()) play.toggleCar();
+                flight.throttle = 1.0f;
+                flight.pitch = play.plane() && play.plane()->altitude() < 60.0f && glm::length(play.plane()->velocity()) > 60.0f ? 0.6f : 0.0f;
+            }
+            play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
             game->updateMissions(dt, camera);
             if (opt.act == "watch") camera = viewCamera;
@@ -280,10 +288,10 @@ bool run(const Options& opt) {
             renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
         renderer.stream(kUploadBudget, double(SDL_GetTicks()) / 1000.0);
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        acted = playing && play.settled() ? acted + dt : 0.0f;
+        acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
         if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
-        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled()) &&
-                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : 2.0f))
+        settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
+                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act == "fly" ? 30.0f : 2.0f))
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();

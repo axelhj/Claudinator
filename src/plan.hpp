@@ -30,6 +30,11 @@ public:
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
     const std::vector<Town>& towns() const { return towns_; }  // the home town first
     const std::vector<Airfield>& airfields() const { return airfields_; }
+    bool onRunway(glm::dvec2 p, double margin = 0.0) const {  // or an apron (Airfield::paved)
+        for (const Airfield& a : airfields_)
+            if (a.paved(p, margin)) return true;
+        return false;
+    }
     // On an airfield's pad (grown by margin): no fields, farms or trees there.
     bool onAirfield(glm::dvec2 p, double margin = 0.0) const {
         for (const Airfield& a : airfields_)

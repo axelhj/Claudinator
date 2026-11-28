@@ -2,6 +2,7 @@
 // their own (driving, knocked about), which instancing (yaw only) cannot show.
 #pragma once
 
+#include "gen/aircraft.hpp"
 #include "gen/plants.hpp"
 
 #include <glm/glm.hpp>
@@ -34,3 +35,12 @@ inline glm::mat4 movedJoint(glm::mat4 m, glm::vec3 t) {
     m[0][3] = data.x, m[1][3] = data.y, m[2][3] = data.z, m[3][3] = data.w;
     return m;
 }
+
+// An aircraft (gen/aircraft.hpp) drawn the same way: joints relative to origin, the body, the
+// propeller and the landing gear (shrunk to nothing when raised).
+struct AircraftDraw {
+    gen::Craft craft = gen::Craft::Cessna;
+    bool burnt = false;
+    glm::dvec3 origin{0.0};
+    std::array<glm::mat4, 3> joints{};
+};

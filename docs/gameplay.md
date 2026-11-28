@@ -95,6 +95,32 @@ pure, with Jolt and no GL, and tested.
 - **Shot tyres** go flat: a smaller wheel radius (0.62) and less grip, so that corner sags;
   the tyre is drawn squashed onto the road ([rendering](rendering.md)).
 
+### Planes (`aircraft`, `planes`, `gen/aircraft`; view `pilot`, `--act fly`)
+- **At the airfields** ([environment](environment.md)): a Cessna-size plane or a business
+  jet (by the seed) in the airstrip's hangar, a fighter on the base's apron, both facing the
+  runway. A plane is there while the player is within 1.5 km, gone 4 km away (then the
+  airfield has its own back). E by the door gets in; E on the ground gets out.
+- **Controls:** W / S move the throttle lever, the up / down arrows pitch (up: nose down),
+  left / right roll, A / D the rudder (and the nose wheel), Space brakes (the airbrake in
+  the air), Q the gear (only off the ground). Top speeds 350 km/h (Cessna), 900 (jet),
+  Mach 2.5 (fighter); off the ground at about 240–300 km/h after 160–460 m (tested). The HUD
+  shows speed, height, throttle and gear.
+- **Flight model** (`phys::Aircraft`, arcade): a Jolt body (fuselage and wing boxes, the
+  centre of mass between the wheels) with lift from speed² × angle of attack (stall past
+  about 17°, capped at 3.5–9 g), drag that balances full thrust at top speed, and a keel
+  against sideslip. The keys command turn rates, their authority growing with speed;
+  attitude holds when let go, the wings slowly level, the nose weathervanes and drops near
+  the stall. On the wheels it only pitches, gently.
+- **Gear:** three springs cast straight down onto the higher of the static colliders, the
+  island's ground and the sea, so a plane lands where colliders have not streamed in;
+  colliders are not asked for at all over 150 m up, and the game runs on while a plane
+  outruns them. Side grip, rolling drag, brakes on the mains, steering on the nose wheel.
+- **Crashes:** losing over 15 m/s in a step (something hit), the gear bottoming out sinking
+  over 6 m/s, or the nose, a wing tip or the belly touching the ground (or sea) over 25 m/s
+  (the tail may scrape). The pilot is thrown out as a ragdoll; the wreck burns, charred.
+- **Camera:** behind and above, easing round after the nose; the mouse swings it, and it
+  eases back.
+
 ### People
 - **Ragdolls only while down:**
   - A person knocked over (by a car, a shot, or a sprinting player) becomes an 11-part

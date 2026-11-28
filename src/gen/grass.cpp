@@ -51,7 +51,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     if (d < -reach) m = 0;
                     else if (d < reach + 0.3) m = 2;
                 }
-            if (m != 0 && city.paved(p) > 0.5f) m = 0;
+            if (m != 0 && (city.paved(p) > 0.5f || plan.onRunway(p, reach))) m = 0;
             if (m == 0 || !plan.farmland(p, false)) continue;
             const town::Farm f = plan.farmAt(p);
             if (town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) m = 0;

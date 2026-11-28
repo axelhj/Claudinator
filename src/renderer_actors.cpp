@@ -36,7 +36,7 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
     for (std::size_t v = 0; v < characters_.size(); ++v) characters_[v].set(std::move(feet[v]), std::move(mats[v]));
 }
 
-void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
+void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -69,6 +69,31 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles) {
             const std::vector<Vertex> wheel = gen::carWheel(d.model);
             for (int w = 1; w <= 4; ++w) add(wheel, w);
             s.init(v, 5);
+        }
+        Batch& b = batches[key];
+        b.origins.push_back(d.origin);
+        b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
+    }
+    // Aircraft: the body on joint 0, the propeller on 1, the gear on 2 (gen/aircraft.hpp).
+    for (const AircraftDraw& d : aircraft) {
+        const std::uint64_t key = 1ull << 48 | std::uint64_t(d.burnt) << 40 | std::uint64_t(d.craft);
+        Skinned& s = vehicles_[key];
+        if (!s.ready()) {
+            std::vector<anim::SkinVertex> v;
+            const auto add = [&](const std::vector<Vertex>& mesh, int joint) {
+                for (const Vertex& x : mesh) {
+                    anim::SkinVertex sv;
+                    sv.pos = x.pos, sv.normal = x.normal, sv.color = x.color;
+                    sv.material = Material(x.material);
+                    if (d.burnt) sv.color = glm::vec3(0.06f), sv.material = Material::Rubber;  // charred
+                    sv.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
+                    v.push_back(sv);
+                }
+            };
+            add(gen::craftBody(d.craft), 0);
+            add(gen::craftProp(d.craft), 1);
+            add(gen::craftGear(d.craft), 2);
+            s.init(v, 3);
         }
         Batch& b = batches[key];
         b.origins.push_back(d.origin);
