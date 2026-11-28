@@ -26,8 +26,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     a position or a shot from the playtest.
 - **54 Surfaces** (done after 53b, before 53c): the plaza's concrete paving looks right;
   bring the rest up to it.
-  - 54a **Sidewalks:** more detail: slab joints and tone per slab, kerb stones, wear and
-    stains, grass in the cracks.
   - 54b **Roads:** more varied: patched and resurfaced stretches, worn wheel tracks, cracks,
     tone changing along a street and between streets.
   - 54c **Rocky ground:** hillside rock reads as a pale salt flat; give it rock's darker,

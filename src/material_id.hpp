@@ -31,6 +31,8 @@ enum class Material : std::uint32_t {
     Cloth,     // fine knit: tint with the vertex colour
     Denim,     // twill: tint with the vertex colour
     Plaid,     // flannel checks in greys: tint with the vertex colour
+    Paving,    // sidewalk slabs: uv x across, y along the walk; slabs laid out in shaders/paving.glsl
+    Kerb,      // granite kerb stones: uv x along the kerb, y up
     Count
 };
 

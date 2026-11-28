@@ -14,7 +14,8 @@ layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metalli
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
-          CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24;
+          CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24,
+          PAVING = 25, KERB = 26;
 
 struct Surface {
     vec3 albedo;
@@ -253,6 +254,22 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.85) * mix(shade, 1.15, line) * (0.92 + 0.12 * noise(p, 256, 360));
         s.roughness = 0.95;
         s.height = 0.0004 * noise(p, 256, 365);
+    } else if (id == PAVING) {
+        // Broom-finished concrete: faint brush strokes across the walk, sand-sized aggregate
+        // and a little blotching (joints, tones and stains per slab: paving.glsl).
+        float brush = noise(p * vec2(1.0, 0.04), ivec2(256, 8), 370);
+        float grit = noise(p, 512, 375), blotch = fbm(p, 8, 380);
+        s.albedo = vec3(0.41, 0.4, 0.38) * (0.86 + 0.2 * blotch) * (0.94 + 0.1 * grit) * (0.97 + 0.06 * brush);
+        s.roughness = 0.9;
+        s.height = 0.0006 * brush + 0.0008 * grit;
+        s.ao = 1.0 - 0.15 * step(0.88, grit);
+    } else if (id == KERB) {
+        // Granite: grey with dark and light grains.
+        float grain = noise(p, 512, 390), coarse = noise(p, 128, 395);
+        float dark = step(0.78, grain), light = step(grain, 0.12);
+        s.albedo = vec3(0.36, 0.36, 0.35) * (0.9 + 0.2 * coarse) * (1.0 - 0.55 * dark + 0.4 * light);
+        s.roughness = 0.75;
+        s.height = 0.0005 * coarse;
     }
     return s;
 }

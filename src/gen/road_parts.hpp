@@ -20,8 +20,9 @@ constexpr float kSkirtDepth = 1.2f;
 constexpr double kLineWidth = 0.14, kMarkLift = 0.03;
 
 const Surface kAsphalt{Material::Asphalt};
-const Surface kWalk{Material::Concrete, {0.86f, 0.84f, 0.8f}};
-const Surface kKerb{Material::Concrete, {1.0f, 1.0f, 0.97f}};
+const Surface kWalk{Material::Paving};  // tops only: uv x = metres from the kerb (paving.glsl)
+const Surface kKerb{Material::Kerb};
+const Surface kRoadEdge{Material::Concrete, {0.86f, 0.84f, 0.8f}};  // a carriageway's bare edge
 const Surface kYellow{Material::TrimPaint, {0.8f, 0.55f, 0.08f}};
 const Surface kWhite{Material::TrimPaint, {0.85f, 0.85f, 0.85f}};
 // A road's outer edge slopes down to the ground in a bank this wide, of the terrain's own

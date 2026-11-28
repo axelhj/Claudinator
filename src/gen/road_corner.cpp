@@ -12,11 +12,34 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <utility>
+#include <vector>
 
 namespace gen::roadparts {
 namespace {
 
 constexpr double kMaxCut = 25.0;  // m from the junction; a sidewalk cut further is no corner
+
+// Paving uvs (paving.glsl) along a kerb polyline: x = metres from it, y = metres along it.
+struct KerbUv {
+    std::vector<glm::dvec2> line;
+    std::vector<double> along{0.0};
+    explicit KerbUv(std::vector<glm::dvec2> l) : line(std::move(l)) {
+        for (std::size_t k = 1; k < line.size(); ++k) along.push_back(along.back() + glm::length(line[k] - line[k - 1]));
+    }
+    // The nearest point of the line: its distance and how far along it lies.
+    glm::vec2 operator()(glm::dvec2 p) const {
+        double best = 1e18, at = 0.0;
+        for (std::size_t k = 1; k < line.size(); ++k) {
+            const glm::dvec2 e = line[k] - line[k - 1];
+            const double len2 = std::max(glm::dot(e, e), 1e-12);
+            const double f = std::clamp(glm::dot(p - line[k - 1], e) / len2, 0.0, 1.0);
+            const double d = glm::length(p - (line[k - 1] + e * f));
+            if (d < best) best = d, at = along[k - 1] + f * (along[k] - along[k - 1]);
+        }
+        return {float(best), float(at)};
+    }
+};
 
 struct Arm {
     const town::Road* road;
@@ -134,10 +157,12 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     std::vector<glm::dvec2> rim{ca.outer};
     rim.insert(rim.end(), kerb.begin(), kerb.end());
     rim.push_back(cb.outer);
+    const KerbUv walk(kerb);
+    const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));  // slab joints fan out
     c.m.surface = kWalk;
     for (std::size_t k = 1; k < rim.size(); ++k)
         upTri(c, c.local(outer, top(outer)), c.local(rim[k - 1], top(rim[k - 1])),
-              c.local(rim[k], top(rim[k])), uv(outer), uv(rim[k - 1]), uv(rim[k]));
+              c.local(rim[k], top(rim[k])), apex, walk(rim[k - 1]), walk(rim[k]));
     // Asphalt between the arc and the kerb lines' corner.
     c.m.surface = kAsphalt;
     for (std::size_t k = 2; k + 1 < kerb.size(); ++k)
@@ -174,11 +199,14 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
         out.push_back(j + u * (hw + sw));
     }
     c.m.surface = kWalk;
+    const KerbUv walk(in);
     for (int k = 1; k <= segs; ++k) {
+        const auto uvIn = [&](int i) { return glm::vec2(0.0f, float(walk.along[std::size_t(i)])); };
+        const auto uvOut = [&](int i) { return glm::vec2(float(glm::length(out[std::size_t(i)] - in[std::size_t(i)])), uvIn(i).y); };
         upTri(c, c.local(in[k - 1], top(in[k - 1])), c.local(out[k - 1], top(out[k - 1])), c.local(out[k], top(out[k])),
-              glm::vec2(in[k - 1] - j), glm::vec2(out[k - 1] - j), glm::vec2(out[k] - j));
+              uvIn(k - 1), uvOut(k - 1), uvOut(k));
         upTri(c, c.local(in[k - 1], top(in[k - 1])), c.local(out[k], top(out[k])), c.local(in[k], top(in[k])),
-              glm::vec2(in[k - 1] - j), glm::vec2(out[k] - j), glm::vec2(in[k] - j));
+              uvIn(k - 1), uvOut(k), uvIn(k));
     }
     for (int k = 1; k <= segs; ++k) {
         c.m.surface = kKerb;
@@ -200,7 +228,7 @@ void squareEnd(Ctx& c, const Near& near, glm::dvec2 j, const Arm& X, bool left, 
     if (glm::dot(kerbEnd - b, d) > cx.local - 0.05 || glm::dot(outerEnd - b, d) > cx.local - 0.05) return;
     const auto top = [&](glm::dvec2 p) { return roadHeight(c.island, p) + kKerbHeight + c.lodLift(); };
     const auto road = [&](glm::dvec2 p) { return roadHeight(c.island, p) + liftOf(Y.road->kind) + c.lodLift(); };
-    const auto uv = [&](glm::dvec2 p) { return glm::vec2(p - j); };
+    const auto uv = [&](glm::dvec2 p) { return glm::vec2(std::abs(glm::dot(p - kerbCut, n)), glm::dot(p - kerbCut, d)); };
     c.m.surface = kWalk;
     upTri(c, c.local(kerbCut, top(kerbCut)), c.local(outerCut, top(outerCut)), c.local(outerEnd, top(outerEnd)), uv(kerbCut),
           uv(outerCut), uv(outerEnd));
@@ -275,10 +303,11 @@ void bulbJoins(Ctx& c, const Near& near, const town::Road& r) {
         const double ri = bulbInscribed(r);
         const glm::dvec2 meet = e - u * std::sqrt(std::max(ri * ri - hw * hw, 0.0)) + n * hw;
         const glm::dvec2 rim[] = {kerb, meet, in, out};
+        const KerbUv walk({kerb, meet, in});
         c.m.surface = kWalk;
         for (int k = 1; k < 4; ++k)
-            upTri(c, c.local(outer, top(outer)), c.local(rim[k - 1], top(rim[k - 1])), c.local(rim[k], top(rim[k])), glm::vec2(outer - e),
-                  glm::vec2(rim[k - 1] - e), glm::vec2(rim[k] - e));
+            upTri(c, c.local(outer, top(outer)), c.local(rim[k - 1], top(rim[k - 1])), c.local(rim[k], top(rim[k])), walk(outer),
+                  walk(rim[k - 1]), walk(rim[k]));
         c.m.surface = kKerb;
         wall(c, kerb, meet, road(kerb), top(kerb), road(meet), top(meet), outer);
         wall(c, meet, in, road(meet), top(meet), road(in), top(in), outer);

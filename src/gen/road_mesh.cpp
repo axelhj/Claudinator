@@ -34,6 +34,8 @@ struct Strip {
     const town::Viaduct* deck = nullptr;  // the highway's: heights from its deck (s = arc at o)
     double s = 0.0;
     bool whole = false;  // all of it in this cell (a part the cell owns as a whole: a bulb's ring)
+    // A sidewalk's uv x is metres from its kerb (paving.glsl): (offset - kerbAt) * kerbSign.
+    double kerbAt = 0.0, kerbSign = 1.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -58,8 +60,10 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     };
     for (std::size_t i = 0; i + 1 < n; ++i) {
         if (s.bands[i] == Band::None || (s.bands[i] == Band::Walk && c.lod == 2)) continue;
-        c.m.surface = s.bands[i] == Band::Walk ? kWalk : kAsphalt;
-        const float s0 = float(s.offsets[i]), s1 = float(s.offsets[i + 1]);
+        const bool walk = s.bands[i] == Band::Walk;
+        c.m.surface = walk ? kWalk : kAsphalt;
+        const auto across = [&](double off) { return float(walk ? (off - s.kerbAt) * s.kerbSign : off); };
+        const float s0 = across(s.offsets[i]), s1 = across(s.offsets[i + 1]);
         c.quad(top(i, i, t0, h0), top(i, i + 1, t0, h0), top(i, i + 1, t1, h1), top(i, i, t1, h1),
                {s0, t0}, {s1, t0}, {s1, t1}, {s0, t1}, up);
     }
@@ -82,7 +86,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         }
         if ((k == 0 || k + 1 == n) && !raised) {
             const Band edge = s.bands[k == 0 ? 0 : n - 2];
-            c.m.surface = edge == Band::Walk ? kKerb : kWalk;
+            c.m.surface = edge == Band::Walk ? kKerb : kRoadEdge;
             // A carriageway's edge across another road's (a junction's mouth): roads of
             // different kinds lie at different lifts, so a skirt or bank there would show above
             // the lower one as a pale line across it; an asphalt skirt reads as a lip.
@@ -219,6 +223,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
             w.bank[s < 0 ? 0 : 1] = true;  // the outer edge
+            w.kerbAt = s * hw, w.kerbSign = s;
             if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;
             if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
             emitStrip(c, w);
@@ -241,6 +246,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
         w.mitre = {mitre, -mitre};
         w.bank[0] = true;
         w.whole = true;  // the bulb belongs to its end's cell
+        w.kerbAt = sw * 0.5 + ring.grow, w.kerbSign = -1.0;
         emitStrip(c, w);
     }
 }

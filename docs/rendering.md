@@ -74,6 +74,8 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Materials:** a baked material array (one layer per `Material`, in `bake_material.frag`).
   - Vertex colour tints paint, clapboard, crops and fences.
   - uv is in metres, so textures keep their scale on any size of surface.
+  - Lines drawn in a shader (joints, mullions) are faded by their own axis's pixel footprint,
+    so joints across a walk seen at a glancing angle do not vanish with those along it.
 - **Crisp at a distance:**
   - Crop fields and farm tracks are draped on the LOD's own terrain triangles and clipped, so
     their borders stay sharp lines.

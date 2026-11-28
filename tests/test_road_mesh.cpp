@@ -132,7 +132,7 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
                             raised = raised || (&roads[v.road] == &o && v.over(town::arcLength(o, m)));
                         if (raised) continue;
                         INFO("m ", m.x, " ", m.y, " o ", &o - roads.data(), " r ", &r - roads.data(), " ends ", o.pts.front().x, " ", o.pts.front().y, " / ", o.pts.back().x, " ", o.pts.back().y);
-                        CHECK_FALSE(meshes.covered(m, Material::Concrete));
+                        CHECK_FALSE(meshes.covered(m, Material::Paving));
                     }
             }
         }
@@ -164,7 +164,7 @@ TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
                     CHECK(meshes.covered(q + n * (side * (r.width * 0.5 - 0.05) * stretch), Material::Asphalt));
                     if (r.sidewalk > 0.0)
                         CHECK(meshes.covered(q + n * (side * (r.width * 0.5 + r.sidewalk * 0.5) * stretch),
-                                             Material::Concrete));
+                                             Material::Paving));
                 }
         }
     }
@@ -211,7 +211,7 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                     const glm::dvec2 p = a + t * s + n * o;
                     if (!nearSpot(p)) continue;
                     ++points;
-                    if (meshes.covered(p, Material::Asphalt) || meshes.covered(p, Material::Concrete)) continue;
+                    if (meshes.covered(p, Material::Asphalt) || meshes.covered(p, Material::Paving)) continue;
                     ++holes;
                     if (holes < 40) {
                         FAIL_CHECK("a hole at " << p.x << " " << p.y);
@@ -247,11 +247,32 @@ TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or
                         const float road = meshes.top;
                         ++points;
                         if (meshes.covered(p, Material::Ground)) CHECK(meshes.top < road);
-                        if (meshes.covered(p, Material::Concrete)) CHECK(meshes.top < road);
+                        if (meshes.covered(p, Material::Paving)) CHECK(meshes.top < road);
                     }
             }
         }
     }
     MESSAGE(mouths, " mouths, ", points, " points");
     CHECK(mouths >= 5);
+}
+
+TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)") {
+    RoadMeshes meshes;
+    double widest = 0.0;
+    for (const town::Road& r : meshes.plan.roads().roads) widest = std::max(widest, r.sidewalk);
+    REQUIRE(widest > 1.0);
+    int atKerb = 0, atEdge = 0, n = 0;
+    for (int z = -3; z <= 2; ++z)
+        for (int x = -3; x <= 2; ++x)
+            for (const Vertex& v : meshes.cell({x, z}).v) {
+                if (v.material != std::uint32_t(Material::Paving) || v.normal.y < 0.9f) continue;
+                ++n;
+                CHECK(v.uv.x > -1e-3f);
+                CHECK(v.uv.x < 2.5 * widest);
+                atKerb += v.uv.x < 1e-3f;
+                atEdge += v.uv.x > 1.0f;
+            }
+    CHECK(n > 1000);
+    CHECK(atKerb > n / 5);
+    CHECK(atEdge > n / 5);
 }

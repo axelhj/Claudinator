@@ -163,6 +163,10 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   - A corner's arm whose short first segment is cut away whole carries on into the next
     (not through another junction, bending under 20°).
   - Kerb faces where they meet the carriageway.
+  - Paved in concrete slabs (`paving.glsl`): a granite kerb top, then 1.5 m slabs in rows,
+    each with its own tone and tilt, dark joints with grass in some, the odd newer or stained
+    slab, gum spots. Every piece's uv x is metres from its kerb (tested), so corners fan their
+    joints round the curve.
   - No holes: every point of a street's corridor near a downtown junction or a cul-de-sac
     mouth (within 1 km) has asphalt or sidewalk over it (tested on seed 42).
   - Painted lines stop at junctions.

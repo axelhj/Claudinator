@@ -137,6 +137,8 @@ void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     dpdv = (dp2 * duv1.x - dp1 * duv2.x) * inv;
 }
 
+#include "paving.glsl"
+
 // Aluminium mullions painted on flat glass strips (LOD1, and floors above detailFloors, where
 // there is no frame geometry; at LOD0 the real bars cover them): one on every pane line, rails
 // along the top and bottom, a transom at a curtain wall's ceiling line. A rounded profile in
@@ -226,6 +228,8 @@ void main() {
         occlusion = t.occlusion;
         n = t.n;
     }
+    if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
+    else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     if (impostor) {
         // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
         vec3 dpdu, dpdv;
