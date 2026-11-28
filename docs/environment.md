@@ -41,8 +41,7 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   road routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the
   nodes, climbs and mountains cost more, neighbourhoods are skirted; then straightened where
   the ground allows, corners too tight for a 90 m radius dropped, and the rest rounded where
-  the arc stays clear): a highway from the home town, arterials between the others. Its
-  ends join the nearest street point where it leaves each town. Missions stay in the home
+  the arc stays clear), each a highway, so every town is reached by highway. Its ends join the nearest street point where it leaves each town. Missions stay in the home
   town. `--map` also writes a 32 km `-region` map; view `town`.
 - **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
   town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly

@@ -185,8 +185,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         std::size_t s = 0, e = to.route.size() - 1;
         while (s < e && inTown(to.route[s], from)) ++s;
         while (e > s && inTown(to.route[e], int(t))) --e;
-        const bool highway = from == 0;
-        Road r{highway ? RoadKind::Highway : RoadKind::Arterial, highway ? kHighwayWidth : kArterialWidth, 0.0, -1, false, {}};
+        Road r{RoadKind::Highway, kHighwayWidth, 0.0, -1, false, {}};  // every town by highway
         r.town = -1;
         const auto add = [&](glm::dvec2 p) {
             if (r.pts.empty() || glm::length(p - r.pts.back()) > 5.0) r.pts.push_back(p);

@@ -45,6 +45,7 @@ struct Lanes {
     std::vector<Lane> lanes;
     std::vector<Node> nodes;
     std::unordered_map<std::uint64_t, std::vector<int>> byCell;  // road lanes in each cell
+    std::unordered_map<std::uint64_t, int> cars;  // cars wanted round each of those (carsAt)
     const town::Plan* plan = nullptr;  // built from (outlives the lanes); none in some tests
 
     // Height of the surface lane `lane` runs on at p (a viaduct's deck, or roadHeight); none
@@ -54,7 +55,16 @@ struct Lanes {
     // The road lane nearest p heading roughly along `heading` (unit; zero = any); -1 if none
     // within maxDist. s = arc length of the nearest point.
     int nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) const;
+    // Cars wanted round a player in cell c; -1 if unknown (no plan, no lanes).
+    int carsAt(grid::CellCoord c) const {
+        const auto it = cars.find(grid::key(c));
+        return it == cars.end() ? -1 : it->second;
+    }
 };
+
+// Cars wanted round p: the home town's downtown and offices busiest, its homes and works
+// less, the other towns quieter, villages and the open road least.
+int trafficAt(const town::Plan& plan, glm::dvec2 p);
 
 // Lane offset from the centre line for a road of this kind and width.
 double laneOffset(const town::Road& road);

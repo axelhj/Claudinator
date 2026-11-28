@@ -339,3 +339,29 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
     CHECK(glm::distance(taken->door, stopped) < 1.5f);
     CHECK(t.count() == before - 1);
 }
+
+TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, other towns and out of town") {
+    const town::Plan& plan = plan42();
+    const int downtown = traffic::trafficAt(plan, grid::kTownCentre);
+    CHECK(downtown == traffic::Traffic::kCars);
+    int homes = 0, others = 0;
+    for (const town::Neighbourhood& h : plan.hoods()) {
+        const int n = traffic::trafficAt(plan, h.centre);
+        if (h.town == 0 && h.zone == grid::Zone::Residential) {
+            CHECK(n < downtown);
+            ++homes;
+        }
+        if (h.town > 0) {
+            CHECK(n <= downtown / 2);
+            ++others;
+        }
+    }
+    CHECK(homes > 3);
+    CHECK(others > 3);
+    // Lanes know each cell's: the highway out in the country is quiet.
+    const grid::CellCoord centre = grid::cellAt(0.0, 0.0);
+    CHECK(lanes42().carsAt(centre) == downtown);
+    int country = 0;
+    for (const auto& [key, n] : lanes42().cars) country += n == 6;
+    CHECK(country > 10);
+}

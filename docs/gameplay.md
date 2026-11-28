@@ -230,7 +230,9 @@ Both live only near the player. None exist in fly mode.
 ### Traffic (`traffic/*`)
 - **Lane graph:** built from the roads, driving on the right. Lanes run inside kerbside
   parking, and links join them at junctions. Dead ends turn round.
-- **Cars:** up to 20, and every one is a Jolt vehicle, so crashes are physical.
+- **Cars:** up to 20 in the home town's downtown and offices, 12 in its other
+  neighbourhoods, 8 in another town, 5 in a village and 6 out of town (`trafficAt`, per cell
+  round the player; tested). Every one is a Jolt vehicle, so crashes are physical.
 - **Taxis:** a yellow sedan with a roof sign (`Model::Taxi`), one traffic car in 8 and 12 %
   of downtown kerb parking. Like any car, a taxi stops for a player in its path. E beside one
   going slower than 1.5 m/s takes it over (`Traffic::takeTaxi`, `Cars::adopt`): the driver

@@ -37,18 +37,14 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
                 for (double f = 0.0; f < 1.0; f += 0.1)
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
         }
-        // One road per link: a highway from the home town, an arterial between others.
-        int links = 0, highways = 0;
+        // One road per link, every one a highway.
+        int links = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.town != -1) continue;
             ++links;
-            highways += r.kind == town::RoadKind::Highway;
-            CHECK((r.kind == town::RoadKind::Highway || r.kind == town::RoadKind::Arterial));
+            CHECK(r.kind == town::RoadKind::Highway);
         }
-        int fromHome = 0;
-        for (std::size_t t = 1; t < towns.size(); ++t) fromHome += towns[t].linkedTo == 0;
         CHECK(links == int(towns.size()) - 1);
-        CHECK(highways == fromHome);
         CHECK(plan.roads().towns.size() == towns.size());
     }
 }

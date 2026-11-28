@@ -127,9 +127,10 @@ std::optional<glm::vec2> Traffic::chaser() const {
 
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                     const std::vector<Obstacle>& all, bool chaser) {
-    if (int(cars_.size()) >= kCars && !chaser) return;
-    Rng r(rng::hash(seed_, 0x7AFF1C, std::int64_t(spawned_++)));
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
+    const int want = lanes_->carsAt(centre);
+    if (int(cars_.size()) >= (want < 0 ? kCars : std::min(want, kCars)) && !chaser) return;
+    Rng r(rng::hash(seed_, 0x7AFF1C, std::int64_t(spawned_++)));
     for (int tries = 0; tries < 6; ++tries) {
         const grid::CellCoord cell{centre.x + r.range(-1, 1), centre.z + r.range(-1, 1)};
         const auto it = lanes_->byCell.find((std::uint64_t(std::uint32_t(cell.x)) << 32) | std::uint32_t(cell.z));

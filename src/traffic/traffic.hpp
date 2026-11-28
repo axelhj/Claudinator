@@ -1,4 +1,5 @@
-// Traffic round the player (pure, Jolt): up to kCars cars, each a phys::Vehicle steered by a
+// Traffic round the player (pure, Jolt): up to kCars cars (fewer away from the home town's
+// centre: Lanes::carsAt), each a phys::Vehicle steered by a
 // traffic::Driver. They are spawned on road lanes in cells whose colliders are in, between
 // kSpawnNear and kSpawnFar from the player, and removed past kDespawn, when their ground goes,
 // or when wrecked and out of the way. Each frame every car senses the road ahead along its

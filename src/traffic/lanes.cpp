@@ -150,6 +150,14 @@ void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, s
         for (const int n : {e.n0, e.n1}) ++nodes[std::size_t(n)].degree;
 }
 
+int trafficAt(const town::Plan& plan, glm::dvec2 p) {
+    const town::Region g = town::hoodAt(plan.island(), plan.hoods(), p);
+    if (g.hood < 0) return 6;
+    const town::Neighbourhood& h = plan.hoods()[std::size_t(g.hood)];
+    if (h.town == 0) return h.zone == grid::Zone::Downtown || h.zone == grid::Zone::Office ? 20 : 12;
+    return h.centreReach > 0.0 ? 8 : 5;
+}
+
 Lanes buildLanes(const town::Plan& plan) {
     const std::vector<town::Road>& roads = plan.roads().roads;
     Lanes out;
@@ -187,8 +195,11 @@ Lanes buildLanes(const town::Plan& plan) {
             leaving[std::size_t(from)].push_back(id);
             edgeOf.push_back(ei);
             for (const glm::dvec2& q : l.pts) {
-                std::vector<int>& list = out.byCell[grid::key(grid::cellAt(q.x, q.y))];
+                const grid::CellCoord c = grid::cellAt(q.x, q.y);
+                std::vector<int>& list = out.byCell[grid::key(c)];
                 if (list.empty() || list.back() != id) list.push_back(id);
+                if (!out.cars.contains(grid::key(c)))
+                    out.cars[grid::key(c)] = trafficAt(plan, grid::cellOrigin(c) + grid::kCellSize * 0.5);
             }
             out.lanes.push_back(std::move(l));
         }

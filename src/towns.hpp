@@ -2,8 +2,8 @@
 // land kTownMin..kTownMax from the town centre, kTownSpacing apart and clear of the roads
 // already routed. Each is a town (a residential neighbourhood with a small centre and one or
 // two more round it) or a village (one smaller neighbourhood, no centre). Each is linked, by a
-// road routed over the land (route.hpp), to the nearest town already linked: the home town by
-// a highway, the others by arterials (buildRoads joins the ends to their streets). The
+// road routed over the land (route.hpp), to the nearest town already linked: every link a
+// highway (buildRoads joins the ends to their streets). The
 // neighbourhoods are appended to the home town's, each with its town's index.
 #pragma once
 
