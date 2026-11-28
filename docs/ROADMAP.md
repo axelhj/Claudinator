@@ -26,11 +26,12 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     a position or a shot from the playtest.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53c **More towns:** the countryside gets several smaller towns and villages, linked to
-    the town by highways and to each other by arterials; missions stay round the town. The
-    mainland is all farmland now: give it wild land too (forest on hills and in the
-    mountains, heath), farms round the towns. Far from the town, downtowns show only as
-    ground on the far tiles: low impostors for distant towns. The M map shows the town's
-    16 km only: it needs a world level.
+    the town by highways and to each other by arterials, each with its own farm belt
+    (`wild.hpp`); missions stay round the town.
+  - 53f **Distant towns:** far from the town, downtowns show only as ground on the far
+    tiles: low impostors (blocks with painted windows) for distant towns.
+  - 53g **World map:** the M map shows the town's 16 km only; give it a world level (zoom
+    out) with the other towns, the highways and the second island.
   - 53d **Second island:** another island across a strait, with towns and countryside of its
     own.
   - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall

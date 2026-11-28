@@ -34,6 +34,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   town. Where its coast lies inside the island it rises over 3 km, no cliff. Neighbourhoods
   stay on the island (its own shore). The plan still builds in about a second (tested); view
   `inland`.
+- **Wild land** (`wild.cpp`): farms only within a 2.5 km belt round the town's road network
+  (its edge wandering 1–4 km with noise), and less on high, hilly or mountain ground. Beyond
+  it the land is wild: forest on the hills and mountainsides, open heath in patches, more of
+  it higher up (a heather tint on the grass only, at every distance), open grass between
+  (tested).
 - **Neighbourhoods:**
   - About 600 m apart, with greenbelts between them.
   - Each has a zone (downtown, office, residential or industrial), a street frame turned in

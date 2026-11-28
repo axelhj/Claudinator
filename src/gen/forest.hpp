@@ -30,5 +30,9 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
 // edges. Cell-local vertices, appended to `out`.
 inline constexpr float kCanopyHeight = 11.0f;
 void addCanopy(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+// Heath (wild.hpp) on the ground: heather's brown-purple over the grass, as a vertex tint.
+inline constexpr glm::vec3 kHeathTint{0.95f, 0.5f, 1.2f};
+// Tints the cell's Ground vertices from `first` on (cell-local) by the heath there.
+void tintHeath(std::vector<Vertex>& v, std::size_t first, const town::Plan& plan, grid::CellCoord cell);
 
 }  // namespace gen

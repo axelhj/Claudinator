@@ -62,7 +62,7 @@ std::vector<FarTile> farTiles(glm::dvec2 camera) {
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
     constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f}, kForest{0.42f, 0.55f, 0.45f};  // bake_material.frag's grass
     forest = gen::forestDensity(plan, p);
-    glm::vec3 tint(1.0f);
+    glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
     if (plan.farmland(p)) {
         const town::Farm f = plan.farmAt(p);
         const town::Crop c = town::cropOf(f, f.fieldOf(p));

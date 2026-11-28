@@ -123,6 +123,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     grass = mix(grass, earth, bare);
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
+    // The vertex tint (heath, far tiles' crops and forest) is the grass's: not sand or rock.
+    grass *= tint;
     // Scree: grey gravel fans on the slopes just below the rock, grass tufts through it.
     float scree = smoothstep(threshold - 0.16, threshold - 0.04, slope) * (1.0 - sand);
     scree *= smoothstep(0.45, 0.65, 0.6 * n5 + 0.4 * n1);
@@ -190,6 +192,5 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
         t.occlusion = mix(t.occlusion, cD.b, p);
         t.n = normalize(mix(t.n, frame * tangentNormal(cD), p));
     }
-    t.albedo *= tint;
     return t;
 }

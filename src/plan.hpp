@@ -10,6 +10,7 @@
 #include "roads.hpp"
 #include "terrain.hpp"
 #include "tracks.hpp"
+#include "wild.hpp"
 
 #include <cstdint>
 #include <unordered_map>
@@ -32,11 +33,13 @@ public:
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
     // The building mix at p: its neighbourhood's zone, or Rural in the countryside.
     grid::Zone zoneAt(glm::dvec2 p) const;
-    // Countryside off the greenbelt; `steep` also rules out steep ground (3 more samples).
+    // Countryside off the greenbelt, and farmed (wild.hpp); `steep` also rules out steep
+    // ground (3 more samples).
     bool farmland(glm::dvec2 p, bool steep = true) const {
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
-        return r.hood < 0 && !r.green;
+        return r.hood < 0 && !r.green && land(p).cultivation > 0.5;
     }
+    Land land(glm::dvec2 p) const { return landAt(island_, roads_, p); }
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
 
 private:

@@ -219,6 +219,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
     addTerrain(v, plan.island(), cell, lod, &city);
+    tintHeath(v, 0, plan, cell);
     addFields(v, plan, cell, lod);
     addTracks(v, plan, cell, lod);
     addCanopy(v, plan, cell, lod);
