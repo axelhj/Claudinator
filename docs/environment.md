@@ -150,9 +150,17 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   and runs straight between the feet' road heights on the plateau; on the ramps it blends from
   the ground-following road. The road mesh takes its heights from it (`deckHeight`), with no
   banks or skirts there. Up to 4 m over the ground the ramp is fill between retaining walls;
-  between the abutments (`a0`, `a1`) the deck is open, with a fascia and a soffit. Lanes and
-  sidewalks know their road (`Lanes::height`), so cars spawn on the deck or the street under
-  it as their lane says. View `viaduct`.
+  between the abutments (`a0`, `a1`) the deck is open. Lanes and sidewalks know their road
+  (`Lanes::height`), so cars spawn on the deck or the street under it as their lane says.
+- **Structure** (`gen/viaduct`, per cell like the roads):
+  - Along the whole highway, a Jersey median barrier, open 15 m round its junctions and ends,
+    with a double-armed light pole every 48 m.
+  - Over the stretch, a parapet on each edge; on the open part an edge beam, a soffit and four
+    girders, and piers (a cap beam on three round columns) about 30 m apart. Each pier moves
+    along till its columns stand clear of the corridors of the roads beneath (tested), so
+    streets, their sidewalks and traffic pass between piers.
+  - LOD 2 has no girders, median or poles, a deep fascia and square columns (about a quarter
+    of the vertices). Views `viaduct` and `viaduct-under`.
 
 ### On purpose
 - **Banks instead of walls:** standing on the highest ground means a road sits up to half a

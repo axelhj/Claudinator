@@ -1,8 +1,14 @@
-// The highway's viaduct structure (pure, thread-safe), per cell like the roads (a cell owns
-// the pieces between two road vertices whose middle lies in it). Up each ramp the road stands on
-// fill between concrete retaining walls; from abutment to abutment (Viaduct::a0, a1) the deck is
-// open: a fascia down each edge and a soffit under it. The road surface itself is the road
-// mesh's (road_mesh.cpp, heights from deckHeight).
+// The highway's structures (pure, thread-safe), per cell like the roads: a cell owns the pieces
+// between two stations (road vertices, and every 8 m between) whose middle lies in it, and the
+// piers and poles standing in it.
+// - Along the whole highway: a Jersey median barrier (open 15 m round its junctions and ends)
+//   with a double-armed light pole every 48 m.
+// - Over the viaduct stretch: parapets along both edges. Up each ramp the road stands on fill
+//   between concrete retaining walls; from abutment to abutment (Viaduct::a0, a1) the deck is
+//   open: an edge beam (fascia), a soffit, four girders, and piers (a cap beam on three round
+//   columns) at Viaduct::piers.
+// LOD 2 drops the girders, median, poles and detail (a deep fascia instead, square columns).
+// The road surface itself is the road mesh's (road_mesh.cpp, heights from deckHeight).
 #pragma once
 
 #include "grid.hpp"

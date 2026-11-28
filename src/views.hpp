@@ -52,7 +52,8 @@ constexpr View kViews[] = {
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
     {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},  // villas in a suburb past the ring
     {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},  // downtown streets carrying on past the ring
-    {"viaduct", {-770.0f, 4.0f, 262.0f}, {-808.0f, 7.0f, 212.0f}},  // the highway over a street
+    {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street
+    {"viaduct-under", {-786.0f, 1.7f, 244.0f}, {-812.0f, 5.0f, 196.0f}},  // the street beneath it
     {"giver", {66.2f, 1.8f, -445.8f}, {65.2f, 1.3f, -447.6f}},  // Red's first giver, 2 m off (--play --act talk)
     {"porch", {-45.0f, 4.5f, 16.0f}, {-50.0f, 1.8f, 4.0f}},  // the showcase house porch
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings

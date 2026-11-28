@@ -100,6 +100,49 @@ double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road
     return ground;
 }
 
+void finishHighway(RoadNet& net) {
+    for (Viaduct& v : net.viaducts) {
+        const Road& r = net.roads[v.road];
+        const std::vector<double> at = arcs(r);
+        for (std::size_t k = 0; k < r.pts.size(); ++k)
+            for (std::size_t j = 0; j < net.roads.size(); ++j)
+                if (j != v.road && std::find(net.roads[j].pts.begin(), net.roads[j].pts.end(), r.pts[k]) != net.roads[j].pts.end()) {
+                    v.junctions.push_back(at[k]);
+                    break;
+                }
+        // A pier at s stands clear if no column is within a corridor (plus 1 m) of another road.
+        const auto clear = [&](double s) {
+            const glm::dvec2 c = pointAt(r, at, s), a = glm::normalize(pointAt(r, at, s + 1.0) - pointAt(r, at, s - 1.0));
+            const glm::dvec2 n(-a.y, a.x);
+            for (const double off : kPierColumns) {
+                const glm::dvec2 p = c + n * off;
+                for (std::size_t j = 0; j < net.roads.size(); ++j) {
+                    if (j == v.road) continue;
+                    const Road& o = net.roads[j];
+                    for (std::size_t k = 1; k < o.pts.size(); ++k)
+                        if (segmentDistance(p, o.pts[k - 1], o.pts[k]) < o.halfCorridor() + kColumnRadius + 1.0) return false;
+                }
+            }
+            return true;
+        };
+        const int spans = std::max(1, int(std::lround((v.a1 - v.a0) / kPierSpacing)));
+        const double step = (v.a1 - v.a0) / spans;
+        for (int i = 1; i < spans; ++i) {
+            const double s = v.a0 + step * i;
+            for (double d = 0.0; d < step * 0.45; d += 1.0) {  // the nearest clear spot either way
+                if (clear(s + d)) {
+                    v.piers.push_back(s + d);
+                    break;
+                }
+                if (d > 0.0 && clear(s - d)) {
+                    v.piers.push_back(s - d);
+                    break;
+                }
+            }
+        }
+    }
+}
+
 double Viaduct::ease(double s) const {
     if (s <= s0 || s >= s1) return 0.0;
     // A constant grade between vertical curves (parabolas) over the first and last 20 %.

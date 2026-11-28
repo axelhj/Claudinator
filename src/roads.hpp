@@ -53,6 +53,9 @@ inline constexpr double kRampLength = 145.0;  // m: 7.4 m up at 6.4 % between ve
 inline constexpr double kClearance = 6.0;     // m under the girders at a street
 inline constexpr double kDeckDepth = 1.4;     // m from the deck's top to the girders' underside
 inline constexpr double kOpenHeight = 4.0;    // m of deck over the ground where the fill ends
+inline constexpr double kPierSpacing = 30.0;
+inline constexpr double kPierColumns[3] = {-7.0, 0.0, 7.0};  // column offsets across the deck
+inline constexpr double kColumnRadius = 0.6;
 struct Viaduct {
     std::size_t road = 0;
     double s0 = 0.0, s1 = 0.0;  // the ramps' feet
@@ -61,6 +64,8 @@ struct Viaduct {
     // The abutments (road vertices): the ramps are walled fill below kOpenHeight, the deck is
     // open on piers between.
     double a0 = 0.0, a1 = 0.0;
+    std::vector<double> piers;      // between the abutments, about kPierSpacing apart
+    std::vector<double> junctions;  // where other roads meet the highway (gaps in its median)
     std::vector<double> under;  // where roads pass under (ascending)
     // 0 off the stretch, rising smoothly to 1 on the plateau.
     double ease(double s) const;
@@ -100,6 +105,10 @@ void ringArterials(RoadNet& net, const terrain::Island& island, const std::vecto
 // crossings, at most 1 km), nearest the town and preferably into it, becomes the highway (kHighwayWidth), with points every 8 m over the
 // stretch and its Viaduct (highway.cpp). None if no arterial fits.
 void pickHighway(RoadNet& net, const terrain::Island& island);
+// Once the network is final: the viaducts' piers (evenly about kPierSpacing apart, each moved
+// along till its columns stand clear of the corridors of the roads beneath) and the junctions
+// on the highway (highway.cpp).
+void finishHighway(RoadNet& net);
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
 // shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
 void nodeCrossings(RoadNet& net);

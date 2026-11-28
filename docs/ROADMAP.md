@@ -21,9 +21,6 @@ own, each under about 7 min.
 ## Next
 - **44 Highway viaduct:** in or near the city, a stretch of highway that
   rises over a street on several spans.
-  - 44c **Structure:** girder spans on piers about 30 m apart, with abutments, barriers and
-    light poles, at three LODs. The street, its sidewalks and its traffic stay clear between
-    the piers.
   - 44d **Play:** the deck, barriers and piers are colliders. Traffic drives over and under,
     and a `viaduct` view.
 - **45 Sound effects and pavement holes** (the last step):

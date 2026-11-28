@@ -253,6 +253,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);
+    finishHighway(net);
     return net;
 }
 

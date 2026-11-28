@@ -9,28 +9,47 @@
 namespace gen {
 namespace {
 
+using town::kDeckDepth;
+
 const Surface kWall{Material::Concrete, {0.78f, 0.77f, 0.74f}};
 const Surface kSoffit{Material::Concrete, {0.62f, 0.62f, 0.6f}};
-constexpr double kSink = 0.3;  // walls run this far into the ground
+const Surface kBarrier{Material::Concrete, {0.88f, 0.87f, 0.84f}};
+const Surface kPole{Material::Aluminum, {0.55f, 0.57f, 0.6f}};
+const Surface kLamp{Material::TrimPaint, {0.2f, 0.2f, 0.22f}};
+constexpr double kSink = 0.3;        // walls and columns run this far into the ground
+constexpr double kSlab = 0.6;        // the edge beam; girders below it to kDeckDepth
+constexpr double kMedianGap = 15.0;  // m of open median round a junction or an end
+constexpr double kPoleEvery = 48.0, kPoleHeight = 10.0, kArm = 2.4;
+constexpr double kGirders[4] = {-9.5, -3.5, 3.5, 9.5};
 
-// A road vertex on the stretch: arc length, centre and left normal mitred at bends (so the
-// edges meet like the road strips').
-struct Section {
+// (across, up from the deck surface): closed loops.
+using Profile = std::vector<glm::dvec2>;
+const Profile kJersey{{-0.3, -0.05}, {0.3, -0.05}, {0.3, 0.08}, {0.2, 0.33}, {0.1, 0.81}, {-0.1, 0.81}, {-0.2, 0.33}, {-0.3, 0.08}};
+// The left parapet, its outer face on the edge (u = 0); the right one is mirrored.
+const Profile kParapet{{-0.42, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.25, 1.0}, {-0.3, 0.3}, {-0.42, 0.08}};
+const Profile kParapetLow{{-0.3, -0.05}, {0.0, -0.05}, {0.0, 1.0}, {-0.3, 1.0}};
+
+// A point along the highway: arc length, centre, left normal (mitred at a bend vertex).
+struct Station {
     double s;
     glm::dvec2 c, n;
+    glm::dvec2 along() const { return glm::normalize(glm::dvec2(n.y, -n.x)); }
 };
 
-std::vector<Section> sections(const town::Road& r, const town::Viaduct& v) {
-    std::vector<Section> out;
+std::vector<Station> stations(const town::Road& r) {
+    std::vector<Station> out;
     double at = 0.0;
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
-        if (i > 0) at += glm::length(r.pts[i] - r.pts[i - 1]);
-        if (at < v.s0 - 1e-6 || at > v.s1 + 1e-6) continue;
-        const glm::dvec2 a = glm::normalize(r.pts[std::min(i + 1, r.pts.size() - 1)] - r.pts[i == 0 ? 0 : i - 1]);
         const glm::dvec2 in = glm::normalize(r.pts[std::max<std::size_t>(i, 1)] - r.pts[std::max<std::size_t>(i, 1) - 1]);
-        const glm::dvec2 left(-in.y, in.x);
-        const glm::dvec2 bis(-a.y, a.x);
+        const glm::dvec2 a = glm::normalize(r.pts[std::min(i + 1, r.pts.size() - 1)] - r.pts[i == 0 ? 0 : i - 1]);
+        const glm::dvec2 left(-in.y, in.x), bis(-a.y, a.x);
         out.push_back({at, r.pts[i], bis / std::max(glm::dot(bis, left), 0.5)});
+        if (i + 1 == r.pts.size()) break;
+        const double len = glm::length(r.pts[i + 1] - r.pts[i]);
+        const int parts = int(std::ceil(len / 8.0 - 1e-9));
+        const glm::dvec2 d = (r.pts[i + 1] - r.pts[i]) / len;
+        for (int k = 1; k < parts; ++k) out.push_back({at + len * k / parts, r.pts[i] + d * (len * k / parts), {-d.y, d.x}});
+        at += len;
     }
     return out;
 }
@@ -45,45 +64,115 @@ struct Builder {
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
     double lodLift() const { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
-    double top(const Section& q, double off) const { return deckHeight(plan.island(), v, q.s, q.c + q.n * off) + lodLift(); }
+    double top(const Station& q, double off) const { return deckHeight(plan.island(), v, q.s, q.c + q.n * off) + lodLift(); }
     double ground(glm::dvec2 p) const { return plan.island().ground(p) - kSink; }
-    // Quad a-b-c-d turned to face `facing`.
-    void quad(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb, glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
+    bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
+    void quad(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec3 facing) {
+        const glm::vec2 ta(0, 0), tb(glm::length(b - a), 0), tc(tb.x, glm::length(c - b)), td(0, glm::length(d - a));
         if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
         else m.quad(a, d, c, b, ta, td, tc, tb);
     }
-    // A vertical face along an edge from (p, y0 .. y1) to (q, z0 .. z1), facing `out`.
-    void wall(glm::dvec2 p, double pb, double pt, glm::dvec2 q, double qb, double qt, double s0, double s1, glm::dvec2 out) {
-        quad(local(p, pb), local(q, qb), local(q, qt), local(p, pt), {float(s0), float(pb)}, {float(s1), float(qb)},
-             {float(s1), float(qt)}, {float(s0), float(pt)}, {float(out.x), 0.0f, float(out.y)});
+    static glm::vec3 flat(glm::dvec2 d, double y = 0.0) { return {float(d.x), float(y), float(d.y)}; }
+
+    // A profile (shifted u0 across) swept from station a to b; faces facing down skipped.
+    void sweep(const Profile& pr, double u0, const Station& a, const Station& b, bool down = false) {
+        glm::dvec2 mid(0.0);
+        for (const glm::dvec2 p : pr) mid += p / double(pr.size());
+        const glm::dvec2 n = glm::normalize(a.n + b.n);
+        for (std::size_t i = 0; i < pr.size(); ++i) {
+            const glm::dvec2 p = pr[i], q = pr[(i + 1) % pr.size()];
+            glm::dvec2 f(q.y - p.y, p.x - q.x);
+            if (glm::dot(f, (p + q) * 0.5 - mid) < 0.0) f = -f;
+            if (!down && f.y < -0.5 * glm::length(f)) continue;
+            const auto at = [&](const Station& st, glm::dvec2 o) { return local(st.c + st.n * (u0 + o.x), top(st, u0 + o.x) + o.y); };
+            quad(at(a, p), at(a, q), at(b, q), at(b, p), flat(n * f.x, f.y));
+        }
+    }
+    // The profile's end face at q, facing `dir`.
+    void cap(const Profile& pr, double u0, const Station& q, glm::dvec2 dir) {
+        const auto at = [&](glm::dvec2 o) { return local(q.c + q.n * (u0 + o.x), top(q, u0 + o.x) + o.y); };
+        for (std::size_t i = 1; i + 1 < pr.size(); ++i) {
+            const glm::vec3 a = at(pr[0]), b = at(pr[i]), c = at(pr[i + 1]);
+            if (glm::dot(glm::cross(b - a, c - a), flat(dir)) >= 0.0f) m.tri(a, b, c, {0, 0}, {1, 0}, {1, 1});
+            else m.tri(a, c, b, {0, 0}, {1, 1}, {1, 0});
+        }
+    }
+    // A box on the ground plan: centre c, half sizes along a and across n, from y0 to y1.
+    void box(glm::dvec2 c, glm::dvec2 a, glm::dvec2 n, double ha, double hn, double y0, double y1, bool bottom) {
+        const glm::dvec2 corner[4] = {c - a * ha - n * hn, c + a * ha - n * hn, c + a * ha + n * hn, c - a * ha + n * hn};
+        for (int i = 0; i < 4; ++i) {
+            const glm::dvec2 p = corner[i], q = corner[(i + 1) % 4];
+            quad(local(p, y0), local(q, y0), local(q, y1), local(p, y1), flat((p + q) * 0.5 - c));
+        }
+        quad(local(corner[0], y1), local(corner[1], y1), local(corner[2], y1), local(corner[3], y1), {0, 1, 0});
+        if (bottom) quad(local(corner[0], y0), local(corner[1], y0), local(corner[2], y0), local(corner[3], y0), {0, -1, 0});
+    }
+    // A round column (sides only) at p from y0 to y1.
+    void column(glm::dvec2 p, double r, double y0, double y1) {
+        const int sides = lod == 2 ? 4 : 8;
+        for (int i = 0; i < sides; ++i) {
+            const double t0 = 6.2831853 * i / sides, t1 = 6.2831853 * (i + 1) / sides;
+            const glm::dvec2 d0(std::cos(t0), std::sin(t0)), d1(std::cos(t1), std::sin(t1));
+            quad(local(p + d0 * r, y0), local(p + d1 * r, y0), local(p + d1 * r, y1), local(p + d0 * r, y1), flat(d0 + d1));
+        }
     }
 
-    void piece(const Section& a, const Section& b) {
+    // Walls (fill) or the edge beam, soffit and girders (open) of one piece of the stretch.
+    void deckPiece(const Station& a, const Station& b) {
         const double hw = town::kHighwayWidth * 0.5, mid = (a.s + b.s) * 0.5;
         const bool open = mid > v.a0 && mid < v.a1;
+        const double beam = lod == 2 ? kDeckDepth : kSlab;
+        m.surface = kWall;
         for (const double side : {-1.0, 1.0}) {
             const glm::dvec2 p = a.c + a.n * (side * hw), q = b.c + b.n * (side * hw);
-            const glm::dvec2 out = glm::normalize(a.n + b.n) * side;
             const double pt = top(a, side * hw), qt = top(b, side * hw);
-            m.surface = kWall;
-            if (open) wall(p, pt - town::kDeckDepth, pt + 0.02, q, qt - town::kDeckDepth, qt + 0.02, a.s, b.s, out);
-            else wall(p, ground(p), pt + 0.02, q, ground(q), qt + 0.02, a.s, b.s, out);
+            const glm::vec3 out = flat(glm::normalize(a.n + b.n) * side);
+            if (open) quad(local(p, pt - beam), local(q, qt - beam), local(q, qt), local(p, pt), out);
+            else quad(local(p, ground(p)), local(q, ground(q)), local(q, qt), local(p, pt), out);
         }
-        if (open) {  // the soffit
-            m.surface = kSoffit;
-            const auto at = [&](const Section& q, double side) { return local(q.c + q.n * (side * hw), top(q, side * hw) - town::kDeckDepth); };
-            quad(at(a, -1.0), at(a, 1.0), at(b, 1.0), at(b, -1.0), {0, float(a.s)}, {float(2 * hw), float(a.s)},
-                 {float(2 * hw), float(b.s)}, {0, float(b.s)}, {0.0f, -1.0f, 0.0f});
+        if (!open) return;
+        m.surface = kSoffit;
+        const auto under = [&](const Station& q, double u, double d) { return local(q.c + q.n * u, top(q, u) - d); };
+        quad(under(a, -hw, beam), under(a, hw, beam), under(b, hw, beam), under(b, -hw, beam), {0, -1, 0});
+        if (lod == 2) return;
+        for (const double g : kGirders) sweep({{-0.3, -kDeckDepth}, {0.3, -kDeckDepth}, {0.3, -kSlab}, {-0.3, -kSlab}}, g, a, b, true);
+    }
+
+    void pier(const town::Road& r, double s) {
+        const Station q = stationAt(r, s);
+        if (!owns(q.c)) return;
+        const glm::dvec2 a = q.along(), n = q.n;
+        const double capTop = top(q, 0.0) - kDeckDepth, capBottom = capTop - 1.1;
+        m.surface = kWall;
+        box(q.c, a, n, 0.8, town::kHighwayWidth * 0.5 - 1.0, capBottom, capTop, true);
+        for (const double off : town::kPierColumns) {
+            const glm::dvec2 p = q.c + n * off;
+            column(p, town::kColumnRadius, ground(p), capBottom);
         }
     }
 
-    // An abutment: a wall across the road at q from the ground to the deck, facing the span.
-    void abutment(const Section& q, double toward) {
-        const double hw = town::kHighwayWidth * 0.5;
-        const glm::dvec2 l = q.c - q.n * hw, r = q.c + q.n * hw;
-        const glm::dvec2 dir(q.n.y, -q.n.x);  // along the road (n is its left)
-        m.surface = kWall;
-        wall(l, ground(l), top(q, -hw), r, ground(r), top(q, hw), 0.0, 2.0 * hw, glm::normalize(dir) * toward);
+    void pole(const Station& q) {
+        if (!owns(q.c)) return;
+        const glm::dvec2 a = q.along(), n = q.n;
+        const double base = top(q, 0.0) + 0.81, head = top(q, 0.0) + kPoleHeight;
+        m.surface = kPole;
+        box(q.c, a, n, 0.1, 0.1, base, head, false);
+        box(q.c, a, n, 0.06, kArm, head - 0.15, head - 0.05, true);
+        m.surface = kLamp;
+        for (const double side : {-1.0, 1.0}) box(q.c + n * (side * kArm), a, n, 0.18, 0.35, head - 0.3, head - 0.1, true);
+    }
+
+    static Station stationAt(const town::Road& r, double s) {
+        double at = 0.0;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const double len = glm::length(r.pts[k] - r.pts[k - 1]);
+            if (at + len >= s || k + 1 == r.pts.size()) {
+                const glm::dvec2 d = (r.pts[k] - r.pts[k - 1]) / len;
+                return {s, r.pts[k - 1] + d * std::clamp(s - at, 0.0, len), {-d.y, d.x}};
+            }
+            at += len;
+        }
+        return {s, r.pts.front(), {0.0, 1.0}};
     }
 };
 
@@ -92,16 +181,50 @@ struct Builder {
 void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
-        const std::vector<Section> secs = sections(r, v);
+        const std::vector<Station> st = stations(r);
+        const double len = st.back().s, hw = town::kHighwayWidth * 0.5;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
-        const auto owns = [&](glm::dvec2 p) { return grid::cellAt(p.x, p.y) == cell; };
-        for (std::size_t k = 1; k < secs.size(); ++k)
-            if (owns((secs[k - 1].c + secs[k].c) * 0.5)) b.piece(secs[k - 1], secs[k]);
-        for (const Section& q : secs) {
-            if (!owns(q.c)) continue;
-            if (std::abs(q.s - v.a0) < 1e-6) b.abutment(q, 1.0);
-            if (std::abs(q.s - v.a1) < 1e-6) b.abutment(q, -1.0);
+        const auto median = [&](double s) {
+            if (s < kMedianGap || s > len - kMedianGap) return false;
+            return std::none_of(v.junctions.begin(), v.junctions.end(), [&](double j) { return std::abs(j - s) < kMedianGap; });
+        };
+        for (std::size_t k = 1; k < st.size(); ++k) {
+            const Station &a = st[k - 1], &e = st[k];
+            const double mid = (a.s + e.s) * 0.5;
+            if (!b.owns((a.c + e.c) * 0.5)) continue;
+            const glm::dvec2 dir = e.c - a.c;
+            if (lod < 2 && median(mid)) {
+                b.m.surface = kBarrier;
+                b.sweep(kJersey, 0.0, a, e);
+                if (!median(a.s - 0.5)) b.cap(kJersey, 0.0, a, -dir);
+                if (!median(e.s + 0.5)) b.cap(kJersey, 0.0, e, dir);
+            }
+            if (!v.over(mid)) continue;
+            b.deckPiece(a, e);
+            b.m.surface = kBarrier;
+            for (const double side : {-1.0, 1.0}) {
+                Profile p = lod == 2 ? kParapetLow : kParapet;
+                if (side < 0.0)
+                    for (glm::dvec2& q : p) q.x = -q.x;
+                b.sweep(p, side * hw, a, e);
+                if (!v.over(a.s - 0.5)) b.cap(p, side * hw, a, -dir);
+                if (!v.over(e.s + 0.5)) b.cap(p, side * hw, e, dir);
+            }
         }
+        for (const Station& q : st) {  // abutments: across the road, ground to deck, facing the span
+            if (!b.owns(q.c)) continue;
+            for (const auto [s, toward] : {std::pair{v.a0, 1.0}, std::pair{v.a1, -1.0}}) {
+                if (std::abs(q.s - s) > 1e-6) continue;
+                const glm::dvec2 l = q.c - q.n * hw, rr = q.c + q.n * hw;
+                b.m.surface = kWall;
+                b.quad(b.local(l, b.ground(l)), b.local(rr, b.ground(rr)), b.local(rr, b.top(q, hw)), b.local(l, b.top(q, -hw)),
+                       Builder::flat(q.along() * toward));
+            }
+        }
+        for (const double s : v.piers) b.pier(r, s);
+        if (lod < 2)
+            for (double s = kPoleEvery * 0.5; s < len - kMedianGap; s += kPoleEvery)
+                if (median(s)) b.pole(Builder::stationAt(r, s));
     }
 }
 

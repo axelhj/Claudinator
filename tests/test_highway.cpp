@@ -158,3 +158,47 @@ TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets ru
     CHECK(deck > 0);
     CHECK(street > 0);
 }
+
+TEST_CASE("highway: piers about 30 m apart, clear of the roads beneath; less at coarser LODs") {
+    const Plan plan(42);
+    const RoadNet& net = plan.roads();
+    const Viaduct& v = net.viaducts[0];
+    const Road& h = net.roads[v.road];
+    REQUIRE(v.piers.size() >= 3);
+    std::vector<double> stops{v.a0};
+    stops.insert(stops.end(), v.piers.begin(), v.piers.end());
+    stops.push_back(v.a1);
+    for (std::size_t i = 1; i < stops.size(); ++i) {
+        CHECK(stops[i] - stops[i - 1] > 12.0);
+        CHECK(stops[i] - stops[i - 1] < 48.0);
+    }
+    const std::vector<double> at = arcs(h);
+    for (const double s : v.piers) {
+        std::size_t k = 1;
+        while (k + 1 < at.size() && at[k] < s) ++k;
+        const glm::dvec2 d = glm::normalize(h.pts[k] - h.pts[k - 1]), n(-d.y, d.x);
+        const glm::dvec2 c = h.pts[k - 1] + d * (s - at[k - 1]);
+        for (const double off : kPierColumns)
+            for (std::size_t j = 0; j < net.roads.size(); ++j) {
+                if (j == v.road) continue;
+                const Road& o = net.roads[j];
+                for (std::size_t m = 1; m < o.pts.size(); ++m)
+                    CHECK(segmentDistance(c + n * off, o.pts[m - 1], o.pts[m]) >= o.halfCorridor() + kColumnRadius);
+            }
+    }
+    // Junctions (its two ends at least) leave gaps in the median.
+    CHECK(v.junctions.size() >= 2);
+    std::size_t count[3] = {0, 0, 0};
+    for (int z = -2; z <= 3; ++z)
+        for (int x = -6; x <= -2; ++x)
+            for (int lod = 0; lod < 3; ++lod) {
+                std::vector<Vertex> out;
+                gen::addViaducts(out, plan, {x, z}, lod);
+                CHECK(out.size() % 3 == 0);
+                for (const Vertex& p : out) CHECK(std::isfinite(p.pos.y));
+                count[lod] += out.size();
+            }
+    MESSAGE("viaduct vertices by LOD: ", count[0], " ", count[1], " ", count[2]);
+    CHECK(count[0] > 3000);
+    CHECK(count[2] < count[0] / 2);
+}
