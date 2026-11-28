@@ -41,17 +41,32 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (h < 2.5 || h > 280.0) return 0.0f;  // beach, sea, bare peaks
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
-    if (r.hood >= 0 && !r.green) return 0.0f;  // built land
-    if (r.hood < 0 && !r.green) {  // farmland: only upland pasture goes back to woods
-        const town::Farm f = plan.farmAt(p);
-        if (h < 60.0 || town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) return 0.0f;
-    }
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
-    // Clearings and thinner stands: noise a few hundred metres across, warped by a finer one.
+    const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green;
+    bool pasture = false;  // farmland: only pasture fields (not the farmyard) take trees
+    if (farmed) {
+        const town::Farm f = plan.farmAt(p);
+        const glm::ivec2 field = f.fieldOf(p);
+        pasture = field != glm::ivec2(0) && town::cropOf(f, field) == town::Crop::Pasture;
+        if (!pasture) return 0.0f;
+    }
+    // Groves: blobs of a noise field (a finer one ragging their edges), much likelier near a
+    // neighbourhood's border, so they gather round it with gaps and spill out in tongues
+    // rather than draw its outline. Full where the field is well over its threshold.
+    const std::uint64_t gs = rng::hash(plan.seed(), 0x6E0E);
+    const double g = noise::fbm(gs, p / 200.0, 3) + 0.3 * noise::fbm(gs + 1, p / 35.0, 2);
+    double near = 1.0 - glm::smoothstep(0.0, kGroveReach, r.edge);
+    if (built) near *= 1.0 - glm::smoothstep(0.6 * kGroveInto, kGroveInto, r.edge);
+    const double grove = glm::smoothstep(0.0, 0.25, g + 0.55 * near - 0.3);
+    if (built || (pasture && h < 60.0)) return float(0.85 * grove);
+    // Wild land (and upland pasture): stands thinned by noise a few hundred metres across,
+    // warped by a finer one; pine-clad slopes up high.
     const std::uint64_t s = rng::hash(plan.seed(), 0xF0E);
     const double n = noise::fbm(s, p / 260.0, 3) + 0.35 * noise::fbm(s + 1, p / 60.0, 2);
-    const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);  // pine-clad slopes
-    return float(std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85));
+    const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);
+    const double wild = std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85);
+    // The greenbelt strip itself is grove only (no ring of wild noise round every suburb).
+    return float(std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild));
 }
 
 void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {

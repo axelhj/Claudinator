@@ -21,9 +21,6 @@ own, each under about 7 min.
 ## Next
 - **41 Lusher forest:** the forests are the 22 m greenbelt rings round each neighbourhood,
   and they read as monotonous circles.
-  - 41a **Shape:** groves spill out of the belt into the countryside with noise, and
-    clearings break them up. They are dense in the middle and ragged at the edges, so no
-    ring shape shows.
   - 41b **Lush:** stands of one species in patches, young and old trees, an understorey of
     bushes and saplings, and shrubby edges.
   - 41c **Check:** a forest flyover against the plant budget (the forest from above is

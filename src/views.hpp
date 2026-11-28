@@ -46,6 +46,7 @@ constexpr View kViews[] = {
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},  // a cul-de-sac on a slope
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
+    {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
     {"giver", {66.2f, 1.8f, -445.8f}, {65.2f, 1.3f, -447.6f}},  // Red's first giver, 2 m off (--play --act talk)
     {"porch", {-45.0f, 4.5f, 16.0f}, {-50.0f, 1.8f, 4.0f}},  // the showcase house porch
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings

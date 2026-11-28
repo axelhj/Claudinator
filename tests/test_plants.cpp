@@ -123,6 +123,46 @@ TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
     CHECK(trees > 100);
 }
 
+TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, never on crops") {
+    const town::Plan plan(42);
+    const glm::dvec2 at(-1610.0, -804.0);  // a suburb (view garden)
+    std::size_t hood = 0;
+    for (std::size_t i = 0; i < plan.hoods().size(); ++i)
+        if (glm::length(plan.hoods()[i].centre - at) < glm::length(plan.hoods()[hood].centre - at)) hood = i;
+    const glm::dvec2 c = plan.hoods()[hood].centre;
+    const double span = plan.hoods()[hood].reach + 220.0;
+    int border = 0, bare = 0, full = 0, out = 0, spilled = 0, crops = 0;
+    for (double z = -span; z <= span; z += 12.0)
+        for (double x = -span; x <= span; x += 12.0) {
+            const glm::dvec2 p = c + glm::dvec2(x, z);
+            const town::Region r = plan.region(p);
+            if (r.hood != int(hood) && r.hood >= 0) continue;
+            if (plan.island().shore(p) < 200.0 || plan.island().ground(p) > 55.0) continue;  // wild land aside
+            const float d = gen::forestDensity(plan, p);
+            bool crop = false;  // farmland: none on crops or the farmyard
+            if (r.hood < 0 && !r.green) {
+                const town::Farm f = plan.farmAt(p);
+                const glm::ivec2 field = f.fieldOf(p);
+                crop = field == glm::ivec2(0) || town::cropOf(f, field) != town::Crop::Pasture;
+                crops += crop && d > 0.0f;
+            }
+            if (r.edge < 15.0) {
+                ++border;
+                bare += d < 0.05f, full += d > 0.5f;
+            } else if (r.hood < 0 && !crop && r.edge > 60.0 && r.edge < 160.0) {  // land that could be wooded
+                ++out;
+                spilled += d > 0.5f;
+            }
+        }
+    MESSAGE("border ", border, ": bare ", bare, ", full ", full, "; 60-160 m out ", out, ": in groves ", spilled);
+    REQUIRE(border > 100);
+    CHECK(bare > border / 6);   // gaps: no ring round the neighbourhood
+    CHECK(full > border / 4);   // but groves gather there
+    CHECK(spilled > out / 20);  // and reach out into the land
+    CHECK(spilled < out / 2);
+    CHECK(crops == 0);
+}
+
 TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out") {
     const town::Plan plan(42);
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);

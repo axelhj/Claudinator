@@ -74,7 +74,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     the road.
   - None stand round fields.
 - **Plants:** gardens, street trees, parks and forest. Forest grows on wild land and upland
-  pasture, off roads, plots and tracks. How they are drawn is in
+  pasture, off roads, plots and tracks.
+  - **Groves** gather round each neighbourhood: blobs of a noise field, much likelier near its
+    border, so they leave gaps and spill up to 160 m out (70 m in) instead of drawing a ring.
+    Full in the middle, ragged at the edge. In farmland only on pasture, never on crops or a
+    farmyard (tested on a seed 42 suburb). How they are drawn is in
   [Rendering](rendering.md#trees-and-plants).
 
 ### On purpose
