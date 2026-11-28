@@ -289,7 +289,7 @@ bool run(const Options& opt) {
             std::vector<glm::dvec3> feetOf;
             std::vector<int> variants;
             if (playing && opt.act != "watch" && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
-            if (playing) play.walkers(variants, feetOf, joints);
+            if (playing) play.walkers(variants, feetOf, joints), game->givers.draws(variants, feetOf, joints);
             if (opt.lineup)  // every variant in rows from the view's target on
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);

@@ -136,6 +136,9 @@ runs and one of taxi fares.
   in play. Passing a run saves it; the last one awards the trophy.
 - **In the world:** a beacon of light over each open crime start within 800 m; during a run,
   a ring (6 m round) with a column at its next point.
+- **Givers** (`missions/givers`): at each open crime start within 150 m a person stands on
+  the sidewalk facing the road, in a blazer of the series colour (`People::giver`, after the
+  24 variants). They go while a run is on.
 - **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
   each crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top, and an arrow at the screen edge points to an

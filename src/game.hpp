@@ -3,6 +3,7 @@
 #pragma once
 
 #include "missions/director.hpp"
+#include "missions/givers.hpp"
 #include "people.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
@@ -20,6 +21,7 @@ struct Game {
     People people;
     Play play;
     missions::Director missions;
+    missions::Givers givers{people};
     Game(std::uint32_t s, int threads)
         : seed(s), world(s, threads), people(s), play(world.plan(), &people), missions(world.plan(), progressFile()) {}
 
@@ -33,6 +35,7 @@ struct Game {
         missions::Status s;
         s.at = at();
         missions.update(s, dt);
+        givers.update(missions, world.plan(), at(), dt);
     }
 };
 

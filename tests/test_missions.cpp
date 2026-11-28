@@ -263,3 +263,36 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK_FALSE(d.start(m.id));  // passed: not again
     std::filesystem::remove(file);
 }
+
+#include "missions/givers.hpp"
+
+TEST_CASE("missions: givers stand at the open starts near the player, in their series' look") {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.txt";
+    std::filesystem::remove(file);
+    const town::Plan plan(42);
+    const People people(42);
+    Director d(plan, file);
+    Givers g(people);
+    const Mission& m = d.missions()[0];
+    g.update(d, plan, m.start + m.facing * 5.0, 0.1f);
+    REQUIRE(g.count() >= 1);
+    CHECK(g.near(m.start + m.facing * 5.0, 8.0) == m.id);
+    CHECK(g.near(m.start + m.facing * 50.0, 8.0) == -1);
+    glm::dvec3 feet;
+    float yaw = 0.0f;
+    REQUIRE(g.where(m.id, feet, yaw));
+    CHECK(feet.y > plan.island().ground(m.start));  // on the sidewalk
+    CHECK(std::sin(yaw) == doctest::Approx(m.facing.x).epsilon(0.01));  // facing the road
+    std::vector<int> variants;
+    std::vector<glm::dvec3> at;
+    std::vector<glm::mat4> joints;
+    g.draws(variants, at, joints);
+    CHECK(variants.size() == g.count());
+    CHECK(joints.size() == g.count() * std::size_t(people.joints()));
+    CHECK(std::find(variants.begin(), variants.end(), People::giver(0)) != variants.end());
+    // A run under way sends them home; far away there are none.
+    REQUIRE(d.start(m.id));
+    g.update(d, plan, m.start, 0.1f);
+    CHECK(g.count() == 0);
+    std::filesystem::remove(file);
+}

@@ -1,6 +1,7 @@
 // The town's people (pure): kVariants looks (anim/human_mesh.hpp), each a rig with its body
-// mesh in Rig::vertices. Variant 0 is the player; pedestrians pick from the rest. The rigs
-// never move once built (Animators point at them).
+// mesh in Rig::vertices. Variant 0 is the player; pedestrians pick from the rest. After them
+// come the mission givers: one per series, in a blazer of its colour. The rigs never move once
+// built (Animators point at them).
 #pragma once
 
 #include "anim/human_mesh.hpp"
@@ -13,6 +14,8 @@
 class People {
 public:
     static constexpr int kVariants = 24;
+    static constexpr int kGivers = 5;  // after the variants
+    static constexpr int giver(int series) { return kVariants + series; }
 
     explicit People(std::uint64_t seed);
     const std::vector<anim::Rig>& rigs() const { return rigs_; }

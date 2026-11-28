@@ -49,8 +49,8 @@ void Markers::draw(const glm::mat4& viewProj, glm::dvec3 renderOrigin, double se
             annulus(verts_, c, r - 0.35f, r, m.colour, 0.8f);
             band(verts_, c, 0.5f, 0.0f, 120.0f, m.colour, 0.5f, 0.0f);
         } else {
-            band(verts_, c, 0.6f, 0.0f, 90.0f, m.colour, 0.6f * pulse, 0.0f);
-            annulus(verts_, c, 0.0f, 1.2f, m.colour, 0.5f);
+            band(verts_, c, 0.35f, 2.4f, 90.0f, m.colour, 0.7f * pulse, 0.0f);  // over the giver's head
+            annulus(verts_, c, 0.9f, 1.3f, m.colour, 0.6f);
         }
     }
     const std::size_t bytes = verts_.size() * sizeof(glm::vec4);

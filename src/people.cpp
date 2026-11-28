@@ -1,5 +1,6 @@
 #include "people.hpp"
 
+#include "missions/mission.hpp"
 #include "rng.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -25,6 +26,16 @@ People::People(std::uint64_t seed) {
     looks_.push_back(playerLook());
     for (int i = 1; i < kVariants; ++i)
         looks_.push_back(anim::randomLook(rng::hash(seed, 0x9E091E, i), i % 2 ? anim::Sex::Female : anim::Sex::Male));
+    for (int s = 0; s < kGivers; ++s) {  // loud and a little cartoonish: stocky, a bright blazer
+        anim::Look l = anim::randomLook(rng::hash(seed, 0x61BE5, s), s % 2 ? anim::Sex::Female : anim::Sex::Male);
+        l.build.girth = 1.18f;
+        l.top = anim::Top::Blazer, l.topColor = missions::seriesColour(missions::Series(s)) * 0.8f;
+        l.accent = {0.92f, 0.92f, 0.9f};
+        l.bottom = anim::Bottom::Chinos, l.bottomColor = {0.06f, 0.06f, 0.07f};
+        l.shoes = anim::Shoes::Smart, l.shoeColor = {0.04f, 0.03f, 0.03f};
+        l.hat = anim::Hat::None;
+        looks_.push_back(l);
+    }
     for (const anim::Look& l : looks_) {
         anim::Rig rig = anim::humanRig(l.build);
         rig.vertices = anim::humanMesh(l);

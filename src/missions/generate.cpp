@@ -125,6 +125,7 @@ std::vector<Mission> generateMissions(const town::Plan& plan) {
         if (!start) start = spots[r.below(std::uint32_t(spots.size()))];
         const double side = r.chance(0.5f) ? 1.0 : -1.0;
         m.start = start->sidewalk(side);
+        m.facing = -start->left * side;
         starts.push_back(m.start);
 
         const auto within = [&](glm::dvec2 from, double lo, double hi) {

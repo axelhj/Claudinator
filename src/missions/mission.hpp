@@ -26,6 +26,7 @@ struct Mission {
     Kind kind = Kind::Checkpoints;
     Condition condition = Condition::None;
     glm::dvec2 start{0.0};           // where the giver (or a fare) waits
+    glm::dvec2 facing{0.0, 1.0};     // from the start towards the carriageway (unit)
     std::vector<glm::dvec2> points;  // checkpoints in order; deliveries and fares: pick-up, drop-off
     float time = 0.0f;               // seconds to finish once accepted; 0 = no timer
 };
