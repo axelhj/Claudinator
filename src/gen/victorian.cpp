@@ -57,7 +57,8 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.porch = r.chance(0.8f);
     p.porchDepth = r.uniform(2.0f, 2.6f);
     // Mostly 2-3 windows across (bays of 2.5-3 m); a wide 4-window house now and then.
-    const float width = r.chance(0.1f) ? r.uniform(11.0f, 12.5f) : r.uniform(6.8f, 9.8f);
+    const float lotWidth = front == 0 || front == 2 ? lot.size().x : lot.size().y;
+    const float width = std::min(r.chance(0.1f) ? r.uniform(11.0f, 12.5f) : r.uniform(6.8f, 9.8f), std::max(lotWidth - 1.2f, 6.0f));
     const float depth = r.uniform(8.5f, 12.0f);
     const float lotDepth = front == 0 || front == 2 ? lot.size().y : lot.size().x;
     const float room = std::max(0.0f, lotDepth - depth - p.porchDepth - 9.0f);  // keep a back yard

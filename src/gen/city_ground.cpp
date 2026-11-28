@@ -8,6 +8,7 @@
 namespace gen {
 
 bool isPark(const town::Plot& plot) {
+    if (plot.park) return true;
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;
 }
 

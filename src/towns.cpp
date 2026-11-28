@@ -151,6 +151,14 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, Kind::Village, kVillages);
     settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, Kind::Village, kIslandVillages);
 
+    // Some residential neighbourhoods are dense (half a city's, a quarter elsewhere).
+    for (std::size_t h = 1; h < hoods.size(); ++h) {
+        Neighbourhood& nb = hoods[h];
+        if (nb.zone != grid::Zone::Residential || nb.suburb || nb.village || nb.centreReach > 0.0) continue;
+        const bool city = nb.town > 0 && towns[std::size_t(nb.town)].city;
+        nb.dense = rng::hash(island.seed(), 0xDE45, h) % 100 < (city ? 50u : 25u);
+    }
+
     // The island's first town: from one of the mainland settlements nearest the strait over its
     // bridge (towns.hpp: kBridgeLand).
     const glm::dvec2 d = glm::normalize(island.straitFar() - island.straitMain());

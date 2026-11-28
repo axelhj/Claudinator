@@ -73,7 +73,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));  // the neighbourhood's palette
     const S frontA = hood.pick(kFronts), frontB = hood.pick(kFronts), back = hood.pick(kBacks);
     Rng rr(rng::hash(plot.seed, 0xFE12));
-    if (!rr.chance(0.08f)) {  // a few front yards stay open
+    if (!plot.tight && !rr.chance(0.08f)) {  // a few front yards stay open (none before a house on the pavement)
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
         fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod, panels);
         fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod, panels);

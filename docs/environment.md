@@ -108,7 +108,13 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     beneath. No street end joins it (a short stub that used to is dropped), but at its ends.
     8 of 9 seeds have one (not seed 5).
 - **Plots** line the streets. Downtown plots are 18–34 m; 7 % of them, and the plaza, are
-  parks.
+  parks, and so are the plots round a point or two (55–90 m: a block or two) in each
+  downtown (one in the home town's, 260–420 m out; two in a city's).
+- **Dense neighbourhoods** (`Neighbourhood::dense`: half a city's residential ones, a quarter
+  elsewhere, not suburbs, villages or small centres): 6.5 m streets with 2 m sidewalks
+  (no kerbside parking), shorter blocks, 11–15 m × 22–27 m plots, three in four touching,
+  houses only. On their streets the plots are `tight`: the house's lot reaches 3.4 m past the
+  front, so its porch stands at the pavement, with no front fence. View `dense`.
 - **Farms:**
   - Sites sit on a jittered 600 m grid; each point belongs to the nearest site's farm.
   - Each farm has its own field grid (100–160 × 80–130 m, turned) with a crop per field, and
