@@ -58,7 +58,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
     // Both sides of the arterials through farmland: runs of owned 8 m pieces.
     const glm::dvec2 mn = o - 30.0, mx = o + grid::kCellSize + 30.0;
     for (const town::Road& road : plan.roads().roads) {
-        if (road.kind != town::RoadKind::Arterial) continue;
+        if (road.kind != town::RoadKind::Arterial && road.kind != town::RoadKind::Highway) continue;
         for (std::size_t i = 1; i < road.pts.size(); ++i) {
             const glm::dvec2 p = road.pts[i - 1], q = road.pts[i];
             if (std::max(p.x, q.x) < mn.x || std::min(p.x, q.x) > mx.x || std::max(p.y, q.y) < mn.y ||

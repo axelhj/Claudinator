@@ -9,6 +9,8 @@
 // a shared ring vertex; spokes join it to downtown only where no street does.
 // Arterials (two straight segments each, along a minimum spanning tree of the neighbourhood
 // centres) join the neighbourhoods' streets to each other, so everything is connected.
+// One main road becomes a highway (highway.cpp: pickHighway) that rises on a viaduct over the
+// streets it crosses: there it has no junction, the streets run on beneath.
 #pragma once
 
 #include "neighbourhood.hpp"
@@ -24,9 +26,14 @@
 
 namespace town {
 
-// Ring and arterials are main roads; a collector is a neighbourhood's spine; streets the rest.
-enum class RoadKind : std::uint8_t { Ring, Arterial, Collector, Street };
+// Ring, arterials and the highway are main roads; a collector is a neighbourhood's spine;
+// streets the rest.
+enum class RoadKind : std::uint8_t { Ring, Arterial, Collector, Street, Highway };
 inline constexpr double kRingWidth = 13.0, kArterialWidth = 10.0;
+// The highway: a 1 m median barrier, 1 m inner shoulders, two 3.5 m lanes and a 3 m outer
+// shoulder each way, a 0.5 m barrier at each edge.
+inline constexpr double kHighwayWidth = 24.0;
+inline constexpr double kHighwayLanes[2] = {3.25, 6.75};  // lane centres off the middle
 inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no streets
 
 struct Road {
@@ -40,9 +47,41 @@ struct Road {
     double halfCorridor() const { return width * 0.5 + sidewalk; }
 };
 
+// Where the highway rises over streets. Positions are arc lengths along the road (arcLength):
+// ramps of kRampLength from each foot (s0, s1) up to a plateau over the streets (`under`).
+inline constexpr double kRampLength = 145.0;  // m: 7.4 m up at 6.4 % between vertical curves
+inline constexpr double kClearance = 6.0;     // m under the girders at a street
+inline constexpr double kDeckDepth = 1.4;     // m from the deck's top to the girders' underside
+inline constexpr double kOpenHeight = 4.0;    // m of deck over the ground where the fill ends
+struct Viaduct {
+    std::size_t road = 0;
+    double s0 = 0.0, s1 = 0.0;  // the ramps' feet
+    double h0 = 0.0, h1 = 0.0;  // road heights at the feet (roadHeight)
+    double rise = 0.0;          // the plateau above the straight line between them
+    // The abutments (road vertices): the ramps are walled fill below kOpenHeight, the deck is
+    // open on piers between.
+    double a0 = 0.0, a1 = 0.0;
+    std::vector<double> under;  // where roads pass under (ascending)
+    // 0 off the stretch, rising smoothly to 1 on the plateau.
+    double ease(double s) const;
+    // The deck's top at s, where the road would otherwise be at `ground` (its roadHeight).
+    double top(double s, double ground) const;
+    bool over(double s) const { return s > s0 && s < s1; }
+    // On the plateau: room under it for a road.
+    bool clearUnder(double s) const { return s >= s0 + kRampLength && s <= s1 - kRampLength; }
+};
+
 struct RoadNet {
     std::vector<Road> roads;  // roads[0] is the ring
+    std::vector<Viaduct> viaducts;  // the highway's (none if no main road fits)
 };
+
+// The highest ground within 4 m plus a little: where a road's surface lies.
+double roadHeight(const terrain::Island& island, glm::dvec2 p);
+// Arc length along r of the point of r nearest to p.
+double arcLength(const Road& r, glm::dvec2 p);
+// The surface of road `road` (an index; -1 = any at ground) at p: roadHeight, or the deck.
+double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road, glm::dvec2 p);
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods);
 
@@ -56,8 +95,13 @@ void linkDowntown(RoadNet& net, const terrain::Island& island, const std::vector
 inline constexpr double kRingArterialReach = 1500.0;
 void ringArterials(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                    const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<bool>& linked);
+// The main road (an arterial) with a run of crossings (streets or other arterials) one viaduct
+// can fly over (its ramps' feet clear of the road's ends, junctions, the ring and the other
+// crossings, at most 1 km), nearest the town and preferably into it, becomes the highway (kHighwayWidth), with points every 8 m over the
+// stretch and its Viaduct (highway.cpp). None if no arterial fits.
+void pickHighway(RoadNet& net, const terrain::Island& island);
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
-// shared vertex, so it is a junction (snapped to a vertex within 3 m).
+// shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
 void nodeCrossings(RoadNet& net);
 // One neighbourhood's streets (streets.cpp); empty if it has no room for any.
 std::vector<Road> buildStreets(const terrain::Island& island,

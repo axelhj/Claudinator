@@ -22,6 +22,8 @@ inline constexpr double kRoadPiece = 8.0;     // m, the ownership lattice along 
 inline constexpr float kKerbHeight = 0.15f;   // sidewalk above the carriageway
 
 double roadHeight(const terrain::Island& island, glm::dvec2 p);
+// The highway's surface at arc length s, point p (on viaduct v), as the LOD 0 mesh has it.
+double deckHeight(const terrain::Island& island, const town::Viaduct& v, double s, glm::dvec2 p);
 
 // Appends the roads the cell owns (cell-local xz, absolute y) to `out`.
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);

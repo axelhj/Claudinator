@@ -18,6 +18,7 @@ glm::dvec2 rightOf(glm::dvec2 d) { return {-d.y, d.x}; }  // right of travel (se
 
 float speedOf(town::RoadKind k) {
     switch (k) {
+        case town::RoadKind::Highway: return 24.0f;
         case town::RoadKind::Ring: return 17.0f;
         case town::RoadKind::Arterial: return 14.0f;
         case town::RoadKind::Collector: return 11.0f;
@@ -26,6 +27,11 @@ float speedOf(town::RoadKind k) {
 }
 
 }  // namespace
+
+std::optional<double> Lanes::height(int lane, glm::dvec2 p) const {
+    if (!plan) return std::nullopt;
+    return town::surfaceHeight(plan->island(), plan->roads(), lanes[std::size_t(lane)].road, p);
+}
 
 void measure(Lane& l) {
     l.at.assign(l.pts.size(), 0.0);
@@ -84,6 +90,7 @@ glm::dvec2 Lane::dir(double s) const {
 }
 
 double laneOffset(const town::Road& road) {
+    if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];  // the outer lane
     const double quarter = road.width * 0.25;
     if (road.sidewalk <= 0.0) return quarter;  // no kerbside parking
     return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);  // inside the parked cars
@@ -146,6 +153,7 @@ void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, s
 Lanes buildLanes(const town::Plan& plan) {
     const std::vector<town::Road>& roads = plan.roads().roads;
     Lanes out;
+    out.plan = &plan;
     std::vector<Stretch> edges;
     stretches(roads, out.nodes, edges);
     for (const Stretch& e : edges) {
@@ -173,6 +181,7 @@ Lanes buildLanes(const town::Plan& plan) {
             l.node = to;
             l.speed = speedOf(r.kind);
             l.halfWidth = r.width * 0.5;
+            l.road = int(e.road);
             const int id = int(out.lanes.size());
             arriving[std::size_t(to)].push_back(id);
             leaving[std::size_t(from)].push_back(id);

@@ -19,9 +19,10 @@ glm::dvec2 nearestOf(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
     return *std::min_element(pts.begin(), pts.end(), [&](glm::dvec2 a, glm::dvec2 b) { return glm::length(a - p) < glm::length(b - p); });
 }
 
-// The first proper crossing of roads a and b (from segment ka / kb on), as the shared point
-// put into both; false if they don't cross.
-bool nodeOne(Road& a, Road& b) {
+// The first proper crossing of roads a and b (from segment ka / kb on) that `skip` leaves, as
+// the shared point put into both; false if there is none.
+template <class Skip>
+bool nodeOne(Road& a, Road& b, const Skip& skip) {
     for (std::size_t ka = 1; ka < a.pts.size(); ++ka) {
         const glm::dvec2 a0 = a.pts[ka - 1], a1 = a.pts[ka];
         for (std::size_t kb = 1; kb < b.pts.size(); ++kb) {
@@ -29,6 +30,7 @@ bool nodeOne(Road& a, Road& b) {
             const auto x = segmentCross(a0, a1, b0, b1);
             if (!x) continue;
             const glm::dvec2 p = a0 + (a1 - a0) * x->x;
+            if (skip(p)) continue;
             // Already sharing a vertex there (a junction): nothing to do.
             const auto near = [&](glm::dvec2 q) { return glm::length(q - p) < 1e-6; };
             if ((near(a0) || near(a1)) && (near(b0) || near(b1))) continue;
@@ -116,7 +118,12 @@ void nodeCrossings(RoadNet& net) {
             box(roads[i], alo, ahi);
             box(roads[j], blo, bhi);
             if (alo.x > bhi.x || blo.x > ahi.x || alo.y > bhi.y || blo.y > ahi.y) continue;
-            for (int guard = 0; guard < 16 && nodeOne(roads[i], roads[j]); ++guard) {
+            // Streets under a viaduct stay apart.
+            const Viaduct* v = nullptr;
+            for (const Viaduct& w : net.viaducts)
+                if (w.road == i || w.road == j) v = &w;
+            const auto skip = [&](glm::dvec2 p) { return v && v->over(arcLength(roads[v->road], p)); };
+            for (int guard = 0; guard < 16 && nodeOne(roads[i], roads[j], skip); ++guard) {
             }
         }
     }

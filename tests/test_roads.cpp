@@ -150,14 +150,21 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
         for (const Road& r : roads)
             if (r.hood >= 0 && r.hood < 64)
                 for (const glm::dvec2 p : r.pts) hoodPts[r.hood].insert(key(p));
-        // No two roads cross but at a shared vertex.
+        // No two roads cross but at a shared vertex, or under the highway's viaduct.
+        const auto raised = [&](std::size_t i, glm::dvec2 p) {
+            for (const Viaduct& v : plan.roads().viaducts)
+                if (v.road == i && v.over(arcLength(roads[i], p))) return true;
+            return false;
+        };
         int crossings = 0;
         for (std::size_t i = 0; i < roads.size(); ++i)
             for (std::size_t j = i + 1; j < roads.size(); ++j)
                 for (std::size_t a = 1; a < roads[i].pts.size(); ++a)
                     for (std::size_t b = 1; b < roads[j].pts.size(); ++b) {
                         const auto x = segmentCross(roads[i].pts[a - 1], roads[i].pts[a], roads[j].pts[b - 1], roads[j].pts[b]);
-                        crossings += x && x->x > 1e-6 && x->x < 1.0 - 1e-6 && x->y > 1e-6 && x->y < 1.0 - 1e-6;
+                        if (!x || x->x <= 1e-6 || x->x >= 1.0 - 1e-6 || x->y <= 1e-6 || x->y >= 1.0 - 1e-6) continue;
+                        const glm::dvec2 p = glm::mix(roads[i].pts[a - 1], roads[i].pts[a], x->x);
+                        crossings += !raised(i, p) && !raised(j, p);
                     }
         CHECK(crossings == 0);
         // Links: main roads from a downtown street point to another neighbourhood's.
@@ -174,7 +181,7 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
             bool reached = false;
             for (const auto& p : hoodPts[h]) reached = reached || ringPts.count(p);
             for (const Road& r : roads)
-                if (r.hood < 0 && r.kind == RoadKind::Arterial)
+                if (r.hood < 0 && r.kind != RoadKind::Ring)
                     reached = reached || (ringPts.count(key(r.pts.front())) && hoodPts[h].count(key(r.pts.back()))) ||
                               (ringPts.count(key(r.pts.back())) && hoodPts[h].count(key(r.pts.front())));
             CHECK(reached);

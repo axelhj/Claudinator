@@ -55,8 +55,9 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {
     for (const Segment& s : segments(plan.roads())) {
         const double len = glm::length(s.b - s.a);
         const bool street = s.kind == RoadKind::Street || s.kind == RoadKind::Collector;
-        const double r = street ? 0.0 : 0.8;
-        const glm::dvec3 c = street ? glm::dvec3(0.25) : glm::dvec3(0.08);
+        const bool highway = s.kind == RoadKind::Highway;
+        const double r = street ? 0.0 : highway ? 1.6 : 0.8;
+        const glm::dvec3 c = street ? glm::dvec3(0.25) : highway ? glm::dvec3(0.75, 0.4, 0.05) : glm::dvec3(0.08);
         for (double t = 0.0; t <= len; t += texel * 0.5) {
             const glm::dvec2 q = (s.a + (s.b - s.a) * (t / len) + grid::kWorldHalf) / texel;
             for (int dy = -1; dy <= 1; ++dy)

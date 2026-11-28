@@ -144,7 +144,9 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         bool clear = true;
         for (const Obstacle& o : all) clear = clear && glm::distance(o.pos, glm::vec2(p)) > 15.0f;
         if (!clear) continue;
-        const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
+        const auto h = lanes_->height(lane, p);  // the deck, not the street under it
+        const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
+                          : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
         const glm::dvec2 d = l.dir(s);
         gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r);

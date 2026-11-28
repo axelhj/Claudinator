@@ -73,18 +73,27 @@ std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 pr
 
 // Runs road i's last point on to the nearest other road whose corridor edge is within `reach`:
 // an end on it already becomes a vertex of it; else a link to it, unless that would turn back
-// or cross a road. 1 = joined, 0 = nothing within reach, -1 = blocked.
-int joinNearest(std::vector<Road>& roads, std::size_t i, double reach) {
+// or cross a road. Never on to the highway (no access but at its ends): near it is blocked
+// (an end already on it is one of its ends), unless it is up on its viaduct there. 1 = joined, 0 = nothing within reach, -1 = blocked.
+int joinNearest(std::vector<Road>& roads, const std::vector<Viaduct>& viaducts, std::size_t i, double reach) {
     const Road& r = roads[i];
     const glm::dvec2 e = r.pts.back();
     double best = std::numeric_limits<double>::max(), centre = 0.0;
     std::size_t bj = 0, bk = 0;
-    for (std::size_t j = 0; j < roads.size(); ++j)
-        for (std::size_t k = 1; j != i && k < roads[j].pts.size(); ++k) {
+    const auto raised = [&](std::size_t j, glm::dvec2 p) {
+        for (const Viaduct& v : viaducts)
+            if (v.road == j && v.clearUnder(arcLength(roads[j], p))) return true;
+        return false;
+    };
+    for (std::size_t j = 0; j < roads.size(); ++j) {
+        if (j == i || raised(j, e)) continue;
+        for (std::size_t k = 1; k < roads[j].pts.size(); ++k) {
             const double d = segmentDistance(e, roads[j].pts[k - 1], roads[j].pts[k]);
             if (d - roads[j].halfCorridor() < best) best = d - roads[j].halfCorridor(), centre = d, bj = j, bk = k;
         }
+    }
     if (best >= reach) return 0;
+    if (roads[bj].kind == RoadKind::Highway && centre >= 1.5) return -1;  // ends on it: one of its ends
     Road& o = roads[bj];
     const glm::dvec2 x = closestOnSegment(e, o.pts[bk - 1], o.pts[bk]);
     // Not turning back on itself, and not a stub of a link.
@@ -93,7 +102,7 @@ int joinNearest(std::vector<Road>& roads, std::size_t i, double reach) {
     bool crosses = !on && glm::dot(glm::normalize(x - e), last) < 0.2;
     for (std::size_t j = 0; j < roads.size() && !crosses && !on; ++j)
         for (std::size_t k = 1; j != i && j != bj && k < roads[j].pts.size() && !crosses; ++k)
-            crosses = segmentCross(e, x, roads[j].pts[k - 1], roads[j].pts[k]).has_value();
+            crosses = segmentCross(e, x, roads[j].pts[k - 1], roads[j].pts[k]).has_value() && !raised(j, e);
     if (crosses) return -1;
     glm::dvec2 at = x;  // a vertex of the other road, as streets join
     if (glm::length(o.pts[bk - 1] - x) < 2.0) at = o.pts[bk - 1];
@@ -120,7 +129,7 @@ void joinLooseEnds(RoadNet& net) {
                     junction = segmentDistance(e, roads[j].pts[k - 1], roads[j].pts[k]) < 0.01;
             if (junction) continue;
             if (!back) std::reverse(r.pts.begin(), r.pts.end());
-            joinNearest(roads, i, kLooseReach);
+            joinNearest(roads, net.viaducts, i, kLooseReach);
             if (!back) std::reverse(roads[i].pts.begin(), roads[i].pts.end());
         }
 }
@@ -133,11 +142,27 @@ void settleDeadEnds(RoadNet& net) {
     for (std::size_t i = 0; i < roads.size(); ++i)
         for (int tries = 0; tries < 8 && roads[i].deadEnd && roads[i].pts.size() >= 3; ++tries) {
             const Road& r = roads[i];
-            const int joined = joinNearest(roads, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
+            const int joined = joinNearest(roads, net.viaducts, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
             if (joined == 0) break;  // clear
             if (joined == 1) roads[i].deadEnd = false;
             else roads[i].pts.pop_back();
         }
+    // A short stub still blocked (one that ran on to the highway's road before it was the
+    // highway) goes; the viaducts' road index follows.
+    std::vector<Road> kept;
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        Road& r = roads[i];
+        bool stub = false;
+        if (r.deadEnd && r.pts.size() == 2 && glm::length(r.pts[1] - r.pts[0]) < 30.0) {
+            const int joined = joinNearest(roads, net.viaducts, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
+            if (joined == 1) roads[i].deadEnd = false;
+            stub = joined == -1;
+        }
+        if (stub)
+            for (Viaduct& v : net.viaducts) v.road -= v.road > kept.size() ? 1 : 0;
+        else kept.push_back(r);
+    }
+    roads = std::move(kept);
 }
 
 }  // namespace
@@ -224,6 +249,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     }
     linkDowntown(net, island, hoods, verts);
     ringArterials(net, island, hoods, verts, ringed);
+    pickHighway(net, island);
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);

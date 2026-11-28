@@ -6,6 +6,7 @@
 #include "gen/cell.hpp"
 #include "gen/parking.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
@@ -86,6 +87,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Vertex> v;
     addTerrain(v, plan.island(), cell, 0);
     addRoads(v, plan, cell, 0);
+    addViaducts(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
     c.triangles.reserve(v.size());
     for (const Vertex& x : v) c.triangles.push_back(x.pos);

@@ -31,6 +31,8 @@ struct Strip {
     std::array<double, 2> mitre{};
     std::array<bool, 2> joined{};  // the end meets the next strip of the same road: no cap
     std::array<bool, 2> bank{};    // a grass bank off the first / last offset's edge (kBank)
+    const town::Viaduct* deck = nullptr;  // the highway's: heights from its deck (s = arc at o)
+    double s = 0.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -61,6 +63,8 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                {s0, t0}, {s1, t0}, {s1, t1}, {s0, t1}, up);
     }
     if (c.lod == 2) return;
+    // On a viaduct the structure (viaduct.cpp) closes the edges.
+    const bool raised = s.deck && s.deck->over(s.s + (t0 + t1) * 0.5);
     // Kerb faces where a sidewalk meets the carriageway; skirts on the two outer edges.
     for (std::size_t k = 0; k < n; ++k) {
         const bool walkL = k > 0 && s.bands[k - 1] == Band::Walk;
@@ -75,7 +79,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             c.m.surface = kKerb;
             wall(h0[k], h0[k] + kKerbHeight, h1[k], h1[k] + kKerbHeight, walkL ? side : -side);
         }
-        if (k == 0 || k + 1 == n) {
+        if ((k == 0 || k + 1 == n) && !raised) {
             c.m.surface = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerb : kWalk;
             const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
@@ -138,8 +142,10 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     const int pieces = int(std::ceil(s.len / kRoadPiece - 1e-9));
     const auto section = [&](double t) {
         std::vector<double> h(s.offsets.size());
-        for (std::size_t k = 0; k < h.size(); ++k)
-            h[k] = roadHeight(c.island, s.at(t, s.offsets[k])) + s.lift + c.lodLift();
+        for (std::size_t k = 0; k < h.size(); ++k) {
+            const double g = roadHeight(c.island, s.at(t, s.offsets[k]));
+            h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift + c.lodLift();
+        }
         return h;
     };
     int k = 0;
@@ -232,24 +238,31 @@ void bulbWalk(Ctx& c, const town::Road& r) {
     }
 }
 
-void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
+void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viaduct* deck) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind);
     const double reach = r.halfCorridor() + 12.0;
     const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
     std::vector<Line> lines;
-    if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
+    if (r.kind == RoadKind::Highway) {  // median edges, lane dashes, edge lines (roads.hpp)
+        for (const double s : {-1.0, 1.0})
+            for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
+                lines.push_back({s * l.offset, l.surface, l.dash, l.period});
+    } else if (r.kind == RoadKind::Ring) lines = {{-0.2, &kYellow, 1.0, 1.0}, {0.2, &kYellow, 1.0, 1.0}};
     else if (r.width >= 11.0) lines = {{0.0, &kYellow, 3.0, 9.0}};
-    if (r.hood < 0) {
+    if (r.hood < 0 && r.kind != RoadKind::Highway) {
         lines.push_back({-hw + 0.4, &kWhite, 1.0, 1.0});
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
     }
     c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
+    double at = 0.0;  // arc length at pts[i]
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
-        if (c.owns(p)) disc(c, p, hw, lift - 0.01);  // round joints and ends
+        if (c.owns(p) && !(deck && deck->over(at))) disc(c, p, hw, lift - 0.01);  // round joints and ends
         if (i + 1 == r.pts.size()) continue;
         const glm::dvec2 q = r.pts[i + 1];
+        const double segStart = at;
+        at += glm::length(q - p);
         if (std::max(p.x, q.x) < mn.x || std::min(p.x, q.x) > mx.x || std::max(p.y, q.y) < mn.y ||
             std::min(p.y, q.y) > mx.y)
             continue;
@@ -257,6 +270,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
         Strip road{p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift};
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};  // bends close, under the kerbs' line
+        road.deck = deck, road.s = segStart;
         emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
@@ -268,11 +282,10 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
 
 }  // namespace
 
-double roadHeight(const terrain::Island& island, glm::dvec2 p) {
-    double h = island.ground(p);
-    for (const glm::dvec2 d : {glm::dvec2(4, 0), glm::dvec2(-4, 0), glm::dvec2(0, 4), glm::dvec2(0, -4)})
-        h = std::max(h, island.ground(p + d));
-    return h + 0.12;
+double roadHeight(const terrain::Island& island, glm::dvec2 p) { return town::roadHeight(island, p); }
+
+double deckHeight(const terrain::Island& island, const town::Viaduct& v, double s, glm::dvec2 p) {
+    return v.top(s, roadHeight(island, p)) + liftOf(RoadKind::Highway);
 }
 
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
@@ -280,6 +293,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const CityGround city(plan, cell);
     c.city = &city;
     Near near;
+    near.net = &plan.roads();
     const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
     for (const town::Road& r : plan.roads().roads)
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
@@ -289,7 +303,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
                 break;
             }
         }
-    for (const town::Road* r : near.roads) addPolyline(c, near, *r);
+    for (const town::Road* r : near.roads) addPolyline(c, near, *r, near.deckOf(r));
     if (lod < 2) addCorners(c, near);
 }
 

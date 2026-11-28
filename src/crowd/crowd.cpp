@@ -177,7 +177,9 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         bool clear = true;
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
         if (!clear) continue;
-        const float y = world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
+        const auto h = walks_->height(lane, p);  // under a viaduct: not on its deck
+        const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
+                          : world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
         add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
         return;
     }

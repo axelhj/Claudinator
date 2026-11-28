@@ -227,7 +227,7 @@ void verges(Ctx& c) {
     const town::Plan& plan = c.plan;
     for (std::size_t ri = 0; ri < plan.roads().roads.size(); ++ri) {
         const town::Road& road = plan.roads().roads[ri];
-        if (road.kind != town::RoadKind::Ring && road.kind != town::RoadKind::Arterial) continue;
+        if (road.hood >= 0) continue;  // main roads
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
             const double len = glm::length(b - a);

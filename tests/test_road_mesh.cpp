@@ -102,6 +102,10 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
                         if (!x) continue;
                         ++mouths;
                         const glm::dvec2 m = glm::mix(o.pts[j - 1], o.pts[j], x->x);
+                        bool raised = false;  // the highway up on its viaduct: the sidewalk runs on under
+                        for (const town::Viaduct& v : meshes.plan.roads().viaducts)
+                            raised = raised || (&roads[v.road] == &o && v.over(town::arcLength(o, m)));
+                        if (raised) continue;
                         CAPTURE(m);
                         CHECK_FALSE(meshes.covered(m, Material::Concrete));
                     }

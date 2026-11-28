@@ -49,7 +49,15 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     per neighbourhood). Every neighbourhood within 1.5 km that no street or arterial joins to
     the ring gets its own arterial to it.
   - Where a main road crosses another road, both get the crossing point (snapped to a vertex
-    within 3 m): a junction. No two roads cross without one (tested). View `links`.
+    within 3 m): a junction. No two roads cross without one (tested), except under the
+    viaduct. View `links`.
+  - **Highway** (`highway.cpp`): one arterial becomes a 24 m highway (a median barrier, two
+    3.5 m lanes and shoulders each way; orange on the map). It is the one, preferably into
+    town and nearest it, with a run of crossings (streets or other arterials) one viaduct can
+    fly over: the ramps' feet (snapped to 8 m) clear of its ends, the ring, its junctions and
+    its other crossings, at most 1 km. Those crossings get no junction; the roads run on
+    beneath. No street end joins it (a short stub that used to is dropped), but at its ends.
+    8 of 9 seeds have one (not seed 5).
 - **Plots** line the streets. Downtown plots are 18–34 m; 7 % of them, and the plaza, are
   parks.
 - **Farms:**
@@ -135,6 +143,16 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     road or turn back on itself.
 - **Banks:** the outer edges slope down to the ground in a 1.6 m bank of terrain material
   (grass, or paving downtown), ending just under the ground. Under them is a skirt.
+
+- **Viaduct** (`Viaduct` in `roads.hpp`, mesh in `gen/viaduct`): ramps of 145 m from each
+  foot, a constant grade between parabolic vertical curves (6.4 % for the usual 7.4 m), up to
+  a plateau over the roads beneath, 6 m clear under the 1.4 m deck. The deck is flat across
+  and runs straight between the feet' road heights on the plateau; on the ramps it blends from
+  the ground-following road. The road mesh takes its heights from it (`deckHeight`), with no
+  banks or skirts there. Up to 4 m over the ground the ramp is fill between retaining walls;
+  between the abutments (`a0`, `a1`) the deck is open, with a fascia and a soffit. Lanes and
+  sidewalks know their road (`Lanes::height`), so cars spawn on the deck or the street under
+  it as their lane says. View `viaduct`.
 
 ### On purpose
 - **Banks instead of walls:** standing on the highest ground means a road sits up to half a

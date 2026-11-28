@@ -5,6 +5,7 @@
 #include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
 #include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -217,6 +218,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addTracks(v, plan, cell, lod);
     addCanopy(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
+    addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);

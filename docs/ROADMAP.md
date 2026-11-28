@@ -21,11 +21,6 @@ own, each under about 7 min.
 ## Next
 - **44 Highway viaduct:** in or near the city, a stretch of highway that
   rises over a street on several spans.
-  - 44a **Route:** a highway road kind, 2 × 2 lanes with shoulders and a median barrier
-    (about 24 m), on the main road into downtown. Where it crosses a street it passes over:
-    no junction, so the street runs on beneath. It shows on the map.
-  - 44b **Deck profile:** ramps up on gentle grades to about 6 m of clearance over the street
-    and back down. Road meshes and lanes use the deck height there instead of the ground.
   - 44c **Structure:** girder spans on piers about 30 m apart, with abutments, barriers and
     light poles, at three LODs. The street, its sidewalks and its traffic stay clear between
     the piers.

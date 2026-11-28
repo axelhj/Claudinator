@@ -57,6 +57,7 @@ struct Ctx {
 
 inline double liftOf(RoadKind k) {
     switch (k) {
+        case RoadKind::Highway: return 0.075;
         case RoadKind::Ring: return 0.06;
         case RoadKind::Arterial: return 0.045;
         case RoadKind::Collector: return 0.03;
@@ -69,15 +70,31 @@ inline double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }
 // Roads near the cell (for cutting sidewalks where another road meets this one).
 struct Near {
     std::vector<const town::Road*> roads;
+    const town::RoadNet* net = nullptr;  // for the viaducts
+
+    const town::Viaduct* deckOf(const town::Road* r) const {
+        for (const town::Viaduct& v : net->viaducts)
+            if (&net->roads[v.road] == r) return &v;
+        return nullptr;
+    }
+    // Over p, road r is up on its viaduct.
+    bool raisedAt(const town::Road* r, glm::dvec2 p) const {
+        const town::Viaduct* v = deckOf(r);
+        return v && v->over(town::arcLength(*r, p));
+    }
     // True if p is on another road's carriageway (plus `margin`) or in a cul-de-sac bulb (plus
-    // `bulbMargin`, by default the same).
+    // `bulbMargin`, by default the same). Roads apart (one up on a viaduct) don't block.
     bool blocked(glm::dvec2 p, const town::Road* self, double margin, double bulbMargin = -1.0) const {
         if (bulbMargin < 0.0) bulbMargin = margin;
+        if (self && raisedAt(self, p)) return false;
         for (const town::Road* r : roads) {
             if (r->deadEnd && glm::length(p - r->pts.back()) < bulbRadius(*r) + bulbMargin) return true;
             if (r == self) continue;
             for (std::size_t k = 1; k < r->pts.size(); ++k)
-                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) < r->width * 0.5 + margin) return true;
+                if (town::segmentDistance(p, r->pts[k - 1], r->pts[k]) < r->width * 0.5 + margin) {
+                    if (raisedAt(r, p)) break;
+                    return true;
+                }
         }
         return false;
     }

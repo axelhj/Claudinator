@@ -12,6 +12,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct Lane {
     float roadSide = 0.0f;   // sidewalks: +1 the road is right of travel, -1 left
     float speed = 10.0f;     // m/s
     double halfWidth = 4.5;  // half the road's carriageway (links: the widest arriving)
+    int road = -1;           // the road it runs along (links: none)
 
     double length() const { return at.empty() ? 0.0 : at.back(); }
     glm::dvec2 point(double s) const;
@@ -43,6 +45,11 @@ struct Lanes {
     std::vector<Lane> lanes;
     std::vector<Node> nodes;
     std::unordered_map<std::uint64_t, std::vector<int>> byCell;  // road lanes in each cell
+    const town::Plan* plan = nullptr;  // built from (outlives the lanes); none in some tests
+
+    // Height of the surface lane `lane` runs on at p (a viaduct's deck, or roadHeight); none
+    // without a plan.
+    std::optional<double> height(int lane, glm::dvec2 p) const;
 
     // The road lane nearest p heading roughly along `heading` (unit; zero = any); -1 if none
     // within maxDist. s = arc length of the nearest point.
