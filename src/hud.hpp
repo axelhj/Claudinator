@@ -31,6 +31,18 @@ inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill) {
                     IM_COL32(0, 0, 0, 200), 1.5f);
 }
 
+// A giver talking: a lower-third bar in the series colour, and the key that takes the job.
+inline void offer(glm::vec3 colour) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const float y = size.y * 0.8f;
+    dl->AddRectFilled({0.0f, y}, {size.x * 0.42f, y + 10.0f}, colourOf(colour));
+    dl->AddRectFilled({0.0f, y + 10.0f}, {size.x * 0.34f, y + 46.0f}, IM_COL32(15, 15, 20, 200));
+    ImFont* font = ImGui::GetFont();
+    const float px = ImGui::GetFontSize() * 1.6f;
+    dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "E  take the job");
+}
+
 inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
                  const missions::Run* run, float percent) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();

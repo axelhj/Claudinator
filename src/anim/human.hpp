@@ -30,6 +30,7 @@ enum : int {
     ShoulderR, UpperArmR, LowerArmR, HandR,
     UpperLegL, LowerLegL, FootL,
     UpperLegR, LowerLegR, FootR,
+    Jaw,  // under Head, last so the others keep their indices
     Count
 };
 }  // namespace bone

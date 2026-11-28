@@ -1,13 +1,15 @@
 #include "missions/givers.hpp"
 
 #include "gen/road_mesh.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace missions {
 
-void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player, float dt) {
+void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving,
+                    float dt) {
     std::vector<int> wanted;
     if (!d.run())
         for (const Mission& m : d.missions())
@@ -24,7 +26,40 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
         givers_.push_back({id, variant, {m.start.x, y, m.start.y}, float(std::atan2(m.facing.x, -m.facing.y)),
                            anim::Animator(people_.rig(variant))});
     }
-    for (Giver& g : givers_) g.animator.update({}, dt);
+    // Talks: begin after standing still close by; end on moving off (or a run starting).
+    time_ += dt;
+    stopped_ = speed < 1.0f ? stopped_ + dt : 0.0f;
+    const int close = near(player, driving ? kCarReach : kTalkReach);
+    if (talking_ < 0 && close >= 0 && stopped_ > kStop) talking_ = close, time_ = 0.0f;
+    glm::dvec3 feet;
+    float yaw = 0.0f;
+    if (talking_ >= 0 && (!where(talking_, feet, yaw) || glm::length(glm::dvec2(feet.x, feet.z) - player) > kLeave))
+        talking_ = -1;
+    // Syllables of about 0.16 s, in bursts with pauses; gestures change every 1.1 s.
+    const int syllable = int(time_ / 0.16f), beat = int(time_ / 1.1f);
+    const bool voiced = (rng::hash(std::uint64_t(talking_ + 1), syllable / 6) % 5) != 0 && syllable % 6 != 5;
+    jaw_ = talking_ >= 0 && voiced ? std::abs(std::sin(time_ * 3.14159f / 0.16f)) * 0.85f : 0.0f;
+    for (Giver& g : givers_) {
+        anim::Talk t;
+        if (g.id == talking_) {
+            const std::uint64_t h = rng::hash(std::uint64_t(g.id), beat);
+            t = {jaw_, (h & 3) == 0 ? 1.0f : 0.0f, (h & 3) != 1 ? 1.0f : 0.0f};
+        }
+        g.animator.setTalk(t);
+        g.animator.update({}, dt);
+    }
+}
+
+bool Givers::shot(glm::dvec3& eye, glm::dvec3& target) const {
+    glm::dvec3 feet;
+    float yaw = 0.0f;
+    if (talking_ < 0 || !where(talking_, feet, yaw)) return false;
+    // In front of the giver at chest height; looking a little to their left of them, so they
+    // stand in the left part of the picture.
+    const glm::dvec3 ahead(std::sin(yaw), 0.0, -std::cos(yaw)), right(std::cos(yaw), 0.0, std::sin(yaw));
+    eye = feet + ahead * 2.1 + glm::dvec3(0.0, 1.55, 0.0);
+    target = feet + glm::dvec3(0.0, 1.5, 0.0) - right * 0.45;
+    return true;
 }
 
 int Givers::near(glm::dvec2 p, double reach) const {

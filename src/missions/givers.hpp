@@ -1,6 +1,9 @@
 // The mission givers (pure): a person in the series' look (People::giver) standing at each
 // open start within kRange of the player, on the sidewalk, idle, facing the road. Only while
-// no run is active.
+// no run is active. Stopping by one (on foot within kTalkReach, or a car within kCarReach)
+// starts a talk: the giver speaks to the camera like a TV reporter (shot(): half-body, to one
+// side), jaw flapping, forearms up in stiff gestures. Moving off ends it; the game accepts
+// with E (talking(), then stopTalk()).
 #pragma once
 
 #include "anim/animator.hpp"
@@ -16,10 +19,18 @@ namespace missions {
 class Givers {
 public:
     static constexpr double kRange = 150.0;  // m from the player a giver stands
+    static constexpr double kTalkReach = 3.0, kCarReach = 8.0, kLeave = 12.0;  // m
+    static constexpr float kStop = 0.6f;  // s stood (slower than 1 m/s) before a talk starts
 
     explicit Givers(const People& people) : people_(people) {}
 
-    void update(const Director& d, const town::Plan& plan, glm::dvec2 player, float dt);
+    // player: where the player (or their car) is, and its ground speed.
+    void update(const Director& d, const town::Plan& plan, glm::dvec2 player, float speed, bool driving, float dt);
+    int talking() const { return talking_; }  // the mission talked about; -1 if none
+    void stopTalk() { talking_ = -1; }
+    // The camera for the talk: eye and the point it looks at (world); false if none.
+    bool shot(glm::dvec3& eye, glm::dvec3& target) const;
+    float jaw() const { return jaw_; }  // how open the talker's jaw is (0..1)
     // The mission of the giver nearest `p` within `reach`; -1 if none.
     int near(glm::dvec2 p, double reach) const;
     // Where giver `id` stands (feet) and faces; false if not standing.
@@ -38,6 +49,8 @@ private:
     };
     const People& people_;
     std::vector<Giver> givers_;
+    int talking_ = -1;
+    float stopped_ = 0.0f, time_ = 0.0f, jaw_ = 0.0f;
 };
 
 }  // namespace missions

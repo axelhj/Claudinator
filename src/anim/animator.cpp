@@ -33,7 +33,9 @@ Animator::Animator(const Rig& rig)
       downClip_(rig.clip("Death")),
       upFrontClip_(rig.clip("GetUpFront")),
       handNode_(std::max(rig.node("Hand.R"), 0)),
-      hipNode_(std::max(rig.node("Hips"), 0)) {
+      hipNode_(std::max(rig.node("Hips"), 0)),
+      jawNode_(rig.node("Jaw")),
+      armNodes_{rig.node("UpperArm.L"), rig.node("LowerArm.L"), rig.node("UpperArm.R"), rig.node("LowerArm.R")} {
     const int shoulder = rig.node("Shoulder.R");
     armMask_ = shoulder >= 0 ? subtreeMask(rig, shoulder) : std::vector<float>(rig.nodes.size(), 0.0f);
     pose_ = from_ = evaluate();
@@ -136,8 +138,22 @@ Pose Animator::evaluate() const {
             sample(*c, kAimPose, false, arm);
             blend(p, arm, aim_, armMask_);
         }
+    // Talking: the jaw drops (about the hinge's x), the forearms come up in front, the upper
+    // arms a little forward and out.
+    const auto turn = [&](int node, float angle, glm::vec3 axis) {
+        if (node >= 0 && angle != 0.0f) p[std::size_t(node)].r = glm::angleAxis(angle, axis) * p[std::size_t(node)].r;
+    };
+    turn(jawNode_, -0.32f * talk_.jaw, {1, 0, 0});
+    for (int side = 0; side < 2; ++side) {
+        const float g = side == 0 ? talk_.left : talk_.right, out = side == 0 ? -1.0f : 1.0f;
+        turn(armNodes_[side * 2], 0.35f * g, {1, 0, 0});
+        turn(armNodes_[side * 2], out * 0.25f * g, {0, 0, 1});
+        turn(armNodes_[side * 2 + 1], 1.3f * g, {1, 0, 0});
+    }
     return p;
 }
+
+void Animator::setTalk(const Talk& t) { talk_ = t; }
 
 void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
     const glm::mat4 model = glm::rotate(glm::mat4(1.0f), -yaw, glm::vec3(0, 1, 0)) *

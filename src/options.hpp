@@ -18,6 +18,7 @@
 //                  player to stand); --act run / aim / drive keeps the player doing that,
 //                  --act shoot fires at the nearest pedestrian, --act knock throws the
 //                  player as if hit by a car, --act watch stands 25 s (traffic comes by),
+//                  --act talk stands 2 s (a mission giver close by starts talking),
 //                  the camera kept at the view
 //   --no-menu      no start menu (shots, --flyover and --frames never show it)
 //   --help         print the flag list and exit
@@ -40,7 +41,7 @@ struct Options {
     std::uint32_t seed = 42;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
-    std::string act;        // with --play: run, aim, drive, shoot, knock, watch (for shots)
+    std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool help = false;     // --help: usage printed, nothing to run
@@ -56,7 +57,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --off shadows,mullions,interior,painted  --building TYPE  --bseed N  --blod L\n"
-    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch  --no-menu  --help\n"
+    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
 // Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
@@ -120,7 +121,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--act") {
                 o.act = v;
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
-                     o.act == "knock" || o.act == "watch";
+                     o.act == "knock" || o.act == "watch" || o.act == "talk";
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;
             else ok = false;
             if (!ok) return bad("bad value for", argv[i - 1]);

@@ -13,14 +13,16 @@ constexpr int kParent[bone::Count] = {
     bone::Chest, bone::ShoulderL, bone::UpperArmL, bone::LowerArmL,
     bone::Chest, bone::ShoulderR, bone::UpperArmR, bone::LowerArmR,
     bone::Hips, bone::UpperLegL, bone::LowerLegL,
-    bone::Hips, bone::UpperLegR, bone::LowerLegR};
+    bone::Hips, bone::UpperLegR, bone::LowerLegR,
+    bone::Head};
 
 constexpr const char* kNames[bone::Count] = {
     "Root",       "Hips",       "Spine",      "Chest",  "Neck",   "Head",
     "Shoulder.L", "UpperArm.L", "LowerArm.L", "Hand.L",
     "Shoulder.R", "UpperArm.R", "LowerArm.R", "Hand.R",
     "UpperLeg.L", "LowerLeg.L", "Foot.L",
-    "UpperLeg.R", "LowerLeg.R", "Foot.R"};
+    "UpperLeg.R", "LowerLeg.R", "Foot.R",
+    "Jaw"};
 
 }  // namespace
 
@@ -37,6 +39,7 @@ std::array<glm::vec3, bone::Count> humanJoints(const Build& b) {
     j[bone::Chest] = {0.0f, 0.69f * h, 0.01f * s};
     j[bone::Neck] = {0.0f, 0.835f * h, 0.012f * s};
     j[bone::Head] = {0.0f, 0.885f * h, 0.0f};
+    j[bone::Jaw] = {0.0f, 0.924f * h, 0.015f * s};  // the hinge, under the ears
     for (int side = 0; side < 2; ++side) {
         const float x = side == 0 ? -1.0f : 1.0f;  // left is -x
         const int o = side == 0 ? 0 : bone::ShoulderR - bone::ShoulderL;

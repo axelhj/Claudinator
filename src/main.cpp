@@ -214,7 +214,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
-                    if (event.key.key == SDLK_E && playing) play.toggleCar();
+                    if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
@@ -278,7 +278,7 @@ bool run(const Options& opt) {
             }
             play.setDrive(drive);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
-            game->updateMissions(dt);
+            game->updateMissions(dt, camera);
             if (opt.act == "watch") camera = viewCamera;
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
@@ -288,7 +288,8 @@ bool run(const Options& opt) {
             std::vector<glm::mat4> joints;
             std::vector<glm::dvec3> feetOf;
             std::vector<int> variants;
-            if (playing && opt.act != "watch" && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
+            const bool talk = game->givers.talking() >= 0;  // the camera stands where the player is
+            if (playing && opt.act != "watch" && !talk && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
             if (playing) play.walkers(variants, feetOf, joints), game->givers.draws(variants, feetOf, joints);
             if (opt.lineup)  // every variant in rows from the view's target on
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
@@ -309,9 +310,11 @@ bool run(const Options& opt) {
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
-        if (playing && !menu.open)
+        if (playing && !menu.open && game->givers.talking() < 0)
             hud::draw(camera, game->at(), play.focus().y, game->missions.blips(game->at()), game->missions.run(),
                       game->missions.percent());
+        if (playing && !menu.open && game->givers.talking() >= 0)
+            hud::offer(missions::seriesColour(game->missions.missions()[std::size_t(game->givers.talking())].series));
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch

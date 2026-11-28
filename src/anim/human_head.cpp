@@ -1,5 +1,7 @@
 // The head of humanMesh: a shaped ellipsoid (narrower jaw, flatter face, nape), a nose, ears,
-// eyes, brows and mouth, then hair (cap, curtain, ponytail, bun), a beard, or a hat.
+// eyes, brows and mouth, then hair (cap, curtain, ponytail, bun), a beard, or a hat. The chin,
+// the lower lip and a beard follow the Jaw bone (blended into the face above), and a dark
+// mouth between the lips stretches open with it.
 #include "anim/human_mesh.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -51,13 +53,20 @@ private:
     Paint skin() const { return {look_.skin, Material::Skin}; }
     Paint hairPaint() const { return {look_.hairColor, Material::Cloth}; }
     Bind head() const { return bind(bone::Head); }
+    // The lower front of the face follows the jaw, blended in over the mouth line.
+    Bind bindAt(glm::vec3 p) const {
+        const glm::vec3 q = (p - c_) / r_;
+        const float low = std::clamp((-q.y - 0.36f) / 0.2f, 0.0f, 1.0f), front = std::clamp((-q.z - 0.1f) / 0.3f, 0.0f, 1.0f);
+        const float t = low * front;
+        return t > 0.0f ? bind(bone::Head, bone::Jaw, t) : head();
+    }
 
     // A patch of the head between theta0..theta1 and phi from lo(theta) to hi, `lift` above it.
     void patch(float t0, float t1, const std::function<float(float)>& lo, float hi, float lift, const Paint& p, int nu, int nv) {
         b_.surface([&](float u, float v) {
             const float t = glm::mix(t0, t1, u);
             return at(t, glm::mix(lo(t), hi, v), lift * (1.0f + 0.5f * v));
-        }, nu, nv, c_, p, [&](glm::vec3) { return head(); });
+        }, nu, nv, c_, p, [&](glm::vec3 q) { return bindAt(q); });
     }
 
     void skull() {
@@ -102,8 +111,26 @@ private:
             // Ears: flat ovals on the sides.
             b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 8, 6, skin(), head());
         }
+        // Lips: the upper on the head, the lower on the jaw; the mouth between them stretches
+        // from one to the other, so it shows only when the jaw opens.
         const Paint lips{look_.skin * glm::vec3(0.8f, 0.55f, 0.55f), Material::Skin};
-        b_.box(at(0.0f, -0.44f, -0.001f), glm::vec3(0.02f, 0.0035f, 0.004f) * s, glm::mat3(1.0f), lips, head());
+        const glm::vec3 upper = at(0.0f, -0.42f, -0.001f), lower = at(0.0f, -0.465f, -0.001f);
+        b_.box(upper, glm::vec3(0.02f, 0.003f, 0.004f) * s, glm::mat3(1.0f), lips, head());
+        b_.box(lower, glm::vec3(0.019f, 0.0035f, 0.004f) * s, glm::mat3(1.0f), lips, bind(bone::Jaw));
+        SkinVertex v;
+        v.normal = {0.0f, 0.0f, -1.0f};
+        v.color = look_.skin * glm::vec3(0.25f, 0.08f, 0.08f);
+        v.material = Material::Skin;
+        const auto corner = [&](glm::vec3 c, float x, int bone) {
+            SkinVertex w = v;
+            w.pos = c + glm::vec3(x * 0.017f * s, 0.0f, -0.0015f * s);
+            w.joints = bind(bone).joints, w.weights = bind(bone).weights;
+            return w;
+        };
+        const SkinVertex a = corner(upper, -1.0f, bone::Head), b = corner(upper, 1.0f, bone::Head);
+        const SkinVertex c = corner(lower, 1.0f, bone::Jaw), d = corner(lower, -1.0f, bone::Jaw);
+        b_.tri(a, b, c);
+        b_.tri(a, c, d);
     }
 
     void hair() {

@@ -274,7 +274,7 @@ TEST_CASE("missions: givers stand at the open starts near the player, in their s
     Director d(plan, file);
     Givers g(people);
     const Mission& m = d.missions()[0];
-    g.update(d, plan, m.start + m.facing * 5.0, 0.1f);
+    g.update(d, plan, m.start + m.facing * 5.0, 0.0f, false, 0.1f);
     REQUIRE(g.count() >= 1);
     CHECK(g.near(m.start + m.facing * 5.0, 8.0) == m.id);
     CHECK(g.near(m.start + m.facing * 50.0, 8.0) == -1);
@@ -290,9 +290,30 @@ TEST_CASE("missions: givers stand at the open starts near the player, in their s
     CHECK(variants.size() == g.count());
     CHECK(joints.size() == g.count() * std::size_t(people.joints()));
     CHECK(std::find(variants.begin(), variants.end(), People::giver(0)) != variants.end());
+    // Standing by the giver starts a talk: the jaw moves, the camera frames them from the front.
+    CHECK(g.talking() == -1);
+    float jaw = 0.0f;
+    for (int i = 0; i < 20; ++i) {
+        g.update(d, plan, m.start + m.facing * 2.0, 0.0f, false, 0.05f);
+        jaw = std::max(jaw, g.jaw());
+    }
+    CHECK(g.talking() == m.id);
+    CHECK(jaw > 0.3f);
+    glm::dvec3 eye, target;
+    REQUIRE(g.shot(eye, target));
+    CHECK(glm::dot(glm::dvec2(eye.x, eye.z) - m.start, m.facing) > 1.5);
+    CHECK(eye.y > feet.y + 1.2);
+    g.update(d, plan, m.start + m.facing * 20.0, 8.0f, true, 0.05f);  // driving off declines
+    CHECK(g.talking() == -1);
+    // In a car, stopping a little further off is enough; moving slowly past is not.
+    for (int i = 0; i < 20; ++i) g.update(d, plan, m.start + m.facing * 6.0, 3.0f, true, 0.05f);
+    CHECK(g.talking() == -1);
+    for (int i = 0; i < 20; ++i) g.update(d, plan, m.start + m.facing * 6.0, 0.2f, true, 0.05f);
+    CHECK(g.talking() == m.id);
     // A run under way sends them home; far away there are none.
     REQUIRE(d.start(m.id));
-    g.update(d, plan, m.start, 0.1f);
+    g.update(d, plan, m.start, 0.0f, false, 0.1f);
+    CHECK(g.talking() == -1);
     CHECK(g.count() == 0);
     std::filesystem::remove(file);
 }

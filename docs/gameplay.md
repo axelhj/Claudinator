@@ -88,14 +88,14 @@ pure, with Jolt and no GL, and tested.
 Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see every variant.
 
 ### How they are made
-- **Rig:** 20 bones, sized by sex, height and girth. Rest rotations are identity, so clip
-  rotations are about the character's own axes.
+- **Rig:** 21 bones, sized by sex, height and girth; the last is the jaw. Rest rotations are
+  identity, so clip rotations are about the character's own axes.
 - **Clips:**
   - Authored as key poses, with the legs solved by IK: feet planted, torso upright, arms calm.
   - Clips play in place; the controller moves the body.
   - Aiming blends the Aim clip on a right-arm mask.
-- **Animator:** a locomotion state machine with crossfades and lean, an aim layer, and an
-  item in the hand or at the hip.
+- **Animator:** a locomotion state machine with crossfades and lean, an aim layer, an item
+  in the hand or at the hip, and a talk layer (jaw, stiff forearm gestures).
 - **Bodies:**
   - Elliptic tubes blended across the joints.
   - Painted per triangle, so clothes have crisp edges.
@@ -139,6 +139,11 @@ runs and one of taxi fares.
 - **Givers** (`missions/givers`): at each open crime start within 150 m a person stands on
   the sidewalk facing the road, in a blazer of the series colour (`People::giver`, after the
   24 variants). They go while a run is on.
+- **Talks:** standing still for 0.6 s within 3 m of a giver (8 m in a car) cuts to a
+  TV-reporter shot: a 32° lens 2.1 m in front, the giver in the left of the picture, the
+  player hidden, a lower-third bar in the series colour with the key. The giver's jaw flaps
+  in syllable bursts and a forearm comes up in stiff gestures. E takes the job; moving 12 m
+  off declines.
 - **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
   each crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top, and an arrow at the screen edge points to an

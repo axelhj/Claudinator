@@ -10,6 +10,8 @@
 //   from the back) and GetUpFront (crawling up from lying face down) override the rest while
 //   MotionInput::act asks for them. takeOver() starts from a pose given from outside (a
 //   ragdoll's), so getting up crossfades from wherever the body came to lie.
+//   Talking (setTalk, a mission giver) opens the jaw and raises either forearm in a stiff
+//   presenter's gesture, over whatever else plays.
 // The item is one extra joint after the rig's, so it is drawn with the character.
 #pragma once
 
@@ -23,6 +25,11 @@ namespace anim {
 enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp, GetUpFront };
 enum class Act : std::uint8_t { None, Down, GetUp, GetUpFront };
 enum class Arms : std::uint8_t { Holstered, Equipped, Aiming };
+
+struct Talk {
+    float jaw = 0.0f;                 // 0 shut .. 1 wide open
+    float left = 0.0f, right = 0.0f;  // each forearm, 0 hanging .. 1 raised to the front
+};
 
 struct MotionInput {
     float speed = 0.0f;          // horizontal m/s
@@ -40,6 +47,7 @@ public:
 
     explicit Animator(const Rig& rig);
     void update(const MotionInput& in, float dt);
+    void setTalk(const Talk& t);  // from the next update
     // Lies as `pose` (state Down) until the next act.
     void takeOver(const Pose& pose);
     // Joint matrices relative to the feet (the rig's joints, then the item), turned to `yaw`.
@@ -59,7 +67,9 @@ private:
 
     const Rig* rig_;
     int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_, downClip_, upFrontClip_;
-    int handNode_, hipNode_;
+    int handNode_, hipNode_, jawNode_;
+    int armNodes_[4];  // UpperArm.L, LowerArm.L, UpperArm.R, LowerArm.R (-1 if missing)
+    Talk talk_;
     std::vector<float> armMask_;
     Loco state_ = Loco::Idle;
     float time_ = 0.0f, phase_ = 0.0f, air_ = 0.0f, run_ = 0.0f;

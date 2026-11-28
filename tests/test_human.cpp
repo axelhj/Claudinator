@@ -117,3 +117,41 @@ TEST_CASE("human mesh: every look is a valid skinned body of its height") {
     CHECK(beards > 0);
     CHECK(flannels > 0);
 }
+
+#include "anim/animator.hpp"
+#include "anim/human_mesh.hpp"
+
+TEST_CASE("human talk: the jaw drops the chin and lower lip, gestures raise a forearm") {
+    const anim::Look look = anim::randomLook(3, anim::Sex::Male);
+    anim::Rig rig = anim::humanRig(look.build);
+    rig.vertices = anim::humanMesh(look);
+    int onJaw = 0;
+    for (const anim::SkinVertex& v : rig.vertices)
+        onJaw += v.joints[0] == anim::bone::Jaw || (v.joints[1] == anim::bone::Jaw && v.weights[1] > 0.0f);
+    CHECK(onJaw > 20);
+    const auto skinned = [&](const anim::Talk& t) {
+        anim::Animator a(rig);
+        a.setTalk(t);
+        a.update({}, 0.1f);
+        std::vector<glm::mat4> m;
+        a.skin(0.0f, m);
+        return m;
+    };
+    const std::vector<glm::mat4> shut = skinned({}), open = skinned({1.0f, 0.0f, 1.0f});
+    const auto moved = [&](const anim::SkinVertex& v, const std::vector<glm::mat4>& m) {
+        glm::vec4 p(0.0f);
+        for (int k = 0; k < 4; ++k) p += v.weights[k] * (m[v.joints[k]] * glm::vec4(v.pos, 1.0f));
+        return glm::vec3(p);
+    };
+    for (const anim::SkinVertex& v : rig.vertices) {
+        if (v.joints[0] != anim::bone::Jaw || v.weights[0] < 0.99f) continue;  // all on the jaw
+        CHECK(moved(v, open).y < moved(v, shut).y - 0.005f);
+    }
+    const glm::vec3 hand0(shut[anim::bone::HandR] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandR], 1.0f));
+    const glm::vec3 hand1(open[anim::bone::HandR] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandR], 1.0f));
+    CHECK(hand1.z < hand0.z - 0.15f);  // forward (-z)
+    CHECK(hand1.y > hand0.y + 0.1f);
+    const glm::vec3 handL(open[anim::bone::HandL] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandL], 1.0f));
+    const glm::vec3 handL0(shut[anim::bone::HandL] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandL], 1.0f));
+    CHECK(glm::length(handL - handL0) < 1e-4f);  // the left stays down
+}

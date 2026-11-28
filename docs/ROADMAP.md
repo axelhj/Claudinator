@@ -25,11 +25,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39e **Mission giver:**
-    - At each start a person in the series colour stands on the sidewalk.
-    - Stopping by them cuts to a TV-reporter framing: half-body, to one side, talking to the
-      camera with a flapping jaw (a jaw bone in the rig) and stiff gestures.
-    - E accepts; driving off declines.
   - 39f **Babble voice:** the project's first sound. Gibberish is synthesized (a pitch per
     giver) and played through SDL3 audio. It stands in for any description.
   - 39g **Checkpoint runs:** rings in order, the timer, pass and fail.
