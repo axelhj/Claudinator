@@ -23,10 +23,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39a **Model** (pure):
-    - A mission has a start, a series and a run of checkpoints, or a pick-up and a drop-off.
-    - It may have a timer and a condition (a given car kept unwrecked, a chaser on you).
-    - A state machine runs waiting → active → passed / failed. Tested.
   - 39b **Generation** (pure):
     - 5 × 15 missions per seed, deterministic, each series round its home area.
     - Checkpoint runs have 3–6 checkpoints on roads. Deliveries cross half the island or all

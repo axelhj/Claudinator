@@ -106,6 +106,20 @@ Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see ev
 - **Getting up after a ragdoll:** from the back (Death played backwards) or from the front
   (GetUpFront) ([physics](#physics)).
 
+## Missions
+
+75 per seed in 5 colour series of 15 (`missions/*`, pure and tested): four series of crime
+runs and one of taxi fares.
+
+### The model (`missions/mission`)
+- **A mission** has a start (where its giver or fare waits), a series, and points: checkpoints
+  in order, or a pick-up and a drop-off (deliveries and fares). It may have a timer and a
+  condition: the car driven at the pick-up kept unwrecked, or a chaser.
+- **A run** goes waiting → active (accepted) → passed or failed. A point counts within 6 m.
+  - It fails when the time runs out, the kept car is wrecked after the pick-up, the chaser
+    catches the player, or (a fare) the taxi is left for over 5 s.
+  - A fare gets in and out only while the player drives a taxi.
+
 ## Traffic and pedestrians
 
 Both live only near the player. None exist in fly mode.

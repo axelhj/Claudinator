@@ -48,6 +48,7 @@ sky, materials and impostors.
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
   `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
+- **Missions (pure):** `missions/mission` (model, run state machine).
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
   (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl` (also draws moving cars,
   `vehicle_draw.hpp`).
