@@ -20,6 +20,7 @@
 #include "grid.hpp"
 #include "impostors.hpp"
 #include "instancing.hpp"
+#include "markers.hpp"
 #include "materials.hpp"
 #include "cloud_pass.hpp"
 #include "ocean.hpp"
@@ -72,6 +73,8 @@ public:
     // The people this frame: each one's variant, world feet and joint matrices (Skinned::set).
     void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
                        const std::vector<glm::mat4>& joints);
+    // Mission markers this frame (markers.hpp).
+    void setMarkers(std::vector<missions::Marker> m) { markers_.set(std::move(m)); }
     // World y of the levelled plaza: the test scene and the showcase stand on it.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
@@ -123,6 +126,7 @@ private:
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
     Ocean ocean_;
+    Markers markers_;
 
     // Sun shadow cascades: one layer of a depth array each, one FBO per layer.
     gl::Texture shadowMap_;

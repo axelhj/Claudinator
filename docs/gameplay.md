@@ -131,6 +131,16 @@ runs and one of taxi fares.
   - Fares run 0.8–3 km against the meter. Later missions get less slack.
 - `--map` marks every start in its series colour.
 
+### In play (`missions/director`, `markers`, `hud`)
+- **The director** (one per game, in `game.hpp`) holds the missions, the progress and the run
+  in play. Passing a run saves it; the last one awards the trophy.
+- **In the world:** a beacon of light over each open crime start within 800 m; during a run,
+  a ring (6 m round) with a column at its next point.
+- **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
+  each crime series as dots, or the objective as an arrow on the rim with its distance. The
+  percentage is under it, a timer at the top, and an arrow at the screen edge points to an
+  objective off screen.
+
 ### Progress (`missions/progress`)
 - `missions.txt` next to the exe: a line per seed, `<seed>: <passed ids>`, ending in `trophy`
   once the seed is complete. Bad lines and words are skipped; each change saves at once.

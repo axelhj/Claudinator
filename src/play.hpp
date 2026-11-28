@@ -92,6 +92,7 @@ public:
     // Spawned, standing, and no colliders on the way (shots wait for it).
     bool settled() const;
     glm::vec3 drawnFeet() const;
+    glm::vec3 focus() const { return focus_; }  // the player, or the car they drive
     float yaw() const { return player_ ? player_->yaw() : 0.0f; }
     std::size_t colliderCells() const { return cells_.size(); }
     phys::World& world() { return world_; }

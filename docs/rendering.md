@@ -15,6 +15,8 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Shadows:** the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
 - **Sea:** a quad round the camera (50 km) that reads a copy of the scene depth.
 - **Sky and clouds:** come after the scene ([sky and clouds](#sky-and-clouds)).
+- **Mission markers** (`markers`): additive light after the sea, depth-tested but not
+  written. Built on the CPU each frame and pulled from a storage buffer.
 - **Actors:** people and moving cars are drawn skinned (`skinned`, `skin.glsl`). A moving car
   is a body plus 4 wheel joints.
 

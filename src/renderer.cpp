@@ -159,7 +159,8 @@ void Renderer::reloadShaders() {
                              {clouds_.up, "fullscreen.vert", "cloud_up.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
                              {shadow_, "shadow.vert", "shadow.frag"},
-                             {ocean_.program, "ocean.vert", "ocean.frag"}};
+                             {ocean_.program, "ocean.vert", "ocean.frag"},
+                             {markers_.program, "marker.vert", "marker.frag"}};
     for (const Entry& e : entries) {
         std::string log;
         gl::Program p = gl::compileProgram(shaderDir_, e.vert, e.frag, log);
@@ -365,6 +366,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), cloudTime,
                 skyBake_.envMap(), emptyVao_.get());
+    markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
     gpuTimer_.mark(kGpuOcean);
 
     // Clouds over everything, marched up to the opaque scene's depth (the sea lies below them).

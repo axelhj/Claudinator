@@ -1,0 +1,60 @@
+// The missions of one game (pure): the seed's missions, the progress file, and the run in play.
+// It says what to show: markers standing in the world (a beacon over each open start near the
+// player, a ring at the next point of the active run) and compass blips (the active objective,
+// or else the nearest open start of each crime series).
+#pragma once
+
+#include "missions/mission.hpp"
+#include "missions/progress.hpp"
+#include "plan.hpp"
+
+#include <glm/glm.hpp>
+
+#include <filesystem>
+#include <optional>
+#include <vector>
+
+namespace missions {
+
+struct Marker {
+    glm::dvec3 pos{0.0};  // world, on the road or sidewalk
+    glm::vec3 colour{1.0f};
+    bool ring = false;  // a checkpoint ring (kReach across); else a start's beacon
+};
+
+struct Blip {
+    glm::dvec2 at{0.0};  // world xz
+    glm::vec3 colour{1.0f};
+    bool objective = false;  // the active run's next point (the edge arrow points to it)
+};
+
+class Director {
+public:
+    static constexpr double kBeaconRange = 800.0;  // m: start beacons nearer than this stand
+
+    Director(const town::Plan& plan, std::filesystem::path progressFile);
+
+    // Starts mission `id` at once (its giver's part comes later); false if passed or unknown.
+    bool start(int id);
+    void update(const Status& s, float dt);
+
+    std::vector<Marker> markers(glm::dvec2 player) const;
+    std::vector<Blip> blips(glm::dvec2 player) const;
+
+    const std::vector<Mission>& missions() const { return missions_; }
+    const Run* run() const { return run_ ? &*run_ : nullptr; }
+    const Progress& progress() const { return progress_; }
+    float percent() const { return progress_.percent(seed_); }
+
+private:
+    bool open(const Mission& m) const { return !progress_.passed(seed_, m.id); }
+    glm::dvec3 ground(glm::dvec2 p) const;
+
+    const town::Plan& plan_;
+    std::uint64_t seed_;
+    std::vector<Mission> missions_;
+    Progress progress_;
+    std::optional<Run> run_;
+};
+
+}  // namespace missions

@@ -225,3 +225,41 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
     }
     std::filesystem::remove(file);
 }
+
+#include "missions/director.hpp"
+
+TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_director_test.txt";
+    std::filesystem::remove(file);
+    const town::Plan plan(42);
+    Director d(plan, file);
+    const glm::dvec2 home = plan.hoods()[0].centre;
+    const std::vector<Blip> idle = d.blips(home);
+    CHECK(idle.size() == 4);  // the nearest open start of each crime series
+    for (const Blip& b : idle) CHECK_FALSE(b.objective);
+    const std::vector<Marker> beacons = d.markers(home);
+    CHECK(beacons.size() >= 5);  // Red's starts downtown
+    for (const Marker& m : beacons) {
+        CHECK_FALSE(m.ring);
+        CHECK(glm::length(glm::dvec2(m.pos.x, m.pos.z) - home) < Director::kBeaconRange);
+        CHECK(m.pos.y >= plan.island().ground({m.pos.x, m.pos.z}));
+    }
+
+    const Mission& m = d.missions()[2];  // Red's second checkpoint run
+    REQUIRE(m.kind == Kind::Checkpoints);
+    REQUIRE(d.start(m.id));
+    CHECK(d.markers(home).size() == 1);
+    CHECK(d.markers(home)[0].ring);
+    REQUIRE(d.blips(home).size() == 1);
+    CHECK(d.blips(home)[0].objective);
+    for (const glm::dvec2 p : m.points) {
+        Status s;
+        s.at = p;
+        d.update(s, 0.1f);
+    }
+    CHECK_FALSE(d.run());
+    CHECK(d.progress().passed(plan.island().seed(), m.id));
+    CHECK(d.percent() > 1.0f);
+    CHECK_FALSE(d.start(m.id));  // passed: not again
+    std::filesystem::remove(file);
+}

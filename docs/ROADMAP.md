@@ -5,6 +5,8 @@ and its article is updated (index: [README.md](README.md)). Lettered parts are s
 own, each under about 7 min.
 
 ## Known issues
+- **Roads:** a hairline crack runs across the carriageway from some kerb corners downtown
+  (`--view sidewalk --play`).
 - **Look:**
   - Ocean swells streak at grazing angles.
   - Asphalt looks navy in sun.
@@ -23,11 +25,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39d **Compass and markers:**
-    - A compass in the lower corner shows the active objective, or else the nearest open
-      starts in their series colours.
-    - An arrow at the screen edge points to an objective off screen.
-    - Coloured checkpoint rings and start beacons stand in the world.
   - 39e **Mission giver:**
     - At each start a person in the series colour stands on the sidewalk.
     - Stopping by them cuts to a TV-reporter framing: half-body, to one side, talking to the

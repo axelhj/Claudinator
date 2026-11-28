@@ -38,7 +38,7 @@ Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, r
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (window, loop, `Game` per seed), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (window, loop), `game.hpp` (`Game` per seed: world, people, play, missions), `hud.hpp` (compass, timer), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `vehicle` (Jolt wheeled car), `cars` (parked
@@ -48,7 +48,7 @@ sky, materials and impostors.
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
   `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
-- **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (`missions.txt`).
+- **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (`missions.txt`), `missions/director` (the run in play, markers, blips).
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
   (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl` (also draws moving cars,
   `vehicle_draw.hpp`).
@@ -65,11 +65,11 @@ sky, materials and impostors.
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
   Cars: `car` (models), `parking` (slots per cell).
-- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `gl` (RAII, debug callback), `shader_src`
+- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
   `ocean`, `cloud_pass` (half-size clouds), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
 - **Shaders:** `pbr.*` (+ `pbr_solid.frag`: plants with early depth tests, `pbr_depth.frag`: the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
-  `window`, `foliage`, `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `shadow.*`, `sky.frag`,
+  `window`, `foliage`, `fence`, `impostor`, `lod_fade` (.glsl), `ocean.*`, `marker.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves`: foliage patterns, `Materials::leaves`), `tonemap.frag`.
 - **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.
 

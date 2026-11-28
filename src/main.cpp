@@ -8,8 +8,10 @@
 //           F5 reload shaders.
 #include "camera.hpp"
 #include "flyover.hpp"
+#include "game.hpp"
 #include "gen/building.hpp"
 #include "gl.hpp"
+#include "hud.hpp"
 #include "input.hpp"
 #include "menu.hpp"
 #include "missions/generate.hpp"
@@ -60,15 +62,6 @@ using views::View;
 constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
-
-// What one seed makes: the world streamed round the camera, its people, the game (play.hpp).
-struct Game {
-    std::uint32_t seed;
-    World world;
-    People people;
-    Play play;
-    Game(std::uint32_t s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
-};
 
 bool fail(const char* what) {
     std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
@@ -285,6 +278,7 @@ bool run(const Options& opt) {
             }
             play.setDrive(drive);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
+            game->updateMissions(dt);
             if (opt.act == "watch") camera = viewCamera;
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
@@ -300,14 +294,7 @@ bool run(const Options& opt) {
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
             renderer.setCharacters(variants, feetOf, joints);
-            std::vector<VehicleDraw> cars;
-            if (playing) play.vehicles(cars);
-            renderer.setVehicles(cars);
-            renderer.setHiddenCars(playing ? play.hiddenCars() : std::vector<glm::dvec3>{});
-            std::vector<phys::FenceDraw> panels;
-            std::vector<phys::FenceHole> holes;
-            if (playing) play.fences(panels, holes);
-            renderer.setFences(panels, holes);
+            feedRenderer(renderer, *game, playing);
         }
 
         World::Changes changes = world.update({camera.pos.x, camera.pos.z}, kUploadBudget);
@@ -322,6 +309,9 @@ bool run(const Options& opt) {
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
+        if (playing && !menu.open)
+            hud::draw(camera, game->at(), play.focus().y, game->missions.blips(game->at()), game->missions.run(),
+                      game->missions.percent());
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch
