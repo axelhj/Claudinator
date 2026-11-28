@@ -241,10 +241,19 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     Director d(plan, file);
     const glm::dvec2 home = plan.hoods()[0].centre;
     const std::vector<Blip> idle = d.blips(home);
-    CHECK(idle.size() == 4);  // the nearest open start of each crime series
+    CHECK(idle.size() == 4);  // the offered start of each crime series
     for (const Blip& b : idle) CHECK_FALSE(b.objective);
+    // One mission on offer per series, its first open one; only offered starts are marked.
+    for (int s = 0; s < kSeries; ++s) {
+        const int o = d.offer(Series(s));
+        REQUIRE(o >= 0);
+        CHECK(d.missions()[std::size_t(o)].series == Series(s));
+        for (const Mission& x : d.missions())
+            if (x.series == Series(s) && x.id < o) CHECK(d.progress().passed(plan.island().seed(), x.id));
+    }
     const std::vector<Marker> beacons = d.markers(home);
-    CHECK(beacons.size() >= 5);  // Red's starts downtown
+    CHECK(beacons.size() >= 1);  // Red's first start downtown
+    CHECK(beacons.size() <= 4);
     for (const Marker& m : beacons) {
         CHECK_FALSE(m.ring);
         CHECK(glm::length(glm::dvec2(m.pos.x, m.pos.z) - home) < Director::kBeaconRange);
@@ -269,6 +278,14 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK_FALSE(d.start(m.id));  // passed: not again
     CHECK(d.outcome().id == m.id);
     CHECK(d.outcome().state == State::Passed);
+    CHECK(d.offer(Series::Red) == d.missions()[0].id);  // the first is still on offer
+    REQUIRE(d.start(d.offer(Series::Red)));
+    for (const glm::dvec2 p : d.run()->mission().points) {
+        Status s;
+        s.at = p;
+        d.update(s, 0.1f);
+    }
+    CHECK(d.offer(Series::Red) == d.missions()[1].id);  // then the next open one
 
     // A timed run left standing fails on time; quitting fails too; neither counts as passed.
     const Mission* timed = nullptr;

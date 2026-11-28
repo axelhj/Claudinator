@@ -1,6 +1,6 @@
 // Mission markers in the world (GL): glowing see-through shapes drawn additively after the
-// opaque scene, depth-tested but not written. A start's beacon is a tall thin column of light
-// from over the giver's head, and a ring round their feet;
+// opaque scene, depth-tested but not written. A start's marker is a short thin glow over the
+// giver's head (the map shows where starts are), and a ring round their feet;
 // a checkpoint is a ring (a low wall kReach round, a band on the ground) with a column in the
 // middle. Rebuilt on the CPU each frame (a handful of markers) in render space and read by
 // marker.vert from a storage buffer (no vertex format).

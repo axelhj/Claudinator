@@ -1,7 +1,8 @@
 // The missions of one game (pure): the seed's missions, the progress file, and the run in play.
-// It says what to show: markers standing in the world (a beacon over each open start near the
-// player, a ring at the next point of the active run) and compass blips (the active objective,
-// or else the nearest open start of each crime series). The last run's end stays as outcome()
+// Each crime series offers one mission at a time, its first open one (offered()). It says what
+// to show: markers standing in the world (a glow over each offered start near the player, a
+// ring at the next point of the active run) and compass blips (the active objective, or else
+// each crime series' offered start). The last run's end stays as outcome()
 // for the HUD. Fares come in order: while the player drives a taxi the next open one shows
 // (a beacon and a blip at its start), and pulling up there starts it (kFareReach).
 #pragma once
@@ -40,7 +41,7 @@ struct Outcome {
 
 class Director {
 public:
-    static constexpr double kBeaconRange = 800.0;  // m: start beacons nearer than this stand
+    static constexpr double kBeaconRange = 800.0;  // m: start markers nearer than this stand
     static constexpr double kFareReach = 10.0;     // m from a fare's start to pull up
 
     Director(const town::Plan& plan, std::filesystem::path progressFile);
@@ -56,6 +57,9 @@ public:
     std::vector<Marker> markers(glm::dvec2 player, bool taxi = false) const;
     std::vector<Blip> blips(glm::dvec2 player, bool taxi = false) const;
     int nextFare() const;  // the first open fare; -1 when all are done
+    // The series' mission on offer: its first open one (a fare: the next fare); -1 if none.
+    int offer(Series s) const;
+    bool offered(const Mission& m) const { return offer(m.series) == m.id; }
 
     const std::vector<Mission>& missions() const { return missions_; }
     const Run* run() const { return run_ ? &*run_ : nullptr; }

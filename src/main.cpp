@@ -227,7 +227,8 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
-                        if (playing) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+                        // In a run, back to the player where they are; else a new spawn here.
+                        if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:

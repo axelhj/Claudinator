@@ -22,7 +22,7 @@ Status at(glm::dvec2 p, bool taxi = false) {
 
 }  // namespace
 
-TEST_CASE("missions: givers stand at the open starts near the player, in their series' look") {
+TEST_CASE("missions: givers stand at the offered starts near the player, in their series' look") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.txt";
     std::filesystem::remove(file);
     const town::Plan plan(42);
@@ -32,7 +32,9 @@ TEST_CASE("missions: givers stand at the open starts near the player, in their s
     const Mission& m = d.missions()[0];
     g.update(d, plan, m.start + m.facing * 5.0, 0.0f, false, 0.1f);
     REQUIRE(g.count() >= 1);
+    CHECK(g.count() <= 4);  // one offered mission per series at most
     CHECK(g.near(m.start + m.facing * 5.0, 8.0) == m.id);
+    CHECK(g.near(d.missions()[1].start, 8.0) == -1);  // the second is not on offer yet
     CHECK(g.near(m.start + m.facing * 50.0, 8.0) == -1);
     glm::dvec3 feet;
     float yaw = 0.0f;

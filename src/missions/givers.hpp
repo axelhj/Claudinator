@@ -1,5 +1,5 @@
 // The mission givers (pure): a person in the series' look (People::giver) standing at each
-// open start within kRange of the player, on the sidewalk, idle, facing the road. Only while
+// offered start (Director::offered) within kRange of the player, on the sidewalk, idle, facing the road. Only while
 // no run is active. Stopping by one (on foot within kTalkReach, or a car within kCarReach)
 // starts a talk: the giver speaks to the camera like a TV reporter (shot(): half-body, to one
 // side), jaw flapping, forearms up in stiff gestures. Moving off ends it; the game accepts

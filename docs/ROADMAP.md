@@ -22,11 +22,6 @@ own, each at least about 11 min of work.
 Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world last.
 
 - **46 Missions in play:**
-  - 46a **Offered missions and Tab:** each series offers one mission at a time (its first
-    open one). Only offered starts get a giver and a marker; with no run on, the marker is a
-    short glow over the giver, not a beacon up to the sky. While a run is on, Tab from flying
-    goes back to the player where they are (no new spawn), so a run can't be skipped by
-    flying. Tests: one offered start per series.
   - 46b **Map:** M opens a full-screen map of the island (water, land, roads, the highway
     and its viaduct in orange) with the player, the offered starts in series colours and a
     run's next point. Pan with the mouse, zoom with the wheel.

@@ -13,8 +13,7 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
     std::vector<int> wanted;
     if (!d.run())
         for (const Mission& m : d.missions())
-            if ((m.series != Series::Taxi || (taxi && m.id == d.nextFare())) &&
-                !d.progress().passed(plan.island().seed(), m.id) && glm::length(m.start - player) < kRange)
+            if ((m.series != Series::Taxi || taxi) && d.offered(m) && glm::length(m.start - player) < kRange)
                 wanted.push_back(m.id);
     // Drop those no longer wanted, add the new ones.
     std::erase_if(givers_, [&](const Giver& g) { return std::find(wanted.begin(), wanted.end(), g.id) == wanted.end(); });

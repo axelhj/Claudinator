@@ -19,7 +19,8 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
   - A sphere cast keeps it out of walls and other cars. In a car it may not look up past
     level, so it stays over the roof.
 - **Tab back to play** loads the colliders where the camera is and puts the player there,
-  out of any car.
+  out of any car. While a run is on it goes back to the player where they were instead, so
+  flying can't skip a run.
 
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
@@ -134,9 +135,12 @@ runs and one of taxi fares.
 ### In play (`missions/director`, `markers`, `hud`)
 - **The director** (one per game, in `game.hpp`) holds the missions, the progress and the run
   in play. Passing a run saves it; the last one awards the trophy.
-- **In the world:** a beacon of light over each open crime start within 800 m; during a run,
-  a ring (6 m round) with a column at its next point.
-- **Givers** (`missions/givers`): at each open crime start within 150 m a person stands on
+- **On offer:** each crime series offers one mission at a time, its first open one
+  (`Director::offer`, tested); a mission passed moves the offer on. `--mission N` can start
+  any open one.
+- **In the world:** a short glow over each offered crime start within 800 m (up to 6 m, not
+  a beacon to the sky); during a run, a ring (6 m round) with a column at its next point.
+- **Givers** (`missions/givers`): at each offered crime start within 150 m a person stands on
   the sidewalk facing the road, in a blazer of the series colour (`People::giver`, after the
   24 variants). They go while a run is on.
 - **Talks:** standing still for 0.6 s within 3 m of a giver (8 m in a car) cuts to a
@@ -148,8 +152,8 @@ runs and one of taxi fares.
   with pauses; a glottal pulse train with intonation and vibrato through two formant
   resonators. A man's voice is 100–135 Hz and a woman's 195–235 Hz, by mission. The jaw
   reads the same schedule (`openness`), so it moves with the sound.
-- **HUD:** a compass in the lower left, turned with the camera: the nearest open start of
-  each crime series as dots, or the objective as an arrow on the rim with its distance. The
+- **HUD:** a compass in the lower left, turned with the camera: the offered start of each
+  crime series as dots, or the objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
   count under it, and an arrow at the screen edge points to an objective off screen.
 - **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
