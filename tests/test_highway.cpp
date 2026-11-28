@@ -87,7 +87,7 @@ TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and b
                     for (double off = -o.halfCorridor(); off <= o.halfCorridor(); off += 1.0) {
                         const glm::dvec2 d = glm::normalize(o.pts[m] - o.pts[m - 1]), q = p + glm::dvec2(-d.y, d.x) * off;
                         const double hs = arcLength(h, q);
-                        CHECK(v.top(hs, roadHeight(island, q)) - kDeckDepth - roadHeight(island, q) >= kClearance - 0.05);
+                        CHECK(v.top(hs, town::roadHeight(island, q)) - kDeckDepth - town::roadHeight(island, q) >= kClearance - 0.05);
                     }
                 }
     }

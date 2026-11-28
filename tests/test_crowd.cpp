@@ -2,6 +2,7 @@
 #include "crowd/sidewalks.hpp"
 #include "crowd/walker.hpp"
 #include "gen/square.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -10,10 +11,6 @@
 
 namespace {
 
-const town::Plan& plan42() {
-    static const town::Plan plan(42);
-    return plan;
-}
 const traffic::Lanes& walks42() {
     static const traffic::Lanes g = crowd::buildSidewalks(plan42());
     return g;

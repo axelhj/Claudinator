@@ -5,6 +5,7 @@
 #include "traffic/lanes.hpp"
 #include "traffic/traffic.hpp"
 #include "vehicle.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -14,10 +15,6 @@
 
 namespace {
 
-const town::Plan& plan42() {
-    static const town::Plan plan(42);
-    return plan;
-}
 const traffic::Lanes& lanes42() {
     static const traffic::Lanes lanes = traffic::buildLanes(plan42());
     return lanes;

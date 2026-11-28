@@ -14,7 +14,7 @@ using namespace missions;
 
 namespace {
 
-Status at(glm::dvec2 p, bool taxi = false) {
+Status statusAt(glm::dvec2 p, bool taxi = false) {
     Status s;
     s.at = p;
     s.taxi = taxi;
@@ -122,7 +122,7 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
             CHECK(d.trophyAge() < 0.0f);
             REQUIRE(d.start(m.id));
             for (const glm::dvec2 p : m.points) {
-                Status s = at(p, true);
+                Status s = statusAt(p, true);
                 s.driving = true;
                 d.update(s, 0.1f);
             }
@@ -130,7 +130,7 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
         }
         CHECK(d.percent() == doctest::Approx(100.0f));
         CHECK(d.trophyAge() == 0.0f);
-        d.update(at({0, 0}), 0.5f);
+        d.update(statusAt({0, 0}), 0.5f);
         CHECK(d.trophyAge() == doctest::Approx(0.5f));
     }
     const Director again(plan, file);  // a new game of the same seed: the trophy kept, no award screen
