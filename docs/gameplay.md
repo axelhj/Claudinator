@@ -18,6 +18,12 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
     never overtakes a fast car.
   - A sphere cast keeps it out of walls and other cars. In a car it may not look up past
     level, so it stays over the roof.
+- **Car cameras** (`car_camera`, tested), keys 5–8; 7 is the follow camera (the default):
+  - 5 roadside: a point 7 m beside the car's way, 14 m plus 1.6 s of travel ahead, watching
+    the car go by; 35 m past it (or 80 m off) a new one. A cast keeps it out of walls.
+  - 6 first person: the driver's eyes; the mouse looks round, easing back a second after.
+  - 8 side: fixed beside the left flank, looking along the car.
+  - `--act roadside / cockpit / side` drives off seen from them.
 - **Tab back to play** loads the colliders where the camera is and puts the player there,
   out of any car. While a run is on it goes back to the player where they were instead, so
   flying can't skip a run.
@@ -242,9 +248,10 @@ Both live only near the player. None exist in fly mode.
   neighbourhoods, 8 in another town, 5 in a village and 6 out of town (`trafficAt`, per cell
   round the player; tested). Every one is a Jolt vehicle, so crashes are physical.
 - **Taxis:** a yellow sedan with a roof sign (`Model::Taxi`), one traffic car in 8 and 12 %
-  of downtown kerb parking. Like any car, a taxi stops for a player in its path. E beside one
-  going slower than 1.5 m/s takes it over (`Traffic::takeTaxi`, `Cars::adopt`): the driver
-  steps out as a pedestrian and walks to the nearest walkway.
+  of downtown kerb parking. Like any car, a taxi stops for a player in its path.
+- **Jacking:** E beside any traffic car (not a chaser) going slower than 8 m/s takes it over
+  (`Traffic::takeCar`, `Cars::adopt`): the driver is pulled out as a pedestrian and walks to
+  the nearest walkway.
   - They spawn 70–200 m away on lanes over loaded colliders, cast down from their lane's
     surface (`Lanes::height`: the viaduct's deck, or the street under it).
   - **Levels:** obstacles carry a height; drivers and walkers ignore those more than 3 m

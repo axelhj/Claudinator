@@ -163,12 +163,12 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
     }
 }
 
-std::optional<Traffic::Taken> Traffic::takeTaxi(glm::vec3 feet, float reach) {
+std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     float best = reach;
     int pick = -1;
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         const Car& c = cars_[i];
-        if (c.model != gen::Model::Taxi || c.chaser || std::abs(c.vehicle->forwardSpeed()) > kTakeSpeed) continue;
+        if (c.chaser || std::abs(c.vehicle->forwardSpeed()) > kJackSpeed) continue;
         const glm::mat4 b = c.vehicle->body(1.0f);
         const glm::vec3 local = glm::transpose(glm::mat3(b)) * (feet - glm::vec3(b[3]));
         const glm::vec3 h = gen::carHalfExtents(c.model);

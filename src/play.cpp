@@ -174,6 +174,12 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pos = follow_.eye();
     camera.yaw = follow_.yaw;
     camera.pitch = follow_.pitch;
+    if (!car) {
+        carCam_.roadside.reset();
+    } else if (carCam_.view != CarCamera::View::Behind) {
+        carCam_.update(car->body(world_.alpha()), car->spec().half, car->velocity(), look, dt, cast);
+        camera.pos = carCam_.pos, camera.yaw = carCam_.yaw, camera.pitch = carCam_.pitch;
+    }
 }
 
 bool Play::settled() const {
@@ -190,8 +196,8 @@ bool Play::toggleCar(float reach) {
         return true;
     }
     if (cars_.enter(player_->feet(), reach)) return true;
-    // A stopped taxi: its driver gets out and walks off, the player drives.
-    auto taxi = traffic_.takeTaxi(player_->feet(), reach);
+    // A traffic car going slowly: its driver is pulled out and walks off, the player drives.
+    auto taxi = traffic_.takeCar(player_->feet(), reach);
     if (!taxi) return false;
     const glm::mat4 b = taxi->vehicle->body(1.0f);
     if (crowd_) crowd_->stepOut(taxi->door, std::atan2(b[0].x, -b[0].z));

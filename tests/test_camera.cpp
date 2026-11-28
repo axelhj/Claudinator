@@ -61,3 +61,45 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
     CHECK(small.x <= 1920);
     CHECK(float(small.x) / float(small.y) == doctest::Approx(16.0f / 9.0f).epsilon(0.01));
 }
+
+#include "car_camera.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+
+TEST_CASE("car cameras: first person inside, side beside, roadside waits then moves on") {
+    const glm::vec3 half(0.9f, 0.75f, 2.3f);
+    // A car at x = 0 driving along -z (turned 180 degrees: its +z ahead is world -z) at 15 m/s.
+    const auto body = [](float z) {
+        return glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, z)) * glm::rotate(glm::mat4(1.0f), 3.14159265f, glm::vec3(0, 1, 0));
+    };
+    const glm::vec3 vel(0.0f, 0.0f, -15.0f);
+    CarCamera c;
+    c.select(CarCamera::View::FirstPerson);
+    c.update(body(0.0f), half, vel, {}, 0.016f, {});
+    CHECK(std::abs(c.pos.x) < half.x);
+    CHECK(c.pos.y > half.y);
+    CHECK(c.pos.y < 2.0f * half.y);
+    CHECK(c.yaw == doctest::Approx(0.0f).epsilon(0.01));  // along -z
+    c.update(body(0.0f), half, vel, {200.0f, 0.0f}, 0.016f, {});  // mouse right: looks right (+x)
+    CHECK(c.yaw > 0.3f);
+
+    c.select(CarCamera::View::Side);
+    c.update(body(0.0f), half, vel, {}, 0.016f, {});
+    CHECK(std::abs(c.pos.x) > half.x + 1.0f);
+    CHECK(std::abs(c.yaw) < 0.2f);
+
+    c.select(CarCamera::View::Roadside);
+    c.update(body(0.0f), half, vel, {}, 0.016f, {});
+    const glm::vec3 first = c.pos;
+    CHECK(first.z < -20.0f);              // ahead
+    CHECK(first.x > 5.0f);                // right of its way
+    CHECK(std::abs(std::remainder(c.yaw - 3.14159f, 6.2831853f)) < 0.6f);  // looking back at the car
+    for (float z = 0.0f; z > -40.0f; z -= 1.0f) c.update(body(z), half, vel, {}, 0.066f, {});
+    CHECK(c.pos == first);                // waits while it passes
+    c.update(body(-80.0f), half, vel, {}, 0.066f, {});
+    CHECK(c.pos.z < -100.0f);             // past and on: a new point ahead
+    // A wall 5 m away: the point stays this side of it.
+    c.select(CarCamera::View::Roadside);
+    c.update(body(0.0f), half, vel, {}, 0.016f, [](glm::vec3, glm::vec3, float) { return 5.0f; });
+    CHECK(glm::distance(c.pos, glm::vec3(0.0f, CarCamera::kHeight, 0.0f)) < 5.0f);
+}

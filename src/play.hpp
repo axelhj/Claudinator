@@ -16,6 +16,7 @@
 #include "crowd/crowd.hpp"
 #include "crowd/sidewalks.hpp"
 #include "fences.hpp"
+#include "car_camera.hpp"
 #include "follow_camera.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
@@ -55,11 +56,13 @@ public:
     void toggleHolster() { equipped_ = !equipped_; }
     void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !down(); }
     bool aiming() const { return aiming_; }
-    // Gets into the nearest car within reach, or out of the one driven. False if neither.
+    // Gets into the nearest car within reach (a traffic car slower than Traffic::kJackSpeed: its
+    // driver is pulled out), or out of the one driven. False if neither.
     bool toggleCar(float reach = Cars::kReach);
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
     bool flipCar() { return cars_.flip(); }  // the I key: an upset car back on its wheels
+    void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp)
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }  // Cars::kNone on foot
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
@@ -150,6 +153,7 @@ private:
     std::optional<crowd::Crowd> crowd_;          // needs the people
     phys::DriveInput drive_;
     FollowCamera follow_;
+    CarCamera carCam_;
     bool spawnPending_ = false;
     glm::dvec2 spawnAt_{0.0};
     float spawnYaw_ = 0.0f;

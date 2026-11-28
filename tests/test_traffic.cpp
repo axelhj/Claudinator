@@ -304,6 +304,7 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
     };
     // Wait for a taxi on a straight, then block the road 10 m ahead of it.
     std::optional<glm::vec3> taxi;
+    float taxiSpeed = 0.0f;
     for (int frame = 0; frame < 120 * 60 && !taxi; ++frame) {
         step();
         std::vector<VehicleDraw> d;
@@ -317,12 +318,13 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
             const bool straight = (std::abs(std::abs(p.x) - 50.0f) < 4.0f && std::abs(p.y) < 25.0f) ||
                                   (std::abs(std::abs(p.y) - 50.0f) < 4.0f && std::abs(p.x) < 25.0f);
             if (v.model == gen::Model::Taxi && straight)
-                taxi = glm::vec3(v.origin), block = {{p + glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z)) * 10.0f,
+                taxiSpeed = glm::length(o[i].vel), taxi = glm::vec3(v.origin), block = {{p + glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z)) * 10.0f,
                                                       {1.0f, 0.0f}, {0.0f, 0.0f}, 1.0f, 1.0f}};
         }
     }
     REQUIRE(taxi);
-    CHECK_FALSE(t.takeTaxi(*taxi + glm::vec3(1.5f, 0.0f, 0.0f), 1.6f));  // still moving
+    if (taxiSpeed > traffic::Traffic::kJackSpeed + 0.5f)
+        CHECK_FALSE(t.takeCar(*taxi + glm::vec3(1.5f, 0.0f, 0.0f), 1.6f));  // too fast to jack
     for (int i = 0; i < 6 * 60; ++i) step();
     const int before = t.count();
     std::vector<VehicleDraw> d;
@@ -332,7 +334,7 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
         if (v.model == gen::Model::Taxi && glm::distance(glm::vec2(v.origin.x, v.origin.z), block[0].pos) < 14.0f)
             stopped = glm::vec3(v.origin) + glm::vec3(v.joints[0][0]) * 1.4f;  // beside its door
     REQUIRE(stopped.x < 1e8f);
-    std::optional<traffic::Traffic::Taken> taken = t.takeTaxi(stopped, 1.6f);
+    std::optional<traffic::Traffic::Taken> taken = t.takeCar(stopped, 1.6f);
     REQUIRE(taken);
     CHECK(taken->model == gen::Model::Taxi);
     CHECK(taken->paint == gen::kTaxiPaint);

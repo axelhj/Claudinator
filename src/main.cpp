@@ -232,6 +232,8 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && playing) play.flipCar();
+                    if (playing && event.key.key >= SDLK_5 && event.key.key <= SDLK_8)  // car cameras
+                        play.setCarView(CarCamera::View(int(event.key.key - SDLK_5)));
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         // In a run, back to the player where they are; else a new spawn here.
@@ -290,8 +292,10 @@ bool run(const Options& opt) {
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});
             phys::DriveInput drive = readDriveInput();
-            if (opt.act == "drive") {  // into the nearest car, then away
-                if (!play.driving() && play.settled()) play.toggleCar(40.0f);
+            const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
+            if (opt.act == "drive" || carView >= 0) {  // into the nearest car, then away
+                if (!play.driving() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
+                    play.setCarView(CarCamera::View(carView));
                 drive.throttle = 1.0f;
             }
             play.setDrive(drive);

@@ -22,10 +22,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
-- **61 Driving:**
-  - 61b **Car cameras and jacking:** 5 roadside cinematic, 6 first person, 7 behind
-    (default), 8 an action camera at the side. E pulls a driver out of any traffic car slower
-    than about 8 m/s.
 - **62 Cars that flow:**
   - 62a **Bodies:** rounded roofs, corners and sides from more polygons and smooth normals,
     wheel arches with flares and liners; low-metallic paint with a clear-coat sheen in the sun.
