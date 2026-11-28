@@ -11,8 +11,9 @@ namespace anim {
 
 namespace {
 
-// Times in the Jump clip (0.71 s): take-off ends, the air pose, landing starts.
-constexpr float kTakeOff = 0.3f, kAirPose = 0.36f, kLandFrom = 0.5f;
+// Times in the Jump clip (0.71 s): take-off ends, landing starts.
+constexpr float kTakeOff = 0.3f, kLandFrom = 0.5f;
+constexpr float kLeapSpeed = 5.0f;  // m/s up at take-off (phys::Player::kJumpSpeed)
 constexpr float kLandTime = 0.2f;
 constexpr float kAimPose = 0.3f;  // s into Aim (held)
 
@@ -29,6 +30,7 @@ Animator::Animator(const Rig& rig)
       walkClip_(rig.clip("Walking")),
       runClip_(rig.clip("Running")),
       jumpClip_(rig.clip("Jump")),
+      leapClip_(rig.clip("Leap")),
       aimClip_(rig.clip("Aim")),
       downClip_(rig.clip("Death")),
       upFrontClip_(rig.clip("GetUpFront")),
@@ -76,6 +78,9 @@ void Animator::update(const MotionInput& in, float dt) {
     else if (state_ == Loco::Move && !moving) enter(Loco::Idle, 0.3f);
     else if (state_ == Loco::Jump && time_ > kTakeOff) enter(Loco::Fall, 0.15f);
     else if (state_ == Loco::Land && time_ > kLandTime) enter(moving ? Loco::Move : Loco::Idle, 0.2f);
+    // The lunge's phase: from the vertical speed, gliding (set at once on entering Fall).
+    const float leap = std::clamp(0.5f - in.verticalSpeed / (2.0f * kLeapSpeed), 0.0f, 1.0f);
+    leap_ = state_ == Loco::Fall && time_ == 0.0f ? leap : leap_ + (leap - leap_) * (1.0f - std::exp(-10.0f * dt));
 
     // One stride phase for walk and run; the rate follows the ground speed.
     run_ += (smooth((in.speed - 2.0f) / 2.5f) - run_) * (1.0f - std::exp(-8.0f * dt));
@@ -120,7 +125,7 @@ Pose Animator::evaluate() const {
             if (const Clip* c = clip(jumpClip_)) sample(*c, std::min(time_, kTakeOff), false, p);
             break;
         case Loco::Fall:
-            if (const Clip* c = clip(jumpClip_)) sample(*c, kAirPose, false, p);
+            if (const Clip* c = clip(leapClip_)) sample(*c, leap_, false, p);
             break;
         case Loco::Land:
             if (const Clip* c = clip(jumpClip_)) sample(*c, kLandFrom + time_, false, p);

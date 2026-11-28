@@ -1,7 +1,9 @@
 // A character's animation (pure, unit-tested): a locomotion state machine with crossfades and
 // an upper-body layer, evaluated on an anim::Rig.
 //   Idle <-> Move (walk and run blended by speed, playback rate matched to the ground speed,
-//   one shared stride phase), Jump (take-off) -> Fall (held air pose) -> Land -> Idle / Move;
+//   one shared stride phase), Jump (take-off) -> Fall (the Leap clip: a lunge through the air,
+//   its phase from the vertical speed: rising, the top, coming down) -> Land (on the front
+//   foot) -> Idle / Move;
 //   walking off a ledge falls after kCoyote seconds. A change of state crossfades from a
 //   snapshot of the pose at that moment. Turning leans the body into the turn.
 //   Arms: the item (a pistol stand-in) is holstered at the right hip, held in the right hand,
@@ -68,13 +70,14 @@ private:
     Pose evaluate() const;
 
     const Rig* rig_;
-    int idleClip_, walkClip_, runClip_, jumpClip_, aimClip_, downClip_, upFrontClip_;
+    int idleClip_, walkClip_, runClip_, jumpClip_, leapClip_, aimClip_, downClip_, upFrontClip_;
     int handNode_, hipNode_, jawNode_;
     int armNodes_[4];  // UpperArm.L, LowerArm.L, UpperArm.R, LowerArm.R (-1 if missing)
     Talk talk_;
     std::vector<float> armMask_;
     Loco state_ = Loco::Idle;
     float time_ = 0.0f, phase_ = 0.0f, air_ = 0.0f, run_ = 0.0f;
+    float leap_ = 0.0f;  // the lunge's phase in the air (0 rising .. 0.5 top .. 1 coming down)
     float fade_ = 1.0f, fadeLen_ = 0.2f;
     Pose from_, pose_;
     Arms arms_ = Arms::Holstered;

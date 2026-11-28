@@ -100,6 +100,11 @@ Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see ev
   - Authored as key poses, with the legs solved by IK: feet planted, torso upright, arms calm.
   - Clips play in place; the controller moves the body.
   - Aiming blends the Aim clip on a right-arm mask.
+  - A jump is a lunge, not a two-footed hop: a crouch with the right foot back, then the
+    Leap clip in the air (the left knee driving forward and up, the right leg pushing off and
+    trailing, the arms against the legs). Its phase follows the vertical speed: rising, the
+    top (a full stride), coming down (the front leg reaching down). It lands on the front
+    foot and the rear one comes through (tested).
 - **Animator:** a locomotion state machine with crossfades and lean, an aim layer, an item
   in the hand or at the hip, and a talk layer (jaw, stiff forearm gestures).
 - **Bodies:**

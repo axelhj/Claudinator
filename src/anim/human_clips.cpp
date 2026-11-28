@@ -233,29 +233,52 @@ Clip idleClip(const Rig& rig, const Build& b) {
     return makeClip("Idle", times, poses);
 }
 
-// Take-off ends at 0.3 s, the air pose at 0.36, landing from 0.5 (Animator's times).
+// A leg's ankle from where it stands (m at 1.8 m tall): fwd ahead, lift up, toes pitch.
+struct LegAt {
+    float fwd = 0.0f, lift = 0.0f, toes = 0.0f;
+};
+
+// A pose of the lunge: the left leg in front, the right behind, the arms against the legs (the
+// right arm forward). Hips `down`, body leaning `lean` forward.
+Pose lungePose(const Rig& rig, const Build& b, float down, float lean, LegAt front, LegAt rear,
+               float armFront, float armBack, float elbow) {
+    Poser p(rig, b);
+    const float s = p.scale();
+    p.hips({0.0f, -down * s, 0.0f}, euler(-lean));
+    p.torso(0.5f * lean, 0.0f);
+    for (int side = 0; side < 2; ++side) {
+        const LegAt l = side == 0 ? front : rear;
+        const glm::vec3 a = p.joint(side == 0 ? bone::FootL : bone::FootR);
+        p.leg(side, {a.x, a.y + l.lift * s, a.z - l.fwd * s}, l.toes);
+        p.arm(side, side == 1 ? armFront : armBack, 0.12f, elbow);
+    }
+    return p.pose;
+}
+
+// The lunge through the air, keyed by phase (s = phase): 0 just off the ground (the right leg
+// pushing off behind, the left knee driving up), 0.5 the top (a full stride), 1 coming down
+// (the left leg reaching to land on, the right trailing). The Animator picks the phase from the
+// vertical speed.
+Clip leapClip(const Rig& rig, const Build& b) {
+    return makeClip("Leap", {0.0f, 0.5f, 1.0f},
+                    {lungePose(rig, b, 0.0f, 0.18f, {0.22f, 0.28f, -0.1f}, {-0.38f, 0.04f, -0.6f}, 0.7f, -0.6f, 0.4f),
+                     lungePose(rig, b, 0.0f, 0.12f, {0.42f, 0.38f, 0.0f}, {-0.46f, 0.42f, -0.4f}, 0.9f, -0.8f, 0.5f),
+                     lungePose(rig, b, 0.0f, 0.06f, {0.38f, 0.06f, 0.25f}, {-0.3f, 0.26f, -0.3f}, 0.4f, -0.4f, 0.35f)});
+}
+
+// Take-off ends at 0.3 s (the lunge's first pose), landing from 0.5 (its last pose: on the
+// front foot), standing at 0.71 (Animator's times).
 Clip jumpClip(const Rig& rig, const Build& b) {
-    std::vector<Pose> poses;
-    const auto key = [&](float down, float lean, float tuck, float toes, float arms, float elbow, float out) {
-        Poser p(rig, b);
-        const float s = p.scale();
-        p.hips({0.0f, -down * s, 0.0f}, euler(-lean));
-        p.torso(0.5f * lean, 0.0f);
-        for (int side = 0; side < 2; ++side) {
-            const glm::vec3 a = p.joint(side == 0 ? bone::FootL : bone::FootR);
-            p.leg(side, {a.x, a.y + tuck * s, a.z + 0.3f * tuck * s}, toes);
-            p.arm(side, arms, out, elbow);
-        }
-        poses.push_back(p.pose);
-    };
-    key(0.01f, 0.0f, 0.0f, 0.0f, 0.03f, 0.12f, 0.07f);   // 0: standing
-    key(0.2f, 0.3f, 0.0f, 0.0f, -0.6f, 0.3f, 0.1f);      // 0.15: crouch, arms back
-    key(-0.02f, 0.05f, 0.08f, -0.6f, 1.5f, 0.2f, 0.1f);  // 0.3: stretched, arms up
-    key(0.0f, 0.1f, 0.3f, -0.3f, 1.0f, 0.4f, 0.15f);     // 0.36: in the air, knees up
-    key(0.0f, 0.05f, 0.1f, 0.1f, 0.6f, 0.3f, 0.3f);      // 0.5: legs down for landing
-    key(0.17f, 0.25f, 0.0f, 0.0f, 0.3f, 0.3f, 0.35f);    // 0.6: absorbing
-    key(0.01f, 0.0f, 0.0f, 0.0f, 0.03f, 0.12f, 0.07f);   // 0.71: standing
-    return makeClip("Jump", {0.0f, 0.15f, 0.3f, 0.36f, 0.5f, 0.6f, 0.71f}, poses);
+    const auto stand = [&] { return lungePose(rig, b, 0.01f, 0.0f, {}, {}, 0.03f, 0.03f, 0.12f); };
+    return makeClip("Jump", {0.0f, 0.15f, 0.3f, 0.5f, 0.6f, 0.71f},
+                    {stand(),
+                     // a crouch, the right foot a little back to push off, arms back
+                     lungePose(rig, b, 0.18f, 0.3f, {0.05f, 0.0f, 0.0f}, {-0.15f, 0.0f, -0.3f}, -0.4f, -0.5f, 0.3f),
+                     lungePose(rig, b, 0.0f, 0.18f, {0.22f, 0.28f, -0.1f}, {-0.38f, 0.04f, -0.6f}, 0.7f, -0.6f, 0.4f),
+                     lungePose(rig, b, 0.0f, 0.06f, {0.38f, 0.06f, 0.25f}, {-0.3f, 0.26f, -0.3f}, 0.4f, -0.4f, 0.35f),
+                     // on the front foot, absorbing, the rear one coming through
+                     lungePose(rig, b, 0.16f, 0.22f, {0.3f, 0.0f, 0.0f}, {-0.2f, 0.12f, -0.4f}, 0.3f, -0.2f, 0.3f),
+                     stand()});
 }
 
 // The right arm held out straight ahead (the Animator blends it on the arm only).
@@ -344,6 +367,7 @@ void addHumanClips(Rig& rig, const Build& b) {
     rig.clips.push_back(gaitClip(rig, b, kWalk, "Walking"));
     rig.clips.push_back(gaitClip(rig, b, kRun, "Running"));
     rig.clips.push_back(jumpClip(rig, b));
+    rig.clips.push_back(leapClip(rig, b));
     rig.clips.push_back(aimClip(rig, b));
     rig.clips.push_back(deathClip(rig, b));
     rig.clips.push_back(getUpFrontClip(rig, b));

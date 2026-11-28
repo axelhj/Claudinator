@@ -24,9 +24,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-- **49 Player jump:** a jump is a slow stride in the air, a lunge, not a two-footed hop. The
-  take-off leg pushes off and the other swings forward; the pose follows the vertical speed
-  through the rise, the top and the fall, landing on the front foot.
 - **50 Driving:**
   - 50a **Handbrake and locking brakes:** Space locks the rear wheels (a strong rear-only
     brake and less rear side grip while held), so handbrake turns work. Braking hard for over

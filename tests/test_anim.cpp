@@ -175,3 +175,23 @@ TEST_CASE("animator: a footfall at each heel strike, two a stride, none standing
     run(a, in, 2.0f);
     CHECK(a.footfalls() == n);  // standing
 }
+TEST_CASE("animator: a jump is a lunge, its pose following the vertical speed") {
+    const anim::Rig& rig = person();
+    anim::Animator a(rig);
+    const auto foot = [&](const char* name) {
+        return glm::vec3(anim::globals(rig, a.pose())[std::size_t(rig.node(name))][3]);
+    };
+    anim::MotionInput in;
+    in.onGround = false, in.verticalSpeed = 5.0f, in.speed = 4.0f;
+    run(a, in, 0.4f);
+    REQUIRE(a.state() == anim::Loco::Fall);
+    in.verticalSpeed = 0.0f;  // the top
+    run(a, in, 0.5f);
+    const glm::vec3 topL = foot("Foot.L"), topR = foot("Foot.R");
+    CHECK(topR.z - topL.z > 0.5f);  // a stride: the left foot well ahead (-z), not side by side
+    CHECK(topR.y > topL.y);  // the rear heel up behind, as high as the front knee lifts its foot
+    in.verticalSpeed = -5.0f;  // coming down: the front leg reaches down to land on
+    run(a, in, 0.5f);
+    CHECK(foot("Foot.L").y < topL.y - 0.1f);
+    CHECK(foot("Foot.R").z - foot("Foot.L").z > 0.4f);
+}
