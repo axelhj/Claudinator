@@ -23,7 +23,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **63 Houses:**
-  - 63a **Softer edges:** corner boards along house edges and trim, a rougher matte finish.
   - 63b **Sheen:** glass towers and corrugated steel show the sun's highlight.
 - **64 Roads:**
   - 64a **Traffic signs:** at sparse intervals and at some junctions, white with a black

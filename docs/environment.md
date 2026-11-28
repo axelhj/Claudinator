@@ -10,7 +10,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 - **Downtown:** glass towers and brick blocks behind a gentle beach, on paved slab ground with
   parks.
 - **Residential:** pastel clapboard Victorians with contrasting trim, bay windows, porches and
-  shingle roofs.
+  shingle roofs. Houses, sheds and barns have painted boards up their corners and, near, along
+  their roofs' eaves and gable edges (`MeshBuilder::roofTrim`); siding and trim are matte.
 - **Inland:** warehouses and industry, then farms with barns, crop fields, pasture and dirt
   tracks.
 - **Wild land:** mixed broadleaf, live oak and pine forest on hills and a ridge. Palms near

@@ -104,10 +104,20 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
     const float H = facadeHeight(f), hw = s.w * 0.5f, hd = s.d * 0.5f;
     const Footprint house{{-hw, -hd}, {hw, hd}};
     facadeAround(m, house, f, 0, lod);
+    const Surface trim{Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
+    if (lod == 0) {  // corner boards, and boards along the roof's edges
+        m.surface = trim;
+        for (const Wall& w : footprintWalls(house.min, house.max, 0.0f)) {
+            m.block(w.frame, {{0, 0}, {0.16f, H}}, 0.0f, 0.03f, kFront | kRight);
+            m.block(w.frame, {{w.width - 0.16f, 0}, {w.width, H}}, 0.0f, 0.03f, kFront | kLeft);
+        }
+        m.roofTrim = trim;
+    }
     m.surface = p.roof;
     const float rise = p.pitch * ((p.hip ? std::min(hw, hd) : hd) + kOverhang);
     if (p.hip) m.hipRoof(house.min, house.max, H, rise, kOverhang);
     else m.gableRoof(house.min, house.max, H, rise, true, kOverhang, &f.wall);
+    if (p.garageWidth <= 0.0f) m.roofTrim.reset();
 
     if (p.garageWidth > 0.0f) {
         const Garage g = garageOf(p);
@@ -117,6 +127,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
               kNoBottom & ~(p.garageSide > 0 ? kLeft : kRight));
         m.surface = p.roof;
         m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, 0.45f * (g.x1 - g.x0) * 0.5f, false, 0.3f, &f.wall);
+        m.roofTrim.reset();
         if (lod < 2) {  // the door: white panels, grooves up close
             const Frame fr{{g.x0, 0.0f, g.z1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
             const float gw = g.x1 - g.x0, dw = gw > 5.0f ? gw - 1.0f : gw - 0.8f, x0 = (gw - dw) * 0.5f;

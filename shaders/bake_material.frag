@@ -117,14 +117,14 @@ Surface material(int id, vec2 p) {
         float f = fract(p.y / (kMaterialTile / 16.0));  // 125 mm boards, 0 = bottom edge
         float grain = noise(p, ivec2(4, 128), 80);
         s.albedo = vec3(0.82) * (0.96 + 0.06 * grain);
-        s.roughness = 0.55;
+        s.roughness = 0.82 + 0.08 * grain;  // weathered matte paint
         s.height = -0.012 * f;  // each board leans back under the one above
         s.ao = 1.0 - 0.3 * smoothstep(0.7, 1.0, f);
     } else if (id == TRIM_PAINT) {
         float n = noise(p, 64, 90);
         s.albedo = vec3(0.85) * (0.98 + 0.04 * n);
-        s.roughness = 0.4;
-        s.height = 0.0002 * n;
+        s.roughness = 0.62 + 0.08 * n;
+        s.height = 0.0004 * n;
     } else if (id == SHINGLES) {
         vec2 local;
         ivec2 unit = bond(p, 6, 14, local);  // 333 mm tabs, 143 mm exposure

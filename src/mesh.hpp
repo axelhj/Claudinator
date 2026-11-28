@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // A plane with axes: p = origin + x·right + y·up + z·out (right × up = out, all unit).
@@ -59,6 +60,9 @@ public:
 
     Surface surface{Material::Concrete};  // applied to everything emitted after it is set
     std::uint32_t windowId = 0;           // 0 = not a window (see shaders/pbr.frag)
+    // Set before gableRoof / hipRoof: painted boards along the eaves (fascia) and up the gable
+    // edges (rakes) in this surface, so a house's roof edges read as trim, not a knife edge.
+    std::optional<Surface> roofTrim;
 
     std::size_t size() const { return out_.size(); }
     std::vector<Vertex>& vertices() { return out_; }
@@ -71,6 +75,8 @@ public:
     void quad(glm::vec3 c, glm::vec3 u, glm::vec3 v);
     // Axis-aligned box from centre and half extents (faces: Right = +x, Top = +y, Front = +z).
     void box(glm::vec3 c, glm::vec3 h, unsigned faces = kAllFaces);
+    // A closed beam along a -> b, its section the parallelogram a + {0, u, u + v, v}.
+    void beam(glm::vec3 a, glm::vec3 b, glm::vec3 u, glm::vec3 v);
 
     // ---- In a frame (uv = frame xy, sides use their depth as the other uv axis) ----
     // Flat rectangle at depth z facing out.

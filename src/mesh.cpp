@@ -155,6 +155,11 @@ void MeshBuilder::archedInset(const Frame& f, Rect o, Rect h, float depth, int s
     if (depth > 0.0f) reveal(*this, f, pts, depth);
 }
 
+// Roof trim boards (roofTrim): fascia depth, rake width, thickness, lift over the roof's edge.
+namespace {
+constexpr float kFascia = 0.16f, kRake = 0.18f, kBoardThick = 0.04f, kBoardLift = 0.03f;
+}
+
 void MeshBuilder::gableRoof(glm::vec2 min, glm::vec2 max, float y, float rise, bool alongX,
                             float overhang, const Surface* gable) {
     // Work in a frame whose x runs along the ridge, z across it: the same code for both axes.
@@ -178,7 +183,31 @@ void MeshBuilder::gableRoof(glm::vec2 min, glm::vec2 max, float y, float rise, b
     if (gable) surface = *gable;
     tri(a0, b0, r0, {z0, y}, {z1, y}, {zc, top});  // -x' end
     tri(b1, a1, r1, {z1, y}, {z0, y}, {zc, top});  // +x' end
+    if (roofTrim) {
+        surface = *roofTrim;
+        const glm::vec3 lift = f.up * kBoardLift;
+        beam(a0 + lift, a1 + lift, -f.up * kFascia, -f.out * kBoardThick);
+        beam(b0 + lift, b1 + lift, -f.up * kFascia, f.out * kBoardThick);
+        for (const auto& [e0, top0, side] : {std::tuple{a0, r0, -1.0f}, {b0, r0, -1.0f}, {a1, r1, 1.0f}, {b1, r1, 1.0f}}) {
+            glm::vec3 down = glm::normalize(glm::cross(f.right, top0 - e0));
+            if (down.y > 0.0f) down = -down;
+            beam(e0 + lift, top0 + lift, down * kRake, f.right * (side * kBoardThick));
+        }
+    }
     surface = roof;
+}
+
+void MeshBuilder::beam(glm::vec3 a, glm::vec3 b, glm::vec3 u, glm::vec3 v) {
+    const glm::vec3 c = (a + b) * 0.5f + (u + v) * 0.5f;
+    const glm::vec3 s[4] = {glm::vec3(0.0f), u, u + v, v};
+    const auto face = [&](glm::vec3 p0, glm::vec3 p1, glm::vec3 p2, glm::vec3 p3) {
+        if (glm::dot(glm::cross(p1 - p0, p2 - p0), (p0 + p2) * 0.5f - c) < 0.0f) std::swap(p1, p3);
+        const float l1 = glm::length(p1 - p0), l3 = glm::length(p3 - p0);
+        quad(p0, p1, p2, p3, {0, 0}, {l1, 0}, {l1, l3}, {0, l3});
+    };
+    for (int i = 0; i < 4; ++i) face(a + s[i], b + s[i], b + s[(i + 1) % 4], a + s[(i + 1) % 4]);
+    face(a, a + s[1], a + s[2], a + s[3]);
+    face(b, b + s[1], b + s[2], b + s[3]);
 }
 
 void MeshBuilder::hipRoof(glm::vec2 min, glm::vec2 max, float y, float rise, float overhang) {
@@ -213,6 +242,16 @@ void MeshBuilder::hipRoof(glm::vec2 min, glm::vec2 max, float y, float rise, flo
     slope(p11, p01, alongX ? r0 : r1, r1);  // +z
     slope(p01, p00, r0, alongX ? r0 : r1);  // -x
     quad(p00, p10, p11, p01, {a.x, a.y}, {b.x, a.y}, {b.x, b.y}, {a.x, b.y});  // soffit
+    if (roofTrim) {  // fascia round all four eaves
+        const Surface roof = surface;
+        surface = *roofTrim;
+        const glm::vec3 lift(0.0f, kBoardLift, 0.0f), down(0.0f, -kFascia, 0.0f);
+        beam(p00 + lift, p10 + lift, down, {0.0f, 0.0f, -kBoardThick});
+        beam(p10 + lift, p11 + lift, down, {kBoardThick, 0.0f, 0.0f});
+        beam(p11 + lift, p01 + lift, down, {0.0f, 0.0f, kBoardThick});
+        beam(p01 + lift, p00 + lift, down, {-kBoardThick, 0.0f, 0.0f});
+        surface = roof;
+    }
 }
 
 void MeshBuilder::cylinder(glm::vec3 base, float r, float h, int segments, bool caps) {

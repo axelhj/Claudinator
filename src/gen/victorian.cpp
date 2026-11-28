@@ -308,6 +308,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     const float widthHalf = (frontAlongX ? size.x : size.y) * 0.5f;
     float run = 0.0f, rise = 0.0f;  // of the front slope / the front gable
     m.surface = p.roofSurface;
+    if (lod == 0) m.roofTrim = trim;
     switch (p.roof) {
         case VictorianRoof::SideGable:
             run = depthHalf + kOverhang, rise = depthHalf * p.pitch;
@@ -322,6 +323,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
             m.hipRoof(b.min, b.max, top, rise, kOverhang);
             break;
     }
+    m.roofTrim.reset();
     // Chimney through the roof near one end.
     const glm::vec2 along = frontAlongX ? glm::vec2(1, 0) : glm::vec2(0, 1);
     const glm::vec2 cc = c + along * (widthHalf * 0.6f);

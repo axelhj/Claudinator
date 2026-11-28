@@ -165,7 +165,9 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
         const glm::vec3 across = frontAlongX ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
         gambrelRoof(m, p, {c.x, p.eave, c.y}, along, across, halfLen, hw, p.wall);
     } else {
+        if (lod == 0) m.roofTrim = p.trim;
         m.gableRoof(b.min, b.max, p.eave, hw * p.pitch, !frontAlongX, kOverhang, &p.wall);
+        m.roofTrim.reset();
     }
 
     // Sliding doors on the gable end, loft door and hay hood above.

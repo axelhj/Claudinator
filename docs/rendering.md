@@ -79,7 +79,8 @@ How the world is drawn and streamed, and why it is drawn that way.
 ## How the look is made
 
 - **Materials:** a baked material array (one layer per `Material`, in `bake_material.frag`).
-  - Vertex colour tints paint, clapboard, crops and fences.
+  - Vertex colour tints paint, clapboard, crops and fences. Clapboard and trim paint are a
+    weathered matte (roughness about 0.85 and 0.65), not satin.
   - uv is in metres, so textures keep their scale on any size of surface.
   - Lines drawn in a shader (joints, mullions) are faded by their own axis's pixel footprint,
     so joints across a walk seen at a glancing angle do not vanish with those along it.

@@ -45,7 +45,9 @@ void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
     m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, kNoBottom);
     const bool alongX = p.front == 0 || p.front == 2;  // ridge runs front to back
     m.surface = p.roof;
+    if (lod == 0) m.roofTrim = Surface{Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
     m.gableRoof(p.box.min, p.box.max, p.eave, p.rise * (alongX ? h.x : h.y), !alongX, 0.2f, &p.wall);
+    m.roofTrim.reset();
     if (lod == 2) return;
     const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
     const float dw = p.garage ? std::min(w.width - 0.6f, 2.8f) : 0.9f;
