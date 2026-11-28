@@ -62,11 +62,11 @@ constexpr long kShotTimeoutFrames = 3000;
 
 // What one seed makes: the world streamed round the camera, its people, the game (play.hpp).
 struct Game {
-    std::uint64_t seed;
+    std::uint32_t seed;
     World world;
     People people;
     Play play;
-    Game(std::uint64_t s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
+    Game(std::uint32_t s, int threads) : seed(s), world(s, threads), people(s), play(world.plan(), &people) {}
 };
 
 bool fail(const char* what) {
@@ -125,8 +125,8 @@ bool run(const Options& opt) {
         return false;
     }
     gl::installDebugCallback();
-    std::printf("OpenGL %d.%d  %s  seed %llu\n", GLAD_VERSION_MAJOR(version),
-                GLAD_VERSION_MINOR(version), gl::rendererName(), (unsigned long long)opt.seed);
+    std::printf("OpenGL %d.%d  %s  seed %u\n", GLAD_VERSION_MAJOR(version),
+                GLAD_VERSION_MINOR(version), gl::rendererName(), unsigned(opt.seed));
     std::fflush(stdout);
     SDL_GL_SetSwapInterval(opt.flyover ? 0 : 1);
 
@@ -140,8 +140,8 @@ bool run(const Options& opt) {
     Showcase showcase(type ? &*type : nullptr, opt.bseed, std::clamp(opt.blod, 0, 2));
     if (type) {
         const std::vector<Vertex> v = showcase.mesh();
-        std::printf("building %s seed %llu lod %d: %zu vertices\n", opt.building.c_str(),
-                    (unsigned long long)opt.bseed, opt.blod, v.size());
+        std::printf("building %s seed %u lod %d: %zu vertices\n", opt.building.c_str(),
+                    unsigned(opt.bseed), opt.blod, v.size());
         renderer.setShowcase(v);
     }
 
@@ -206,9 +206,14 @@ bool run(const Options& opt) {
                 case SDL_EVENT_QUIT: running = false; break;
                 case SDL_EVENT_KEY_DOWN:
                     if (event.key.key == SDLK_ESCAPE) {
-                        if (opt.menu()) menu.open = !(menu.open && menu.inGame), captured = false;
-                        else if (captured) captured = false;
-                        else running = false;
+                        if (opt.menu()) {  // toggles the menu in game; the start menu stays
+                            menu.open = !(menu.open && menu.inGame);
+                            captured = false;
+                        } else if (captured) {
+                            captured = false;
+                        } else {
+                            running = false;
+                        }
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
@@ -322,7 +327,7 @@ bool run(const Options& opt) {
                     if (!renderer.init(TOWN_SHADER_DIR)) return ImGui::EndFrame(), false;
                     if (type) renderer.setShowcase(showcase.mesh());
                     game = std::make_unique<Game>(menu.seed(), threads);
-                    std::printf("new game, seed %llu\n", (unsigned long long)menu.seed());
+                    std::printf("new game, seed %u\n", unsigned(menu.seed()));
                     setUp();
                 }
                 playing = true;

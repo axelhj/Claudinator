@@ -30,13 +30,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
 
 struct Options {
-    std::uint64_t seed = 42;
+    std::uint32_t seed = 42;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch (for shots)
@@ -44,7 +45,7 @@ struct Options {
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool help = false;     // --help: usage printed, nothing to run
     std::string building;  // showcase type, empty = none
-    std::uint64_t bseed = 1;
+    std::uint32_t bseed = 1;
     int blod = 0;
     unsigned debugOff = 0;  // Renderer::DebugOff bits
     // The start menu shows unless turned off or the run is scripted.
@@ -84,8 +85,10 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
     const auto number = [](const char* s, auto& out) {
         char* end = nullptr;
         const unsigned long long v = std::strtoull(s, &end, 10);
+        using T = std::remove_reference_t<decltype(out)>;
         if (*s == '\0' || *s == '-' || *end != '\0') return false;
-        out = static_cast<std::remove_reference_t<decltype(out)>>(v);
+        if (v > static_cast<unsigned long long>(std::numeric_limits<T>::max())) return false;
+        out = static_cast<T>(v);
         return true;
     };
     for (int i = 1; i < argc; ++i) {

@@ -11,10 +11,6 @@
 
 namespace {
 
-std::uint64_t cellKey(grid::CellCoord c) {
-    return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
-}
-
 gl::Buffer makeBuffer(const void* data, std::size_t bytes, GLbitfield flags = 0) {
     GLuint id = 0;
     glCreateBuffers(1, &id);
@@ -104,7 +100,7 @@ Instancing::Set Instancing::makeSet(const gen::Instances& instances, glm::dvec3 
 
 void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances,
                             double now, bool fade) {
-    const std::uint64_t key = cellKey(cell);
+    const std::uint64_t key = grid::key(cell);
     const bool has = !instances.empty() && lod < gen::kPlantLods;
     const auto it = cells_.find(key);
     leaving_.erase(key);
@@ -124,8 +120,8 @@ void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances&
 }
 
 void Instancing::evictCell(grid::CellCoord cell) {
-    cells_.erase(cellKey(cell));
-    leaving_.erase(cellKey(cell));
+    cells_.erase(grid::key(cell));
+    leaving_.erase(grid::key(cell));
 }
 
 bool Instancing::updateFades(double now) {

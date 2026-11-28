@@ -12,7 +12,7 @@ namespace phys {
 
 namespace {
 
-std::uint64_t key(grid::CellCoord c) { return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z); }
+using grid::key;
 
 float length(const gen::FencePanel& p) { return glm::length(glm::vec2(p.b.x - p.a.x, p.b.z - p.a.z)); }
 

@@ -23,14 +23,11 @@ int chooseLod(double d, int current) {
 
 }  // namespace world
 
+// A cell has at most one queued job (the requested LOD), so the cell key names it too.
+using grid::key;
 using world::kNone;
 
 namespace {
-
-std::uint64_t key(grid::CellCoord c, int lod = 0) {
-    return std::uint64_t(std::uint16_t(c.x)) << 32 | std::uint64_t(std::uint16_t(c.z)) << 16 |
-           std::uint64_t(lod);
-}
 
 glm::dvec2 cellCentre(grid::CellCoord c) {
     return grid::cellOrigin(c) + glm::dvec2(grid::kCellSize * 0.5);
@@ -44,11 +41,11 @@ int World::residentLod(grid::CellCoord c) const {
 }
 
 void World::request(State& s) {
-    if (s.requested != kNone) workers_.cancel(key(s.cell, s.requested));
+    if (s.requested != kNone) workers_.cancel(key(s.cell));
     s.requested = s.target;
     const grid::CellCoord c = s.cell;
     const int lod = s.target;
-    workers_.submit(key(c, lod), cellCentre(c), [this, c, lod] {
+    workers_.submit(key(c), cellCentre(c), [this, c, lod] {
         CellMesh m{c, lod, pack::indexed(gen::generateCell(plan_, c, lod)),
                     gen::plantCell(plan_, c, lod)};
         std::lock_guard lock(doneMutex_);
@@ -94,13 +91,13 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     for (auto it = cells_.begin(); it != cells_.end();) {
         State& s = it->second;
         if (s.target == kNone) {
-            if (s.requested != kNone) workers_.cancel(key(s.cell, s.requested));
+            if (s.requested != kNone) workers_.cancel(key(s.cell));
             if (s.resident != kNone) out.evictions.push_back(s.cell);
             it = cells_.erase(it);
             continue;
         }
         if (s.target == s.resident && s.requested != kNone) {
-            workers_.cancel(key(s.cell, s.requested));  // a running job's result is dropped
+            workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
         } else if (s.target != s.resident && s.target != s.requested) {
             request(s);

@@ -82,7 +82,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan) {
                 arriving[std::size_t(to)].push_back(id);
                 leaving[std::size_t(from)].push_back(id);
                 for (const glm::dvec2& q : l.pts) {
-                    std::vector<int>& list = out.byCell[traffic::cellKey(grid::cellAt(q.x, q.y))];
+                    std::vector<int>& list = out.byCell[grid::key(grid::cellAt(q.x, q.y))];
                     if (list.empty() || list.back() != id) list.push_back(id);
                 }
                 out.lanes.push_back(std::move(l));

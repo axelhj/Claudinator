@@ -8,9 +8,7 @@
 
 namespace {
 
-std::uint64_t key(grid::CellCoord c) {
-    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
-}
+using grid::key;
 
 }  // namespace
 

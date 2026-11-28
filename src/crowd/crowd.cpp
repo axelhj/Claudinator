@@ -165,7 +165,7 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     for (int tries = 0; tries < 6; ++tries) {
         const grid::CellCoord cell{centre.x + r.range(-1, 1), centre.z + r.range(-1, 1)};
-        const auto it = walks_->byCell.find(traffic::cellKey(cell));
+        const auto it = walks_->byCell.find(grid::key(cell));
         if (it == walks_->byCell.end() || it->second.empty()) continue;
         const int lane = it->second[r.below(std::uint32_t(it->second.size()))];
         const traffic::Lane& l = walks_->lanes[std::size_t(lane)];

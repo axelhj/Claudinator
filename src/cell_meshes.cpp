@@ -5,10 +5,6 @@
 
 namespace {
 
-std::uint64_t cellKey(grid::CellCoord c) {
-    return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
-}
-
 // Uploads bytes [from, to) of the mesh's buffer image (vertices, then indices).
 void uploadRange(const GpuMesh& g, const pack::Mesh& m, std::size_t from, std::size_t to) {
     const auto* v = reinterpret_cast<const unsigned char*>(m.vertices.data());
@@ -50,13 +46,13 @@ void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Ins
 
 void CellMeshes::evict(grid::CellCoord cell, Instancing& plants) {
     std::erase_if(queue_, [cell](const Queued& q) { return q.cell == cell; });
-    cells_.erase(cellKey(cell));
-    leaving_.erase(cellKey(cell));
+    cells_.erase(grid::key(cell));
+    leaving_.erase(grid::key(cell));
     plants.evictCell(cell);
 }
 
 void CellMeshes::install(Queued& q, Instancing& plants, double now) {
-    const std::uint64_t key = cellKey(q.cell);
+    const std::uint64_t key = grid::key(q.cell);
     const int lod = q.mesh.lod;
     const auto it = cells_.find(key);
     const bool had = it != cells_.end();

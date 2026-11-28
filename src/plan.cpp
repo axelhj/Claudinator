@@ -5,14 +5,6 @@
 
 namespace town {
 
-namespace {
-
-std::uint64_t cellKey(grid::CellCoord c) {
-    return std::uint64_t(std::uint32_t(c.x)) << 32 | std::uint32_t(c.z);
-}
-
-}  // namespace
-
 Plan::Plan(std::uint64_t seed)
     : island_(seed),
       hoods_(placeNeighbourhoods(island_)),
@@ -20,12 +12,12 @@ Plan::Plan(std::uint64_t seed)
       plots_(buildPlots(island_, hoods_, roads_)),
       tracks_(buildTracks(island_, hoods_, roads_)) {
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
-        plotIndex_[cellKey(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
+        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
 }
 
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     static const std::vector<std::uint32_t> kNone;
-    const auto it = plotIndex_.find(cellKey(c));
+    const auto it = plotIndex_.find(grid::key(c));
     return it == plotIndex_.end() ? kNone : it->second;
 }
 

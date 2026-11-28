@@ -65,6 +65,5 @@ void measure(Lane& l);
 // The polyline offset `d` right of travel (mitred), and with metres cut off each end.
 std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& p, double d);
 std::vector<glm::dvec2> trimLine(const std::vector<glm::dvec2>& p, double from, double to);
-std::uint64_t cellKey(grid::CellCoord c);
 
 }  // namespace traffic

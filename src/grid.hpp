@@ -61,6 +61,12 @@ constexpr bool inWorld(CellCoord c) {
 }
 constexpr bool inWorld(TileCoord t) { return inWorld(cellOf(t)); }
 
+// Two ints as one map key (any values, negatives included); key(c) for cells.
+constexpr std::uint64_t pack(std::int32_t a, std::int32_t b) {
+    return std::uint64_t(std::uint32_t(a)) << 32 | std::uint32_t(b);
+}
+constexpr std::uint64_t key(CellCoord c) { return pack(c.x, c.z); }
+
 // ---- Zones ----------------------------------------------------------------------------------
 // The building mix of a place; town::Plan::zoneAt says which applies where (neighbourhoods).
 enum class Zone : std::uint8_t { Downtown, Office, Residential, Industrial, Rural };

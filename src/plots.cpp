@@ -27,7 +27,7 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
 
 std::uint64_t key(glm::dvec2 p) {
     const auto i = std::int32_t(std::floor(p.x / kBucket)), j = std::int32_t(std::floor(p.y / kBucket));
-    return std::uint64_t(std::uint32_t(i)) << 32 | std::uint32_t(j);
+    return grid::pack(i, j);
 }
 
 // Buckets each item over the axis-aligned box [lo, hi].

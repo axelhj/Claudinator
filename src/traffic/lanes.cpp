@@ -27,10 +27,6 @@ float speedOf(town::RoadKind k) {
 
 }  // namespace
 
-std::uint64_t cellKey(grid::CellCoord c) {
-    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
-}
-
 void measure(Lane& l) {
     l.at.assign(l.pts.size(), 0.0);
     for (std::size_t i = 1; i < l.pts.size(); ++i) l.at[i] = l.at[i - 1] + glm::length(l.pts[i] - l.pts[i - 1]);
@@ -99,7 +95,7 @@ int Lanes::nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) 
     const grid::CellCoord c = grid::cellAt(p.x, p.y);
     for (int dz = -1; dz <= 1; ++dz)
         for (int dx = -1; dx <= 1; ++dx) {
-            const auto it = byCell.find(cellKey({c.x + dx, c.z + dz}));
+            const auto it = byCell.find(grid::key(grid::CellCoord{c.x + dx, c.z + dz}));
             if (it == byCell.end()) continue;
             for (const int li : it->second) {
                 const Lane& l = lanes[std::size_t(li)];
@@ -182,7 +178,7 @@ Lanes buildLanes(const town::Plan& plan) {
             leaving[std::size_t(from)].push_back(id);
             edgeOf.push_back(ei);
             for (const glm::dvec2& q : l.pts) {
-                std::vector<int>& list = out.byCell[cellKey(grid::cellAt(q.x, q.y))];
+                std::vector<int>& list = out.byCell[grid::key(grid::cellAt(q.x, q.y))];
                 if (list.empty() || list.back() != id) list.push_back(id);
             }
             out.lanes.push_back(std::move(l));

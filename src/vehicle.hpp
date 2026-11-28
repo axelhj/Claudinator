@@ -9,6 +9,7 @@
 #include "physics.hpp"
 
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -66,6 +67,8 @@ private:
     Pose prev_, cur_;
     float steer_ = 0.0f;
     std::array<bool, 4> flat_{};
+    // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.
+    std::array<JPH::WheelSettingsWV*, 4> wheelSettings_{};
 };
 
 }  // namespace phys

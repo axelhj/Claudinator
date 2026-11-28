@@ -81,7 +81,7 @@ const traffic::Lanes& loop() {
         g.lanes = {lane({{0, 0}, {60, 0}}, false, false, 1.0f, {1}), lane({{60, 0}, {60, 15}}, true, true, 0.0f, {2}),
                    lane({{60, 15}, {0, 15}}, false, false, 1.0f, {3}),
                    lane({{0, 15}, {-20, 15}, {-20, 0}, {0, 0}}, true, false, 0.0f, {0})};
-        for (const int i : {0, 2}) g.byCell[traffic::cellKey(grid::cellAt(30.0, 0.0))].push_back(i);
+        for (const int i : {0, 2}) g.byCell[grid::key(grid::cellAt(30.0, 0.0))].push_back(i);
         return g;
     }();
     return g;

@@ -16,10 +16,14 @@ enum class MenuAction { None, NewGame, Resume, Quit };
 struct Menu {
     bool open = false;
     bool inGame = false;   // a game is running (Resume shown)
-    char seedText[24] = "42";
+    char seedText[16] = "42";
 
-    void setSeed(std::uint64_t seed) { std::snprintf(seedText, sizeof seedText, "%llu", (unsigned long long)seed); }
-    std::uint64_t seed() const { return std::strtoull(seedText, nullptr, 10); }
+    void setSeed(std::uint32_t seed) { std::snprintf(seedText, sizeof seedText, "%u", unsigned(seed)); }
+    // Typed digits past 32 bits clamp to the largest seed.
+    std::uint32_t seed() const {
+        const unsigned long long v = std::strtoull(seedText, nullptr, 10);
+        return v > 0xFFFFFFFFull ? 0xFFFFFFFFu : std::uint32_t(v);
+    }
 
     // Draws the menu if open; `ticks` (any changing number) seeds the random button.
     MenuAction draw(std::uint64_t ticks) {
@@ -43,7 +47,7 @@ struct Menu {
             ImGui::SetNextItemWidth(200.0f);
             ImGui::InputText("##seed", seedText, sizeof seedText, ImGuiInputTextFlags_CharsDecimal);
             ImGui::SameLine();
-            if (ImGui::Button("Random")) setSeed(rng::hash(ticks, 0x5EED) % 1000000u);
+            if (ImGui::Button("Random")) setSeed(std::uint32_t(rng::hash(ticks, 0x5EED) % 1000000u));
             if (ImGui::Button(inGame ? "New game" : "Start", wide)) action = MenuAction::NewGame;
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
             ImGui::TextDisabled("Esc: menu   Tab: walk / fly");

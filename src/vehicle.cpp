@@ -56,7 +56,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
     const JPH::Vec3 at[4] = {{spec.track, 0.0f, fz}, {-spec.track, 0.0f, fz},
                              {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
     for (int i = 0; i < 4; ++i) {
-        JPH::WheelSettingsWV* w = new JPH::WheelSettingsWV;
+        JPH::WheelSettingsWV* w = wheelSettings_[std::size_t(i)] = new JPH::WheelSettingsWV;
         w->mPosition = at[i] + JPH::Vec3(0.0f, spec.wheelR + kRestLength, 0.0f);
         w->mSuspensionMinLength = kSuspensionMin;
         w->mSuspensionMaxLength = kSuspensionMax;
@@ -192,16 +192,15 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
 void Vehicle::puncture(int wheel) {
     if (wheel < 0 || wheel > 3 || flat_[std::size_t(wheel)]) return;
     flat_[std::size_t(wheel)] = true;
-    // The settings are shared with nothing else (made per car above).
-    auto* s = const_cast<JPH::WheelSettings*>(constraint_->GetWheel(JPH::uint(wheel))->GetSettings());
-    s->mRadius = spec_.wheelR * 0.62f;
-    {  // all ours are WheelSettingsWV (Jolt is built without RTTI)
-        auto* wv = static_cast<JPH::WheelSettingsWV*>(s);
-        wv->mLongitudinalFriction.Clear();
-        wv->mLongitudinalFriction.AddPoint(0.0f, 0.0f), wv->mLongitudinalFriction.AddPoint(0.1f, 0.5f);
-        wv->mLateralFriction.Clear();
-        wv->mLateralFriction.AddPoint(0.0f, 0.0f), wv->mLateralFriction.AddPoint(5.0f, 0.5f);
-    }
+    // The settings are this car's own (made per car above); Jolt reads them every step.
+    JPH::WheelSettingsWV& s = *wheelSettings_[std::size_t(wheel)];
+    s.mRadius = spec_.wheelR * 0.62f;
+    s.mLongitudinalFriction.Clear();
+    s.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
+    s.mLongitudinalFriction.AddPoint(0.1f, 0.5f);
+    s.mLateralFriction.Clear();
+    s.mLateralFriction.AddPoint(0.0f, 0.0f);
+    s.mLateralFriction.AddPoint(5.0f, 0.5f);
     world_.bodies().ActivateBody(body_);
 }
 

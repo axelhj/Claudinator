@@ -3,6 +3,7 @@
 // their output differs between standard libraries, and worlds must be the same everywhere.
 #pragma once
 
+#include <cassert>
 #include <concepts>
 #include <cstdint>
 #include <iterator>
@@ -38,10 +39,12 @@ public:
 
     // Uniform in [0, n); n must be > 0. Multiply-shift: bias below n / 2^32, irrelevant here.
     constexpr std::uint32_t below(std::uint32_t n) {
+        assert(n > 0);
         return static_cast<std::uint32_t>(((next() >> 32) * n) >> 32);
     }
     // Uniform integer in [lo, hi], both inclusive.
     constexpr int range(int lo, int hi) {
+        assert(lo <= hi);
         return lo + static_cast<int>(below(static_cast<std::uint32_t>(hi - lo) + 1u));
     }
     // Uniform float in [0, 1) (24 bits, so 1.0 is never returned).
@@ -52,6 +55,7 @@ public:
     // A random element of a non-empty indexable container.
     template <class C>
     constexpr auto& pick(C& c) {
+        assert(std::size(c) > 0);
         return c[below(static_cast<std::uint32_t>(std::size(c)))];
     }
 

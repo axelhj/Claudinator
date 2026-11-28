@@ -13,10 +13,6 @@
 
 namespace {
 
-std::uint64_t cellKey(grid::CellCoord c) {
-    return (std::uint64_t(std::uint32_t(c.x)) << 32) | std::uint32_t(c.z);
-}
-
 // Wheels of a car standing still, relative to its body (front-left, front-right, ...).
 std::array<glm::mat4, 4> restingWheels(gen::Model m) {
     const gen::CarSpec s = gen::carSpec(m);
@@ -47,7 +43,7 @@ std::uint64_t Cars::slotKey(glm::dvec3 p) {
 }
 
 void Cars::addCell(const gen::CellColliders& c) {
-    std::vector<Parked>& list = cells_[cellKey(c.cell)];
+    std::vector<Parked>& list = cells_[grid::key(c.cell)];
     const glm::dvec2 o = grid::cellOrigin(c.cell);
     JPH::BodyInterface& bi = world_.bodies();
     for (const gen::Plant& plant : c.cars) {
@@ -73,7 +69,7 @@ void Cars::addCell(const gen::CellColliders& c) {
 }
 
 void Cars::dropCell(grid::CellCoord cell) {
-    const auto it = cells_.find(cellKey(cell));
+    const auto it = cells_.find(grid::key(cell));
     if (it == cells_.end()) return;
     for (Parked& p : it->second) {
         world_.bodies().RemoveBody(p.body);

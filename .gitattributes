@@ -1,0 +1,2 @@
+# Text files are LF in the repo and CRLF when checked out, whatever core.autocrlf says.
+* text=auto eol=crlf
