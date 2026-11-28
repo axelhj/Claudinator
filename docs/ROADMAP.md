@@ -5,9 +5,6 @@ and its article is updated (index: [README.md](README.md)). Lettered parts are s
 own, each under about 7 min.
 
 ## Known issues
-- **Roads:**
-  - At some T-junctions a sidewalk runs across the mouth of the joining street.
-  - There are gaps at some sidewalk edges and between road pieces.
 - **Look:**
   - Ocean swells streak at grazing angles.
   - Asphalt looks navy in sun.
@@ -20,8 +17,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **38 T-junction sidewalks:** cut a sidewalk where another street's mouth meets it, and
-  close the edge gaps.
 - **39 Missions:** about 75 missions in 5 colour-coded series of 15. Four series are crime
   runs; the fifth is taxi fares.
   - **Finding them:** mostly by driving about. No titles or descriptions: a compass in the

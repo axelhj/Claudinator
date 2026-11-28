@@ -31,6 +31,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - A collector runs both ways from the centre, with branches every 60–115 m to one or both
     sides.
   - Branches drift as they go, join a street they come near, or end in a cul-de-sac.
+  - A collector end that stops short of another road (within 20 m, heading at it) runs on to
+    it (`joinLooseEnds`).
   - Downtown alone gets an irregular grid.
 - **Main roads:**
   - A wandering ring road (330–650 m out) runs through built land round downtown.
@@ -87,8 +89,9 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 `road_corner`, `road_parts.hpp`).
 
 ### How they are built
-- **Polylines of straight segments.** Bends are mitred, so neighbouring strips meet on the
-  bisector.
+- **Polylines of straight segments.** Bends are mitred, carriageway and sidewalks alike, so
+  neighbouring strips meet on the bisector with no gap (tested). No sidewalk crosses another
+  road's carriageway (tested at every T-junction mouth on seed 42).
 - **Height:** the highest ground within 4 m plus 0.12 m, taken at every vertex, so roads
   follow the land.
 - **Stacked by rank:** ring 6 cm, arterial 4.5, collector 3, street 1.5. The higher road

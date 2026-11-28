@@ -256,6 +256,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r) {
         const double len = glm::length(q - p);
         Strip road{p, (q - p) / len, len, {-hw, 0.0, hw}, {Band::Road, Band::Road}, lift};
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
+        road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};  // bends close, under the kerbs' line
         emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
