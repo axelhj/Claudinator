@@ -52,9 +52,14 @@ public:
     // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
     void puncture(int wheel);
-    // Side grip of a wheel now, times its own (1 = full): the handbrake takes the rear's, and
-    // braking for over 2 s more and more of all four (most of the front's: understeer; from
-    // about 40 m/s the rear's more: oversteer).
+    // An upset car (on its side or roof, nearly still) gets one strong hop and roll back onto
+    // its wheels (the I key). False if it is not upset.
+    bool flip();
+    static constexpr float kUpset = 0.5f;  // up.y under this: upset
+    // Side grip of a wheel now, times its own (1 = full): speed takes up to a third of the
+    // front's (understeer), power through a turn up to a third of the rear's, the handbrake
+    // the rear's, and braking for over 2 s more and more of all four (most of the front's;
+    // from about 40 m/s the rear's more: oversteer).
     float grip(int wheel) const { return grip_[std::size_t(wheel)]; }
     static constexpr float kFlatRadius = 0.62f;  // of the wheel's: what a flat tyre rolls on
     static constexpr float kLockAfter = 2.0f;  // s of hard braking before the wheels lock
@@ -79,9 +84,7 @@ private:
     Pose prev_, cur_;
     void setGrip(int wheel, float scale);
     void trip();
-    void setTipped(bool tipped);  // the centre of mass: real (rolling) or low (on its wheels)
-    std::array<JPH::RefConst<JPH::Shape>, 2> shapes_;  // low, real centre of mass
-    bool tipped_ = false;
+    float landed_ = 0.0f;   // s left of a landing (trip)
     std::array<float, 4> suspension_{0.3f, 0.3f, 0.3f, 0.3f};  // last step's lengths
     float tripped_ = 0.0f;  // s before another trip
     int trips_ = 0;

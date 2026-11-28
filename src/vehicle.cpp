@@ -21,15 +21,19 @@ namespace {
 
 constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;  // m
 constexpr float kRestLength = 0.23f;  // the spring's length under the car's weight (measured)
-// Arcade stability: the centre of mass sits below the axles (a real car's is ~0.55 m up, so 2 g
-// of tyre grip would lift it onto two wheels), and air presses the car down with speed squared
-// (kDownforce g at 30 m/s) and falls faster off the ground, so it stays on the road through
-// fast turns and only hops over humps (vehicle test). Stiffer anti-roll bars made it unstable.
-// Tipped well over (rolling), the car takes a real centre of mass, so on its side it falls on
-// over onto its roof instead of righting itself like a weeble (setTipped).
-constexpr float kComHeight = 0.12f, kComTipped = 0.55f;  // m above the ground
-constexpr float kDownforce = 0.8f;
+// A real centre of mass (no roll-over block): road tyres grip about 1.1 g at their peak, under
+// the ~1.6 g it takes to lift a car onto two wheels, so it rolls only when tripped or thrown.
+// A little downforce (kDownforce g at 30 m/s), and it falls faster off the ground, so it only
+// hops over humps (vehicle test).
+constexpr float kComHeight = 0.45f;  // m above the ground
+constexpr float kDownforce = 0.15f;
 constexpr float kAirGravity = 1.5f;  // extra g while no wheel touches
+constexpr float kLanded = 0.3f;      // s after touching down when a jolt is a landing, not a kerb
+// Side grip (tyre friction; Jolt grips with sqrt(tyre x ground), ground 0.8): peak at a few
+// degrees of slip, then falling off, so a slide grips far less than rolling and takes time to
+// catch. The rear a little more, so the tail stays behind in an ordinary turn.
+constexpr float kFrontGrip = 1.45f, kRearGrip = 1.6f;
+constexpr std::pair<float, float> kSlipCurve[] = {{0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}};
 
 }  // namespace
 
@@ -46,8 +50,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         return JPH::RefConst<JPH::Shape>(
             JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com - 0.5f * (top + bottom), 0.0f), placed).Create().Get());
     };
-    shapes_ = {withCom(kComHeight), withCom(kComTipped)};
-    JPH::BodyCreationSettings body(shapes_[0], JPH::RVec3(pos.x, pos.y, pos.z),
+    JPH::BodyCreationSettings body(withCom(kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
@@ -72,10 +75,9 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
-        // Grippy, arcade tyres: Jolt grips with sqrt(tyre x ground friction), so these give
-        // about 1.4 to 2.1 on the road (its defaults about 1). Side grip: setGrip.
+        // Along: about 1.2 at the peak, 0.9 spinning or locked. Side grip: setGrip.
         w->mLongitudinalFriction.Clear();
-        for (const auto [slip, mu] : {std::pair{0.0f, 0.0f}, {0.06f, 2.6f}, {0.2f, 2.3f}, {1.0f, 1.8f}})
+        for (const auto [slip, mu] : {std::pair{0.0f, 0.0f}, {0.08f, 1.8f}, {0.25f, 1.4f}, {1.0f, 1.0f}})
             w->mLongitudinalFriction.AddPoint(slip, mu);
         vehicle.mWheels.push_back(w);
         grip_[std::size_t(i)] = 0.0f;
@@ -150,7 +152,10 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         return x * x * (3.0f - 2.0f * x);
     };
     const float lock = smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
-    const float front = 1.0f - 0.55f * lock, rear = 1.0f - lock * (0.2f + 0.6f * fast);
+    // The front saturates first as speed rises (understeer); power through a turn lightens the rear.
+    const float push = 1.0f - 0.35f * smooth((std::abs(speed) - 12.0f) / 25.0f);
+    const float power = 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
+    const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
     for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear);
     load_ = std::abs(forward);
     if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
@@ -164,10 +169,8 @@ float Vehicle::rpm() const {
 void Vehicle::afterStep() {
     prev_ = cur_;
     cur_ = read();
+    landed_ = wheelsOnGround() == 0 ? kLanded : std::max(landed_ - World::kStep, 0.0f);
     trip();
-    const float up = (cur_.rot * glm::vec3(0, 1, 0)).y;
-    if (!tipped_ && up < 0.5f) setTipped(true);
-    else if (tipped_ && up > 0.9f && wheelsOnGround() == 4) setTipped(false);
     // Downforce and the airborne pull for the next step (Jolt clears forces after each).
     const glm::vec3 v = velocity();
     const float push = kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
@@ -220,8 +223,8 @@ int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
 
 // A kerb struck sideways: a wheel on the side the car slides towards is jolted up while the
 // car slides fast. The wheels are rays and ride up onto it, so the trip is a roll spin about
-// the long axis, top towards the slide, more the faster: from about 7 m/s across at the kerb
-// it rolls over (sliding tyres grip, so a car that starts sliding at 12 m/s gets there).
+// the long axis, top towards the slide, more the faster: from about 11 m/s across at the kerb
+// it rolls over (a car that starts sliding at 14 m/s gets there; at 12.5 it tips back).
 void Vehicle::trip() {
     const glm::vec3 right = cur_.rot * glm::vec3(1, 0, 0), up = cur_.rot * glm::vec3(0, 1, 0);
     const float lateral = glm::dot(velocity(), right);
@@ -232,36 +235,37 @@ void Vehicle::trip() {
         const float jolt = suspension_[std::size_t(i)] - length;
         suspension_[std::size_t(i)] = length;
         const float side = i % 2 == 0 ? 1.0f : -1.0f;  // wheels 0, 2 at +x (Jolt's left)
-        if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || up.y < 0.7f) continue;
+        // Not on landing: a car coming down sideways skids on its tyres.
+        if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || landed_ > 0.0f || up.y < 0.7f) continue;
         tripped_ = 1.0f;
-        const float spin = std::min((std::abs(lateral) - kTripSpeed) * 1.1f + 1.5f, 10.0f);
+        const float spin = std::clamp((std::abs(lateral) - kTripSpeed) * 0.63f - 1.95f, 0.6f, 6.0f);
         const glm::vec3 axis = glm::normalize(glm::cross(up, right * side));
         world_.bodies().AddLinearAndAngularVelocity(body_, toJolt(up * 1.0f), toJolt(axis * spin));
         ++trips_;
     }
 }
 
-void Vehicle::setTipped(bool tipped) {
-    tipped_ = tipped;
-    const JPH::Shape* shape = shapes_[tipped ? 1 : 0].GetPtr();
-    world_.bodies().SetShape(body_, shape, false, JPH::EActivation::Activate);  // stays in place
-    JPH::BodyLockWrite lock(world_.system().GetBodyLockInterface(), body_);
-    if (!lock.Succeeded()) return;
-    JPH::MassProperties m = shape->GetMassProperties();
-    m.ScaleToMass(spec_.mass);
-    lock.GetBody().GetMotionProperties()->SetMassProperties(JPH::EAllowedDOFs::All, m);
+bool Vehicle::flip() {
+    const glm::vec3 up = cur_.rot * glm::vec3(0, 1, 0);
+    if (up.y > kUpset || glm::length(velocity()) > 5.0f) return false;
+    // Turn `up` toward the sky over the hop (on its roof: over its long axis).
+    glm::vec3 axis = glm::cross(up, glm::vec3(0, 1, 0));
+    axis = glm::length(axis) > 1e-3f ? glm::normalize(axis) : cur_.rot * glm::vec3(0, 0, 1);
+    const float angle = std::acos(std::clamp(up.y, -1.0f, 1.0f)), hop = 5.0f;
+    const float air = 2.0f * hop / ((1.0f + kAirGravity) * 9.81f);
+    world_.bodies().AddLinearAndAngularVelocity(body_, JPH::Vec3(0.0f, hop, 0.0f), toJolt(axis * (angle / air)));
+    world_.bodies().ActivateBody(body_);
+    return true;
 }
 
 void Vehicle::setGrip(int wheel, float scale) {
     const std::size_t i = std::size_t(wheel);
     if (flat_[i] || std::abs(grip_[i] - scale) < 0.01f) return;
     grip_[i] = scale;
-    // The rear grips a little more, so the tail stays behind the car in a fast turn.
-    const float lateral = (wheel < 2 ? 4.6f : 7.0f) * scale;
+    const float peak = (wheel < 2 ? kFrontGrip : kRearGrip) * scale;
     JPH::WheelSettingsWV& s = *wheelSettings_[i];
     s.mLateralFriction.Clear();
-    for (const auto [deg, mu] : {std::pair{0.0f, 0.0f}, {3.0f, lateral}, {20.0f, lateral * 0.85f}})
-        s.mLateralFriction.AddPoint(deg, mu);
+    for (const auto [deg, f] : kSlipCurve) s.mLateralFriction.AddPoint(deg, peak * f);
 }
 
 void Vehicle::puncture(int wheel) {

@@ -23,11 +23,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **61 Driving:**
-  - 61a **Tyres:** grip that peaks and falls off with slip (sliding grips less than rolling,
-    so a handbrake slide takes time to catch), the front saturating first at speed
-    (understeer), a light rear under power through a turn; a car landing sideways skids. No
-    roll-over block (a real centre of mass, little downforce); I gives an upset car one strong
-    push to turn it back over.
   - 61b **Car cameras and jacking:** 5 roadside cinematic, 6 first person, 7 behind
     (default), 8 an action camera at the side. E pulls a driver out of any traffic car slower
     than about 8 m/s.

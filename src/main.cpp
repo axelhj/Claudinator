@@ -231,6 +231,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
+                    if (event.key.key == SDLK_I && playing) play.flipCar();
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         // In a run, back to the player where they are; else a new spawn here.

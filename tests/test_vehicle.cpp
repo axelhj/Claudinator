@@ -167,7 +167,7 @@ TEST_CASE("cars: get in a parked car, drive it into another, get out") {
     CHECK(fires[0].fire < 0.7f);  // dying down
 }
 
-TEST_CASE("vehicle: quick off the line, grips and turns tightly at speed") {
+TEST_CASE("vehicle: quick off the line; at speed full lock runs wide (the front saturates), no drift") {
     phys::World w;
     floor(w);
     phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
@@ -190,7 +190,8 @@ TEST_CASE("vehicle: quick off the line, grips and turns tightly at speed") {
     const float speed = glm::length(car.velocity()), radius = speed / std::max(std::abs(yawRate), 1e-3f);
     MESSAGE("at " << speed << " m/s: radius " << radius << " m, slip " << slip * 57.3f << " deg");
     CHECK(speed > 14.0f);
-    CHECK(radius < 25.0f);
+    CHECK(radius > 35.0f);  // about 1 g of grip, less at the front: understeer
+    CHECK(radius < 60.0f);
     CHECK(slip < 0.1f);  // no drift
 }
 
@@ -224,7 +225,7 @@ TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a
         MESSAGE("model " << int(m) << ": bump at " << bumpSpeed << " m/s air " << air << " s peak y " << lift
                          << "; turn roll " << tilt * 57.3f << " deg, wheel up " << light << " s");
         CHECK(bumpSpeed > 30.0f);
-        CHECK(air < 0.3f);    // a hop, not a flight (was 0.5 s)
+        CHECK(air < 0.45f);   // a hop, not a flight
         CHECK(lift < 0.8f);
         CHECK(tilt < 0.15f);  // was 60 deg on two wheels, held up by the roll limiter
         CHECK(light < 0.1f);
@@ -254,7 +255,7 @@ TEST_CASE("vehicle: the handbrake swings the tail out; long hard braking locks t
         const float h0 = car.heading();
         run(w, car, {0.0f, 1.0f, handbrake}, 1.0f);
         if (handbrake) CHECK(car.grip(2) < 0.2f);
-        CHECK(car.grip(0) == doctest::Approx(1.0f));
+        CHECK(car.grip(0) > 0.9f);  // a little understeer at 16 m/s
         return std::abs(std::remainder(car.heading() - h0, 6.2831853f));
     };
     const float plain = turn(false), swung = turn(true);
@@ -268,14 +269,16 @@ TEST_CASE("vehicle: the handbrake swings the tail out; long hard braking locks t
     while (car.forwardSpeed() < 20.0f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
     w.bodies().SetLinearVelocity(car.id(), phys::toJolt(glm::vec3(car.body(1.0f)[2]) * 55.0f));  // 200 km/h
     run(w, car, {-1.0f, 0.0f, false}, 1.0f);
-    CHECK(car.grip(0) == doctest::Approx(1.0f));  // not locked yet
+    const float unlocked = car.grip(0);  // not locked yet: only speed's understeer
+    CHECK(unlocked > 0.6f);
     run(w, car, {-1.0f, 0.0f, false}, phys::Vehicle::kLockAfter);
     MESSAGE("braking 3 s from 55 m/s: " << car.forwardSpeed() << " m/s, grip front " << car.grip(0) << " rear " << car.grip(2));
     REQUIRE(car.forwardSpeed() > 3.0f);
     CHECK(car.grip(0) < 0.9f);  // locking: less grip, the front most
     CHECK(car.grip(0) <= car.grip(2));
+    const float locked = car.grip(0);
     run(w, car, {0.0f, 0.0f, false}, 0.1f);
-    CHECK(car.grip(0) == doctest::Approx(1.0f));  // let go: grip again
+    CHECK(car.grip(0) > locked + 0.25f);  // let go: grip again
 }
 
 TEST_CASE("vehicle: a kerb struck sideways at speed rolls it over; slower it tips back") {
@@ -302,4 +305,27 @@ TEST_CASE("vehicle: a kerb struck sideways at speed rolls it over; slower it tip
     CHECK(fast < 0.3f);  // over on its side or roof
     CHECK(slowTrips >= 1);
     CHECK(slow > 0.95f);  // slower at the kerb (sliding tyres grip): it tips, then drops back
+}
+
+TEST_CASE("vehicle: landing sideways skids instead of tripping; I flips an upset car back") {
+    phys::World w;
+    floor(w);
+    phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 2.5f, 50.0f}, 0.0f);
+    // Dropped from 2 m while moving 14 m/s sideways (a jump turned 90 degrees).
+    w.bodies().SetLinearVelocity(car.id(), JPH::Vec3(14.0f, 0.0f, 0.0f));
+    run(w, car, {}, 3.0f);
+    MESSAGE("landed sideways at 14 m/s: up " << glm::vec3(car.body(1.0f)[1]).y << ", trips " << car.trips());
+    CHECK(car.trips() == 0);
+    CHECK(glm::vec3(car.body(1.0f)[1]).y > 0.95f);
+    CHECK_FALSE(car.flip());  // on its wheels: nothing to do
+
+    // On its roof, still: one push and it lands on its wheels.
+    phys::Vehicle upset(w, gen::carSpec(gen::Model::Sedan), {20.0f, 2.0f, 0.0f}, 0.0f);
+    w.bodies().SetRotation(upset.id(), JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), 3.0f), JPH::EActivation::Activate);
+    run(w, upset, {}, 3.0f);
+    REQUIRE(glm::vec3(upset.body(1.0f)[1]).y < phys::Vehicle::kUpset);
+    CHECK(upset.flip());
+    run(w, upset, {}, 3.0f);
+    MESSAGE("flipped: up " << glm::vec3(upset.body(1.0f)[1]).y);
+    CHECK(glm::vec3(upset.body(1.0f)[1]).y > 0.95f);
 }

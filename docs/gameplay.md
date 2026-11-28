@@ -62,20 +62,20 @@ pure, with Jolt and no GL, and tested.
   - Knocked cars go back to their slot when the cell's colliders drop.
   - Driven cars stay until 400 m away.
   - Ground friction is 0.8.
-- **Arcade handling:**
-  - Four-wheel drive. Tyre friction is 2–3× Jolt's (Jolt grips with sqrt(tyre × ground)),
-    and the rear grips more than the front, so the tail stays put.
+- **Handling** (`vehicle.cpp`, tested):
+  - Four-wheel drive. Jolt grips with sqrt(tyre × ground); the tyres give about 1.1 g of side
+    grip at their peak (5° of slip), falling to about 0.75 of it past 30°, so a slide grips
+    far less than rolling and takes time to catch. Along: 1.2 at the peak, 0.9 spinning.
+  - Speed takes up to a third of the front's grip (understeer at speed: full lock at 73 km/h
+    runs a 49 m circle); power through a turn up to a third of the rear's (the tail steps out).
   - Space is the handbrake: it brakes the rear wheels and takes 85 % of their side grip, so
-    the tail swings out (a handbrake turn; tested: 104° in a second of full lock from 16 m/s
-    against 62°). Braking hard for over 2 s locks the wheels more and more: side grip falls
-    to 45 % at the front (understeer) and from about 40 m/s to 20 % at the rear (oversteer);
-    letting go grips again (`Vehicle::grip`, tested).
-  - 0–72 km/h in 2.7 s; a 20 m turning radius at 65 km/h with 2.5° slip.
-- **Stable on four wheels:**
-  - The centre of mass sits 0.12 m up, below the axles.
-  - Downforce grows with speed squared (0.8 g at 30 m/s), and gravity is 1.5 g stronger in
-    the air.
-  - The result: a full-lock turn at 140 km/h keeps four wheels down, and a hump is a hop.
+    the tail swings out (52° in a second of full lock from 16 m/s against 26°). Braking hard
+    for over 2 s locks the wheels more and more: side grip falls to 45 % at the front and from
+    about 40 m/s to 20 % at the rear; letting go grips again (`Vehicle::grip`).
+  - 0–72 km/h in 2.5 s.
+- **A real car's balance:** the centre of mass is 0.45 m up and downforce small (0.15 g at
+  30 m/s); gravity is 1.5 g stronger in the air. A full-lock turn at 160 km/h keeps four
+  wheels down (it would take 1.6 g to lift two), and a hump is a hop.
 - **Crash kicks** are faked: a car meeting a car or a wall at over 5 m/s gets an up, sideways
   and spin velocity, once per 0.6 s. It goes sideways by its own normal, so a head-on pair
   parts. Over 12 m/s it also rolls away from the blow, enough to roll it over when hard.
@@ -83,9 +83,9 @@ pure, with Jolt and no GL, and tested.
   struck sideways (a wheel on the side it slides towards jolted up, over 4 m/s across) trips
   the car: a roll spin about its long axis, more the faster. Sliding tyres grip, so a slide
   begun at 14 m/s rolls it onto its side or roof, at 12.5 m/s it tips and drops back
-  (tested). Tipped past 60° the car takes a real centre of mass (0.55 m up, not the low
-  arcade one), so it does not right itself like a weeble; upright on four wheels it gets
-  the low one back. Normal cornering stays flat (tested).
+  (tested). A car landing sideways (0.3 s after touching down) does not trip: it skids.
+  I gives an upset car (on its side or roof, under 5 m/s) one hop and roll back onto its
+  wheels (`Vehicle::flip`, tested).
 - **Shot tyres** go flat: a smaller wheel radius (0.62) and less grip, so that corner sags;
   the tyre is drawn squashed onto the road ([rendering](rendering.md)).
 
