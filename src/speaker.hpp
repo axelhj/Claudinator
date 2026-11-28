@@ -1,6 +1,7 @@
 // The sound device (SDL3 audio, app side): one float stereo stream at audio::kRate, fed from
 // SDL's audio thread by an audio::Mixer; the game steers the mixer under the same lock (with).
-// Silent if there is no device.
+// Without a device (none asked for, as in automated runs, or none there) pump() mixes into
+// nothing, so the same sounds code runs.
 #pragma once
 
 #include "audio/mixer.hpp"
@@ -12,7 +13,7 @@
 
 class Speaker {
 public:
-    Speaker();
+    explicit Speaker(bool device);
     ~Speaker();
     Speaker(const Speaker&) = delete;
     Speaker& operator=(const Speaker&) = delete;
@@ -25,6 +26,7 @@ public:
         f(mixer_);
     }
     void pause(bool paused);  // the whole device (the menu)
+    void pump(float dt);      // no device: mix dt seconds into nothing
 
 private:
     static void SDLCALL feed(void* self, SDL_AudioStream* stream, int additional, int total);
@@ -33,5 +35,5 @@ private:
     bool paused_ = false;
     std::mutex mutex_;
     audio::Mixer mixer_;
-    std::vector<float> buffer_;
+    std::vector<float> buffer_, sink_;
 };

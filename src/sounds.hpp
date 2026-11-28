@@ -1,17 +1,49 @@
 // The game's sounds (pure: no SDL): once a frame, from the game's state, it steers the mixer.
-// The listener is the camera; a mission giver's babble plays while they talk.
+// - The listener is the camera; a new game stops every voice.
+// - A mission giver's babble plays in the head while they talk.
+// - Gunshots at the player; the driven car's engine (its revs and throttle) and tyre squeal
+//   (by how fast it slides sideways); engines on the two nearest traffic cars (revs from their
+//   speed through made-up gears); a thump wherever a car's velocity jumps (a crash); footsteps
+//   by distance walked; a clatter where fence panels are knocked.
 #pragma once
 
 #include "audio/mixer.hpp"
 #include "camera.hpp"
+#include "rng.hpp"
+#include "traffic/obstacle.hpp"
+
+#include <array>
+#include <cstdint>
+#include <vector>
 
 struct Game;
+class Play;
 
 class Sounds {
 public:
     void update(Game& game, bool playing, const Camera& camera, float dt, audio::Mixer& m);
 
 private:
-    const Game* game_ = nullptr;  // a new game stops every voice
+    void car(const Play& play, audio::Mixer& m);
+    void traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
+    void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
+    void steps(const Play& play, float dt, audio::Mixer& m);
+    void quiet(audio::Mixer& m);  // the continuous voices off
+    std::uint64_t seed() { return rng::hash(0x50D5, n_++); }
+
+    const Game* game_ = nullptr;
     int talker_ = -1, babble_ = 0;
+    int shots_ = 0;
+    int engine_ = 0, squeal_ = 0;  // the driven car's
+    struct Slot {
+        int voice = 0;
+        glm::vec2 at{1e9f};
+    };
+    std::array<Slot, 2> traffic_{};
+    std::vector<traffic::Obstacle> last_;  // the cars last frame
+    float sinceThump_ = 1.0f;
+    glm::vec3 feet_{0.0f};
+    float walked_ = 0.0f;
+    bool onFoot_ = false;
+    std::uint64_t n_ = 0;
 };

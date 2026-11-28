@@ -3,7 +3,10 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_log.h>
 
-Speaker::Speaker() {
+#include <algorithm>
+
+Speaker::Speaker(bool device) {
+    if (!device) return;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         SDL_Log("no audio: %s", SDL_GetError());
         return;
@@ -29,6 +32,13 @@ void Speaker::pause(bool paused) {
     paused_ = paused;
     if (paused) SDL_PauseAudioStreamDevice(stream_);
     else SDL_ResumeAudioStreamDevice(stream_);
+}
+
+void Speaker::pump(float dt) {
+    if (stream_) return;
+    const int frames = std::clamp(int(dt * float(audio::kRate)), 0, audio::kRate / 4);
+    sink_.resize(std::size_t(2 * frames));
+    with([&](audio::Mixer& m) { m.render(sink_.data(), frames); });
 }
 
 void SDLCALL Speaker::feed(void* self, SDL_AudioStream* stream, int additional, int) {

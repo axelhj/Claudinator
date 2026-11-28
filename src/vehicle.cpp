@@ -140,8 +140,13 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
+    load_ = std::abs(forward);
     if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
         world_.bodies().ActivateBody(body_);
+}
+
+float Vehicle::rpm() const {
+    return static_cast<const JPH::WheeledVehicleController*>(constraint_->GetController())->GetEngine().GetCurrentRPM();
 }
 
 void Vehicle::afterStep() {

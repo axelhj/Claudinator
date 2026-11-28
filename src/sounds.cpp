@@ -1,22 +1,149 @@
 #include "sounds.hpp"
 
 #include "audio/babble.hpp"
+#include "audio/effects.hpp"
 #include "game.hpp"
 
-void Sounds::update(Game& game, bool playing, const Camera& camera, float, audio::Mixer& m) {
+#include <algorithm>
+
+namespace {
+
+template <class T>
+T* as(audio::Mixer& m, int id) {
+    return static_cast<T*>(m.source(id));
+}
+
+}  // namespace
+
+void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, audio::Mixer& m) {
     if (&game != game_) {
         m.stopAll();
         *this = Sounds();
         game_ = &game;
+        shots_ = game.play.shotsFired();
     }
     m.setListener({camera.pos, camera.right()});
+    std::vector<glm::vec3> knocks = game.play.takeKnocks();
 
-    std::uint64_t seed = 0;
+    std::uint64_t voiceSeed = 0;
     float pitch = 0.0f;
-    const int who = playing && game.givers.voice(seed, pitch) ? game.givers.talking() : -1;
+    const int who = playing && game.givers.voice(voiceSeed, pitch) ? game.givers.talking() : -1;
     if (who != talker_) {
         m.stop(babble_);
-        babble_ = who >= 0 ? m.play(std::make_unique<audio::Babble>(seed, pitch), 1.0f) : 0;
+        babble_ = who >= 0 ? m.play(std::make_unique<audio::Babble>(voiceSeed, pitch), 1.0f) : 0;
         talker_ = who;
     }
+    const Play& play = game.play;
+    if (!playing || !play.spawned()) {
+        quiet(m);
+        return;
+    }
+    for (; shots_ < play.shotsFired(); ++shots_)
+        m.play(std::make_unique<audio::Gunshot>(seed()), play.focus() + glm::vec3(0.0f, 1.4f, 0.0f), 1.0f, 600.0f);
+    shots_ = play.shotsFired();
+    for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Clatter>(seed()), at, 0.8f, 120.0f);
+
+    car(play, m);
+    std::vector<traffic::Obstacle> cars;
+    play.traffic().obstacles(cars);
+    traffic(cars, camera.pos, m);
+    if (const phys::Vehicle* v = play.car()) {
+        const glm::vec3 vel = v->velocity(), p = v->position();
+        cars.push_back({{p.x, p.z}, {0.0f, 1.0f}, {vel.x, vel.z}, 2.0f, 1.0f, p.y});
+    }
+    crashes(cars, dt, m);
+    steps(play, dt, m);
+}
+
+void Sounds::quiet(audio::Mixer& m) {
+    for (int* id : {&engine_, &squeal_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    last_.clear();
+    onFoot_ = false;
+}
+
+void Sounds::car(const Play& play, audio::Mixer& m) {
+    const phys::Vehicle* v = play.car();
+    if (!v) {
+        m.stop(engine_), m.stop(squeal_);
+        engine_ = squeal_ = 0;
+        return;
+    }
+    const glm::mat4 b = v->body(1.0f);
+    const glm::vec3 front = v->position() + glm::vec3(b[2]) * 1.5f + glm::vec3(0.0f, 0.6f, 0.0f);
+    if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), front, 0.9f, 250.0f);
+    if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
+    m.move(engine_, front);
+    m.move(squeal_, v->position());
+    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load());
+    // Sliding sideways: the speed across the car's heading.
+    const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
+    const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
+    as<audio::Squeal>(m, squeal_)->set(v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f);
+}
+
+void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m) {
+    constexpr float kHear = 70.0f;
+    std::vector<bool> taken(cars.size(), false);
+    const auto nearestTo = [&](glm::vec2 p, float within) {
+        int best = -1;
+        for (std::size_t i = 0; i < cars.size(); ++i)
+            if (!taken[i] && glm::distance(cars[i].pos, p) < within && glm::distance(cars[i].pos, glm::vec2(near.x, near.z)) < kHear &&
+                (best < 0 || glm::distance(cars[i].pos, p) < glm::distance(cars[std::size_t(best)].pos, p)))
+                best = int(i);
+        return best;
+    };
+    for (Slot& s : traffic_) {
+        int i = nearestTo(s.at, 5.0f);                      // the same car as last frame
+        if (i < 0) i = nearestTo({near.x, near.z}, kHear);  // else the nearest free one
+        if (i < 0) {
+            m.stop(s.voice), s = Slot();
+            continue;
+        }
+        taken[std::size_t(i)] = true;
+        const traffic::Obstacle& c = cars[std::size_t(i)];
+        const glm::vec3 at(c.pos.x, c.y + 0.6f, c.pos.y);
+        if (!m.playing(s.voice)) s.voice = m.play(std::make_unique<audio::Engine>(seed()), at, 0.55f, kHear * 1.3f);
+        m.move(s.voice, at);
+        const float speed = glm::length(c.vel);
+        const float gear = std::min(std::floor(speed / 8.0f), 4.0f);
+        as<audio::Engine>(m, s.voice)->set(900.0f + (speed - gear * 8.0f) / 8.0f * 2600.0f + gear * 300.0f, 0.35f);
+        s.at = c.pos;
+    }
+}
+
+void Sounds::crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m) {
+    sinceThump_ += dt;
+    for (const traffic::Obstacle& c : cars) {
+        const traffic::Obstacle* before = nullptr;
+        for (const traffic::Obstacle& o : last_)
+            if (glm::distance(o.pos, c.pos) < glm::length(o.vel) * dt + 1.5f && (!before || glm::distance(o.pos, c.pos) < glm::distance(before->pos, c.pos)))
+                before = &o;
+        if (!before) continue;
+        const float jump = glm::length(c.vel - before->vel);
+        if (jump > 3.5f && sinceThump_ > 0.15f) {
+            m.play(std::make_unique<audio::Thump>(seed(), (jump - 3.5f) / 12.0f), {c.pos.x, c.y + 0.5f, c.pos.y}, 1.0f, 250.0f);
+            sinceThump_ = 0.0f;
+        }
+    }
+    last_ = cars;
+}
+
+void Sounds::steps(const Play& play, float dt, audio::Mixer& m) {
+    const glm::vec3 feet = play.focus();
+    if (play.driving() || play.down()) {
+        onFoot_ = false;
+        return;
+    }
+    const glm::vec3 d = feet - feet_;
+    feet_ = feet;
+    const float moved = glm::length(glm::vec2(d.x, d.z));
+    if (!onFoot_ || moved > 2.0f || std::abs(d.y) > 0.25f) {  // a start, a teleport, in the air
+        onFoot_ = true, walked_ = 0.0f;
+        return;
+    }
+    walked_ += moved;
+    const bool run = moved > 3.2f * dt;
+    if (walked_ < (run ? 1.3f : 0.75f)) return;
+    walked_ = 0.0f;
+    m.play(std::make_unique<audio::Step>(seed(), run), feet, 0.7f, 40.0f);
 }

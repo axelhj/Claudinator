@@ -1,0 +1,109 @@
+#include "audio/effects.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace audio {
+namespace {
+
+constexpr double kTwoPi = 6.283185307179586;
+constexpr float kDt = 1.0f / float(kRate);
+
+float decay(float t, float tau) { return std::exp(-t / tau); }
+
+}  // namespace
+
+void OneShot::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        out[i] = t_ < length_ ? sample(float(t_)) : 0.0f;
+        t_ += kDt;
+    }
+}
+
+Gunshot::Gunshot(std::uint64_t seed) : OneShot(seed, 0.9f) {}
+
+float Gunshot::sample(float t) {
+    const float n = noise();
+    const float crack = n * decay(t, 0.006f) * 0.9f;
+    const float boom = boom_(n, 900.0f) * decay(t, 0.09f) * 1.6f;
+    phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * kDt;  // a thud sweeping down
+    const float thud = float(std::sin(phase_)) * decay(t, 0.12f) * 0.45f;
+    const float tail = tail_(n, 500.0f) * decay(t, 0.3f) * 0.35f * std::min(t / 0.02f, 1.0f);
+    return std::clamp(crack + boom + thud + tail, -1.0f, 1.0f);
+}
+
+Thump::Thump(std::uint64_t seed, float strength) : OneShot(seed, 0.9f), strength_(std::clamp(strength, 0.0f, 1.0f)) {
+    Rng r(rng::hash(seed, 0x7409));
+    ring_[0] = r.uniform(380.0f, 520.0f);
+    ring_[1] = ring_[0] * r.uniform(2.3f, 2.9f);
+    ring_[2] = ring_[0] * r.uniform(4.1f, 5.3f);
+}
+
+float Thump::sample(float t) {
+    const float body = low_(noise(), 260.0f) * decay(t, 0.07f) * 2.2f;
+    const float sub = float(std::sin(kTwoPi * 55.0 * t)) * decay(t, 0.15f) * 0.6f;
+    float clank = 0.0f;
+    for (int k = 0; k < 3; ++k) clank += float(std::sin(kTwoPi * ring_[k] * t)) * decay(t, 0.18f / float(k + 1)) / float(k + 2);
+    return std::clamp((body + sub + clank * 0.5f * strength_) * (0.35f + 0.65f * strength_), -1.0f, 1.0f);
+}
+
+Step::Step(std::uint64_t seed, bool run) : OneShot(seed, 0.14f) {
+    Rng r(rng::hash(seed, 0x57E9));
+    gain_ = (run ? 0.5f : 0.35f) * r.uniform(0.8f, 1.1f);
+    cutoff_ = r.uniform(700.0f, 1300.0f);
+}
+
+float Step::sample(float t) {
+    const float attack = std::min(t / 0.003f, 1.0f);
+    return low2_(low_(noise(), cutoff_), cutoff_) * attack * decay(t, 0.025f) * gain_ * 3.0f;
+}
+
+Clatter::Clatter(std::uint64_t seed) : OneShot(seed, 0.9f) {
+    Rng r(rng::hash(seed, 0xC1A7));
+    const int n = 3 + int(r.below(3));
+    for (int i = 0; i < n; ++i) knocks_.push_back({i == 0 ? 0.0f : r.uniform(0.04f, 0.45f), r.uniform(180.0f, 420.0f), r.uniform(0.4f, 1.0f)});
+}
+
+float Clatter::sample(float t) {
+    const float hiss = band_(noise(), 1800.0f);
+    float s = 0.0f;
+    for (const Knock& k : knocks_) {
+        if (t < k.at) continue;
+        const float u = t - k.at;
+        s += (hiss * decay(u, 0.012f) * 1.5f + float(std::sin(kTwoPi * k.hz * u)) * decay(u, 0.05f)) * k.gain;
+    }
+    return std::clamp(s * 0.5f, -1.0f, 1.0f);
+}
+
+Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ = noise_.uniform(0.94f, 1.06f); }
+
+void Engine::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
+        loadNow_ += (load_ - loadNow_) * 0.0004f;
+        const double f = rpmNow_ / 60.0 * 2.0 * detune_;  // four cylinders: two firings a turn
+        phase_ += kTwoPi * f * kDt;
+        if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
+        const double p = phase_;
+        float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) + 0.3 * std::sin(0.5 * p));
+        s += noise_.uniform(-1.0f, 1.0f) * (0.2f + 0.6f * loadNow_);
+        const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
+        out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);
+    }
+}
+
+Squeal::Squeal(std::uint64_t seed) : noise_(rng::hash(seed, 0x5C3A)) { hz_ = noise_.uniform(780.0f, 980.0f); }
+
+void Squeal::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        level_ += (std::clamp(slip_, 0.0f, 1.0f) - level_) * 0.0008f;
+        wobble_ += kTwoPi * 6.0 * kDt;
+        phase_ += kTwoPi * (hz_ + 35.0 * std::sin(wobble_)) * kDt;
+        const float tone = float(std::sin(phase_) + 0.3 * std::sin(2.0 * phase_));
+        const float n0 = noise_.uniform(-1.0f, 1.0f);
+        const float hiss = a_(n0, 3000.0f) - b_(n0, 1200.0f);  // a band of noise
+        out[i] = std::clamp((tone * 0.5f + hiss * 0.8f) * level_ * 0.45f, -1.0f, 1.0f);
+    }
+}
+
+}  // namespace audio

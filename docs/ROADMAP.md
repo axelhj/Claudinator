@@ -20,8 +20,6 @@ own, each under about 7 min.
 
 ## Next
 - **45 Sound effects and pavement holes** (the last step):
-  - 45b **Effects:** gunshots, a car engine whose pitch follows the revs (the player's car
-    and the nearest traffic), tyre squeal, crash thumps, footsteps, knocked fence panels.
   - 45c **Ambience:** wind, surf near the coast, birds in the countryside, a hum of traffic
     downtown.
   - 45d **Pavement holes:** rectangular holes show through where some pavements meet

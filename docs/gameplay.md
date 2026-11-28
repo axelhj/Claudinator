@@ -231,8 +231,22 @@ Everything is synthesized (no assets) and pure but the device.
   reach; panned equal-power by where it lies along the listener's right. Gains glide over
   each block (no clicks when a voice moves), and a soft limiter holds the mix (tested).
 - **Device** (`speaker`): SDL3, float stereo at 48 kHz, fed from the audio thread under a
-  lock; the game steers the mixer under the same lock. Interactive runs only; it pauses with
-  the menu.
+  lock; the game steers the mixer under the same lock. It pauses with the menu. Automated
+  runs open no device; the mixer is pumped into nothing, so the same code runs.
+- **Effects** (`audio/effects`, tested: they sound, stay bounded, end, follow their seed):
+  - Gunshot: a noise crack, a low-passed boom, a thud sweeping down, a tail.
+  - Engine: firing pulses at two a turn of the revs (harmonics and a half-order rumble) and
+    noise, low-passed brighter and louder with the throttle; revs and load glide.
+  - Tyre squeal: a wobbling 0.8–1 kHz tone in a band of hiss, by slip.
+  - Crash thump: a low noise burst and a 55 Hz knock with a metal clank, by strength.
+  - Footstep: a soft twice-filtered tick; fence clatter: a few wooden knocks.
 - **Game side** (`sounds`): once a frame it puts the listener at the camera and starts and
-  stops voices from the game's state; a new game stops them all. A giver's babble plays in
-  the head while they talk.
+  stops voices from the game's state; a new game stops them all.
+  - A giver's babble plays in the head while they talk.
+  - Shots at the player. The driven car's engine follows its revs and throttle
+    (`Vehicle::rpm`, `load`), and squeals as it slides sideways (over 2.5 m/s across its
+    heading). The two nearest traffic cars within 70 m get engines too, revs from speed
+    through made-up gears; a voice stays on its car while it can.
+  - A thump wherever a car's velocity jumps by over 3.5 m/s in a frame (a crash), louder the
+    bigger the jump. Footsteps every 0.75 m walked (1.3 m running). A clatter where a fence
+    panel is knocked (`Fences::takeKnocks`).

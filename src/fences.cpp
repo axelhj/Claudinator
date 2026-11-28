@@ -69,6 +69,7 @@ void Fences::update(glm::vec3 focus) {
             const glm::vec3 at = toGlm(bi.GetCenterOfMassPosition(p.body));
             const JPH::Vec3 up = bi.GetRotation(p.body).RotateAxisY();
             p.knocked = glm::distance(at, p.rest) > 0.06f || up.GetY() < 0.995f;
+            if (p.knocked) knocks_.push_back(at);
         }
 }
 

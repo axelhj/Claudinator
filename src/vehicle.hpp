@@ -46,6 +46,8 @@ public:
     float forwardSpeed() const;  // m/s along the car's +z
     float heading() const;       // Camera yaw of the car's +z (0 = -z)
     int wheelsOnGround() const;
+    float rpm() const;                       // the engine's
+    float load() const { return load_; }     // the throttle asked for, 0..1
     JPH::BodyID id() const { return body_; }
     // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
@@ -65,7 +67,7 @@ private:
     JPH::BodyID body_;
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
-    float steer_ = 0.0f;
+    float steer_ = 0.0f, load_ = 0.0f;
     std::array<bool, 4> flat_{};
     // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.
     std::array<JPH::WheelSettingsWV*, 4> wheelSettings_{};

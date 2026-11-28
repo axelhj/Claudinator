@@ -170,8 +170,7 @@ bool run(const Options& opt) {
     };
     setUp();
     const Camera viewCamera = camera;  // --act watch keeps looking from here
-    std::optional<Speaker> speaker;  // no sound in automated runs
-    if (opt.shot.empty() && !opt.flyover && opt.frames < 0) speaker.emplace();
+    Speaker speaker(opt.shot.empty() && !opt.flyover && opt.frames < 0);  // no device in automated runs
     Sounds sounds;
     Menu menu;
     menu.open = opt.menu();
@@ -322,10 +321,9 @@ bool run(const Options& opt) {
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
-        if (speaker) {
-            speaker->pause(menu.open);
-            speaker->with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
-        }
+        speaker.pause(menu.open);
+        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
+        speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:

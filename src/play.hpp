@@ -82,6 +82,8 @@ public:
         fences_.draws(focus_, out, holes);
     }
     std::size_t fencePanels() const { return fences_.count(); }
+    std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }  // panels knocked (sounds)
+    const phys::Vehicle* car() const { return cars_.driven(); }          // the one driven, or null
     // Appends the pedestrians to draw (Crowd::draws).
     void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
         if (crowd_) crowd_->draws(variants, feet, joints);

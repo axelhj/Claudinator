@@ -51,7 +51,7 @@ sky, materials and impostors.
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
   `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
 - **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (`missions.txt`), `missions/director` (the run in play, markers, blips), `missions/givers`, `missions/cup` (the trophy; drawn by `trophy_draw.hpp`).
-- **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/babble` (a giver's gibberish voice, synthesized).
+- **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/effects` (shots, engines, squeal, thumps, steps, clatter), `audio/babble` (a giver's gibberish voice), all synthesized.
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
   (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl` (also draws moving cars,
   `vehicle_draw.hpp`).

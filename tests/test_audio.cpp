@@ -1,4 +1,5 @@
 #include "audio/babble.hpp"
+#include "audio/effects.hpp"
 #include "audio/mixer.hpp"
 
 #include <doctest.h>
@@ -159,4 +160,64 @@ TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter 
     for (int k = 0; k < 8; ++k) m.play(std::make_unique<Level>(), 1.0f);  // 8x full scale
     m.render(s.data(), 1024);
     for (const float x : s) CHECK(std::abs(x) <= 1.0f);
+}
+
+namespace {
+
+std::vector<float> take(audio::Source& s, int n) {
+    std::vector<float> out(static_cast<std::size_t>(n));
+    s.render(out.data(), n);
+    return out;
+}
+float rmsOf(const std::vector<float>& x) {
+    double e = 0.0;
+    for (const float v : x) e += double(v) * v;
+    return float(std::sqrt(e / double(x.size())));
+}
+int crossings(const std::vector<float>& x) {
+    int n = 0;
+    for (std::size_t i = 1; i < x.size(); ++i) n += (x[i - 1] < 0.0f) != (x[i] < 0.0f);
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") {
+    std::vector<std::unique_ptr<audio::Source>> shots;
+    shots.push_back(std::make_unique<audio::Gunshot>(1));
+    shots.push_back(std::make_unique<audio::Thump>(1, 0.8f));
+    shots.push_back(std::make_unique<audio::Step>(1, false));
+    shots.push_back(std::make_unique<audio::Clatter>(1));
+    for (auto& s : shots) {
+        const std::vector<float> a = take(*s, audio::kRate);  // a second
+        CHECK(s->done());
+        float peak = 0.0f;
+        for (const float x : a) peak = std::max(peak, std::abs(x));
+        CHECK(peak > 0.05f);
+        CHECK(peak <= 1.0f);
+        CHECK(rmsOf(std::vector<float>(a.end() - 100, a.end())) == 0.0f);  // silent once done
+    }
+    audio::Gunshot g1(7), g2(7), g3(8);
+    const auto a = take(g1, 4000), b = take(g2, 4000), c = take(g3, 4000);
+    CHECK(a == b);
+    CHECK(a != c);
+    // A harder crash is louder.
+    audio::Thump soft(3, 0.1f), hard(3, 1.0f);
+    CHECK(rmsOf(take(hard, 20000)) > 1.5f * rmsOf(take(soft, 20000)));
+}
+
+TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal by slip") {
+    audio::Engine idle(5), high(5);
+    idle.set(800.0f, 0.0f);
+    high.set(5000.0f, 1.0f);
+    take(idle, 3 * audio::kRate), take(high, 3 * audio::kRate);  // let the glides settle
+    const auto i = take(idle, audio::kRate), h = take(high, audio::kRate);
+    CHECK(crossings(h) > 2 * crossings(i));
+    CHECK(rmsOf(h) > 1.5f * rmsOf(i));
+    CHECK(rmsOf(i) > 0.01f);  // idling still sounds
+    audio::Squeal still(2), slide(2);
+    slide.set(1.0f);
+    take(still, audio::kRate), take(slide, audio::kRate);
+    CHECK(rmsOf(take(still, 4800)) < 1e-4f);
+    CHECK(rmsOf(take(slide, 4800)) > 0.05f);
 }

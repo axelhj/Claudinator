@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace phys {
@@ -33,6 +34,8 @@ public:
     void update(glm::vec3 focus);
     void draws(glm::vec3 focus, std::vector<FenceDraw>& out, std::vector<FenceHole>& holes) const;
     std::size_t count() const;
+    // Where panels were knocked since the last call.
+    std::vector<glm::vec3> takeKnocks() { return std::exchange(knocks_, {}); }
 
 private:
     struct Panel {
@@ -43,6 +46,7 @@ private:
     };
     World& world_;
     std::unordered_map<std::uint64_t, std::vector<Panel>> cells_;
+    std::vector<glm::vec3> knocks_;
 };
 
 }  // namespace phys
