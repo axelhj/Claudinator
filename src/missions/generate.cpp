@@ -1,0 +1,179 @@
+#include "missions/generate.hpp"
+
+#include "rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <numeric>
+#include <optional>
+#include <utility>
+
+namespace missions {
+namespace {
+
+// A place on a road's centreline (sampled every 20 m), with the road's left and its widths.
+struct Spot {
+    glm::dvec2 p{0.0}, left{0.0};
+    double hw = 0.0, sw = 0.0;
+    bool clear = false;  // 14 m or more from junctions and road ends
+    glm::dvec2 sidewalk(double side) const { return p + left * (side * (hw + sw * 0.5)); }
+    glm::dvec2 kerbside(double side) const { return p + left * (side * std::max(0.0, hw - 1.8)); }
+};
+
+std::vector<Spot> roadSpots(const town::Plan& plan) {
+    const auto& roads = plan.roads().roads;
+    const auto key = [](glm::dvec2 p) { return std::pair{std::llround(p.x * 100.0), std::llround(p.y * 100.0)}; };
+    std::map<std::pair<long long, long long>, int> through;  // roads through each vertex
+    for (const town::Road& r : roads)
+        for (const glm::dvec2 p : r.pts) ++through[key(p)];
+    std::vector<Spot> out;
+    for (const int i : connectedRoads(plan.roads())) {
+        const town::Road& r = roads[std::size_t(i)];
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = r.pts[k - 1], b = r.pts[k];
+            const double len = glm::length(b - a);
+            if (len < 1.0) continue;
+            const glm::dvec2 d = (b - a) / len;
+            const bool ja = through[key(a)] > 1 || k == 1, jb = through[key(b)] > 1 || k + 1 == r.pts.size();
+            for (double t = 10.0; t < len; t += 20.0)
+                out.push_back({a + d * t, {-d.y, d.x}, r.width * 0.5, r.sidewalk,
+                               (!ja || t >= 14.0) && (!jb || len - t >= 14.0)});
+        }
+    }
+    return out;
+}
+
+// A random spot meeting `ok`, if one turns up in a few hundred draws.
+template <class F>
+std::optional<Spot> pick(Rng& r, const std::vector<Spot>& spots, F ok) {
+    for (int tries = 0; tries < 600; ++tries) {
+        const Spot& s = spots[r.below(std::uint32_t(spots.size()))];
+        if (ok(s)) return s;
+    }
+    return std::nullopt;
+}
+
+double far(glm::dvec2 a, glm::dvec2 b) { return glm::length(a - b); }
+
+}  // namespace
+
+std::vector<int> connectedRoads(const town::RoadNet& net) {
+    const auto& roads = net.roads;
+    std::vector<int> parent(roads.size());
+    std::iota(parent.begin(), parent.end(), 0);
+    const auto find = [&](int x) {
+        while (parent[std::size_t(x)] != x) x = parent[std::size_t(x)] = parent[std::size_t(parent[std::size_t(x)])];
+        return x;
+    };
+    std::map<std::pair<long long, long long>, int> at;  // a vertex -> the first road through it
+    for (std::size_t i = 0; i < roads.size(); ++i)
+        for (const glm::dvec2 p : roads[i].pts) {
+            const auto [it, fresh] = at.try_emplace({std::llround(p.x * 100.0), std::llround(p.y * 100.0)}, int(i));
+            if (!fresh) parent[std::size_t(find(int(i)))] = find(it->second);
+        }
+    std::vector<int> size(roads.size(), 0);
+    for (std::size_t i = 0; i < roads.size(); ++i) ++size[std::size_t(find(int(i)))];
+    const int best = int(std::max_element(size.begin(), size.end()) - size.begin());
+    std::vector<int> out;
+    for (std::size_t i = 0; i < roads.size(); ++i)
+        if (find(int(i)) == best) out.push_back(int(i));
+    return out;
+}
+
+std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
+    Rng r(rng::hash(plan.island().seed(), 0x40EE5));
+    // Every neighbourhood but downtown with 1.5 km of streets with sidewalks (givers stand on
+    // them), shuffled.
+    std::vector<double> walks(plan.hoods().size(), 0.0);
+    for (const town::Road& road : plan.roads().roads)
+        for (std::size_t k = 1; road.hood > 0 && road.sidewalk > 0.0 && k < road.pts.size(); ++k)
+            walks[std::size_t(road.hood)] += glm::length(road.pts[k] - road.pts[k - 1]);
+    std::vector<int> others;
+    for (int i = 1; i < int(plan.hoods().size()); ++i)
+        if (walks[std::size_t(i)] > 1500.0) others.push_back(i);
+    for (std::size_t i = others.size(); i > 1; --i) std::swap(others[i - 1], others[r.below(std::uint32_t(i))]);
+    std::array<int, kSeries> homes{};
+    for (int s = 1; s < kSeries - 1; ++s) homes[std::size_t(s)] = others.empty() ? 0 : others[std::size_t(s - 1) % others.size()];
+    return homes;  // Red and Taxi: downtown (0)
+}
+
+std::vector<Mission> generateMissions(const town::Plan& plan) {
+    const std::vector<Spot> spots = roadSpots(plan);
+    const std::array<int, kSeries> homes = seriesHomes(plan);
+    std::vector<Mission> out;
+    out.reserve(kMissions);
+    std::vector<glm::dvec2> starts;
+    for (int id = 0; id < kMissions; ++id) {
+        Rng r(rng::hash(plan.island().seed(), 0x5EED5, id));
+        Mission m;
+        m.id = id;
+        m.series = Series(id / kPerSeries);
+        const int index = id % kPerSeries;
+        const bool taxi = m.series == Series::Taxi;
+        m.kind = taxi ? Kind::Fare : index % 2 == 0 ? Kind::Checkpoints : Kind::Delivery;
+        const town::Neighbourhood& home = plan.hoods()[std::size_t(homes[std::size_t(m.series)])];
+        const bool atHome = r.chance(0.8f);
+
+        // The start: on a sidewalk, round home (mostly), away from the other starts.
+        const auto startOk = [&](const Spot& s, double spacing) {
+            if (s.sw <= 0.0 || !s.clear || (atHome && far(s.p, home.centre) > home.reach * 1.2)) return false;
+            return std::all_of(starts.begin(), starts.end(), [&](glm::dvec2 q) { return far(q, s.p) > spacing; });
+        };
+        std::optional<Spot> start = pick(r, spots, [&](const Spot& s) { return startOk(s, 80.0); });
+        if (!start) start = pick(r, spots, [&](const Spot& s) { return startOk(s, 20.0); });
+        if (!start) start = spots[r.below(std::uint32_t(spots.size()))];
+        const double side = r.chance(0.5f) ? 1.0 : -1.0;
+        m.start = start->sidewalk(side);
+        starts.push_back(m.start);
+
+        const auto within = [&](glm::dvec2 from, double lo, double hi) {
+            std::optional<Spot> s = pick(r, spots, [&](const Spot& q) { return far(q.p, from) >= lo && far(q.p, from) <= hi; });
+            if (!s) s = pick(r, spots, [&](const Spot& q) { return far(q.p, from) >= lo * 0.5; });
+            return s ? *s : spots[r.below(std::uint32_t(spots.size()))];
+        };
+        const float ease = 1.0f - 0.02f * float(index);  // later missions have less slack
+        if (m.kind == Kind::Checkpoints) {
+            const int n = std::min(6, 3 + index / 4 + r.range(0, 1));
+            glm::dvec2 at = m.start;
+            double path = 0.0;
+            for (int k = 0; k < n; ++k) {
+                const glm::dvec2 q = within(at, 150.0, 500.0).p;
+                path += far(q, at);
+                m.points.push_back(at = q);
+            }
+            if (r.chance(0.6f)) m.time = float(20.0 + 1.5 * path / 12.0) * ease;
+        } else {
+            const Spot pickUp = taxi ? *start : within(m.start, 150.0, 600.0);
+            const Spot drop = taxi ? within(pickUp.p, 800.0, 3000.0) : within(pickUp.p, 1500.0, 5000.0);
+            m.points = {pickUp.kerbside(taxi ? side : 1.0), drop.kerbside(1.0)};
+            const double dist = far(m.points[0], m.points[1]);
+            if (taxi) m.time = float(30.0 + 1.6 * dist / 12.0) * ease;
+            else {
+                m.condition = index % 6 == 1 ? Condition::None : index % 6 == 3 ? Condition::KeepCar : Condition::Chaser;
+                if (m.condition == Condition::None) m.time = float(30.0 + 1.5 * dist / 14.0) * ease;
+            }
+        }
+        out.push_back(std::move(m));
+    }
+    return out;
+}
+
+void mapMissions(const std::vector<Mission>& ms, std::vector<std::uint8_t>& rgb, int size) {
+    const double texel = 2.0 * grid::kWorldHalf / size;
+    for (const Mission& m : ms) {
+        const glm::ivec2 c((m.start + grid::kWorldHalf) / texel);
+        const glm::vec3 colour = seriesColour(m.series);
+        for (int dy = -3; dy <= 3; ++dy)
+            for (int dx = -3; dx <= 3; ++dx) {
+                const glm::ivec2 q = c + glm::ivec2(dx, dy);
+                if (q.x < 0 || q.y < 0 || q.x >= size || q.y >= size) continue;
+                const bool rim = std::abs(dx) == 3 || std::abs(dy) == 3;
+                for (int k = 0; k < 3; ++k)
+                    rgb[(std::size_t(q.y) * std::size_t(size) + std::size_t(q.x)) * 3 + std::size_t(k)] =
+                        rim ? 0 : std::uint8_t(colour[k] * 255.0f);
+            }
+    }
+}
+
+}  // namespace missions

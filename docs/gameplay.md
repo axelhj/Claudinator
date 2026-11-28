@@ -120,6 +120,17 @@ runs and one of taxi fares.
     catches the player, or (a fare) the taxi is left for over 5 s.
   - A fare gets in and out only while the player drives a taxi.
 
+### Generation (`missions/generate`)
+- **Homes:** Red and the fares live downtown; the other three series each get a neighbourhood
+  with at least 1.5 km of sidewalk streets. 80 % of a series' starts lie round its home.
+- **Starts** are on sidewalks, 14 m or more from junctions and 80 m from each other.
+- **Points** lie on roads of the largest connected part of the network, so all can be driven
+  to.
+  - Crime series alternate checkpoint runs (3–6 points 150–500 m apart, more later in the
+    series, 60 % timed) and deliveries (1.5–5 km: timed, a kept car, or a chaser).
+  - Fares run 0.8–3 km against the meter. Later missions get less slack.
+- `--map` marks every start in its series colour.
+
 ## Traffic and pedestrians
 
 Both live only near the player. None exist in fly mode.

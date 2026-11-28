@@ -23,11 +23,6 @@ own, each under about 7 min.
     lower corner and markers at the screen edge point the way.
   - **Series:** each has a home area where most of its starts lie, though they can vary.
   - **Progress:** one percentage over all of them, and a trophy at 100 %.
-  - 39b **Generation** (pure):
-    - 5 × 15 missions per seed, deterministic, each series round its home area.
-    - Checkpoint runs have 3–6 checkpoints on roads. Deliveries cross half the island or all
-      of it (1.5–5 km).
-    - Every point is reachable by road. Tested.
   - 39c **Progress file:** `missions.txt` next to the exe holds each seed's passed mission
     ids. The completion percentage covers all series. Tested on a temporary path.
   - 39d **Compass and markers:**

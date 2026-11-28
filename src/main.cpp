@@ -12,6 +12,7 @@
 #include "gl.hpp"
 #include "input.hpp"
 #include "menu.hpp"
+#include "missions/generate.hpp"
 #include "options.hpp"
 #include "overlay.hpp"
 #include "people.hpp"
@@ -90,7 +91,9 @@ struct Teardown {
 
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
-        const std::vector<std::uint8_t> rgb = town::debugMap(town::Plan(opt.seed), 1024);
+        const town::Plan plan(opt.seed);
+        std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024);
+        missions::mapMissions(missions::generateMissions(plan), rgb, 1024);
         return gl::writePng(opt.map, 1024, 1024, rgb.data());
     }
     const View* view = findView(opt.view);
