@@ -209,6 +209,8 @@ Both live only near the player. None exist in fly mode.
 
 ### Pedestrians (`crowd/*`)
 - **Sidewalk graph:** walkways on the sidewalks, links round corners and marked crossings.
+  At a square the walkways along its front split, and two loops lead through it (past the
+  civic steps) and back out either way.
 - **Walkers:** 40 of them.
   - They stand on the colliders by a ray down.
   - Each has its own Animator and one of the people variants ([people](#people)).

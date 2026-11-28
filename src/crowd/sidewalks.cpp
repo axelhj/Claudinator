@@ -1,5 +1,7 @@
 #include "crowd/sidewalks.hpp"
 
+#include "gen/square.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -21,6 +23,98 @@ double distanceToSegment(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
     const glm::dvec2 ab = b - a;
     const double t = glm::dot(ab, ab) > 0.0 ? std::clamp(glm::dot(p - a, ab) / glm::dot(ab, ab), 0.0, 1.0) : 0.0;
     return glm::length(a + ab * t - p);
+}
+
+void index(traffic::Lanes& out, int id) {
+    for (const glm::dvec2& q : out.lanes[std::size_t(id)].pts) {
+        std::vector<int>& list = out.byCell[grid::key(grid::cellAt(q.x, q.y))];
+        if (list.empty() || list.back() != id) list.push_back(id);
+    }
+}
+
+int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
+    traffic::Lane link;
+    link.link = true;
+    link.pts = {a, glm::length(b - a) < 1e-6 ? b + glm::dvec2(1e-3, 0.0) : b};
+    traffic::measure(link);
+    link.speed = kWalkSpeed;
+    link.halfWidth = 0.6;
+    link.next = {to};
+    out.lanes.push_back(std::move(link));
+    return int(out.lanes.size()) - 1;
+}
+
+// Each square's walkways along its front split where its front edge's middle meets them; from
+// there two loops (gen::SquareLayout::loops) run through the square and back, on either way.
+void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
+    for (const town::Plot& plot : plan.plots()) {
+        if (!plot.square) continue;
+        const gen::SquareLayout l = gen::squareLayout(plot);
+        const glm::dvec2 entry = gen::onPlot(plot, l.loops[0].front());
+        std::vector<std::pair<int, double>> at;  // the walkways passing the entry, and where
+        const grid::CellCoord c = grid::cellAt(entry.x, entry.y);
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const auto it = out.byCell.find(grid::key(grid::CellCoord{c.x + dx, c.z + dz}));
+                if (it == out.byCell.end()) continue;
+                for (const int li : it->second) {
+                    const traffic::Lane& lane = out.lanes[std::size_t(li)];
+                    if (lane.link || std::any_of(at.begin(), at.end(), [&](const auto& a) { return a.first == li; })) continue;
+                    double best = 4.0, bestS = -1.0;
+                    for (double s = 0.0; s < lane.length(); s += 0.25)
+                        if (const double d = glm::length(lane.point(s) - entry); d < best) best = d, bestS = s;
+                    if (bestS > 1.0 && bestS < lane.length() - 1.0) at.push_back({li, bestS});
+                }
+            }
+        if (at.empty()) continue;
+        // Split each: the first part keeps the index (links arriving still lead to it).
+        std::vector<int> onward;  // the second parts
+        std::vector<glm::dvec2> splits;
+        for (const auto& [li, s] : at) {
+            traffic::Lane& a = out.lanes[std::size_t(li)];
+            const glm::dvec2 e = a.point(s);
+            traffic::Lane b = a;
+            b.pts = {e};
+            std::vector<glm::dvec2> head;
+            for (std::size_t i = 0; i < a.pts.size(); ++i) {
+                if (a.at[i] < s) head.push_back(a.pts[i]);
+                else if (a.at[i] > s) b.pts.push_back(a.pts[i]);
+            }
+            head.push_back(e);
+            a.pts = head;
+            traffic::measure(a);
+            traffic::measure(b);
+            a.next.clear();
+            out.lanes.push_back(std::move(b));
+            onward.push_back(int(out.lanes.size()) - 1);
+            index(out, onward.back());
+            splits.push_back(e);
+        }
+        std::vector<int> loops;
+        for (const std::vector<glm::dvec2>& loop : l.loops) {
+            traffic::Lane w;
+            w.pts = {entry};
+            for (std::size_t i = 1; i + 1 < loop.size(); ++i) w.pts.push_back(gen::onPlot(plot, loop[i]));
+            w.pts.push_back(entry);
+            traffic::measure(w);
+            w.speed = kWalkSpeed;
+            w.halfWidth = 1.5;
+            w.node = -1;
+            out.lanes.push_back(std::move(w));
+            loops.push_back(int(out.lanes.size()) - 1);
+            index(out, loops.back());
+        }
+        for (std::size_t k = 0; k < at.size(); ++k) {
+            const int on = addLink(out, splits[k], splits[k], onward[k]);
+            out.lanes[std::size_t(at[k].first)].next.push_back(on);
+            for (const int loop : loops) {
+                const int in = addLink(out, splits[k], entry, loop);
+                out.lanes[std::size_t(at[k].first)].next.push_back(in);
+                const int back = addLink(out, entry, splits[k], onward[k]);
+                out.lanes[std::size_t(loop)].next.push_back(back);
+            }
+        }
+    }
 }
 
 }  // namespace
@@ -123,6 +217,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan) {
                 out.lanes.push_back(std::move(link));
             }
     }
+    squareLoops(plan, out);
     return out;
 }
 

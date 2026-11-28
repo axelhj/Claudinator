@@ -1,6 +1,9 @@
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
+#include "gen/square.hpp"
+
+#include "mesh_checks.hpp"
 
 #include <doctest.h>
 
@@ -132,4 +135,42 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
     gen::addFields(fields, plan, cell, 0);
     for (const Vertex& p : fields)
         CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
+}
+
+TEST_CASE("squares: one per residential and office neighbourhood, on its collector, a civic building at the back") {
+    const town::Plan plan(42);
+    int hoods = 0, squares = 0, civic = 0;
+    for (const town::Neighbourhood& h : plan.hoods()) hoods += h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office;
+    for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {
+        const town::Plot& sq = plan.plots()[i];
+        if (!sq.square) continue;
+        ++squares;
+        CAPTURE(sq.hood);
+        CHECK((sq.zone == grid::Zone::Residential || sq.zone == grid::Zone::Office));
+        // On its collector: the front edge's middle is a sidewalk's width off it.
+        double d = 1e18;
+        for (const town::Road& r : plan.roads().roads)
+            if (r.kind == town::RoadKind::Collector && r.hood == sq.hood)
+                for (std::size_t k = 1; k < r.pts.size(); ++k)
+                    d = std::min(d, town::segmentDistance(onPlot(sq, {0.0, sq.size.y * 0.5}), r.pts[k - 1], r.pts[k]) - r.halfCorridor());
+        CHECK(d < 2.0);
+        // No other plot on it.
+        for (const town::Plot& o : plan.plots()) {
+            if (&o == &sq) continue;
+            const glm::dvec2 dd = o.centre - sq.centre, h = sq.size * 0.5;
+            CHECK(!(std::abs(glm::dot(dd, sq.right())) < h.x && std::abs(glm::dot(dd, sq.front)) < h.y));
+        }
+        const grid::CellCoord cell = grid::cellAt(sq.centre.x, sq.centre.y);
+        for (const Placement& b : planCell(plan, cell)) {
+            if (b.plot != int(i)) continue;
+            CHECK(b.type == BuildingType::Civic);
+            ++civic;
+        }
+        std::vector<Vertex> v;
+        addSquares(v, plan, cell, 0);
+        mesh_checks::checkValid(v, 0.5f);
+    }
+    MESSAGE(squares, " squares in ", hoods, " neighbourhoods, ", civic, " civic buildings");
+    CHECK(squares >= hoods * 2 / 3);
+    CHECK(civic >= squares * 3 / 4);
 }

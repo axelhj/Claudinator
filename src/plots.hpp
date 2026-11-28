@@ -4,6 +4,8 @@
 // only if it lies wholly in its neighbourhood, off the greenbelt and the plaza, clear of every
 // road corridor and of the plots placed before it (back-to-back conflicts try a shallower plot,
 // then give up). Neighbours with no gap share a side line, which only one of them fences.
+// Before them, each residential and office neighbourhood reserves a square: a big plot on its
+// collector as near its centre as fits (gen/square.hpp).
 #pragma once
 
 #include "neighbourhood.hpp"
@@ -27,6 +29,7 @@ struct Plot {
     grid::Zone zone = grid::Zone::Residential;
     std::uint64_t seed = 0;
     std::uint8_t shared = 0;
+    bool square = false;  // the neighbourhood's square (gen/square.hpp), not a building plot
     // The plot's right axis (front × up), so (right, front) is a rotation of (+x, +z).
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {  // k = 0..3, counter-clockwise from back-left

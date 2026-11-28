@@ -1,5 +1,6 @@
 #include "crowd/sidewalks.hpp"
 #include "crowd/walker.hpp"
+#include "gen/square.hpp"
 
 #include <doctest.h>
 
@@ -102,6 +103,38 @@ void run(Walker& w, std::vector<traffic::Obstacle>& cars, float seconds, const s
 }
 
 }  // namespace
+
+TEST_CASE("sidewalks: from the walkways along a square's front, loops through it and back") {
+    const traffic::Lanes& g = walks42();
+    int squares = 0, served = 0;
+    for (const town::Plot& plot : plan42().plots()) {
+        if (!plot.square) continue;
+        ++squares;
+        const auto inside = [&](glm::dvec2 p) {
+            const glm::dvec2 d = p - plot.centre, h = plot.size * 0.5;
+            return std::abs(glm::dot(d, plot.right())) < h.x && std::abs(glm::dot(d, plot.front)) < h.y;
+        };
+        // A walkway with a link into a walkway that runs through the square and leads back out.
+        bool found = false;
+        for (const traffic::Lane& l : g.lanes) {
+            if (l.link) continue;
+            for (const int k : l.next) {
+                const traffic::Lane& link = g.lanes[std::size_t(k)];
+                REQUIRE(link.link);
+                CHECK(glm::length(link.pts.front() - l.pts.back()) < 1e-6);  // split walkways stay joined
+                const traffic::Lane& loop = g.lanes[std::size_t(link.next[0])];
+                if (loop.link || !inside(loop.point(loop.length() * 0.5))) continue;
+                CHECK(loop.next.size() >= 2);  // back out, either way along the sidewalk
+                for (const int b : loop.next) CHECK(!g.lanes[std::size_t(g.lanes[std::size_t(b)].next[0])].link);
+                found = true;
+            }
+        }
+        served += found;
+    }
+    MESSAGE(served, " of ", squares, " squares reached from the sidewalks");
+    REQUIRE(squares > 10);
+    CHECK(served >= squares - 1);
+}
 
 TEST_CASE("walker: walks the loop, keeping right") {
     Walker w(loop(), 0, 5.0, 1);

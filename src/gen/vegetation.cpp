@@ -5,6 +5,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
+#include "gen/square.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -24,6 +25,15 @@ struct Ctx {
     std::vector<const town::Road*> roads;  // roads near the cell
     std::vector<Placement> buildings;      // the cell's (planCell)
     bool bushes = true;                    // LOD 0 only
+    std::vector<const town::Plot*> squares;  // neighbourhood squares near the cell
+
+    bool onSquare(glm::dvec2 p, double margin) const {
+        for (const town::Plot* s : squares) {
+            const glm::dvec2 d = p - s->centre, h = s->size * 0.5 + margin;
+            if (std::abs(glm::dot(d, s->right())) < h.x && std::abs(glm::dot(d, s->front)) < h.y) return true;
+        }
+        return false;
+    }
 
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
     void put(Model m, glm::dvec2 p, Rng& r, float scale = 1.0f) {
@@ -103,7 +113,7 @@ void streetTrees(Ctx& c) {
                     if (ring && plan.region(p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
                     // Off the other roads by a junction's worth, and the trunk off buildings.
-                    if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround) continue;
+                    if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = townTree(r, plan.island().shore(p), false);
                     if (zone == grid::Zone::Office && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
@@ -138,6 +148,18 @@ void park(Ctx& c, const town::Plot& plot) {
     }
 }
 
+// A neighbourhood square (gen/square.hpp): a row of trees down each side, one species.
+void squareTrees(Ctx& c, const town::Plot& plot) {
+    const SquareLayout l = squareLayout(plot);
+    Rng t(rng::hash(plot.seed, 0x5A7E));
+    const Model m = townTree(t, c.plan.island().shore(plot.centre), false);
+    for (const double y : l.treeY)
+        for (const double s : {-1.0, 1.0}) {
+            const glm::dvec2 p = onPlot(plot, {s * l.rowX, y});
+            if (c.clear(p, 1.0, 1.5f)) c.put(m, p, t, m == Model::LiveOakA || m == Model::LiveOakB ? 0.65f : 0.8f);
+        }
+}
+
 // House gardens: a row of bushes along the house front (foundation planting), some along the
 // front lot line, a few down the sides. Offices get a planted strip along their street front.
 void gardens(Ctx& c) {
@@ -145,6 +167,10 @@ void gardens(Ctx& c) {
     for (const std::uint32_t i : plan.plotsIn(c.cell)) {
         const town::Plot& plot = plan.plots()[i];
         if (isPark(plot)) park(c, plot);
+        if (plot.square) {
+            squareTrees(c, plot);
+            continue;
+        }
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Office) continue;
         Rng r(rng::hash(plot.seed, 0xB054));
         const glm::dvec2 h = plot.size * 0.5, right = plot.right();
@@ -284,7 +310,7 @@ float crownReach(Model m) {
 
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
-    Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true};
+    Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
     const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
     for (const town::Road& road : plan.roads().roads) {
         glm::dvec2 lo(1e18), hi(-1e18);
@@ -293,6 +319,10 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     addForest(c.out, plan, cell, lod);
     c.buildings = planCell(plan, cell);
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx)
+            for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz}))
+                if (plan.plots()[i].square) c.squares.push_back(&plan.plots()[i]);
     c.bushes = lod == 0;  // bushes are only drawn near
     gardens(c);
     streetTrees(c);

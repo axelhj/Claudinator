@@ -6,6 +6,7 @@
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/rural.hpp"
+#include "gen/square.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/yard.hpp"
 #include "rng.hpp"
@@ -109,6 +110,19 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
         Rng r(plot.seed);
+        if (plot.square) {  // the civic building at the back, facing across the square
+            const SquareLayout l = squareLayout(plot);
+            Placement p;
+            p.plot = int(i);
+            p.type = BuildingType::Civic;
+            p.seed = r.next();
+            p.lot = {glm::vec2(l.civicMin), glm::vec2(l.civicMax)};
+            p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
+            p.centre = glm::vec2(plot.centre - origin);
+            p.forward = glm::vec2(plot.front);
+            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+            continue;
+        }
         const Mix& mix = kMixes[std::size_t(plot.zone)];
         if (isPark(plot) || !r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
         Placement p;
@@ -176,6 +190,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addTracks(v, plan, cell, lod);
     addCanopy(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
+    addSquares(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);

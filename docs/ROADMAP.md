@@ -19,10 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **42 Neighbourhood squares:**
-  - 42b **Squares:** each residential and office neighbourhood reserves a square on its
-    collector near the centre. It is paved, with trees in rows and benches, and the civic
-    building stands on one side. Pedestrians walk across it.
 - **43 City variety:**
   - 43a **Low downtown patches:** some downtown blocks, chosen by noise away from the plaza,
     are low-rise (at most 5 floors): old offices, brick lofts, small warehouses.

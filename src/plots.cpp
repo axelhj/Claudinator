@@ -112,6 +112,64 @@ struct Builder {
         out.push_back(p);
     }
 
+    // Clear of roads on a 10 m grid over the whole plot (fits samples only its edges' ends and
+    // middles, which a curving street can pass between on a plot this big).
+    bool roomy(const Plot& p) const {
+        const glm::ivec2 n(glm::ceil(p.size / 10.0));
+        for (int j = 0; j <= n.y; ++j)
+            for (int i = 0; i <= n.x; ++i) {
+                const glm::dvec2 f = glm::dvec2(i, j) / glm::dvec2(n) - 0.5;
+                if (!clearOfRoads(p.centre + p.right() * (f.x * p.size.x) + p.front * (f.y * p.size.y), 0.3)) return false;
+            }
+        return true;
+    }
+
+    // The neighbourhood's square: on its collector, as near its centre as it fits (steps of
+    // 15 m either way, both sides, then a smaller one).
+    void square(int hood) {
+        const Neighbourhood& nb = hoods[std::size_t(hood)];
+        if (nb.zone != grid::Zone::Residential && nb.zone != grid::Zone::Office) return;
+        const auto it = std::find_if(net.roads.begin(), net.roads.end(), [&](const Road& r) {
+            return r.kind == RoadKind::Collector && r.hood == hood;
+        });
+        if (it == net.roads.end()) return;
+        const Road& road = *it;
+        Rng r(rng::hash(island.seed(), 0x590A, hood));
+        const bool office = nb.zone == grid::Zone::Office;
+        const glm::dvec2 size(office ? r.uniform(52.0f, 64.0f) : r.uniform(46.0f, 58.0f), office ? r.uniform(50.0f, 60.0f) : r.uniform(48.0f, 58.0f));
+        std::vector<double> arc{0.0};
+        double best = 1e18, centre = 0.0;
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
+            const glm::dvec2 c = closestOnSegment(nb.centre, a, b);
+            if (const double d = glm::length(c - nb.centre); d < best) best = d, centre = arc.back() + glm::length(c - a);
+            arc.push_back(arc.back() + glm::length(b - a));
+        }
+        const double first = r.chance(0.5f) ? 1.0 : -1.0, setback = road.halfCorridor() + 0.4;
+        for (const double shrink : {1.0, 0.85})
+            for (int step = 0; step <= 8; ++step)
+                for (const double s : {first, -first}) {
+                    const double t = centre + 15.0 * double((step + 1) / 2) * (step % 2 ? 1.0 : -1.0);
+                    const glm::dvec2 sz = size * shrink;
+                    if (t - sz.x * 0.5 < 0.0 || t + sz.x * 0.5 > arc.back()) continue;
+                    std::size_t k = 1;
+                    while (k + 1 < road.pts.size() && arc[k] < t) ++k;
+                    const glm::dvec2 dir = glm::normalize(road.pts[k] - road.pts[k - 1]), left(-dir.y, dir.x);
+                    const glm::dvec2 mid = glm::mix(road.pts[k - 1], road.pts[k], (t - arc[k - 1]) / (arc[k] - arc[k - 1]));
+                    Plot p;
+                    p.front = -left * s;
+                    p.hood = hood;
+                    p.zone = nb.zone;
+                    p.square = true;
+                    p.seed = rng::hash(island.seed(), 0x590B, hood);
+                    p.size = sz - 2.0 * kPlotGap;
+                    p.centre = mid + left * (s * (setback + sz.y * 0.5));
+                    if (!fits(p) || !roomy(p)) continue;
+                    add(p);
+                    return;
+                }
+    }
+
     // Plots along one side (s = +1 left, -1 right of the walking direction) of road ri. A
     // street's plots belong to its neighbourhood; a main road's (the ring) to whichever
     // neighbourhood the plot's middle lies in, behind a verge, and none in the countryside.
@@ -184,6 +242,7 @@ struct Builder {
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                              const RoadNet& roads) {
     Builder b(island, hoods, roads);
+    for (std::size_t h = 1; h < hoods.size(); ++h) b.square(int(h));
     // The ring (roads[0]) first, so its frontage wins; arterials get none.
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0)
