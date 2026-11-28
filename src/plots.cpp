@@ -125,7 +125,8 @@ struct Builder {
     }
 
     // The neighbourhood's square: on its collector, as near its centre as it fits (steps of
-    // 15 m either way, both sides, then a smaller one).
+    // 15 m either way, out to 90 m, both sides, then a smaller one), its front's middle clear of
+    // the collector's junctions (the sidewalk walkways end there: test_crowd).
     void square(int hood) {
         const Neighbourhood& nb = hoods[std::size_t(hood)];
         if ((nb.zone != grid::Zone::Residential && nb.zone != grid::Zone::Office) || nb.suburb) return;
@@ -145,9 +146,19 @@ struct Builder {
             if (const double d = glm::length(c - nb.centre); d < best) best = d, centre = arc.back() + glm::length(c - a);
             arc.push_back(arc.back() + glm::length(b - a));
         }
+        std::vector<glm::dvec2> joins;  // other roads' ends on the collector
+        for (const Road& o : net.roads) {
+            if (&o == &road) continue;
+            for (const glm::dvec2 e : {o.pts.front(), o.pts.back()})
+                for (std::size_t k = 1; k < road.pts.size(); ++k)
+                    if (segmentDistance(e, road.pts[k - 1], road.pts[k]) < 0.5) {
+                        joins.push_back(e);
+                        break;
+                    }
+        }
         const double first = r.chance(0.5f) ? 1.0 : -1.0, setback = road.halfCorridor() + 0.4;
         for (const double shrink : {1.0, 0.85})
-            for (int step = 0; step <= 8; ++step)
+            for (int step = 0; step <= 12; ++step)
                 for (const double s : {first, -first}) {
                     const double t = centre + 15.0 * double((step + 1) / 2) * (step % 2 ? 1.0 : -1.0);
                     const glm::dvec2 sz = size * shrink;
@@ -156,6 +167,7 @@ struct Builder {
                     while (k + 1 < road.pts.size() && arc[k] < t) ++k;
                     const glm::dvec2 dir = glm::normalize(road.pts[k] - road.pts[k - 1]), left(-dir.y, dir.x);
                     const glm::dvec2 mid = glm::mix(road.pts[k - 1], road.pts[k], (t - arc[k - 1]) / (arc[k] - arc[k - 1]));
+                    if (std::any_of(joins.begin(), joins.end(), [&](glm::dvec2 j) { return glm::length(j - mid) < 12.0; })) continue;
                     Plot p;
                     p.front = -left * s;
                     p.hood = hood;
@@ -199,7 +211,11 @@ struct Builder {
                 t += 8.0, touching = false;
                 continue;
             }
-            const Frontage& f = kFrontage[std::size_t(hoods[std::size_t(hood)].zone)];
+            const auto zoneOf = [&](int h, glm::dvec2 at) {  // a small centre's plots are downtown's
+                const Neighbourhood& nb = hoods[std::size_t(h)];
+                return nb.inCentre(at, kCentreFringe) ? grid::Zone::Downtown : nb.zone;
+            };
+            const Frontage& f = kFrontage[std::size_t(zoneOf(hood, here))];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;
                 continue;
@@ -214,7 +230,7 @@ struct Builder {
                 t += 4.0, touching = false;
                 continue;
             }
-            p.zone = hoods[std::size_t(p.hood)].zone;
+            p.zone = zoneOf(p.hood, mid);
             p.seed = rng::hash(island.seed(), 0x9108, ri, s > 0.0, n);
             p.shared = touching ? (s > 0.0 ? Plot::kSharedRight : Plot::kSharedLeft) : 0;
             bool placed = false;
@@ -256,7 +272,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         double bn = 1e18, bf = -1.0;
         for (std::size_t i = 0; i < out.size(); ++i) {
             const Plot& p = out[i];
-            if (p.hood != int(h) || p.square || p.size.x < 20.0 || p.size.y < 28.0) continue;
+            if (p.hood != int(h) || p.square || p.zone != nb.zone || p.size.x < 20.0 || p.size.y < 28.0) continue;
             if (sq != out.end()) {
                 if (const double d = glm::length(p.centre - sq->centre); d < bn) bn = d, nearest = i;
             }

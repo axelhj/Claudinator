@@ -51,8 +51,8 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
                 CHECK(c.tint == gen::kTaxiPaint);
                 CHECK(plan.zoneAt(w) == grid::Zone::Downtown);
             }
-            CHECK(c.pos.x > -12.0f);  // kerb slots are owned by the cell; yard cars stay near
-            CHECK(c.pos.x < float(grid::kCellSize) + 12.0f);
+            CHECK(c.pos.x > -20.0f);  // kerb slots are owned by the cell; yard cars by its buildings
+            CHECK(c.pos.x < float(grid::kCellSize) + 20.0f);
             // Cars stay clear of each other.
             for (std::size_t j = 0; j < i; ++j)
                 CHECK(glm::length(glm::vec2(c.pos.x - cars[j].pos.x, c.pos.z - cars[j].pos.z)) > 2.5f);

@@ -33,13 +33,21 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     (a Victorian now and then); no square. They hang off the ring (a street end running on to
     it, else a short arterial) and stay out of the spanning tree and the mission homes.
     Seed 42 has 4 (about 120 plots); view `villas`.
+  - **Small centres** (`pickCentres`): the 3 residential or office neighbourhoods with the
+    most buildable land round their centres get a small city centre 135 m round it, on a
+    smaller scale than downtown. Their grid has 50–80 m blocks and 11 m streets with 3 m
+    sidewalks (street trees in pits). The collector grows on out from both ends of the grid
+    row nearest the middle, and branches grow off it as elsewhere. Plots there (out to 35 m
+    past the grid) are downtown's (18–34 m), built low (lofts, offices) on paving; `zoneAt`
+    and `cityAt` count them as downtown (parking, taxis, the ambience). Tested on seeds 42
+    and 9; view `centre`.
 - **Streets** are grown, not gridded:
   - A collector runs both ways from the centre, with branches every 60–115 m to one or both
     sides.
   - Branches drift as they go, join a street they come near, or end in a cul-de-sac.
   - A collector end that stops short of another road (within 20 m, heading at it) runs on to
     it (`joinLooseEnds`).
-  - Downtown alone gets an irregular grid.
+  - Downtown and the small centres get irregular grids (`cityGrid`).
 - **Main roads:**
   - A wandering ring road (330–650 m out) runs through built land round downtown.
   - Spokes join it.
@@ -80,8 +88,9 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - parks: no building, trees on a loose 10 m grid, bush clumps, a hedge with a gap in each
     side;
   - squares (`square.hpp`): each residential and office neighbourhood reserves one before its
-    plots, on its collector as near the centre as it fits (46–64 by 48–60 m, checked clear of
-    roads on a 10 m grid). The back 30 m is the civic building's lot, facing across the square.
+    plots, on its collector as near the centre as it fits within 90 m (46–64 by 48–60 m,
+    checked clear of roads on a 10 m grid, its front's middle 12 m from the collector's
+    junctions so the sidewalks reach it). The back 30 m is the civic building's lot, facing across the square.
     The square is paved at sidewalk height (Ground with paved uv, run on under the sidewalk),
     with a stone edge, a row of one tree species down each side and benches facing in.
     Street trees keep off it. Seed 42: 18 squares; view `square`.
@@ -91,8 +100,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - farm tracks (two ruts);
   - the canopy shell;
   - roads ([roads](#roads));
-  - downtown paving (`CityGround`: 4 m slabs out to 40 m from a street, not on the plaza or
-    parks).
+  - downtown paving (`CityGround`: 4 m slabs out to 40 m from a street, downtown and in
+    small centres, not on the plaza or parks).
 - **Fences:**
   - Every residential and industrial plot is fenced, built or empty; 8 % of front yards are
     open.
@@ -204,6 +213,7 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   doors in one side wall, a low gabled roof (`flex.cpp`). Plots marked at plan time: in each
   residential (not suburb) and office neighbourhood the roomy plot nearest its square, and
   half the time the one furthest out (seed 42: 32 built in 22 neighbourhoods).
+- **Small centres:** offices (40 %) and lofts (60 %), never high-rises or houses (tested).
 - **Low downtown patches** (`lowDowntown`): noise picks blocks at least 160 m from the town
   centre (likelier further out), about a quarter of downtown's plots. They take lofts, low
   offices and small warehouses, never high-rises. View `lofts`.

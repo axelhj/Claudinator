@@ -28,14 +28,14 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell) : plan_(pla
     for (const glm::dvec2 c : {o, o + glm::dvec2(grid::kCellSize, 0.0), o + glm::dvec2(0.0, grid::kCellSize),
                                o + glm::dvec2(grid::kCellSize), o + glm::dvec2(grid::kCellSize * 0.5)}) {
         const town::Region r = plan.region(c);
-        downtown_ = downtown_ || (r.hood >= 0 && plan.hoods()[std::size_t(r.hood)].zone == grid::Zone::Downtown);
+        downtown_ = downtown_ || town::cityAt(plan.hoods(), r, c);
     }
 }
 
 float CityGround::paved(glm::dvec2 p) const {
     if (!downtown_ || streets_.empty()) return 0.0f;
     const town::Region r = plan_.region(p);
-    if (r.hood < 0 || r.green || plan_.hoods()[std::size_t(r.hood)].zone != grid::Zone::Downtown) return 0.0f;
+    if (!town::cityAt(plan_.hoods(), r, p)) return 0.0f;
     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
     for (const town::Plot* park : parks_) {
         const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;

@@ -23,7 +23,9 @@ const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
 
 grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     const Region r = hoodAt(island_, hoods_, p);
-    return r.hood < 0 ? grid::Zone::Rural : hoods_[std::size_t(r.hood)].zone;
+    if (r.hood < 0) return grid::Zone::Rural;
+    const Neighbourhood& h = hoods_[std::size_t(r.hood)];
+    return h.inCentre(p, kCentreFringe) ? grid::Zone::Downtown : h.zone;
 }
 
 std::vector<std::uint8_t> debugMap(const Plan& plan, int size) {

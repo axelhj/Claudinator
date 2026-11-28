@@ -188,3 +188,60 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
         }
     }
 }
+
+TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined to the rest, downtown plots") {
+    for (const std::uint32_t seed : {42u, 9u}) {
+        CAPTURE(seed);
+        const Plan plan(seed);
+        int centres = 0;
+        for (std::size_t h = 1; h < plan.hoods().size(); ++h) {
+            const Neighbourhood& nb = plan.hoods()[h];
+            if (nb.centreReach <= 0.0) continue;
+            CAPTURE(h);
+            ++centres;
+            CHECK(!nb.suburb);
+            CHECK((nb.zone == grid::Zone::Residential || nb.zone == grid::Zone::Office));
+            // Its grid: straight streets along the frame, inside the centre.
+            int gridStreets = 0, joins = 0;
+            double length = 0.0;
+            for (const Road& r : plan.roads().roads) {
+                if (r.hood != int(h) || r.width != kCentreStreet) continue;
+                ++gridStreets;
+                for (const glm::dvec2& p : r.pts) CHECK(nb.inCentre(p, 1.0));
+                for (std::size_t k = 1; k < r.pts.size(); ++k) {
+                    const glm::dvec2 d = r.pts[k] - r.pts[k - 1];
+                    length += glm::length(d);
+                    const double along = std::max(std::abs(glm::dot(d, nb.u())), std::abs(glm::dot(d, nb.v())));
+                    CHECK(along > 0.97 * glm::length(d));
+                }
+            }
+            CHECK(length > 500.0);
+            // Streets from outside meet its grid.
+            for (const Road& r : plan.roads().roads) {
+                if (r.hood != int(h)) continue;
+                const bool starts = nb.inCentre(r.pts.front(), 1.0), ends = nb.inCentre(r.pts.back(), 1.0);
+                joins += starts != ends;
+            }
+            CHECK(gridStreets >= 4);
+            CHECK(joins >= 2);
+            // Its plots are downtown's (built low: test_cell), the rest of the neighbourhood's not.
+            int city = 0, other = 0;
+            for (const Plot& p : plan.plots()) {
+                if (p.hood != int(h)) continue;
+                if (p.zone == grid::Zone::Downtown) {
+                    ++city;
+                    CHECK(nb.inCentre(p.centre, kCentreFringe + 40.0));
+                    CHECK(p.size.x < 36.0);
+                } else {
+                    ++other;
+                }
+            }
+            MESSAGE("centre of hood " << h << " at " << int(nb.centre.x) << ", " << int(nb.centre.y) << ": " << gridStreets << " grid streets (" << int(length) << " m), " << city << " city plots, "
+                                      << other << " others");
+            CHECK(city >= 25);
+            CHECK(other > 20);  // houses round it
+            CHECK(plan.zoneAt(nb.centre + glm::dvec2(10.0, 10.0)) == grid::Zone::Downtown);
+        }
+        CHECK(centres == kCentres);
+    }
+}

@@ -17,7 +17,7 @@ AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
     const float above = std::max(listener.y - float(island.ground(p)), 0.0f);
     const town::Region r = plan.region(p);
     const bool country = r.hood < 0 || r.green;
-    const bool downtown = !country && plan.hoods()[std::size_t(r.hood)].zone == grid::Zone::Downtown;
+    const bool downtown = town::cityAt(plan.hoods(), r, p);
     AmbienceLevels l;
     l.wind = std::clamp(0.15f + above / 150.0f + (country ? 0.1f : 0.0f), 0.0f, 0.8f);
     l.surf = std::clamp(1.0f - float(std::abs(island.shore(p))) / 250.0f, 0.0f, 1.0f) * 0.8f;

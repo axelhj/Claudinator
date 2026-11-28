@@ -7,6 +7,10 @@
 // Suburbs: after the others, smaller residential neighbourhoods are seeded in a band just past
 // downtown's reach, round the ring's arc (kSuburbOut out, kSuburbSpacing apart). They take only
 // land the others leave as countryside, so they change no other region (nor the ring).
+// Small centres: the kCentres largest residential and office neighbourhoods (by buildable land
+// round their centre) get a small city centre, kCentreReach round it: a loose grid of short
+// streets (streets.cpp) whose plots are downtown's (plots.cpp), built low (lofts, offices) on
+// paving. zoneAt and cityAt count them as downtown.
 #pragma once
 
 #include "grid.hpp"
@@ -32,6 +36,10 @@ inline constexpr double kRingClear = 80.0;  // m, at least, from the ring to ano
 inline constexpr double kSuburbOut = 190.0;      // m past downtown's reach to a suburb's centre
 inline constexpr double kSuburbReach = 250.0;    // a suburb's mean radius
 inline constexpr double kSuburbSpacing = 380.0;  // m between suburb centres, at least
+inline constexpr int kCentres = 3;
+inline constexpr double kCentreReach = 135.0;  // m: a small centre's grid nodes stay inside
+inline constexpr double kCentreFringe = 35.0;  // m past it: the plots along its outer streets
+inline constexpr double kCentreStreet = 11.0;  // m wide, its grid's streets (3 m sidewalks)
 
 struct Neighbourhood {
     glm::dvec2 centre{0.0};
@@ -40,6 +48,10 @@ struct Neighbourhood {
     double reach = 400.0;  // mean radius; the border wobbles round it
     float density = 0.85f;  // chance a plot is built
     bool suburb = false;    // Residential: villas round downtown (placed last)
+    double centreReach = 0.0;  // > 0: a small centre this far round `centre`
+    bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
+        return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
+    }
     glm::dvec2 u() const { return {std::cos(angle), std::sin(angle)}; }
     glm::dvec2 v() const { return {-std::sin(angle), std::cos(angle)}; }
 };
@@ -69,5 +81,11 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
 Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                 glm::dvec2 p);
 double slopeAt(const terrain::Island& island, glm::dvec2 p);
+// Built like downtown: downtown's land, or a small centre's (with its fringe).
+inline bool cityAt(const std::vector<Neighbourhood>& hoods, const Region& r, glm::dvec2 p) {
+    if (r.hood < 0 || r.green) return false;
+    const Neighbourhood& h = hoods[std::size_t(r.hood)];
+    return h.zone == grid::Zone::Downtown || h.inCentre(p, kCentreFringe);
+}
 
 }  // namespace town

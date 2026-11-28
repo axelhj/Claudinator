@@ -14,7 +14,9 @@ using namespace gen;
 
 namespace {
 
+// Its plot's zone (a farmstead's: the land's).
 grid::Zone zoneOf(const town::Plan& plan, grid::CellCoord c, const Placement& p) {
+    if (p.plot >= 0) return plan.plots()[std::size_t(p.plot)].zone;
     return plan.zoneAt(grid::cellOrigin(c) + glm::dvec2(p.centre));
 }
 
@@ -62,6 +64,7 @@ TEST_CASE("zones get their building types") {
     std::map<grid::Zone, std::array<int, kBuildingTypes>> count;
     std::map<grid::Zone, int> lots;
     int suburb[2] = {};  // others, villas
+    std::array<int, kBuildingTypes> centre{};  // small centres
     const town::Plan plan(9);
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
@@ -70,6 +73,11 @@ TEST_CASE("zones get their building types") {
                 if (p.type == BuildingType::Shed || p.type == BuildingType::Civic || p.type == BuildingType::Flex) continue;
                 if (p.plot >= 0 && plan.hoods()[std::size_t(plan.plots()[std::size_t(p.plot)].hood)].suburb) {
                     ++suburb[p.type == BuildingType::Villa];
+                    continue;
+                }
+                if (p.plot >= 0 && plan.plots()[std::size_t(p.plot)].hood != 0 &&
+                    plan.plots()[std::size_t(p.plot)].zone == grid::Zone::Downtown) {
+                    ++centre[std::size_t(p.type)];
                     continue;
                 }
                 ++count[zoneOf(plan, {x, z}, p)][std::size_t(p.type)];
@@ -88,6 +96,12 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);  // farmsteads: a barn and a house
     CHECK(lots[grid::Zone::Rural] > 4);
     CHECK(suburb[1] > 4 * suburb[0]);  // suburbs: villas
+    // Small centres: lofts and offices, nothing tall, no houses.
+    const int inCentres = centre[std::size_t(T::Loft)] + centre[std::size_t(T::Office)];
+    MESSAGE(inCentres, " lofts and offices in small centres");
+    CHECK(inCentres > 20);
+    CHECK(centre[std::size_t(T::HighRise)] == 0);
+    CHECK(centre[std::size_t(T::Victorian)] == 0);
     // Some downtown plots are wide (they run 18-34 m).
     int big = 0;
     for (int z = -2; z <= 1; ++z)

@@ -92,6 +92,30 @@ double slopeAt(const terrain::Island& island, glm::dvec2 p) {
     return glm::length(g) / 6.0;
 }
 
+// The kCentres residential and office neighbourhoods with the most buildable land round their
+// centres (rings at 40-340 m) get a small centre, if the land right round the centre is
+// buildable too.
+void pickCentres(const terrain::Island& island, std::vector<Neighbourhood>& hoods) {
+    std::vector<std::pair<int, std::size_t>> sizes;  // (-buildable samples, hood)
+    for (std::size_t i = 1; i < hoods.size(); ++i) {
+        const Neighbourhood& h = hoods[i];
+        if (h.suburb || (h.zone != grid::Zone::Residential && h.zone != grid::Zone::Office)) continue;
+        int near = 0, all = 0;
+        for (int ring = 0; ring < 6; ++ring)
+            for (int k = 0; k < 12; ++k) {
+                const double a = (double(k) + 0.5 * ring) * kPi / 6.0, d = 40.0 + 60.0 * ring;
+                const Region g = regionAt(island, hoods, h.centre + d * glm::dvec2(std::cos(a), std::sin(a)));
+                const bool built = g.hood == int(i) && !g.green;
+                all += built;
+                near += built && ring < 2;
+            }
+        if (near >= 20) sizes.push_back({-all, i});
+    }
+    std::sort(sizes.begin(), sizes.end());
+    for (std::size_t k = 0; k < sizes.size() && k < std::size_t(kCentres); ++k)
+        hoods[sizes[k].second].centreReach = kCentreReach;
+}
+
 std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
     std::vector<Neighbourhood> out;
     const glm::dvec2 beach = island.beachDir();
@@ -150,6 +174,7 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
         out.push_back(h);
     }
     placeSuburbs(island, out);
+    pickCentres(island, out);
     return out;
 }
 

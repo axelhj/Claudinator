@@ -25,9 +25,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
 - **51 Towns:**
-  - 51a **Small centres:** a few larger neighbourhoods get a small city centre, on a smaller
-    scale than downtown: a loose grid of short streets with three-to-six-storey buildings on
-    paved ground.
   - 51b **Squares and crowds:** civic squares sit in the town, with a road on every side of
     the square and the civic building facing it (in the small centres and the
     neighbourhoods). How many pedestrians walk depends on where: many downtown and in the
