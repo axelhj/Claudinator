@@ -164,7 +164,9 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c) {
     for (const gen::ColliderBox& b : c.boxes) {
         const JPH::Quat turn = JPH::Quat::sRotation(JPH::Vec3::sAxisY(),
                                                     std::atan2(b.forward.x, b.forward.y));
-        JPH::BodyCreationSettings s(new JPH::BoxShape(toJolt(b.half)), origin + toJolt(b.centre),
+        // Thin boxes (porch rails) need a convex radius under their half thickness.
+        const float radius = std::min(JPH::cDefaultConvexRadius, 0.9f * std::min({b.half.x, b.half.y, b.half.z}));
+        JPH::BodyCreationSettings s(new JPH::BoxShape(toJolt(b.half), radius), origin + toJolt(b.centre),
                                     turn, JPH::EMotionType::Static, layers::kStatic);
         s.mFriction = World::kGroundFriction;
         ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));

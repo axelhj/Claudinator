@@ -35,8 +35,11 @@ How the world is drawn and streamed, and why it is drawn that way.
 
 ### Budget
 - **Target:** a release flyover at ≥ 60 fps with p99 < 33 ms on the GTX 1650.
-- **Recent flyovers:** about 120–150 fps and p99 13–15 ms. Plants and clouds are the
-  variable parts.
+- **Window:** play and the flyover open at 1920×1080, shrunk (16:9) to fit a smaller
+  display's usable area (`window_size.hpp`); shots stay 1280×720 so checkpoints compare.
+- **Recent flyovers** (1920×1080): about 65 fps, p99 29 ms. The meshes pass is the largest
+  (about 8 ms), then plants (3 ms); at 1280×720 it ran 120–150 fps with p99 13–15 ms, so it is
+  fill-bound and the headroom is slim.
 
 ### On purpose
 - **Reversed Z and camera-relative rendering** keep 5 km views and 50 km of sea precise.

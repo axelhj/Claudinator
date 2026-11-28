@@ -25,6 +25,7 @@
 #include "speaker.hpp"
 #include "terrain.hpp"
 #include "views.hpp"
+#include "window_size.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -110,8 +111,11 @@ bool run(const Options& opt) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
+    SDL_Rect usable{};
+    if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
+    const glm::ivec2 size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover);
     SDL_Window* window = teardown.window =
-        SDL_CreateWindow("town", 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+        SDL_CreateWindow("town", size.x, size.y, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!window) return fail("SDL_CreateWindow");
 
     SDL_GLContext context = teardown.context = SDL_GL_CreateContext(window);

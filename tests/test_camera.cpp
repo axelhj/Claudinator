@@ -49,3 +49,15 @@ TEST_CASE("diagonal movement is not faster") {
     c.update(in, 1.0f);
     CHECK(glm::length(c.pos - start) == doctest::Approx(Camera::kFlySpeed));
 }
+
+#include "window_size.hpp"
+
+TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 1280x720") {
+    CHECK(windowSize({2560, 1400}, false) == glm::ivec2(1920, 1080));
+    CHECK(windowSize({2560, 1400}, true) == glm::ivec2(1280, 720));
+    CHECK(windowSize({0, 0}, false) == glm::ivec2(1920, 1080));
+    const glm::ivec2 small = windowSize({1920, 1040}, false);  // a 1080p screen less its task bar
+    CHECK(small.y <= 1040 - 48);
+    CHECK(small.x <= 1920);
+    CHECK(float(small.x) / float(small.y) == doctest::Approx(16.0f / 9.0f).epsilon(0.01));
+}

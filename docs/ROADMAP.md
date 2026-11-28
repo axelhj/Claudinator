@@ -19,9 +19,6 @@ own, each under about 7 min.
   discard and would need their own draw.
 
 ## Next
-- **40 Bigger window:** play and flyover open at 1920×1080 (2.25× today's area), shrunk to
-  fit the display if it is smaller. Shots stay 1280×720, so checkpoints compare. Re-measure
-  the flyover baseline.
 - **41 Lusher forest:** the forests are the 22 m greenbelt rings round each neighbourhood,
   and they read as monotonous circles.
   - 41a **Shape:** groves spill out of the belt into the countryside with noise, and
