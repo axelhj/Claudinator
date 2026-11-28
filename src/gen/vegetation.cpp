@@ -327,7 +327,8 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     gardens(c);
     streetTrees(c);
     pruneTrees(c.out, buildingsAround(plan, cell));
-    const std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
+    std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
+    dropCarsInTrees(cars, c.out);
     c.out.insert(c.out.end(), cars.begin(), cars.end());
     if (c.bushes) {
         verges(c);

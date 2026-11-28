@@ -7,7 +7,10 @@
 //            lie() says where a ragdoll has it;
 //   GetUp    stands up again (standUp() after a ragdoll: from the back or crawling up);
 //   CarryOn  walks back to the nearest walkway, then Walk.
-// Positions are world xz; `blocked` says where it cannot step (a building).
+// Positions are world xz; `blocked` says where it cannot step (a building). Cars are solid: a
+// walker in a car's box is moved out of it, round the car to the side of its way it is on
+// (walking), else out of the nearest face, so a slow car shoves people and they walk round
+// a stopped one.
 #pragma once
 
 #include "anim/animator.hpp"
@@ -42,6 +45,8 @@ public:
 
     Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t seed);
     void update(const Threats& t, float dt);
+    // Out of any car's box (after update; see above).
+    void keepOutOfCars(const Threats& t);
     // Knocked over now, thrown with `vel` (a shot, a shove from a sprinting player).
     void knock(glm::vec2 vel);
     // Lying at `pos` (a ragdoll has the body): stays Down.

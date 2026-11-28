@@ -19,9 +19,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
-- **60 Quick fixes:**
-  - 60b **Cars and people:** pedestrians walk through cars (slow and parked cars should block
-    and shove them); parked and traffic cars may spawn in a tree (then they are left out).
 - **53 A bigger world** (continued):
   - 53j **Many villages:** about 45 villages on the mainland and 10 on the second island;
     village streets narrower than the suburbs' and downtown's. Highways link the towns and

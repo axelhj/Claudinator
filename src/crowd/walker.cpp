@@ -105,6 +105,36 @@ const traffic::Obstacle* Walker::hitBy(const Threats& t) const {
     return nullptr;
 }
 
+void Walker::keepOutOfCars(const Threats& t) {
+    if (!t.cars || down()) return;
+    constexpr float kBody = 0.3f;  // the walker's radius and a little
+    for (const traffic::Obstacle& c : *t.cars) {
+        if (!traffic::sameLevel(c.y, t.y)) continue;
+        const glm::vec2 r = rightOf(c.forward), d = pos_ - c.pos;
+        const glm::vec2 half(c.halfLength + kBody, c.halfWidth + kBody), p(glm::dot(d, c.forward), glm::dot(d, r));
+        if (std::abs(p.x) >= half.x || std::abs(p.y) >= half.y) continue;
+        glm::vec2 out;
+        if (glm::length(vel_) > 0.3f) {  // walking: round the car, sideways to the way
+            glm::vec2 side = rightOf(glm::normalize(vel_));
+            if (glm::dot(c.pos - pos_, side) > 0.0f) side = -side;
+            const glm::vec2 u(glm::dot(side, c.forward), glm::dot(side, r));
+            float exit = 1e9f;
+            for (int k = 0; k < 2; ++k)
+                if (std::abs(u[k]) > 1e-4f) exit = std::min(exit, (half[k] - (u[k] > 0.0f ? p[k] : -p[k])) / std::abs(u[k]));
+            out = side * (exit + 0.02f);
+        } else if (half.x - std::abs(p.x) < half.y - std::abs(p.y)) {
+            out = c.forward * ((p.x > 0.0f ? 1.0f : -1.0f) * (half.x - std::abs(p.x)) + (p.x > 0.0f ? 0.02f : -0.02f));
+        } else {
+            out = r * ((p.y > 0.0f ? 1.0f : -1.0f) * (half.y - std::abs(p.y)) + (p.y > 0.0f ? 0.02f : -0.02f));
+        }
+        pos_ += out;
+        if (state_ == WalkerState::Walk || state_ == WalkerState::Wait || state_ == WalkerState::Dodge) {
+            offset_ += out;
+            if (glm::length(offset_) > 4.0f) offset_ = glm::normalize(offset_) * 4.0f;
+        }
+    }
+}
+
 void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
     if (glm::length(dir) < 1e-4f) {
         vel_ = glm::vec2(0.0f);

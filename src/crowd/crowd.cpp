@@ -97,6 +97,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             return g > y + 0.6f;
         };
         p.walker.update(t, dt);
+        p.walker.keepOutOfCars(t);
         if (p.walker.state() == WalkerState::Down) {  // a car, a shot, a sprinter: a ragdoll
             fall(p);
             continue;

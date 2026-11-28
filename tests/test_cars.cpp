@@ -1,7 +1,9 @@
 #include "gen/car.hpp"
 #include "gen/cell.hpp"
 #include "gen/parking.hpp"
+#include "gen/colliders.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/vegetation.hpp"
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
 
@@ -66,3 +68,28 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
     CHECK(kerbside > 10);
 }
 
+
+TEST_CASE("parked cars: none where a tree stands, drawn and in the colliders alike") {
+    std::vector<gen::Plant> one = {{Model::Sedan, {0.0f, 0.0f, 0.0f}, 0.0f, 1.0f, glm::vec3(1.0f)},
+                                   {Model::Sedan, {10.0f, 0.0f, 0.0f}, 0.0f, 1.0f, glm::vec3(1.0f)}};
+    const std::vector<gen::Plant> trees = {{Model::BroadleafA, {0.5f, 0.0f, 1.5f}, 0.0f, 1.0f, glm::vec3(1.0f)},
+                                           {Model::BroadleafA, {13.5f, 0.0f, 0.0f}, 0.0f, 1.0f, glm::vec3(1.0f)}};
+    gen::dropCarsInTrees(one, trees);
+    REQUIRE(one.size() == 1);
+    CHECK(one[0].pos.x == 10.0f);
+
+    const town::Plan& plan = plan42();
+    for (const grid::CellCoord cell : {grid::CellCoord{-7, -4}, {8, 7}}) {
+        const gen::Instances plants = gen::plantCell(plan, cell, 0);
+        std::vector<gen::Plant> drawn, standing;
+        for (const gen::InstanceGroup& g : plants.groups)
+            for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
+                const gen::Instance& in = plants.data[i];
+                (gen::isCar(g.model) ? drawn : standing).push_back({g.model, in.pos, in.yaw, in.scale, in.tint});
+            }
+        std::vector<gen::Plant> kept = drawn;
+        gen::dropCarsInTrees(kept, standing);
+        CHECK(kept.size() == drawn.size());
+        CHECK(gen::cellColliders(plan, cell).cars.size() == drawn.size());
+    }
+}

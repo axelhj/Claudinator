@@ -112,6 +112,13 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         else c.panels.push_back(f);
 
     const Instances plants = plantCell(plan, cell, 0);
+    std::erase_if(c.cars, [&](const Plant& car) {  // as drawn: not those a tree stands in
+        for (const InstanceGroup& g : plants.groups)
+            if (g.model == car.model)
+                for (std::uint32_t i = g.first; i < g.first + g.count; ++i)
+                    if (plants.data[i].pos == car.pos) return false;
+        return true;
+    });
     for (const InstanceGroup& g : plants.groups) {
         float radius = 0.0f, height = 0.0f;
         if (!plantPost(g.model, radius, height)) continue;

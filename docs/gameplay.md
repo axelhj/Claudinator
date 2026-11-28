@@ -57,6 +57,8 @@ pure, with Jolt and no GL, and tested.
 - **Parked cars** in collider cells are dynamic boxes that sleep until touched. Once moved or
   driven, a car is drawn from its body through the skinned path, and its instance is scaled
   to zero.
+  - None stands where a tree's trunk is (`dropCarsInTrees`, in `plantCell`; the colliders
+    keep the cars drawn; tested).
   - Knocked cars go back to their slot when the cell's colliders drop.
   - Driven cars stay until 400 m away.
   - Ground friction is 0.8.
@@ -94,7 +96,10 @@ pure, with Jolt and no GL, and tested.
   - When it lies still (3 s for walkers, 2.5 s for the player), the animator takes the pose
     and plays getting up from the back or from the front.
 - **Pedestrian bodies:** kinematic capsules on their own layer, met only by the player and by
-  rays. Cars knock walkers over by footprint (over 3 m/s), not by contact.
+  rays. Cars knock walkers over by footprint (over 3 m/s), not by contact. Slower and stopped
+  cars are solid to them all the same: a walker in a car's box is moved out, round the car to
+  the side of their way they are on (so they walk round a car on a crossing), else out of the
+  nearest face (a creeping car shoves them; `Walker::keepOutOfCars`, tested).
 - **No wheel contact:** wheels never meet people or limbs, because cars would climb them.
 - **Shots are rays from the camera**, not from the gun: the crosshair is what hits.
 

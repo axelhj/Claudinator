@@ -97,7 +97,14 @@ void run(Walker& w, std::vector<traffic::Obstacle>& cars, float seconds, const s
     for (float time = 0.0f; time < seconds; time += 1.0f / 30.0f) {
         if (each) each(time);
         w.update(t, 1.0f / 30.0f);
+        w.keepOutOfCars(t);
     }
+}
+
+// How far p lies inside car c's box (negative: outside).
+float inside(const traffic::Obstacle& c, glm::vec2 p) {
+    const glm::vec2 d = p - c.pos, r(-c.forward.y, c.forward.x);
+    return std::min(c.halfLength - std::abs(glm::dot(d, c.forward)), c.halfWidth - std::abs(glm::dot(d, r)));
 }
 
 }  // namespace
@@ -169,6 +176,30 @@ TEST_CASE("walker: waits at a crossing for a car, then goes") {
     });
     CHECK(held);
     CHECK((v.lane() == 2 || v.lane() == 3));
+}
+
+TEST_CASE("walker: cars are solid: walks round a stopped one, shoved by a slow one") {
+    SUBCASE("round a car standing across the walkway") {
+        Walker w(loop(), 0, 5.0, 6);
+        std::vector<traffic::Obstacle> cars = {car({30.0f, 0.8f}, {0, 0})};
+        cars[0].forward = {0.0f, 1.0f};  // nosed across the sidewalk
+        float deepest = -1e9f;
+        run(w, cars, 40.0f, [&](float) { deepest = std::max(deepest, inside(cars[0], w.pos())); });
+        CHECK(deepest < 0.0f);
+        CHECK((w.lane() != 0 || w.pos().x > 40.0f));  // got past it
+    }
+    SUBCASE("pushed along by a car creeping into them") {
+        Walker w(loop(), 0, 30.0, 7);
+        const glm::vec2 start = w.pos();
+        std::vector<traffic::Obstacle> cars = {car(start + glm::vec2(0.0f, -4.0f), {0.0f, 0.8f})};
+        float deepest = -1e9f;
+        run(w, cars, 4.0f, [&](float time) {
+            cars[0].pos = start + glm::vec2(0.0f, -4.0f + 0.8f * time);
+            deepest = std::max(deepest, inside(cars[0], w.pos()));
+        });
+        CHECK(deepest < 0.0f);
+        CHECK(w.state() != WalkerState::Down);  // too slow to knock them over
+    }
 }
 
 TEST_CASE("walker: dodges a car at the kerb, flees one on the sidewalk, knocked down gets up") {

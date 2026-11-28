@@ -167,6 +167,20 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
 
 }  // namespace
 
+void dropCarsInTrees(std::vector<Plant>& cars, const std::vector<Plant>& plants) {
+    std::erase_if(cars, [&](const Plant& car) {
+        const glm::vec3 h = carHalfExtents(car.model);
+        const glm::vec2 f(std::sin(car.yaw), std::cos(car.yaw)), r(f.y, -f.x);
+        for (const Plant& t : plants) {
+            if (int(t.model) >= kFirstBush) continue;
+            const glm::vec2 d(t.pos.x - car.pos.x, t.pos.z - car.pos.z);
+            const float margin = 0.3f + 0.35f * t.scale;
+            if (std::abs(glm::dot(d, f)) < h.z + margin && std::abs(glm::dot(d, r)) < h.x + margin) return true;
+        }
+        return false;
+    });
+}
+
 std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
                             const std::vector<Placement>& buildings) {
     std::vector<Plant> out;
