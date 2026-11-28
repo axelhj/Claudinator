@@ -25,7 +25,7 @@ std::vector<double> arcs(const Road& r) {
 }  // namespace
 
 TEST_CASE("highway: a main road into town, over the streets it crosses on a viaduct, no junctions there") {
-    for (std::uint64_t seed : {42ull, 77ull}) {
+    for (std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const RoadNet& net = plan.roads();

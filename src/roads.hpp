@@ -36,6 +36,7 @@ inline constexpr double kRingWidth = 13.0, kArterialWidth = 10.0;
 inline constexpr double kHighwayWidth = 24.0;
 inline constexpr double kHighwayLanes[2] = {3.25, 6.75};  // lane centres off the middle
 inline constexpr double kPlazaClear = 75.0;  // m round the town centre with no streets
+inline constexpr double kParkingWidth = 8.0;  // m: narrower streets (a village's) have no kerbside parking
 
 struct Road {
     RoadKind kind = RoadKind::Arterial;

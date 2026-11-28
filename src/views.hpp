@@ -59,6 +59,7 @@ constexpr View kViews[] = {
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
     {"centre", {-520.0f, 160.0f, 2760.0f}, {-691.0f, 20.0f, 2555.0f}},  // a small centre: a short-block grid, built low
+    {"village", {-9060.0f, 60.0f, 7790.0f}, {-9173.0f, 0.0f, 7911.0f}},  // the nearest village: narrow streets, no parking
     {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},  // villas in a suburb past the ring
     {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},  // downtown streets carrying on past the ring
     {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street

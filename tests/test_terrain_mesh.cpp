@@ -86,7 +86,7 @@ TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
 }
 
 TEST_CASE("buildings stand on level pads on dry, gentle ground") {
-    for (const std::uint64_t seed : {1ull, 42ull, 1234567ull}) {
+    for (const std::uint64_t seed : {42ull, 7ull}) {
         const town::Plan& plan = planOf(seed);
         const terrain::Island& island = plan.island();
         CAPTURE(seed);

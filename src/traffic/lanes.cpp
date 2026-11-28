@@ -92,7 +92,7 @@ glm::dvec2 Lane::dir(double s) const {
 double laneOffset(const town::Road& road) {
     if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];  // the outer lane
     const double quarter = road.width * 0.25;
-    if (road.sidewalk <= 0.0) return quarter;  // no kerbside parking
+    if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;  // no kerbside parking
     return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);  // inside the parked cars
 }
 

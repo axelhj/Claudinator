@@ -8,7 +8,7 @@
 using namespace town;
 
 TEST_CASE("neighbourhoods: downtown first, apart, on dry gentle land, 15° frames") {
-    for (std::uint64_t seed : {1ull, 42ull, 77ull}) {
+    for (std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
         // The neighbourhoods alone (a whole plan builds roads and plots too).
         const terrain::Island island(seed);

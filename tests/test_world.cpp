@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "shared_plan.hpp"
 #include "world.hpp"
 
 #include <doctest.h>
@@ -64,20 +65,20 @@ TEST_CASE("cell distance is to the nearest point of the cell") {
 TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order") {
     const grid::CellCoord cells[] = {{0, 0}, {-1, 0}, {3, -2}, {-20, 17}, {31, -32}};
     std::vector<std::uint64_t> forward, backward;
-    const town::Plan p7(7);
+    const town::Plan& p7 = planOf(7);
     for (int lod = 0; lod < gen::kLodCount; ++lod)
         for (const grid::CellCoord c : cells) forward.push_back(meshHash(gen::generateCell(p7, c, lod)));
     for (int lod = gen::kLodCount - 1; lod >= 0; --lod)
         for (int i = 4; i >= 0; --i)
             backward.insert(backward.begin(), meshHash(gen::generateCell(p7, cells[i], lod)));
     CHECK(forward == backward);
-    CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(8, {3, -2}, 0)));
+    CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(planOf(42), {3, -2}, 0)));
     CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(p7, {3, -1}, 0)));
 }
 
 TEST_CASE("coarser LODs have fewer vertices") {
     const grid::CellCoord downtown{0, -2};
-    const town::Plan plan(1);
+    const town::Plan& plan = planOf(7);
     const std::size_t n0 = gen::generateCell(plan, downtown, 0).size();
     const std::size_t n1 = gen::generateCell(plan, downtown, 1).size();
     const std::size_t n2 = gen::generateCell(plan, downtown, 2).size();

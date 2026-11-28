@@ -193,11 +193,17 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
         }
         if (near == hoods.size()) return -std::numeric_limits<double>::max();
         double edge = reachAt(island, hoods, near, p) - best;
+        // A bisector is never nearer than 0 (outside the reach, edge is less already), nor
+        // than |ab| / 2 - best (so far neighbourhoods are skipped by a squared distance).
+        if (edge <= 0.0) return edge;
+        const glm::dvec2 a = hoods[near].centre;
         for (std::size_t j = 0; j < hoods.size(); ++j) {
             if (j == near || hoods[j].suburb != suburbs) continue;
-            const glm::dvec2 a = hoods[near].centre, b = hoods[j].centre;
+            const glm::dvec2 b = hoods[j].centre, ab = b - a;
+            const double skip = 2.0 * (edge + best);
+            if (glm::dot(ab, ab) > skip * skip) continue;
             const double dj = glm::length(p - b);
-            edge = std::min(edge, (dj * dj - best * best) / (2.0 * glm::length(b - a)));
+            edge = std::min(edge, (dj * dj - best * best) / (2.0 * glm::length(ab)));
         }
         return edge;
     };

@@ -6,15 +6,15 @@
 #include <algorithm>
 #include <cmath>
 
-TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked by roads over land") {
+TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods theirs, linked by roads over land") {
     for (const std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const auto& towns = plan.towns();
         const auto& hoods = plan.hoods();
         REQUIRE(towns.size() >= 4);  // the home town and at least three more
-        CHECK(towns.size() <= std::size_t(town::kTowns + town::kIslandTowns) + 1);
-        int far = 0, unlinked = 0;
+        CHECK(towns.size() <= std::size_t(town::kTowns + town::kIslandTowns + town::kVillages + town::kIslandVillages) + 1);
+        int far = 0, unlinked = 0, villages = 0, farVillages = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
             CAPTURE(t);
@@ -22,17 +22,24 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
             REQUIRE(tw.hoods >= 1);
             for (int h = tw.firstHood; h < tw.firstHood + tw.hoods; ++h) CHECK(hoods[std::size_t(h)].town == int(t));
             if (t == 0) continue;
-            MESSAGE("town " << t << " at " << int(tw.centre.x) << ", " << int(tw.centre.y) << ": " << tw.hoods << " neighbourhoods, from " << tw.linkedTo);
             const double d = glm::length(tw.centre - grid::kTownCentre);
             if (tw.far) {
                 ++far;
+                farVillages += tw.village;
                 CHECK(plan.island().farShore(tw.centre) > 300.0);  // on the second island
+            } else if (tw.village) {
+                ++villages;
             } else {
                 CHECK(d >= town::kTownMin);
                 CHECK(d <= town::kTownMax);
             }
             CHECK(plan.island().shore(tw.centre) > 300.0);
-            for (std::size_t o = 1; o < t; ++o) CHECK(glm::length(tw.centre - towns[o].centre) >= town::kTownSpacing);
+            for (std::size_t o = 1; o < t; ++o)
+                CHECK(glm::length(tw.centre - towns[o].centre) >= (tw.village ? town::kVillageSpacing : town::kTownSpacing));
+            if (tw.village) {  // one neighbourhood of narrow streets, no parking
+                CHECK(tw.hoods == 1);
+                CHECK(hoods[std::size_t(tw.firstHood)].village);
+            }
             if (tw.linkedTo < 0) {  // the island's first: no road yet
                 CHECK(tw.far);
                 CHECK(tw.route.empty());
@@ -49,14 +56,21 @@ TEST_CASE("towns: apart on dry gentle land, their neighbourhoods theirs, linked 
                 for (double f = 0.0; f < 1.0; f += 0.1)
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
         }
-        // One road per link, every one a highway.
-        int links = 0;
+        // One road per link: a highway to a town, a country road to a village.
+        int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
+            if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
             if (r.town != -1) continue;
             ++links;
-            CHECK(r.kind == town::RoadKind::Highway);
+            country += r.kind == town::RoadKind::Arterial;
+            CHECK((r.kind == town::RoadKind::Highway || (r.kind == town::RoadKind::Arterial && r.width == town::kCountryWidth)));
         }
+        MESSAGE("seed " << seed << ": " << towns.size() << " towns, " << villages << " villages on the mainland, " << farVillages
+                        << " on the island, " << links << " links (" << country << " country roads)");
         CHECK(links == int(towns.size()) - 1 - unlinked);
+        CHECK(country == villages + farVillages);
+        CHECK(villages >= 40);  // about 45 on the mainland
+        CHECK(farVillages >= 8);  // about 10 on the second island
         CHECK(far >= 2);  // towns on the second island
         CHECK(unlinked == 1);
         CHECK(plan.roads().towns.size() == towns.size());

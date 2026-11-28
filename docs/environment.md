@@ -38,16 +38,20 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   side towards the town (40–70° round from it, about 30 km away), across a strait 2.2 km wide
   where its axis crosses (`straitMain`, `straitFar`), inside the world. Its landscapes come
   from the mainland's site grid, grown to cover it; fused like the mainland.
-- **Other towns** (`towns.cpp`): up to five, 4.5–13 km out, and up to three on the second
-  island (linked among themselves; the first has no road yet), on dry, gentle, low land, 3.5 km
-  apart and clear of the neighbourhoods and roads already placed. A town is a residential
-  neighbourhood with a small centre and one or two more round it (one may be industrial); a
-  village is one smaller neighbourhood. Each is linked to the nearest town already linked by a
-  road routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the
-  nodes, climbs and mountains cost more, neighbourhoods are skirted; then straightened where
-  the ground allows, corners too tight for a 90 m radius dropped, and the rest rounded where
-  the arc stays clear), each a highway, so every town is reached by highway. Its ends join the nearest street point where it leaves each town. Missions stay in the home
-  town. `--map` also writes a 32 km `-region` map; view `town`.
+- **Other towns** (`towns.cpp`): up to five towns 4.5–13 km out and one on the second
+  island, 3.5 km apart; then villages anywhere on the land, about 45 on the mainland and 10 on
+  the second island, 3 km from any other (seed 42: 45 and 9). All on dry, gentle, low land
+  clear of the neighbourhoods and roads already placed. A town is a residential neighbourhood
+  with a small centre and one or two more round it (one may be industrial); a village is one
+  smaller neighbourhood of narrow streets (6.5 m, 1.5 m sidewalks, no kerbside parking, no
+  square). Each is linked to the nearest town or village already linked on its land by a road
+  routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the nodes,
+  climbs and mountains cost more, neighbourhoods cost 7× a metre so links go round them; then
+  straightened where the ground allows, corners too tight for a 90 m radius dropped, and the
+  rest rounded where the arc stays clear): a town by highway, a village by an 8 m country
+  road. Its ends join the nearest street point where it leaves each town. The second island's
+  first town has no road yet. Missions stay in the home town. `--map` also writes a 32 km
+  `-region` map; views `town`, `village`.
 - **Wild land** (`wild.cpp`): farms only within a belt round each town's roads (the home
   town's 2.5 km, the others' 1.5 km; the edge wandering with noise), and less on high, hilly
   or mountain ground. Beyond

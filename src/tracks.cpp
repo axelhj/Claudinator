@@ -10,8 +10,8 @@ namespace {
 
 constexpr double kCorner = 7.0;  // m, the radius corners are rounded to
 
-// The nearest point of each road, nearest first: the 12 nearest roads and every main road
-// within three times kFarmReach (not kilometres along a field edge to a far one).
+// The nearest point of each road, nearest first: the 12 nearest streets and every main road
+// within three times kFarmReach (none further: not kilometres along field edges).
 std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     std::vector<glm::dvec2> out, main;
     // Roads by the distance to their bounds (never more than to the road), nearest first:
@@ -19,12 +19,13 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     std::vector<std::pair<double, std::size_t>> order;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const RoadNet::Box b = i < net.bounds.size() ? net.bounds[i] : RoadNet::Box{glm::dvec2(-1e18), glm::dvec2(1e18)};
-        order.push_back({glm::length(glm::max(glm::max(b.lo - p, p - b.hi), 0.0)), i});
+        const double bound = glm::length(glm::max(glm::max(b.lo - p, p - b.hi), 0.0));
+        if (bound <= 3.0 * kFarmReach) order.push_back({bound, i});  // no road further counts
     }
     std::sort(order.begin(), order.end());
     std::vector<double> found;  // the non-main roads' distances, a max-heap of the 12 nearest
     for (const auto& [bound, i] : order) {
-        if (bound > 3.0 * kFarmReach && found.size() >= 12 && bound > found.front()) break;
+        if (found.size() >= 12 && bound > found.front()) break;
         const Road& r = net.roads[i];
         double best = std::numeric_limits<double>::max();
         glm::dvec2 at{0.0};
@@ -89,16 +90,18 @@ void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
     }
 }
 
-// On land, never through built land (but near its end, where it meets a street).
+// On land (looked at every 16 m), never through built land (every 8 m; but near its end,
+// where it meets a street).
 bool fits(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, const std::vector<glm::dvec2>& pts) {
     double total = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
     double walked = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const double len = glm::length(pts[i] - pts[i - 1]);
-        for (double s = 0.0; s < len; s += 4.0) {
+        int k = 0;
+        for (double s = 0.0; s < len; s += 8.0, ++k) {
             const glm::dvec2 p = pts[i - 1] + (pts[i] - pts[i - 1]) * (s / len);
-            if (island.ground(p) < 1.0) return false;
+            if (k % 2 == 0 && island.ground(p) < 1.0) return false;
             const Region r = hoodAt(island, hoods, p);
             if (r.hood >= 0 && !r.green && total - (walked + s) > 30.0) return false;
         }

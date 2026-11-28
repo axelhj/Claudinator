@@ -11,7 +11,7 @@ namespace {
 constexpr double kTolerance = 70.0;  // m the simplified road may stray from the grid path
 constexpr double kMinRadius = 90.0;  // m: corners that can't be rounded this wide go, where clear
 constexpr double kMinShore = 60.0;   // m inland, the grid nodes
-constexpr double kRoughSlope = 0.25;  // within 20 m of a node
+constexpr double kRoughSlope = 0.22;  // within 40 m of a node
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 struct Grid {
@@ -34,8 +34,7 @@ struct Grid {
         const terrain::Sample s = island.sample(p);
         if (s.shore <= kMinShore) return;
         for (const glm::dvec2 d : {glm::dvec2(40, 0), glm::dvec2(-40, 0), glm::dvec2(0, 40), glm::dvec2(0, -40)})
-            if (std::abs(island.height(p + d) - s.height) > 40.0 * kRouteMaxSlope * 2.0 ||
-                std::abs(island.height(p + d * 0.5) - s.height) > 20.0 * kRoughSlope)
+            if (std::abs(island.height(p + d) - s.height) > 40.0 * kRoughSlope)
                 return;  // a cliff or a rough slope near: a road there would lean steeply
         height[std::size_t(i)] = s.height;
         extra[std::size_t(i)] = penalty(p) + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];

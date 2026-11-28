@@ -73,7 +73,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     for (std::size_t ri = 0; ri < roads.size(); ++ri) {
         const town::Road& road = roads[ri];
         if (road.kind != town::RoadKind::Street && road.kind != town::RoadKind::Collector) continue;
-        if (road.sidewalk <= 0.0 || road.pts.size() < 2) continue;
+        if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
         glm::dvec2 rlo(1e18), rhi(-1e18);
         for (const glm::dvec2& p : road.pts) rlo = glm::min(rlo, p), rhi = glm::max(rhi, p);
         if (rhi.x < lo.x || rlo.x > hi.x || rhi.y < lo.y || rlo.y > hi.y) continue;

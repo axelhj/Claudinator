@@ -26,7 +26,8 @@ struct Style {
     float both;                 // chance a branch point sends a street to both sides
     float sub;                  // chance a branch gets branches of its own
 };
-Style styleOf(grid::Zone z) {
+Style styleOf(grid::Zone z, bool village) {
+    if (village) return {6.5, 1.5, 55.0, 100.0, 70.0, 220.0, 0.1, 0.45f, 0.4f};  // narrow lanes
     switch (z) {
         case grid::Zone::Office: return {12.0, 3.0, 110.0, 170.0, 80.0, 220.0, 0.04, 0.3f, 0.2f};
         case grid::Zone::Industrial: return {12.0, 1.5, 150.0, 230.0, 120.0, 320.0, 0.012, 0.4f, 0.15f};
@@ -370,8 +371,8 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     Ctx c{island, hoods, hood, Rng(rng::hash(island.seed(), 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
-    const Style st = styleOf(h.zone);
-    const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb;
+    const Style st = styleOf(h.zone, h.village);
+    const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
     // The collector: both ways from the centre along the frame's u, then stitched.
     const double heading = h.angle + c.r.uniform(-0.2f, 0.2f);

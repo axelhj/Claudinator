@@ -50,6 +50,7 @@ struct Neighbourhood {
     bool suburb = false;    // Residential: villas round downtown (placed last)
     double centreReach = 0.0;  // > 0: a small centre this far round `centre`
     int town = 0;              // its town (towns.hpp); 0 = the home town
+    bool village = false;      // a village's: narrow streets, no kerbside parking
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

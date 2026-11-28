@@ -12,7 +12,9 @@ own, each at least about 11 min of work.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
   - The canopy shell reads as lumps from low angles.
-- **Layout:** office neighbourhoods grow few streets.
+- **Layout:**
+  - Office neighbourhoods grow few streets.
+  - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
 - **Performance:** cell meshes could use early depth tests (as trees do), but their fences
   discard and would need their own draw.
 
@@ -20,10 +22,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **53 A bigger world** (continued):
-  - 53j **Many villages:** about 45 villages on the mainland and 10 on the second island;
-    village streets narrower than the suburbs' and downtown's. Highways link the towns and
-    cities; a village hangs off the nearest by a two-lane country road (assumed: 45 highways
-    would web the land).
   - 53k **More cities:** two more downtowns on the mainland and two on the second island, each
     with high-rises (lower than the home town's) and neighbourhoods round them.
   - 53e **The big bridge:** the highway crosses the strait on a long bridge (a tall
@@ -60,7 +58,8 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
   - 66a **Airfields:** an airstrip well out from the larger cities with a big barn-style
     hangar and a Cessna-size plane or a business jet in it; a distant air force base with a
     fighter. On the map.
-  - 66b **Planes:** W/S throttle, A/D roll, up/down arrows pitch, left/right arrows rudder,
+
+  - 66b **Planes:** W/S throttle, left/right arrows roll, up/down arrows pitch, a/d arrows rudder,
     Q the landing gear, Space wheel brakes and airbrake; lift from speed (off at about 250
     km/h); top speed 350 km/h (Cessna), 900 (jet), Mach 2.5 (fighter).
   - 66c **News helicopter:** on a small building's roof (a fixed place in the home town); E
@@ -68,7 +67,7 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
 - **67 Railway:**
   - 67a **Track:** a loop round the mainland near the coast, inland where the coast is hilly
     or to pass the cities; graded, on banks and bridges, crossing roads.
-  - 67b **Trains:** stations (a building and a platform with a track each side); a high-speed
+  - 67b **Trains:** stations (a building by the track and a platform at each side); a high-speed
     train every minute or so, stopping 15 s; E boards it; a faint sound close by.
 - **68 People up close** (within about 15 m, by cost):
   - 68a **Detailed bodies:** a smooth high-poly body and face in place of the boxy one.
