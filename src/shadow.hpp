@@ -18,7 +18,7 @@ inline const glm::vec3 kSunDir = glm::normalize(glm::vec3(0.45f, 0.8f, 0.3f));
 constexpr int kCascades = 2;
 constexpr int kMapSize = 2048;  // texels per side, per cascade
 // View-depth bounds of the cascades: [0] near, then the far edge of each cascade.
-constexpr std::array<float, kCascades + 1> kSplits = {0.1f, 30.0f, 180.0f};
+constexpr std::array<float, kCascades + 1> kSplits = {0.1f, 40.0f, 320.0f};
 // How far toward the sun the map extends beyond the sphere, to catch tall casters.
 constexpr float kCasterReach = 600.0f;
 

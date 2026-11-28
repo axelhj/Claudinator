@@ -50,8 +50,9 @@ out vec4 oColor;
 // 3x3 taps of bilinear 2x2 compares: a smooth ~4-texel-wide penumbra.
 float sampleCascade(int i, vec3 pos, vec3 n) {
     // Normal offset scaled by texel size keeps flat and sloped surfaces free of acne. While a
-    // LOD fades (lod_fade.glsl) only the new LOD casts, and the old one's walls lie a little
-    // inside it (frames, recesses): reach past that gap so neither darkens the other.
+    // LOD fades (lod_fade.glsl) only the new LOD casts (shading itself rightly), and the old
+    // one's walls and roofs may lie inside its cornices, balconies and roof boxes: the old one
+    // looks up past them (uShadowSlack) so it does not darken.
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;

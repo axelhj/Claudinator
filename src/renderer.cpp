@@ -28,6 +28,7 @@ void setFloats(const gl::Program& p, const char* name, const float* v, int count
 // Light clip space [-1,1]^3 -> shadow-map texture coordinates and depth [0,1]^3.
 const glm::mat4 kClipToTexture{0.5f, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0.5f, 0, 0.5f, 0.5f, 0.5f, 1};
 
+constexpr float kFadeSlack = 2.5f;  // m: a fading-out cell mesh's shadow lookup, past the new LOD's parts (pbr.frag)
 constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                    {0.45f, 0.6f, 1.0f}};
 
@@ -67,7 +68,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             glUniform3fv(tintLoc, 1, glm::value_ptr(t));
         }
         glUniform1i(ditherLoc, dither);
-        glUniform1f(slackLoc, dither ? 0.6f : 0.0f);
+        glUniform1f(slackLoc, dither == 2 ? kFadeSlack : 0.0f);  // the old LOD clears the new one's casters
         glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());

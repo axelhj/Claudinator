@@ -22,10 +22,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
-- **57 Shadows:**
-  - 57a **LOD switch shadows:** buildings still flash a dark shadow briefly as their LOD
-    switches while flying (shorter than before the shadow slack).
-  - 57b **Tree shadows:** tree shadows pop in quite near; cast them further out.
 - **61 Driving:**
   - 61a **Tyres:** grip that peaks and falls off with slip (sliding grips less than rolling,
     so a handbrake slide takes time to catch), the front saturating first at speed
