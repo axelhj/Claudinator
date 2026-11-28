@@ -211,7 +211,9 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
     and joins it or ends a point sooner (`settleDeadEnds`). Nothing is allowed to cross a
     road or turn back on itself.
 - **Banks:** the outer edges slope down to the ground in a 1.6 m bank of terrain material
-  (grass, or paving downtown), ending just under the ground. Under them is a skirt.
+  (grass, or paving downtown), ending just under the ground. Under them is a skirt. The
+  round end of a road that meets nothing (a collector stopping in a field) and a cul-de-sac
+  bulb drawn without its sidewalk ring (far off) have a bank all round too (tested).
   Roads lie at small lifts by kind (ring over arterial over collector over street), so
   where a carriageway's edge crosses another road's mouth it has no bank and an asphalt
   skirt: a faint lip, not a pale line across the lower road (tested).

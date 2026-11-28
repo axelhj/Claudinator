@@ -110,6 +110,13 @@ struct Near {
             if (&net->roads[v.road] == r) return &v;
         return nullptr;
     }
+    // Another road passes through p (a junction there).
+    bool meets(glm::dvec2 p, const town::Road* self) const {
+        for (const town::Road* o : roads)
+            for (std::size_t k = 1; o != self && k < o->pts.size(); ++k)
+                if (town::segmentDistance(p, o->pts[k - 1], o->pts[k]) < 0.01) return true;
+        return false;
+    }
     // Over p, road r is up on its viaduct.
     bool raisedAt(const town::Road* r, glm::dvec2 p) const {
         const town::Viaduct* v = deckOf(r);

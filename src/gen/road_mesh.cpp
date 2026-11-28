@@ -204,8 +204,11 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
 // A disc of asphalt (radius r) at p, following the road height (roadHeight at every vertex,
 // like the strips): rings ~3 m apart, so a wide cul-de-sac bulb lies on a slope instead of
 // standing over it as one flat plate.
-// `level`: flat at that height instead (a graded road's).
-void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN()) {
+// `level`: flat at that height instead (a graded road's). `bank`: a grass bank round it down to
+// the ground, as the strips have (a road's loose end, a bulb with no sidewalk ring round it, as
+// far off: else it floats).
+void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN(),
+          bool bank = false) {
     c.m.surface = c.asphalt;
     const int seg = r > 4.0 ? 16 : 12;  // the same at every LOD, so the area doesn't change
     const int rings = std::max(1, int(std::ceil(r / 3.0)));
@@ -227,6 +230,21 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numer
             c.m.tri(a, b, e, uv(ring, k), uv(ring, k + 1), uv(ring + 1, k + 1));
             c.m.tri(a, e, d, uv(ring, k), uv(ring + 1, k + 1), uv(ring + 1, k));
         }
+    }
+    if (!bank) return;
+    c.m.surface = kBankSurface;
+    const double sink = 0.08 + c.lodLift();
+    const auto foot = [&](int k) {
+        const double a = 2.0 * kPi * k / seg;
+        const glm::dvec2 q = p + (r + kBank) * glm::dvec2(std::cos(a), std::sin(a));
+        return std::pair{c.local(q, c.island.ground(q) - sink), glm::vec2(0.0f, c.city ? c.city->paved(q) : 0.0f)};
+    };
+    for (int k = 0; k < seg; ++k) {
+        const auto [qa, ta] = foot(k);
+        const auto [qb, tb] = foot(k + 1);
+        const glm::dvec2 rim = p + r * glm::dvec2(std::cos(2.0 * kPi * k / seg), std::sin(2.0 * kPi * k / seg));
+        const glm::vec2 t(0.0f, c.city ? c.city->paved(rim) : 0.0f);
+        c.quad(at(rings, k), at(rings, k + 1), qb, qa, t, t, tb, ta, glm::vec3(0.0f, 1.0f, 0.0f));
     }
 }
 
@@ -309,7 +327,10 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
             const double here = std::abs(halfTurn(r, i)) * hw;
             const bool tight = (i > 0 && here + std::abs(halfTurn(r, i - 1)) * hw > 0.9 * prev) ||
                                (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
-            if (r.grade.empty() || std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05) disc(c, p, hw, lift - 0.01);
+            // A loose end (no road meets it, not a cul-de-sac): half its disc stands past the road.
+            const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
+            if (r.grade.empty() || std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05)
+                disc(c, p, hw, lift - 0.01, std::numeric_limits<double>::quiet_NaN(), loose);
             else if (tight)  // out to the mitre, between the 16-gon's corners too
                 disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));
         }
@@ -333,8 +354,9 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
     if (r.deadEnd && c.owns(r.pts.back())) {
-        disc(c, r.pts.back(), bulbRadius(r), lift - 0.005);
-        if (r.sidewalk > 0.0 && c.lod < 2) bulbWalk(c, r), bulbJoins(c, near, r);
+        const bool walk = r.sidewalk > 0.0 && c.lod < 2;
+        disc(c, r.pts.back(), bulbRadius(r), lift - 0.005, std::numeric_limits<double>::quiet_NaN(), !walk);
+        if (walk) bulbWalk(c, r), bulbJoins(c, near, r);
     }
     c.asphalt = kAsphalt;
 }

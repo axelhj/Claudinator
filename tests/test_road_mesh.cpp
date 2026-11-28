@@ -348,3 +348,33 @@ TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (
     }
     CHECK(cases > 20);
 }
+
+TEST_CASE("road meshes: a loose road end's round end has a bank down to the ground (else it floats)") {
+    RoadMeshes& m = sharedMeshes();
+    const std::vector<town::Road>& roads = m.plan.roads().roads;
+    int checked = 0;
+    for (std::size_t i = 0; i < roads.size() && checked < 12; ++i)
+        for (const bool back : {false, true}) {
+            const town::Road& r = roads[i];
+            if ((back && r.deadEnd) || r.pts.size() < 2 || r.kind == town::RoadKind::Ring) continue;
+            const glm::dvec2 e = back ? r.pts.back() : r.pts.front();
+            const glm::dvec2 in = back ? r.pts[r.pts.size() - 2] : r.pts[1];
+            bool junction = false;
+            for (std::size_t j = 0; j < roads.size() && !junction; ++j)
+                for (std::size_t k = 1; j != i && k < roads[j].pts.size() && !junction; ++k)
+                    junction = town::segmentDistance(e, roads[j].pts[k - 1], roads[j].pts[k]) < 0.01;
+            if (junction) continue;
+            // The bank's foot, a little under the ground, past the end.
+            const glm::dvec2 p = e + glm::normalize(e - in) * (r.width * 0.5 + roadparts::kBank);
+            const grid::CellCoord cell = grid::cellAt(e.x, e.y);
+            const glm::dvec2 o = grid::cellOrigin(cell);
+            bool foot = false;
+            for (const Vertex& v : m.cell({cell.x, cell.z}).v)
+                foot = foot || (v.material == std::uint32_t(Material::Ground) &&
+                                glm::length(o + glm::dvec2(v.pos.x, v.pos.z) - p) < 1.5 &&
+                                std::abs(v.pos.y - m.plan.island().ground(p)) < 0.3);
+            CHECK_MESSAGE(foot, "loose end at ", e.x, " ", e.y);
+            ++checked;
+        }
+    CHECK(checked >= 10);
+}
