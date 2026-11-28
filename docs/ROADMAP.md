@@ -24,10 +24,6 @@ Playtest after step 45 (seed 42), grouped. Quick fixes first, the bigger world l
     crossbar. Scans of seed 42's carriageways, sidewalks and kerb faces near wide junctions
     find none (and the pale lines across junction mouths are fixed), so it needs the place:
     a position or a shot from the playtest.
-- **54 Surfaces** (done after 53b, before 53c): the plaza's concrete paving looks right;
-  bring the rest up to it.
-  - 54c **Rocky ground:** hillside rock reads as a pale salt flat; give it rock's darker,
-    broken look (strata, scree, shading by slope) at every distance.
 - **53 A bigger world** (10 times wider each way; parts may split further once measured):
   - 53c **More towns:** the countryside gets several smaller towns and villages, linked to
     the town by highways and to each other by arterials; missions stay round the town. The

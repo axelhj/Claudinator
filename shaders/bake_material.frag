@@ -40,7 +40,14 @@ float fbm(vec2 p, int cells, int salt) {
 
 // Distance (in cells) to the nearest border between jittered Voronoi cells, `cells` across the
 // tile; wraps with the tile. Borders run at every angle, unlike value-noise contours.
+float voronoiEdge(vec2 p, int cells, int salt, out float tone);
 float voronoiEdge(vec2 p, int cells, int salt) {
+    float tone;
+    return voronoiEdge(p, cells, salt, tone);
+}
+
+// The same, and a value in [0, 1) per cell (`tone`).
+float voronoiEdge(vec2 p, int cells, int salt, out float tone) {
     vec2 q = p / kMaterialTile * float(cells);
     ivec2 base = ivec2(floor(q));
     ivec2 period = ivec2(cells);
@@ -50,7 +57,7 @@ float voronoiEdge(vec2 p, int cells, int salt) {
         ivec2 c = base + ivec2(i % 3 - 1, i / 3 - 1);
         points[i] = vec2(c) + vec2(hash(c, period, salt), hash(c, period, salt + 1)) * 0.9 + 0.05;
         float d = dot(points[i] - q, points[i] - q);
-        if (d < best) best = d, nearest = points[i];
+        if (d < best) best = d, nearest = points[i], tone = hash(c, period, salt + 2);
     }
     float edge = 1e9;  // distance to the bisector with every other point
     for (int i = 0; i < 9; ++i) {
@@ -166,11 +173,12 @@ Surface material(int id, vec2 p) {
         // warped Voronoi plates (value-noise contours wind in axis-aligned loops), grit.
         float big = fbm(p, 4, 190), fine = fbm(p, 64, 200);
         vec2 q = p + 0.12 * vec2(fbm(p, 8, 220) - 0.5, fbm(p, 8, 230) - 0.5);  // still tiles
-        float plates = voronoiEdge(q, 3, 210), chips = voronoiEdge(q, 8, 240);
+        float plateTone;
+        float plates = voronoiEdge(q, 3, 210, plateTone), chips = voronoiEdge(q, 8, 240);
         float crack = max(1.0 - smoothstep(0.0, 0.03, plates),
                           0.5 * (1.0 - smoothstep(0.0, 0.04, chips)));
         s.albedo = mix(vec3(0.12, 0.11, 0.1), vec3(0.21, 0.19, 0.16), big) * (0.85 + 0.3 * fine);
-        s.albedo *= 1.0 - 0.45 * crack;
+        s.albedo *= (0.7 + 0.6 * plateTone) * (1.0 - 0.45 * crack);  // each block its own tone
         s.roughness = 0.85;
         s.height = 0.05 * big + 0.01 * fine - 0.02 * crack;
         s.ao = 1.0 - 0.4 * crack;

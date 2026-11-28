@@ -86,6 +86,9 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     float threshold = 0.33 + 0.26 * (n4 - 0.5) + 0.12 * wobble;
     float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
     rock = max(rock, 0.85 * smoothstep(250.0, 320.0, h + 80.0 * wobble));
+    // Outcrops end in a crisp, broken edge against the grass (a soft blend read as a stain).
+    float edgeN = terrainNoise(r1 * world / 1.3 + 9.0) - 0.5;
+    rock = smoothstep(0.38, 0.62, rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, length(dFdx(world)) + length(dFdy(world)))));
 
     // Top-down layers; the render origin is a whole number of cells, so pos.xz tiles like world.
     vec2 uv = pos.xz / kMaterialTile;
@@ -120,6 +123,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     grass = mix(grass, earth, bare);
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
+    // Scree: grey gravel fans on the slopes just below the rock, grass tufts through it.
+    float scree = smoothstep(threshold - 0.16, threshold - 0.04, slope) * (1.0 - sand);
+    scree *= smoothstep(0.45, 0.65, 0.6 * n5 + 0.4 * n1);
+    vec3 gravel = vec3(0.15, 0.145, 0.13) * (0.8 + 0.4 * mix(n0, 0.5, faded)) * (1.0 + 0.08 * m);
+    grass = mix(grass, gravel, 0.85 * scree * (1.0 - 0.5 * tufts));
+
     TerrainSurface t;
     t.albedo = mix(grass, sandC, sand);
     t.roughness = mix(gA.a, sandR, sand);
@@ -141,8 +150,23 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
         vec4 a2 = w.x * texture(uAlbedo, vec3(turn * pos.zy * s2, float(kRockLayer))) +
                   w.y * texture(uAlbedo, vec3(turn * pos.xz * s2, float(kRockLayer))) +
                   w.z * texture(uAlbedo, vec3(turn * pos.xy * s2, float(kRockLayer)));
-        a = mix(a, a2, 0.5);
-        a.rgb *= 0.8 + 0.4 * n4;
+        // Multiplied (by the second's contrast) rather than averaged, so both keep their cracks.
+        float rockMean = max(luma(textureLod(uAlbedo, vec3(0.5, 0.5, float(kRockLayer)), 12.0).rgb), 1e-3);
+        a.rgb *= clamp(luma(a2.rgb) / rockMean, 0.4, 1.6);
+        a.rgb *= (0.8 + 0.4 * n4) * vec3(0.8, 0.84, 0.88);  // cool grey, not the grass's warmth
+        // Faces (steep, seen from the side) show strata a few metres thick, warped, and
+        // gullies running down them; steeper is darker. Gentle rock (peaks) is rubble.
+        float face = smoothstep(0.3, 0.7, slope);
+        float strata = 0.6 * terrainNoise(vec2(h / 3.2 + 1.5 * wobble, 0.5)) + 0.4 * terrainNoise(vec2(h / 11.0 + n3, 7.5));
+        vec2 down = normalize(geomN.xz + vec2(1e-5));
+        float gully = terrainNoise(vec2(dot(world, vec2(-down.y, down.x)) / 3.5, h / 30.0) + 11.0);
+        a.rgb *= mix(1.0, 0.7 + 0.5 * strata, face) * (1.0 - 0.35 * face * smoothstep(0.6, 0.8, gully));
+        a.rgb *= mix(1.05, 0.72, smoothstep(0.35, 0.9, slope));
+        float rubble = smoothstep(0.25, 0.75, n0);
+        a.rgb *= mix(1.0, 0.75 + 0.5 * rubble, (1.0 - face) * (1.0 - faded));
+        float lichen = smoothstep(0.55, 0.75, terrainNoise(r1 * world / 6.0 + 3.0));
+        a.rgb = mix(a.rgb, a.rgb * vec3(0.85, 0.95, 0.7), 0.6 * lichen);
+        a.rgb *= 1.0 + m * (0.06 + 0.08 * faded);
         vec4 dx = texture(uDetail, ux), dy = texture(uDetail, uy), dz = texture(uDetail, uz);
         vec2 tx = dx.xy * 2.0 - 1.0, ty = dy.xy * 2.0 - 1.0, tz = dz.xy * 2.0 - 1.0;
         vec3 rn = normalize(geomN + w.x * vec3(0.0, tx.y, tx.x) + w.y * vec3(ty.x, 0.0, ty.y) +
