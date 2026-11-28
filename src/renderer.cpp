@@ -131,7 +131,7 @@ bool Renderer::init(const std::string& shaderDir) {
     shaderDir_ = shaderDir;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
-    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -164,6 +164,7 @@ void Renderer::reloadShaders() {
                              {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
                              {clouds_.march, "fullscreen.vert", "clouds.frag"},
+                             {clouds_.blur, "fullscreen.vert", "cloud_blur.frag"},
                              {clouds_.up, "fullscreen.vert", "cloud_up.frag"},
                              {tonemap_, "fullscreen.vert", "tonemap.frag"},
                              {shadow_, "shadow.vert", "shadow.frag"},
@@ -375,13 +376,21 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), cloudTime,
                 skyBake_.envMap(), emptyVao_.get());
-    markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
-    particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
+    // Markers and smoke stay near the ground, under the cloud layer: seen from below it they
+    // lie in front of every cloud, so they go over the clouds; from above, the clouds over them.
+    const auto lowLights = [&] {
+        markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
+        particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
+    };
+    constexpr float kCloudBase = 1200.0f;  // = clouds.glsl
+    const bool underClouds = camera.pos.y < kCloudBase;
+    if (!underClouds) lowLights();
     gpuTimer_.mark(kGpuOcean);
 
     // Clouds over everything, marched up to the opaque scene's depth (the sea lies below them).
     clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
                  cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
+    if (underClouds) lowLights();
     gpuTimer_.mark(kGpuClouds);
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);

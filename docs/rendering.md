@@ -18,7 +18,8 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Mission markers** (`markers`): additive light after the sea, depth-tested but not
   written. Built on the CPU each frame and pulled from a storage buffer.
 - **Smoke and fire** (`fx/particles`, pure; `particle_pass`): camera-facing quads after the
-  markers, sorted back to front and blended premultiplied, so smoke covers what is behind it
+  markers (both after the clouds while the camera is under the cloud base, before them above
+  it: they stay near the ground), sorted back to front and blended premultiplied, so smoke covers what is behind it
   and fire (alpha 0) adds light. Round lumpy puffs, each turned by a seed. Smoke is lit by the
   sun on a sphere-ish normal plus the sky; both fade where they cut into the scene (soft
   particles on the sea's depth copy). Puffs rise, drift with the wind and grow; flames are
@@ -176,7 +177,9 @@ hardest against each other.
   - Short steps (30 m, longer with distance) once inside a cloud, so the per-pixel jitter
     shows no coarse grain up close.
 - **Half resolution** (`cloud_pass`):
-  - The march writes colour and a depth limit at half size.
+  - The march writes colour and a depth limit at half size. Its step jitter is interleaved
+    gradient noise (white noise left clumps that read as dots up close).
+  - `cloud_blur.frag` averages 3×3 half-size texels by their limits, so the jitter is smooth.
   - `cloud_up.frag` composites, weighting the four texels round a pixel by their depth, so
     edges stay sharp at buildings.
   - This costs about a third: inside a cloud 1.6 ms, from the ground 0.6 ms.

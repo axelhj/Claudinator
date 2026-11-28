@@ -20,8 +20,6 @@ own, each at least about 11 min of work.
 Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
 
 - **60 Quick fixes:**
-  - 60a **Smoke and clouds:** smoke is drawn in front of clouds; the cloud dither and
-    dottiness seen up close are back.
   - 60b **Cars and people:** pedestrians walk through cars (slow and parked cars should block
     and shove them); parked and traffic cars may spawn in a tree (then they are left out).
 - **53 A bigger world** (continued):

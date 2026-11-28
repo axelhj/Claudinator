@@ -28,11 +28,11 @@ void main() {
         vec4 p = uInvViewProj * vec4(vNdc, d, 1.0);
         maxT = length(p.xyz / p.w - uCameraPos);
     }
-    // A random step offset per pixel turns banding into fine grain.
-    uvec2 q = uvec2(gl_FragCoord.xy);
-    uint hsh = (q.x * 1973u + q.y * 9277u) * 26699u;
-    hsh ^= hsh >> 15; hsh *= 0x2c1b3c6du; hsh ^= hsh >> 12;
-    float jitter = float(hsh & 0xffffu) / 65536.0;
+    // A step offset per pixel turns banding into fine grain: interleaved gradient noise, whose
+    // neighbours differ evenly, so the composite's small filter averages it away (white noise
+    // left clumps, seen as dots up close).
+    vec2 q = gl_FragCoord.xy;
+    float jitter = fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715))));
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
     oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
     oLimit = min(maxT, kSkyLimit);

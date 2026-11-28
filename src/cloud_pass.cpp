@@ -34,6 +34,12 @@ void CloudPass::draw(GLuint targetFbo, glm::ivec2 size, const glm::mat4& invView
         glNamedFramebufferDrawBuffers(id, 2, buffers);
         if (glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
             std::fprintf(stderr, "cloud framebuffer incomplete (%dx%d)\n", half.x, half.y);
+        glCreateTextures(GL_TEXTURE_2D, 1, &id);
+        blurred_ = gl::Texture(id);
+        glTextureStorage2D(id, 1, GL_RGBA16F, half.x, half.y);
+        glCreateFramebuffers(1, &id);
+        blurFbo_ = gl::Framebuffer(id);
+        glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, blurred_.get(), 0);
     }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
@@ -49,14 +55,19 @@ void CloudPass::draw(GLuint targetFbo, glm::ivec2 size, const glm::mat4& invView
     glUniform1f(glGetUniformLocation(march.get(), "uCloudTime"), cloudTime);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
+    glBindFramebuffer(GL_FRAMEBUFFER, blurFbo_.get());
+    glUseProgram(blur.get());
+    glBindTextureUnit(10, color_.get());
+    glBindTextureUnit(11, limit_.get());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
     glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
     glViewport(0, 0, size.x, size.y);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_SRC_ALPHA);  // + light, behind x transmittance
     glUseProgram(up.get());
     setCommon(up, invViewProj, cameraPos);
-    glBindTextureUnit(10, color_.get());
-    glBindTextureUnit(11, limit_.get());
+    glBindTextureUnit(10, blurred_.get());
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDisable(GL_BLEND);
 }
