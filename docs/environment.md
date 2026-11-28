@@ -290,8 +290,10 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   - LOD 1: glass panes on a plain wall.
   - LOD 2: a painted facade.
 - **Windows** are interior-mapped: a room shows behind the glass.
-- **Pads:** the pad is the highest ground under the footprint, with a foundation skirt down
-  to the ground.
+- **Pads:** the pad is the highest ground under the footprint (everything standing on the
+  ground, a Victorian's turret too: tested). Each wall on the pad carries on down to the
+  ground as concrete foundation, so the base follows the building's outline; a box round it
+  all showed grass inside where the building didn't fill it.
 - **Porches** (Victorian):
   - On the door bay, clear of bay windows and the turret.
   - A deck flush with the door's 3 cm threshold, and steps centred on the door.

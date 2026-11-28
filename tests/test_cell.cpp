@@ -258,3 +258,26 @@ TEST_CASE("flex buildings: one or two per residential and office neighbourhood, 
     CHECK(nearSquare >= 12);
     CHECK(built >= int(perHood.size()));
 }
+
+TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad is sampled there)") {
+    const town::Plan& plan = plan42();
+    int turrets = 0, checked = 0;
+    for (int z = -8; z <= 8; z += 2)
+        for (int x = -8; x <= 8; x += 2)
+            for (const Placement& p : planCell(plan, {x, z})) {
+                std::vector<Vertex> v;
+                MeshBuilder m(v);
+                generateBuilding(m, p.type, p.seed, p.lot, 0, 0);
+                float out = 0.0f;  // (trim, steps and mullions stand a little proud)
+                for (const Vertex& q : v)
+                    if (q.pos.y < 0.01f)
+                        out = std::max({out, p.footprint.min.x - q.pos.x, q.pos.x - p.footprint.max.x,
+                                        p.footprint.min.y - q.pos.z, q.pos.z - p.footprint.max.y});
+                CHECK_MESSAGE(out < 1.0f, "type ", int(p.type), " seed ", p.seed);
+                const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
+                turrets += p.type == BuildingType::Victorian && params.victorian.turret;
+                ++checked;
+            }
+    CHECK(checked > 200);
+    CHECK(turrets > 3);
+}

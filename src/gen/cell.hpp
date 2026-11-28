@@ -3,8 +3,8 @@
 // in it: the zone picks the type, the plot's front faces its street, and houses and barns are
 // a little askew. Offices and warehouses take a front part of their plot, houses stand at a
 // seeded setback with a back yard. Every building stands at the highest ground under its own
-// footprint (not the plot), with a foundation skirt round its ground-floor outline down to the
-// lowest; buildings on the beach or on ground that drops more than kMaxPadDrop stay unbuilt.
+// footprint (not the plot), each of its walls on the ground carrying on down to the lowest as
+// a foundation; buildings on the beach or on ground that drops more than kMaxPadDrop stay unbuilt.
 #pragma once
 
 #include "gen/building.hpp"

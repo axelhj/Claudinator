@@ -234,6 +234,28 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
 
 }  // namespace
 
+Footprint victorianFootprint(const VictorianParams& p) {
+    Footprint f = p.box;
+    if (p.porch) {  // the porch stands in front of the box
+        const float d = p.porchDepth;
+        switch (p.front) {
+            case 0: f.max.y += d; break;
+            case 1: f.max.x += d; break;
+            case 2: f.min.y -= d; break;
+            default: f.min.x -= d; break;
+        }
+    }
+    if (p.turret) {  // as generate places it
+        const Wall fw = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
+        const float side = p.turretCorner == 0 ? -1.0f : 1.0f;
+        const glm::vec3 corner = fw.frame.at(p.turretCorner == 0 ? 0.0f : fw.width, 0, 0);
+        const glm::vec3 tc = corner + glm::normalize(fw.frame.out + side * fw.frame.right) * (kTurretR * 0.55f);
+        f.min = glm::min(f.min, glm::vec2(tc.x, tc.z) - kTurretR);
+        f.max = glm::max(f.max, glm::vec2(tc.x, tc.z) + kTurretR);
+    }
+    return f;
+}
+
 std::vector<LocalBox> porchBoxes(const VictorianParams& p) {
     if (!p.porch) return {};
     const PorchLayout q = porchLayout(p);

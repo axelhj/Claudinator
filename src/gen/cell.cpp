@@ -87,24 +87,32 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
     return true;
 }
 
-// Foundation skirt: stone-coloured walls round the outline of the building's ground-level
-// vertices [first, end) (still at y ~ 0), from p.footing up to p.base. The terrain around the
-// building stays as it is; only the building's own base shows where the ground falls away.
+// Foundation skirt: each wall standing on the pad (a vertical triangle of [first, end) with its
+// bottom edge at y = 0, the building still on y = 0) carries on down to p.footing in stone-
+// coloured concrete, so the base follows the building's own outline (a turret, a porch's deck)
+// with nothing open between (a box round it all showed the ground inside where the building
+// didn't fill it). Faces narrower than 0.25 m (mullions, trim) stand in front of a wall that
+// has one. The terrain round the building stays as it is.
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
-    glm::vec2 mn(1e9f), mx(-1e9f);
-    for (std::size_t i = first; i < v.size(); ++i)
-        if (v[i].pos.y <= 0.3f) {
-            mn = glm::min(mn, glm::vec2(v[i].pos.x, v[i].pos.z));
-            mx = glm::max(mx, glm::vec2(v[i].pos.x, v[i].pos.z));
-        }
-    if (mn.x > mx.x) return;
-    const glm::vec2 c = (mn + mx) * 0.5f, h = (mx - mn) * 0.5f;
-    const float hh = (p.base - p.footing) * 0.5f, y = p.footing + hh;
     const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
-    addQuad(v, {mx.x, y, c.y}, {0, hh, 0}, {0, 0, h.y}, side);  // +x
-    addQuad(v, {mn.x, y, c.y}, {0, 0, h.y}, {0, hh, 0}, side);  // -x
-    addQuad(v, {c.x, y, mx.y}, {h.x, 0, 0}, {0, hh, 0}, side);  // +z
-    addQuad(v, {c.x, y, mn.y}, {0, hh, 0}, {h.x, 0, 0}, side);  // -z
+    const float half = (p.footing - p.base) * 0.5f;  // < 0: the building is lifted by p.base after
+    const std::size_t end = v.size();
+    for (std::size_t i = first; i + 2 < end; i += 3) {
+        const glm::vec3 t[3] = {v[i].pos, v[i + 1].pos, v[i + 2].pos};
+        const glm::vec3 fn = glm::cross(t[1] - t[0], t[2] - t[0]);
+        const float area = glm::length(fn);
+        if (area < 1e-6f || std::abs(fn.y) > 0.2f * area) continue;  // not a wall
+        int low[3], n = 0;
+        for (int k = 0; k < 3; ++k)
+            if (std::abs(t[k].y) < 0.01f) low[n++] = k;
+        if (n != 2) continue;
+        const glm::vec3 a = t[low[0]], b = t[low[1]];
+        glm::vec3 u = (b - a) * 0.5f;
+        if (glm::length(u) < 0.125f) continue;
+        const glm::vec3 w(0.0f, half, 0.0f);
+        if (glm::dot(glm::cross(u, w), fn) < 0.0f) u = -u;
+        addQuad(v, (a + b) * 0.5f + w, u, w, side);
+    }
 }
 
 }  // namespace

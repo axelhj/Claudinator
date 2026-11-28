@@ -19,9 +19,6 @@ own, each at least about 11 min of work.
 ## Next
 Playtest after step 45 (seed 42), grouped. In this order.
 
-- **58 Ground fixes:**
-  - 58b **Grass in a foundation:** one house's plinth stands above the ground but the
-    terrain shows through its top (grass inside the house); the thin slab round it is fine.
 - **59 Streaming at speed:** flying very fast, a ring of nothing opens thousands of metres
   ahead: cells loaded at one LOD are dropped before the LOD replacing them has loaded (seen
   turning back at speed). Keep drawing the old LOD till the new one is in.
