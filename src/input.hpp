@@ -18,6 +18,7 @@ inline CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
     in.move.y = float(k[SDL_SCANCODE_E]) - float(k[SDL_SCANCODE_Q]);
     in.move.z = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     in.fast = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
+    in.faster = k[SDL_SCANCODE_LCTRL] || k[SDL_SCANCODE_RCTRL];
     if (looking) in.look = mouseDelta;
     return in;
 }

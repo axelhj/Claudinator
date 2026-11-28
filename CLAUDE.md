@@ -36,7 +36,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --building highrise --bseed 2 --view hr-south-far --off mullions --shot out.png  # feature off
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
-the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, wheel = speed,
+the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x40), wheel = speed,
 Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car in / out (a stopped taxi too) or take a mission, Backspace give it up, M the map), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
