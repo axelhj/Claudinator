@@ -125,8 +125,10 @@ private:
 inline void feedRenderer(Renderer& r, const Game& g, bool playing) {
     std::vector<VehicleDraw> cars;
     std::vector<AircraftDraw> planes;
+    std::vector<TrainDraw> trains;
     if (playing) g.play.vehicles(cars), g.play.planes(planes);
-    r.setVehicles(cars, planes);
+    g.play.trains().draws(glm::dvec3(g.at().x, 0.0, g.at().y), 3000.0, trains);
+    r.setVehicles(cars, planes, trains);
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
     r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});

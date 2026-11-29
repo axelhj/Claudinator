@@ -29,6 +29,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act cockpit --shot out.png  # driving, first person (or roadside / side)
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
+./build/release/town.exe --view station --play --act train --shot out.png  # waits for a train (42 s), boards, rides 25 s
 ./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb (newsroof: the helicopter)
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
@@ -48,14 +49,14 @@ sky, materials and impostors.
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
-  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift),
+  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift), `trains` (timetabled trains on the railway, boarding),
   `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
   `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
 - **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (`missions.txt`), `missions/director` (the run in play, markers, blips), `missions/givers`, `missions/cup` (the trophy; drawn by `trophy_draw.hpp`).
-- **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/effects` (shots, engines, squeal, thumps, steps, clatter), `audio/ambience` (wind, surf, birds, hum), `audio/babble` (a giver's gibberish voice), all synthesized.
+- **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/effects` (shots, engines, squeal, thumps, steps, clatter, train rumble), `audio/ambience` (wind, surf, birds, hum), `audio/babble` (a giver's gibberish voice), all synthesized.
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
   (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl` (also draws moving cars,
   `vehicle_draw.hpp`).
@@ -68,7 +69,7 @@ sky, materials and impostors.
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station), `railway` (track, bridges, portals),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
-- **Aircraft: `gen/aircraft` (models). Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
+- **Aircraft: `gen/aircraft` (models; solids from `gen/shapes`), trains: `gen/train`. Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
   (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
   geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
   Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).

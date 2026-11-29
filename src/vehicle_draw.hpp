@@ -4,6 +4,7 @@
 
 #include "gen/aircraft.hpp"
 #include "gen/plants.hpp"
+#include "gen/train.hpp"
 
 #include <glm/glm.hpp>
 
@@ -43,4 +44,10 @@ struct AircraftDraw {
     bool burnt = false;
     glm::dvec3 origin{0.0};
     std::array<glm::mat4, 3> joints{};
+};
+
+// A train (trains.hpp): its cars, the leading one first (the last is a head car turned round).
+struct TrainDraw {
+    glm::dvec3 origin{0.0};
+    std::array<glm::mat4, gen::kTrainCars> joints{};
 };

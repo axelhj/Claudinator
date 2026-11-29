@@ -73,7 +73,8 @@ public:
     // item), `joints` matrices per person.
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra, int joints);
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
-    void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {});
+    void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
+                     const std::vector<TrainDraw>& trains = {});
     // Knocked fence panels (skinned, one joint each) and the holes they leave in the fences.
     void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
     static constexpr std::size_t kFenceHoles = 48;  // = kFenceHoles in pbr.frag

@@ -121,4 +121,22 @@ void Squeal::render(float* out, int n) {
     }
 }
 
+Rumble::Rumble(std::uint64_t seed) : noise_(rng::hash(seed, 0x7A1B)) {}
+
+void Rumble::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        v_ += (speed_ - v_) * 0.00005f;
+        const float pace = std::clamp(v_ / 83.0f, 0.0f, 1.0f);
+        const float n0 = noise_.uniform(-1.0f, 1.0f);
+        const float roll = a_(n0, 120.0f + 500.0f * pace) * 2.2f;  // low, brighter with speed
+        const float hiss = n0 - b_(n0, 2500.0f);
+        beat_ += kTwoPi * (v_ / 25.0f) * kDt;  // a bogie over the joints once a car length
+        const float thud = 0.75f + 0.25f * float(std::sin(beat_));
+        whine_ += kTwoPi * (200.0 + 900.0 * pace) * kDt;
+        const float tone = float(std::sin(whine_)) * 0.08f;
+        const float level = 0.15f + 0.85f * pace;
+        out[i] = std::clamp((roll * thud + hiss * 0.12f * pace + tone) * level * 0.5f, -1.0f, 1.0f);
+    }
+}
+
 }  // namespace audio

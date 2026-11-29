@@ -122,4 +122,19 @@ private:
     LowPass a_, b_;
 };
 
+// A passing train: low rolling noise rising with speed, the rail joints' soft beat and a faint
+// motor whine; a hum when standing.
+class Rumble : public Source {
+public:
+    explicit Rumble(std::uint64_t seed);
+    void set(float speed) { speed_ = speed; }  // m/s; glides
+    void render(float* out, int n) override;
+
+private:
+    Rng noise_;
+    float speed_ = 0.0f, v_ = 0.0f;
+    double whine_ = 0.0, beat_ = 0.0;
+    LowPass a_, b_;
+};
+
 }  // namespace audio

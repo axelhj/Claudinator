@@ -23,6 +23,12 @@ const Surface kPier{Material::Concrete, {0.74f, 0.73f, 0.7f}};
 const Surface kMast{Material::Aluminum, {0.55f, 0.57f, 0.58f}};
 const Surface kWire{Material::Rubber, {0.15f, 0.15f, 0.15f}};
 const Surface kDark{Material::Rubber, {0.02f, 0.02f, 0.02f}};
+const Surface kPlatformTop{Material::Paving};
+const Surface kPlatformEdge{Material::Concrete, {0.7f, 0.69f, 0.66f}};
+const Surface kYellow{Material::TrimPaint, {0.85f, 0.7f, 0.1f}};
+const Surface kBrick{Material::Brick, {0.6f, 0.34f, 0.27f}};
+const Surface kGlass{Material::Glass, {0.3f, 0.36f, 0.42f}};
+const Surface kRoof{Material::TrimPaint, {0.3f, 0.32f, 0.34f}};
 
 constexpr float kBallastTop = 0.1f;    // m under the sleepers' top
 constexpr float kRailTop = 0.16f;      // m over it
@@ -30,6 +36,8 @@ constexpr float kRailGauge = 1.435f;
 constexpr float kDeckDepth = 2.2f;
 constexpr float kWireHeight = 5.6f;
 constexpr int kMastEvery = 3;          // points (60 m)
+constexpr float kPlatformUp = 0.76f;   // m over the sleepers' top
+constexpr double kPlatformIn = kRailTrack + 1.65, kPlatformOut = kRailTrack + 6.0;  // m from the line
 
 struct Ctx {
     const town::Plan& plan;
@@ -38,13 +46,8 @@ struct Ctx {
     MeshBuilder& m;
     int lod;
     bool collide;  // only what is walked on, for the colliders
-    // The point i's left normal, mitred: across the chord through its neighbours.
-    glm::dvec2 normal(std::size_t i) const {
-        const std::size_t n = rail.pts.size();
-        const glm::dvec2 d = glm::normalize(rail.pts[rail.next(i)] - rail.pts[(i + n - 1) % n]);
-        return {-d.y, d.x};
-    }
-    // Cell-local: `off` to the left of point i, `up` over its sleepers' top.
+    glm::dvec2 normal(std::size_t i) const { return rail.normalAt(i); }
+    // Cell-local: `off` to the right of point i, `up` over its sleepers' top.
     glm::vec3 at(std::size_t i, double off, double up) const {
         const glm::dvec2 p = rail.pts[i] + normal(i) * off - origin;
         return {float(p.x), float(double(rail.height[i]) + up), float(p.y)};
@@ -66,14 +69,14 @@ void face(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, gl
 }
 
 // A strip between points i and j from (off0, up0) to (off1, up1) across, facing `out` (in the
-// point's frame: x left, y up).
+// point's frame: x right, y up).
 void strip(const Ctx& c, std::size_t i, std::size_t j, glm::dvec2 p0, glm::dvec2 p1, glm::dvec2 out) {
     const glm::dvec2 n = c.normal(i);
     const glm::vec3 o(float(n.x * out.x), float(out.y), float(n.y * out.x));
     face(c.m, c.at(i, p0.x, p0.y), c.at(j, p0.x, p0.y), c.at(j, p1.x, p1.y), c.at(i, p1.x, p1.y), o);
 }
 
-// A box in segment i's frame (x left, y up, z along from point i), its centre's height over
+// A box in segment i's frame (x right, y up, z along from point i), its centre's height over
 // the sleepers' top there.
 void boxAt(const Ctx& c, std::size_t i, glm::vec3 centre, glm::vec3 half, unsigned faces = kAllFaces) {
     const std::size_t first = c.m.size();
@@ -81,7 +84,7 @@ void boxAt(const Ctx& c, std::size_t i, glm::vec3 centre, glm::vec3 half, unsign
     const glm::dvec2 d = glm::normalize(c.rail.pts[c.rail.next(i)] - c.rail.pts[i]), n(-d.y, d.x);
     const glm::dvec2 o = c.rail.pts[i] - c.origin;
     std::vector<Vertex>& v = c.m.vertices();
-    for (std::size_t k = first; k < v.size(); ++k) {  // x -> n, z -> d: a mirror (n = d turned left), so flip the winding
+    for (std::size_t k = first; k < v.size(); ++k) {  // x -> n, z -> d: a mirror (n = d turned right), so flip the winding
         const glm::vec3 p = v[k].pos, q = v[k].normal;
         const glm::dvec2 w = o + n * double(p.x) + d * double(p.z);
         v[k].pos = {float(w.x), p.y + c.rail.height[i], float(w.y)};
@@ -166,6 +169,52 @@ void segment(const Ctx& c, std::size_t i) {
     }
 }
 
+// Station platforms along segment i (in a station): outside each track, kPlatformUp over the
+// sleepers, paved, a yellow line by the edge, faced down to the formation and the ground.
+void platforms(const Ctx& c, std::size_t i) {
+    const std::size_t j = c.rail.next(i);
+    const float top = kPlatformUp, floor = -float(kRailFloor);
+    for (const double side : {-1.0, 1.0}) {
+        const double in = side * kPlatformIn, out = side * kPlatformOut;
+        c.m.surface = kPlatformTop;
+        strip(c, i, j, {in, top}, {out, top}, {0.0, 1.0});
+        c.m.surface = kPlatformEdge;
+        strip(c, i, j, {in, top}, {in, floor}, {-side, 0.0});
+        const double drop = std::min(c.groundAt(i, out), c.groundAt(j, out)) - 0.3 - double(c.rail.height[i]);
+        strip(c, i, j, {out, top}, {out, std::min(double(floor), drop)}, {side, 0.0});
+        if (c.collide) continue;
+        c.m.surface = kYellow;
+        strip(c, i, j, {in + side * 0.35, top + 0.005}, {in + side * 0.6, top + 0.005}, {0.0, 1.0});
+    }
+}
+
+// A station's canopies, building (on its side) and footbridge, round its middle point i.
+void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
+    const float top = kPlatformUp, mid = float(kPlatformIn + kPlatformOut) * 0.5f;
+    for (const float side : {-1.0f, 1.0f}) {  // canopies over the middle 60 m on posts
+        c.m.surface = kMast;
+        for (float z = -30.0f; z <= 30.0f; z += 15.0f) boxAt(c, i, {side * mid, top + 1.8f, z}, {0.1f, 1.8f, 0.1f});
+        c.m.surface = kRoof;
+        boxAt(c, i, {side * mid, top + 3.75f, 0.0f}, {2.6f, 0.15f, 31.0f});
+    }
+    // The building beyond its platform: brick, a glass front to the platform, a flat roof.
+    const float x = float(buildingSide) * float(kPlatformOut + 7.0), ground = float(c.groundAt(i, x) - double(c.rail.height[i]));
+    const float base = std::min(ground - 0.5f, top);
+    c.m.surface = kBrick;
+    boxAt(c, i, {x, (base + top + 7.0f) * 0.5f, 0.0f}, {6.5f, (top + 7.0f - base) * 0.5f, 16.0f});
+    c.m.surface = kGlass;
+    boxAt(c, i, {x - float(buildingSide) * 6.52f, top + 2.2f, 0.0f}, {0.04f, 1.6f, 12.0f});
+    c.m.surface = kRoof;
+    boxAt(c, i, {x, top + 7.15f, 0.0f}, {6.8f, 0.2f, 16.3f});
+    // The footbridge: a stair tower on each platform and the span over both tracks.
+    c.m.surface = kPlatformEdge;
+    for (const float side : {-1.0f, 1.0f}) boxAt(c, i, {side * mid, top + 4.1f, 45.0f}, {1.6f, 4.1f, 2.2f});
+    c.m.surface = kGlass;
+    boxAt(c, i, {0.0f, top + 7.6f, 45.0f}, {mid, 0.6f, 1.3f});
+    c.m.surface = kRoof;
+    boxAt(c, i, {0.0f, top + 6.9f, 45.0f}, {mid, 0.12f, 1.4f});
+}
+
 // A pier under a bridge's point i (not over a road), down into the ground.
 void pier(const Ctx& c, std::size_t i) {
     const town::Railway& r = c.rail;
@@ -194,6 +243,15 @@ void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
     MeshBuilder m(out);
     const Ctx c{plan, rail, grid::cellOrigin(cell), m, lod, collide};
     const std::size_t n = rail.pts.size();
+    const int half = int(town::kPlatform * 0.5 / rail.step);
+    for (const town::RailStation& st : rail.stations) {
+        const std::size_t i0 = std::size_t(std::lround(st.s / rail.step)) % n;
+        for (int k = -half; k < half; ++k) {
+            const std::size_t i = std::size_t((int(i0) + k + int(n)) % int(n));
+            if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) == cell) platforms(c, i);
+        }
+        if (grid::cellAt(rail.pts[i0].x, rail.pts[i0].y) == cell) stationBuildings(c, i0, st.side);
+    }
     for (const std::uint32_t i : rail.segmentsIn(cell)) {
         if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) != cell) continue;  // a piece's cell: its first point's
         const std::size_t j = rail.next(i);

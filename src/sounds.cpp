@@ -57,6 +57,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     }
     crashes(cars, dt, m);
     steps(play, m);
+    trains(play, camera.pos, m);
     ambience(game, camera.pos, m);
 }
 
@@ -72,7 +73,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
 }
 
 void Sounds::quiet(audio::Mixer& m) {
-    for (int* id : {&engine_, &squeal_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int* id : {&engine_, &squeal_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -126,6 +127,27 @@ void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near,
         as<audio::Engine>(m, s.voice)->set(900.0f + (speed - gear * 8.0f) / 8.0f * 2600.0f + gear * 300.0f, 0.35f);
         s.at = c.pos;
     }
+}
+
+// One voice on the nearest train's nearest car, faint, heard within kHear.
+void Sounds::trains(const Play& play, glm::vec3 near, audio::Mixer& m) {
+    constexpr float kHear = 300.0f;
+    float best = kHear, speed = 0.0f;
+    glm::vec3 at(0.0f);
+    for (const Trains::Train& t : play.trains().trains()) {
+        if (glm::distance(glm::vec3(play.trains().car(t, 0).pos), near) > kHear + float(Trains::kLength)) continue;
+        for (int c = 0; c < gen::kTrainCars; ++c) {
+            const glm::vec3 p = glm::vec3(play.trains().car(t, c).pos) + glm::vec3(0.0f, 1.0f, 0.0f);
+            if (const float d = glm::distance(p, near); d < best) best = d, at = p, speed = float(t.speed);
+        }
+    }
+    if (best >= kHear) {
+        m.stop(train_), train_ = 0;
+        return;
+    }
+    if (!m.playing(train_)) train_ = m.play(std::make_unique<audio::Rumble>(seed()), at, 0.5f, kHear);
+    m.move(train_, at);
+    as<audio::Rumble>(m, train_)->set(speed);
 }
 
 void Sounds::crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m) {

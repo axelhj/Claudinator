@@ -129,6 +129,21 @@ pure, with Jolt and no GL, and tested.
 - **Camera:** behind and above, easing round after the nose; the mouse swings it, and it
   eases back.
 
+### Trains (`trains`, `gen/train`; view `station`, `--act train`)
+
+- High-speed sets of eight 25 m cars (white, a dark window band, a red stripe, doors, skirts,
+  bogies; long-nosed end cars, the tail one turned round; pantographs on two) run both ways
+  round the loop on the right-hand track, about a minute apart each way (tested).
+- No simulation: one timetable per direction, the speed at each point of the line the most
+  it can be under 300 km/h, the curves (0.9 m/s² sideways), 0.5 m/s² up and 0.7 m/s² down,
+  and stopping 15 s at every station with the train's middle at the platforms' middle. A
+  train's place is a pure function of the play clock, so they never meet (tested).
+- Each car rides on two bogies 8.8 m from its middle (following curves and grades); all
+  eight draw as one skinned mesh. Drawn within 3 km of the player.
+- **E** by a stopped train's door (within 4 m, on its platform) boards it: the player is
+  hidden and carried along, the camera behind and above the leading car (the mouse swings
+  it). **E** at a stop alights onto the platform. A moving train knocks the player over.
+
 ### People
 - **Ragdolls only while down:**
   - A person knocked over (by a car, a shot, or a sprinting player) becomes an 11-part
@@ -349,7 +364,9 @@ Everything is synthesized (no assets) and pure but the device.
   - Shots at the player. The driven car's engine follows its revs and throttle
     (`Vehicle::rpm`, `load`), and squeals as it slides sideways (over 2.5 m/s across its
     heading). The two nearest traffic cars within 70 m get engines too, revs from speed
-    through made-up gears; a voice stays on its car while it can.
+    through made-up gears; a voice stays on its car while it can. The nearest train's nearest
+    car within 300 m rumbles, faintly (`audio::Rumble`: low rolling noise brighter with speed,
+    a beat once a car length, a faint motor whine; a hum standing).
   - A thump wherever a car's velocity jumps by over 3.5 m/s in a frame (a crash), louder the
     bigger the jump. A footstep at each heel strike (the animator's stride phase crossing 0
     or 0.5, `Animator::footfalls`) and landing, only while the player is on the ground. A

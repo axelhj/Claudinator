@@ -35,6 +35,7 @@ constexpr View kViews[] = {
     {"newsroof", {-238.2f, 10.1f, 251.0f}, {-240.3f, 10.0f, 251.2f}},  // by the helicopter's door (--act fly)
     {"railway", {-2040.0f, 25.0f, 1990.0f}, {-1979.0f, 2.0f, 1933.0f}},  // the home town's station by a tunnel (67)
     {"railbridge", {-1790.0f, 12.0f, 2270.0f}, {-1676.0f, 40.0f, 2189.0f}},  // the railway over a road
+    {"station", {-1993.0f, 4.0f, 1946.0f}, {-1950.0f, 1.0f, 1946.0f}},  // the home town's platforms (--act train)
     {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
     {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},

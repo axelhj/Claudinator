@@ -15,7 +15,7 @@
 //   kRailBridge over the ground, over water and over roads; a bank (gen/railway) elsewhere it
 //   is above the ground.
 // - Stations: kPlatform-long platforms outside both tracks, the station building on the side
-//   facing the town (gen/railway, gen/rail_station; trains: trains.hpp).
+//   facing the town (gen/railway; the trains: trains.hpp).
 #pragma once
 
 #include "airfields.hpp"
@@ -51,7 +51,7 @@ inline constexpr double kRailVillage = 1500.0, kRailApart = 4000.0;  // a villag
 struct RailStation {
     double s = 0.0;  // arc along the line of its middle
     int town = 0;    // the town it serves
-    int side = 1;    // the building's side: +1 left of the line's direction, -1 right
+    int side = 1;    // the building's side: +1 on normal()'s side (right of the line's direction), -1 left
 };
 
 struct Railway {
@@ -70,6 +70,9 @@ struct Railway {
     double wrap(double s) const;                 // into [0, length)
     glm::dvec2 at(double s) const;               // the line's centre at arc s
     glm::dvec2 dir(double s) const;              // unit, along
+    glm::dvec2 normalAt(std::size_t i) const;    // right, mitred: across the chord through i's neighbours
+    glm::dvec2 normal(double s) const;           // right of the line's direction (x-z, y up), between the points' mitred normals
+    glm::dvec2 track(double s, int side) const { return at(s) + normal(s) * (side * kRailTrack); }  // side ±1: right / left track
     double heightAt(double s) const;             // the sleepers' top
     bool bridgeAt(double s) const { return !empty() && bridge[std::size_t(wrap(s) / step)] != 0; }
     // The segments (i: pts[i] -> pts[next(i)]) passing within kRailIndexReach of a cell.

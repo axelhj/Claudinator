@@ -36,7 +36,8 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
     for (std::size_t v = 0; v < characters_.size(); ++v) characters_[v].set(std::move(feet[v]), std::move(mats[v]));
 }
 
-void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft) {
+void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
+                           const std::vector<TrainDraw>& trains) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -96,6 +97,29 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             s.init(v, 3);
         }
         Batch& b = batches[key];
+        b.origins.push_back(d.origin);
+        b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
+    }
+    // Trains: the head car on joint 0, the middle cars (pantographs on two), the tail a head car.
+    constexpr std::uint64_t kTrainKey = 2ull << 48;
+    for (const TrainDraw& d : trains) {
+        Skinned& s = vehicles_[kTrainKey];
+        if (!s.ready()) {
+            std::vector<anim::SkinVertex> v;
+            const std::vector<Vertex> head = gen::trainHead(), plain = gen::trainCar(false), pan = gen::trainCar(true);
+            for (int c = 0; c < gen::kTrainCars; ++c) {
+                const std::vector<Vertex>& mesh = c == 0 || c == gen::kTrainCars - 1 ? head : c == 2 || c == 5 ? pan : plain;
+                for (const Vertex& x : mesh) {
+                    anim::SkinVertex sv;
+                    sv.pos = x.pos, sv.normal = x.normal, sv.color = x.color;
+                    sv.material = Material(x.material);
+                    sv.joints = glm::u8vec4(std::uint8_t(c), 0, 0, 0);
+                    v.push_back(sv);
+                }
+            }
+            s.init(v, gen::kTrainCars);
+        }
+        Batch& b = batches[kTrainKey];
         b.origins.push_back(d.origin);
         b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
     }

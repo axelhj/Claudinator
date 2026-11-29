@@ -22,6 +22,7 @@
 #include "physics.hpp"
 #include "plan.hpp"
 #include "planes.hpp"
+#include "trains.hpp"
 #include "player.hpp"
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
@@ -64,6 +65,10 @@ public:
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving(); }
     bool flying() const { return planes_.flying(); }
+    bool riding() const { return riding_ >= 0; }  // on a train (E by a stopped train's door)
+    bool board(float reach);                       // onto a stopped train whose door is within reach
+    const Trains& trains() const { return trains_; }
+    double time() const { return time_; }  // s of play: the trains' clock
     void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
     void toggleGear() { planes_.toggleGear(); }      // the Q key
     const phys::Aircraft* plane() const { return planes_.flown(); }  // the one flown, or null
@@ -150,6 +155,11 @@ private:
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
     Planes planes_{world_, plan_};
+    Trains trains_{plan_.railway()};
+    double time_ = 0.0;
+    int riding_ = -1;  // the train the player rides
+    glm::vec2 rideLook_{0.0f};
+    void trainCamera(glm::vec2 look, float dt, Camera& camera);
     phys::Fences fences_{world_};
     phys::Bushes bushes_;
     fx::Particles particles_;

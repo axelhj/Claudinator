@@ -64,6 +64,15 @@ constexpr long kShotTimeoutFrames = 3000;
 
 constexpr double kTownMapHalf = 8192.0;  // --map: the town's 16 km square (-region: 32 km, -world: all of it)
 
+// A train standing at the platforms nearest the player (--act train waits for one).
+bool trainHere(const Play& play) {
+    for (const Trains::Train& t : play.trains().trains())
+        if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
+                                          glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
+            return true;
+    return false;
+}
+
 bool run(const Options& opt) {
     if (!opt.map.empty()) {
         const town::Plan plan(opt.seed);
@@ -151,6 +160,7 @@ bool run(const Options& opt) {
     unsigned debugOff = opt.debugOff;
     long settled = 0;  // consecutive frames with streaming idle (after the flyover)
     float acted = 0.0f;  // s the --act has run since the player settled
+    float rode = 0.0f;   // --act train: s on the train
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
@@ -263,7 +273,9 @@ bool run(const Options& opt) {
             play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
             game->updateMissions(dt, camera);
-            if (opt.act == "watch") camera = viewCamera;
+            if (opt.act == "train" && !play.riding() && trainHere(play)) play.board(200.0f);
+            if (opt.act == "train" && play.riding()) rode += dt;
+            if (opt.act == "watch" || (opt.act == "train" && !play.riding())) camera = viewCamera;
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
@@ -293,7 +305,8 @@ bool run(const Options& opt) {
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
         if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
-                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act == "fly" ? 30.0f : 2.0f))
+                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act == "fly" ? 30.0f : 2.0f)) &&
+                          (opt.act != "train" || rode > 25.0f)
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
@@ -338,7 +351,7 @@ bool run(const Options& opt) {
         const double now = double(SDL_GetTicks()) / 1000.0;
         renderer.draw(camera, w, h, lodTint, now, opt.shot.empty() ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames;
+        const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
         if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {
             if (settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = gl::saveScreenshot(opt.shot, w, h);

@@ -82,6 +82,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (aiming_) in.face = true, in.faceYaw = camera.yaw;
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
+    time_ += dt;
+    trains_.update(time_);
+    if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
     const glm::vec3 focus = plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
     // A spawn (Tab back from flying) loads the colliders where the player is going. High up in
     // a plane none are needed (its gear finds the island's ground anyway).
@@ -95,6 +98,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
         if (cars_.driving()) cars_.leave();  // the car stays where it was
         planes_.abandon();
+        riding_ = -1;
         doll_.reset();
         getUp_ = 0.0f;
         if (player_) player_->teleport(feet), player_->face(spawnYaw_);
@@ -123,7 +127,13 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
-        if (!car && !plane && !down()) hitByCar(moving);
+        if (!car && !plane && riding_ < 0 && !down()) {
+            hitByCar(moving);
+            if (const auto v = trains_.hit(player_->feet() + glm::vec3(0.0f, 0.9f, 0.0f), 0.3f)) {  // a train
+                const float speed = glm::length(*v);
+                knockPlayer(*v * (std::min(speed, 25.0f) / std::max(speed, 1.0f)) + glm::vec3(0.0f, 4.0f, 0.0f));
+            }
+        }
         pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
@@ -134,12 +144,12 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
-            if (!car && !plane && !doll_) player_->step(in, phys::World::kStep);
+            if (!car && !plane && riding_ < 0 && !doll_) player_->step(in, phys::World::kStep);
             world_.step();
             cars_.afterStep();
             traffic_.afterStep();
             planes_.afterStep();
-            settledSteps_ = car || plane || player_->onGround() ? settledSteps_ + 1 : 0;
+            settledSteps_ = car || plane || riding_ >= 0 || player_->onGround() ? settledSteps_ + 1 : 0;
         }
         if (const auto crash = planes_.takeCrash()) {  // the pilot thrown clear, the wreck burning
             player_->teleport(crash->first + glm::vec3(0.0f, 2.0f, 0.0f));
@@ -194,6 +204,27 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         camera.pos = carCam_.pos, camera.yaw = carCam_.yaw, camera.pitch = carCam_.pitch;
     }
     if (planes_.flying()) planes_.camera(world_.alpha(), look, dt, camera);
+    if (riding_ >= 0) trainCamera(look, dt, camera);
+}
+
+bool Play::board(float reach) {
+    if (!player_ || down() || riding_ >= 0) return false;
+    const auto door = trains_.doorNear(player_->feet(), reach);
+    if (door) riding_ = door->first, rideLook_ = glm::vec2(0.0f);
+    return door.has_value();
+}
+
+// Riding: behind and above the leading car, the mouse swinging round it (easing back).
+void Play::trainCamera(glm::vec2 look, float dt, Camera& camera) {
+    const Trains::Pose p = trains_.car(trains_.trains()[std::size_t(riding_)], 0);
+    const glm::vec3 fwd = p.rot[2];
+    rideLook_ += look * Camera::kMouseSensitivity;
+    rideLook_.y = std::clamp(rideLook_.y, -0.5f, 1.0f);
+    if (look == glm::vec2(0.0f)) rideLook_ *= 1.0f - std::min(1.0f, 0.5f * dt);
+    const float yaw = std::atan2(fwd.x, -fwd.z) + rideLook_.x, pitch = -0.22f - rideLook_.y;
+    const glm::vec3 dir(std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch));
+    camera.pos = glm::vec3(p.pos) + glm::vec3(0.0f, 3.0f, 0.0f) - dir * 38.0f;
+    camera.yaw = yaw, camera.pitch = pitch;
 }
 
 bool Play::settled() const {
@@ -205,6 +236,13 @@ bool Play::settled() const {
 
 bool Play::toggleCar(float reach) {
     if (!player_ || down()) return false;
+    if (riding_ >= 0) {  // off at a stop, onto the platform
+        if (trains_.trains()[std::size_t(riding_)].stopped < 0) return false;
+        player_->teleport(trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f));
+        riding_ = -1;
+        return true;
+    }
+    if (!cars_.driving() && !planes_.flying() && board(4.0f)) return true;
     if (planes_.flying()) {
         const auto feet = planes_.leave();
         if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f));
@@ -230,7 +268,7 @@ bool Play::toggleCar(float reach) {
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || cars_.driving() || planes_.flying()) return false;
+    if (!player_ || !animator_ || cars_.driving() || planes_.flying() || riding_ >= 0) return false;
     joints.clear();
     if (doll_) {  // from the parts, relative to the hips
         std::vector<glm::mat4> nodes;

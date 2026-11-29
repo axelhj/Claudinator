@@ -165,6 +165,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     contact wires and masts every 60 m (to LOD 1). Colliders: the formation, deck, ballast
     and banks. No fields, farm tracks, plots, trees or grass by it. On the maps: the line
     (dashed), grey in tunnels; stations as platforms.
+  - Stations (`gen/railway`; view `station`): 220 m platforms outside both tracks, 0.76 m
+    over the sleepers, paved with a yellow line by the edge and faced in concrete down to the
+    ground; canopies on posts over their middle 60 m; a brick building with a glass front
+    beyond the platform on the town's side; a footbridge (two stair towers, a glazed span) at
+    one end. Colliders for the platforms.
 
 ### Cells (`gen::generateCell`, on worker threads)
 - **Placements:**

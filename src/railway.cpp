@@ -87,6 +87,17 @@ glm::dvec2 Railway::dir(double s) const {
     return glm::normalize(pts[next(i)] - pts[i]);
 }
 
+glm::dvec2 Railway::normalAt(std::size_t i) const {
+    const glm::dvec2 d = glm::normalize(pts[next(i)] - pts[(i + pts.size() - 1) % pts.size()]);
+    return {-d.y, d.x};
+}
+
+glm::dvec2 Railway::normal(double s) const {
+    s = wrap(s);
+    const std::size_t i = std::min(pts.size() - 1, std::size_t(s / step));
+    return glm::normalize(glm::mix(normalAt(i), normalAt(next(i)), s / step - double(i)));
+}
+
 double Railway::heightAt(double s) const {
     s = wrap(s);
     const std::size_t i = std::min(pts.size() - 1, std::size_t(s / step));
