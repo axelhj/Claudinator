@@ -4,7 +4,7 @@
 // march clips its ray to the layer, so the camera can be below, inside or above it.
 
 const float kCloudBase = 1200.0;   // metres
-const float kCloudTop = 2100.0;    // the tallest clouds reach this
+const float kCloudTop = 2500.0;    // the tallest clouds reach this
 const float kCloudTile = 16000.0;  // metres per repeat of the coverage map
 const vec2 kCloudWind = vec2(7.0, 2.5);  // m/s
 const float kCloudExtinction = 0.012;    // per metre at full density

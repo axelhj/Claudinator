@@ -9,7 +9,10 @@ How the world is drawn and streamed, and why it is drawn that way.
   - Forward PBR with 2 shadow cascades, to 40 m and 320 m (trees past 40 m cast as
     billboards turned to the sun), so tree shadows reach well out (flyover 62 fps, p99 25 ms).
   - A Preetham sky, an env cubemap and SH.
-  - 4× MSAA and ACES tonemapping.
+  - 4× MSAA and ACES tonemapping at an exposure of 0.85 (a moodier day), then a film grade
+    (`tonemap.frag: grade`): the sky's blues desaturated 42 % and the foliage's greens 32 %,
+    warm reds a touch richer (objects keep deep colours), a gentle S-curve, cool shadows and
+    warm highlights, a vignette, and grain new every 1/24 s, strongest in the mid-tones.
 - **Materials:** a baked material array (`materials`), plus the leaf bake
   ([trees and plants](#trees-and-plants)).
 - **Windows:** interior-mapped. Painted mullions are box-filtered.
@@ -205,9 +208,9 @@ hardest against each other.
 
 ### How it works
 - **Sky after the scene:** the sky pass fills only the pixels left at far depth (GEQUAL).
-- **Clouds are a layer in the world** (1.2–2.1 km up), from a baked tiling coverage map that
-  holds darkness and height. There are small low puffs and big towering clouds, some of them
-  grey.
+- **Clouds are a layer in the world** (1.2–2.5 km up), from a baked tiling coverage map that
+  holds darkness and height. There are low puffs (about 1 km across) and big, wide towering
+  clouds, the big ones commoner, some of them grey.
 - **Their own pass:**
   - It runs over everything, after the sea.
   - Each ray is clipped to the layer and to the opaque depth, so the camera flies into and

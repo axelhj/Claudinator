@@ -1,9 +1,10 @@
 #version 460 core
 // Resolves the multisampled HDR target: tonemaps each sample (so bright/dark edges stay
-// antialiased), averages, encodes sRGB and adds a little dither against banding.
+// antialiased), averages, grades it like film (grade()), encodes sRGB and adds grain.
 #include "common.glsl"
 
 layout(binding = 0) uniform sampler2DMS uHdr;
+uniform float uTime;  // s, for the grain
 
 out vec4 oColor;
 
@@ -20,6 +21,31 @@ vec3 acesFitted(vec3 c) {
     return clamp(fromAces * c, 0.0, 1.0);
 }
 
+// A film look, display-referred (0-1, linear): the sky's blues and the foliage's greens
+// desaturated (objects keep their deep colours, warm ones a touch richer), a gentle S-curve,
+// cool shadows and warm highlights.
+vec3 grade(vec3 c) {
+    float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), chroma = hi - lo;
+    float hue = 0.0;  // 0 red, 1/3 green, 2/3 blue
+    if (chroma > 1e-5) {
+        if (hi == c.r) hue = mod((c.g - c.b) / chroma, 6.0) / 6.0;
+        else if (hi == c.g) hue = ((c.b - c.r) / chroma + 2.0) / 6.0;
+        else hue = ((c.r - c.g) / chroma + 4.0) / 6.0;
+    }
+    float foliage = smoothstep(0.13, 0.2, hue) * (1.0 - smoothstep(0.4, 0.47, hue));
+    float sky = smoothstep(0.47, 0.53, hue) * (1.0 - smoothstep(0.68, 0.75, hue));
+    float warm = 1.0 - smoothstep(0.05, 0.12, min(hue, 1.0 - hue));
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, 1.0 - 0.32 * foliage - 0.42 * sky + 0.1 * warm);
+    c = max(c, 0.0);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);  // contrast
+    float s = (1.0 - l) * (1.0 - l), h = l * l;
+    c *= mix(vec3(1.0), vec3(0.94, 0.98, 1.06), s * 0.7) * mix(vec3(1.0), vec3(1.05, 1.01, 0.93), h * 0.6);
+    return clamp(c, 0.0, 1.0);
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
 vec3 linearToSrgb(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
@@ -29,7 +55,13 @@ void main() {
     int n = textureSamples(uHdr);
     vec3 sum = vec3(0.0);
     for (int i = 0; i < n; ++i) sum += acesFitted(texelFetch(uHdr, p, i).rgb * kExposure);
-    vec3 c = linearToSrgb(sum / float(n));
-    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    oColor = vec4(c + (noise - 0.5) / 255.0, 1.0);
+    vec3 c = grade(sum / float(n));
+    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uHdr));
+    c *= 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 2.0;  // vignette
+    c = linearToSrgb(c);
+    // Film grain: new every 1/24 s, strongest in the mid-tones.
+    float frame = floor(uTime * 24.0);
+    float g = hash(gl_FragCoord.xy + frame * vec2(37.0, 17.0)) + hash(gl_FragCoord.xy * 1.37 + frame * vec2(11.0, 53.0)) - 1.0;
+    float mid = 4.0 * dot(c, vec3(0.333)) * (1.0 - dot(c, vec3(0.333)));
+    oColor = vec4(c + g * (0.02 + 0.025 * mid), 1.0);
 }

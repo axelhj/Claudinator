@@ -26,11 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 Next not as of yet planned roadmap. Can be included in current turn:
-- **74 Lighting:** The day is very bright, and lighting is not very deep, dynamic or varied.
-  Larger/sider clouds and more ranges of colors for ground, trees and lessened saturation,
-  like a filter, could set a more deep and moody atmosphere. Think film, grain, moods/atmosphere
-  and deep saturated colors on objects above cheerful colors. The desaturation is about
-  the sky and foliage.
 - **75 Port/harbor with a small sailboat shipyard; commercial freight ships and a terminal**:
   One kind is with containers and large ships, can be static meshes. The other is with
   small sailboats and a motorboat. On the land, there are special buildings near the dock and boardwalk. Sailboats are placed on land on special boat-stands.

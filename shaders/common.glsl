@@ -19,7 +19,7 @@ const vec3 kGroundAlbedo = vec3(0.14, 0.14, 0.11);  // below the horizon in the 
 const float kFogDensity = 5.5e-4;  // per metre at y = 0
 const float kFogFalloff = 1.0 / 150.0;  // density halves every ~104 m of height
 
-const float kExposure = 1.0;
+const float kExposure = 0.85;  // a little under: a moodier day (tonemap.frag grades it)
 
 const float kMaterialTile = 2.0;  // metres per material texture repeat (src/material_id.hpp)
 
