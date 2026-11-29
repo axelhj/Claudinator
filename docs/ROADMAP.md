@@ -25,8 +25,6 @@ own, each at least about 11 min of work.
 ## Next
 In this order; feedback after the last step.
 
-- **69 Street life** (decorative):
-  - 69b **Benches** along city sidewalks and in parks and squares.
 - **70 Landscape:**
   - 70a **Hills and old trees:** the flat land gets more hills, mostly smooth, and now and
     then an ancient, very tall tree.

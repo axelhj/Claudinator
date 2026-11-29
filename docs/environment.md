@@ -177,7 +177,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - sheds in back yards;
   - farmsteads;
   - parks: no building, trees on a loose 10 m grid, bush clumps, a hedge with a gap in each
-    side;
+    side, a bench beside most gaps facing in;
+  - benches (`Model::Bench`, instanced like the plants; the squares' bench, `square.hpp`):
+    also on city sidewalks 3 m wide or more, between street trees every third pitch (33 m) at
+    60 %, by the kerb with their backs to the road (walkers keep to the walk's middle). A box
+    collider each (tested); view `bench`;
   - squares (`square.hpp`, chosen with the streets: `SquareSite`): a street on every side.
     In a small centre it is the grid's middle block (64–80 m). Elsewhere in a residential or
     office neighbourhood (not a suburb) it is a 38–48 by 34–42 m block beside the collector,

@@ -130,6 +130,12 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         return true;
     });
     for (const InstanceGroup& g : plants.groups) {
+        if (g.model == Model::Bench)
+            for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
+                const Instance& in = plants.data[i];
+                c.boxes.push_back({in.pos + glm::vec3(0.0f, 0.45f, 0.0f), {0.95f, 0.45f, 0.3f},
+                                   {std::sin(in.yaw), std::cos(in.yaw)}});
+            }
         float radius = 0.0f, height = 0.0f;
         if (!plantPost(g.model, radius, height)) continue;
         for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {

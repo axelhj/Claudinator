@@ -8,6 +8,7 @@
 
 #include "grid.hpp"
 #include "plan.hpp"
+#include "mesh.hpp"
 #include "scene.hpp"
 
 #include <glm/glm.hpp>
@@ -35,6 +36,9 @@ SquareLayout squareLayout(const town::Plot& plot);
 // Plot-local to world.
 inline glm::dvec2 onPlot(const town::Plot& plot, glm::dvec2 q) { return plot.centre + plot.right() * q.x + plot.front * q.y; }
 
+// A bench standing at b facing `dir` (unit xz): two cast-iron ends, a seat and a back (LOD 0-1;
+// also Model::Bench, on sidewalks and in parks).
+void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod);
 // The squares of the cell's plots: paving draped on the ground at sidewalk height (reaching
 // out under the sidewalk), a stone edge, benches (LOD 0-1). Cell-local xz, absolute y.
 void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);

@@ -3,6 +3,7 @@
 #include "gen/bush.hpp"
 #include "gen/car.hpp"
 #include "gen/plant_parts.hpp"
+#include "gen/square.hpp"
 #include "gen/tree.hpp"
 
 #include <algorithm>
@@ -48,6 +49,12 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
     // Palms keep billboards far away (fronds); other trees have coarse meshes of their own.
     if (lod > 0 && (m == Model::PalmA || m == Model::PalmB || m == Model::PalmC)) return billboard(m);
     if (isCar(m)) return carMesh(m, lod);
+    if (m == Model::Bench) {  // facing +z
+        std::vector<Vertex> out;
+        MeshBuilder b(out);
+        bench(b, glm::vec3(0.0f), {0.0f, 1.0f}, lod);
+        return out;
+    }
     switch (m) {
         case Model::BroadleafA: return broadleafTree(11, lod);
         case Model::BroadleafB: return broadleafTree(12, lod);
@@ -107,7 +114,7 @@ std::vector<Plant> plantShowcase() {
             const float x = (float(m - int(Model::Sedan)) - 1.5f) * 7.0f;
             const glm::vec3 paint[] = {{0.6f, 0.05f, 0.04f}, {0.1f, 0.2f, 0.5f}, {0.85f, 0.85f, 0.8f}, {0.12f, 0.3f, 0.2f},
                                        {0.02f, 0.22f, 0.6f}, kTaxiPaint};
-            static_assert(std::size(paint) == std::size_t(kModelCount - int(Model::Sedan)));
+            static_assert(std::size(paint) == std::size_t(int(Model::Taxi) + 1 - int(Model::Sedan)));
             out.push_back({Model(m), {x, 0.0f, -14.0f}, 1.5708f, 1.0f, paint[m - int(Model::Sedan)]});
             continue;
         }

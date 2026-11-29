@@ -27,6 +27,8 @@ enum class Model : std::uint8_t {
     GrassA, GrassB,
     // Parked cars (gen/car.hpp, gen/parking.hpp): not plants, but streamed and drawn the same way
     Sedan, Coupe, Suv, Van, BoxVan, Taxi,
+    // Street furniture, drawn the same way: benches on wide sidewalks and in parks (vegetation)
+    Bench,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

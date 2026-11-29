@@ -351,3 +351,35 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
     }
 }
+
+#include "gen/colliders.hpp"
+#include "gen/vegetation.hpp"
+
+TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageways, each with a collider") {
+    const town::Plan& plan = planOf(42);
+    int benches = 0;
+    for (int cz = -2; cz <= 1; ++cz)
+        for (int cx = -2; cx <= 1; ++cx) {
+            const grid::CellCoord cell{cx, cz};
+            const glm::dvec2 o = grid::cellOrigin(cell);
+            const gen::Instances in = gen::plantCell(plan, cell, 0);
+            int here = 0;
+            for (const gen::InstanceGroup& g : in.groups) {
+                if (g.model != gen::Model::Bench) continue;
+                for (std::uint32_t i = g.first; i < g.first + g.count; ++i, ++here) {
+                    const glm::dvec2 p(in.data[i].pos.x + o.x, in.data[i].pos.z + o.y);
+                    CHECK(in.data[i].pos.y == doctest::Approx(plan.island().ground(p)).epsilon(1e-4));
+                    for (const town::Road& r : plan.roads().roads)
+                        for (std::size_t k = 1; k < r.pts.size(); ++k)
+                            CHECK(town::segmentDistance(p, r.pts[k - 1], r.pts[k]) > r.width * 0.5);
+                }
+            }
+            benches += here;
+            if (here == 0) continue;
+            const gen::CellColliders c = gen::cellColliders(plan, cell);
+            int boxes = 0;
+            for (const gen::ColliderBox& b : c.boxes) boxes += b.half == glm::vec3(0.95f, 0.45f, 0.3f);
+            CHECK(boxes == here);
+        }
+    CHECK(benches > 100);
+}

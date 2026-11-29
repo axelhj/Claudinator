@@ -36,6 +36,17 @@ struct Ctx {
     }
 
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
+    // A bench at p facing `dir` (unit), on the ground.
+    void bench(glm::dvec2 p, glm::dvec2 dir) {
+        out.push_back({Model::Bench, {float(p.x - origin.x), float(plan.island().ground(p)), float(p.y - origin.y)},
+                       float(std::atan2(dir.x, dir.y)), 1.0f, glm::vec3(1.0f)});
+    }
+    bool clearOfTrees(glm::dvec2 p, double room) const {
+        const glm::vec2 q(p - origin);
+        for (const Plant& t : out)
+            if (int(t.model) < kFirstBush && glm::length(glm::vec2(t.pos.x, t.pos.z) - q) < room) return false;
+        return true;
+    }
     void put(Model m, glm::dvec2 p, Rng& r, float scale = 1.0f) {
         const float g = float(plan.island().ground(p));
         const float tone = r.uniform(0.9f, 1.1f);
@@ -119,6 +130,16 @@ void streetTrees(Ctx& c) {
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     c.put(m, p, r, pits ? (oak ? 0.55f : 0.72f) : (oak ? 0.7f : 0.85f));
                 }
+                // Benches on wide city sidewalks, between two trees, by the kerb, backs to the
+                // road (walkers keep to the middle of the walk).
+                if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
+                for (const double s : {-1.0, 1.0}) {
+                    Rng r(rng::hash(plan.seed(), 0xBE4C, int(ri), int(k), step, int(s)));
+                    const glm::dvec2 p = mid + dir * (pitch * 0.5) + side * (s * (road->width * 0.5 + 0.55));
+                    if (!r.chance(0.6f) || !c.owns(p) || glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
+                    if (!c.clear(p, 7.0, 1.5f, road) || c.onSquare(p, 2.0)) continue;
+                    c.bench(p, side * s);
+                }
             }
         }
     }
@@ -136,6 +157,14 @@ void park(Ctx& c, const town::Plot& plot) {
             if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, shore, false), p, t, 0.95f);
         }
     if (!c.bushes) return;
+    // Benches inside the hedge, beside the gap in the middle of each side, facing in.
+    Rng b(rng::hash(plot.seed, 0x9A4B));
+    for (const glm::dvec2 n : {plot.front, -plot.front, right, -right}) {
+        const double reach = std::abs(glm::dot(n, plot.front)) > 0.5 ? h.y + 1.5 : h.x + 1.5;
+        const glm::dvec2 along(-n.y, n.x);
+        const glm::dvec2 p = plot.centre + n * reach + along * (b.chance(0.5f) ? 3.5 : -3.5);
+        if (b.chance(0.8f) && c.owns(p) && c.clearOfTrees(p, 1.6)) c.bench(p, -n);
+    }
     Rng r(rng::hash(plot.seed, 0x9A4E));
     for (int k = r.range(4, 9); k > 0; --k) {
         const glm::dvec2 at = plot.centre + right * double(r.uniform(-1.0f, 1.0f) * float(h.x + 1.5)) +

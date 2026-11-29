@@ -53,6 +53,7 @@ constexpr View kViews[] = {
     {"field", {-730.0f, 2.0f, 250.0f}, {-660.0f, 0.0f, 300.0f}},     // crop rows up close
     {"rock", {-3870.0f, 30.0f, 420.0f}, {-3900.0f, 75.0f, 600.0f}},      // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
+    {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},  // a park bench by the hedge's gap
     {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
     {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},  // a downtown junction, from above
     {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},  // another town (53c), from the south-east

@@ -15,6 +15,8 @@ const Surface kSeat{Material::TrimPaint, {0.45f, 0.3f, 0.18f}};
 const Surface kIron{Material::Aluminum, {0.12f, 0.13f, 0.12f}};
 constexpr double kReach = 1.0;  // m the paving runs on toward the street, under the sidewalk
 
+}  // namespace
+
 // A bench at b, facing `dir` (unit xz): two cast-iron ends, a slatted seat and back.
 void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
     const glm::vec3 f(dir.x, 0.0f, dir.y), r(dir.y, 0.0f, -dir.x), up(0, 1, 0);
@@ -31,8 +33,6 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
     m.surface = kIron;
     for (const float x : {-0.8f, 0.8f}) box({x - 0.03f, 0.45f, -0.3f}, {x + 0.03f, 0.88f, -0.24f});
 }
-
-}  // namespace
 
 SquareLayout squareLayout(const town::Plot& plot) {
     SquareLayout l;
