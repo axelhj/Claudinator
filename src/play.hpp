@@ -50,6 +50,10 @@ public:
     Play(const town::Plan& plan, const People* people);
     ~Play();
 
+    // The middle of the sidewalk nearest p (within 400 m, clear of every carriageway), or p;
+    // yaw turned to run along it (the way nearer the given yaw; camera.hpp's convention).
+    static glm::dvec2 onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw);
+
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
     void spawn(glm::dvec2 xz, float yaw);
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.

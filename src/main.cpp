@@ -146,7 +146,10 @@ bool run(const Options& opt) {
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
         game->play.spawn({at.x, at.y}, camera.yaw);
     } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission))) {
-        game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+        // The start (no --view): on the sidewalk nearest the camera.
+        const glm::dvec2 at(camera.pos.x, camera.pos.z);
+        float yaw = camera.yaw;
+        game->play.spawn(opt.view == "default" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
     }
 
     FrameStats stats;
@@ -326,7 +329,11 @@ bool run(const Options& opt) {
                     running = !quitAsked;
                 }
                 playing = true;
-                game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+                {
+                    float yaw = camera.yaw;
+                    const glm::dvec2 at = Play::onSidewalk(game->world.plan(), {camera.pos.x, camera.pos.z}, yaw);
+                    game->play.spawn(at, yaw);
+                }
                 menu.open = false, menu.inGame = true;
                 continue;  // the old world's references are gone
             case MenuAction::Resume: menu.open = false; break;

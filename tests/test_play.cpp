@@ -221,3 +221,22 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(0.0f, 30.0f)) < 1.0f);
     CHECK(play.yaw() == doctest::Approx(1.0f).epsilon(0.05));
 }
+
+TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every carriageway") {
+    const town::Plan& plan = plan42();
+    for (const glm::dvec2 from : {glm::dvec2(0.0), glm::dvec2(-800.0, -530.0)}) {
+        float yaw = 0.5f;
+        const glm::dvec2 p = Play::onSidewalk(plan, from, yaw);
+        CHECK(std::cos(yaw - 0.5f) > 0.0f);  // along the walk, the way nearer the yaw given
+        CHECK(glm::length(p - from) > 1.0);
+        CHECK(glm::length(p - from) < 400.0);
+        bool onWalk = false;
+        for (const town::Road& r : plan.roads().roads)
+            for (std::size_t k = 1; k < r.pts.size(); ++k) {
+                const double d = town::segmentDistance(p, r.pts[k - 1], r.pts[k]);
+                CHECK(d > r.width * 0.5);
+                onWalk = onWalk || (r.sidewalk >= 1.0 && d < r.width * 0.5 + r.sidewalk);
+            }
+        CHECK(onWalk);
+    }
+}

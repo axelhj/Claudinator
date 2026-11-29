@@ -34,6 +34,8 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
 - **Esc menu:** resume, new game or quit. A new game rebuilds the world, the people and the
   renderer.
 - **Skipping it:** `--no-menu`, shots, `--flyover` and `--frames` never show it.
+- **The start:** a new game (or `--play` without `--view`) puts the player on the sidewalk
+  nearest the plaza, facing along it (`Play::onSidewalk`, tested).
 - **Loading:** the town (`Game`: plan, people, physics, missions) builds on a worker while the
   renderer compiles and bakes; meanwhile the window shows "Building the town..." and keeps
   answering (moved, closed), at start and for a new game. About 5.5 s to the first frame.

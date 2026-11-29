@@ -26,6 +26,38 @@ Play::~Play() {
     for (auto& [k, c] : cells_) workers_.cancel(k);
 }
 
+glm::dvec2 Play::onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw) {
+    const auto& roads = plan.roads().roads;
+    const auto clear = [&](glm::dvec2 q) {  // off every carriageway, with a little room
+        for (const town::Road& r : roads)
+            for (std::size_t k = 1; k < r.pts.size(); ++k)
+                if (town::segmentDistance(q, r.pts[k - 1], r.pts[k]) < r.width * 0.5 + 0.4) return false;
+        return true;
+    };
+    glm::dvec2 best = p, along(0.0);
+    double bestD = 400.0;
+    for (const town::Road& r : roads) {
+        if (r.sidewalk < 1.0) continue;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], ab = b - a;
+            const double len2 = glm::dot(ab, ab);
+            if (len2 < 1e-6) continue;
+            const glm::dvec2 q = a + ab * std::clamp(glm::dot(p - a, ab) / len2, 0.0, 1.0);
+            const double d = glm::length(p - q);
+            if (d >= bestD) continue;
+            const glm::dvec2 side = glm::normalize(glm::dvec2(-ab.y, ab.x)) * (glm::dot(p - q, glm::dvec2(-ab.y, ab.x)) >= 0.0 ? 1.0 : -1.0);
+            const glm::dvec2 w = q + side * (r.width * 0.5 + r.sidewalk * 0.5);
+            if (clear(w)) best = w, bestD = d, along = glm::normalize(ab);
+        }
+    }
+    if (glm::dot(along, along) > 0.0) {
+        const glm::dvec2 look(std::sin(yaw), -std::cos(yaw));
+        if (glm::dot(along, look) < 0.0) along = -along;
+        yaw = float(std::atan2(along.x, -along.y));
+    }
+    return best;
+}
+
 void Play::spawn(glm::dvec2 xz, float yaw) {
     spawnPending_ = true;
     spawnAt_ = xz;
