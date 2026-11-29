@@ -24,8 +24,6 @@ own, each at least about 11 min of work.
 
 ## Next
 In this order; feedback after the last step.
-
-Next not as of yet planned roadmap. Can be included in current turn:
 - **75 Port/harbor with a small sailboat shipyard; commercial freight ships and a terminal**:
   One kind is with containers and large ships, can be static meshes. The other is with
   small sailboats and a motorboat. On the land, there are special buildings near the dock and boardwalk. Sailboats are placed on land on special boat-stands.

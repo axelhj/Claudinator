@@ -3,7 +3,9 @@
 // the lower lip and a beard follow the Jaw bone (blended into the face above), and a dark
 // mouth between the lips stretches open with it. Up close (SkinBuilder::detail > 1) the head is
 // three times finer each way and the face is sculpted into it (nose, brow, sockets, cheekbones,
-// mouth, chin; relief()), with round lips.
+// temples, jaw, mouth, chin; relief()), with round lips, eyeballs under lids and lashes, and
+// hair in strands (human_hair.cpp) over a darker shell.
+#include "anim/human_hair.hpp"
 #include "anim/human_mesh.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -63,13 +65,17 @@ private:
         const float a = std::abs(th), along = std::clamp((0.08f - ph) / 0.2f, 0.0f, 1.0f);
         const float bridge = ph > 0.08f ? 0.004f * lump(ph, 0.08f, 0.05f) : ph > -0.12f ? 0.004f + 0.022f * along * along
                                                                                          : 0.026f * lump(ph, -0.12f, 0.028f);
-        float r = bridge * lump(th, 0.0f, 0.045f + 0.06f * along);              // the nose
+        float r = bridge * lump(th, 0.0f, 0.03f + 0.05f * along);               // the nose (narrow at the bridge)
         r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);       // its wings
         r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);           // the brow ridge
         r -= 0.006f * lump(a, 0.38f, 0.14f) * lump(ph, 0.07f, 0.09f);         // eye sockets
         r += 0.004f * lump(a, 0.62f, 0.18f) * lump(ph, -0.08f, 0.1f);         // cheekbones
         r += 0.004f * lump(th, 0.0f, 0.35f) * lump(ph, -0.43f, 0.1f);         // the mouth
         r += 0.006f * lump(th, 0.0f, 0.22f) * lump(ph, -0.66f, 0.08f);        // the chin
+        r -= 0.0025f * lump(a, 1.05f, 0.15f) * lump(ph, 0.2f, 0.12f);         // temples
+        r += 0.004f * lump(a, 1.05f, 0.2f) * lump(ph, -0.62f, 0.1f);          // the jaw's angle
+        r -= 0.0014f * lump(th, 0.0f, 0.025f) * lump(ph, -0.33f, 0.04f);      // the philtrum
+        r -= 0.0015f * lump(a, 0.75f, 0.15f) * lump(ph, -0.32f, 0.1f) * (female_ ? 0.5f : 1.0f);  // under the cheekbones
         return r * s_ * (female_ ? 0.88f : 1.0f);
     }
     Paint skin() const { return {look_.skin, Material::Skin}; }
@@ -126,6 +132,11 @@ private:
         }
         const int e = fine_ ? 2 : 1;  // sides and rings of the eyes and ears
         for (float x : {-1.0f, 1.0f}) {
+            if (fine_) {
+                eye(x);
+                b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 16, 12, skin(), head());
+                continue;
+            }
             // Eyes: white with a dark iris, a brow above.
             const glm::vec3 eye = at(x * 0.38f, 0.07f, -0.004f * s_);
             b_.ellipsoid(eye, glm::vec3(0.012f, 0.008f, 0.006f) * s_, 8 * e, 6 * e, {{0.7f, 0.68f, 0.64f}, Material::TrimPaint}, head());
@@ -165,6 +176,33 @@ private:
         b_.tri(a, c, d);
     }
 
+    // An eyeball whose front stands just out of the socket, a coloured iris and a pupil, an upper
+    // and a lower lid over it with a dark lash line, and a brow of hair above.
+    void eye(float x) {
+        const float re = 0.0118f * s_;
+        const glm::vec3 g(0.0f, 0.0f, -1.0f), side(1.0f, 0.0f, 0.0f), up(0.0f, 1.0f, 0.0f);
+        const glm::vec3 c = at(x * 0.36f, 0.075f) - g * (re - 0.0015f * s_);
+        b_.ellipsoid(c, glm::vec3(re), 16, 12, {{0.74f, 0.7f, 0.66f}, Material::TrimPaint}, head());
+        b_.ellipsoid(c + g * (re - 0.0013f * s_), glm::vec3(0.0054f, 0.0054f, 0.0017f) * s_, 16, 8, {look_.eyes, Material::Glass}, head());
+        b_.ellipsoid(c + g * (re - 0.0005f * s_), glm::vec3(0.0022f, 0.0022f, 0.0009f) * s_, 12, 6, {glm::vec3(0.008f), Material::Glass}, head());
+        const auto lid = [&](float e0, float e1, float grow, const Paint& p) {
+            b_.surface([&](float u, float v) {
+                const float a = glm::mix(-1.25f, 1.25f, u), el = glm::mix(e0, e1, v);
+                return c + (re + grow) * (std::sin(a) * std::cos(el) * side + std::sin(el) * up + std::cos(a) * std::cos(el) * g);
+            }, 14, 6, c, p, [&](glm::vec3) { return head(); });
+        };
+        const Paint lidSkin{look_.skin * glm::vec3(0.92f, 0.86f, 0.84f), Material::Skin};
+        lid(0.3f, 1.35f, 0.0009f * s_, lidSkin);                                   // upper lid
+        lid(-1.35f, -0.42f, 0.0008f * s_, lidSkin);                                // lower lid
+        lid(0.27f, 0.42f, 0.0013f * s_, {glm::vec3(0.02f, 0.015f, 0.012f), Material::Cloth});  // lashes
+        // The brow: a band of hair along the brow ridge, thinning outward.
+        b_.surface([&](float u, float v) {
+            const float t = x * glm::mix(0.17f, 0.56f, u), mid = 0.2f + 0.025f * std::sin(u * kPi) - 0.02f * u;
+            const float half = 0.022f * (1.0f - 0.55f * u);
+            return at(t, mid + (v - 0.5f) * 2.0f * half, 0.0012f * s_);
+        }, 10, 3, c_, {look_.hairColor * 0.9f, Material::Cloth}, [&](glm::vec3) { return head(); });
+    }
+
     void hair() {
         const Hair h = look_.hair;
         if (h == Hair::Bald) return;
@@ -172,11 +210,24 @@ private:
         const float side = covers ? -0.35f : h == Hair::Buzz ? 0.24f : 0.2f;
         const float front = h == Hair::Buzz ? 0.48f : female_ ? 0.4f : 0.44f;
         const float nape = covers ? -0.9f : -0.7f;
-        const float lift = (h == Hair::Buzz ? 0.004f : h == Hair::Short ? 0.011f : covers ? 0.015f : 0.009f) * s_;
-        patch(0.0f, 2.0f * kPi, [&](float t) {
+        const bool strands = fine_ && h != Hair::Buzz;  // up close: strands over a darker, lower shell
+        const float lift = (h == Hair::Buzz ? 0.004f : strands ? 0.003f : h == Hair::Short ? 0.011f : covers ? 0.015f : 0.009f) * s_;
+        const auto hairline = [=](float t) {
             const float c = std::cos(t);
             return c >= 0.0f ? glm::mix(side, front, c) : glm::mix(side, nape, -c);
-        }, 0.5f * kPi, lift, hairPaint(), 20, 8);
+        };
+        const Paint under{look_.hairColor * (strands ? 0.55f : 1.0f), Material::Cloth};
+        patch(0.0f, 2.0f * kPi, hairline, 0.5f * kPi, lift, under, 20, 8);
+        if (strands) {
+            Scalp sc;
+            sc.at = [this](float t, float p, float l) { return at(t, p, l); };
+            sc.bindAt = [this](glm::vec3 p) { return bindAt(p); };
+            sc.hairline = hairline;
+            sc.centre = c_, sc.radii = r_, sc.scale = s_;
+            sc.hatLine = look_.hat == Hat::Cap ? 0.3f : look_.hat == Hat::Beanie ? 0.12f : 2.0f;
+            sc.tie = h == Hair::Bun ? at(kPi, 0.6f, 0.02f * s_) : at(kPi, 0.15f, 0.01f * s_);
+            hairStrands(b_, look_, sc);
+        }
         if (covers) {  // a curtain down the back and sides
             const float bottom = (h == Hair::Long ? 0.835f : 0.875f) * look_.build.height;
             const float top = c_.y - 0.02f * s_;
@@ -185,7 +236,7 @@ private:
                 const float y = glm::mix(top, bottom, v);
                 const float grow = (0.017f + 0.015f * v) * s_;
                 return glm::vec3(std::sin(t) * (r_.x + grow), y, c_.z + 0.01f * s_ - std::cos(t) * (r_.z * 0.95f + grow));
-            }, 16, 6, glm::vec3(c_.x, (top + bottom) * 0.5f, c_.z), hairPaint(), [&](glm::vec3 p) {
+            }, 16, 6, glm::vec3(c_.x, (top + bottom) * 0.5f, c_.z), under, [&](glm::vec3 p) {
                 const float t = std::clamp((c_.y - 0.05f * s_ - p.y) / (0.1f * s_), 0.0f, 1.0f);
                 return bind(bone::Head, bone::Chest, 0.7f * t);
             }, true);

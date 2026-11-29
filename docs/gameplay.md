@@ -196,8 +196,15 @@ Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see ev
     finer each way on a smooth curve (Catmull-Rom, binds blended), shaped by muscles (chest or
     bust, shoulder blades, buttocks, deltoids, biceps, triceps, forearms, quads, hamstrings,
     knee caps, calves; softened under cloth), normals from the surface; four fingers; the head
-    three times finer with the face sculpted in (nose and its wings, brow ridge, eye sockets,
-    cheekbones, mouth, chin) and round lips. View `people-face` (with `--lineup`).
+    three times finer with the face sculpted in (a narrow nose and its wings, brow ridge, eye
+    sockets, temples, cheekbones, the jaw's angle, philtrum, mouth, chin) and round lips;
+    eyeballs standing just out of shallow sockets (iris and pupil) under upper and lower lids
+    with a lash line, brows as bands of hair. Hair in strands (`human_hair`): 650-800 tapered
+    two-sided ribbons rooted over the scalp, layered at different lifts, combed by style (short:
+    the front swept back; bob and long: parted, falling clear of the face and over the
+    shoulders; ponytail and bun: drawn to the tie) over a darker shell. The torso reaches out to
+    the shoulder joints and slopes to the neck; the arm's top is a deltoid dome leaning in
+    under it. View `people-face` (with `--lineup`).
 - **Outfits:** tracksuits, flannel and jeans, polos, blazers, dresses.
 - **Variants:** 24 per seed, with 0 the player. Each is one skinned mesh. Skin weights are
   quantised to sum to exactly 255, and the matrices carry the render offset.

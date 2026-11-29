@@ -124,6 +124,9 @@ How the world is drawn and streamed, and why it is drawn that way.
     darker in the folds, lighter on the ridges); a plain weave of 3 mm threads bumping the
     normal in pbr.frag (finer than the 4 mm bake texels), faded out by its screen footprint;
     a rim of light at grazing angles (fibres).
+  - Hair strands (Cloth with `kHairStrand` in windowId): single hairs across each ribbon,
+    darker at its edges; Kajiya-Kay highlights along the strand (its direction from the uv's
+    screen derivatives), a faint white glint and a stronger tinted one shifted along it.
 - **Cars** (`gen/car`, `car_body`; views `cars`, `vans`): a sedan (and the taxi), a coupe, an
   SUV, a van and a box van (pickModel: work lots get the vans).
   - Each body is one loft along the car (smooth normals): sections rounded at their corners,

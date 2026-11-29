@@ -24,13 +24,13 @@ struct Profile {
 constexpr Profile kMaleTorso[] = {
     {0.465f, 0.115f, 0.085f, 0.0f},  {0.5f, 0.165f, 0.105f, 0.005f}, {0.54f, 0.17f, 0.11f, 0.012f},
     {0.58f, 0.158f, 0.1f, 0.008f},   {0.62f, 0.15f, 0.098f, 0.005f}, {0.67f, 0.155f, 0.105f, 0.004f},
-    {0.72f, 0.165f, 0.115f, -0.004f}, {0.77f, 0.17f, 0.115f, -0.002f}, {0.80f, 0.165f, 0.105f, 0.004f},
-    {0.825f, 0.13f, 0.085f, 0.01f},  {0.84f, 0.065f, 0.06f, 0.012f}};
+    {0.72f, 0.165f, 0.115f, -0.004f}, {0.77f, 0.17f, 0.115f, -0.002f}, {0.795f, 0.178f, 0.1f, 0.004f},
+    {0.815f, 0.162f, 0.086f, 0.008f}, {0.832f, 0.118f, 0.07f, 0.011f}, {0.845f, 0.065f, 0.06f, 0.012f}};  // out to the shoulders, sloping
 constexpr Profile kFemaleTorso[] = {
     {0.465f, 0.12f, 0.085f, 0.0f},   {0.5f, 0.175f, 0.11f, 0.006f},  {0.54f, 0.18f, 0.115f, 0.014f},
     {0.58f, 0.155f, 0.1f, 0.008f},   {0.62f, 0.13f, 0.09f, 0.004f},  {0.67f, 0.14f, 0.095f, 0.0f},
-    {0.715f, 0.15f, 0.118f, -0.018f}, {0.755f, 0.15f, 0.11f, -0.01f}, {0.795f, 0.15f, 0.095f, 0.004f},
-    {0.82f, 0.115f, 0.08f, 0.01f},   {0.84f, 0.055f, 0.052f, 0.012f}};
+    {0.715f, 0.15f, 0.118f, -0.018f}, {0.755f, 0.15f, 0.11f, -0.01f}, {0.785f, 0.164f, 0.098f, 0.0f},
+    {0.807f, 0.158f, 0.085f, 0.006f}, {0.827f, 0.114f, 0.068f, 0.01f}, {0.845f, 0.055f, 0.052f, 0.012f}};
 
 class Body {
 public:
@@ -154,7 +154,7 @@ private:
             float t;  // 0 shoulder .. 1 elbow .. 2 wrist; < 0 above the shoulder
             float ra, rb;
         };
-        constexpr A kArm[] = {{-0.18f, 0.025f, 0.028f}, {-0.1f, 0.045f, 0.048f}, {0.0f, 0.054f, 0.056f},
+        constexpr A kArm[] = {{-0.2f, 0.012f, 0.014f}, {-0.1f, 0.042f, 0.045f}, {0.0f, 0.054f, 0.056f},
                               {0.25f, 0.05f, 0.052f},   {0.6f, 0.043f, 0.045f},  {1.0f, 0.037f, 0.038f},
                               {1.2f, 0.041f, 0.039f},   {1.55f, 0.034f, 0.031f}, {2.0f, 0.026f, 0.021f}};
         std::vector<SkinBuilder::Station> st;
@@ -162,7 +162,7 @@ private:
             glm::vec3 c;
             Bind bb;
             if (a.t < 0.0f) {
-                c = sh + glm::vec3(-x * 0.02f, -a.t * 0.1f * k, 0.0f);  // the cap tucked into the shoulder
+                c = sh + glm::vec3(x * a.t * 0.22f, -a.t * 0.1f * k, 0.0f);  // the deltoid's dome, leaning in under the slope
                 bb = bind(bone::ShoulderL + o, upper, 0.6f);
             } else if (a.t <= 1.0f) {
                 c = glm::mix(sh, el, a.t);
