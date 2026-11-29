@@ -27,8 +27,8 @@ commands and controls are in `CLAUDE.md`.
 - **Not until needed:** ECS, scene graph, editor, asset pipeline, splines.
 
 ## How we work
-- **Steps size:** one area of work each; split only what is large into separate substeps.
-  Steps the user has defined stay as they are: never merge them.
+- **Steps size:** one area of work each; for a large step, suggest a split into substeps
+  when planning.
   Questions to the user go as numbered plain text, never the question dialog.
 - **Playtest points:** group the user's loose points by area into numbered steps with
   lettered parts in ROADMAP (quick fixes first).
