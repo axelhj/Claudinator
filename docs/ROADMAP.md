@@ -81,8 +81,7 @@ says what it needs.
     the minigun spins up; the knife needs a short slash clip. Tests.
   - **79b Health:** damage from shots, blasts, fire, falls and cars; a health bar; low health
     tones the screen down (grey, darker edges); dying fades out and the player comes back at
-    the nearest town plaza or clinic (a new small civic building with a red cross); dying fails
-    the run in progress.
+    the nearest town plaza; dying fails the run in progress.
   - **79c Hostile pedestrians:** a few carry handguns, fewer larger guns; provoked (shot at,
     hit, aimed at, a car hit beside them) some may turn hostile: they draw, shoot inaccurately
     and follow the player on foot, taking a car to chase one who drives (the chaser's driving);

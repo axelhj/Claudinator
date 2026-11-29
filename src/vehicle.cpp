@@ -139,16 +139,23 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
-    // Steering eases toward the stick and narrows a little with speed.
-    const float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
+    // Steering eases toward the stick and narrows a little with speed; from the keys more, so
+    // full lock keeps the front near its peak slip (5 deg) instead of sliding past it: about
+    // 18 deg at 40 km/h, 12 at 58, 6.6 at 90 (was 26, 24, 20).
+    const float v = std::abs(speed);
+    const float limit = in.keys ? 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f)) : 1.0f / (1.0f + v * 0.025f);
     float want = std::clamp(in.steer, -1.0f, 1.0f);
     if (in.keys) {  // light at highway speed till the key has been held (keyGain)
         const float side = want > 0.0f ? 1.0f : want < 0.0f ? -1.0f : 0.0f;
-        held_ = side != 0.0f && side == heldSide_ ? held_ + dt : 0.0f;
+        if (side != 0.0f && side == heldSide_) held_ += dt;
+        else if (side != 0.0f)  // a new press: full if it counters the last within kLightHold s
+            held_ = side == -lastSide_ && released_ <= kLightHold ? kLightHold : 0.0f;
+        if (side != 0.0f) lastSide_ = side, released_ = 0.0f;
+        else released_ += dt;
         heldSide_ = side;
         want *= keyGain(speed, held_);
     }
-    steer_ += (want * limit - steer_) * std::min(dt * 8.0f, 1.0f);
+    steer_ += (want * limit - steer_) * std::min(dt * 9.2f, 1.0f);
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);

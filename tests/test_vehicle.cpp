@@ -195,11 +195,15 @@ TEST_CASE("vehicle: quick off the line; at speed full lock runs wide (the front 
     CHECK(slip < 0.1f);  // no drift
 }
 
-TEST_CASE("vehicle: at highway speed a steering key turns lightly till held half a second") {
-    CHECK(phys::keyGain(10.0f, 0.0f) == doctest::Approx(1.0f));
+TEST_CASE("vehicle: at highway speed a steering key turns slightly, then faster, full after half a second") {
+    CHECK(phys::keyGain(19.0f, 0.0f) == doctest::Approx(1.0f));  // under 70 km/h: full
     CHECK(phys::keyGain(25.0f, 0.0f) == doctest::Approx(phys::kLightSteer));
-    CHECK(phys::keyGain(25.0f, 0.4f) == doctest::Approx(phys::kLightSteer));
-    CHECK(phys::keyGain(25.0f, 0.8f) == doctest::Approx(1.0f));
+    CHECK(phys::keyGain(25.0f, 0.1f) == doctest::Approx(phys::kLightSteer));
+    const float g2 = phys::keyGain(25.0f, 0.2f), g3 = phys::keyGain(25.0f, 0.3f), g4 = phys::keyGain(25.0f, 0.4f);
+    CHECK(g2 > phys::kLightSteer);
+    CHECK(g3 - g2 > g2 - phys::kLightSteer);  // faster and faster
+    CHECK(g4 - g3 > g3 - g2);
+    CHECK(phys::keyGain(25.0f, 0.5f) == doctest::Approx(1.0f));
     // A 0.3 s tap at 25 m/s: the keyboard's turns far less than the same analogue input; a
     // held key soon turns as hard.
     const auto turn = [](bool keys, float seconds) {
@@ -352,4 +356,48 @@ TEST_CASE("vehicle: landing sideways skids instead of tripping; I flips an upset
     run(w, upset, {}, 3.0f);
     MESSAGE("flipped: up " << glm::vec3(upset.body(1.0f)[1]).y);
     CHECK(glm::vec3(upset.body(1.0f)[1]).y > 0.95f);
+}
+
+TEST_CASE("vehicle: in town (40-60 km/h) full lock from the keys turns tightly, and the steering answers quickly") {
+    // Steady full lock from the keys at a held speed: the radius of the turn.
+    const auto radius = [](float target) {
+        phys::World w;
+        floor(w);
+        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        for (float t = 0.0f; car.forwardSpeed() < target && t < 15.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+        float rate = 0.0f, reach = 0.0f;
+        for (int i = 0; i < 20; ++i) {
+            const float h0 = car.heading();
+            const float throttle = std::clamp((target - car.forwardSpeed()) * 0.5f + 0.2f, 0.0f, 1.0f);
+            run(w, car, {throttle, 1.0f, false, true}, 0.05f);
+            rate = std::remainder(car.heading() - h0, 6.2831853f) / 0.05f;
+            if (reach == 0.0f && std::abs(rate) * glm::length(car.velocity()) > 5.0f) reach = 0.05f * float(i + 1);
+        }
+        const float speed = glm::length(car.velocity());
+        MESSAGE("at " << speed * 3.6f << " km/h: radius " << speed / std::max(std::abs(rate), 1e-3f) << " m, 0.5 g after " << reach << " s");
+        return speed / std::max(std::abs(rate), 1e-3f);
+    };
+    const float r40 = radius(11.0f), r58 = radius(16.0f);
+    CHECK(r40 < 22.0f);
+    CHECK(r58 < 32.0f);
+}
+
+TEST_CASE("vehicle: at highway speed a key pressed the other way within half a second steers fully") {
+    const auto counter = [](float gap) {  // right for 0.6 s, `gap` s of nothing, then left 0.15 s
+        phys::World w;
+        floor(w);
+        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        for (float t = 0.0f; car.forwardSpeed() < 25.0f && t < 20.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+        run(w, car, {0.3f, 1.0f, false, true}, 0.6f);
+        run(w, car, {0.3f, 0.0f, false, true}, gap);
+        const float h0 = car.heading();
+        run(w, car, {0.3f, -1.0f, false, true}, 0.15f);
+        run(w, car, {0.3f, 0.0f, false, true}, 0.3f);
+        return std::remainder(car.heading() - h0, 6.2831853f);
+    };
+    const float quick = counter(0.1f), late = counter(1.5f);
+    MESSAGE("counter-steer after 0.1 s: " << quick << " rad, after 1.5 s: " << late);
+    CHECK(std::abs(quick) > 2.0f * std::abs(late));
 }

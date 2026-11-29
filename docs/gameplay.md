@@ -83,10 +83,13 @@ pure, with Jolt and no GL, and tested.
     far less than rolling and takes time to catch. Along: 1.2 at the peak, 0.9 spinning.
   - Speed takes up to a third of the front's grip (understeer at speed: full lock at 73 km/h
     runs a 49 m circle); power through a turn up to a third of the rear's (the tail steps out).
-  - Keyboard steering at highway speed (`keyGain`, `DriveInput::keys`; traffic's analogue
-    steering is untouched): from 14 m/s fading in to 18 m/s (40 mph), a key steers 8 % as much
-    until held 0.5 s, then fully over a quarter second. A 0.3 s tap at 25 m/s turns the car
-    4° (17° without), a 1.2 s hold 29° (36°).
+  - Keyboard steering (`DriveInput::keys`; traffic's analogue steering is untouched) eases in
+    15 % quicker than before, and its full lock narrows with speed so the front stays near its
+    peak slip instead of sliding past it (about 18° at 40 km/h, 12° at 58, 6.6° at 90): full
+    lock turns a 17 m circle at 46 km/h and 31 m at 62, reaching 0.5 g within 0.2 s.
+  - At highway speed (`keyGain`, fading in from 70 km/h to 83 km/h) a key steers slightly
+    (8 %) for 0.1 s, then turns in faster and faster, full at 0.5 s. A key pressed the other
+    way within 0.5 s of the last steers fully at once (counter-steering).
   - Space is the handbrake: it brakes the rear wheels and takes 85 % of their side grip, so
     the tail swings out (52° in a second of full lock from 16 m/s against 26°). Braking hard
     for over 2 s locks the wheels more and more: side grip falls to 45 % at the front and from

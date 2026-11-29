@@ -25,19 +25,18 @@ struct DriveInput {
     bool keys = false;      // steer from keys (on or off): light at speed till held (keyGain)
 };
 
-// Keyboard steering at highway speed: from about kLightFrom m/s a key steers only
-// kLightSteer as much (about 0.5 g at 25 m/s; a quarter would already saturate the front
-// tyres) until it has been held kLightHold s, then fully (eased in over a quarter
-// second), so taps make small corrections. Full at town speeds.
-inline constexpr float kLightFrom = 18.0f, kLightSteer = 0.08f, kLightHold = 0.5f;
+// Keyboard steering at highway speed (fading in from 70 km/h to kLightFrom): a key steers
+// slightly at first (kLightSteer: about 0.5 g at 25 m/s, a quarter would already saturate the
+// front tyres), from kLightStart s turns in faster and faster, and is full once held
+// kLightHold s, so taps make small corrections. Never at town speeds. Vehicle::drive starts a
+// key pressed the other way within kLightHold s of the last at full (counter-steering).
+inline constexpr float kLightFrom = 23.0f, kLightSteer = 0.08f, kLightStart = 0.1f, kLightHold = 0.5f;
 inline float keyGain(float speed, float held) {
-    const auto smooth = [](float t) {
-        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
-        return t * t * (3.0f - 2.0f * t);
-    };
-    const float light = smooth((std::abs(speed) - (kLightFrom - 4.0f)) / 4.0f);  // 14 m/s: none, 18: all
-    const float full = smooth((held - kLightHold) / 0.25f);
-    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - full);
+    const auto clamp01 = [](float t) { return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t; };
+    const float l = clamp01((std::abs(speed) - 19.5f) / (kLightFrom - 19.5f));
+    const float light = l * l * (3.0f - 2.0f * l);  // 70 km/h: none, kLightFrom: all
+    const float t = clamp01((held - kLightStart) / (kLightHold - kLightStart));
+    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - t * t);  // accelerating to full
 }
 
 class Vehicle {
@@ -106,6 +105,7 @@ private:
     int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     float held_ = 0.0f, heldSide_ = 0.0f;  // how long the steering key has been held, which way
+    float lastSide_ = 0.0f, released_ = 1e9f;  // the last key's way, s since it was let go
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
     // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.
