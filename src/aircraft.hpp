@@ -9,9 +9,12 @@
 //   static colliders and the island's ground or the sea (so it lands where colliders are not in yet),
 //   with side grip, rolling drag, nose-wheel steering on the rudder and brakes on the mains.
 // - A helicopter (gen::Craft::Heli) instead: the rotor spools up while piloted; W / S ask
-//   for a climb or sink of up to kHeliClimb (held level when let go), the arrows tilt it up to
-//   kHeliTilt (let go, it tilts against its drift and comes to a hover), A / D turn it; drag
-//   balances the thrust at full tilt at its top speed. It sits on skids (the gear, never up).
+//   for a climb of up to kHeliClimb or a sink of up to kHeliSink (held level when let go), the
+//   arrows tilt it (kHeliTiltRate) up to kHeliTilt, and let go it holds the tilt it has (no
+//   return to a hover), A / D turn it; drag balances the thrust at full tilt at its top speed.
+//   It sits on skids (the gear, never up).
+// - Let go, a plane holds its attitude too (no wing levelling); its nose turns no faster than
+//   its lift (up to maxG) can turn its path, so at speed it can't swing round off its course.
 // - It crashes on a hard stop (something hit), on the gear bottoming out sinking fast, or
 //   when the nose, tail, a wing tip or the belly meets the ground fast; a wreck slides to rest.
 #pragma once
@@ -43,7 +46,9 @@ public:
     static constexpr float kCrashStop = 15.0f;   // m/s lost in one step: something hit
     static constexpr float kCrashSink = 6.0f;    // m/s down as the gear bottoms out
     static constexpr float kCrashScrape = 25.0f; // m/s along the ground as the body touches it
-    static constexpr float kHeliClimb = 8.0f;    // m/s up or down at full collective
+    static constexpr float kHeliClimb = 8.0f;    // m/s up at full collective
+    static constexpr float kHeliSink = 16.0f;    // m/s down at the lowest
+    static constexpr float kHeliTiltRate = 0.7f;  // rad/s at full stick
     static constexpr float kHeliTilt = 0.5f;     // rad of pitch or bank at full stick
     // At world `pos` (the model origin, on its wheels), turned `yaw` (model +z -> (sin, 0, cos)).
     Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::vec3 pos, float yaw);

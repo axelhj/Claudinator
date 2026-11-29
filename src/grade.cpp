@@ -69,11 +69,12 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
         if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == ri; })) continue;
         const std::vector<double> at = arcsOf(r);
         const int n = int(std::ceil(at.back() / kGradeStep)) + 1;
-        // The highest ground across the carriageway, every kGradeStep along.
+        // The highest ground across the whole corridor and a little more (along a side slope the
+        // uphill verge would otherwise rise over the edge), every kGradeStep along.
         std::vector<double> raw(static_cast<std::size_t>(n), 0.0);
         std::size_t seg = 1;
-        const double hw = r.width * 0.5;
-        const int across = std::max(2, int(std::ceil(r.width / 4.0)));
+        const double hw = r.halfCorridor() + 0.5;
+        const int across = std::max(2, int(std::ceil(2.0 * hw / 2.0)));
         for (int i = 0; i < n; ++i) {
             const double s = std::min(i * kGradeStep, at.back());
             while (seg + 1 < r.pts.size() && at[seg] < s) ++seg;
@@ -81,7 +82,7 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
             const double len = std::max(at[seg] - at[seg - 1], 1e-9);
             const glm::dvec2 d = (b - a) / len, side(-d.y, d.x), p = a + d * (s - at[seg - 1]);
             double h = -1e18;
-            for (int k = 0; k <= across; ++k) h = std::max(h, island.ground(p + side * (-hw + r.width * k / across)));
+            for (int k = 0; k <= across; ++k) h = std::max(h, island.ground(p + side * (-hw + 2.0 * hw * k / across)));
             raw[std::size_t(i)] = h + 0.12;
         }
         const int w = int(std::round(kSmooth / kGradeStep));

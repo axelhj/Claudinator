@@ -192,13 +192,14 @@ void Aircraft::aero() {
 
         // The controls: turn rates, held when let go.
         const float eff = std::min(speed * speed / (spec_.vTakeoff * spec_.vTakeoff), 1.0f);
-        glm::vec3 target(-in_.pitch * spec_.pitchRate, (-in_.rudder * spec_.yawRate + 2.0f * beta), in_.roll * spec_.rollRate);
+        // The nose turns no faster than the lift can turn the path (with a little to spare to
+        // reach it), the rudder less; the keel weathervanes it into the wind.
+        const float rate = maxG(craft_) * kG / speed;
+        glm::vec3 target(std::clamp(-in_.pitch * spec_.pitchRate, -1.3f * rate, 1.3f * rate),
+                         std::clamp(-in_.rudder * spec_.yawRate, -0.4f * rate, 0.4f * rate) + 2.0f * beta, in_.roll * spec_.rollRate);
         if (alpha > kStall * 0.85f) target.x += (alpha - kStall * 0.85f) * 4.0f;  // the nose drops near the stall
         if (alpha < -0.2f) target.x -= (-0.2f - alpha) * 4.0f;
-        // Let go, the wings come slowly level (unless far over).
-        const float bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
-        if (std::abs(in_.roll) < 0.1f && up.y > 0.2f) target.z -= 0.8f * bank;
-        target *= eff;
+        target *= eff;  // let go, it holds its attitude
         if (wheels_ > 0) target.x *= 0.35f;  // rotate gently on the wheels
         glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
         const float k = std::min(1.0f, 5.0f * eff * World::kStep);
@@ -216,7 +217,7 @@ void Aircraft::rotor() {
     const glm::vec3 fwd = q * glm::vec3(0, 0, 1), up = q * glm::vec3(0, 1, 0), left = q * glm::vec3(1, 0, 0);
     const glm::vec3 v = velocity(), vh(v.x, 0.0f, v.z), vl = glm::conjugate(q) * vh;
     // The collective holds the climb rate asked for; on the skids, let go, it sits down.
-    const float want = wheels_ > 0 && in_.throttle <= 0.0f ? -2.0f : in_.throttle * kHeliClimb;
+    const float want = wheels_ > 0 && in_.throttle <= 0.0f ? -2.0f : in_.throttle * (in_.throttle > 0.0f ? kHeliClimb : kHeliSink);
     const float lift = std::clamp(m * (kG + (want - v.y) * 1.5f), 0.0f, 2.2f * m * kG) * throttle_ * throttle_;
     glm::vec3 f = up * (lift / std::max(up.y, 0.5f));  // the vertical part holds; tilted, it pulls along
     const float speed = glm::length(vh), linear = 0.01f * m;
@@ -224,12 +225,14 @@ void Aircraft::rotor() {
     f -= vh * (cd * speed + linear);
     bi.AddForce(body_, toJolt(f));
     if (wheels_ > 0) return;
-    // The stick sets the tilt; let go, it tilts against the drift (a hover hold).
+    // The stick tilts it (kHeliTiltRate) up to kHeliTilt; let go, it holds the tilt it has.
     const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f)), bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
-    const float wantPitch = std::abs(in_.pitch) > 0.1f ? in_.pitch * tilt : std::clamp(vl.z * 0.04f, -tilt, tilt);
-    const float wantBank = std::abs(in_.roll) > 0.1f ? in_.roll * tilt : std::clamp(vl.x * 0.04f, -tilt, tilt);
-    const glm::vec3 target((pitch - wantPitch) * 3.0f, -in_.rudder * spec_.yawRate - bank * 0.8f * std::min(1.0f, speed / 15.0f),
-                           (wantBank - bank) * 3.0f);
+    const auto rate = [&](float stick, float now, float sign) {  // toward stick * tilt, at most kHeliTiltRate
+        if (std::abs(stick) < 0.1f) return std::clamp(now, -tilt, tilt) == now ? 0.0f : (std::clamp(now, -tilt, tilt) - now) * 3.0f * sign;
+        return std::clamp((stick * tilt - now) * 3.0f, -kHeliTiltRate, kHeliTiltRate) * std::abs(stick) * sign;
+    };
+    (void)vl;
+    const glm::vec3 target(rate(in_.pitch, pitch, -1.0f), -in_.rudder * spec_.yawRate, rate(in_.roll, bank, 1.0f));
     glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
     w += (target - w) * std::min(1.0f, 8.0f * World::kStep);
     bi.SetAngularVelocity(body_, toJolt(q * w));

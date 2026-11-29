@@ -58,6 +58,9 @@ struct ImpostorFrame {
     float radius = 1.0f, bottom = 0.0f, top = 1.0f;
 };
 ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0);
+// A tree's crown radius at scale 1 (its impostor frame's; built once, thread-safe); 0 for the
+// rest.
+float crownRadius(Model m);
 inline constexpr float kImpostorTopAt = 0.62f;
 // Cut-out faces (leaf cards, fronds, moss, blades, billboards: their shaders discard). The
 // renderer splits every model mesh into its opaque part (early depth tests) and these.

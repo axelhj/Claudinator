@@ -35,6 +35,15 @@ std::vector<Vertex> billboard(Model m) {
 
 }  // namespace
 
+float crownRadius(Model m) {
+    static const std::array<float, kFirstBush> radii = [] {
+        std::array<float, kFirstBush> out{};
+        for (int i = 0; i < kFirstBush; ++i) out[std::size_t(i)] = impostorFrame(plantMesh(Model(i), 0)).radius;
+        return out;
+    }();
+    return int(m) < kFirstBush ? radii[std::size_t(m)] : 0.0f;
+}
+
 ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
     ImpostorFrame f{0.0f, 1e9f, -1e9f};
     for (const Vertex& v : lod0) {

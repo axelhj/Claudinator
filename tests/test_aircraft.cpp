@@ -97,6 +97,18 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(speed > 0.75f * s.vMax);
         CHECK(speed < 1.05f * s.vMax);
 
+        // Full stick back and rudder at top speed: the nose turns no faster than the path can
+        // follow, so they stay together (no swinging round off the course).
+        float apart = 0.0f;
+        in.pitch = 1.0f, in.rudder = 1.0f;
+        for (int i = 0; i < 8; ++i) {
+            run(world, a, in, 0.25f);
+            const glm::vec3 f = glm::vec3(a.body(1.0f)[2]);
+            apart = std::max(apart, std::acos(std::clamp(glm::dot(f, glm::normalize(a.velocity())), -1.0f, 1.0f)));
+        }
+        in.rudder = 0.0f;
+        MESSAGE("craft " << int(c) << ": nose and path at most " << apart * 57.3f << " deg apart in a hard pull");
+        CHECK(apart < 0.35f);
         // Nose held well down (a full stick would loop) into the ground.
         in.throttle = 0.0f;
         for (int i = 0; i < 120 * 4 && !a.crashed(); ++i) {
@@ -157,7 +169,7 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(h.velocity().y == doctest::Approx(phys::Aircraft::kHeliClimb).epsilon(0.1));
     in.throttle = 0.0f;
     REQUIRE(run(world, h, in, 5.0f));
-    CHECK(std::abs(h.velocity().y) < 0.3f);  // let go: it hovers
+    CHECK(std::abs(h.velocity().y) < 0.3f);  // let go: it holds its height
     const float hover = h.position().y;
     in.pitch = -1.0f;  // nose down: forward, for 2 km
     REQUIRE(run(world, h, in, 30.0f));
@@ -166,12 +178,23 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(speed > 0.9f * h.spec().vMax);
     CHECK(speed < 1.05f * h.spec().vMax);
     CHECK(std::abs(h.position().y - hover) < 15.0f);
-    in.pitch = 0.0f;  // let go: it brakes to a hover
-    REQUIRE(run(world, h, in, 25.0f));
+    in.pitch = 0.0f;  // let go: it holds its tilt, still flying on (no hover hold)
+    REQUIRE(run(world, h, in, 5.0f));
+    CHECK(glm::length(glm::vec2(h.velocity().x, h.velocity().z)) > 0.8f * h.spec().vMax);
+    for (int i = 0; i < 60 * 40 && glm::length(h.velocity()) > 1.0f; ++i) {  // the pilot brakes to a hover
+        const glm::vec3 f = glm::vec3(h.body(1.0f)[2]), v = h.velocity();
+        const float along = glm::dot(glm::vec2(v.x, v.z), glm::normalize(glm::vec2(f.x, f.z)));
+        in.pitch = std::clamp(along * 0.08f - std::asin(std::clamp(f.y, -1.0f, 1.0f)) * 2.0f, -1.0f, 1.0f);
+        REQUIRE(run(world, h, in, 1.0f / 60.0f));
+    }
     CHECK(glm::length(h.velocity()) < 2.0f);
-    in.throttle = -1.0f;  // down onto the floor (the roof's height) at 8 m/s, then softly
+    in.pitch = 0.0f;
+    // Collective right down: it sinks fast (kHeliSink), then softly onto the floor (the roof).
+    in.throttle = -1.0f;
+    REQUIRE(run(world, h, in, 3.0f));
+    CHECK(h.velocity().y < -0.8f * phys::Aircraft::kHeliSink);
     for (int i = 0; i < 60 * 30 && !h.onGround(); ++i) {
-        in.throttle = h.position().y - y > 6.0f ? -1.0f : -0.2f;
+        in.throttle = h.position().y - y > 25.0f ? -1.0f : h.position().y - y > 6.0f ? -0.5f : -0.15f;
         REQUIRE(run(world, h, in, 1.0f / 60.0f));
     }
     CHECK(h.onGround());

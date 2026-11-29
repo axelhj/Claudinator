@@ -231,7 +231,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - **Stands:** 70 m Voronoi patches, each led by one species (80 % of its trees) and of one
     age, from young (0.5–0.7 scale) to old (1.2–1.5). Up close (LOD 0) saplings of the stand
     (more in young ones) and bushes grow under the trees, and shrubs fill the thin band at
-    a grove's edge. Views `forest` (from above) and `woods` (inside). How they are drawn is in
+    a grove's edge. Views `forest` (from above) and `woods` (inside). A tree keeps 80 % of
+    its crown (`crownRadius`, its impostor frame's, times its scale; 3 m at least) off every
+    road's corridor, so crowns don't reach over a highway's deck on a slope or a bridge. Live
+    oaks spread no wider than about twice their height (6.5–8 m limbs, 10–13 m tall). How they are drawn is in
   [Rendering](rendering.md#trees-and-plants).
 
 ### On purpose
@@ -258,7 +261,8 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   road's carriageway (tested at every T-junction mouth on seed 42).
 - **Height:** streets and the ring drape: the highest ground within 4 m plus 0.12 m, taken at
   every vertex, so they follow the land. Main roads are graded (`grade.cpp`): level across at
-  the highest ground under them, smoothed along (never under it), at most 12 % (the low side
+  the highest ground under the whole corridor and 0.5 m beyond (sampled every 2 m across, so
+  along a side slope the uphill verge stays under the edge), smoothed along (never under it), at most 12 % (the low side
   raised into a ramp), and pinned to the draped height at their ends and junctions, blending
   at 8 % at most. Banks widen with the height down to the ground (fill only, no cuts); at
   bends too tight for a mitre a flat disc at the grade closes the inside (draped discs only at

@@ -129,10 +129,12 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     for (int dz = -1; dz <= 1; ++dz)
         for (int dx = -1; dx <= 1; ++dx)
             for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz})) plots.push_back(&plan.plots()[i]);
-    const auto clear = [&](glm::dvec2 p) {
+    // Clear of the roads by `room` (a tree: most of its crown, so none reaches over a highway's
+    // deck where it rides up a slope or a bridge), the tracks and the plots.
+    const auto clear = [&](glm::dvec2 p, double room = 3.0) {
         for (const town::Road* road : roads)
             for (std::size_t k = 1; k < road->pts.size(); ++k)
-                if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + 3.0)
+                if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + room)
                     return false;
         if (town::trackDistance(plan.tracks(), p, 10.0) < town::kTrackHalf + 2.5) return false;
         for (const town::Plot* q : plots) {
@@ -170,9 +172,10 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const Stand st = standAt(plan, p);
             const Model m = r.chance(0.8f) ? st.lead : forestTree(plan, p, h, r);
             const float tone = r.uniform(0.85f, 1.1f);
-            out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)},
-                           r.uniform(0.0f, 2.0f * kPi), glm::mix(0.6f, 1.35f, st.age) * r.uniform(0.85f, 1.15f),
-                           glm::vec3(tone * r.uniform(0.9f, 1.05f), tone, tone * r.uniform(0.85f, 1.0f))});
+            const float yaw = r.uniform(0.0f, 2.0f * kPi), scale = glm::mix(0.6f, 1.35f, st.age) * r.uniform(0.85f, 1.15f);
+            const glm::vec3 tint(tone * r.uniform(0.9f, 1.05f), tone, tone * r.uniform(0.85f, 1.0f));
+            if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;
+            out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)}, yaw, scale, tint});
             if (lod > 0) continue;
             // Understorey near the camera: a sapling of the stand (more in young stands) and a
             // bush (palmettos by the coast and under pines) beside the tree.
@@ -197,7 +200,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const double h = island.ground(p);
     const town::Region reg = plan.region(p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
-    if (plan.onAirfield(p, 60.0) || plan.nearRail(p, 30.0) || !clear(p) || !clear(p + glm::dvec2(6.0, 0.0)) || !clear(p - glm::dvec2(6.0, 0.0))) return;
+    if (plan.onAirfield(p, 60.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
     const town::Land land = plan.land(p);
     if (land.cultivation > 0.5) {  // farmland: only out on a pasture
         const town::Farm f = plan.farmAt(p);

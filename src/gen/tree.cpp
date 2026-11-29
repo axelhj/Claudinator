@@ -79,7 +79,8 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
 
 std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
     Rng r(seed);
-    const float height = r.uniform(9.0f, 12.0f), spread = r.uniform(9.0f, 12.0f);
+    // Spreading, but not wider than about twice its height.
+    const float height = r.uniform(10.0f, 13.0f), spread = r.uniform(6.5f, 8.0f);
     const float trunkR = r.uniform(0.45f, 0.6f), trunkTop = r.uniform(2.0f, 3.0f);
     const glm::vec3 top(r.uniform(-0.3f, 0.3f), trunkTop, r.uniform(-0.3f, 0.3f));
     const glm::vec3 crownC(0.0f, height - 3.0f, 0.0f);

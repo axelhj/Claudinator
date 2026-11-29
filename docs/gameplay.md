@@ -115,14 +115,17 @@ pure, with Jolt and no GL, and tested.
 - **Flight model** (`phys::Aircraft`, arcade): a Jolt body (fuselage and wing boxes, the
   centre of mass between the wheels) with lift from speed² × angle of attack (stall past
   about 17°, capped at 3.5–9 g), drag that balances full thrust at top speed, and a keel
-  against sideslip. The keys command turn rates, their authority growing with speed;
-  attitude holds when let go, the wings slowly level, the nose weathervanes and drops near
-  the stall. On the wheels it only pitches, gently.
-- **Helicopter** (same keys): the rotor spools up over 3 s once someone is in. W / S climb or
-  sink at up to 8 m/s, height held when let go; the arrows tilt it up to about 29° (let go, it
-  tilts against its drift and settles into a hover); A / D turn it, and a bank turns it too.
-  Drag balances full tilt at 240 km/h (tested: climbs, hovers, 236 km/h level, brakes to a
-  hover, lands). Skids grip the ground; HUD throttle is the rotor's spool.
+  against sideslip. The keys command turn rates, their authority growing with speed, the
+  pitch no faster than the lift can turn the path (1.3 × max g / speed) and the rudder less
+  (0.4 ×), so at speed the nose can't swing round off the course (tested: in a hard pull at
+  top speed nose and path stay within 20° on the Cessna, 7° and 2° on the jets); attitude
+  holds when let go (no wing levelling), the nose weathervanes and drops near the stall. On the wheels it only pitches, gently.
+- **Helicopter** (same keys): the rotor spools up over 3 s once someone is in. W / S climb at up
+  to 8 m/s or sink at up to 16 m/s, height held when let go; the arrows tilt it at up to
+  40°/s, to about 29° at most, and let go it holds the tilt it has (no return to a hover: the
+  pilot brakes); A / D turn it. Drag balances full tilt at 240 km/h (tested: climbs, holds
+  its height, 236 km/h level, flies on when let go, braked to a hover, sinks at 16 m/s,
+  lands). Skids grip the ground; HUD throttle is the rotor's spool.
 - **Gear:** three springs cast straight down onto the higher of the static colliders, the
   island's ground and the sea, so a plane lands where colliders have not streamed in;
   colliders are not asked for at all over 150 m up, and the game runs on while a plane

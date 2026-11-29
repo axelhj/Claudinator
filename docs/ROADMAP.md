@@ -26,14 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 Next not as of yet planned roadmap. Can be included in current turn:
-- **72 Various adjustments:** The small branching trees often get **very** wide without
-  growing very tall. They often intersect highways at slopes or bridges. Roads running along
-  a slop (constant elevation road) can get anchored such that the road is covered by terrain.
-  It is not usual, but should be fixed or ameliorated. The helicopter takes a long time to
-  reach the ground after setting the collective and the engine to lowest power. The plane
-  can be turned at very high speed without changing direction (high speed can be reached
-  by losing altitude which is realistic). Plane and heli should not tend to return to a
-  normal forward-facing direction if letting go of the controls.
 - **73: The compass widget map:** It was not included before, but a small section of the map
   should be continuously updated in the left hand bottom widget on screen to orient the
   player. It zooms out a lot while flying a plane.
