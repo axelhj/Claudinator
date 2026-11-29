@@ -143,14 +143,17 @@ void joinLooseEnds(RoadNet& net) {
 // join it (joinNearest), or end a point sooner till the circle is clear.
 void settleDeadEnds(RoadNet& net) {
     std::vector<Road>& roads = net.roads;
-    for (std::size_t i = 0; i < roads.size(); ++i)
-        for (int tries = 0; tries < 8 && roads[i].deadEnd && roads[i].pts.size() >= 3; ++tries) {
-            const Road& r = roads[i];
-            const int joined = joinNearest(roads, net.viaducts, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
-            if (joined == 0) break;  // clear
-            if (joined == 1) roads[i].deadEnd = false;
-            else roads[i].pts.pop_back();
-        }
+    // Twice: an end joining beside one settled before may block it (streets on hills run on
+    // beside other roads a long way, so no limit on the points dropped).
+    for (int pass = 0; pass < 2; ++pass)
+        for (std::size_t i = 0; i < roads.size(); ++i)
+            while (roads[i].deadEnd && roads[i].pts.size() >= 3) {
+                const Road& r = roads[i];
+                const int joined = joinNearest(roads, net.viaducts, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
+                if (joined == 0) break;  // clear
+                if (joined == 1) roads[i].deadEnd = false;
+                else roads[i].pts.pop_back();
+            }
     // A short stub still blocked (one that ran on to the highway's road before it was the
     // highway) goes; the viaducts' road index follows.
     std::vector<Road> kept;

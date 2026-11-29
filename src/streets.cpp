@@ -95,6 +95,23 @@ glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     return at;
 }
 
+// The other towns' streets wind up hills: where the way ahead would climb (or fall) more than
+// kStreetGrade, it turns toward the contour on the side it leans to, just that steep.
+constexpr double kStreetGrade = 0.07;
+double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
+    constexpr double e = 6.0;
+    const glm::dvec2 g((island.height(p + glm::dvec2(e, 0.0)) - island.height(p - glm::dvec2(e, 0.0))) / (2.0 * e),
+                       (island.height(p + glm::dvec2(0.0, e)) - island.height(p - glm::dvec2(0.0, e))) / (2.0 * e));
+    const double steep = glm::length(g);
+    const glm::dvec2 dir(std::cos(heading), std::sin(heading));
+    const double grade = glm::dot(g, dir);
+    if (steep <= kStreetGrade || std::abs(grade) <= kStreetGrade) return heading;
+    const glm::dvec2 u = g / steep, t(-u.y, u.x);
+    const double s = (grade > 0.0 ? 1.0 : -1.0) * kStreetGrade / steep;
+    const glm::dvec2 d = t * ((glm::dot(dir, t) >= 0.0 ? 1.0 : -1.0) * std::sqrt(1.0 - s * s)) + u * s;
+    return std::atan2(d.y, d.x);
+}
+
 // Grows a street from `start` (a vertex of an existing street, or the centre) along `heading`.
 Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& st,
           RoadKind kind, double drift) {
@@ -105,6 +122,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     while (len < maxLen && !joined) {
         turn = std::clamp(turn * 0.8 + c.r.uniform(-1.0f, 1.0f) * drift, -2.0 * drift, 2.0 * drift);
         heading += turn;
+        if (c.hoods[std::size_t(c.hood)].town > 0) heading = contour(c.island, p, heading);
         const glm::dvec2 q = p + kStep * glm::dvec2(std::cos(heading), std::sin(heading));
         if (const auto hit = crossing(c.streets, p, q, len == 0.0)) {
             road.pts.push_back(insertPoint(c.streets[hit->road], hit->seg, hit->at));

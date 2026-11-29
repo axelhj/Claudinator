@@ -25,10 +25,6 @@ own, each at least about 11 min of work.
 ## Next
 In this order; feedback after the last step.
 
-- **70 Landscape:**
-  - 70b **Twistier roads:** country roads and highways wind more; a city may take in hills,
-    its roads twisting up them; neighbouring cities may grow into one metropolis.
-
 Next not as of yet planned roadmap. Can be included in current turn:
 - **71 Highway steering:** from about 40 mph (18 m/s) a car steers very lightly until the key
   has been held for half a second, then fully, so small corrections at speed stay small.

@@ -1,5 +1,7 @@
 #include "route.hpp"
 
+#include "rng.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -105,10 +107,37 @@ std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector
     return out;
 }
 
+// Each run long enough bends to alternate sides (route.hpp: Wind), a bend kept only where it
+// lies outside the neighbourhoods and the ground to it, and from it to the run's end, is clear.
+std::vector<glm::dvec2> meander(const terrain::Island& island, const std::vector<glm::dvec2>& pts, Wind wind,
+                                const std::function<double(glm::dvec2)>& penalty) {
+    std::vector<glm::dvec2> out{pts.front()};
+    for (std::size_t i = 1; i < pts.size(); ++i) {
+        const glm::dvec2 a = pts[i - 1], b = pts[i];
+        const double len = glm::length(b - a);
+        const int m = int(len / wind.wave);
+        if (m >= 2) {
+            Rng r(rng::hash(island.seed(), 0x3EA, std::int64_t(a.x), std::int64_t(a.y), std::int64_t(b.x)));
+            const glm::dvec2 d = (b - a) / len, n(-d.y, d.x);
+            double side = r.chance(0.5f) ? 1.0 : -1.0;
+            glm::dvec2 prev = a;
+            for (int k = 1; k < m; ++k) {
+                const double t = (k + r.uniform(-0.2f, 0.2f)) / m;
+                const glm::dvec2 q = a + d * (len * t) + n * (side * wind.amp * r.uniform(0.5f, 1.0f));
+                if (r.chance(0.85f)) side = -side;
+                if (penalty(q) > 0.0 || !clear(island, prev, q) || !clear(island, q, b)) continue;
+                out.push_back(q), prev = q;
+            }
+        }
+        out.push_back(b);
+    }
+    return out;
+}
+
 }  // namespace
 
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
-                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope) {
+                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope, Wind wind) {
     Grid g{island, penalty, {}, 0, 0, {}, {}, {}};
     g.lo = glm::min(a, b) - kRouteMargin;
     const glm::dvec2 hi = glm::max(a, b) + kRouteMargin;
@@ -177,6 +206,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         }
         if (drop > 0) out.erase(out.begin() + std::ptrdiff_t(drop)), changed = true;
     }
+    if (wind.amp > 0.0) out = meander(island, out, wind, penalty);
     return rounded(island, out);
 }
 

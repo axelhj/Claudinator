@@ -273,3 +273,26 @@ TEST_CASE("plan: fast to build, though the world is 164 km wide") {
     MESSAGE("plan built in " << s << " s");
     CHECK(s < 8.0);  // release about 1 s
 }
+
+TEST_CASE("streets: the other towns' streets wind up hills, few steep stretches") {
+    const town::Plan& plan = plan42();
+    int segs = 0, steep = 0, hilly = 0;
+    for (const town::Road& r : plan.roads().roads) {
+        if (r.kind != town::RoadKind::Street || r.hood < 0 || plan.hoods()[std::size_t(r.hood)].town == 0) continue;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const glm::dvec2 a = r.pts[k - 1], b = r.pts[k];
+            const double len = glm::length(b - a);
+            if (len < 8.0) continue;
+            ++segs;
+            const double grade = std::abs(plan.island().height(b) - plan.island().height(a)) / len;
+            steep += grade > 0.12;
+            const glm::dvec2 m = (a + b) * 0.5;
+            const double across = std::abs(plan.island().height(m + glm::dvec2(10.0, 0.0)) - plan.island().height(m - glm::dvec2(10.0, 0.0))) / 20.0;
+            hilly += across > 0.07;
+        }
+    }
+    MESSAGE(segs << " street stretches in the other towns, " << steep << " steeper than 12 %, " << hilly << " on slopes over 7 %");
+    CHECK(segs > 1000);
+    CHECK(steep < segs / 50);
+    CHECK(hilly > 0);
+}

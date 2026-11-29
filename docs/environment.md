@@ -47,15 +47,21 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   from any other (seed 42: 45 and 9). All on dry, gentle, low land clear of the neighbourhoods
   and roads already placed. A city is a downtown (a short-block grid 290 m round its centre:
   offices, lofts and a quarter high-rises, 14 cars a cell) with three or four neighbourhoods
-  700 m round it (an office park, an industrial one, the rest homes); a town is a residential
+  700 m round it (an office park, an industrial one, the rest homes), taking in hills (a rise
+  of 16 m over 90 m allowed); in 60 % of seeds the mainland's first city grows into a
+  metropolis with a twin city 1350 m off, where the gap between them is free (its first
+  neighbourhood faces the first city's downtown, so the two meet; tested; view
+  `metropolis`); a town is a residential
   neighbourhood with a small centre and one or two more round it (one may be industrial); a village is one
   smaller neighbourhood of narrow streets (6.5 m, 1.5 m sidewalks, no kerbside parking, no
   square). Each is linked to the nearest town or village already linked on its land by a road
   routed over the land (`route.cpp`: A* on a 120 m grid; no sea or cliffs near the nodes,
   climbs and mountains cost more, neighbourhoods cost 7× a metre so links go round them; then
   straightened where the ground allows, corners too tight for a 90 m radius dropped, and the
-  rest rounded where the arc stays clear): a city or town by highway, a village by an 8 m
-  country road. A link leaving a town alongside one already built (within 40 m) branches off
+  rest rounded where the arc stays clear; then long runs meander, `route.hpp: Wind`, bends
+  to alternate sides outside the neighbourhoods where the ground stays clear: a highway 28 m
+  every 380 m, a country road 42 m every 260 m; tested): a city or town by highway, a
+  village by an 8 m country road (view `lane`). A link leaving a town alongside one already built (within 40 m) branches off
   it after their last shared point, at 40° or more; otherwise its ends join the nearest street
   point where it leaves each town. Links go round other towns' neighbourhoods but straight out
   of their own. The second island's first city is linked last, from one of the five mainland
@@ -89,6 +95,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - A collector runs both ways from the centre, with branches every 60–115 m to one or both
     sides.
   - Branches drift as they go, join a street they come near, or end in a cul-de-sac.
+  - Outside the home town, a street that would climb more than 7 % turns toward the contour,
+    just that steep, so streets wind up hills (tested: none steeper than 12 %). Dead ends are
+    settled twice, without a limit on the points dropped (a street may run along a road a
+    long way).
   - A collector end that stops short of another road (within 20 m, heading at it) runs on to
     it (`joinLooseEnds`).
   - Downtown and the small centres get irregular grids (`cityGrid`).

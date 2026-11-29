@@ -9,7 +9,7 @@
 // smaller neighbourhood with narrow streets, no centre. Each is
 // linked, by a road routed over the land (route.hpp), to the nearest town or village already
 // linked on its land: a city or town by highway, a village by a country road (buildRoads joins
-// the ends to their streets). The second island's first city has no road yet. The neighbourhoods
+// the ends to their streets); both wind (route.hpp: Wind). The second island's first city has no road yet. The neighbourhoods
 // are appended to the home town's, each with its town's index.
 #pragma once
 
@@ -26,6 +26,11 @@ inline constexpr int kCities = 2, kTowns = 5, kVillages = 45;  // on the mainlan
 inline constexpr int kIslandCities = 2, kIslandVillages = 10;  // on the second island
 inline constexpr double kCityMin = 15000.0, kCitySpacing = 6000.0;
 inline constexpr double kCityReach = 340.0, kCityCore = 290.0;  // its downtown, and the grid in it
+// A metropolis: in kTwinChance % of seeds the mainland's first city gets a twin kTwinSpacing
+// off (a second downtown with its own neighbourhoods round it, the first facing the first
+// city's downtown, closer than rings usually allow), so the two grow into one.
+inline constexpr unsigned kTwinChance = 60;
+inline constexpr double kTwinSpacing = 1350.0;
 // The bridge's ends lie kBridgeLand inland of the strait's coasts on its axis; the roads come
 // straight at them from kBridgeLead further in.
 inline constexpr double kBridgeLand = 900.0, kBridgeLead = 300.0;
@@ -40,6 +45,7 @@ struct Town {
     bool far = false;              // on the second island
     bool village = false;          // one small neighbourhood, linked by a country road
     bool city = false;             // a downtown and neighbourhoods round it
+    bool twin = false;             // a city grown into the one before it (a metropolis)
     // Its route crosses the strait from bridgeA (mainland) to bridgeB (the island): a bridge.
     bool bridged = false;
     glm::dvec2 bridgeA{0.0}, bridgeB{0.0};
