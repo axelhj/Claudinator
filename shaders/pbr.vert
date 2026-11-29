@@ -72,7 +72,7 @@ void main() {
         float c = cos(yaw), s = sin(yaw);
         mat2 turn = mat2(c, -s, s, c);  // +x towards -z for positive yaw (about +y)
         float scale = iTintScale.w;
-        if (aMaterial == 16u && (aWindowId & 15u) == 4u)  // grass: shrinks away 30-45 m out
+        if (aMaterial == 16u && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))  // grass, crops: shrink away 30-45 m out
             scale *= 1.0 - smoothstep(30.0, 45.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;

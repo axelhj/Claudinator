@@ -17,5 +17,9 @@ std::vector<Vertex> azalea(std::uint64_t seed, int lod);
 std::vector<Vertex> palmetto(std::uint64_t seed, int lod);
 // Grass tuft: three crossed cut-out cards of blades, about 1 m across and 0.35 m high.
 std::vector<Vertex> grassTuft(std::uint64_t seed, int lod);
+// Crops (LOD 0 only; +x along the row): a clump of stalks 0.8 m tall and a metre long over two
+// rows (kCropRow apart), and a leafy head (cabbage, lettuce) with outer leaves.
+std::vector<Vertex> cropStalks(std::uint64_t seed, int lod);
+std::vector<Vertex> cropHead(std::uint64_t seed, int lod);
 
 }  // namespace gen

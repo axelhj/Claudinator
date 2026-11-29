@@ -3,6 +3,7 @@
 
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
+#include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/grass.hpp"
 #include "gen/square.hpp"
@@ -362,6 +363,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (c.bushes) {
         verges(c);
         addGrass(c.out, plan, cell, c.roads, c.buildings);
+        addCropPlants(c.out, plan, cell, c.roads);
     }
     return packPlants(std::move(c.out));
 }

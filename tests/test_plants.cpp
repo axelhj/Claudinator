@@ -47,7 +47,7 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         for (const Vertex& x : v) lo = std::min(lo, x.pos.y), hi = std::max(hi, x.pos.y);
         CHECK(lo < 0.05f);   // reaches the ground
         CHECK(lo > -1.0f);   // sunk a little at most
-        CHECK(hi > 0.3f);
+        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : 0.3f));  // a cabbage is low
         CHECK(v.size() % 3 == 0);
     }
 }

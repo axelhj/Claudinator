@@ -8,7 +8,6 @@ own, each at least about 11 min of work.
 - **Look:**
   - Ocean swells streak at grazing angles.
   - Asphalt looks navy in sun.
-  - Green crop rows look like striped lawn.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
   - Dark vertical slabs stand on the far horizon (seed 42, view `city`, top left): cliffs or a

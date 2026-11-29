@@ -119,4 +119,61 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     return v;
 }
 
+// Shrink near the far edge like grass (pbr.vert): kNearOnly in the foliage id.
+constexpr std::uint32_t kNearOnly = 128u;
+
+std::vector<Vertex> cropStalks(std::uint64_t seed, int lod) {
+    if (lod > 0) return {};
+    Rng r(seed);
+    std::vector<Vertex> v;
+    for (int row = 0; row < 2; ++row)
+        for (int k = 0; k < 3; ++k) {  // along the row (two staggered cards) and one across it
+            const float z = float(row) * 0.6667f + (k == 2 ? 0.0f : (k == 0 ? -0.07f : 0.07f));
+            const float half = k == 2 ? 0.25f : 0.55f, h = r.uniform(0.72f, 0.88f), x0 = k == 1 ? 0.2f : 0.0f;
+            const glm::vec3 side = k == 2 ? glm::vec3(0, 0, half) : glm::vec3(half, 0, 0), c(x0, 0, z);
+            const glm::vec3 out = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)));
+            const glm::vec3 n = glm::normalize(glm::vec3(0, 1, 0) + 0.3f * out);
+            const Brush b{Material::Leaves, {1.55f, 1.35f, 1.45f}, kBlades | kNearOnly | (std::uint32_t(r.below(1u << 20)) << 8)};
+            const glm::vec3 q[4] = {c - side + glm::vec3(0, -0.05f, 0), c + side + glm::vec3(0, -0.05f, 0),
+                                    c + side + glm::vec3(0, h, 0), c - side + glm::vec3(0, h, 0)};
+            const glm::vec2 t[4] = {{0, 0}, {2, 0}, {2, 1}, {0, 1}};
+            for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
+        }
+    return v;
+}
+
+std::vector<Vertex> cropHead(std::uint64_t seed, int lod) {
+    if (lod > 0) return {};
+    Rng r(seed);
+    std::vector<Vertex> v;
+    // The head: a squashed dome of solid leaf, 8 sides.
+    const Brush head{Material::Leaves, {1.6f, 1.75f, 1.2f}, kSolid | kNearOnly};
+    const float rad = 0.16f, h = 0.2f;
+    const auto dome = [&](float a, float e) {
+        return glm::vec3(std::cos(a) * std::cos(e) * rad, std::sin(e) * h, std::sin(a) * std::cos(e) * rad);
+    };
+    for (int i = 0; i < 8; ++i)
+        for (int j = 0; j < 3; ++j) {
+            const float a0 = float(i) * kPi / 4.0f, a1 = a0 + kPi / 4.0f, e0 = float(j) * kPi / 6.0f, e1 = e0 + kPi / 6.0f;
+            const glm::vec3 q[4] = {dome(a0, e0), dome(a1, e0), dome(a1, e1), dome(a0, e1)};
+            for (int t : {0, 2, 1, 0, 3, 2}) {
+                const glm::vec3 p = q[t];
+                vertex(v, p - glm::vec3(0, 0.03f, 0), glm::normalize(p / glm::vec3(rad, h, rad) / glm::vec3(rad, h, rad)),
+                       glm::vec2(p.x, p.z) * 4.0f, head);
+            }
+        }
+    // Outer leaves: broad cards splayed round it.
+    const Brush leaf{Material::Leaves, {1.3f, 1.5f, 1.05f}, kBroadleaf | kNearOnly | (std::uint32_t(r.below(1u << 20)) << 8)};
+    for (int k = 0; k < 5; ++k) {
+        const float a = float(k) * 2.0f * kPi / 5.0f + r.uniform(-0.3f, 0.3f);
+        const glm::vec3 d(std::cos(a), 0.0f, std::sin(a)), s(-d.z, 0.0f, d.x);
+        const glm::vec3 in = d * 0.06f + glm::vec3(0, 0.0f, 0), out = d * 0.3f + glm::vec3(0, r.uniform(0.1f, 0.18f), 0);
+        const glm::vec3 n = glm::normalize(glm::vec3(0, 1, 0) - d * 0.4f);
+        const glm::vec3 q[4] = {in - s * 0.06f, in + s * 0.06f, out + s * 0.14f, out - s * 0.14f};
+        const glm::vec2 t[4] = {{0.35f, 0}, {0.65f, 0}, {1, 1}, {0, 1}};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], leaf);
+    }
+    return v;
+}
+
 }  // namespace gen

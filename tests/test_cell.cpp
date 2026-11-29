@@ -160,6 +160,39 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
         CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
 }
 
+TEST_CASE("crop plants: on the rows of the fields, none on the roads crossing them") {
+    const town::Plan& plan = plan42();
+    std::vector<const town::Road*> roads;
+    for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
+    int heads = 0, stalks = 0;
+    // Seed 42: a wheat field a country road crosses, and a field of greens.
+    for (const glm::dvec2 at : {glm::dvec2(-299.5, 518.9), glm::dvec2(-1811.5, -1462.4)}) {
+        const grid::CellCoord cell = grid::cellAt(at.x, at.y);
+        const glm::dvec2 o = grid::cellOrigin(cell);
+        std::vector<gen::CropField> fields;
+        gen::forEachField(plan, cell, [&](const gen::CropField& f) { fields.push_back(f); });
+        std::vector<gen::Plant> plants;
+        gen::addCropPlants(plants, plan, cell, roads);
+        for (const gen::Plant& p : plants) {
+            const glm::dvec2 w = o + glm::dvec2(p.pos.x, p.pos.z);
+            for (const town::Road* r : roads)
+                for (std::size_t k = 1; k < r->pts.size(); ++k)
+                    REQUIRE(town::segmentDistance(w, r->pts[k - 1], r->pts[k]) > r->halfCorridor());
+            // On a row of a field of its kind (rows kCropRow apart across it).
+            bool onRow = false;
+            for (const gen::CropField& f : fields) {
+                const double u = glm::dot(w - f.site, f.across) / gen::kCropRow;
+                onRow = onRow || (std::abs(u - std::round(u)) < 0.1 && (f.crop == town::Crop::Greens) == (p.model == gen::Model::CropHead));
+            }
+            CHECK(onRow);
+            (p.model == gen::Model::CropHead ? heads : stalks)++;
+        }
+    }
+    MESSAGE(heads << " heads, " << stalks << " stalk clumps");
+    CHECK(heads > 1000);
+    CHECK(stalks > 1000);
+}
+
 TEST_CASE("squares: a street on every side, the civic building facing it across the back one") {
     const town::Plan& plan = plan42();
     int hoods = 0, squares = 0, civic = 0, centres = 0;

@@ -13,6 +13,7 @@
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
 const uint kLampMaterial = 28u;       // Material::Lamp: glows at night
+const uint kCropMaterial = 15u;       // Material::Crop: rows across uv.x
 const uint kSkinMaterial = 21u;       // Material::Skin: light wraps under it, a sebum sheen
 const uint kClothMaterial = 22u, kPlaidMaterial = 24u;  // Cloth, Denim, Plaid: a weave, a rim
 const uint kHairStrand = 1u << 30;  // Cloth with this in windowId: a hair ribbon (anim/human_hair.hpp)
@@ -253,6 +254,24 @@ void main() {
 
     vec3 base = vColor * albedoRough.rgb * leafShade;
     if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;  // blossoms: own colour
+    if (vMaterial == kCropMaterial) {
+        // The bake is soil (0.42, 0.36, 0.3) to plant (1); only the plants take the crop's colour.
+        float plant = clamp((albedoRough.g - 0.33) / 0.62, 0.0, 1.0);
+        base = mix(vec3(0.15, 0.115, 0.08) * (albedoRough.r / 0.42), vColor * albedoRough.rgb, plant);
+        // The plants stand up: seen low across the rows they hide the furrows, so further off
+        // a field turns to its crop's colour, darker in the gaps' shade, not to soil stripes.
+        vec3 rowDir = dFdy(vWorldPos) * dFdx(vUv).x - dFdx(vWorldPos) * dFdy(vUv).x;
+        rowDir.y = 0.0;
+        vec3 across = dot(rowDir, rowDir) > 1e-12 ? normalize(cross(rowDir, vec3(0.0, 1.0, 0.0))) : vec3(1.0, 0.0, 0.0);
+        float graze = abs(dot(v, across)) / max(v.y, 0.02);
+        float cover = smoothstep(0.0, 1.0, 0.45 * graze) * 0.85 + 0.15 * smoothstep(0.1, 0.02, v.y);
+        float dist = length(uCameraPos - vWorldPos);
+        cover *= smoothstep(15.0, 40.0, dist);  // nearer, the plants themselves stand on the rows
+        cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));  // rows merge in the distance
+        base = mix(base, vColor * mix(0.75, 0.95, smoothstep(0.0, 1.0, dot(geomN, kSunDir))), cover);
+        occlusion = mix(occlusion, 0.85, cover);
+        n = normalize(mix(n, geomN, cover));
+    }
     if (vMaterial == kGroundMaterial) {
         TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vUv.y, vColor);
         base = t.albedo;

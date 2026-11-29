@@ -132,6 +132,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - Sites sit on a jittered 600 m grid; each point belongs to the nearest site's farm.
   - Each farm has its own field grid (100–160 × 80–130 m, turned) with a crop per field, and
     its farmyard field is pasture.
+  - Up close (LOD 0, drawn within 45 m like grass) the crops stand on their rows
+    (`addCropPlants`, tested; views `field`, `wheat`): greens a leafy head every 0.55 m on each
+    row, wheat clumps of stalks 0.8 m tall over two rows, hay the same lower; none on a road
+    crossing a field or its verge.
   - A farmstead (barn and farmhouse) stands where the site is farmland at least 40 m off the
     main roads and within 1.2 km of some road (`kFarmReach`; further out, fields only).
 - **Farm tracks** (`tracks.cpp`): every farmstead gets one; a site whose track finds no way

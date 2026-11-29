@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <optional>
 
 namespace gen {
@@ -40,6 +41,13 @@ struct TerrainGrid {
                 h[std::size_t(j * (n + 3) + i)] = island.ground(origin + P2(i - 1, j - 1) * step);
     }
     double H(int i, int j) const { return h[std::size_t((j + 1) * (n + 3) + (i + 1))]; }
+    // The height at cell-local p on the terrain's triangles (split as in drape).
+    double at(P2 p) const {
+        const int i = std::clamp(int(std::floor(p.x / step)), 0, n - 1), j = std::clamp(int(std::floor(p.y / step)), 0, n - 1);
+        const double fx = p.x / step - i, fy = p.y / step - j;
+        const double a = H(i, j), b = H(i + 1, j), c = H(i + 1, j + 1), d = H(i, j + 1);
+        return fx + fy <= 1.0 ? a + (b - a) * fx + (d - a) * fy : c + (d - c) * (1.0 - fx) + (b - c) * (1.0 - fy);
+    }
     glm::vec3 normal(int i, int j) const {
         return glm::normalize(glm::vec3(float(H(i - 1, j) - H(i + 1, j)), float(2.0 * step),
                                         float(H(i, j - 1) - H(i, j + 1))));
@@ -121,10 +129,8 @@ bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& po
 
 }  // namespace
 
-void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
-    const double lift = lod == 0 ? 0.04 : lod == 1 ? 0.1 : 0.3;
-    std::optional<TerrainGrid> tg;
     const int i0 = int(std::floor(o.x / town::kFarmPitch)) - 1, i1 = int(std::floor(mx.x / town::kFarmPitch)) + 1;
     const int j0 = int(std::floor(o.y / town::kFarmPitch)) - 1, j1 = int(std::floor(mx.y / town::kFarmPitch)) + 1;
     for (int fj = j0; fj <= j1; ++fj)
@@ -154,20 +160,89 @@ void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                              town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * 0.5 + 3.0;
                     }
                     if (!ok || nearTrack(plan.tracks(), poly, town::kTrackHalf + 0.3)) continue;
-                    if (!tg) tg.emplace(plan.island(), o, lod);
                     Rng r(rng::hash(f.seed, a, b, 7));
-                    const P2 along = r.chance(0.5f) ? f.u : f.v, across(-along.y, along.x);
-                    const glm::vec3 tint = town::cropColour(crop) * 2.0f;
-                    std::vector<P2> local;
-                    for (const P2 p : poly) local.push_back(p - o);
-                    drape(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
-                        const P2 w = p + o - f.site;
-                        return Vertex{{float(p.x), float(y), float(p.y)}, n,
-                                      {float(glm::dot(w, across)), float(glm::dot(w, along))},
-                                      tint, std::uint32_t(Material::Crop), 0};
-                    });
+                    const P2 along = r.chance(0.5f) ? f.u : f.v;
+                    fn(CropField{poly, along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9)});
                 }
         }
+}
+
+void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    const P2 o = grid::cellOrigin(cell);
+    const double lift = lod == 0 ? 0.04 : lod == 1 ? 0.1 : 0.3;
+    std::optional<TerrainGrid> tg;
+    forEachField(plan, cell, [&](const CropField& fl) {
+        if (!tg) tg.emplace(plan.island(), o, lod);
+        const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
+        std::vector<P2> local;
+        for (const P2 p : fl.poly) local.push_back(p - o);
+        drape(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
+            const P2 w = p + o - fl.site;
+            return Vertex{{float(p.x), float(y), float(p.y)}, n, {float(glm::dot(w, fl.across)), float(glm::dot(w, fl.along))},
+                          tint, std::uint32_t(Material::Crop), 0};
+        });
+    });
+}
+
+void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
+                   const std::vector<const town::Road*>& roads) {
+    const P2 o = grid::cellOrigin(cell);
+    std::optional<TerrainGrid> tg;
+    forEachField(plan, cell, [&](const CropField& fl) {
+        if (fl.crop == town::Crop::Ploughed || fl.crop == town::Crop::Pasture) return;
+        if (!tg) tg.emplace(plan.island(), o, 0);
+        const bool greens = fl.crop == town::Crop::Greens;
+        // Greens: a head every 0.55 m on each row; wheat and hay: a clump over two rows a metre long.
+        const double rowStep = greens ? kCropRow : 2.0 * kCropRow, step = greens ? 0.55 : 1.0;
+        P2 lo(1e9), hi(-1e9);
+        for (const P2 p : fl.poly) {
+            const P2 w = p - fl.site, l(glm::dot(w, fl.across), glm::dot(w, fl.along));
+            lo = glm::min(lo, l), hi = glm::max(hi, l);
+        }
+        // Roads crossing the field (country roads may: their decks hide its ground, not plants).
+        struct Seg {
+            P2 a, b;
+            double clear;
+        };
+        std::vector<Seg> segs;
+        P2 pl(1e9), ph(-1e9);
+        for (const P2 p : fl.poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
+        for (const town::Road* road : roads)
+            for (std::size_t k = 1; k < road->pts.size(); ++k) {
+                const P2 a = road->pts[k - 1], b = road->pts[k];
+                const double c = road->halfCorridor() + 3.0;  // and its verge, out to the fences
+                if (std::max(a.x, b.x) + c < pl.x || std::min(a.x, b.x) - c > ph.x || std::max(a.y, b.y) + c < pl.y ||
+                    std::min(a.y, b.y) - c > ph.y)
+                    continue;
+                segs.push_back({a, b, c});
+            }
+        const float yaw = std::atan2(-float(fl.along.y), float(fl.along.x));  // the model's +x along the row
+        const glm::vec3 tint = fl.crop == town::Crop::Wheat ? glm::vec3(4.6f, 2.5f, 1.1f)
+                               : fl.crop == town::Crop::Hay ? glm::vec3(2.6f, 1.9f, 1.0f)
+                                                            : glm::vec3(1.25f, 1.35f, 1.0f);
+        for (int k = int(std::ceil(lo.x / rowStep)); k * rowStep <= hi.x; ++k)
+            for (int m = int(std::ceil(lo.y / step)); m * step <= hi.y; ++m) {
+                Rng r(rng::hash(fl.seed, k, m));
+                const P2 p = fl.site + fl.across * (k * rowStep + r.uniform(-0.04f, 0.04f)) +
+                             fl.along * (m * step + r.uniform(-0.12f, 0.12f) * step);
+                const P2 l = p - o;
+                if (l.x < 0.0 || l.y < 0.0 || l.x >= grid::kCellSize || l.y >= grid::kCellSize) continue;
+                bool inside = true;  // the field's polygon is convex
+                double sign = 0.0;
+                for (std::size_t e = 0; e < fl.poly.size() && inside; ++e) {
+                    const double c = cross(fl.poly[(e + 1) % fl.poly.size()] - fl.poly[e], p - fl.poly[e]);
+                    if (sign == 0.0) sign = c;
+                    else inside = c * sign >= 0.0;
+                }
+                if (!inside || r.chance(0.04f)) continue;  // a few gaps
+                bool clear = true;
+                for (const Seg& sg : segs) clear = clear && town::segmentDistance(p, sg.a, sg.b) > sg.clear;
+                if (!clear) continue;
+                out.push_back({greens ? Model::CropHead : Model::CropStalks, {float(l.x), float(tg->at(l)), float(l.y)},
+                               yaw + (greens ? r.uniform(0.0f, 6.283f) : r.chance(0.5f) ? 3.1416f : 0.0f),
+                               r.uniform(0.85f, 1.15f) * (fl.crop == town::Crop::Hay ? 0.65f : 1.0f), tint * r.uniform(0.9f, 1.1f)});
+            }
+    });
 }
 
 void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {

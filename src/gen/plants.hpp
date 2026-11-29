@@ -25,6 +25,8 @@ enum class Model : std::uint8_t {
     PalmettoA, PalmettoB,
     // Grass tufts (gen/grass.hpp), only drawn within kGrassFar
     GrassA, GrassB,
+    // Crops on the field rows (gen/field_mesh.hpp), drawn like grass: stalks (wheat, hay), heads (greens)
+    CropStalks, CropHead,
     // Parked cars (gen/car.hpp, gen/parking.hpp): not plants, but streamed and drawn the same way
     Sedan, Coupe, Suv, Van, BoxVan, Taxi,
     // Street furniture, drawn the same way: benches on wide sidewalks and in parks (vegetation)
@@ -71,7 +73,7 @@ inline bool isCutout(const Vertex& v) {
 // False for models too small to matter in the sun shadow maps (grass).
 bool castsShadow(Model m);
 inline constexpr float kGrassFar = 45.0f;  // m; grass is not drawn further away
-inline bool isGrass(Model m) { return m == Model::GrassA || m == Model::GrassB; }
+inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead; }  // and crops
 
 // What a generator places: a model at a cell-local position.
 struct Plant {

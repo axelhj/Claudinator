@@ -90,6 +90,10 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Crisp at a distance:**
   - Crop fields and farm tracks are draped on the LOD's own terrain triangles and clipped, so
     their borders stay sharp lines.
+  - Crops (pbr.frag): only the plants take the crop's colour, the soil between stays brown.
+    Past 15 m, seen low across the rows (their direction from the uv's screen derivatives),
+    the plants hide the furrows and the field turns to its crop's colour; past 40 m the rows
+    merge into it whatever the angle.
   - Painted mullions are box-filtered by pixel footprint (they aliased into speckle).
 - **Cut-outs** (fences, leaf cards) are single quads patterned in the shader, dithered when
   finer than a pixel.
