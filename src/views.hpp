@@ -76,10 +76,10 @@ constexpr View kViews[] = {
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
     {"centre", {-520.0f, 160.0f, 2760.0f}, {-691.0f, 20.0f, 2555.0f}},  // a small centre: a short-block grid, built low
-    {"city", {-3200.0f, 260.0f, 18750.0f}, {-3560.0f, 30.0f, 19127.0f}},  // the nearest other city's downtown
+    {"city", {-17256.0f, 290.0f, 14366.0f}, {-17616.0f, 58.0f, 14743.0f}},  // the nearest other city's downtown
     {"bridge", {-35000.0f, 140.0f, -12620.0f}, {-35310.0f, 150.0f, -12330.0f}},  // the strait's bridge: a pylon and its stays
     {"dense", {-1570.0f, 35.0f, -770.0f}, {-1640.0f, 2.0f, -840.0f}},  // a dense neighbourhood: narrow streets, houses on the pavement
-    {"village", {-9060.0f, 60.0f, 7790.0f}, {-9173.0f, 0.0f, 7911.0f}},  // the nearest village: narrow streets, no parking
+    {"village", {-16071.0f, 125.0f, -226.0f}, {-16184.0f, 65.0f, -105.0f}},  // the nearest village: narrow streets, no parking
     {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},  // villas in a suburb past the ring
     {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},  // downtown streets carrying on past the ring
     {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street
