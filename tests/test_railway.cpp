@@ -1,0 +1,67 @@
+#include "shared_plan.hpp"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+TEST_CASE("railway: a closed, graded loop round the mainland with stations, bridged over roads and water") {
+    for (const std::uint64_t seed : {42ull, 7ull}) {
+        CAPTURE(seed);
+        const auto t0 = std::chrono::steady_clock::now();
+        const town::Plan& plan = planOf(seed);
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const town::Railway& rail = plan.railway();
+        REQUIRE_FALSE(rail.empty());
+        const std::size_t n = rail.pts.size();
+        double steepest = 0.0, bridged = 0.0, sharpest = 1e9;
+        int low = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t j = rail.next(i);
+            CHECK(glm::length(rail.pts[j] - rail.pts[i]) == doctest::Approx(rail.step).epsilon(0.05));
+            steepest = std::max(steepest, std::abs(double(rail.height[j] - rail.height[i])) / rail.step);
+            bridged += rail.bridge[i] ? rail.step : 0.0;
+            if (!rail.bridge[i] && !rail.tunnel[i] && std::abs(float(plan.island().ground(rail.pts[i])) - (rail.height[i] - float(town::kRailFloor))) > 0.05f &&
+                plan.island().ground(rail.pts[i]) > rail.height[i] - town::kRailFloor) ++low;  // cut to the formation
+            // Curvature from three points 100 m apart.
+            const glm::dvec2 a = rail.at(double(i) * rail.step - 100.0), b = rail.pts[i], c = rail.at(double(i) * rail.step + 100.0);
+            const double turn = std::acos(std::clamp(glm::dot(glm::normalize(b - a), glm::normalize(c - b)), -1.0, 1.0));
+            if (turn > 1e-6) sharpest = std::min(sharpest, 100.0 / turn);
+        }
+        MESSAGE("seed " << seed << ": plan " << secs << " s, line " << rail.length() / 1000.0 << " km, " << rail.stations.size()
+                        << " stations, bridges " << bridged / 1000.0 << " km, steepest " << steepest * 100.0 << " %, sharpest radius "
+                        << sharpest << " m");
+        CHECK(rail.length() > 60000.0);
+        CHECK(steepest < town::kRailGrade + 0.006);
+        CHECK(low == 0);
+        CHECK(bridged < 0.3 * rail.length());
+        REQUIRE(rail.stations.size() >= 3);
+        CHECK(std::any_of(rail.stations.begin(), rail.stations.end(), [](const town::RailStation& s) { return s.town == 0; }));
+        for (std::size_t k = 0; k < rail.stations.size(); ++k) {
+            const town::RailStation& st = rail.stations[k];
+            float lo = 1e9f, hi = -1e9f;
+            for (double s = st.s - town::kPlatform * 0.5; s <= st.s + town::kPlatform * 0.5; s += rail.step) {
+                lo = std::min(lo, float(rail.heightAt(s))), hi = std::max(hi, float(rail.heightAt(s)));
+            }
+            CHECK(hi - lo < 0.3f);  // level along the platforms
+            if (k > 0) CHECK(st.s - rail.stations[k - 1].s > 1500.0);
+        }
+        // Over every road it crosses, kRailClear up.
+        int crossings = 0, under = 0;
+        for (std::size_t r = 0; r < plan.roads().roads.size(); ++r) {
+            const town::Road& road = plan.roads().roads[r];
+            for (std::size_t k = 1; k < road.pts.size(); ++k)
+                for (double f = 0.0; f < 1.0; f += 2.0 / std::max(2.0, glm::length(road.pts[k] - road.pts[k - 1]))) {
+                    const glm::dvec2 p = glm::mix(road.pts[k - 1], road.pts[k], f);
+                    const double s = rail.arcNear(p, 1.0);
+                    if (s < 0.0) continue;
+                    ++crossings;
+                    if (rail.heightAt(s) < town::surfaceHeight(plan.island(), plan.roads(), int(r), p) + town::kRailClear - 0.6 || !rail.bridgeAt(s))
+                        ++under;
+                }
+        }
+        MESSAGE("road crossings sampled " << crossings << ", too low or unbridged " << under);
+        CHECK(under == 0);
+    }
+}

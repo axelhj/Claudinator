@@ -108,7 +108,7 @@ std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector
 }  // namespace
 
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
-                                      const std::function<double(glm::dvec2)>& penalty) {
+                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope) {
     Grid g{island, penalty, {}, 0, 0, {}, {}, {}};
     g.lo = glm::min(a, b) - kRouteMargin;
     const glm::dvec2 hi = glm::max(a, b) + kRouteMargin;
@@ -145,9 +145,9 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
                 if (std::isnan(hj)) continue;
                 const double len = kRoutePitch * ((dx != 0 && dy != 0) ? std::sqrt(2.0) : 1.0);
                 const double slope = std::abs(hj - g.height[std::size_t(i)]) / len;
-                if (slope > kRouteMaxSlope) continue;
+                if (slope > maxSlope) continue;
                 const double c = cost[std::size_t(i)] +
-                                 len * (1.0 + (slope / 0.07) * (slope / 0.07) +
+                                 len * (1.0 + (slope / (0.64 * maxSlope)) * (slope / (0.64 * maxSlope)) +
                                         0.5 * (g.extra[std::size_t(i)] + g.extra[std::size_t(j)]));
                 if (c >= cost[std::size_t(j)]) continue;
                 cost[std::size_t(j)] = c, from[std::size_t(j)] = i;

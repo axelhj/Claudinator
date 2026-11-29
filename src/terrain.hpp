@@ -14,6 +14,8 @@
 // (kFarIslandRadius), its landscapes from the same site grid.
 #pragma once
 
+#include "terrain_cut.hpp"
+
 #include <glm/glm.hpp>
 
 #include <array>
@@ -65,6 +67,7 @@ public:
     // The walkable ground: height() with the plaza levelled to plazaHeight() and the pads.
     double ground(glm::dvec2 xz) const;
     void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
+    void carve(Cut cut) { cut_ = std::move(cut); }        // the railway's cuttings (terrain_cut.hpp)
     double plazaHeight() const { return plaza_; }
 
     std::uint64_t seed() const { return seed_; }
@@ -117,6 +120,7 @@ private:
     std::vector<Site> mainSites_;
     double plaza_ = 0.0;
     std::vector<Pad> pads_;
+    Cut cut_;
 };
 
 // Top-down RGB map of the square [-half, half)² round the origin (size × size, row 0 = -z,

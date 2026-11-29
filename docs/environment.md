@@ -142,6 +142,29 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     yellow taxi line to the hangar. A big barn-style hangar (red with white trim at the
     airstrip, olive at the base) stands open to the runway; a control tower by the gate.
     Colliders: its walls, a roof box, the tower. On the map: the runway dark, the apron pale.
+- **Railway** (`railway.cpp`, `terrain_cut.cpp`, `gen/railway.cpp`; views `railway`,
+  `railbridge`): a double-track high-speed loop round the mainland (about 200 km, tested).
+  - Waypoints on 40 rays from the mainland's centre, 1.5 km in from the coast (further where
+    the coast is hilly), on gentle ground clear of neighbourhoods and airfields. A station
+    site beside each mainland town and city and the home town (just outside its
+    neighbourhoods, toward the coast, if within 5 km of the loop; 10 km for the home town)
+    takes the place of the waypoints near its bearing. Villages the line passes within
+    1.5 km of get a station too (4 km apart at least).
+  - Routed over the land between them (at most 6 % between nodes, else the road route, else
+    straight), round neighbourhoods and airfields, off the main roads' line; resampled every
+    20 m and blurred (radius 120 m at the tightest, tested).
+  - Graded at 3.5 % at most (tested): the eased ground followed by a rate limit both ways
+    round, averaged (cut and fill); 7.5 m over every road it crosses (a bridge, tested), 7 m
+    over the sea; level through each station's 220 m platforms (tested).
+  - The ground is carved into cuttings (`terrain::Cut` through `Island::ground`: the
+    formation's width at its level, sides at 1 in 1.5); deeper than 22 m it is a tunnel, with
+    a concrete portal and a dark bore at each mouth. More than 12 m up, over water or over a
+    road it is a bridge: a box-girder deck with parapets on piers every 40 m (none over a
+    road); elsewhere a grass bank down to the ground.
+  - The track: the formation, ballast under each track, rails, concrete sleepers (LOD 0),
+    contact wires and masts every 60 m (to LOD 1). Colliders: the formation, deck, ballast
+    and banks. No fields, farm tracks, plots, trees or grass by it. On the maps: the line
+    (dashed), grey in tunnels; stations as platforms.
 
 ### Cells (`gen::generateCell`, on worker threads)
 - **Placements:**

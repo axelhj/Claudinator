@@ -71,6 +71,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
             const glm::dvec3 c = street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
             for (std::size_t i = 1; i < road.pts.size(); ++i) stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
         }
+    // The railway: dark, dashed white where it is open (not in a tunnel); its stations.
+    const Railway& rail = plan.railway();
+    for (std::size_t i = 0; i < rail.pts.size(); ++i) {
+        const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.55) : (i / 4) % 2 ? glm::dvec3(0.97) : glm::dvec3(0.25);
+        stroke(rail.pts[i], rail.pts[rail.next(i)], std::max(0.7, 3.0 / texel), [&](glm::dvec2) { return c; });
+    }
+    for (const RailStation& st : rail.stations) {
+        const glm::dvec2 p = rail.at(st.s);
+        stroke(p - rail.dir(st.s) * kPlatform * 0.5, p + rail.dir(st.s) * kPlatform * 0.5, std::max(1.5, 9.0 / texel),
+               [&](glm::dvec2) { return glm::dvec3(0.2); });
+    }
     return out;
 }
 

@@ -1,0 +1,35 @@
+#include "terrain_cut.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace terrain {
+
+void Cut::buildIndex() {
+    index.clear();
+    for (std::size_t i = 0; i < pts.size(); ++i) {
+        const glm::dvec2 a = pts[i], b = pts[(i + 1) % pts.size()];
+        const glm::dvec2 lo = glm::min(a, b) - kReach, hi = glm::max(a, b) + kReach;
+        const grid::CellCoord c0 = grid::cellAt(lo.x, lo.y), c1 = grid::cellAt(hi.x, hi.y);
+        for (int z = c0.z; z <= c1.z; ++z)
+            for (int x = c0.x; x <= c1.x; ++x) index[grid::key({x, z})].push_back(std::uint32_t(i));
+    }
+}
+
+double Cut::apply(glm::dvec2 p, double h) const {
+    const auto it = index.find(grid::key(grid::cellAt(p.x, p.y)));
+    if (it == index.end()) return h;
+    for (const std::uint32_t i : it->second) {
+        const std::size_t j = (i + 1) % pts.size();
+        const glm::dvec2 a = pts[i], d = pts[j] - a;
+        const double t = std::clamp(glm::dot(p - a, d) / glm::dot(d, d), 0.0, 1.0);
+        const double dist = glm::length(a + d * t - p);
+        if (dist > kReach) continue;
+        if (std::isnan(floor[i]) || std::isnan(floor[j])) continue;
+        const double f = glm::mix(double(floor[i]), double(floor[j]), t);
+        h = std::min(h, f + std::max(0.0, dist - half) / batter);
+    }
+    return h;
+}
+
+}  // namespace terrain

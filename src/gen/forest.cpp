@@ -68,7 +68,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
-    if (plan.onAirfield(p, 30.0)) return 0.0f;
+    if (plan.onAirfield(p, 30.0) || plan.nearRail(p, 14.0)) return 0.0f;
     const town::Land land = r.hood < 0 && !r.green ? plan.land(p) : town::Land{};
     const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green && land.cultivation > 0.5;
     bool pasture = false;  // farmland: only pasture fields (not the farmyard) take trees

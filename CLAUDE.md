@@ -62,10 +62,10 @@ sky, materials and impostors.
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
   `human_head` + `look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
 - **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
-  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `plan` (ties them together, `--map`).
+  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `railway` (the loop, its grade, stations) + `terrain_cut` (cuttings), `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
   (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
-- **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station),
+- **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station), `railway` (track, bridges, portals),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
 - **Aircraft: `gen/aircraft` (models). Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type

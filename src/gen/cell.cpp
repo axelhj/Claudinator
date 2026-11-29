@@ -2,6 +2,7 @@
 
 #include "gen/airfield.hpp"
 #include "gen/news.hpp"
+#include "gen/railway.hpp"
 #include "gen/city_ground.hpp"
 
 #include "gen/field_mesh.hpp"
@@ -248,6 +249,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addSquares(v, plan, cell, lod);
     addAirfields(v, plan, cell, lod);
     addStation(v, plan, cell, lod);
+    addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);

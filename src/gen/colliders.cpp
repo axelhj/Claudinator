@@ -3,6 +3,7 @@
 #include "gen/square.hpp"
 #include "gen/airfield.hpp"
 #include "gen/news.hpp"
+#include "gen/railway.hpp"
 
 #include "gen/building.hpp"
 #include "gen/cell.hpp"
@@ -91,6 +92,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addRoads(v, plan, cell, 0);
     addViaducts(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
+    addRailway(v, plan, cell, 0, true);
     c.triangles.reserve(v.size());
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
     const std::vector<Placement> buildings = planCell(plan, cell);

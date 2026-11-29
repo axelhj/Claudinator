@@ -11,14 +11,21 @@ Plan::Plan(std::uint64_t seed)
       towns_(placeTowns(island_, hoods_)),
       airfields_(placeAirfields(island_, hoods_, towns_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_)),
+      rail_(buildRailway(island_, hoods_, towns_, airfields_, roads_)),
       plots_(buildPlots(island_, hoods_, roads_)),
       tracks_(buildTracks(island_, hoods_, roads_)) {
+    island_.carve(railCut(rail_));
+    std::erase_if(plots_, [&](const Plot& p) {  // none under the railway
+        for (int k = 0; k < 4; ++k)
+            if (nearRail(p.corner(k), 8.0)) return true;
+        return nearRail(p.centre, 8.0);
+    });
     station_ = placeStation(island_, plots_);
     if (station_) plots_[std::size_t(station_->plot)].news = true;
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     std::erase_if(tracks_, [&](const Track& t) {  // a farm cut by an airfield has no farmstead
-        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0); });
+        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0) || nearRail(p, 25.0); });
     });
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
 }
@@ -77,6 +84,22 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
                     if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, c, 0.9);
                 }
         }
+    }
+    const Railway& rail = plan.railway();  // blue, bridges magenta, tunnels grey; stations white
+    for (std::size_t i = 0; i < rail.pts.size(); ++i) {
+        const glm::dvec2 a = rail.pts[i], b = rail.pts[rail.next(i)];
+        const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.6) : rail.bridge[i] ? glm::dvec3(0.9, 0.1, 0.8) : glm::dvec3(0.1, 0.2, 0.75);
+        for (double t = 0.0; t <= 1.0; t += texel * 0.5 / rail.step)
+            for (int d = -1; d <= 1; ++d) {
+                const glm::ivec2 k(glm::floor((glm::mix(a, b, t) + half) / texel) + glm::dvec2(d, -d));
+                if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, c, 0.95);
+            }
+    }
+    for (const RailStation& st : rail.stations) {
+        const glm::ivec2 c((rail.at(st.s) + half) / texel);
+        for (int dy = -4; dy <= 4; ++dy)
+            for (int dx = -4; dx <= 4; ++dx)
+                if (c.x + dx >= 0 && c.y + dy >= 0 && c.x + dx < size && c.y + dy < size) blend(c.x + dx, c.y + dy, {1.0, 1.0, 1.0}, 1.0);
     }
     for (const Track& t : plan.tracks())
         for (std::size_t i = 1; i < t.pts.size(); ++i) {

@@ -200,8 +200,8 @@ double Island::ground(glm::dvec2 xz) const {
         if (t <= 0.0) return p.height;
         if (t < p.blend) return glm::mix(p.height, height(xz), glm::smoothstep(0.0, p.blend, t));
     }
-    const double h = height(xz);
-    return glm::mix(plaza_, h, glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
+    const double h = glm::mix(plaza_, height(xz), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
+    return cut_.empty() ? h : cut_.apply(xz, h);
 }
 
 // Soft Voronoi on a warped position: each site's weight falls from 1 at the nearest site's

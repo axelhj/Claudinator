@@ -21,7 +21,8 @@ inline constexpr double kRouteMargin = 2500.0;
 inline constexpr double kRouteMaxSlope = 0.11;  // between grid nodes
 inline constexpr double kRouteCorner = 160.0;
 
+// maxSlope: between grid nodes; climbs cost as (slope / (0.64 maxSlope))².
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
-                                      const std::function<double(glm::dvec2)>& penalty);
+                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope = kRouteMaxSlope);
 
 }  // namespace town

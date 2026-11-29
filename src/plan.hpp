@@ -9,6 +9,7 @@
 #include "neighbourhood.hpp"
 #include "news.hpp"
 #include "plots.hpp"
+#include "railway.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -43,6 +44,9 @@ public:
         return false;
     }
     const RoadNet& roads() const { return roads_; }
+    const Railway& railway() const { return rail_; }
+    // Within margin of the railway's formation (a bank's foot reaches a little further).
+    bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
     const std::vector<Plot>& plots() const { return plots_; }
     const std::optional<Station>& station() const { return station_; }  // the news station
     const std::vector<Track>& tracks() const { return tracks_; }
@@ -57,7 +61,7 @@ public:
     // ground (3 more samples).
     bool farmland(glm::dvec2 p, bool steep = true) const {
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
-        return r.hood < 0 && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0);
+        return r.hood < 0 && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !nearRail(p, 15.0);
     }
     Land land(glm::dvec2 p) const { return landAt(island_, roads_, p); }
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
@@ -68,6 +72,7 @@ private:
     std::vector<Town> towns_;
     std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     RoadNet roads_;
+    Railway rail_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
     std::optional<Station> station_;
