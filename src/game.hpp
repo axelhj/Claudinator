@@ -91,7 +91,7 @@ struct Game {
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
-            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->throttle(), a->gear());
+            hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->throttle(), a->heli() ? -1.0f : a->gear());
         if (missions.outcome().id >= 0) hud::outcome(missions.outcome(), colour(missions.outcome().id));
         hud::award(missions.trophyAge());
     }

@@ -1,5 +1,6 @@
 // The aircraft models (pure): a Cessna-size high-wing single, a business jet (low swept wing,
-// two engines at the tail, a T-tail) and a fighter (delta wing, one fin, a bubble canopy).
+// two engines at the tail, a T-tail), a fighter (delta wing, one fin, a bubble canopy) and the
+// news helicopter (a rounded cabin, a tail boom, skids, a two-blade rotor spun about y).
 // Model space as the cars': +z forward, +y up, +x the left wing; standing on its wheels on
 // y = 0. Three meshes each, drawn as joints (Renderer::setAircraft): the body, the propeller
 // (spun about the hub, none on jets) and the landing gear (scaled away when retracted).
@@ -15,7 +16,7 @@
 
 namespace gen {
 
-enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Count };
+enum class Craft : std::uint8_t { Cessna, Jet, Fighter, Heli, Count };
 
 struct CraftSpec {
     float mass = 1100.0f;                 // kg
@@ -26,7 +27,7 @@ struct CraftSpec {
     float strut = 0.6f, wheelR = 0.3f;    // suspension travel, wheel radius
     glm::vec3 hullCentre{0.0f}, hullHalf{0.5f};  // collision boxes: the fuselage, the wing
     glm::vec3 wingCentre{0.0f}, wingHalf{0.5f};
-    glm::vec3 prop{0.0f};                 // the propeller hub (none if y = 0)
+    glm::vec3 prop{0.0f};                 // the propeller (rotor) hub (none if y = 0)
     glm::vec3 door{0.0f};                 // the player gets in and out here (beside it, on the ground)
     std::vector<glm::vec3> probes;        // nose, tail, wing tips, belly: what hits the ground
 };

@@ -36,6 +36,7 @@ struct Plot {
     bool civic = false;   // the civic building facing the neighbourhood's square across a street
     bool park = false;    // one of a downtown park's (gen::isPark has the odd lot too)
     bool tight = false;   // a dense neighbourhood's: its house stands on the pavement
+    bool news = false;    // the news station's (news.hpp), drawn by gen/news
     // The plot's right axis (front × up), so (right, front) is a rotation of (+x, +z).
     glm::dvec2 right() const { return {front.y, -front.x}; }
     glm::dvec2 corner(int k) const {  // k = 0..3, counter-clockwise from back-left

@@ -2,6 +2,7 @@
 
 #include "gen/square.hpp"
 #include "gen/airfield.hpp"
+#include "gen/news.hpp"
 
 #include "gen/building.hpp"
 #include "gen/cell.hpp"
@@ -101,6 +102,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     }
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
     airfieldBoxes(c.boxes, plan, cell);
+    stationBoxes(c.boxes, plan, cell);
     c.cars = parkCars(plan, cell, buildings);
 
     // Fences as at LOD 0 (the mesh made on the way is LOD 1's, thrown away).

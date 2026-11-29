@@ -332,6 +332,12 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   hipped roof with a cupola, and a flagpole beside the steps. An odd number of bays puts the
   door in the middle. Built facing +z and turned to its front; colliders for the plinth,
   steps, columns and pole.
+- **News station** (`town/news`, `gen/news`; view `news`): one in the home town, on the
+  roomiest flat office or downtown plot near 350 m from the plaza (none on the plot
+  otherwise). Two brick floors with glass bands, a glass front door under a red awning, a red
+  band and a white parapet; on the flat roof a helipad (a dark disc, a white ring and H) with
+  the news helicopter ([gameplay](gameplay.md)), a stair hut and a 14 m aerial. Its front door
+  and the hut are a lift (E). Colliders: the block, the parapet, the hut and the aerial.
 
 ### How they are built
 - **Params, then mesh:** `randomBuilding(type, seed, lot, front)` makes params, then

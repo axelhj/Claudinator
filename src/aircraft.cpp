@@ -80,11 +80,16 @@ float Aircraft::groundAt(glm::vec3 p) const {
 }
 
 void Aircraft::toggleGear() {
-    if (wheels_ == 0 && !crashed_) gearDown_ = !gearDown_;
+    if (wheels_ == 0 && !crashed_ && !heli()) gearDown_ = !gearDown_;
 }
 
 void Aircraft::fly(const FlightInput& in, float dt) {
     in_ = crashed_ ? FlightInput{} : in;
+    if (heli()) {
+        throttle_ = std::clamp(throttle_ + (in_.piloted ? 1.0f : -0.25f) * dt / 3.0f, 0.0f, 1.0f);
+        prop_ = std::fmod(prop_ + 30.0f * throttle_ * dt, 6.2831853f);
+        return;
+    }
     throttle_ = crashed_ ? 0.0f : std::clamp(throttle_ + in.throttle * 0.5f * dt, 0.0f, 1.0f);
     gear_ = std::clamp(gear_ + (gearDown_ ? dt : -dt) / kGearTime, 0.0f, 1.0f);
     if (spec_.prop.y > 0.0f) prop_ = std::fmod(prop_ + (8.0f + 40.0f * throttle_) * dt * float(!crashed_), 6.2831853f);
@@ -102,7 +107,7 @@ void Aircraft::afterStep() {
         if (gear_ > 0.99f && !crashed_) gearForces();
         probes();
     }
-    if (!crashed_) aero();
+    if (!crashed_) heli() ? rotor() : aero();
     lastVel_ = velocity();
 }
 
@@ -121,7 +126,7 @@ void Aircraft::gearForces() {
     if (glm::length(fwd) < 0.1f) return;
     fwd = glm::normalize(fwd);
     const float speed = glm::length(velocity());
-    const float steer = -in_.rudder * 0.5f * std::max(0.15f, 1.0f - speed / 30.0f);  // right: toward -x
+    const float steer = heli() ? 0.0f : -in_.rudder * 0.5f * std::max(0.15f, 1.0f - speed / 30.0f);  // right: toward -x
     for (const Leg& l : legs) {
         const glm::vec3 top = cur_.pos + cur_.rot * (l.at + glm::vec3(0.0f, spec_.strut - rest, 0.0f));
         const float h = groundAt(top), d = top.y - h;
@@ -136,7 +141,7 @@ void Aircraft::gearForces() {
         const glm::vec3 lw(fw.z, 0.0f, -fw.x);
         const float grip = l.share * m / dt * 0.5f;
         const float lat = std::clamp(-glm::dot(vp, lw) * grip, -0.9f * n, 0.9f * n);
-        const float roll = in_.brake && !l.nose ? 0.7f : 0.02f;
+        const float roll = heli() ? 0.6f : in_.brake && !l.nose ? 0.7f : 0.02f;  // skids drag
         const float lon = std::clamp(-glm::dot(vp, fw) * grip, -roll * n, roll * n);
         const glm::vec3 f = glm::vec3(0.0f, n, 0.0f) + lw * lat + fw * lon;
         bi.AddForce(body_, toJolt(f), JPH::RVec3(top.x, h, top.z));
@@ -202,6 +207,32 @@ void Aircraft::aero() {
         bi.SetAngularVelocity(body_, toJolt(q * w));
     }
     bi.AddForce(body_, toJolt(f));
+}
+
+void Aircraft::rotor() {
+    JPH::BodyInterface& bi = world_.bodies();
+    const float m = spec_.mass, tilt = kHeliTilt;
+    const glm::quat q = cur_.rot;
+    const glm::vec3 fwd = q * glm::vec3(0, 0, 1), up = q * glm::vec3(0, 1, 0), left = q * glm::vec3(1, 0, 0);
+    const glm::vec3 v = velocity(), vh(v.x, 0.0f, v.z), vl = glm::conjugate(q) * vh;
+    // The collective holds the climb rate asked for; on the skids, let go, it sits down.
+    const float want = wheels_ > 0 && in_.throttle <= 0.0f ? -2.0f : in_.throttle * kHeliClimb;
+    const float lift = std::clamp(m * (kG + (want - v.y) * 1.5f), 0.0f, 2.2f * m * kG) * throttle_ * throttle_;
+    glm::vec3 f = up * (lift / std::max(up.y, 0.5f));  // the vertical part holds; tilted, it pulls along
+    const float speed = glm::length(vh), linear = 0.01f * m;
+    const float cd = (m * kG * std::tan(tilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
+    f -= vh * (cd * speed + linear);
+    bi.AddForce(body_, toJolt(f));
+    if (wheels_ > 0) return;
+    // The stick sets the tilt; let go, it tilts against the drift (a hover hold).
+    const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f)), bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
+    const float wantPitch = std::abs(in_.pitch) > 0.1f ? in_.pitch * tilt : std::clamp(vl.z * 0.04f, -tilt, tilt);
+    const float wantBank = std::abs(in_.roll) > 0.1f ? in_.roll * tilt : std::clamp(vl.x * 0.04f, -tilt, tilt);
+    const glm::vec3 target((pitch - wantPitch) * 3.0f, -in_.rudder * spec_.yawRate - bank * 0.8f * std::min(1.0f, speed / 15.0f),
+                           (wantBank - bank) * 3.0f);
+    glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
+    w += (target - w) * std::min(1.0f, 8.0f * World::kStep);
+    bi.SetAngularVelocity(body_, toJolt(q * w));
 }
 
 }  // namespace phys

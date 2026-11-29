@@ -26,9 +26,23 @@ Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan
         s.craft = a.military ? gen::Craft::Fighter : rng::hash(plan.seed(), 0xC355A) % 2 ? gen::Craft::Jet : gen::Craft::Cessna;
         slots_.push_back(s);
     }
+    station_ = plan.station();
+    if (station_) {
+        const glm::dvec2 pad = station_->pad();
+        slots_.push_back({{float(pad.x), float(station_->roof()) + 0.025f, float(pad.y)},
+                          std::atan2(float(station_->front.x), float(station_->front.y)), gen::Craft::Heli});
+    }
 }
 
-void Planes::update(glm::vec3 focus) {
+std::optional<glm::vec3> Planes::lift(glm::vec3 feet) const {
+    if (!station_) return std::nullopt;
+    const glm::vec3 door = station_->door(), exit = station_->exit();
+    if (glm::length(feet - door) < kLift) return exit;
+    if (glm::length(feet - exit) < kLift) return door;
+    return std::nullopt;
+}
+
+void Planes::update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& ready) {
     for (std::size_t i = 0; i < planes_.size();) {
         Plane& p = planes_[i];
         if (int(i) != flown_ && glm::length(p.craft->position() - focus) > kFar) {
@@ -40,7 +54,7 @@ void Planes::update(glm::vec3 focus) {
     }
     for (std::size_t s = 0; s < slots_.size(); ++s) {
         const bool there = std::any_of(planes_.begin(), planes_.end(), [&](const Plane& p) { return p.slot == int(s); });
-        if (there || glm::length(slots_[s].pos - focus) > kNear) continue;
+        if (there || glm::length(slots_[s].pos - focus) > kNear || !ready({slots_[s].pos.x, slots_[s].pos.z})) continue;
         Plane p;
         p.craft = std::make_unique<phys::Aircraft>(world_, slots_[s].craft, plan_.island(), slots_[s].pos, slots_[s].yaw);
         p.slot = int(s);
@@ -72,7 +86,9 @@ void Planes::toggleGear() {
 }
 
 void Planes::fly(float dt) {
-    for (std::size_t i = 0; i < planes_.size(); ++i) planes_[i].craft->fly(int(i) == flown_ ? input_ : phys::FlightInput{}, dt);
+    phys::FlightInput in = input_;
+    in.piloted = true;
+    for (std::size_t i = 0; i < planes_.size(); ++i) planes_[i].craft->fly(int(i) == flown_ ? in : phys::FlightInput{}, dt);
 }
 
 void Planes::afterStep() {
@@ -113,7 +129,8 @@ void Planes::draws(float alpha, std::vector<AircraftDraw>& out) const {
         glm::mat4 body = world;
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         d.joints[0] = body;
-        d.joints[1] = body * glm::translate(glm::mat4(1.0f), s.prop) * glm::rotate(glm::mat4(1.0f), a.propAngle(), glm::vec3(0, 0, 1)) *
+        const glm::vec3 axis = a.heli() ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);  // a rotor turns about y
+        d.joints[1] = body * glm::translate(glm::mat4(1.0f), s.prop) * glm::rotate(glm::mat4(1.0f), a.propAngle(), axis) *
                       glm::translate(glm::mat4(1.0f), -s.prop);
         const glm::vec3 pivot(0.0f, s.hullCentre.y, s.mainL.z);  // the gear folds up into the belly
         d.joints[2] = body * glm::translate(glm::mat4(1.0f), pivot) * glm::scale(glm::mat4(1.0f), glm::vec3(a.gear())) *
@@ -137,7 +154,7 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     if (look == glm::vec2(0.0f)) lookYaw_ *= 1.0f - std::min(1.0f, dt), lookPitch_ *= 1.0f - std::min(1.0f, dt);
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
-    const float size = a->craft() == gen::Craft::Cessna ? 1.0f : 1.6f;
+    const float size = a->craft() == gen::Craft::Cessna || a->heli() ? 1.0f : 1.6f;
     camera.pos = at - dir * (15.0f * size) + glm::vec3(0.0f, 3.5f * size, 0.0f);
     camera.yaw = y;
     camera.pitch = p;

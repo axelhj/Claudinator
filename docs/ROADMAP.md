@@ -23,11 +23,8 @@ own, each at least about 11 min of work.
 - **Play:** sign posts have no colliders (cars pass through them).
 
 ## Next
-Playtest after step 59 (seed 42), grouped. In this order; feedback after the last step.
+In this order; feedback after the last step.
 
-- **66 Flying:**
-  - 66c **News helicopter:** on a small building's roof (a fixed place in the home town); E
-    at its door takes you up to the pad. 240 km/h top speed.
 - **67 Railway:**
   - 67a **Track:** a loop round the mainland near the coast, inland where the coast is hilly
     or to pass the cities; graded, on banks and bridges, crossing roads.
@@ -37,6 +34,8 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
   - 68a **Detailed bodies:** a smooth high-poly body and face in place of the boxy one.
   - 68b **Skin and cloth:** skin a little shiny (sebum) and slightly translucent (light
     wrapping into it), not perfectly smooth; clothes with faked creases and a weave.
+- **71 Highway steering:** from about 40 mph (18 m/s) a car steers very lightly until the key
+  has been held for half a second, then fully, so small corrections at speed stay small.
 - **69 Street life** (decorative):
   - 69a **Storefronts and carports:** some buildings get shop fronts (big windows, a sign, an
     awning) on their street side; some houses a carport.
@@ -46,5 +45,3 @@ Playtest after step 59 (seed 42), grouped. In this order; feedback after the las
     then an ancient, very tall tree.
   - 70b **Twistier roads:** country roads and highways wind more; a city may take in hills,
     its roads twisting up them; neighbouring cities may grow into one metropolis.
-- **71 Highway steering:** from about 40 mph (18 m/s) a car steers very lightly until the key
-  has been held for half a second, then fully, so small corrections at speed stay small.

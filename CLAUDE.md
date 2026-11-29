@@ -29,7 +29,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act cockpit --shot out.png  # driving, first person (or roadside / side)
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
-./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb
+./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb (newsroof: the helicopter)
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
@@ -48,7 +48,7 @@ sky, materials and impostors.
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
-  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model) + `planes` (the airfields' planes, flying),
+  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift),
   `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
@@ -62,10 +62,10 @@ sky, materials and impostors.
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
   `human_head` + `look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
 - **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
-  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `plan` (ties them together, `--map`).
+  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
   (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
-- **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`),
+- **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
 - **Aircraft: `gen/aircraft` (models). Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type

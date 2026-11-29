@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 
 #include "gen/airfield.hpp"
+#include "gen/news.hpp"
 #include "gen/city_ground.hpp"
 
 #include "gen/field_mesh.hpp"
@@ -142,7 +143,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
         Rng r(plot.seed);
-        if (plot.square) continue;  // open (gen/square.hpp)
+        if (plot.square || plot.news) continue;  // open (gen/square.hpp), the news station (gen/news.hpp)
         if (plot.civic) {  // facing the square across its street
             Placement p;
             p.plot = int(i);
@@ -246,6 +247,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
     addAirfields(v, plan, cell, lod);
+    addStation(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
     addCellFences(m, plan, cell, lod);

@@ -13,6 +13,8 @@ Plan::Plan(std::uint64_t seed)
       roads_(buildRoads(island_, hoods_, towns_, airfields_)),
       plots_(buildPlots(island_, hoods_, roads_)),
       tracks_(buildTracks(island_, hoods_, roads_)) {
+    station_ = placeStation(island_, plots_);
+    if (station_) plots_[std::size_t(station_->plot)].news = true;
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     std::erase_if(tracks_, [&](const Track& t) {  // a farm cut by an airfield has no farmstead

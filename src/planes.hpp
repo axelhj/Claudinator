@@ -1,8 +1,10 @@
 // The airfields' aircraft in play (pure, Jolt; town/airfields.hpp). Each airfield has its
 // plane: the airstrip's in its hangar (a Cessna or a business jet, by the seed), the air force
-// base's fighter on the apron, both facing the runway. A plane is there while the player is
-// within kNear of where it stands (or was left), and goes once they are kFar from it; then the
-// airfield gets its plane back. E within kReach of the door gets in (the player hidden, as in
+// base's fighter on the apron, both facing the runway; and the news helicopter on the news
+// station's roof (town/news.hpp). A plane is there while the player is within kNear of where it
+// stands (once the colliders under it are in), and goes once they are kFar from it (or was
+// left); then its place gets it back. E by the station's front door or its roof hut takes the
+// player to the other (lift). E within kReach of the door gets in (the player hidden, as in
 // a car); E on the ground gets out by the door. A crash throws the pilot out (Play) and leaves
 // a burning wreck. The chase camera sits behind and above, easing round after the nose; the
 // mouse swings it, and it eases back.
@@ -14,16 +16,20 @@
 #include "plan.hpp"
 #include "vehicle_draw.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
 class Planes {
 public:
-    static constexpr float kNear = 1500.0f, kFar = 4000.0f, kReach = 6.0f;
+    static constexpr float kNear = 1500.0f, kFar = 4000.0f, kReach = 6.0f, kLift = 2.5f;
     Planes(phys::World& world, const town::Plan& plan);
 
-    void update(glm::vec3 focus);  // spawns and drops planes round the player
+    // Spawns and drops planes round the player; ready: the colliders at a place are in.
+    void update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& ready);
+    // By the news station's door or roof hut (within kLift): the feet at the other.
+    std::optional<glm::vec3> lift(glm::vec3 feet) const;
     bool enter(glm::vec3 feet);    // into the plane whose door is within kReach
     std::optional<glm::vec3> leave();  // the feet by the door; none while off the ground
     void abandon() { flown_ = -1, input_ = {}; }  // the player put elsewhere (a respawn)
@@ -54,6 +60,7 @@ private:
     phys::World& world_;
     const town::Plan& plan_;
     std::vector<Slot> slots_;
+    std::optional<town::Station> station_;
     std::vector<Plane> planes_;
     int flown_ = -1;
     phys::FlightInput input_;

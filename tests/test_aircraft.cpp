@@ -1,6 +1,7 @@
 #include "aircraft.hpp"
 #include "gen/aircraft.hpp"
 #include "mesh_checks.hpp"
+#include "planes.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -24,12 +25,12 @@ bool run(phys::World& w, phys::Aircraft& a, const phys::FlightInput& in, float s
 }  // namespace
 
 TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only") {
-    for (const gen::Craft c : {gen::Craft::Cessna, gen::Craft::Jet, gen::Craft::Fighter}) {
+    for (const gen::Craft c : {gen::Craft::Cessna, gen::Craft::Jet, gen::Craft::Fighter, gen::Craft::Heli}) {
         CAPTURE(int(c));
         const auto body = gen::craftBody(c), gear = gen::craftGear(c), prop = gen::craftProp(c);
         CHECK(body.size() > 100);
         CHECK(gear.size() > 30);
-        CHECK(prop.empty() == (c != gen::Craft::Cessna));
+        CHECK(prop.empty() == (c != gen::Craft::Cessna && c != gen::Craft::Heli));
         for (const auto* m : {&body, &gear, &prop}) {
             if (m->empty()) continue;
             CHECK(m->size() % 3 == 0);
@@ -102,4 +103,75 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         run(world, a, in, 120.0f);
         CHECK(a.crashed());
     }
+}
+
+TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; the helicopter hovers, flies, lands") {
+    const town::Plan& plan = plan42();
+    REQUIRE(plan.station().has_value());
+    const town::Station& st = *plan.station();
+    const town::Plot& plot = plan.plots()[std::size_t(st.plot)];
+    MESSAGE("station at " << st.centre.x << ", " << st.centre.y << " front " << st.front.x << ", " << st.front.y << " base " << st.base
+                          << " door " << st.door().x << ", " << st.door().z);
+    CHECK(plot.news);
+    CHECK(plot.hood == 0);
+    CHECK(glm::length(st.centre) > 250.0);
+    CHECK(glm::length(st.centre) < 600.0);
+    CHECK(st.halfW >= 7.5);
+    CHECK(st.halfD >= 7.5);
+    const glm::dvec2 hut = st.hut();
+    CHECK(glm::length(hut - st.pad()) > 6.5);  // the rotor (5 m) clears the hut
+    {  // the lift: door to roof and back
+        phys::World w;
+        const Planes planes(w, plan);
+        const auto up = planes.lift(st.door() + glm::vec3(0.5f, 0.0f, 0.0f)), down = planes.lift(st.exit());
+        REQUIRE(up.has_value());
+        REQUIRE(down.has_value());
+        CHECK(up->y == doctest::Approx(float(st.roof())));
+        CHECK(glm::length(*down - st.door()) < 0.01f);
+        CHECK_FALSE(planes.lift(st.door() + glm::vec3(5.0f, 0.0f, 0.0f)).has_value());
+    }
+
+    // On a flat floor at the roof's height: spool up, climb, hover, fly, land.
+    phys::World world;
+    gen::CellColliders floor;
+    floor.cell = grid::cellAt(st.centre.x, st.centre.y);
+    const glm::dvec2 o = grid::cellOrigin(floor.cell);
+    const float y = float(st.roof());
+    const float k = float(grid::kCellSize);
+    floor.triangles = {{0, y, 0}, {0, y, k}, {k, y, 0}, {k, y, 0}, {0, y, k}, {k, y, k}};
+    world.addStatic(floor);
+    const glm::dvec2 pad = st.pad();
+    phys::Aircraft h(world, gen::Craft::Heli, plan.island(), {float(pad.x), y, float(pad.y)}, 0.0f);
+    (void)o;
+    phys::FlightInput in;
+    in.piloted = true;
+    REQUIRE(run(world, h, in, 4.0f));
+    CHECK(h.onGround());
+    CHECK(h.throttle() > 0.99f);
+    CHECK(glm::length(h.velocity()) < 0.3f);
+    in.throttle = 1.0f;
+    REQUIRE(run(world, h, in, 15.0f));  // 100 m up, over the hills inland
+    CHECK_FALSE(h.onGround());
+    CHECK(h.velocity().y == doctest::Approx(phys::Aircraft::kHeliClimb).epsilon(0.1));
+    in.throttle = 0.0f;
+    REQUIRE(run(world, h, in, 5.0f));
+    CHECK(std::abs(h.velocity().y) < 0.3f);  // let go: it hovers
+    const float hover = h.position().y;
+    in.pitch = -1.0f;  // nose down: forward, for 2 km
+    REQUIRE(run(world, h, in, 30.0f));
+    const float speed = glm::length(glm::vec2(h.velocity().x, h.velocity().z));
+    MESSAGE("helicopter top speed " << speed * 3.6f << " km/h, " << h.position().y - hover << " m from the hover height");
+    CHECK(speed > 0.9f * h.spec().vMax);
+    CHECK(speed < 1.05f * h.spec().vMax);
+    CHECK(std::abs(h.position().y - hover) < 15.0f);
+    in.pitch = 0.0f;  // let go: it brakes to a hover
+    REQUIRE(run(world, h, in, 25.0f));
+    CHECK(glm::length(h.velocity()) < 2.0f);
+    in.throttle = -1.0f;  // down onto the floor (the roof's height) at 8 m/s, then softly
+    for (int i = 0; i < 60 * 30 && !h.onGround(); ++i) {
+        in.throttle = h.position().y - y > 6.0f ? -1.0f : -0.2f;
+        REQUIRE(run(world, h, in, 1.0f / 60.0f));
+    }
+    CHECK(h.onGround());
+    CHECK_FALSE(h.crashed());
 }

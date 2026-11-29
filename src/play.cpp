@@ -108,7 +108,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
 
     // Hold the player still while the ground under it is not in yet (not a plane: it may outrun
     // the colliders).
-    planes_.update(focus);
+    planes_.update(focus, [&](glm::dvec2 p) { return loaded(p); });
     if (loaded(at) || plane) {
         if (lanes_.valid() && lanes_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
@@ -211,6 +211,10 @@ bool Play::toggleCar(float reach) {
         return feet.has_value();
     }
     if (!cars_.driving() && planes_.enter(player_->feet())) return true;
+    if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {  // up to the roof, or down
+        player_->teleport(*to + glm::vec3(0.0f, 0.05f, 0.0f));
+        return true;
+    }
     if (cars_.driving()) {
         player_->teleport(cars_.leave());
         return true;

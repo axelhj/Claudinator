@@ -95,11 +95,14 @@ pure, with Jolt and no GL, and tested.
 - **Shot tyres** go flat: a smaller wheel radius (0.62) and less grip, so that corner sags;
   the tyre is drawn squashed onto the road ([rendering](rendering.md)).
 
-### Planes (`aircraft`, `planes`, `gen/aircraft`; view `pilot`, `--act fly`)
+### Planes and the helicopter (`aircraft`, `planes`, `gen/aircraft`; views `pilot`, `newsroof`, `--act fly`)
 - **At the airfields** ([environment](environment.md)): a Cessna-size plane or a business
   jet (by the seed) in the airstrip's hangar, a fighter on the base's apron, both facing the
   runway. A plane is there while the player is within 1.5 km, gone 4 km away (then the
-  airfield has its own back). E by the door gets in; E on the ground gets out.
+  airfield has its own back), once the colliders under it are in. E by the door gets in; E
+  on the ground gets out. The news helicopter stands on the news station's roof
+  ([environment](environment.md)); E by the station's front door takes the player up to the
+  roof, E by the roof hut down again.
 - **Controls:** W / S move the throttle lever, the up / down arrows pitch (up: nose down),
   left / right roll, A / D the rudder (and the nose wheel), Space brakes (the airbrake in
   the air), Q the gear (only off the ground). Top speeds 350 km/h (Cessna), 900 (jet),
@@ -111,6 +114,11 @@ pure, with Jolt and no GL, and tested.
   against sideslip. The keys command turn rates, their authority growing with speed;
   attitude holds when let go, the wings slowly level, the nose weathervanes and drops near
   the stall. On the wheels it only pitches, gently.
+- **Helicopter** (same keys): the rotor spools up over 3 s once someone is in. W / S climb or
+  sink at up to 8 m/s, height held when let go; the arrows tilt it up to about 29° (let go, it
+  tilts against its drift and settles into a hover); A / D turn it, and a bank turns it too.
+  Drag balances full tilt at 240 km/h (tested: climbs, hovers, 236 km/h level, brakes to a
+  hover, lands). Skids grip the ground; HUD throttle is the rotor's spool.
 - **Gear:** three springs cast straight down onto the higher of the static colliders, the
   island's ground and the sea, so a plane lands where colliders have not streamed in;
   colliders are not asked for at all over 150 m up, and the game runs on while a plane

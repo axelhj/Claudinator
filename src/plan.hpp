@@ -7,6 +7,7 @@
 #include "fields.hpp"
 #include "grid.hpp"
 #include "neighbourhood.hpp"
+#include "news.hpp"
 #include "plots.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
@@ -43,6 +44,7 @@ public:
     }
     const RoadNet& roads() const { return roads_; }
     const std::vector<Plot>& plots() const { return plots_; }
+    const std::optional<Station>& station() const { return station_; }  // the news station
     const std::vector<Track>& tracks() const { return tracks_; }
     // A farmstead stands where its track could be laid (hasFarmstead, and a track that fits).
     bool farmstead(const Farm& f) const { return farmsteads_.contains(grid::pack(f.i, f.j)); }
@@ -68,6 +70,7 @@ private:
     RoadNet roads_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
+    std::optional<Station> station_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;
 };

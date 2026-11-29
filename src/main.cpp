@@ -256,7 +256,9 @@ bool run(const Options& opt) {
             if (opt.act == "fly") {  // into the airfield's plane, full throttle, then up
                 if (!play.flying() && play.settled()) play.toggleCar();
                 flight.throttle = 1.0f;
-                flight.pitch = play.plane() && play.plane()->altitude() < 60.0f && glm::length(play.plane()->velocity()) > 60.0f ? 0.6f : 0.0f;
+                const phys::Aircraft* a = play.plane();
+                flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)  // up, then nose down: forward
+                               : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
             }
             play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);

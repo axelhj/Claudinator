@@ -8,6 +8,10 @@
 // - The gear (nose and two mains) are springs cast straight down onto the higher of the
 //   static colliders and the island's ground or the sea (so it lands where colliders are not in yet),
 //   with side grip, rolling drag, nose-wheel steering on the rudder and brakes on the mains.
+// - A helicopter (gen::Craft::Heli) instead: the rotor spools up while piloted; W / S ask
+//   for a climb or sink of up to kHeliClimb (held level when let go), the arrows tilt it up to
+//   kHeliTilt (let go, it tilts against its drift and comes to a hover), A / D turn it; drag
+//   balances the thrust at full tilt at its top speed. It sits on skids (the gear, never up).
 // - It crashes on a hard stop (something hit), on the gear bottoming out sinking fast, or
 //   when the nose, tail, a wing tip or the belly meets the ground fast; a wreck slides to rest.
 #pragma once
@@ -31,6 +35,7 @@ struct FlightInput {
     float roll = 0.0f;      // -1 left .. 1 right
     float rudder = 0.0f;    // -1 left .. 1 right (and the nose wheel)
     bool brake = false;     // wheel brakes; the airbrake in the air
+    bool piloted = false;   // someone at the controls (a helicopter's rotor spins up)
 };
 
 class Aircraft {
@@ -38,6 +43,8 @@ public:
     static constexpr float kCrashStop = 15.0f;   // m/s lost in one step: something hit
     static constexpr float kCrashSink = 6.0f;    // m/s down as the gear bottoms out
     static constexpr float kCrashScrape = 25.0f; // m/s along the ground as the body touches it
+    static constexpr float kHeliClimb = 8.0f;    // m/s up or down at full collective
+    static constexpr float kHeliTilt = 0.5f;     // rad of pitch or bank at full stick
     // At world `pos` (the model origin, on its wheels), turned `yaw` (model +z -> (sin, 0, cos)).
     Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::vec3 pos, float yaw);
     ~Aircraft();
@@ -52,11 +59,12 @@ public:
     glm::vec3 position() const { return cur_.pos; }
     glm::vec3 velocity() const;
     glm::vec3 forward() const { return cur_.rot * glm::vec3(0.0f, 0.0f, 1.0f); }
-    float throttle() const { return throttle_; }
+    float throttle() const { return throttle_; }  // a helicopter: the rotor's spool, 0 .. 1
     float gear() const { return gear_; }        // 1 down .. 0 up
     bool onGround() const { return wheels_ > 0; }
     bool crashed() const { return crashed_; }
     float altitude() const { return altitude_; }  // m from the ground under it
+    bool heli() const { return craft_ == gen::Craft::Heli; }
     float propAngle() const { return prop_; }
     glm::vec3 door() const;                     // where the pilot steps out (world, on the ground)
     gen::Craft craft() const { return craft_; }
@@ -72,6 +80,7 @@ private:
     float groundAt(glm::vec3 p) const;  // the higher of the colliders and the island under p
     void gearForces();
     void aero();
+    void rotor();  // a helicopter's aero
     void probes();
     World& world_;
     const terrain::Island& island_;
