@@ -254,7 +254,8 @@ runs and one of taxi fares.
   a beacon to the sky); during a run, a ring (6 m round) with a column at its next point.
 - **Givers** (`missions/givers`): at each offered crime start within 150 m a person stands on
   the sidewalk facing the road, in a blazer of the series colour (`People::giver`, after the
-  24 variants). They go while a run is on.
+  24 variants). They go while a run is on. They are unseen (the start's beacon marks it) till
+  their talk begins; taxi fares are seen, waiting.
 - **Talks:** standing still for 0.6 s within 3 m of a giver (8 m in a car) cuts to a
   TV-reporter shot: a 32° lens 2.1 m in front, the giver in the left of the picture, the
   player hidden, a lower-third bar in the series colour with the key. The giver babbles and

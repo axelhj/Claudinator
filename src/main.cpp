@@ -19,7 +19,6 @@
 #include "plan.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
-#include "showcase.hpp"
 #include "sounds.hpp"
 #include "speaker.hpp"
 #include "terrain.hpp"
@@ -119,18 +118,6 @@ bool run(const Options& opt) {
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
-    const auto type = gen::parseBuildingType(opt.building);
-    if (!opt.building.empty() && !type) {
-        std::fprintf(stderr, "unknown --building %s\n", opt.building.c_str());
-        return false;
-    }
-    Showcase showcase(type ? &*type : nullptr, opt.bseed, std::clamp(opt.blod, 0, 2));
-    if (type) {
-        const std::vector<Vertex> v = showcase.mesh();
-        std::printf("building %s seed %u lod %d: %zu vertices\n", opt.building.c_str(),
-                    unsigned(opt.bseed), opt.blod, v.size());
-        renderer.setShowcase(v);
-    }
 
     std::unique_ptr<Game> game = finishGame(pending);
     Camera camera;
@@ -333,7 +320,6 @@ bool run(const Options& opt) {
                     renderer = Renderer();
                     auto next = startGame(menu.seed());
                     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
-                    if (type) renderer.setShowcase(showcase.mesh());
                     game = finishGame(next);
                     std::printf("new game, seed %u\n", unsigned(menu.seed()));
                     setUp();
@@ -348,7 +334,6 @@ bool run(const Options& opt) {
             case MenuAction::None: break;
         }
         if (opt.shot.empty()) drawFps(stats);
-        if (opt.shot.empty() && !menu.open && showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
         ImGui::Render();
 
         int w = 0, h = 0;

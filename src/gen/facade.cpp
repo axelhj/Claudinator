@@ -172,32 +172,4 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     }
 }
 
-void buildFacadeShowcase(std::vector<Vertex>& out) {
-    MeshBuilder m(out);
-    Rng r(rng::hash(11, 3));
-    FacadeSpec s;
-    s.floors = 4;
-    s.corner = 0.6f;
-    s.a = randomWindow(r, WindowKind::Sash);
-    s.b = randomWindow(r, WindowKind::Arched);
-    s.rhythm = 0b010;  // A B A
-    s.rhythmLength = 3;
-    s.groundOwn = true;
-    s.ground = defaultWindow(WindowKind::Storefront);
-    s.topOwn = true;
-    s.top = defaultWindow(WindowKind::Punched);
-    s.top.height = 1.0f;
-    s.groundWall = {Material::Concrete, {0.9f, 0.88f, 0.84f}};
-    s.seed = 5;
-    const float H = facadeHeight(s);
-    for (int lod = 0; lod < 3; ++lod) {
-        const glm::vec2 lo{34.0f, -24.0f + 18.0f * float(lod)}, hi = lo + glm::vec2(12, 10);
-        const auto walls = footprintWalls(lo, hi, 0.0f);
-        for (int i = 0; i < 4; ++i) buildFacade(m, walls[i], s, (i + 1) % 4, lod);
-        m.surface = {Material::Concrete};
-        const glm::vec2 c = (lo + hi) * 0.5f;
-        m.box({c.x, H + 0.3f, c.y}, {6.2f, 0.3f, 5.2f});  // roof slab + cornice
-    }
-}
-
 }  // namespace gen

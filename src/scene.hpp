@@ -1,4 +1,4 @@
-// Vertex format and the lighting test scene (pure, no GL).
+// The vertex format and quad / box helpers (pure, no GL).
 #pragma once
 
 #include "material_id.hpp"
@@ -29,10 +29,3 @@ void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, co
 // `bottom` = false skips the -Y face (boxes standing on the ground never show it).
 void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s,
             bool bottom = true);
-
-// Material test scene around the town-centre plaza (the world generator leaves it empty):
-// an 8 m brick cube (one tile), a 2 m concrete box, and a row of 2 m material panels with a
-// sphere of each material in front, and the window showcase wall (gen/windows.hpp) facing +z
-// at z = kWindowShowcaseZ. The ground comes from the streamed cells.
-inline constexpr float kWindowShowcaseZ = -34.0f;
-std::vector<Vertex> buildTestScene();

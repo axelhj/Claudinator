@@ -46,9 +46,7 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     std::vector<glm::dvec3> at;
     std::vector<glm::mat4> joints;
     g.draws(variants, at, joints);
-    CHECK(variants.size() == g.count());
-    CHECK(joints.size() == g.count() * std::size_t(people.joints()));
-    CHECK(std::find(variants.begin(), variants.end(), People::giver(0)) != variants.end());
+    CHECK(variants.empty());  // unseen till their talk
     // Standing by the giver starts a talk: the jaw moves, the camera frames them from the front.
     CHECK(g.talking() == -1);
     float jaw = 0.0f;
@@ -58,6 +56,10 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     }
     CHECK(g.talking() == m.id);
     CHECK(jaw > 0.3f);
+    g.draws(variants, at, joints);  // the talker shows
+    CHECK(variants.size() == 1);
+    CHECK(joints.size() == std::size_t(people.joints()));
+    CHECK(variants[0] == People::giver(0));
     std::uint64_t seed = 0;
     float pitch = 0.0f;
     CHECK(g.voice(seed, pitch));

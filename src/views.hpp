@@ -14,11 +14,8 @@ constexpr View kViews[] = {
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
     {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
     {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
-    {"windows", {0.0f, 4.0f, -5.5f}, {0.0f, 3.8f, -34.0f}},     // window showcase wall
     {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
     {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
-    {"building", {-24.0f, 10.0f, 30.0f}, {-48.0f, 7.0f, 0.0f}},     // the showcase lot
-    {"building-far", {25.0f, 200.0f, 45.0f}, {-48.0f, 85.0f, 0.0f}},  // ... tall ones (over the plaza)
     {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
     {"plants", {0.0f, 16.0f, -4.0f}, {0.0f, 3.0f, 44.0f}},  // every plant model in a row
     {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},  // palms and pines
@@ -86,21 +83,10 @@ constexpr View kViews[] = {
     {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street
     {"viaduct-under", {-786.0f, 1.7f, 244.0f}, {-812.0f, 5.0f, 196.0f}},  // the street beneath it
     {"giver", {-316.8f, 1.8f, -121.5f}, {-317.8f, 1.3f, -123.2f}},  // Red's first giver, 2 m off (--play --act talk)
-    {"porch", {-45.0f, 4.5f, 16.0f}, {-50.0f, 1.8f, 4.0f}},  // the showcase house porch
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     {"sky", {0.0f, 2.0f, 60.0f}, {300.0f, 900.0f, -900.0f}},          // the clouds from below
     {"clouds-in", {0.0f, 1500.0f, 0.0f}, {2000.0f, 1400.0f, -1000.0f}},  // among the clouds
     {"clouds-above", {0.0f, 3200.0f, 1500.0f}, {0.0f, 0.0f, -1500.0f}},  // over them, the town below
-    // One high-rise on the showcase lot (--building highrise) from its 4 sides, near and far:
-    // the sun is from +x +z, so the east and south faces are lit.
-    {"hr-north", {-48.0f, 3.0f, -70.0f}, {-48.0f, 45.0f, 0.0f}},
-    {"hr-east", {22.0f, 3.0f, 0.0f}, {-48.0f, 45.0f, 0.0f}},
-    {"hr-south", {-48.0f, 3.0f, 70.0f}, {-48.0f, 45.0f, 0.0f}},
-    {"hr-west", {-118.0f, 3.0f, 0.0f}, {-48.0f, 45.0f, 0.0f}},
-    {"hr-north-far", {-48.0f, 150.0f, -250.0f}, {-48.0f, 60.0f, 0.0f}},
-    {"hr-east-far", {202.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
-    {"hr-south-far", {-48.0f, 150.0f, 250.0f}, {-48.0f, 60.0f, 0.0f}},
-    {"hr-west-far", {-298.0f, 150.0f, 0.0f}, {-48.0f, 60.0f, 0.0f}},
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},
     {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},  // the cloud layer from the beach          // straight down on the town
 };

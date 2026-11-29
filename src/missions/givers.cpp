@@ -28,7 +28,7 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
         const float u = float(rng::hash(std::uint64_t(id), 0x701CE) % 1000) / 1000.0f;
         const float pitch = int(m.series) % 2 ? 195.0f + 40.0f * u : 100.0f + 35.0f * u;
         givers_.push_back({id, variant, {m.start.x, y, m.start.y}, float(std::atan2(m.facing.x, -m.facing.y)), pitch,
-                           anim::Animator(people_.rig(variant))});
+                           anim::Animator(people_.rig(variant)), m.series == Series::Taxi});
     }
     // Talks: begin after standing still close by; end on moving off (or a run starting).
     time_ += dt;
@@ -102,6 +102,7 @@ bool Givers::where(int id, glm::dvec3& feet, float& yaw) const {
 void Givers::draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
     std::vector<glm::mat4> one;
     for (const Giver& g : givers_) {
+        if (g.id != talking_ && !g.fare) continue;  // unseen till the cutscene
         one.clear();
         g.animator.skin(g.yaw, one);
         one.back() = glm::mat4(0.0f);  // no item

@@ -61,6 +61,7 @@ private:
     }
     // The face sculpted up close: m out from the plain head at (theta, phi).
     float relief(float th, float ph) const {
+        th = std::remainder(th, 2.0f * kPi);  // patches run theta 0 .. 2 pi: the face's left half is near 2 pi
         if (!fine_ || std::abs(th) > 1.4f) return 0.0f;
         const float a = std::abs(th), along = std::clamp((0.08f - ph) / 0.2f, 0.0f, 1.0f);
         const float bridge = ph > 0.08f ? 0.004f * lump(ph, 0.08f, 0.05f) : ph > -0.12f ? 0.004f + 0.022f * along * along

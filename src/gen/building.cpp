@@ -25,12 +25,6 @@ void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float
 
 const char* buildingTypeName(BuildingType t) { return kNames[static_cast<std::size_t>(t)]; }
 
-std::optional<BuildingType> parseBuildingType(std::string_view name) {
-    for (int i = 0; i < kBuildingTypes; ++i)
-        if (name == kNames[std::size_t(i)]) return static_cast<BuildingType>(i);
-    return std::nullopt;
-}
-
 glm::vec3 turnFront(glm::vec3 v, int front) {
     switch (front) {
         case 1: return {v.z, v.y, -v.x};

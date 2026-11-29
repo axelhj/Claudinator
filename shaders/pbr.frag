@@ -362,7 +362,7 @@ void main() {
         float fibre = fract(sin(id * 12.9898 + floor(vUv.y * 0.0) + float(vWindowId & 1023u)) * 43758.5453);
         float edge = sin(3.14159 * clamp(vUv.x, 0.0, 1.0));
         base = vColor * (0.55 + 0.3 * edge) * (0.8 + 0.4 * fibre) * (0.9 + 0.1 * smoothstep(0.0, 0.03, vUv.y));
-        roughness = 0.45, metallic = 0.0, f0 = vec3(0.046), occlusion *= 0.7 + 0.3 * edge;
+        roughness = 0.9, metallic = 0.0, f0 = vec3(0.03), occlusion *= 0.7 + 0.3 * edge;  // matte
         vec3 dp1 = dFdx(vWorldPos), dp2 = dFdy(vWorldPos);
         vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
         strand = dp2 * du1.x - dp1 * du2.x;
@@ -404,12 +404,10 @@ void main() {
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
-    if (hair) {  // Kajiya-Kay: a white glint and a coloured one further along each hair
-        vec3 t1 = normalize(strand + n * 0.1), t2 = normalize(strand - n * 0.15);
-        float d1 = dot(t1, h), d2 = dot(t2, h);
-        float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 140.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 36.0);
-        color += (0.06 * s1 * mix(base * 3.0, vec3(1.0), 0.4) + 0.15 * s2 * base * 2.0) * kSunColor * kSunIlluminance * shadow * smoothstep(-0.1, 0.3, dot(n, l));
-        color += occlusion * 0.08 * pow(sqrt(max(1.0 - pow(dot(t2, normalize(r + v)), 2.0), 0.0)), 20.0) * skyIrradiance(n) * base;
+    if (hair) {  // Kajiya-Kay, faint and broad (matte hair): a soft tinted sheen along the hairs
+        vec3 t2 = normalize(strand - n * 0.15);
+        float d2 = dot(t2, h), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 12.0);
+        color += 0.04 * s2 * base * kSunColor * kSunIlluminance * shadow * smoothstep(-0.1, 0.3, dot(n, l));
     }
     if (fabric && !hair)  // fibres standing off the cloth catch the light at grazing angles
         color += occlusion * 0.25 * pow(1.0 - NdotV, 3.0) * diffuseColor *

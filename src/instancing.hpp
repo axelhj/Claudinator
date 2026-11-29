@@ -39,11 +39,9 @@ public:
     // Drops sets that have faded out and ends finished fade-ins; true while any fade runs.
     bool updateFades(double now);
     // Plaza-relative instances standing at `origin` (the `plants` view row).
-    void setShowcase(const gen::Instances& instances, glm::dvec3 origin);
     // Car instances standing on these world xz (within 0.1 m) are not drawn (scale 0): their
     // car moves on its own now (Renderer::setVehicles).
     void setHiddenCars(const std::vector<glm::dvec3>& slots);
-    void setShowcaseOrigin(glm::dvec3 origin) { showcase_.origin = origin; }
     // Bushes pushed aside (bend.glsl): at most kBends, the rest stand.
     static constexpr std::size_t kBends = 8;
     void setBends(const std::vector<phys::BushBend>& bends) { bends_ = bends; }
@@ -96,7 +94,6 @@ private:
     std::array<std::array<std::array<ModelMesh, 2>, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;
     std::unordered_map<std::uint64_t, Set> leaving_;  // old sets fading out
-    Set showcase_;
     gl::VertexArray vao_;  // PackedVertex at binding 0, Instance at binding 1 (divisor 1)
     gl::Buffer unitInstance_;  // one instance: origin, no turn, scale 1
 };

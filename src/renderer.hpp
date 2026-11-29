@@ -1,7 +1,6 @@
 // Draws the scene: 2 sun shadow cascades (depth array, see shadow.hpp), then forward PBR into
 // a 4x MSAA HDR target (textured geometry lit by sun + baked sky light, with height fog, then
-// the sky and clouds into the pixels left empty), then the sea over it (ocean.hpp), then tonemap to the window. Meshes are the streamed cells (world.hpp) plus the
-// test scene (scene.hpp). Rendering is camera-relative: each mesh keeps a double-precision
+// the sky and clouds into the pixels left empty), then the sea over it (ocean.hpp), then tonemap to the window. Meshes are the streamed cells (world.hpp). Rendering is camera-relative: each mesh keeps a double-precision
 // origin, and the shaders get it relative to the camera's cell, so floats stay small.
 // Every pass culls meshes by their bounding box against its own frustum; for the shadow
 // cascades that frustum is the light's ortho box, so only cells near the camera cast shadows.
@@ -47,7 +46,7 @@ class Renderer {
 public:
     static constexpr int kMsaaSamples = 4;
 
-    // Loads shaders from `shaderDir` and uploads the test scene. False if shaders fail.
+    // Loads shaders from `shaderDir` and bakes. False if shaders fail.
     // `pump` runs between the compiles and bakes (the window keeps answering meanwhile).
     bool init(const std::string& shaderDir, std::function<void()> pump = {});
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
@@ -69,8 +68,6 @@ public:
         now_ = seconds;
         cells_.stream(budget, plants_, now_);
     }
-    // Replaces the showcase building mesh (plaza-relative vertices; empty = none).
-    void setShowcase(const std::vector<Vertex>& vertices);
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
     // item), `joints` matrices per person.
     // Each variant's body and its detailed one (drawn within kCloseRange of the eye), with `extra`.
@@ -92,7 +89,7 @@ public:
     // Mission markers this frame (markers.hpp).
     void setMarkers(std::vector<missions::Marker> m) { markers_.set(std::move(m)); }
     void setParticles(const std::vector<fx::Particle>& p) { particles_.set(p); }
-    // World y of the levelled plaza: the test scene and the showcase stand on it.
+    // World y of the levelled plaza.
     void setPlazaHeight(double y);
     // Debug switches for pbr.frag: features whose bit is set are turned off.
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };
@@ -155,7 +152,7 @@ private:
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
-    GpuMesh testScene_, showcase_;
+
     std::vector<Skinned> characters_;  // per variant, then their close-up bodies
     std::size_t characterVariants_ = 0;
     int characterJoints_ = 0;

@@ -18,7 +18,6 @@ namespace gen {
 enum class BuildingType : std::uint8_t { Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex, Count };
 inline constexpr int kBuildingTypes = static_cast<int>(BuildingType::Count);
 const char* buildingTypeName(BuildingType t);
-std::optional<BuildingType> parseBuildingType(std::string_view name);
 
 struct Footprint {
     glm::vec2 min{0.0f}, max{0.0f};
@@ -226,9 +225,6 @@ Footprint footprintOf(const BuildingParams& p);
 // Dispatch: seeded params for `type` on `lot`, then its mesh.
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,
                       int front, int lod);
-
-// The showcase lot on the plaza's west side (`building` views), front facing +z.
-inline const Footprint kShowcaseLot{{-60.0f, -12.0f}, {-36.0f, 12.0f}};
 
 // ---- Shared parts ----------------------------------------------------------------------
 // A building built facing +z round the origin (x along its front): canonical (x, z) turned to

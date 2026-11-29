@@ -6,12 +6,8 @@
 //   --frames N     quit after N frames (for automated checks)
 //   --map PATH     write the seed's town plan map (town::debugMap, 1024 px, 16 km) as PNG, and
 //                  the whole world's beside it (PATH-world.png), and exit
-//   --lod-tint     start with cells tinted by LOD (overlay checkbox toggles it)
-//   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated;
-//                  overlay checkboxes toggle them)
-//   --building T   put a building of type T (office, highrise, ...) on the showcase lot
-//   --bseed N      its seed (default 1); --blod L its LOD (default 0). The showcase panel
-//                  changes type, seed (reroll), LOD and the main params live
+//   --lod-tint     cells tinted by LOD
+//   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated)
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
 //   --lineup       every person variant in rows from the view's target on (people.hpp)
@@ -51,9 +47,6 @@ struct Options {
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool help = false;     // --help: usage printed, nothing to run
-    std::string building;  // showcase type, empty = none
-    std::uint32_t bseed = 1;
-    int blod = 0;
     int mission = -1;  // --mission: start this run
     long time = 60;    // --time: seconds into the day at the start (daylight.hpp; night from 420)
     unsigned debugOff = 0;  // Renderer::DebugOff bits
@@ -64,7 +57,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
-    "  --off shadows,mullions,interior,painted  --building TYPE  --bseed N  --blod L\n"
+    "  --off shadows,mullions,interior,painted\n"
     "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk|fly|train  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -113,21 +106,17 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
         else if (a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
-                 a == "--frames" || a == "--building" || a == "--bseed" || a == "--off" ||
-                 a == "--blod" || a == "--mission" || a == "--time") {
+                 a == "--frames" || a == "--off" || a == "--mission" || a == "--time") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
             bool ok = true;
             if (a == "--seed") ok = number(v, o.seed);
-            else if (a == "--bseed") ok = number(v, o.bseed);
             else if (a == "--frames") ok = number(v, o.frames);
-            else if (a == "--blod") ok = number(v, o.blod);
             else if (a == "--mission") ok = number(v, o.mission);
             else if (a == "--time") ok = number(v, o.time);
             else if (a == "--view") o.view = v;
             else if (a == "--shot") o.shot = v;
             else if (a == "--map") o.map = v;
-            else if (a == "--building") o.building = v;
             else if (a == "--act") {
                 o.act = v;
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||

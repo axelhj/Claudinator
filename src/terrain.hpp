@@ -39,7 +39,7 @@ inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
 inline constexpr double kPlainHills = 38.0, kPlainHillsFrom = 2500.0;
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
-// blends back into the terrain over kPadBlend (the test scene and showcase stand on it).
+// blends back into the terrain over kPadBlend.
 inline constexpr double kPadRadius = 70.0, kPadBlend = 40.0;
 
 // A levelled oriented rectangle (an airfield's, town/airfields.hpp): ground() is `height` on it,

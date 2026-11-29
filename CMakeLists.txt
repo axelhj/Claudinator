@@ -105,7 +105,7 @@ target_link_libraries(townlib PUBLIC glm::glm Jolt)
 town_options(townlib)
 
 add_executable(town src/main.cpp src/app_window.cpp src/gl.cpp src/renderer.cpp src/renderer_actors.cpp src/renderer_shadows.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp
-                    src/showcase.cpp src/skinned.cpp src/speaker.cpp src/sounds.cpp)
+                    src/skinned.cpp src/speaker.cpp src/sounds.cpp)
 target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
 target_link_options(town PRIVATE -static)

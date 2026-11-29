@@ -53,7 +53,5 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
 // decoded by paintedWindow() in shaders/window.glsl).
 std::uint32_t paintedFacadeId(float bay, float floorHeight, const WindowSpec& w, unsigned variant);
 
-// Three copies of one facade box (LOD 0, 1, 2) east of the plaza, walls facing -x.
-void buildFacadeShowcase(std::vector<Vertex>& out);
 
 }  // namespace gen

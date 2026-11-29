@@ -1,6 +1,7 @@
 // The mission givers (pure): a person in the series' look (People::giver) standing at each
 // offered start (Director::offered) within kRange of the player, on the sidewalk, idle, facing the road. Only while
-// no run is active. Stopping by one (on foot within kTalkReach, or a car within kCarReach)
+// no run is active. Unseen (draws() leaves them out; the start's beacon marks the spot) till
+// their talk, the cutscene, begins. Stopping by one (on foot within kTalkReach, or a car within kCarReach)
 // starts a talk: the giver speaks to the camera like a TV reporter (shot(): half-body, to one
 // side), jaw flapping, forearms up in stiff gestures. Moving off ends it; the game accepts
 // with E (talking(), then stopTalk()). The jaw follows the giver's babble (voice()), so the
@@ -42,7 +43,7 @@ public:
     int near(glm::dvec2 p, double reach) const;
     // Where giver `id` stands (feet) and faces; false if not standing.
     bool where(int id, glm::dvec3& feet, float& yaw) const;
-    // Appends the givers to draw (Renderer::setCharacters).
+    // Appends the givers to draw (Renderer::setCharacters): the talker and taxi fares only.
     void draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;
     std::size_t count() const { return givers_.size(); }
 
@@ -54,6 +55,7 @@ private:
         float yaw;
         float pitch;  // Hz of the voice
         anim::Animator animator;
+        bool fare;    // a taxi fare: seen, waiting by the road
     };
     const People& people_;
     std::vector<Giver> givers_;

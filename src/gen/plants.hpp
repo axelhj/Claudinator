@@ -111,7 +111,4 @@ struct Instances {
 // Sorts the plants by (model, chunk) and packs them; the order is deterministic.
 Instances packPlants(std::vector<Plant> plants);
 
-// A row of every model on the plaza (plaza-relative), for the `plants` view.
-std::vector<Plant> plantShowcase();
-
 }  // namespace gen

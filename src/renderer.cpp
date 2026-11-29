@@ -31,15 +31,7 @@ constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
 
 }  // namespace
 
-void Renderer::setShowcase(const std::vector<Vertex>& vertices) {
-    showcase_ = makeGpuMesh(pack::indexed(vertices), {0.0, plazaY_, 0.0}, 0, true);
-}
-
-void Renderer::setPlazaHeight(double y) {
-    plazaY_ = y;
-    testScene_.origin.y = showcase_.origin.y = y;
-    plants_.setShowcaseOrigin({0.0, y, 0.0});
-}
+void Renderer::setPlazaHeight(double y) { plazaY_ = y; }
 
 void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
                           glm::dvec3 renderOrigin, bool tint, bool lodTint) {
@@ -72,8 +64,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT,
                        reinterpret_cast<const void*>(m.indexOffset));
     };
-    drawOne(testScene_);
-    drawOne(showcase_);
     for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
@@ -138,7 +128,6 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     glCreateBuffers(1, &block);
     daylightBlock_ = gl::Buffer(block);
     glNamedBufferStorage(block, sizeof(glm::vec4), nullptr, GL_DYNAMIC_STORAGE_BIT);
-    testScene_ = makeGpuMesh(pack::indexed(buildTestScene()), glm::dvec3(0.0), 0, true);
     plants_.init();
     gpuTimer_.init();
     plantsReady_ = true;
@@ -147,7 +136,6 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     impostors_.bake(shaderDir_, plants_, materials_.albedo());
     if (pump_) pump_();
     pump_ = {};
-    plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
 
     GLuint id = 0;
     glCreateVertexArrays(1, &id);
@@ -269,7 +257,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
     eye_ = camera.pos;
 
-    stats_.total = (testScene_.count > 0) + (showcase_.count > 0);
+    stats_.total = 0;
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
 
     // The environment cubemap follows the drifting clouds (reflections in glass and sea).

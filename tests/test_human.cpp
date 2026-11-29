@@ -170,3 +170,42 @@ TEST_CASE("human talk: the jaw drops the chin and lower lip, gestures raise a fo
     const glm::vec3 handL0(shut[anim::bone::HandL] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandL], 1.0f));
     CHECK(glm::length(handL - handL0) < 1e-4f);  // the left stays down
 }
+
+namespace {
+
+// Nearest hit of the ray o + t d (t > 0) on the mesh's triangles of `mat`, or 1 m.
+float rayHit(const std::vector<anim::SkinVertex>& m, glm::vec3 o, glm::vec3 d, Material mat) {
+    float best = 1.0f;
+    for (std::size_t i = 0; i + 2 < m.size(); i += 3) {
+        if (m[i].material != mat) continue;
+        const glm::vec3 a = m[i].pos, e1 = m[i + 1].pos - a, e2 = m[i + 2].pos - a, p = glm::cross(d, e2);
+        const float det = glm::dot(e1, p);
+        if (std::abs(det) < 1e-14f) continue;
+        const glm::vec3 tv = o - a, q = glm::cross(tv, e1);
+        const float u = glm::dot(tv, p) / det, w = glm::dot(d, q) / det, t = glm::dot(e2, q) / det;
+        if (u >= 0.0f && w >= 0.0f && u + w <= 1.0f && t > 0.0f) best = std::min(best, t);
+    }
+    return best;
+}
+
+}  // namespace
+
+TEST_CASE("human face up close: both eyes stand out of the skin alike (the face sculpted on both halves)") {
+    for (std::uint64_t seed : {1u, 2u}) {
+        const anim::Look look = anim::randomLook(seed, seed % 2 ? anim::Sex::Female : anim::Sex::Male);
+        const std::vector<anim::SkinVertex> m = anim::humanMesh(look, 3);
+        float skin[2], white[2];
+        for (int side = 0; side < 2; ++side) {
+            glm::vec3 c(0.0f);
+            int n = 0;
+            for (const anim::SkinVertex& v : m)
+                if (v.material == Material::Glass && v.pos.y > 0.8f * look.build.height && (v.pos.x > 0.0f) == (side == 1)) c += v.pos, ++n;
+            REQUIRE(n > 0);
+            c /= float(n);
+            skin[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::Skin);
+            white[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::TrimPaint);
+            CHECK(skin[side] < white[side]);  // the eyeball's front stands out of the face
+        }
+        CHECK(skin[0] == doctest::Approx(skin[1]).epsilon(0.05));
+    }
+}

@@ -36,8 +36,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
 ./build/debug/town.exe --seed 42 --map out.png             # the town's plan map (+ out-world.png), no window
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
-./build/debug/town.exe --building office --bseed 3 --view building --shot out.png  # one building, plaza west
-./build/debug/town.exe --building highrise --bseed 2 --view hr-south-far --off mullions --shot out.png  # feature off
+./build/debug/town.exe --view skyline --off mullions --shot out.png  # a feature off (shadows, mullions, interior, painted)
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x40), wheel = speed,
@@ -46,7 +45,7 @@ sky, materials and impostors.
 
 ## Where things are
 - **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
-  `showcase.*` (ImGui building panel), `camera.hpp`.
+  `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
   bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift), `trains` (timetabled trains on the railway, boarding),
@@ -75,7 +74,7 @@ sky, materials and impostors.
   Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).
 - **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars; `renderer_shadows`), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
-  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.cpp` has the test scene in the plaza.
+  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.hpp`: the vertex format, quads, boxes.
 - **Shaders:** `pbr.*` (+ `pbr_solid.frag`: plants with early depth tests, `pbr_depth.frag`: the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
   `daylight` (the night dim), `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves`: foliage patterns, `Materials::leaves`), `tonemap.frag`.

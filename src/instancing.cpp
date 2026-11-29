@@ -153,10 +153,6 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
     for (auto& [key, s] : leaving_) applyHidden(s);
 }
 
-void Instancing::setShowcase(const gen::Instances& instances, glm::dvec3 origin) {
-    showcase_ = makeSet(instances, origin, 0);
-}
-
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
                          float weight, Only only, Counts& counts) const {
@@ -232,7 +228,6 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     auto weight = [now](const Set& s) {
         return float(std::clamp((now - s.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
     };
-    drawSet(showcase_, f, renderOrigin, eye, shadowPass, loc, 0, 1.0f, only, counts);
     for (const auto& [key, s] : cells_) {
         const bool fading = !shadowPass && s.fadeStart >= 0.0;
         drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, only, counts);

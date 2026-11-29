@@ -22,8 +22,8 @@ vec3 acesFitted(vec3 c) {
 }
 
 // A film look, display-referred (0-1, linear): the sky's blues and the foliage's greens
-// desaturated (objects keep their deep colours, warm ones a touch richer), a gentle S-curve,
-// cool shadows and warm highlights.
+// desaturated by half (greens toward olive; objects keep their deep colours, warm ones
+// richer), an S-curve, cool shadows and warm highlights.
 vec3 grade(vec3 c) {
     float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), chroma = hi - lo;
     float hue = 0.0;  // 0 red, 1/3 green, 2/3 blue
@@ -36,11 +36,12 @@ vec3 grade(vec3 c) {
     float sky = smoothstep(0.47, 0.53, hue) * (1.0 - smoothstep(0.68, 0.75, hue));
     float warm = 1.0 - smoothstep(0.05, 0.12, min(hue, 1.0 - hue));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, 1.0 - 0.32 * foliage - 0.42 * sky + 0.1 * warm);
+    c = mix(vec3(l), c, 1.0 - 0.5 * foliage - 0.55 * sky + 0.15 * warm);
     c = max(c, 0.0);
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);  // contrast
+    c *= mix(vec3(1.0), vec3(1.07, 0.98, 0.84), foliage * 0.7);  // greens toward olive
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);  // contrast
     float s = (1.0 - l) * (1.0 - l), h = l * l;
-    c *= mix(vec3(1.0), vec3(0.94, 0.98, 1.06), s * 0.7) * mix(vec3(1.0), vec3(1.05, 1.01, 0.93), h * 0.6);
+    c *= mix(vec3(1.0), vec3(0.9, 0.97, 1.1), s * 0.8) * mix(vec3(1.0), vec3(1.08, 1.02, 0.88), h * 0.8);
     return clamp(c, 0.0, 1.0);
 }
 
