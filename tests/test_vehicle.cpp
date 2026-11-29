@@ -195,6 +195,30 @@ TEST_CASE("vehicle: quick off the line; at speed full lock runs wide (the front 
     CHECK(slip < 0.1f);  // no drift
 }
 
+TEST_CASE("vehicle: at highway speed a steering key turns lightly till held half a second") {
+    CHECK(phys::keyGain(10.0f, 0.0f) == doctest::Approx(1.0f));
+    CHECK(phys::keyGain(25.0f, 0.0f) == doctest::Approx(phys::kLightSteer));
+    CHECK(phys::keyGain(25.0f, 0.4f) == doctest::Approx(phys::kLightSteer));
+    CHECK(phys::keyGain(25.0f, 0.8f) == doctest::Approx(1.0f));
+    // A 0.3 s tap at 25 m/s: the keyboard's turns far less than the same analogue input; a
+    // held key soon turns as hard.
+    const auto turn = [](bool keys, float seconds) {
+        phys::World w;
+        floor(w);
+        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
+        run(w, car, {}, 1.0f);
+        for (float t = 0.0f; car.forwardSpeed() < 25.0f && t < 20.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+        const float h0 = car.heading();
+        run(w, car, {0.3f, 1.0f, false, keys}, seconds);
+        run(w, car, {0.3f, 0.0f, false, keys}, 1.0f);
+        return std::abs(std::remainder(car.heading() - h0, 6.2831853f));
+    };
+    const float tapKeys = turn(true, 0.3f), tap = turn(false, 0.3f), heldKeys = turn(true, 1.2f), held = turn(false, 1.2f);
+    MESSAGE("tap: keys " << tapKeys << " rad, analogue " << tap << "; held 1.2 s: keys " << heldKeys << ", analogue " << held);
+    CHECK(tapKeys < 0.45f * tap);
+    CHECK(heldKeys > 0.6f * held);
+}
+
 TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a bump") {
     for (const gen::Model m : {gen::Model::Sedan, gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan}) {
         phys::World w;

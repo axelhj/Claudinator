@@ -48,6 +48,7 @@ inline phys::DriveInput readDriveInput() {
     in.throttle = float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     in.steer = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     in.handbrake = k[SDL_SCANCODE_SPACE];
+    in.keys = true;
     return in;
 }
 // W / S throttle up and down, the arrows pitch (up: nose down) and roll, A / D rudder, Space brakes.

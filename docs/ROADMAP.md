@@ -26,8 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 Next not as of yet planned roadmap. Can be included in current turn:
-- **71 Highway steering:** from about 40 mph (18 m/s) a car steers very lightly until the key
-  has been held for half a second, then fully, so small corrections at speed stay small.
 - **72 Various adjustments:** The small branching trees often get **very** wide without
   growing very tall. They often intersect highways at slopes or bridges. Roads running along
   a slop (constant elevation road) can get anchored such that the road is covered by terrain.

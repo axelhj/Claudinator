@@ -141,7 +141,14 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
     // Steering eases toward the stick and narrows a little with speed.
     const float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
-    steer_ += (std::clamp(in.steer, -1.0f, 1.0f) * limit - steer_) * std::min(dt * 8.0f, 1.0f);
+    float want = std::clamp(in.steer, -1.0f, 1.0f);
+    if (in.keys) {  // light at highway speed till the key has been held (keyGain)
+        const float side = want > 0.0f ? 1.0f : want < 0.0f ? -1.0f : 0.0f;
+        held_ = side != 0.0f && side == heldSide_ ? held_ + dt : 0.0f;
+        heldSide_ = side;
+        want *= keyGain(speed, held_);
+    }
+    steer_ += (want * limit - steer_) * std::min(dt * 8.0f, 1.0f);
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);

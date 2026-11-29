@@ -22,7 +22,23 @@ struct DriveInput {
     float throttle = 0.0f;  // -1 reverse .. 1 forward
     float steer = 0.0f;     // -1 left .. 1 right
     bool handbrake = false;
+    bool keys = false;      // steer from keys (on or off): light at speed till held (keyGain)
 };
+
+// Keyboard steering at highway speed: from about kLightFrom m/s a key steers only
+// kLightSteer as much (about 0.5 g at 25 m/s; a quarter would already saturate the front
+// tyres) until it has been held kLightHold s, then fully (eased in over a quarter
+// second), so taps make small corrections. Full at town speeds.
+inline constexpr float kLightFrom = 18.0f, kLightSteer = 0.08f, kLightHold = 0.5f;
+inline float keyGain(float speed, float held) {
+    const auto smooth = [](float t) {
+        t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+        return t * t * (3.0f - 2.0f * t);
+    };
+    const float light = smooth((std::abs(speed) - (kLightFrom - 4.0f)) / 4.0f);  // 14 m/s: none, 18: all
+    const float full = smooth((held - kLightHold) / 0.25f);
+    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - full);
+}
 
 class Vehicle {
 public:
@@ -89,6 +105,7 @@ private:
     float tripped_ = 0.0f;  // s before another trip
     int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
+    float held_ = 0.0f, heldSide_ = 0.0f;  // how long the steering key has been held, which way
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
     // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.
