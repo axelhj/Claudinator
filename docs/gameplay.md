@@ -293,8 +293,9 @@ runs and one of taxi fares.
   objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
   count under it, and an arrow at the screen edge points to an objective off screen.
-- **Map** (`map_view`, `map_image`): M while playing opens a full-screen map and pauses the
-  game. Two pictures are drawn once per game on threads (2048 px each): the town's 16 km
+- **Map** (`map_view`, `map_image`): M while playing (or flying the free camera, centred on
+  it) opens a full-screen map and pauses the game. Flying, the compass and its 5 km minimap
+  show at the camera too (not in shots). Two pictures are drawn once per game on threads (2048 px each): the town's 16 km
   square at 8 m a pixel and the whole world at 80 m (land shaded by height, plots as light
   blocks, streets thin, main roads white; tested). The town's square lies over the world and
   fades out past 16 m a screen pixel, as its roads grow too thin. The highways are lines over

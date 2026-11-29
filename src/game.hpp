@@ -81,11 +81,17 @@ struct Game {
         return true;
     }
     // The HUD while playing: the map if open, a talking giver's offer, or the compass, timer
-    // and outcome.
-    void overlay(const Camera& cam) {
+    // and outcome. Flying the free camera (`free`): the map or the compass's, at the camera.
+    void overlay(const Camera& cam, bool free = false) {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
-        std::vector<missions::Blip> blips = missions.blips(at(), play.inTaxi());
-        if (map.open()) return map.draw(at(), {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
+        const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
+        std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
+        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
+        if (free) {
+            miniRange_ += (5000.0f - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
+            const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, here, cam.yaw, miniRange_); };
+            return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
+        }
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         // The compass's map: about 200 m round on foot, 450 m in a car, 5 km flying (eased).

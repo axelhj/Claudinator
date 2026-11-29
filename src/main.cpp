@@ -188,7 +188,8 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
-                    if (event.key.key == SDLK_M && playing) game->map.toggle(game->at()), captured = false;
+                    if (event.key.key == SDLK_M && (playing || fly == Fly::Off))  // the free camera too
+                        game->map.toggle(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z)), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->accept()) play.toggleCar();
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
@@ -312,6 +313,7 @@ bool run(const Options& opt) {
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
+        else if (fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);  // flying
         speaker.pause(menu.open);
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
         speaker.pump(dt);
