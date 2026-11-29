@@ -85,3 +85,4 @@ sky, materials and impostors.
 - `shadow::kSunDir` = `kSunDir` in `common.glsl`.
 - `enum class Material` order = layers in `bake_material.frag`.
 - Shader errors print `[source i=file]`; NVIDIA reports `i(line)`.
+- ./README.md is just for github purposes.
