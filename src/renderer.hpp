@@ -71,7 +71,10 @@ public:
     void setShowcase(const std::vector<Vertex>& vertices);
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
     // item), `joints` matrices per person.
-    void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra, int joints);
+    // Each variant's body and its detailed one (drawn within kCloseRange of the eye), with `extra`.
+    static constexpr double kCloseRange = 15.0;
+    void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
+                        const std::vector<anim::SkinVertex>& extra, int joints);
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
                      const std::vector<TrainDraw>& trains = {});
@@ -83,7 +86,7 @@ public:
     void setBends(const std::vector<phys::BushBend>& bends) { plants_.setBends(bends); }
     // The people this frame: each one's variant, world feet and joint matrices (Skinned::set).
     void setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
-                       const std::vector<glm::mat4>& joints);
+                       const std::vector<glm::mat4>& joints, glm::dvec3 eye);
     // Mission markers this frame (markers.hpp).
     void setMarkers(std::vector<missions::Marker> m) { markers_.set(std::move(m)); }
     void setParticles(const std::vector<fx::Particle>& p) { particles_.set(p); }
@@ -150,7 +153,8 @@ private:
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
     GpuMesh testScene_, showcase_;
-    std::vector<Skinned> characters_;  // per variant
+    std::vector<Skinned> characters_;  // per variant, then their close-up bodies
+    std::size_t characterVariants_ = 0;
     int characterJoints_ = 0;
     std::map<std::uint64_t, Skinned> vehicles_;  // per model and paint
     std::map<std::uint64_t, Skinned> fences_;    // knocked panels, per look and length

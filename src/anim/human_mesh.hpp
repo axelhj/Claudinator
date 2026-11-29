@@ -1,6 +1,7 @@
 // A person's look and skinned body mesh (pure, unit-tested), bound to humanRig(look.build):
 // torso, limbs, hands and shoes as tubes of elliptic rings blended across the joints; a head
-// with nose, ears, eyes, brows and mouth; hair or a hat; clothes as painted regions (crisp per
+// with nose, ears, eyes, brows and mouth (or, up close, a finer body with muscles and fingers and
+// a sculpted face); hair or a hat; clothes as painted regions (crisp per
 // triangle) plus collars, buttons, belts, skirts. Materials: Skin, Cloth, Denim, Plaid.
 #pragma once
 
@@ -35,7 +36,9 @@ struct Look {
 
 // A plausible everyday look for `sex` (sporty, casual, smart) from the seed.
 Look randomLook(std::uint64_t seed, Sex sex);
-std::vector<SkinVertex> humanMesh(const Look& look);
+// detail > 1: the close-up body (SkinBuilder::detail): smooth, muscles shaped, fingers, a
+// sculpted face.
+std::vector<SkinVertex> humanMesh(const Look& look, int detail = 1);
 // The head, face, hair and hat (human_head.cpp).
 void humanHead(SkinBuilder& b, const Look& look);
 

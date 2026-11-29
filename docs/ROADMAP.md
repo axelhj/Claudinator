@@ -26,7 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 - **68 People up close** (within about 15 m, by cost):
-  - 68a **Detailed bodies:** a smooth high-poly body and face in place of the boxy one.
   - 68b **Skin and cloth:** skin a little shiny (sebum) and slightly translucent (light
     wrapping into it), not perfectly smooth; clothes with faked creases and a weave.
 - **69 Street life** (decorative):

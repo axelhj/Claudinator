@@ -1,5 +1,7 @@
 #include "anim/skin_builder.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -23,7 +25,58 @@ SkinVertex vertex(glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Paint& paint, co
     return v;
 }
 
+float catmull(float p0, float p1, float p2, float p3, float t) {
+    return 0.5f * (2.0f * p1 + (p2 - p0) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t * t +
+                   (3.0f * p1 - p0 - 3.0f * p2 + p3) * t * t * t);
+}
+
+// Stations refined: `detail` - 1 more between each pair, on a Catmull-Rom curve; `s` gets each
+// one's place in the original stations.
+std::vector<SkinBuilder::Station> refine(const std::vector<SkinBuilder::Station>& st, int detail, std::vector<float>& s) {
+    const std::size_t n = st.size();
+    std::vector<SkinBuilder::Station> out;
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+        const SkinBuilder::Station &p0 = st[i > 0 ? i - 1 : 0], &p1 = st[i], &p2 = st[i + 1], &p3 = st[i + 2 < n ? i + 2 : n - 1];
+        for (int k = 0; k < detail; ++k) {
+            const float t = float(k) / float(detail);
+            SkinBuilder::Station q;
+            for (int c = 0; c < 3; ++c) q.c[c] = catmull(p0.c[c], p1.c[c], p2.c[c], p3.c[c], t);
+            q.a = std::max(catmull(p0.a, p1.a, p2.a, p3.a, t), 0.25f * std::min(p1.a, p2.a));
+            q.b = std::max(catmull(p0.b, p1.b, p2.b, p3.b, t), 0.25f * std::min(p1.b, p2.b));
+            q.bind = mix(p1.bind, p2.bind, t);
+            out.push_back(q);
+            s.push_back(float(i) + t);
+        }
+    }
+    out.push_back(st.back());
+    s.push_back(float(n - 1));
+    return out;
+}
+
 }  // namespace
+
+Bind mix(const Bind& a, const Bind& b, float t) {
+    std::array<std::pair<float, int>, 8> w{};
+    int n = 0;
+    const auto add = [&](const Bind& x, float f) {
+        for (int k = 0; k < 4; ++k) {
+            if (x.weights[k] * f <= 0.0f) continue;
+            int i = 0;
+            while (i < n && w[std::size_t(i)].second != x.joints[k]) ++i;
+            if (i == n) w[std::size_t(n++)] = {0.0f, x.joints[k]};
+            w[std::size_t(i)].first += x.weights[k] * f;
+        }
+    };
+    add(a, 1.0f - t), add(b, t);
+    std::sort(w.begin(), w.begin() + n, [](const auto& p, const auto& q) { return p.first > q.first; });
+    Bind out{glm::u8vec4(0), glm::vec4(0.0f)};
+    float sum = 0.0f;
+    for (int k = 0; k < std::min(n, 4); ++k) sum += w[std::size_t(k)].first;
+    for (int k = 0; k < std::min(n, 4); ++k)
+        out.joints[k] = std::uint8_t(w[std::size_t(k)].second), out.weights[k] = w[std::size_t(k)].first / std::max(sum, 1e-6f);
+    if (n == 0) out = a;
+    return out;
+}
 
 void SkinBuilder::tri(const SkinVertex& a, const SkinVertex& b, const SkinVertex& c) {
     const glm::vec3 fn = glm::cross(b.pos - a.pos, c.pos - a.pos);
@@ -38,10 +91,14 @@ void SkinBuilder::tri(const SkinVertex& a, const SkinVertex& b, const SkinVertex
     }
 }
 
-void SkinBuilder::tube(const std::vector<Station>& st, glm::vec3 A, glm::vec3 B, int around, const PaintAt& paint,
-                       bool capStart, bool capEnd, float square) {
+void SkinBuilder::tube(const std::vector<Station>& stations, glm::vec3 A, glm::vec3 B, int around, const PaintAt& paint,
+                       bool capStart, bool capEnd, float square, const ShapeAt& shape) {
+    if (stations.size() < 2) return;
+    std::vector<float> place;
+    const bool fine = detail > 1;
+    const std::vector<Station> st = fine ? refine(stations, detail, place) : stations;
+    if (fine) around *= detail;
     const std::size_t n = st.size();
-    if (n < 2) return;
     const float e = 2.0f / square;
     std::vector<std::vector<SkinVertex>> rings(n);
     std::vector<glm::vec3> axes(n);
@@ -59,12 +116,25 @@ void SkinBuilder::tube(const std::vector<Station>& st, glm::vec3 A, glm::vec3 B,
         for (int k = 0; k <= around; ++k) {
             const float t = kTau * float(k) / float(around);
             const float ct = std::cos(t), sn = std::sin(t);
-            const glm::vec3 p = s.c + A * (s.a * signedPow(ct, e)) + B * (s.b * signedPow(sn, e));
+            const float scale = fine && shape ? shape(s.c, t, place[i]) : 1.0f;
+            const glm::vec3 p = s.c + (A * (s.a * signedPow(ct, e)) + B * (s.b * signedPow(sn, e))) * scale;
             glm::vec3 nr = A * (ct / std::max(s.a, 1e-4f)) + B * (sn / std::max(s.b, 1e-4f));
             nr = glm::normalize(glm::normalize(nr) - axis * slope);
             rings[i].push_back(vertex(p, nr, {t * 0.5f * (s.a + s.b), along}, {}, s.bind));
         }
     }
+    if (fine)  // normals from the surface itself (shaped, squared off), away from the ring's centre
+        for (std::size_t i = 0; i < n; ++i)
+            for (int k = 0; k <= around; ++k) {
+                const int kl = k == 0 ? around - 1 : k - 1, kr = k == around ? 1 : k + 1;
+                const glm::vec3 du = rings[i][std::size_t(kr)].pos - rings[i][std::size_t(kl)].pos;
+                const glm::vec3 dv = rings[i + 1 < n ? i + 1 : i][std::size_t(k)].pos - rings[i > 0 ? i - 1 : i][std::size_t(k)].pos;
+                glm::vec3 nr = glm::cross(du, dv);
+                if (glm::dot(nr, nr) < 1e-14f) continue;  // a pinched end: keep the ellipse's
+                nr = glm::normalize(nr);
+                if (glm::dot(nr, rings[i][std::size_t(k)].pos - st[i].c) < 0.0f) nr = -nr;
+                rings[i][std::size_t(k)].normal = nr;
+            }
     const auto painted = [&](SkinVertex v, const Paint& p) {
         v.color = p.color;
         v.material = p.material;

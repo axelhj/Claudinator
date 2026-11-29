@@ -40,6 +40,7 @@ People::People(std::uint64_t seed) {
         anim::Rig rig = anim::humanRig(l.build);
         rig.vertices = anim::humanMesh(l);
         rigs_.push_back(std::move(rig));
+        close_.push_back(anim::humanMesh(l, kCloseDetail));
     }
 }
 

@@ -80,18 +80,21 @@ TEST_CASE("human clips: feet planted by IK, upright and calm while walking") {
 
 #include "anim/human_mesh.hpp"
 
-TEST_CASE("human mesh: every look is a valid skinned body of its height") {
+TEST_CASE("human mesh: every look is a valid skinned body of its height, also up close") {
     int dresses = 0, beards = 0, flannels = 0;
-    for (std::uint64_t seed = 0; seed < 40; ++seed) {
+    for (std::uint64_t seed = 0; seed < 40; ++seed)
+    for (const int detail : {1, 3}) {
+        if (detail > 1 && seed % 4) continue;  // the close-up ones are big
         const anim::Look look = anim::randomLook(seed, seed % 2 ? anim::Sex::Female : anim::Sex::Male);
         dresses += look.top == anim::Top::Dress;
         beards += look.beard;
         flannels += look.top == anim::Top::Flannel;
-        const std::vector<anim::SkinVertex> v = anim::humanMesh(look);
+        const std::vector<anim::SkinVertex> v = anim::humanMesh(look, detail);
         CAPTURE(seed);
+        CAPTURE(detail);
         REQUIRE(v.size() % 3 == 0);
-        CHECK(v.size() / 3 > 2000);
-        CHECK(v.size() / 3 < 9000);
+        CHECK(v.size() / 3 > (detail > 1 ? 15000 : 2000));
+        CHECK(v.size() / 3 < (detail > 1 ? 90000 : 9000));
         glm::vec3 lo(1e9f), hi(-1e9f);
         int skin = 0;
         for (const anim::SkinVertex& x : v) {
@@ -116,6 +119,18 @@ TEST_CASE("human mesh: every look is a valid skinned body of its height") {
     CHECK(dresses > 0);
     CHECK(beards > 0);
     CHECK(flannels > 0);
+}
+
+#include "anim/skin_builder.hpp"
+
+TEST_CASE("skin binds blend: joints merged, the four heaviest kept, weights summing to 1") {
+    const anim::Bind a = anim::bind(1, 2, 0.25f), b = anim::bind(2, 3, 0.5f);
+    const anim::Bind m = anim::mix(a, b, 0.5f);  // 1: 0.375, 2: 0.375 (0.125 + 0.25), 3: 0.25
+    float sum = 0.0f, w2 = 0.0f;
+    for (int k = 0; k < 4; ++k) sum += m.weights[k], w2 += m.joints[k] == 2 ? m.weights[k] : 0.0f;
+    CHECK(sum == doctest::Approx(1.0f));
+    CHECK(w2 == doctest::Approx(0.375f));
+    CHECK(anim::mix(a, b, 0.0f).weights[0] == doctest::Approx(0.75f));
 }
 
 #include "anim/animator.hpp"

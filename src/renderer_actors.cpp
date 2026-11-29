@@ -11,25 +11,28 @@
 #include <cstddef>
 #include <vector>
 
-void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<anim::SkinVertex>& extra,
-                              int joints) {
-    characters_ = std::vector<Skinned>(variants.size());
+void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
+                              const std::vector<anim::SkinVertex>& extra, int joints) {
+    characterVariants_ = variants.size();
+    characters_ = std::vector<Skinned>(variants.size() * 2);
     characterJoints_ = joints;
-    for (std::size_t i = 0; i < variants.size(); ++i) {
-        std::vector<anim::SkinVertex> v = variants[i].vertices;
+    for (std::size_t i = 0; i < characters_.size(); ++i) {
+        const std::size_t k = i % variants.size();
+        std::vector<anim::SkinVertex> v = i < variants.size() || k >= close.size() ? variants[k].vertices : close[k];
         v.insert(v.end(), extra.begin(), extra.end());
         characters_[i].init(v, joints);
     }
 }
 
 void Renderer::setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
-                             const std::vector<glm::mat4>& joints) {
+                             const std::vector<glm::mat4>& joints, glm::dvec3 eye) {
     std::vector<std::vector<glm::dvec3>> feet(characters_.size());
     std::vector<std::vector<glm::mat4>> mats(characters_.size());
     const std::size_t n = std::size_t(characterJoints_);
     for (std::size_t i = 0; i < variants.size(); ++i) {
-        const std::size_t v = std::size_t(variants[i]);
-        if (v >= characters_.size() || (i + 1) * n > joints.size()) continue;
+        std::size_t v = std::size_t(variants[i]);
+        if (v >= characterVariants_ || (i + 1) * n > joints.size()) continue;
+        if (glm::distance(origins[i], eye) < kCloseRange) v += characterVariants_;  // the close-up body
         feet[v].push_back(origins[i]);
         mats[v].insert(mats[v].end(), joints.begin() + std::ptrdiff_t(i * n), joints.begin() + std::ptrdiff_t((i + 1) * n));
     }

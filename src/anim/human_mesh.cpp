@@ -11,6 +11,12 @@ namespace {
 
 const glm::vec3 kX(1, 0, 0), kY(0, 1, 0), kZ(0, 0, 1);
 
+// A bell round c, w wide: 1 there, about 0.37 at c ± w.
+float lump(float x, float c, float w) {
+    const float d = (x - c) / w;
+    return std::exp(-d * d);
+}
+
 // Torso cross-sections: height (fraction of stature), half width, half depth, centre z (m at 1.8 m).
 struct Profile {
     float y, rx, rz, z;
@@ -28,9 +34,11 @@ constexpr Profile kFemaleTorso[] = {
 
 class Body {
 public:
-    Body(const Look& look, std::vector<SkinVertex>& out)
+    Body(const Look& look, std::vector<SkinVertex>& out, int detail)
         : look_(look), b_(out), j_(humanJoints(look.build)), h_(look.build.height), s_(look.build.height / 1.8f),
-          g_(look.build.girth), female_(look.build.sex == Sex::Female) {}
+          g_(look.build.girth), female_(look.build.sex == Sex::Female) {
+        b_.detail = detail;
+    }
 
     void build() {
         torso();
@@ -110,7 +118,15 @@ private:
                 std::abs(p.x) < (f - 0.79f) * 2.2f + 0.02f)
                 return skin();
             return top();
-        }, true, false, 2.4f);
+        }, true, false, 2.4f, [this](glm::vec3 c, float t, float) {  // chest, shoulder blades, buttocks
+            const float y = c.y / h_, side = std::abs(std::cos(t)), fr = std::max(0.0f, -std::sin(t)), bk = std::max(0.0f, std::sin(t));
+            float k = 1.0f;
+            if (female_) k += 0.1f * lump(y, 0.725f, 0.03f) * lump(side, 0.5f, 0.26f) * fr;
+            else k += 0.05f * lump(y, 0.748f, 0.032f) * lump(side, 0.5f, 0.3f) * fr;
+            k += 0.035f * lump(y, 0.765f, 0.035f) * lump(side, 0.45f, 0.25f) * bk;
+            k += (female_ ? 0.11f : 0.08f) * lump(y, 0.49f, 0.035f) * lump(side, 0.45f, 0.3f) * bk;
+            return k;
+        });
     }
 
     void neck() {
@@ -146,7 +162,7 @@ private:
             glm::vec3 c;
             Bind bb;
             if (a.t < 0.0f) {
-                c = sh + glm::vec3(-x * 0.01f, -a.t * 0.2f * k, 0.0f);
+                c = sh + glm::vec3(-x * 0.02f, -a.t * 0.1f * k, 0.0f);  // the cap tucked into the shoulder
                 bb = bind(bone::ShoulderL + o, upper, 0.6f);
             } else if (a.t <= 1.0f) {
                 c = glm::mix(sh, el, a.t);
@@ -163,12 +179,19 @@ private:
         float sleeve = wr.y + 0.012f * s_;  // long sleeves end at the wrist
         if (look_.top == Top::Tee || look_.top == Top::Polo || look_.top == Top::Blouse) sleeve = sh.y - 0.13f * s_;
         if (look_.top == Top::Dress) sleeve = sh.y + 0.03f * s_;
+        const float m = female_ ? 0.6f : 1.0f;  // muscle
         b_.tube(st, kX, kZ, 12, [&, x, sleeve](glm::vec3 p, float t) {
             if (p.y < sleeve) return skin();
             if (look_.top == Top::TrackJacket && x * std::cos(t) > 0.85f) return accent();
             if (look_.top == Top::Blazer && p.y < sleeve + 0.012f * s_) return accent();  // shirt cuff
             return top();
-        }, true, false);
+        }, true, false, 2.0f, [&, x, m](glm::vec3, float t, float s) {  // deltoid, biceps, triceps, forearm
+            const std::size_t i = std::min(std::size_t(s), std::size(kArm) - 2);
+            const float u = glm::mix(kArm[i].t, kArm[i + 1].t, s - float(i));
+            const float fr = std::max(0.0f, -std::sin(t)), bk = std::max(0.0f, std::sin(t)), out = std::max(0.0f, x * std::cos(t));
+            return 1.0f + m * (0.06f * lump(u, 0.15f, 0.12f) * (0.4f + 0.6f * out) + 0.1f * lump(u, 0.5f, 0.17f) * fr +
+                               0.06f * lump(u, 0.45f, 0.2f) * bk + 0.08f * lump(u, 1.25f, 0.15f) * (0.6f + 0.4f * std::max(out, fr)));
+        });
     }
 
     void hand(int side) {
@@ -179,8 +202,25 @@ private:
         std::vector<SkinBuilder::Station> st;
         constexpr float kHand[][3] = {{0.0f, 0.02f, 0.028f},  {0.03f, 0.017f, 0.042f}, {0.08f, 0.015f, 0.043f},
                                       {0.13f, 0.012f, 0.038f}, {0.17f, 0.009f, 0.03f},  {0.185f, 0.004f, 0.018f}};
-        for (const auto& r : kHand) st.push_back({w + glm::vec3(0.0f, -r[0] * k, -0.004f), r[1] * k, r[2] * k, bind(hb)});
-        b_.tube(st, kX, kZ, 10, [&](glm::vec3, float) { return skin(); }, false, true);
+        if (b_.detail > 1) {  // a palm and four fingers, a little curled towards the body
+            for (const auto& r : kHand)
+                if (r[0] < 0.1f) st.push_back({w + glm::vec3(0.0f, -r[0] * k, -0.004f), r[1] * k, r[2] * k, bind(hb)});
+            st.push_back({w + glm::vec3(x * -0.002f, -0.1f * k, -0.004f), 0.011f * k, 0.036f * k, bind(hb)});
+            b_.tube(st, kX, kZ, 10, [&](glm::vec3, float) { return skin(); }, false, true);
+            constexpr float kFinger[][3] = {{-0.026f, 0.072f, 0.0082f}, {-0.009f, 0.082f, 0.0086f}, {0.009f, 0.077f, 0.0082f},
+                                            {0.025f, 0.06f, 0.0072f}};  // across the palm, length, radius
+            for (const auto& f : kFinger) {
+                const glm::vec3 base = w + glm::vec3(x * -0.002f, -0.09f * k, -0.004f + f[0] * k);
+                std::vector<SkinBuilder::Station> fs;
+                for (const float a : {0.0f, 0.35f, 0.7f, 1.0f})
+                    fs.push_back({base + glm::vec3(x * -0.012f * a * a, -f[1] * k * a, 0.0f), f[2] * k * (1.0f - 0.25f * a),
+                                  f[2] * k * (1.05f - 0.2f * a), bind(hb)});
+                b_.tube(fs, kX, kZ, 6, [&](glm::vec3, float) { return skin(); }, false, true);
+            }
+        } else {
+            for (const auto& r : kHand) st.push_back({w + glm::vec3(0.0f, -r[0] * k, -0.004f), r[1] * k, r[2] * k, bind(hb)});
+            b_.tube(st, kX, kZ, 10, [&](glm::vec3, float) { return skin(); }, false, true);
+        }
         const glm::vec3 base = w + glm::vec3(x * -0.004f, -0.03f * k, -0.03f * k);
         b_.tube({{base, 0.012f * k, 0.012f * k, bind(hb)},
                  {base + glm::vec3(x * -0.008f, -0.035f * k, -0.012f * k), 0.01f * k, 0.01f * k, bind(hb)},
@@ -221,12 +261,18 @@ private:
             st.push_back({{hip.x, a.y * h_, hip.z + a.z * s_}, a.ra * k + add, a.rb * k + add, bb});
         }
         const bool socks = !pants && look_.shoes == Shoes::Sneakers;
+        const float knee_ = knee;
         b_.tube(st, kX, kZ, 12, [&, x, hem, socks](glm::vec3 p, float t) {
             const float f = p.y / h_;
             if (f < hem) return socks && f < 0.085f ? Paint{{0.85f, 0.85f, 0.83f}, Material::Cloth} : skin();
             if (look_.bottom == Bottom::TrackPants && x * std::cos(t) > 0.85f) return accent();
             return bottom();
-        }, false, false);
+        }, false, false, 2.0f, [this, hem, knee_, pants](glm::vec3 c, float t, float) {  // quads, hamstrings, knee, calf
+            const float y = c.y / h_, fr = std::max(0.0f, -std::sin(t)), bk = std::max(0.0f, std::sin(t));
+            const float cloth = y > hem ? (pants ? 0.4f : 0.7f) : 1.0f;
+            return 1.0f + cloth * (0.07f * lump(y, 0.43f, 0.06f) * fr + 0.04f * lump(y, 0.45f, 0.05f) * bk +
+                                   0.06f * lump(y, knee_ + 0.008f, 0.014f) * fr * fr + 0.12f * lump(y, 0.215f, 0.04f) * bk);
+        });
     }
 
     void shoe(int side) {
@@ -309,9 +355,9 @@ private:
 
 }  // namespace
 
-std::vector<SkinVertex> humanMesh(const Look& look) {
+std::vector<SkinVertex> humanMesh(const Look& look, int detail) {
     std::vector<SkinVertex> out;
-    Body(look, out).build();
+    Body(look, out, detail).build();
     return out;
 }
 

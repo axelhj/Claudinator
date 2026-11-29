@@ -128,7 +128,7 @@ bool run(const Options& opt) {
         renderer.setPlazaHeight(island.plazaHeight());
         // The player (variant 0) and the pedestrians: procedural people (people.hpp).
         const People& people = game->people;
-        renderer.initCharacters(people.rigs(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
+        renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
         camera = Camera{};
         camera.ground = &island;
         placeView(camera, *view, island);
@@ -290,7 +290,7 @@ bool run(const Options& opt) {
             if (opt.lineup)  // every variant in rows from the view's target on
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
-            renderer.setCharacters(variants, feetOf, joints);
+            renderer.setCharacters(variants, feetOf, joints, glm::dvec3(camera.pos));
             feedRenderer(renderer, *game, playing);
         }
 

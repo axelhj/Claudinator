@@ -184,6 +184,13 @@ Procedural humans, with no assets (`anim/*`, `people`). Run `--lineup` to see ev
   - Elliptic tubes blended across the joints.
   - Painted per triangle, so clothes have crisp edges.
   - Faces with nose, ears and eyes; skin tones; hair or a hat.
+  - Up close (within 15 m of the camera, `Renderer::kCloseRange`) each variant draws a
+    detailed body (`humanMesh(look, 3)`, 15-90k triangles, tested): every tube three times
+    finer each way on a smooth curve (Catmull-Rom, binds blended), shaped by muscles (chest or
+    bust, shoulder blades, buttocks, deltoids, biceps, triceps, forearms, quads, hamstrings,
+    knee caps, calves; softened under cloth), normals from the surface; four fingers; the head
+    three times finer with the face sculpted in (nose and its wings, brow ridge, eye sockets,
+    cheekbones, mouth, chin) and round lips. View `people-face` (with `--lineup`).
 - **Outfits:** tracksuits, flannel and jeans, polos, blazers, dresses.
 - **Variants:** 24 per seed, with 0 the player. Each is one skinned mesh. Skin weights are
   quantised to sum to exactly 255, and the matrices carry the render offset.

@@ -38,6 +38,7 @@ constexpr View kViews[] = {
     {"station", {-1993.0f, 4.0f, 1946.0f}, {-1950.0f, 1.0f, 1946.0f}},  // the home town's platforms (--act train)
     {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
     {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
+    {"people-face", {-1.2f, 1.66f, 45.0f}, {-1.2f, 1.6f, 46.0f}},  // ... one face (detailed bodies)
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
     // Zones (seed 42: neighbourhood positions from the --map).
@@ -79,7 +80,7 @@ constexpr View kViews[] = {
     {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},  // downtown streets carrying on past the ring
     {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street
     {"viaduct-under", {-786.0f, 1.7f, 244.0f}, {-812.0f, 5.0f, 196.0f}},  // the street beneath it
-    {"giver", {-157.6f, 1.8f, -8.8f}, {-159.5f, 1.3f, -7.8f}},  // Red's first giver, 2 m off (--play --act talk)
+    {"giver", {-316.8f, 1.8f, -121.5f}, {-317.8f, 1.3f, -123.2f}},  // Red's first giver, 2 m off (--play --act talk)
     {"porch", {-45.0f, 4.5f, 16.0f}, {-50.0f, 1.8f, 4.0f}},  // the showcase house porch
     {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
     {"sky", {0.0f, 2.0f, 60.0f}, {300.0f, 900.0f, -900.0f}},          // the clouds from below
