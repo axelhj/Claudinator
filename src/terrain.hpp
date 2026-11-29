@@ -35,6 +35,8 @@ inline constexpr double kSitePitch = 6000.0;        // mainland landscape sites
 inline constexpr double kFarIslandRadius = 9000.0;  // the second island
 inline constexpr double kStrait = 2200.0;           // its strait, where its axis meets the mainland
 inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
+// The plain's rounded hills: up to kPlainHills m, faded in from kPlainHillsFrom m from the town.
+inline constexpr double kPlainHills = 38.0, kPlainHillsFrom = 2500.0;
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
 // blends back into the terrain over kPadBlend (the test scene and showcase stand on it).

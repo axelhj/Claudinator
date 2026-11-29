@@ -45,7 +45,7 @@ std::vector<LocalBox> carportBoxes(const ShedParams& p) {
     const float h = p.eave;
     for (const glm::vec2 c : {p.box.min + 0.15f, glm::vec2(p.box.max.x - 0.15f, p.box.min.y + 0.15f), p.box.max - 0.15f,
                               glm::vec2(p.box.min.x + 0.15f, p.box.max.y - 0.15f)})
-        out.push_back({{c.x - 0.11f, 0.0f, c.y - 0.11f}, {c.x + 0.11f, h, c.y + 0.11f}});
+        out.push_back({{c.x - 0.13f, 0.0f, c.y - 0.13f}, {c.x + 0.13f, h, c.y + 0.13f}});  // wide enough for a footing
     out.push_back({{p.box.min.x - 0.2f, h, p.box.min.y - 0.2f}, {p.box.max.x + 0.2f, h + 0.25f, p.box.max.y + 0.2f}});
     return out;
 }

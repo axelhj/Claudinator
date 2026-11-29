@@ -188,6 +188,25 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                     bush(q, m, r.uniform(0.9f, 1.4f), tone);
             }
         }
+    // Now and then an ancient tree, very tall, alone on open country (pasture, heath, a
+    // meadow), never in a crop field or a wood. The same at every LOD.
+    Rng a(rng::hash(plan.seed(), 0xA9C1E, cell.x, cell.z));
+    if (!a.chance(kAncientShare)) return;
+    const glm::dvec2 p = origin + glm::dvec2(a.uniform(0.15f, 0.85f), a.uniform(0.15f, 0.85f)) * grid::kCellSize;
+    const terrain::Island& island = plan.island();
+    const double h = island.ground(p);
+    const town::Region reg = plan.region(p);
+    if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
+    if (plan.onAirfield(p, 60.0) || plan.nearRail(p, 30.0) || !clear(p) || !clear(p + glm::dvec2(6.0, 0.0)) || !clear(p - glm::dvec2(6.0, 0.0))) return;
+    const town::Land land = plan.land(p);
+    if (land.cultivation > 0.5) {  // farmland: only out on a pasture
+        const town::Farm f = plan.farmAt(p);
+        const glm::ivec2 field = f.fieldOf(p);
+        if (field == glm::ivec2(0) || town::cropOf(f, field) != town::Crop::Pasture) return;
+    }
+    const Model m = a.chance(0.5f) ? pick(a, Model::LiveOakA, 2) : pick(a, Model::BroadleafA, 3);
+    out.push_back({m, {float(p.x - origin.x), float(h - 0.2), float(p.y - origin.y)}, a.uniform(0.0f, 2.0f * kPi),
+                   a.uniform(2.4f, 3.0f), glm::vec3(a.uniform(0.85f, 0.95f), 0.9f, a.uniform(0.8f, 0.9f))});
 }
 
 void addCanopy(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {

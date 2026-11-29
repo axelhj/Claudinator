@@ -97,10 +97,12 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(speed > 0.75f * s.vMax);
         CHECK(speed < 1.05f * s.vMax);
 
-        // Nose down into the ground.
-        in.pitch = -1.0f;
+        // Nose held well down (a full stick would loop) into the ground.
         in.throttle = 0.0f;
-        run(world, a, in, 120.0f);
+        for (int i = 0; i < 120 * 4 && !a.crashed(); ++i) {
+            in.pitch = std::clamp((-0.7f - a.forward().y) * 8.0f, -1.0f, 1.0f);
+            run(world, a, in, 0.25f);
+        }
         CHECK(a.crashed());
     }
 }

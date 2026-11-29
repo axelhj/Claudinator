@@ -19,6 +19,7 @@
 namespace gen {
 
 inline constexpr double kForestPitch = 8.0;  // m; divides the cell size
+inline constexpr float kAncientShare = 0.15f;  // of rural cells that try for an ancient tree
 inline constexpr double kGroveReach = 160.0, kGroveInto = 70.0;  // m from a neighbourhood's border
 
 // Chance in [0, 1] that a forest tree stands at p (roads, plots and buildings not counted).

@@ -141,3 +141,21 @@ TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fu
         CHECK(island.shore(island.beachDir() * 1500.0) < 0.0);
     }
 }
+
+TEST_CASE("terrain: the plain rolls into rounded hills away from the town, and stays flat round it") {
+    const terrain::Island island(42);
+    double nearLo = 1e9, nearHi = -1e9, farHi = 0.0;
+    int plain = 0;
+    for (double z = -20000.0; z <= 20000.0; z += 150.0)
+        for (double x = -20000.0; x <= 20000.0; x += 150.0) {
+            const glm::dvec2 p(x, z);
+            const terrain::Sample s = island.sample(p);
+            if (s.shore < 600.0 || s.weight[0] < 0.95) continue;
+            if (glm::length(p) < 1500.0) nearLo = std::min(nearLo, s.height), nearHi = std::max(nearHi, s.height);
+            if (glm::length(p) > terrain::kPlainHillsFrom + 2000.0) farHi = std::max(farHi, s.height), ++plain;
+        }
+    MESSAGE("plain near the town " << nearLo << "-" << nearHi << " m, far plain up to " << farHi << " m (" << plain << " samples)");
+    CHECK(plain > 1000);
+    CHECK(nearHi - nearLo < 12.0);
+    CHECK(farHi > 30.0);
+}

@@ -43,3 +43,34 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
     CHECK(heath < land * 7 / 10);
     CHECK(forest > land / 6);
 }
+
+#include "gen/vegetation.hpp"
+#include "rng.hpp"
+
+TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open country") {
+    const town::Plan& plan = planOf(42);
+    int found = 0, cells = 0;
+    for (int cz = -60; cz <= 60 && found < 6; ++cz)
+        for (int cx = -60; cx <= 60 && found < 6; ++cx) {
+            Rng a(rng::hash(plan.seed(), 0xA9C1E, cx, cz));  // as addForest
+            if (!a.chance(gen::kAncientShare)) continue;
+            const glm::dvec2 o = grid::cellOrigin({cx, cz});
+            const glm::dvec2 c = o + glm::dvec2(a.uniform(0.15f, 0.85f), a.uniform(0.15f, 0.85f)) * grid::kCellSize;
+            if (plan.island().ground(c) < 5.0 || plan.region(c).hood >= 0) continue;
+            ++cells;
+            const gen::Instances in = gen::plantCell(plan, {cx, cz}, 1);
+            for (const gen::InstanceGroup& g : in.groups)
+                for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
+                    if (in.data[i].scale < 2.3f) continue;
+                    ++found;
+                    const glm::dvec2 p = o + glm::dvec2(in.data[i].pos.x, in.data[i].pos.z);
+                    CHECK(glm::length(p - c) < 0.01);
+                    CHECK(town::slopeAt(plan.island(), p) <= 0.3);
+                    CHECK(gen::forestDensity(plan, p) <= 0.15f);
+                    for (std::uint32_t j = g.first; j < g.first + g.count; ++j)  // no other tree under it
+                        if (j != i) CHECK(glm::length(glm::vec2(in.data[j].pos.x - in.data[i].pos.x, in.data[j].pos.z - in.data[i].pos.z)) > 2.0f);
+                }
+        }
+    MESSAGE(found << " ancient trees in " << cells << " cells tried");
+    CHECK(found >= 6);
+}

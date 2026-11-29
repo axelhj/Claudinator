@@ -25,7 +25,9 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 - **World:** 640 × 640 cells of 256 m (164 km a side), mostly sea.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
   a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island
-  slides to fit the town, not the other way round.
+  slides to fit the town, not the other way round. The plain rolls into rounded knolls (up to
+  `kPlainHills` 38 m, under a gentle swell) faded in from 2.5 km off the town, so the home
+  town keeps its flat ground (tested: within 12 m round it, up to 50 m far out).
 - **Mainland:** behind the island, ten times as wide (radius 30 km, 60–75 km across), fused to
   it: the larger of the two shores and (smoothly) heights, so the town's island keeps its own
   ground. Its coast runs 1.2 km inside the island's back coast and stays calm within 5 km of
@@ -208,6 +210,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - None stand round fields.
 - **Plants:** gardens, street trees, parks and forest. Forest grows on wild land and upland
   pasture, off roads, plots and tracks.
+  - **Ancient trees:** a cell in about seven (`kAncientShare`) tries for one, at 2.4–3× scale
+    (a live oak or a broadleaf, about 25–30 m), alone on open, gentle country (pasture, heath,
+    meadow): not in a neighbourhood, a wood, a crop field, on a slope, by a road, rail or
+    airfield. The same at every LOD; view `ancient`.
   - **Groves** gather round each neighbourhood: blobs of a noise field, much likelier near its
     border, so they leave gaps and spill up to 160 m out (70 m in) instead of drawing a ring.
     Full in the middle, ragged at the edge. In farmland only on pasture, never on crops or a

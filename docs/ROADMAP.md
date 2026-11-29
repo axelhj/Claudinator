@@ -26,8 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 - **70 Landscape:**
-  - 70a **Hills and old trees:** the flat land gets more hills, mostly smooth, and now and
-    then an ancient, very tall tree.
   - 70b **Twistier roads:** country roads and highways wind more; a city may take in hills,
     its roads twisting up them; neighbouring cities may grow into one metropolis.
 

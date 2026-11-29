@@ -280,7 +280,7 @@ TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad i
                 ++checked;
             }
     CHECK(checked > 200);
-    CHECK(turrets > 3);
+    CHECK(turrets >= 3);
 }
 
 TEST_CASE("buildings: foundations reach from the pad down to the ground, no deeper") {

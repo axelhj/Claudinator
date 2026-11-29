@@ -268,7 +268,17 @@ double Island::landHeight(const Site& site, Shared& s) const {
     const glm::dvec2 xz = s.xz;
     switch (site.type) {
         case Landscape::Plain:
-            if (std::isnan(s.plain)) s.plain = 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
+            if (std::isnan(s.plain)) {
+                s.plain = 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
+                // Rounded hills over much of the plain (not round the home town): knolls where a
+                // broad noise is high, a gentle swell over them.
+                const double away = glm::smoothstep(kPlainHillsFrom, kPlainHillsFrom + 2000.0, glm::length(xz));
+                if (away > 0.0) {
+                    const double n = noise::fbm(rng::hash(seed_, 17), xz / 1300.0, 4);
+                    const double knoll = glm::smoothstep(-0.05, 0.5, n);
+                    s.plain += away * (kPlainHills * knoll * knoll + 4.0 * noise::fbm(rng::hash(seed_, 18), xz / 450.0, 2));
+                }
+            }
             return s.plain;
         case Landscape::Hills:
             if (std::isnan(s.hills)) s.hills = 45.0 + 40.0 * noise::fbm(rng::hash(seed_, 11), xz / 1100.0, 5);
