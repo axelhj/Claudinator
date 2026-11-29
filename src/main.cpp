@@ -10,6 +10,7 @@
 #include "gl.hpp"
 #include "hud.hpp"
 #include "input.hpp"
+#include "loading.hpp"
 #include "menu.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
@@ -32,8 +33,10 @@
 #include <imgui_impl_sdl3.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <future>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -98,8 +101,24 @@ bool run(const Options& opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
 
+    startUi(window, teardown.context);
+    teardown.imgui = true;
+
+    // The town builds on a worker (Game is pure) while the renderer compiles and bakes.
+    bool quitAsked = false;
+    const auto loading = [&] { loadingFrame(window, quitAsked); };
+    const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
+    const auto startGame = [threads](std::uint32_t seed) {
+        return std::async(std::launch::async, [seed, threads] { return std::make_unique<Game>(seed, threads); });
+    };
+    const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
+        while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
+        return pending.get();
+    };
+    auto pending = startGame(opt.seed);
+
     Renderer renderer;
-    if (!renderer.init(TOWN_SHADER_DIR)) return false;
+    if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
     const auto type = gen::parseBuildingType(opt.building);
     if (!opt.building.empty() && !type) {
         std::fprintf(stderr, "unknown --building %s\n", opt.building.c_str());
@@ -113,22 +132,14 @@ bool run(const Options& opt) {
         renderer.setShowcase(v);
     }
 
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;  // no imgui.ini next to the exe
-    ImGui_ImplSDL3_InitForOpenGL(window, teardown.context);
-    ImGui_ImplOpenGL3_Init("#version 460 core");
-    teardown.imgui = true;
-
-    const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    auto game = std::make_unique<Game>(opt.seed, threads);
+    std::unique_ptr<Game> game = finishGame(pending);
     Camera camera;
     const auto setUp = [&] {  // the renderer and camera for the game's seed
         const terrain::Island& island = game->world.island();
         renderer.setPlazaHeight(island.plazaHeight());
         // The player (variant 0) and the pedestrians: procedural people (people.hpp).
         const People& people = game->people;
-        renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints());
+        renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints(), loading);
         camera = Camera{};
         camera.ground = &island;
         placeView(camera, *view, island);
@@ -152,12 +163,10 @@ bool run(const Options& opt) {
     }
 
     FrameStats stats;
-    bool running = true, shotOk = true;
+    bool running = !quitAsked, shotOk = true;
     bool captured = false;   // mouse captured by a left click; Esc releases
     bool rightHeld = false;  // right button held over the scene
     bool aimOn = false;      // aiming (right click toggles it while playing)
-    bool lodTint = opt.lodTint;
-    unsigned debugOff = opt.debugOff;
     long settled = 0;  // consecutive frames with streaming idle (after the flyover)
     float acted = 0.0f;  // s the --act has run since the player settled
     float rode = 0.0f;   // --act train: s on the train
@@ -318,39 +327,38 @@ bool run(const Options& opt) {
         menu.trophy = game->missions.progress().trophy(game->seed);
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
+                ImGui::EndFrame();
                 if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch
                     game.reset();
                     renderer = Renderer();
-                    if (!renderer.init(TOWN_SHADER_DIR)) return ImGui::EndFrame(), false;
+                    auto next = startGame(menu.seed());
+                    if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
                     if (type) renderer.setShowcase(showcase.mesh());
-                    game = std::make_unique<Game>(menu.seed(), threads);
+                    game = finishGame(next);
                     std::printf("new game, seed %u\n", unsigned(menu.seed()));
                     setUp();
+                    running = !quitAsked;
                 }
                 playing = true;
                 game->play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
                 menu.open = false, menu.inGame = true;
-                ImGui::EndFrame();
                 continue;  // the old world's references are gone
             case MenuAction::Resume: menu.open = false; break;
             case MenuAction::Quit: running = false; break;
             case MenuAction::None: break;
         }
-        if (opt.shot.empty() && !menu.open) {
-            drawOverlay(stats, camera, playing ? "play" : "fly", world.stats(), renderer.stats(),
-                        lodTint, debugOff);
-            if (showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
-        }
+        if (opt.shot.empty()) drawFps(stats);
+        if (opt.shot.empty() && !menu.open && showcase.drawPanel()) renderer.setShowcase(showcase.mesh());
         ImGui::Render();
 
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        renderer.setDebugOff(debugOff);
+        renderer.setDebugOff(opt.debugOff);
         if (opt.shot.empty()) dayClock += dt;  // shots keep the time they were given
         renderer.setDaylight(dayclock::at(dayClock));
         // Shots freeze the cloud clock, so the sky is the same every run.
         const double now = double(SDL_GetTicks()) / 1000.0;
-        renderer.draw(camera, w, h, lodTint, now, opt.shot.empty() ? now : 0.0);
+        renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
         if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {

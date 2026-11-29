@@ -12,7 +12,7 @@
 #include <vector>
 
 void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
-                              const std::vector<anim::SkinVertex>& extra, int joints) {
+                              const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump) {
     characterVariants_ = variants.size();
     characters_ = std::vector<Skinned>(variants.size() * 2);
     characterJoints_ = joints;
@@ -21,6 +21,7 @@ void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std:
         std::vector<anim::SkinVertex> v = i < variants.size() || k >= close.size() ? variants[k].vertices : close[k];
         v.insert(v.end(), extra.begin(), extra.end());
         characters_[i].init(v, joints);
+        if (pump && i % 4 == 3) pump();
     }
 }
 

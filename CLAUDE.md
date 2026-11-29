@@ -45,7 +45,7 @@ Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, r
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp`, `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
   `showcase.*` (ImGui building panel), `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
   `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked

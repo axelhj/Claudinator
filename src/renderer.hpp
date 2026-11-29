@@ -37,6 +37,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -47,7 +48,8 @@ public:
     static constexpr int kMsaaSamples = 4;
 
     // Loads shaders from `shaderDir` and uploads the test scene. False if shaders fail.
-    bool init(const std::string& shaderDir);
+    // `pump` runs between the compiles and bakes (the window keeps answering meanwhile).
+    bool init(const std::string& shaderDir, std::function<void()> pump = {});
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
     // if a new one fails.
     void reloadShaders();
@@ -74,7 +76,7 @@ public:
     // Each variant's body and its detailed one (drawn within kCloseRange of the eye), with `extra`.
     static constexpr double kCloseRange = 15.0;
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
-                        const std::vector<anim::SkinVertex>& extra, int joints);
+                        const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump = {});
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
                      const std::vector<TrainDraw>& trains = {});
@@ -137,6 +139,7 @@ private:
                                                          glm::dvec3 renderOrigin);
 
     std::string shaderDir_;
+    std::function<void()> pump_;  // during init only
     // pbrSolid_: plants with early depth tests; pbrDepth_: the cut-out plants' depth pre-pass.
     gl::Program pbr_, pbrSolid_, pbrDepth_, sky_, tonemap_, shadow_;
     CloudPass clouds_;

@@ -125,8 +125,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     stats_.plants[pass] = c.instances;
 }
 
-bool Renderer::init(const std::string& shaderDir) {
+bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     shaderDir_ = shaderDir;
+    pump_ = std::move(pump);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
     reloadShaders();
     if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
@@ -142,7 +143,10 @@ bool Renderer::init(const std::string& shaderDir) {
     gpuTimer_.init();
     plantsReady_ = true;
     glBindTextureUnit(9, materials_.leaves());
+    if (pump_) pump_();
     impostors_.bake(shaderDir_, plants_, materials_.albedo());
+    if (pump_) pump_();
+    pump_ = {};
     plants_.setShowcase(gen::packPlants(gen::plantShowcase()), {0.0, plazaY_, 0.0});
 
     GLuint id = 0;
@@ -182,10 +186,13 @@ void Renderer::reloadShaders() {
             continue;
         }
         e.program = std::move(p);
+        if (pump_) pump_();
     }
     // Bakes read shaders too, so F5 re-bakes the sky and materials.
     skyBake_.bake(shaderDir_);
+    if (pump_) pump_();
     materials_.bake(shaderDir_);
+    if (pump_) pump_();
     glBindTextureUnit(9, materials_.leaves());
     if (plantsReady_) impostors_.bake(shaderDir_, plants_, materials_.albedo());
     std::printf("shaders loaded\n");

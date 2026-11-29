@@ -34,6 +34,13 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
 - **Esc menu:** resume, new game or quit. A new game rebuilds the world, the people and the
   renderer.
 - **Skipping it:** `--no-menu`, shots, `--flyover` and `--frames` never show it.
+- **Loading:** the town (`Game`: plan, people, physics, missions) builds on a worker while the
+  renderer compiles and bakes; meanwhile the window shows "Building the town..." and keeps
+  answering (moved, closed), at start and for a new game. About 5.5 s to the first frame.
+- **Text:** the UI font is Segoe UI at 20 px times the display scale (ImGui's own font scaled
+  to it elsewhere), so all text is larger. A tiny frame rate and frame time (30-frame mean)
+  sits in the top right corner; shots leave it out. The old debug panel is gone (LOD tints
+  and feature switches stay as flags: `--lod-tint`, `--off`).
 
 ## Physics
 
