@@ -13,6 +13,8 @@
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
 const uint kLampMaterial = 28u;       // Material::Lamp: glows at night
+const uint kSkinMaterial = 21u;       // Material::Skin: light wraps under it, a sebum sheen
+const uint kClothMaterial = 22u, kPlaidMaterial = 24u;  // Cloth, Denim, Plaid: a weave, a rim
 const float kLampGlow = 2.5;  // kept low: brighter, the tonemap turns red tail lights pink
 #include "clouds.glsl"
 
@@ -144,6 +146,23 @@ void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     float inv = abs(det) > 1e-14 ? 1.0 / det : 0.0;
     dpdu = (dp1 * duv2.y - dp2 * duv1.y) * inv;
     dpdv = (dp2 * duv1.x - dp1 * duv2.x) * inv;
+}
+
+// Cloth up close: a plain weave of 3 mm threads, warp and weft over and under in turn,
+// bumping the normal (too fine for the baked layers); faded out before it would alias. uv in
+// metres (people: x round the body, y along).
+vec3 weave(vec3 n, vec3 p, vec2 uv) {
+    const float kThreads = 320.0;  // per metre
+    vec2 q = uv * kThreads, w = fwidth(q);
+    float fade = 1.0 - smoothstep(0.3, 0.8, max(w.x, w.y));
+    vec3 dpdu, dpdv;
+    uvTangents(p, uv, dpdu, dpdv);
+    vec3 tu = dpdu - n * dot(dpdu, n), tv = dpdv - n * dot(dpdv, n);
+    if (fade <= 0.0 || dot(tu, tu) < 1e-12 || dot(tv, tv) < 1e-12) return n;
+    vec2 c = floor(q), f = fract(q);
+    bool warp = mod(c.x + c.y, 2.0) < 1.0;  // the thread on top runs along v, else along u
+    float gu = warp ? cos(PI * f.x) : 0.0, gv = warp ? 0.0 : cos(PI * f.y);
+    return normalize(n - 0.35 * fade * (gu * normalize(tu) + gv * normalize(tv)));
 }
 
 #include "paving.glsl"
@@ -312,6 +331,9 @@ void main() {
             emissive = gEmit * cover;
         }
     }
+    bool skin = vMaterial == kSkinMaterial;
+    bool fabric = vMaterial >= kClothMaterial && vMaterial <= kPlaidMaterial;
+    if (fabric) n = weave(n, vWorldPos, vUv);
     float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
     float NdotV = max(dot(n, v), 1e-4);
@@ -325,17 +347,21 @@ void main() {
     vec3 F = fresnelSchlick(max(dot(v, h), 0.0), f0);
     vec3 spec = F * distributionGGX(NdotH, a) * visibilitySmith(NdotL, NdotV, a);
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
-    float shadow = leaf || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
+    // Skin lets light in: it wraps past the terminator, red reaching furthest.
+    const vec3 kWrap = vec3(0.5, 0.25, 0.18);
+    vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
+    float shadow = leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
-    vec3 color = (diffuse + spec) * kSunColor * kSunIlluminance * NdotL * shadow;
+    vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     // Sheen: big panes of glass and ribbed steel are never quite flat (wavy panes, the ribs),
     // so beside the sharp glint the sun spreads into a broad gleam over the facade or roof.
-    float sheenRough = vMaterial == kGlassMaterial ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : 0.0;
+    // Skin: a thin film of sebum over it, a sharper gleam than its own.
+    float sheenRough = vMaterial == kGlassMaterial ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;
     if (sheenRough > 0.0) {
         float aS = sheenRough * sheenRough;
         vec3 sheen = F * distributionGGX(NdotH, aS) * visibilitySmith(NdotL, NdotV, aS);
-        color += (vMaterial == kGlassMaterial ? 0.5 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
+        color += (vMaterial == kGlassMaterial ? 0.5 : skin ? 0.3 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
     }
 
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.
@@ -343,6 +369,9 @@ void main() {
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
+    if (fabric)  // fibres standing off the cloth catch the light at grazing angles
+        color += occlusion * 0.25 * pow(1.0 - NdotV, 3.0) * diffuseColor *
+                 (skyIrradiance(n) + kSunColor * kSunIlluminance * NdotL * shadow / PI);
     if (paint) {  // the clear coat: crisp sun glints and sky reflections over the base coat
         const float kCoat = 0.05, aCoat = kCoat * kCoat;
         float coatF = envBRDF(vec3(0.04), kCoat, NdotV).x;

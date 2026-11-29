@@ -25,9 +25,6 @@ own, each at least about 11 min of work.
 ## Next
 In this order; feedback after the last step.
 
-- **68 People up close** (within about 15 m, by cost):
-  - 68b **Skin and cloth:** skin a little shiny (sebum) and slightly translucent (light
-    wrapping into it), not perfectly smooth; clothes with faked creases and a weave.
 - **69 Street life** (decorative):
   - 69a **Storefronts and carports:** some buildings get shop fronts (big windows, a sign, an
     awning) on their street side; some houses a carport.

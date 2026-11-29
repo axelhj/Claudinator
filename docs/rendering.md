@@ -113,6 +113,14 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Sheen:** glass and corrugated steel add a broad second sun lobe (roughness 0.3 and 0.55)
   beside their sharp one: wavy panes and ribs spread the sun into a gleam. With the sun at 56°
   a vertical facade gleams only for someone near it looking well up (the sun does not move).
+- **Skin and cloth** (people; view `people-face` with `--lineup`):
+  - Skin: light wraps past the terminator (red furthest: 0.5, green 0.25, blue 0.18), the sun
+    shadow looked up there too; a sebum sheen (a second lobe, roughness 0.28); the baked
+    layer is not smooth (soft bumps, pores, oilier patches varying its roughness).
+  - Cloth, denim and flannel: baked creases (ridged folds round the limbs, bunched in places,
+    darker in the folds, lighter on the ridges); a plain weave of 3 mm threads bumping the
+    normal in pbr.frag (finer than the 4 mm bake texels), faded out by its screen footprint;
+    a rim of light at grazing angles (fibres).
 - **Cars** (`gen/car`, `car_body`; views `cars`, `vans`): a sedan (and the taxi), a coupe, an
   SUV, a van and a box van (pickModel: work lots get the vans).
   - Each body is one loft along the car (smooth normals): sections rounded at their corners,

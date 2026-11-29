@@ -78,6 +78,17 @@ ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
     return ivec2(int(floor(x)), row);
 }
 
+// Creases: soft ridged folds round a limb or body (uv x runs round it, y along), bunched in
+// places and smooth in others; a little lighter on the ridges (worn), darker in the folds.
+void cloth(inout Surface s, vec2 p) {
+    float fold = 1.0 - abs(2.0 * noise(p + vec2(0.0, 0.03 * fbm(p, 8, 381)), ivec2(4, 36), 380) - 1.0);
+    float many = smoothstep(0.35, 0.75, fbm(p, 4, 385));  // where the cloth bunches
+    float crease = fold * fold * many;
+    s.height += 0.008 * crease;
+    s.albedo *= 0.86 + 0.2 * crease;
+    s.ao = min(s.ao, 0.7 + 0.3 * mix(1.0, fold, many));
+}
+
 Surface material(int id, vec2 p) {
     p = mod(p, kMaterialTile);
     Surface s = Surface(vec3(0.8), 0.5, 0.0, 1.0, 0.0);
@@ -237,26 +248,31 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.035) * (0.9 + 0.2 * noise(p, 64, 320));
         s.roughness = 0.85;
     } else if (id == SKIN) {
-        float n = fbm(p, 32, 330), pores = noise(p, 512, 335);
-        s.albedo = vec3(0.85) * (0.96 + 0.06 * n);
-        s.roughness = 0.5 + 0.1 * pores;
-        s.height = 0.0002 * pores;
+        // Not perfectly smooth: soft bumps, pores, oilier (shinier) patches; pbr.frag adds the
+        // sebum sheen and light wrapping under the skin.
+        float n = fbm(p, 32, 330), pores = noise(p, 512, 335), bumps = fbm(p, 128, 337), oil = fbm(p, 16, 338);
+        s.albedo = vec3(0.85) * (0.95 + 0.07 * n) * (0.98 + 0.03 * bumps);
+        s.roughness = 0.42 + 0.14 * oil + 0.08 * pores;
+        s.height = 0.0002 * pores + 0.0005 * bumps;
     } else if (id == CLOTH) {
-        // Knit: fine ribs along y with a little fuzz.
+        // Knit: fine ribs along y, a little fuzz; creases (cloth()); the weave: pbr.frag.
         float rib = 0.5 + 0.5 * cos(2.0 * PI * p.x / (kMaterialTile / 128.0));
         float fuzz = noise(p, 256, 340), blotch = fbm(p, 8, 345);
         s.albedo = vec3(0.82) * (0.88 + 0.08 * rib + 0.08 * fuzz) * (0.95 + 0.08 * blotch);
         s.roughness = 0.92;
         s.height = 0.0006 * rib + 0.0003 * fuzz;
+        cloth(s, p);
     } else if (id == DENIM) {
-        // Twill: diagonal wales ~1 cm apart, slubby yarn, faded in patches.
+        // Twill: diagonal wales ~1 cm apart, slubby yarn, faded in patches; creases, whiter on top.
         float wale = 0.5 + 0.5 * cos(2.0 * PI * (p.x + p.y) / (kMaterialTile / 160.0));
         float slub = noise(vec2(p.x, p.y), ivec2(128, 16), 350), fade = fbm(p, 4, 355);
         s.albedo = vec3(0.85) * (0.78 + 0.16 * wale + 0.1 * slub) * (0.88 + 0.22 * fade);
         s.roughness = 0.88;
         s.height = 0.0008 * wale;
+        cloth(s, p);
     } else if (id == PLAID) {
-        // Flannel: dark bands each way (12.5 cm repeat), darker where they cross, light pinstripes.
+        // Flannel: dark bands each way (12.5 cm repeat), darker where they cross, light
+        // pinstripes; a brushed yarn; creases.
         vec2 f = fract(p / (kMaterialTile / 16.0));
         float bandX = step(f.x, 0.38), bandY = step(f.y, 0.38);
         float line = max(step(abs(f.x - 0.69), 0.03), step(abs(f.y - 0.69), 0.03));
@@ -264,6 +280,7 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.85) * mix(shade, 1.15, line) * (0.92 + 0.12 * noise(p, 256, 360));
         s.roughness = 0.95;
         s.height = 0.0004 * noise(p, 256, 365);
+        cloth(s, p);
     } else if (id == PAVING) {
         // Broom-finished concrete: faint brush strokes across the walk, sand-sized aggregate
         // and a little blotching (joints, tones and stains per slab: paving.glsl).
