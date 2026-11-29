@@ -241,7 +241,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     glm::vec3 half(0.0f), velocity(0.0f);
     std::optional<glm::vec3> eye;
     if (const phys::Vehicle* car = cars_.driven()) {
-        body = car->body(alpha), half = car->spec().half, velocity = car->velocity();
+        body = car->body(alpha), half = car->spec().half, velocity = car->velocity(), eye = gen::carEye(cars_.drivenModel());
     } else if (const phys::Aircraft* plane = planes_.flown()) {
         const gen::CraftSpec& s = plane->spec();
         body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;

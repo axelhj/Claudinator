@@ -15,7 +15,7 @@ const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
           CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24,
-          PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28;
+          PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28, CAR_GLASS = 29;
 
 struct Surface {
     vec3 albedo;
@@ -168,7 +168,7 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.91, 0.92, 0.92);
         s.metallic = 1.0;
         s.roughness = 0.25 + 0.1 * brushed;
-    } else if (id == GLASS) {
+    } else if (id == GLASS || id == CAR_GLASS) {
         s.albedo = vec3(0.03, 0.045, 0.05);  // dark interior seen through it
         s.roughness = 0.04;
     } else if (id == SAND) {

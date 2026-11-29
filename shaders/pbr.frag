@@ -13,6 +13,10 @@
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
 const uint kLampMaterial = 28u;       // Material::Lamp: glows at night
+// Material::CarGlass: a car's windows near by, see-through. With 4x MSAA it covers two samples
+// of each pixel, so what lies behind (the cabin, the street) shows through at half, in any
+// order (no sorting, no blending). pbr_solid.frag (early depth tests) never draws it.
+const uint kCarGlassMaterial = 29u;
 const uint kCropMaterial = 15u;       // Material::Crop: rows across uv.x
 const uint kSkinMaterial = 21u;       // Material::Skin: light wraps under it, a sebum sheen
 const uint kClothMaterial = 22u, kPlaidMaterial = 24u;  // Cloth, Denim, Plaid: a weave, a rim
@@ -216,6 +220,9 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 }
 
 void main() {
+#ifndef EARLY_DEPTH
+    gl_SampleMask[0] = vMaterial == kCarGlassMaterial ? 0x5 : -1;
+#endif
     if (!lodFadeKeep(vFade)) discard;
     if (uFarMask.z != 0) {
         ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
@@ -392,11 +399,12 @@ void main() {
     // Sheen: big panes of glass and ribbed steel are never quite flat (wavy panes, the ribs),
     // so beside the sharp glint the sun spreads into a broad gleam over the facade or roof.
     // Skin: a thin film of sebum over it, a sharper gleam than its own.
-    float sheenRough = vMaterial == kGlassMaterial ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;
+    bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;
+    float sheenRough = glass ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;
     if (sheenRough > 0.0) {
         float aS = sheenRough * sheenRough;
         vec3 sheen = F * distributionGGX(NdotH, aS) * visibilitySmith(NdotL, NdotV, aS);
-        color += (vMaterial == kGlassMaterial ? 0.5 : skin ? 0.3 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
+        color += (glass ? 0.5 : skin ? 0.3 : 0.35) * sheen * kSunColor * kSunIlluminance * NdotL * shadow;
     }
 
     // Sky: SH irradiance for diffuse, blurrier cubemap mips for rougher reflections.

@@ -1,0 +1,176 @@
+// A car's cabin (gen/car_shape.hpp): seats, dashboard, steering wheel, console, mirror, floor.
+// Everything stands inside the lining and clear of the wheel arches (sectionAt).
+#include "gen/car_shape.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace gen::car_detail {
+
+namespace {
+
+constexpr float kPi = std::numbers::pi_v<float>;
+const Surface kDash{Material::TrimPaint, {0.075f, 0.075f, 0.08f}};  // dark plastic
+const Surface kCarpet{Material::Cloth, {0.07f, 0.07f, 0.075f}};
+const Surface kDial{Material::Lamp, {0.35f, 0.22f, 0.06f}};  // glows a little at night
+const Surface kScreen{Material::Glass, {0.2f, 0.22f, 0.25f}};
+const Surface kChrome{Material::Aluminum, {0.8f, 0.8f, 0.8f}};
+
+// The seats' cloth by model: tan in the sedans, greys and black in the rest.
+Surface seatCloth(Model m) {
+    switch (m) {
+        case Model::Sedan: return {Material::Cloth, {0.42f, 0.36f, 0.29f}};
+        case Model::Coupe: return {Material::Cloth, {0.06f, 0.06f, 0.065f}};
+        case Model::Suv: return {Material::Cloth, {0.26f, 0.26f, 0.28f}};
+        default: return {Material::Cloth, {0.18f, 0.18f, 0.19f}};
+    }
+}
+
+// The highest underside over [z0, z1] (the arches rise into the cabin's ends).
+float underOver(const Shape& s, float z0, float z1) {
+    float y = s.sill;
+    for (float z = z0; z <= z1 + 1e-4f; z += 0.05f) y = std::max(y, sectionAt(s, z).under);
+    return y;
+}
+
+// The glasshouse's top at z, less the headliner and a margin.
+float headroom(const Shape& s, float z) { return sectionAt(s, z).roof - 0.08f; }
+
+// A seat back: a slab from its foot (centre of the front edge's bottom) leaning back to `top`.
+void back(MeshBuilder& m, glm::vec3 foot, glm::vec3 top, float halfWidth, float thick) {
+    const glm::vec3 along = glm::normalize(top - foot);
+    const glm::vec3 behind = glm::normalize(glm::cross(glm::vec3(1.0f, 0.0f, 0.0f), along)) * thick;
+    const glm::vec3 side(halfWidth, 0.0f, 0.0f);
+    m.beam(foot - side, top - side, side * 2.0f, behind);
+}
+
+// A seat: pedestal, cushion, back and headrest.
+void seat(MeshBuilder& m, const Shape& s, float x, float halfWidth, float top, float front, float rear,
+          float floor, Surface cloth, bool headrest) {
+    m.surface = kDash;
+    const float base = top - 0.13f;
+    if (base > floor + 0.02f)
+        m.box({x, (base + floor) * 0.5f, (front + rear) * 0.5f}, {halfWidth * 0.75f, (base - floor) * 0.5f, (front - rear) * 0.4f});
+    m.surface = cloth;
+    m.box({x, top - 0.065f, (front + rear) * 0.5f}, {halfWidth, 0.065f, (front - rear) * 0.5f});
+    const float tilt = 0.25f, zTop = rear - 0.6f * tilt;
+    const float height = std::clamp(headroom(s, zTop) - (headrest ? 0.2f : 0.05f) - top, 0.15f, 0.58f);
+    const glm::vec3 foot(x, top - 0.1f, rear + 0.02f), up(x, top + height, rear + 0.02f - height * tilt);
+    back(m, foot, up, halfWidth, 0.12f);
+    if (headrest) m.box({x, up.y + 0.1f, up.z - 0.07f}, {0.13f, 0.09f, 0.05f});
+}
+
+}  // namespace
+
+Cabin cabinOf(const Shape& s) {
+    Cabin c{};
+    c.floor = s.sill + 0.06f;
+    c.dash = s.wsBase - 0.5f;
+    c.frontBack = c.dash - 0.85f;
+    c.seatX = std::min(0.38f, s.width * 0.21f);
+    c.seatTop = std::max(c.floor + 0.14f, std::min(s.belt - 0.4f, s.roof - 0.9f));
+    c.seatTop = std::max(c.seatTop, underOver(s, c.frontBack, c.frontBack + 0.5f) + 0.16f);  // over an arch
+    const float rearArch = -s.wheelbase * 0.5f + s.wheelR + 0.1f;  // the rear arch's front
+    c.rear = s.rearGlass;
+    c.rearFront = c.frontBack - 0.22f;
+    c.rearBack = std::min(rearArch, c.rearFront - 0.15f);
+    c.liningFrom = c.rear ? s.blBase : c.frontBack - 0.3f;
+    c.wheel = {c.seatX, s.belt + 0.02f, c.dash - 0.17f};
+    return c;
+}
+
+void addSteeringWheel(MeshBuilder& m) {
+    constexpr int kRim = 14;
+    constexpr float r = 0.19f, t = 0.028f;
+    m.surface = kDash;
+    const auto at = [&](float a) { return glm::vec3(std::cos(a), std::sin(a), 0.0f); };
+    for (int i = 0; i < kRim; ++i) {
+        const float a0 = 2.0f * kPi * float(i) / float(kRim), a1 = 2.0f * kPi * float(i + 1) / float(kRim);
+        const glm::vec3 out = at((a0 + a1) * 0.5f) * t, deep(0.0f, 0.0f, t);
+        m.beam(at(a0) * r - (out + deep) * 0.5f, at(a1) * r - (out + deep) * 0.5f, out, deep);
+    }
+    for (const float a : {-0.5f * kPi, 0.0f, kPi}) {  // three spokes
+        const glm::vec3 d = at(a), side = glm::vec3(-d.y, d.x, 0.0f) * 0.03f, deep(0.0f, 0.0f, 0.02f);
+        m.beam(d * 0.04f - side * 0.5f, d * (r - 0.01f) - side * 0.5f, side, deep);
+    }
+    m.box({0.0f, 0.0f, 0.02f}, {0.055f, 0.055f, 0.03f});  // the hub
+    m.box({0.0f, 0.0f, 0.2f}, {0.03f, 0.03f, 0.15f});     // the column
+}
+
+void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel) {
+    const Cabin c = cabinOf(s);
+    const Surface cloth = seatCloth(model);
+    const float hw = s.width * 0.5f, inner = hw - 0.1f;
+    const float frontArch = s.wheelbase * 0.5f - s.wheelR - 0.1f;
+
+    // The floor, stepping up where an arch reaches in.
+    m.surface = kCarpet;
+    const float floorTo = std::min(s.wsBase, frontArch + 0.6f);
+    for (float z = c.liningFrom; z < floorTo - 1e-3f; z += 0.25f) {
+        const float z1 = std::min(z + 0.25f, floorTo);
+        const float y = std::max(c.floor, underOver(s, z, z1) + 0.03f);
+        m.box({0.0f, y - 0.02f, (z + z1) * 0.5f}, {inner, 0.02f, (z1 - z) * 0.5f}, kTop | kFront | kBack);
+    }
+
+    // Front seats; behind them a rear bench, or a van's bulkhead.
+    for (const float x : {c.seatX, -c.seatX})
+        seat(m, s, x, 0.24f, c.seatTop, c.frontBack + 0.5f, c.frontBack, c.floor, cloth, true);
+    if (c.rear) {
+        const float top = std::max(c.seatTop - 0.04f, underOver(s, c.rearBack, c.rearFront) + 0.16f);
+        const float benchW = hw - kInset - s.tumble - 0.1f;
+        seat(m, s, 0.0f, benchW, top, c.rearFront, c.rearBack, c.floor, cloth, false);
+        // The parcel shelf behind it, under the back light.
+        m.surface = kDash;
+        const float shelfY = std::min(s.belt, s.tail) - 0.05f, from = c.rearBack - 0.2f;
+        if (from > s.blBase + 0.05f)
+            m.box({0.0f, shelfY, (from + s.blBase) * 0.5f}, {hw - 0.16f, 0.015f, (from - s.blBase) * 0.5f});
+    } else {
+        m.surface = kDash;
+        const float z = c.frontBack - 0.25f, top = headroom(s, z) - 0.04f;
+        m.box({0.0f, (c.floor + s.belt) * 0.5f, z}, {inner, (s.belt - c.floor) * 0.5f, 0.02f});
+        m.box({0.0f, (s.belt + top) * 0.5f, z}, {hw - kInset - s.tumble - 0.16f, (top - s.belt) * 0.5f, 0.02f});
+    }
+
+    // The dashboard under the windscreen, a hood over the dials, the centre stack and console.
+    m.surface = kDash;
+    const float dashLow = s.belt - 0.32f;
+    m.box({0.0f, (dashLow + s.belt) * 0.5f, (c.dash + s.wsBase) * 0.5f}, {inner, (s.belt - dashLow) * 0.5f, (s.wsBase - c.dash) * 0.5f});
+    m.box({c.seatX, s.belt + 0.04f, c.dash + 0.13f}, {0.17f, 0.04f, 0.12f});
+    m.box({0.0f, dashLow - 0.12f, c.dash + 0.08f}, {0.13f, 0.12f, 0.1f});
+    const float consoleTop = std::min(c.seatTop - 0.06f, dashLow - 0.06f);
+    if (consoleTop > c.floor + 0.05f)
+        m.box({0.0f, (c.floor + consoleTop) * 0.5f, (c.dash + c.frontBack) * 0.5f + 0.05f},
+              {0.11f, (consoleTop - c.floor) * 0.5f, (c.dash - c.frontBack) * 0.5f - 0.05f});
+    m.surface = kChrome;  // the gear lever
+    m.box({0.0f, consoleTop + 0.07f, c.dash - 0.25f}, {0.012f, 0.07f, 0.012f});
+    m.surface = kDash;
+    m.box({0.0f, consoleTop + 0.15f, c.dash - 0.25f}, {0.025f, 0.025f, 0.025f});
+    m.surface = kDial;
+    for (const float dx : {-0.07f, 0.07f}) m.box({c.seatX + dx, s.belt - 0.04f, c.dash + 0.005f}, {0.05f, 0.035f, 0.006f});
+    m.surface = kScreen;
+    m.box({0.0f, s.belt - 0.1f, c.dash - 0.005f}, {0.1f, 0.06f, 0.006f});
+
+    // The mirror under the windscreen's top.
+    const float mz = s.roofFront + 0.08f, my = headroom(s, mz) - 0.02f;
+    m.surface = kDash;
+    m.box({0.0f, my + 0.03f, mz + 0.01f}, {0.01f, 0.03f, 0.01f});
+    m.box({0.0f, my, mz}, {0.085f, 0.028f, 0.012f});
+    m.surface = kChrome;  // the glass, facing the driver
+    m.box({0.0f, my, mz - 0.013f}, {0.078f, 0.022f, 0.002f});
+
+    if (!wheel) return;
+    std::vector<Vertex> rim;
+    MeshBuilder w(rim);
+    addSteeringWheel(w);
+    const glm::mat4 frame = glm::rotate(glm::translate(glm::mat4(1.0f), c.wheel), kWheelTilt, glm::vec3(1.0f, 0.0f, 0.0f));
+    for (Vertex v : rim) {
+        v.pos = glm::vec3(frame * glm::vec4(v.pos, 1.0f));
+        v.normal = glm::normalize(glm::vec3(frame * glm::vec4(v.normal, 0.0f)));
+        m.vertices().push_back(v);
+    }
+}
+
+}  // namespace gen::car_detail

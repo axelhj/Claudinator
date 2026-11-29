@@ -119,7 +119,7 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
     }
 }
 
-std::vector<Vertex> build(Model model, int lod, bool wheels);
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior);
 
 }  // namespace
 
@@ -131,8 +131,14 @@ CarSpec carSpec(Model m) {
             kWheelHalfWidth, mass, carHalfExtents(m)};
 }
 
-std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true); }
-std::vector<Vertex> carBody(Model model) { return build(model, 0, false); }
+std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
+std::vector<Vertex> carBody(Model model, bool interior) { return build(model, 0, false, interior); }
+
+glm::vec3 carEye(Model model) {
+    const Shape s = shapeOf(model);
+    const Cabin c = cabinOf(s);
+    return {c.seatX, std::min(c.seatTop + 0.62f, s.roof - 0.17f), c.frontBack + 0.1f};
+}
 
 std::vector<Vertex> carWheel(Model model) {
     std::vector<Vertex> v;
@@ -150,13 +156,16 @@ glm::vec3 carHalfExtents(Model m) {
 
 namespace {
 
-std::vector<Vertex> build(Model model, int lod, bool wheels) {
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = shapeOf(model);
     const float hw = s.width * 0.5f, half = s.length * 0.5f;
     const Surface paint = s.box() ? kCab : kPaint;
-    loftBody(m, s, lod, paint);
+    const Lining lining{cabinOf(s).liningFrom, s.wsBase + 0.05f, {Material::Cloth, {0.11f, 0.11f, 0.115f}},
+                        {Material::Cloth, {0.45f, 0.43f, 0.4f}}};
+    loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr);
+    if (interior) addInterior(m, s, model, true);
     if (s.box()) addBox(m, s, lod);
     if (model == Model::Taxi) {  // the roof sign, lit white, on a dark foot
         const float z = (s.roofFront + s.roofRear) * 0.5f;

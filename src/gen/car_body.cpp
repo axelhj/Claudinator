@@ -99,7 +99,12 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<gl
 
 }  // namespace
 
-void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint) {
+Section sectionAt(const Shape& s, float z) {
+    const Profile p = profileAt(s, z, true);
+    return {p.yb, p.yt, p.yt + p.h, p.w};
+}
+
+void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining) {
     const Detail dl = lod == 0 ? Detail{1, 1, 2, 0.8f, true} : Detail{1, 1, 1, 2.0f, false};
     const float half = s.length * 0.5f;
     const float bPillar = s.roofFront - 0.8f;
@@ -175,8 +180,8 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint) {
         for (std::size_t j = 0; j < rn; ++j) {
             const Part part = ringParts[j];
             const Surface& sf = part == Part::Under                ? kRubber
-                                : part == Part::Side && sideGlass  ? kGlass
-                                : part == Part::Roof && topGlass   ? kGlass
+                                : part == Part::Side && sideGlass  ? glass
+                                : part == Part::Roof && topGlass   ? glass
                                                                    : paint;
             const auto c = corners(k, j);
             for (const auto& t : {std::array<int, 3>{0, 1, 2}, std::array<int, 3>{0, 2, 3}}) {
@@ -196,6 +201,36 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint) {
             }
         }
     }
+    // The lining: every strip but the underside and the glass, again 3.5 cm inside, facing in.
+    if (lining && lod == 0)
+        for (std::size_t k = 0; k + 1 < sn; ++k) {
+            const float zm = (zs[k] + zs[k + 1]) * 0.5f;
+            if (zm < lining->from || zm > lining->to) continue;
+            const bool sideGlass = zm > sideFrom && zm < sideTo && !(hasB && std::abs(zm - bPillar) < 0.05f);
+            const bool topGlass = (zm > s.roofFront + 0.03f && zm < s.wsBase - 0.03f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
+            for (std::size_t j = 0; j < rn; ++j) {
+                const Part part = ringParts[j];
+                if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass)) continue;
+                const Surface& sf = part == Part::Body ? lining->door : lining->head;
+                const auto c = corners(k, j);
+                const auto inner = [&](int i) {
+                    const auto [gk, gj] = c[i];
+                    const glm::vec3 sum = normal[gk][gj];
+                    const glm::vec3 n = glm::length(sum) > 1e-9f ? glm::normalize(sum) : glm::vec3(0.0f);
+                    return std::pair{grid[gk][gj] - n * 0.035f, -n};
+                };
+                for (const auto& t : {std::array<int, 3>{0, 2, 1}, std::array<int, 3>{0, 3, 2}}) {
+                    const auto [a, na] = inner(t[0]);
+                    const auto [b, nb] = inner(t[1]);
+                    const auto [d, nd] = inner(t[2]);
+                    const glm::vec3 x = glm::cross(b - a, d - a);
+                    if (glm::length(x) < 1e-6f) continue;
+                    const glm::vec3 face = glm::normalize(x);
+                    for (const auto& [p, n] : {std::pair{a, na}, std::pair{b, nb}, std::pair{d, nd}})
+                        emit(p, glm::dot(n, face) < 0.3f ? face : n, {p.z, p.y + std::abs(p.x)}, sf);
+                }
+            }
+        }
     // Flat end caps, fanned from the middle.
     for (const std::size_t k : {std::size_t(0), sn - 1}) {
         const glm::vec3 out(0.0f, 0.0f, k == 0 ? -1.0f : 1.0f);

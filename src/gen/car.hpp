@@ -4,7 +4,9 @@
 // Built at the origin standing on y = 0, front toward +z. The body is Material::CarPaint,
 // which the instance tint colours; glass, rubber (tyres, bumpers) and aluminium (wheels,
 // headlights) ignore the tint (pbr.vert). LOD 0 has round wheels, inset glass, lights and
-// bumpers; LOD 1 is the body, a glass cabin and a box per axle.
+// bumpers, and a cabin seen through see-through glass (Material::CarGlass: seats, dashboard,
+// steering wheel, door cards, headliner); LOD 1 is the body, a dark glass cabin and a box per
+// axle.
 #pragma once
 
 #include "gen/plants.hpp"
@@ -27,9 +29,12 @@ struct CarSpec {
     glm::vec3 half;  // carHalfExtents
 };
 CarSpec carSpec(Model m);
-// A driven car in parts: LOD 0 without its wheels, and one wheel centred on the origin (axle
-// along x, hub toward +x; turn it half round for the left side).
-std::vector<Vertex> carBody(Model m);
+// A driven car in parts: LOD 0 without its wheels (with its interior and see-through glass,
+// or dark glass and none), and one wheel centred on the origin (axle along x, hub toward +x;
+// turn it half round for the left side).
+std::vector<Vertex> carBody(Model m, bool interior);
+// The driver's eyes in the model (first person); the driver sits at +x.
+glm::vec3 carEye(Model m);
 std::vector<Vertex> carWheel(Model m);
 
 }  // namespace gen

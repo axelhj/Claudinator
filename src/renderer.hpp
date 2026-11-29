@@ -156,7 +156,7 @@ private:
     std::vector<Skinned> characters_;  // per variant, then their close-up bodies
     std::size_t characterVariants_ = 0;
     int characterJoints_ = 0;
-    std::map<std::uint64_t, Skinned> vehicles_;  // per model and paint
+    std::map<std::uint64_t, Skinned> vehicles_;  // per model, paint and detail
     std::map<std::uint64_t, Skinned> fences_;    // knocked panels, per look and length
     std::vector<phys::FenceHole> fenceHoles_;    // at most kFenceHoles, nearest first
     double plazaY_ = 0.0;
@@ -173,6 +173,7 @@ private:
     Impostors impostors_;  // tree billboards, baked from plants_ (units 6 and 7)
     bool plantsReady_ = false;
     glm::vec3 eye_{0.0f};  // camera in render space (plant LODs follow it in every pass)
+    glm::dvec3 worldEye_{0.0};  // the last frame's camera in the world (cars' close bodies)
     gl::VertexArray vao_;       // PackedVertex format; each mesh binds its buffer to binding 0
     gl::VertexArray emptyVao_;  // for fullscreen passes (core profile needs a VAO bound)
 

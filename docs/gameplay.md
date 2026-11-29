@@ -23,7 +23,8 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
   camera (the default):
   - 5 roadside: a point 7 m beside the vehicle's way, 14 m plus 1.6 s of travel ahead,
     watching it go by; 35 m past it (or 80 m off) a new one. A cast keeps it out of walls.
-  - 6 first person: the driver's eyes (a craft's `CraftSpec::eye` in its cockpit, a train's
+  - 6 first person: the driver's eyes (a car's `gen::carEye` in its driver's seat on the left,
+    a craft's `CraftSpec::eye` in its cockpit, a train's
     cab at the front of the leading car); the mouse looks round, easing back a second after.
     On foot, 6 is first person too: the camera at the eyes (1.62 m), the body hidden and
     facing the view, the mouse alone turning it (`FollowCamera::manual`: no swing behind

@@ -10,6 +10,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 
 using gen::Model;
@@ -29,6 +30,35 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
             CHECK(hi.x - lo.x == doctest::Approx(2.0f * h.x).epsilon(0.05));
         }
         CHECK(gen::carMesh(m, 1).size() < gen::carMesh(m, 0).size() / 2);
+    }
+}
+
+TEST_CASE("car interiors: near by behind see-through glass, inside the body; the eye in the cabin") {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
+        CAPTURE(int(m));
+        const auto count = [](const std::vector<Vertex>& v, Material mat) {
+            return std::count_if(v.begin(), v.end(), [&](const Vertex& x) { return x.material == std::uint32_t(mat); });
+        };
+        const std::vector<Vertex> near = gen::carMesh(m, 0), far = gen::carMesh(m, 1);
+        CHECK(count(near, Material::CarGlass) > 0);
+        CHECK(count(near, Material::Glass) < count(near, Material::CarGlass));  // the screen alone
+        CHECK(count(far, Material::CarGlass) == 0);
+        CHECK(count(near, Material::Cloth) > 300);  // seats, lining, carpet
+        CHECK(count(gen::carBody(m, false), Material::Cloth) == 0);
+        // The cabin's parts lie inside the body's box (the lining inside the arches' flares,
+        // 3.5 cm out), over the sill.
+        const glm::vec3 h = gen::carHalfExtents(m);
+        for (const Vertex& x : near)
+            if (x.material == std::uint32_t(Material::Cloth)) {
+                CHECK(std::abs(x.pos.x) < h.x + 0.01f);
+                CHECK(std::abs(x.pos.z) < h.z - 0.1f);
+                CHECK(x.pos.y > 0.25f);
+            }
+        const glm::vec3 eye = gen::carEye(m);
+        CHECK(eye.x > 0.2f);  // the driver sits on the left (+x)
+        CHECK(eye.y > 1.0f);
+        CHECK(eye.y < 2.0f * h.y - 0.15f);
+        CHECK(std::abs(eye.z) < h.z * 0.6f);
     }
 }
 

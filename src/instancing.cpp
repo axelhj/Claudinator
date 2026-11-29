@@ -51,9 +51,10 @@ void Instancing::upload(ModelMesh& mm, const std::vector<Vertex>& vertices) {
 void Instancing::init() {
     for (int m = 0; m < gen::kModelCount; ++m)
         for (int lod = 0; lod < gen::kPlantLods; ++lod) {
-            std::vector<Vertex> parts[2];
-            for (const Vertex& v : gen::plantMesh(gen::Model(m), lod)) parts[gen::isCutout(v)].push_back(v);
-            for (int part = 0; part < 2; ++part)
+            std::vector<Vertex> parts[kParts];
+            for (const Vertex& v : gen::plantMesh(gen::Model(m), lod))
+                parts[v.material == std::uint32_t(Material::CarGlass) ? 2 : gen::isCutout(v) ? 1 : 0].push_back(v);
+            for (int part = 0; part < kParts; ++part)
                 upload(models_[std::size_t(m)][std::size_t(lod)][std::size_t(part)], parts[part]);
         }
 
@@ -173,8 +174,8 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         // A cell at LOD 2 draws the farthest meshes alone.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
         const bool wantFar = s.lod < 2 && (dither != 0 || s.lod > 0 || far > nearMesh - band);
-        for (int k = 0; k < 2 * gen::kPlantLods; ++k) {
-            const int lod = k / 2, part = k % 2;  // each LOD: opaque part, then cut-outs
+        for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
+            const int lod = k / kParts, part = k % kParts;  // each LOD: opaque part, cut-outs, car glass
             if (!(lod == 0 ? wantNear : lod == 1 ? wantFar : s.lod >= 2)) continue;
             const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)][std::size_t(part)];
             if (mm.count == 0) continue;
@@ -192,7 +193,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             }
             const int mode = dither != 0 ? dither : wantNear && wantFar ? 1 + lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
-            if ((only == Only::Solid && !solid) || (only == Only::Cutout && solid)) continue;
+            if (part == 2 && shadowPass) continue;  // the sun shines through car glass
+            const bool glass = part == 2;
+            if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
+                continue;
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
             glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);

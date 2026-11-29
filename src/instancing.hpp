@@ -50,8 +50,9 @@ public:
         long long instances = 0, triangles = 0;
     };
     // Which draws: Solid = the opaque part of each model (not gen::isCutout) where it is not
-    // fading (no discard: it goes with early depth tests), Cutout = the rest, All = both.
-    enum class Only { All, Solid, Cutout };
+    // fading (no discard: it goes with early depth tests), Glass = cars' see-through glass
+    // (pbr.frag's sample mask: no early depth tests), Cutout = the rest, All = every part.
+    enum class Only { All, Solid, Cutout, Glass };
     // Draws every visible group with `program` (uniforms uOffset, uInstanced); the mesh LOD
     // follows the distance from `eye` (render space, the camera even in shadow passes).
     // `shadowPass` skips models that cast no shadow and draws trees as billboards from
@@ -90,8 +91,9 @@ private:
                  bool shadowPass, const Locations& loc, int dither, float weight, Only only,
                  Counts& counts) const;
 
-    // [model][lod][0 opaque, 1 cut-out]
-    std::array<std::array<std::array<ModelMesh, 2>, gen::kPlantLods>, gen::kModelCount> models_;
+    // [model][lod][0 opaque, 1 cut-out, 2 car glass]
+    static constexpr int kParts = 3;
+    std::array<std::array<std::array<ModelMesh, kParts>, gen::kPlantLods>, gen::kModelCount> models_;
     std::unordered_map<std::uint64_t, Set> cells_;
     std::unordered_map<std::uint64_t, Set> leaving_;  // old sets fading out
     gl::VertexArray vao_;  // PackedVertex at binding 0, Instance at binding 1 (divisor 1)

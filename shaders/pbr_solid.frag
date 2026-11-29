@@ -5,4 +5,5 @@
 // writes off and an equal test, for the cut-out plants after their depth pre-pass
 // (pbr_depth.frag), where the discards repeat the pre-pass's and change nothing.
 layout(early_fragment_tests) in;
+#define EARLY_DEPTH
 #include "pbr.frag"

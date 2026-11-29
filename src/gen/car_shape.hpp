@@ -25,12 +25,48 @@ struct Shape {
 Shape shapeOf(Model m);
 
 inline const Surface kPaint{Material::CarPaint}, kGlass{Material::Glass, {0.5f, 0.55f, 0.6f}};
+// LOD 0's glass: see-through (pbr.frag), the interior behind it.
+inline const Surface kClearGlass{Material::CarGlass, {0.5f, 0.55f, 0.6f}};
 inline const Surface kRubber{Material::Rubber}, kMetal{Material::Aluminum};
 inline constexpr float kInset = 0.12f;  // the glasshouse's sides stand this far in from the body's
 
+// The loft's section at z (LOD 0: the arches in): underside, body top, glasshouse top, half width.
+struct Section {
+    float under, top, roof, halfWidth;
+};
+Section sectionAt(const Shape& s, float z);
+
+// The cabin's lining (LOD 0): the loft again, a little inside it and facing in, between these
+// z (door cards below the belt, the headliner above; no glass, no floor).
+struct Lining {
+    float from, to;
+    Surface door, head;
+};
+
 // The lower body and glasshouse as one smooth loft (smooth normals): rounded in plan and in
 // section, the cabin's sides leaning in; at LOD 0 wheel arches with flares cut into the sides.
-// The underside (and so the arches' liners) is dark; windows are glass between painted pillars.
-void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint);
+// The underside (and so the arches' liners) is dark; windows are `glass` between painted
+// pillars.
+void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining = nullptr);
+
+// Where the cabin's parts stand (gen/car_interior.cpp). The driver sits at +x (on the left).
+struct Cabin {
+    float floor;       // the floor's top
+    float seatTop;     // the front cushions' top
+    float dash;        // the dashboard's back face (z)
+    float frontBack;   // the front seat backs' foot (z)
+    float seatX;       // the front seats' centres (±x)
+    bool rear;         // a rear bench (else a bulkhead behind the front seats)
+    float rearFront, rearBack;  // the bench's cushion (z); its back stands at rearBack
+    float liningFrom;  // the lining's back end (z); it runs to the windscreen
+    glm::vec3 wheel;   // the steering wheel's centre
+};
+Cabin cabinOf(const Shape& s);
+inline constexpr float kWheelTilt = 0.42f;  // rad: the steering wheel's top leans forward
+// Seats, dashboard, console, mirror and floor (LOD 0, inside the lining); the steering wheel
+// too unless `wheel` is false (a driven car turns its own).
+void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel);
+// The steering wheel round its centre: the rim in the xy plane, the column along +z.
+void addSteeringWheel(MeshBuilder& m);
 
 }  // namespace gen::car_detail

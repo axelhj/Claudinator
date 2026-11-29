@@ -33,7 +33,8 @@ How the world is drawn and streamed, and why it is drawn that way.
   its bottom row (unused by an affine matrix; kept through the move into render space,
   tested): `skin.glsl` squashes the rubber below the hub deeper than that radius down to a
   fifth and bulges it out a little sideways, so the tyre lies flat on the road with the hub
-  low in it.
+  low in it. Within `kPlantNear` of the camera a car's body has its cabin and see-through
+  glass (as parked cars at LOD 0), further dark glass and none.
 
 ### Streaming (`world`, `cell_meshes`)
 - **Cells and rings:** 256 m cells in LOD rings of 250 / 1000 / 5000 m. A built-up LOD 0
@@ -144,6 +145,18 @@ How the world is drawn and streamed, and why it is drawn that way.
     sun glints and the sky reflects sharply over the colour.
   - Body-coloured bumpers with a rubber strip; lamps are `Material::Lamp` lenses tinted
     white, red or amber (view `car-rear`); at night they glow in that colour.
+  - **Interiors** (`gen/car_interior`, LOD 0): a lining (the loft again 3.5 cm in, facing in:
+    dark door cards, a light headliner), carpet stepping up over the arches, cloth seats
+    (tan in the sedan, greys elsewhere) with headrests, a rear bench and parcel shelf (vans: a
+    bulkhead), a dashboard with a hood over two dials (`Material::Lamp`: a faint glow at
+    night), a screen, a console and gear lever, a mirror, and a steering wheel (rim, three
+    spokes, column) on the driver's side (+x, the left). About 1,500 triangles more.
+  - **See-through glass:** LOD 0's windows are `Material::CarGlass`. `pbr.frag` sets its
+    `gl_SampleMask` to two of the 4 MSAA samples, so the cabin and street behind show at
+    half, in any order, with no sorting or blending; the resolve averages. Its own
+    instancing part (`Only::Glass`), drawn with `pbr.frag` after the cut-outs, never with
+    early depth tests (`pbr_solid.frag` does not mask). It casts no shadow, so the sun gets
+    into the cabin. LOD 1 keeps dark opaque `Material::Glass`.
   - Registration plates front and back are `Material::Sign` quads drawn in `sign.glsl` (white,
     a black border, a digit, three letters, three digits in a 3 × 5 font, faded to grey where
     finer than a pixel). `pbr.vert` mixes a parked car's position into the seed, so each has

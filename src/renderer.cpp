@@ -102,8 +102,11 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_GREATER);
+        glEnable(GL_CULL_FACE);
         glUseProgram(program.get());
-        c.instances += rest.instances, c.triangles += rest.triangles;
+        const Instancing::Counts glass =
+            plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Glass);
+        c.instances += rest.instances, c.triangles += rest.triangles + glass.triangles;
     } else {
         glDisable(GL_CULL_FACE);
         c = plants_.draw(program, viewProj, renderOrigin, eye_, true, now_, Instancing::Only::All);
@@ -256,6 +259,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     Camera camera = worldCamera;
     camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
     eye_ = camera.pos;
+    worldEye_ = glm::dvec3(worldCamera.pos);
 
     stats_.total = 0;
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;

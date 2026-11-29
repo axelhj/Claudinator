@@ -97,9 +97,7 @@ says what it needs.
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
 - **81 Cars up close:**
-  - **81a Interiors:** every car model has one: seats, dashboard, steering wheel, door cards;
-    one detailed interior per model drawn near (by distance), a plain dark one further; windows
-    let it be seen; fewer traffic and parked cars if the close detail gets heavy.
+
   - **81b Doors and getting in:** doors as hinged parts; the player walks to the driver's
     door, opens it, gets in, sits and closes it, and the reverse to get out (new clips); a driver
     pulled out of a taken traffic car; hands on the wheel, which turns with the steering.
