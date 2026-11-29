@@ -28,6 +28,7 @@ commands and controls are in `CLAUDE.md`.
 
 ## How we work
 - **Steps size:** one area of work each; split only what is large into separate substeps.
+  Steps the user has defined stay as they are: never merge them.
   Questions to the user go as numbered plain text, never the question dialog.
 - **Playtest points:** group the user's loose points by area into numbered steps with
   lettered parts in ROADMAP (quick fixes first).
