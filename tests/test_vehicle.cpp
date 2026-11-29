@@ -34,6 +34,7 @@ TEST_CASE("vehicle: settles on its wheels, drives, steers, brakes") {
     floor(w);
     phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, 0.0f}, 0.0f);
     run(w, car, {}, 2.0f);
+    MESSAGE("settled at y " << car.position().y);
     CHECK(car.position().y == doctest::Approx(0.0f).epsilon(0.1));  // standing, not sunk or high
     CHECK(std::abs(car.position().y) < 0.12f);
     const glm::mat4 b = car.body(1.0f);
@@ -250,8 +251,23 @@ TEST_CASE("vehicle: stays on four wheels in a full-lock turn at speed and over a
             tilt = std::max(tilt, std::acos(std::clamp(glm::vec3(car.body(1.0f)[1]).y, -1.0f, 1.0f)));
             if (car.wheelsOnGround() < 4) light += phys::World::kStep;
         }
+        // The same from the keys at highway speed, held: the lock opens to the full range (keyLimit).
+        phys::World w2;
+        floor(w2);
+        phys::Vehicle keyed(w2, gen::carSpec(m), {0.0f, 0.3f, -190.0f}, 0.0f);
+        run(w2, keyed, {}, 1.0f);
+        for (float t = 0.0f; keyed.forwardSpeed() < 42.0f && t < 20.0f; t += 0.05f) run(w2, keyed, {1.0f, 0.0f, false}, 0.05f);
+        float keyTilt = 0.0f, keyLight = 0.0f;  // a slalom: right a second, left a second, right again
+        for (int i = 0; i < int(3.0f / phys::World::kStep); ++i) {
+            run(w2, keyed, {0.3f, (i * phys::World::kStep < 1.0f || i * phys::World::kStep >= 2.0f) ? 1.0f : -1.0f, false, true}, phys::World::kStep);
+            keyTilt = std::max(keyTilt, std::acos(std::clamp(glm::vec3(keyed.body(1.0f)[1]).y, -1.0f, 1.0f)));
+            if (keyed.wheelsOnGround() < 4) keyLight += phys::World::kStep;
+        }
         MESSAGE("model " << int(m) << ": bump at " << bumpSpeed << " m/s air " << air << " s peak y " << lift
-                         << "; turn roll " << tilt * 57.3f << " deg, wheel up " << light << " s");
+                         << "; turn roll " << tilt * 57.3f << " deg, wheel up " << light << " s; keys roll "
+                         << keyTilt * 57.3f << " deg, wheel up " << keyLight << " s");
+        CHECK(keyTilt < 0.15f);
+        CHECK(keyLight < 0.1f);
         CHECK(bumpSpeed > 30.0f);
         CHECK(air < 0.45f);   // a hop, not a flight
         CHECK(lift < (m == gen::Model::BoxVan ? 0.85f : 0.8f));  // the box van: tall and heavy

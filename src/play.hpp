@@ -140,6 +140,7 @@ public:
     glm::vec3 drawnFeet() const;
     glm::vec3 focus() const { return focus_; }  // the player, or the car they drive
     float yaw() const { return player_ ? player_->yaw() : 0.0f; }
+    float speed() const;  // m/s of whatever carries the player (car, plane, train) or on foot
     std::size_t colliderCells() const { return cells_.size(); }
     phys::World& world() { return world_; }
 

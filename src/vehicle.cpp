@@ -23,11 +23,14 @@ constexpr float kSuspensionMin = 0.05f, kSuspensionMax = 0.3f;  // m
 constexpr float kRestLength = 0.23f;  // the spring's length under the car's weight (measured)
 // A real centre of mass (no roll-over block): road tyres grip about 1.1 g at their peak, under
 // the ~1.6 g it takes to lift a car onto two wheels, so it rolls only when tripped or thrown.
-// A little downforce (kDownforce g at 30 m/s), and it falls faster off the ground, so it only
-// hops over humps (vehicle test).
+// A little downforce (kDownforce g at 30 m/s; at 0.3 the compressed springs threw cars higher
+// off a hump), and it falls faster off the ground, so it only hops over humps (vehicle test).
 constexpr float kComHeight = 0.45f;  // m above the ground
-constexpr float kDownforce = 0.15f;
+constexpr float kDownforce = 0.2f;
 constexpr float kAirGravity = 1.5f;  // extra g while no wheel touches
+// Suspension damping, near critical: at 0.5 a coupe flew off the test hump and landed rolled.
+// (Stiff anti-roll bars rolled the tall models over in a full-lock turn: left at Jolt's 1000 N/m.)
+constexpr float kDamping = 0.8f;
 constexpr float kLanded = 0.3f;      // s after touching down when a jolt is a landing, not a kerb
 // Side grip (tyre friction; Jolt grips with sqrt(tyre x ground), ground 0.8): peak at a few
 // degrees of slip, then falling off, so a slide grips far less than rolling and takes time to
@@ -70,7 +73,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mSuspensionMinLength = kSuspensionMin;
         w->mSuspensionMaxLength = kSuspensionMax;
         w->mSuspensionSpring.mFrequency = 1.6f;
-        w->mSuspensionSpring.mDamping = 0.8f;
+        w->mSuspensionSpring.mDamping = kDamping;
         w->mRadius = spec.wheelR;
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;

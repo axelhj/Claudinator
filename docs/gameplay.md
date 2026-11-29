@@ -104,9 +104,15 @@ pure, with Jolt and no GL, and tested.
     for over 2 s locks the wheels more and more: side grip falls to 45 % at the front and from
     about 40 m/s to 20 % at the rear; letting go grips again (`Vehicle::grip`).
   - 0–72 km/h in 2.5 s.
-- **A real car's balance:** the centre of mass is 0.45 m up and downforce small (0.15 g at
-  30 m/s); gravity is 1.5 g stronger in the air. A full-lock turn at 160 km/h keeps four
-  wheels down (it would take 1.6 g to lift two), and a hump is a hop.
+- **A real car's balance:** the centre of mass is 0.45 m up and downforce small (0.2 g at
+  30 m/s; at 0.3 the compressed springs threw cars higher off a hump); gravity is 1.5 g
+  stronger in the air. A full-lock turn at 160 km/h, and a held-key slalom at 150 km/h, keep
+  four wheels down on level ground (it would take 1.6 g to lift two), and a hump is a hop.
+  Tried and dropped (tested): stiff anti-roll bars rolled the SUV and vans over in a
+  full-lock turn; lighter damping (0.5) launched a coupe off the hump. Rolls in play come
+  from the road: a kerb or bank struck sliding sideways trips the car (on purpose).
+- **Speedometer:** km/h of whatever carries the player (car, plane, train, or on foot) at the
+  top right, left of the frame rate (`drawFps`); shown in shots too.
 - **Crash kicks** are faked: a car meeting a car or a wall at over 5 m/s gets an up, sideways
   and spin velocity, once per 0.6 s. It goes sideways by its own normal, so a head-on pair
   parts. Over 12 m/s it also rolls away from the blow, enough to roll it over when hard.

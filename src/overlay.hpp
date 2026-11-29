@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 
 // Frame-time history for the overlay graph.
 struct FrameStats {
@@ -28,15 +29,19 @@ inline void drawCrosshair() {
     }
 }
 
-// A tiny frame rate and frame time (averaged over 30 frames) in the top right corner.
-inline void drawFps(const FrameStats& stats) {
+// A tiny frame rate and frame time (averaged over 30 frames) in the top right corner, the
+// speedometer (km/h, when playing) to its left; with `fps` off, the speedometer alone.
+inline void drawFps(const FrameStats& stats, std::optional<float> kmh, bool fps = true) {
     float sum = 0.0f;
     int n = 0;
     for (int i = 1; i <= 30; ++i)
         if (const float v = stats.ms[(stats.next - i + FrameStats::kCount) % FrameStats::kCount]; v > 0.0f) sum += v, ++n;
     const float ms = n > 0 ? sum / float(n) : 0.0f;
-    char text[40];
-    std::snprintf(text, sizeof text, "%.0f fps  %.1f ms", ms > 0.0f ? 1000.0f / ms : 0.0f, double(ms));
+    char text[64], speed[24] = "";
+    if (kmh) std::snprintf(speed, sizeof speed, "%.0f km/h", double(*kmh));
+    if (!fps) std::snprintf(text, sizeof text, "%s", speed);
+    else std::snprintf(text, sizeof text, "%s%s%.0f fps  %.1f ms", speed, kmh ? "     " : "", ms > 0.0f ? 1000.0f / ms : 0.0f, double(ms));
+    if (text[0] == 0) return;
     ImFont* font = ImGui::GetFont();
     const float px = ImGui::GetFontSize() * 0.75f;
     const ImVec2 t = font->CalcTextSizeA(px, 1e9f, 0.0f, text), size = ImGui::GetIO().DisplaySize;

@@ -341,7 +341,9 @@ bool run(const Options& opt) {
             case MenuAction::Quit: running = false; break;
             case MenuAction::None: break;
         }
-        if (opt.shot.empty()) drawFps(stats);
+        // The speedometer also in shots (the frame rate not, so checkpoints stay comparable).
+        const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
+        if (opt.shot.empty() || kmh) drawFps(stats, kmh, opt.shot.empty());
         ImGui::Render();
 
         int w = 0, h = 0;

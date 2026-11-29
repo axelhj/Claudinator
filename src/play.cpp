@@ -285,6 +285,13 @@ void Play::trainCamera(glm::vec2 look, float dt, Camera& camera) {
     camera.yaw = yaw, camera.pitch = pitch;
 }
 
+float Play::speed() const {
+    if (const phys::Vehicle* car = cars_.driven()) return glm::length(car->velocity());
+    if (const phys::Aircraft* plane = planes_.flown()) return glm::length(plane->velocity());
+    if (riding_ >= 0) return float(std::abs(trains_.trains()[std::size_t(riding_)].speed));
+    return player_ ? glm::length(player_->velocity()) : 0.0f;
+}
+
 bool Play::settled() const {
     if (!player_ || spawnPending_ || settledSteps_ < 30) return false;
     for (const auto& [k, c] : cells_)
