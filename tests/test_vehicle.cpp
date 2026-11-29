@@ -379,8 +379,36 @@ TEST_CASE("vehicle: in town (40-60 km/h) full lock from the keys turns tightly, 
         return speed / std::max(std::abs(rate), 1e-3f);
     };
     const float r40 = radius(11.0f), r58 = radius(16.0f);
-    CHECK(r40 < 22.0f);
-    CHECK(r58 < 32.0f);
+    // Held a second, so the lock has opened to the full range (keyLimit): the front slides past
+    // its peak and pushes a little wider than the narrowed lock did (17 m and 31 m).
+    CHECK(r40 < 25.0f);
+    CHECK(r58 < 44.0f);
+}
+
+TEST_CASE("vehicle: the keys' lock narrows with speed, then opens to the full range after half a second held") {
+    const float narrow = phys::keyLimit(25.0f, 0.0f);
+    CHECK(narrow < 0.2f);                                              // about 6.6 deg at 90 km/h
+    CHECK(phys::keyLimit(25.0f, 0.3f) == doctest::Approx(narrow));     // the curve kept
+    CHECK(phys::keyLimit(25.0f, phys::kLightHold) == doctest::Approx(narrow));
+    const float mid = phys::keyLimit(25.0f, phys::kLightHold + phys::kOpenTime * 0.5f);
+    CHECK(mid > narrow);
+    CHECK(mid < 1.0f);
+    CHECK(phys::keyLimit(25.0f, phys::kLightHold + phys::kOpenTime) == doctest::Approx(1.0f));  // full range
+    CHECK(phys::keyLimit(0.0f, 0.0f) == doctest::Approx(1.0f));
+
+    // Held a second at 90 km/h: it turns much harder in the second half than the narrowed lock did.
+    phys::World w;
+    floor(w);
+    phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
+    run(w, car, {}, 1.0f);
+    for (float t = 0.0f; car.forwardSpeed() < 25.0f && t < 20.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+    const float h0 = car.heading();
+    run(w, car, {0.3f, 1.0f, false, true}, 0.5f);
+    const float h1 = car.heading();
+    run(w, car, {0.3f, 1.0f, false, true}, 0.5f);
+    const float first = std::abs(std::remainder(h1 - h0, 6.2831853f)), second = std::abs(std::remainder(car.heading() - h1, 6.2831853f));
+    MESSAGE("heading change: " << first << " rad in the first half second, " << second << " in the second");
+    CHECK(second > 2.0f * first);
 }
 
 TEST_CASE("vehicle: at highway speed a key pressed the other way within half a second steers fully") {

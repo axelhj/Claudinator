@@ -90,9 +90,12 @@ pure, with Jolt and no GL, and tested.
   - Speed takes up to a third of the front's grip (understeer at speed: full lock at 73 km/h
     runs a 49 m circle); power through a turn up to a third of the rear's (the tail steps out).
   - Keyboard steering (`DriveInput::keys`; traffic's analogue steering is untouched) eases in
-    15 % quicker than before, and its full lock narrows with speed so the front stays near its
-    peak slip instead of sliding past it (about 18° at 40 km/h, 12° at 58, 6.6° at 90): full
-    lock turns a 17 m circle at 46 km/h and 31 m at 62, reaching 0.5 g within 0.2 s.
+    15 % quicker than before, and its lock narrows with speed so a quick turn keeps the front
+    near its peak slip (about 18° at 40 km/h, 12° at 58, 6.6° at 90; a 17 m circle at 46 km/h,
+    0.5 g within 0.2 s). Held 0.5 s, the lock opens to the full range at any speed within
+    0.25 s more, easing in (`keyLimit`), so a held key turns hard at highway speed (4× the
+    heading change in the second half second at 90 km/h); in town the full lock slides the
+    front past its peak and pushes wider (23 m at 46 km/h, 40 m at 61).
   - At highway speed (`keyGain`, fading in from 70 km/h to 83 km/h) a key steers slightly
     (8 %) for 0.1 s, then turns in faster and faster, full at 0.5 s. A key pressed the other
     way within 0.5 s of the last steers fully at once (counter-steering).

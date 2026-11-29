@@ -39,6 +39,17 @@ inline float keyGain(float speed, float held) {
     return 1.0f - light * (1.0f - kLightSteer) * (1.0f - t * t);  // accelerating to full
 }
 
+// Keyboard steering's lock (of kMaxSteer): narrowed with speed so a quick turn keeps the front
+// near its peak slip (5 deg; about 18 deg at 40 km/h, 12 at 58, 6.6 at 90), until the key has
+// been held kLightHold s; then it opens to the full lock within kOpenTime s more, easing in.
+inline constexpr float kOpenTime = 0.25f;
+inline float keyLimit(float speed, float held) {
+    const float v = std::abs(speed);
+    const float narrow = 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f));
+    const float t = std::min(std::max((held - kLightHold) / kOpenTime, 0.0f), 1.0f);
+    return narrow + (1.0f - narrow) * t * t * (3.0f - 2.0f * t);
+}
+
 class Vehicle {
 public:
     static constexpr float kMaxSteer = 0.6f;  // rad at walking pace, less when fast
