@@ -212,47 +212,4 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                    a.uniform(2.4f, 3.0f), glm::vec3(a.uniform(0.85f, 0.95f), 0.9f, a.uniform(0.8f, 0.9f))});
 }
 
-void addCanopy(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
-    if (lod < 2) return;
-    constexpr int n = 16;  // quads per side
-    constexpr double step = grid::kCellSize / n;
-    const glm::dvec2 origin = grid::cellOrigin(cell);
-    const std::uint64_t seed = rng::hash(plan.seed(), 0xCA70);
-    std::vector<glm::vec3> pos((n + 1) * (n + 1));
-    std::vector<float> cover(pos.size());
-    bool any = false;
-    for (int j = 0; j <= n; ++j)
-        for (int i = 0; i <= n; ++i) {
-            const glm::dvec2 p = origin + glm::dvec2(i, j) * step;
-            const float c = glm::smoothstep(0.1f, 0.35f, forestDensity(plan, p));
-            const double g = plan.island().ground(p);
-            const double lump = 2.5 * noise::fbm(seed, p / 40.0, 2);
-            const float h = float(g + (c > 0.0f ? double(c) * (kCanopyHeight + lump) : -2.0));
-            const std::size_t k = std::size_t(j * (n + 1) + i);
-            pos[k] = {float(i * step), c > 0.0f ? h : float(g) - 2.0f, float(j * step)};
-            cover[k] = c;
-            any = any || c > 0.0f;
-        }
-    if (!any) return;
-    const auto at = [&](int i, int j) {
-        return pos[std::size_t(std::clamp(j, 0, n) * (n + 1) + std::clamp(i, 0, n))];
-    };
-    const auto normal = [&](int i, int j) {
-        return glm::normalize(glm::cross(at(i, j + 1) - at(i, j - 1), at(i + 1, j) - at(i - 1, j)));
-    };
-    const glm::vec3 tint(0.5f, 0.6f, 0.45f);
-    for (int j = 0; j < n; ++j)
-        for (int i = 0; i < n; ++i) {
-            const int c[4][2] = {{i, j}, {i, j + 1}, {i + 1, j + 1}, {i + 1, j}};  // ccw from above
-            float most = 0.0f;
-            for (const auto& q : c) most = std::max(most, cover[std::size_t(q[1] * (n + 1) + q[0])]);
-            if (most <= 0.0f) continue;
-            for (int k : {0, 1, 2, 0, 2, 3}) {
-                const glm::vec3 p = at(c[k][0], c[k][1]);
-                out.push_back({p, normal(c[k][0], c[k][1]), {p.x, p.z}, tint,
-                               std::uint32_t(Material::Leaves), 0u});
-            }
-        }
-}
-
 }  // namespace gen

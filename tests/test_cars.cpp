@@ -18,7 +18,7 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
-        for (int lod = 0; lod < gen::kPlantLods; ++lod) {
+        for (int lod = 0; lod < 2; ++lod) {  // none at LOD 2
             const std::vector<Vertex> v = gen::carMesh(m, lod);
             mesh_checks::checkValid(v, 0.3f);  // smooth normals
             glm::vec3 lo(1e9f), hi(-1e9f);

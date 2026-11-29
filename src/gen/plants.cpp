@@ -33,6 +33,58 @@ std::vector<Vertex> billboard(Model m) {
     return v;
 }
 
+// The farthest tree (cell LOD 2, past 1 km): its LOD 0 crown's span as one opaque six-sided
+// blob (a cone for pines) of its mean leaf colour on a three-sided trunk, 18 triangles, so the
+// forest out there is drawn tree by tree where the nearer LODs put them.
+std::vector<Vertex> farthestTree(Model m) {
+    const std::vector<Vertex> lod0 = plantMesh(m, 0);
+    float y0 = 1e9f, y1 = -1e9f, r = 0.0f, trunk = 0.0f;
+    glm::vec3 leaf(0.0f), bark(0.0f);
+    int leaves = 0, barks = 0;
+    for (const Vertex& v : lod0) {
+        const float d = glm::length(glm::vec2(v.pos.x, v.pos.z));
+        if (v.material == std::uint32_t(Material::Leaves)) {
+            y0 = std::min(y0, v.pos.y), y1 = std::max(y1, v.pos.y), r = std::max(r, d);
+            leaf += v.color, ++leaves;
+        } else {
+            if (v.pos.y < 1.0f) trunk = std::max(trunk, d);
+            bark += v.color, ++barks;
+        }
+    }
+    if (leaves == 0) return {};
+    leaf /= float(leaves), bark = barks > 0 ? bark / float(barks) : leaf;
+    const bool pine = m >= Model::PineA && m <= Model::PineC;
+    r *= pine ? 0.85f : 0.75f;  // the span's outer leaves are sparse
+    std::vector<Vertex> v;
+    const auto tri = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 centre, glm::vec3 color, Material mat) {
+        for (const glm::vec3 p : {a, b, c})
+            v.push_back({p, glm::normalize(p - centre + glm::vec3(0.0f, 0.3f * r, 0.0f)), {p.x + p.z, p.y}, color,
+                         std::uint32_t(mat), 0u});
+    };
+    const float ring = pine ? y0 : y0 + 0.42f * (y1 - y0);
+    const glm::vec3 top(0.0f, y1, 0.0f), bottom(0.0f, pine ? y0 + 0.15f * (y1 - y0) : y0, 0.0f);
+    const glm::vec3 centre(0.0f, glm::mix(y0, y1, pine ? 0.3f : 0.5f), 0.0f);
+    const auto around = [](int k, float radius, float y) {
+        const float a = float(k) * 1.0471976f;
+        return glm::vec3(radius * std::cos(a), y, radius * std::sin(a));
+    };
+    for (int k = 0; k < 6; ++k) {  // ccw seen from outside
+        const glm::vec3 a = around(k, r, ring), b = around(k + 1, r, ring);
+        tri(a, top, b, centre, leaf, Material::Leaves);
+        tri(b, bottom, a, centre, leaf, Material::Leaves);
+    }
+    trunk = std::max(trunk, 0.15f);
+    for (int k = 0; k < 3; ++k) {
+        const float a0 = float(k) * 2.0943951f, a1 = a0 + 2.0943951f;
+        const glm::vec3 p0(trunk * std::cos(a0), -0.3f, trunk * std::sin(a0)), p1(trunk * std::cos(a1), -0.3f, trunk * std::sin(a1));
+        const glm::vec3 q0(p0.x * 0.6f, y0 + 0.5f, p0.z * 0.6f), q1(p1.x * 0.6f, y0 + 0.5f, p1.z * 0.6f);
+        const glm::vec3 axis(0.0f, (y0 + 0.5f) * 0.5f, 0.0f);
+        tri(p0, q0, p1, axis, bark, Material::Bark);
+        tri(p1, q0, q1, axis, bark, Material::Bark);
+    }
+    return v;
+}
+
 }  // namespace
 
 float crownRadius(Model m) {
@@ -55,6 +107,7 @@ ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
 }
 
 std::vector<Vertex> plantMesh(Model m, int lod) {
+    if (lod == 2) return hasImpostor(m) ? farthestTree(m) : std::vector<Vertex>{};
     // Palms keep billboards far away (fronds); other trees have coarse meshes of their own.
     if (lod > 0 && (m == Model::PalmA || m == Model::PalmB || m == Model::PalmC)) return billboard(m);
     if (isCar(m)) return carMesh(m, lod);

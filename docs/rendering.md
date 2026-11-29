@@ -164,7 +164,11 @@ hardest against each other.
     (needles on pines), with cut-out leaf cards through and round it.
   - **Beyond (LOD 1):** a few coarse 20-triangle see-through leaf shells round dark cores. Pines
     are a dark cone in four tiers of needle shells.
-  - **Far:** baked impostors.
+  - **Cells at LOD 2 (past 1 km):** the same trees where the nearer LODs put them (gardens,
+    streets, forest; no bushes or cars), each an opaque 18-triangle blob of its crown's span
+    and mean leaf colour on a three-sided trunk (a cone for pines), casting no shadow, so the
+    far forest is where the near one will be (a leafy shell over it never matched). About
+    150 k trees in a high view: plants 4.5 → 6.5 ms there.
 - **Palms** keep billboards: one quad turned to the viewer plus a top quad, with impostors
   baked premultiplied.
 - **Shells:** a shell's uv is in leaf cells, each face projected along its main axis

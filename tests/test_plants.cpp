@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 using gen::Model;
 using gen::Plant;
@@ -66,7 +67,52 @@ TEST_CASE("garden plants are deterministic and keep off buildings") {
             CHECK_FALSE((glm::all(glm::greaterThan(l, p.footprint.min)) &&
                          glm::all(glm::lessThan(l, p.footprint.max))));
         }
-    CHECK(gen::plantCell(plan, cell, 2).empty());
+}
+
+TEST_CASE("far trees: a LOD 2 cell holds its LOD 1 trees where they stand, and nothing else") {
+    const town::Plan& plan = plan42();
+    std::size_t trees = 0;
+    for (const grid::CellCoord cell : {grid::cellAt(-1830.0, 520.0), grid::cellAt(-1610.0, -804.0)}) {
+        const gen::Instances one = gen::plantCell(plan, cell, 1), two = gen::plantCell(plan, cell, 2);
+        std::vector<std::tuple<int, float, float, float, float>> a, b;
+        for (const gen::InstanceGroup& g : one.groups)
+            for (std::uint32_t i = g.first; i < g.first + g.count; ++i)
+                if (gen::hasImpostor(g.model)) a.emplace_back(int(g.model), one.data[i].pos.x, one.data[i].pos.z, one.data[i].yaw, one.data[i].scale);
+        for (const gen::InstanceGroup& g : two.groups)
+            for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
+                CHECK(gen::hasImpostor(g.model));  // trees alone: no bushes, cars or benches
+                b.emplace_back(int(g.model), two.data[i].pos.x, two.data[i].pos.z, two.data[i].yaw, two.data[i].scale);
+            }
+        std::sort(a.begin(), a.end()), std::sort(b.begin(), b.end());
+        CHECK(a == b);
+        trees += b.size();
+    }
+    CHECK(trees > 100);
+}
+
+TEST_CASE("far tree meshes: small, opaque, closed, within the crown, on a trunk") {
+    for (int m = 0; m < gen::kModelCount; ++m) {
+        CAPTURE(m);
+        const std::vector<Vertex> v = gen::plantMesh(Model(m), 2);
+        if (!gen::hasImpostor(Model(m))) {
+            CHECK(v.empty());
+            continue;
+        }
+        REQUIRE(v.size() == 18 * 3);
+        const gen::ImpostorFrame f = gen::impostorFrame(gen::plantMesh(Model(m), 0));
+        float lo = 1e9f;
+        for (const Vertex& x : v) {
+            CHECK_FALSE(gen::isCutout(x));
+            CHECK(glm::length(glm::vec2(x.pos.x, x.pos.z)) <= f.radius + 0.01f);
+            CHECK(x.pos.y <= f.top + 0.01f);
+            lo = std::min(lo, x.pos.y);
+        }
+        CHECK(lo < 0.0f);  // the trunk reaches into the ground
+        for (std::size_t t = 0; t < v.size(); t += 3) {  // faces turned outward, like their normals
+            const glm::vec3 n = glm::cross(v[t + 1].pos - v[t].pos, v[t + 2].pos - v[t].pos);
+            CHECK(glm::dot(n, v[t].normal + v[t + 1].normal + v[t + 2].normal) > 0.0f);
+        }
+    }
 }
 
 TEST_CASE("tree crowns keep off buildings, also over the cell edge") {

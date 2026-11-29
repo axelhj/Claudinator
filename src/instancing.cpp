@@ -156,7 +156,7 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
                          float weight, Only only, Counts& counts) const {
-    if (s.instances.groups.empty()) return;
+    if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;  // no shadows past 1 km
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
     const float band = shadowPass ? gen::kShadowFade : gen::kPlantFade;
@@ -170,11 +170,12 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
         const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
         // Both meshes where the group straddles the switch, each dithered per instance.
+        // A cell at LOD 2 draws the farthest meshes alone.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
-        const bool wantFar = dither != 0 || s.lod > 0 || far > nearMesh - band;
+        const bool wantFar = s.lod < 2 && (dither != 0 || s.lod > 0 || far > nearMesh - band);
         for (int k = 0; k < 2 * gen::kPlantLods; ++k) {
             const int lod = k / 2, part = k % 2;  // each LOD: opaque part, then cut-outs
-            if (!(lod == 0 ? wantNear : wantFar)) continue;
+            if (!(lod == 0 ? wantNear : lod == 1 ? wantFar : s.lod >= 2)) continue;
             const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)][std::size_t(part)];
             if (mm.count == 0) continue;
             // Box of every instance: positions grown by the model's reach at the largest scale

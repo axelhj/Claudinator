@@ -39,7 +39,7 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/debug/town.exe --view skyline --off mullions --shot out.png  # a feature off (shadows, mullions, interior, painted)
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
-the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x40), wheel = speed,
+the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x400; Ctrl+Shift x4000), wheel = speed,
 Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 car cameras, I flips an upset car, Backspace give it up, M the map), F5 reloads shaders and rebakes
 sky, materials and impostors.
 

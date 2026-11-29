@@ -14,13 +14,13 @@ struct CameraInput {
     glm::vec3 move{0.0f};  // x right, y up, z forward; each in [-1, 1]
     glm::vec2 look{0.0f};  // mouse delta in pixels (x right, y down)
     bool fast = false;
-    bool faster = false;  // flying only: crossing the countryside
+    bool faster = false;  // flying only: crossing the countryside (with fast: between regions)
 };
 
 struct Camera {
     static constexpr float kEyeHeight = 1.7f;  // metres above ground in walk mode
     static constexpr float kWalkSpeed = 5.0f;  // m/s, x2 when fast
-    static constexpr float kFlySpeed = 50.0f;  // m/s, x6 when fast, x40 faster, x speedScale (wheel)
+    static constexpr float kFlySpeed = 50.0f;  // m/s, x6 fast, x400 faster, x4000 both, x speedScale (wheel)
     static constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
     static constexpr float kMaxPitch = 1.55f;
     static constexpr float kNear = 0.1f, kFar = 70000.0f;  // far: past the far ground; grows with height (far())
@@ -71,7 +71,7 @@ struct Camera {
             speed = kWalkSpeed * (in.fast ? 2.0f : 1.0f);
         } else {
             v = forward() * in.move.z + right() * in.move.x + glm::vec3(0, in.move.y, 0);
-            speed = kFlySpeed * speedScale * (in.faster ? 40.0f : in.fast ? 6.0f : 1.0f);
+            speed = kFlySpeed * speedScale * (in.faster ? (in.fast ? 4000.0f : 400.0f) : in.fast ? 6.0f : 1.0f);
         }
         const float len = glm::length(v);
         if (len > 1.0f) v /= len;  // diagonals are not faster

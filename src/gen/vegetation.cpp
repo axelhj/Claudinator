@@ -357,9 +357,11 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     gardens(c);
     streetTrees(c);
     pruneTrees(c.out, buildingsAround(plan, cell));
-    std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
-    dropCarsInTrees(cars, c.out);
-    c.out.insert(c.out.end(), cars.begin(), cars.end());
+    if (lod < 2) {  // parked cars only within 1 km
+        std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
+        dropCarsInTrees(cars, c.out);
+        c.out.insert(c.out.end(), cars.begin(), cars.end());
+    }
     if (c.bushes) {
         verges(c);
         addGrass(c.out, plan, cell, c.roads, c.buildings);

@@ -243,7 +243,6 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     tintHeath(v, 0, plan, cell);
     addFields(v, plan, cell, lod);
     addTracks(v, plan, cell, lod);
-    addCanopy(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);

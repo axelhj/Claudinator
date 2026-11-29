@@ -214,7 +214,6 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - terrain;
   - crop fields (draped);
   - farm tracks (two ruts);
-  - the canopy shell;
   - roads ([roads](#roads));
   - downtown paving (`CityGround`: 4 m slabs out to 40 m from a street, downtown and in
     small centres, not on the plaza or parks).
