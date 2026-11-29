@@ -41,6 +41,7 @@ struct OfficeParams {
     int hvac = 2;          // rooftop units
     bool canopy = true;
     bool waterTank = false;  // Loft
+    bool shops = false;      // shop fronts on the street wall (shopfront.hpp): most lofts, some offices
     std::uint64_t seed = 0;
 };
 OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
@@ -132,17 +133,20 @@ struct WarehouseParams {
 WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod);
 
-// ---- Shed: a garden shed or a garage, gabled, at a back corner of its lot (shed.cpp). ----
+// ---- Shed: a garden shed, a garage or a carport, at a back corner of its lot (shed.cpp). ----
 struct ShedParams {
     Footprint box;
     int front = 0;
     float eave = 2.2f, rise = 0.8f;  // rise: per metre of half span
     bool garage = false;             // a wide roll-up door
+    bool carport = false;            // (a garage) open: posts under a flat roof
     Surface wall{Material::Clapboard}, roof{Material::Shingles};
     std::uint64_t seed = 0;
 };
 ShedParams randomShed(Rng& r, Footprint lot, int front, std::uint64_t seed);
 void generateShed(MeshBuilder& m, const ShedParams& p, int lod);
+struct LocalBox;
+std::vector<LocalBox> carportBoxes(const ShedParams& p);  // posts, then the roof
 
 // ---- Civic: a court or town hall (civic.cpp). A symmetric block on a plinth, a columned
 // portico with a pediment (a clock) over steps, a hipped roof with a cupola, a flagpole. ----

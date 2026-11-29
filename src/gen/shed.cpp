@@ -36,11 +36,36 @@ ShedParams randomShed(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     p.wall = {Material::Clapboard, r.pick(kWalls)};
     p.roof = r.chance(0.6f) ? Surface{Material::Shingles, glm::vec3(r.uniform(0.6f, 1.0f))}
                             : Surface{Material::StandingSeam, {0.55f, 0.57f, 0.6f}};
+    p.carport = p.garage && Rng(rng::hash(seed, 0xCA6)).chance(0.5f);  // its own stream
     return p;
+}
+
+std::vector<LocalBox> carportBoxes(const ShedParams& p) {
+    std::vector<LocalBox> out;
+    const float h = p.eave;
+    for (const glm::vec2 c : {p.box.min + 0.15f, glm::vec2(p.box.max.x - 0.15f, p.box.min.y + 0.15f), p.box.max - 0.15f,
+                              glm::vec2(p.box.min.x + 0.15f, p.box.max.y - 0.15f)})
+        out.push_back({{c.x - 0.11f, 0.0f, c.y - 0.11f}, {c.x + 0.11f, h, c.y + 0.11f}});
+    out.push_back({{p.box.min.x - 0.2f, h, p.box.min.y - 0.2f}, {p.box.max.x + 0.2f, h + 0.25f, p.box.max.y + 0.2f}});
+    return out;
 }
 
 void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
     const glm::vec2 c = p.box.centre(), h = p.box.size() * 0.5f;
+    if (p.carport) {  // four posts, a flat roof falling to the back, a fascia board
+        m.surface = {Material::TrimPaint, p.wall.tint};
+        for (const LocalBox& b : carportBoxes(p)) {
+            if (b.min.y > 0.0f) break;  // the posts first
+            m.box((b.min + b.max) * 0.5f, (b.max - b.min) * 0.5f, kNoBottom);
+        }
+        m.surface = Surface{Material::StandingSeam, {0.36f, 0.37f, 0.39f}};
+        m.box({c.x, p.eave + 0.1f, c.y}, {h.x + 0.2f, 0.1f, h.y + 0.2f});
+        if (lod < 2) {
+            m.surface = {Material::TrimPaint, p.wall.tint};
+            m.trimBand(p.box.min - 0.2f, p.box.max + 0.2f, p.eave - 0.05f, p.eave + 0.22f, 0.03f);
+        }
+        return;
+    }
     m.surface = p.wall;
     m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, kNoBottom);
     const bool alongX = p.front == 0 || p.front == 2;  // ridge runs front to back

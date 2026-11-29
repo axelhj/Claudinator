@@ -207,10 +207,11 @@ TEST_CASE("every building type: valid at every LOD, coarser is smaller, determin
                     return a.pos == b.pos && a.windowId == b.windowId;
                 }));
                 int outside = 0;
-                for (const Vertex& x : v)
-                    outside += x.pos.x < lot.min.x - 0.5f || x.pos.x > lot.max.x + 0.5f ||
-                               x.pos.z < lot.min.y - 0.5f || x.pos.z > lot.max.y + 0.5f ||
-                               x.pos.y < -1e-3f;
+                for (const Vertex& x : v) {
+                    const float slack = x.material == std::uint32_t(Material::Cloth) ? 1.5f : 0.5f;  // shop awnings
+                    outside += x.pos.x < lot.min.x - slack || x.pos.x > lot.max.x + slack ||
+                               x.pos.z < lot.min.y - slack || x.pos.z > lot.max.y + slack || x.pos.y < -1e-3f;
+                }
                 CHECK(outside == 0);
             }
         }
@@ -291,4 +292,40 @@ TEST_CASE("office styles all occur") {
     CAPTURE(count[1]);
     CAPTURE(count[2]);
     for (int c : count) CHECK(c > 45);
+}
+
+#include "gen/shopfront.hpp"
+
+TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) and awnings; carports open") {
+    int shops = 0, carports = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        const BuildingParams p = randomBuilding(BuildingType::Loft, seed, {{0, 0}, {24, 18}}, 0);
+        if (!p.office.shops) continue;
+        ++shops;
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        generateBuilding(m, p, 0);
+        int signs = 0, canvas = 0;
+        for (const Vertex& x : v) {
+            if (x.material == std::uint32_t(Material::Cloth)) ++canvas;
+            if (x.material != std::uint32_t(Material::Sign)) continue;
+            ++signs;
+            CHECK((x.windowId & 15u) == 4u);
+            CHECK(((x.windowId >> 12) & 15u) < std::uint32_t(kShopNames));
+            const float w = float((x.windowId >> 4) & 255u) * 0.1f;
+            CHECK(x.uv.x <= w + 0.06f);  // uv in metres over the board
+        }
+        CHECK(signs >= 6);
+        CHECK(canvas > 0);
+    }
+    CHECK(shops > 20);  // most lofts
+    for (std::uint64_t seed = 0; seed < 60; ++seed) {
+        const BuildingParams p = randomBuilding(BuildingType::Shed, seed, {{-10, -10}, {10, 10}}, 0);
+        if (!p.shed.carport) continue;
+        ++carports;
+        const std::vector<LocalBox> b = carportBoxes(p.shed);
+        REQUIRE(b.size() == 5);
+        CHECK(b.back().min.y == doctest::Approx(p.shed.eave));  // the roof over the posts, open under it
+    }
+    CHECK(carports > 3);
 }

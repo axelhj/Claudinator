@@ -2,6 +2,7 @@
 // a lobby (storefront entrance) at the front, parapet, plant on the roof, entrance canopy.
 // Loft: an old brick one, a cornice and belt course, often a water tank on legs on the roof.
 #include "gen/building.hpp"
+#include "gen/shopfront.hpp"
 
 #include <algorithm>
 #include <array>
@@ -119,6 +120,9 @@ void styleOffice(Rng& r, OfficeParams& p) {
             break;
         }
     }
+    // Shops on the street (their own stream: the rest of the look stays as it was).
+    const bool glazed = f.groundOwn && f.ground.kind == WindowKind::Storefront;
+    p.shops = glazed && Rng(rng::hash(p.seed, 0x5809)).chance(p.style == OfficeStyle::Loft ? 0.85f : 0.5f);
 }
 
 void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
@@ -164,7 +168,8 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
         if (glm::all(glm::lessThan(glm::abs(c - pc), ph + half + 0.3f))) continue;  // clash
         hvacUnit(m, c, half, H, lod);
     }
-    if (p.canopy) {  // over the front door
+    if (p.shops) shopfront(m, footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)], f, p.seed, lod);
+    else if (p.canopy) {  // over the front door
         const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
         const float y = std::min(f.groundHeight - 0.5f, 3.4f), cw = std::min(6.0f, w.width * 0.5f);
         m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};

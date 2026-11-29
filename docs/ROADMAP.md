@@ -26,8 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 - **69 Street life** (decorative):
-  - 69a **Storefronts and carports:** some buildings get shop fronts (big windows, a sign, an
-    awning) on their street side; some houses a carport.
   - 69b **Benches** along city sidewalks and in parks and squares.
 - **70 Landscape:**
   - 70a **Hills and old trees:** the flat land gets more hills, mostly smooth, and now and

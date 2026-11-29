@@ -334,6 +334,11 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Loft:** an old brick loft or office (the office generator's Loft style), 3–5 storeys of
   big arched or casement windows over shopfronts, a cornice and belt course, 60 % with a
   wooden water tank on legs on the roof.
+- **Shops** (`gen/shopfront`): 85 % of lofts and half the offices with a glazed ground floor
+  get shop fronts on the street wall: shops of two or three bays (a short front is one shop),
+  each a painted fascia with a sign board (sign kind 4: its colour, one of 16 names in cream
+  capitals with a gilt rim, `sign.glsl`) and a striped canvas awning over each bay reaching
+  1.3 m over the sidewalk (stripes up close). No colliders for the awnings.
 - **Villa:** an American suburban house (`villa.cpp`), not Victorian. 1–2 storeys, low
   (under 11 m) and at most about 20 m wide with its garage. Pale low-saturation siding
   (sometimes a brick ground floor), a low hipped or side-gabled roof, plain windows, a door
@@ -354,7 +359,9 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
   - Usually a porch.
 - **Barn:** at farmsteads. Gable end to the street, sliding doors, a gambrel or gable roof.
 - **Warehouse:** in industry. Corrugated steel with roll-up dock doors and an office annex.
-- **Shed:** a garden shed or garage at the back of a yard.
+- **Shed:** a garden shed or garage at the back of a yard; half the garages are carports
+  (four posts, a flat roof, a fascia in the house colour; colliders for the posts and roof
+  only, so one can walk or drive under).
 - **Civic:** a court or town hall (`civic.cpp`), symmetric, brick or stone on a plinth. A
   4- or 6-column portico with a pediment (often a clock) over the steps, a cornice, a low
   hipped roof with a cupola, and a flagpole beside the steps. An odd number of bays puts the

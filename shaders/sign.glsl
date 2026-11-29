@@ -2,7 +2,8 @@
 // black text, drawn from uv 0..1 across the face (u right, v up). windowId: the low 4 bits are
 // the kind, the rest a seed (pbr.vert mixes a parked car's position in).
 //   1: a registration plate, 30 x 15 cm: a digit, three letters, three digits from the seed.
-//   2: a road sign with a short text, 3: a road sign with a symbol (gen/signs.hpp).
+//   2: a road sign with a short text, 3: a road sign with a symbol (gen/signs.hpp),
+//   4: a shop sign (gen/shopfront.hpp).
 const uint kSignMaterial = 27u;  // Material::Sign in src/material_id.hpp
 const uint kPlateSign = 1u;
 
@@ -129,9 +130,41 @@ vec3 plateAlbedo(uint id, vec2 uv, vec2 size) {
     return mix(paper, text, max(ink, border));
 }
 
-// The face's albedo at uv (0..1, u right, v up).
-vec3 signAlbedo(uint id, vec2 uv) {
+// Shop signs (kind 4, on a shop's fascia, gen/shopfront.hpp): a painted board in the vertex
+// colour, one of kShopNames in cream capitals. uv in metres over the face (0.6 m tall); the id
+// carries the board's width in decimetres (bits 4-11) and the name (bits 12-15).
+const uint kShopSign = 4u;
+const uint kShopNames[128] = uint[](
+    12u, 10u, 15u, 14u, 37u, 37u, 37u, 37u, 11u, 10u, 20u, 14u, 27u, 34u, 37u, 37u, 11u, 24u, 24u, 20u, 28u, 37u, 37u, 37u,
+    13u, 18u, 23u, 14u, 27u, 37u, 37u, 37u, 25u, 17u, 10u, 27u, 22u, 10u, 12u, 34u, 11u, 10u, 27u, 11u, 14u, 27u, 37u, 37u,
+    13u, 14u, 21u, 18u, 37u, 37u, 37u, 37u, 17u, 10u, 27u, 13u, 32u, 10u, 27u, 14u, 15u, 21u, 24u, 32u, 14u, 27u, 28u, 37u,
+    25u, 18u, 35u, 35u, 10u, 37u, 37u, 37u, 22u, 10u, 27u, 20u, 14u, 29u, 37u, 37u, 29u, 10u, 18u, 21u, 24u, 27u, 37u, 37u,
+    11u, 10u, 27u, 37u, 37u, 37u, 37u, 37u, 16u, 27u, 24u, 12u, 14u, 27u, 34u, 37u, 28u, 17u, 24u, 14u, 28u, 37u, 37u, 37u,
+    11u, 10u, 23u, 20u, 37u, 37u, 37u, 37u);
+
+vec3 shopAlbedo(uint id, vec2 m, vec3 board) {
+    float w = float((id >> 4) & 255u) * 0.1, h = 0.6, th = 0.34;
+    uint name = (id >> 12) & 15u;
+    int n = 0;
+    for (int k = 0; k < 8; ++k)
+        if (kShopNames[name * 8u + uint(k)] != kGlyphSpace) n = k + 1;
+    float cell = th * 0.8, x0 = (w - (float(n) * cell - th * 0.2)) * 0.5, y0 = (h - th) * 0.5;
+    float x = (m.x - x0) / cell, ink = 0.0;
+    int k = int(floor(x));
+    if (k >= 0 && k < n && m.y > y0 && m.y < y0 + th) {
+        float u = fract(x) * cell / (th * 0.6);
+        if (u <= 1.0) ink = glyphInk(kShopNames[name * 8u + uint(k)], vec2(u, (m.y - y0) / th));
+    }
+    vec2 px = fwidth(m) / (th / 5.0);
+    ink = mix(ink, 0.25, smoothstep(0.5, 1.2, max(px.x, px.y)));
+    float edge = 1.0 - step(0.03, min(min(m.x, w - m.x), min(m.y, h - m.y)));  // a thin gilt rim
+    return mix(mix(board, vec3(0.92, 0.86, 0.68), ink), vec3(0.75, 0.6, 0.3), edge);
+}
+
+// The face's albedo at uv (0..1, u right, v up; a shop sign: metres), its board `color`.
+vec3 signAlbedo(uint id, vec2 uv, vec3 color) {
     uint kind = id & 15u;
+    if (kind == kShopSign) return shopAlbedo(id, uv, color);
     vec2 size = signSize(kind);
     if (kind == kPlateSign) return plateAlbedo(id, uv, size);
     vec2 m = uv * size, e = min(m, size - m);
