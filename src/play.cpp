@@ -111,7 +111,7 @@ void Play::streamColliders(glm::dvec2 at, bool submit) {
 void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Camera& camera) {
     phys::PlayerInput in = input;
     if (down()) in = {}, aiming_ = false;
-    if (aiming_) in.face = true, in.faceYaw = camera.yaw;
+    if (aiming_ || firstPerson()) in.face = true, in.faceYaw = camera.yaw;  // first person: facing the view
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     time_ += dt;
@@ -202,12 +202,13 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     cars_.update(focus);
     // Other cars block the camera too. The driven one cannot get in front of it: the focus is
     // over its roof and the camera may not look up past level, so it stays above.
-    const JPH::BodyID own = car ? car->id() : JPH::BodyID();
+    const JPH::BodyID own = car ? car->id() : plane ? plane->id() : JPH::BodyID();
     const auto cast = [this, own](glm::vec3 from, glm::vec3 dir, float maxDist) {
         return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius, true, own);
     };
     follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
     follow_.aiming = aiming_;
+    follow_.manual = firstPerson();
     follow_.range = car ? kCarRange : FollowCamera::kDistance;
     follow_.height = car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
@@ -229,14 +230,39 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pos = follow_.eye();
     camera.yaw = follow_.yaw;
     camera.pitch = follow_.pitch;
-    if (!car) {
+    if (firstPerson()) camera.pos = drawnFeet() + glm::vec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f);
+    vehicleCamera(look, dt, cast, camera);
+}
+
+// Keys 5-8 in whatever is driven, flown or ridden; 7 (Behind) leaves each its own chase camera.
+void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, Camera& camera) {
+    const float alpha = world_.alpha();
+    glm::mat4 body(1.0f);
+    glm::vec3 half(0.0f), velocity(0.0f);
+    std::optional<glm::vec3> eye;
+    if (const phys::Vehicle* car = cars_.driven()) {
+        body = car->body(alpha), half = car->spec().half, velocity = car->velocity();
+    } else if (const phys::Aircraft* plane = planes_.flown()) {
+        const gen::CraftSpec& s = plane->spec();
+        body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;
+    } else if (riding_ >= 0) {
+        const Trains::Train& t = trains_.trains()[std::size_t(riding_)];
+        const Trains::Pose p = trains_.car(t, 0);
+        body = glm::mat4(p.rot), body[3] = glm::vec4(glm::vec3(p.pos), 1.0f);
+        half = {gen::kCarHalfWidth, 2.05f, gen::kCarLength * 0.5f};
+        velocity = p.rot[2] * float(std::abs(t.speed));
+        eye = glm::vec3(0.5f, 3.0f, gen::kCarLength * 0.5f - 3.5f);  // the cab
+    } else {
         carCam_.roadside.reset();
-    } else if (carCam_.view != CarCamera::View::Behind) {
-        carCam_.update(car->body(world_.alpha()), car->spec().half, car->velocity(), look, dt, cast);
-        camera.pos = carCam_.pos, camera.yaw = carCam_.yaw, camera.pitch = carCam_.pitch;
+        return;
     }
-    if (planes_.flying()) planes_.camera(world_.alpha(), look, dt, camera);
-    if (riding_ >= 0) trainCamera(look, dt, camera);
+    if (carCam_.view == CarCamera::View::Behind) {
+        if (planes_.flying()) planes_.camera(alpha, look, dt, camera);
+        if (riding_ >= 0) trainCamera(look, dt, camera);
+        return;
+    }
+    carCam_.update(body, half, velocity, look, dt, cast, eye);
+    camera.pos = carCam_.pos, camera.yaw = carCam_.yaw, camera.pitch = carCam_.pitch;
 }
 
 bool Play::board(float reach) {
@@ -300,7 +326,7 @@ bool Play::toggleCar(float reach) {
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || cars_.driving() || planes_.flying() || riding_ >= 0) return false;
+    if (!player_ || !animator_ || cars_.driving() || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
     if (doll_) {  // from the parts, relative to the hips
         std::vector<glm::mat4> nodes;

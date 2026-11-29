@@ -29,7 +29,7 @@ CraftSpec craftSpec(Craft c) {
             s.nose = {0.0f, 0.0f, 5.0f}, s.mainL = {1.35f, 0.0f, -0.8f}, s.strut = 0.6f, s.wheelR = 0.35f;
             s.hullCentre = {0.0f, 1.75f, 0.0f}, s.hullHalf = {0.85f, 0.9f, 7.4f};
             s.wingCentre = {0.0f, 1.05f, -1.2f}, s.wingHalf = {6.7f, 0.15f, 1.6f};
-            s.door = {2.2f, 0.0f, 3.8f};
+            s.door = {2.2f, 0.0f, 3.8f}, s.eye = {0.4f, 2.3f, 4.7f};
             s.probes = {{0, 1.4f, 7.6f}, {0, 1.6f, -7.4f}, {6.7f, 1.25f, -2.3f}, {-6.7f, 1.25f, -2.3f}, {0, 0.83f, 0}, {0, 0.9f, -3.0f}};
             return s;
         case Craft::Fighter:
@@ -38,7 +38,7 @@ CraftSpec craftSpec(Craft c) {
             s.nose = {0.0f, 0.0f, 4.5f}, s.mainL = {1.25f, 0.0f, -1.0f}, s.strut = 0.8f, s.wheelR = 0.38f;
             s.hullCentre = {0.0f, 1.95f, 0.0f}, s.hullHalf = {0.9f, 0.8f, 7.4f};
             s.wingCentre = {0.0f, 1.85f, -1.5f}, s.wingHalf = {4.75f, 0.12f, 3.0f};
-            s.door = {2.0f, 0.0f, 3.5f};
+            s.door = {2.0f, 0.0f, 3.5f}, s.eye = {0.0f, 2.75f, 3.4f};
             s.probes = {{0, 1.9f, 7.6f}, {0, 1.4f, -7.4f}, {4.75f, 1.8f, -3.3f}, {-4.75f, 1.8f, -3.3f}, {0, 1.0f, 1.5f}, {2.8f, 1.85f, -6.8f}, {-2.8f, 1.85f, -6.8f}};
             return s;
         case Craft::Heli:  // vTakeoff: the speed its controls are fully effective at
@@ -48,7 +48,7 @@ CraftSpec craftSpec(Craft c) {
             s.hullCentre = {0.0f, 1.4f, 0.2f}, s.hullHalf = {0.8f, 0.85f, 2.3f};
             s.wingCentre = {0.0f, 1.65f, -4.6f}, s.wingHalf = {0.25f, 0.3f, 2.3f};
             s.prop = {0.0f, 2.7f, 0.2f};
-            s.door = {1.9f, 0.0f, 0.8f};
+            s.door = {1.9f, 0.0f, 0.8f}, s.eye = {0.35f, 1.8f, 1.1f};
             s.probes = {{0, 1.0f, 2.6f}, {0, 1.75f, -7.0f}, {0.85f, 1.4f, 0.2f}, {-0.85f, 1.4f, 0.2f}, {0, 0.5f, 0.2f}};
             return s;
         default:  // Cessna
@@ -56,7 +56,7 @@ CraftSpec craftSpec(Craft c) {
             s.hullCentre = {0.0f, 1.45f, -0.5f}, s.hullHalf = {0.55f, 0.6f, 4.0f};
             s.wingCentre = {0.0f, 2.2f, 0.05f}, s.wingHalf = {5.5f, 0.08f, 0.8f};
             s.prop = {0.0f, 1.25f, 3.5f};
-            s.door = {1.7f, 0.0f, 0.6f};
+            s.door = {1.7f, 0.0f, 0.6f}, s.eye = {0.25f, 1.75f, 0.0f};
             s.probes = {{0, 0.3f, 3.5f}, {0, 1.2f, -4.6f}, {5.5f, 2.2f, 0}, {-5.5f, 2.2f, 0}, {0, 0.8f, 1.6f}, {0, 0.95f, -2.0f}};
             return s;
     }

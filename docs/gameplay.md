@@ -18,11 +18,17 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
     never overtakes a fast car.
   - A sphere cast keeps it out of walls and other cars. In a car it may not look up past
     level, so it stays over the roof.
-- **Car cameras** (`car_camera`, tested), keys 5–8; 7 is the follow camera (the default):
-  - 5 roadside: a point 7 m beside the car's way, 14 m plus 1.6 s of travel ahead, watching
-    the car go by; 35 m past it (or 80 m off) a new one. A cast keeps it out of walls.
-  - 6 first person: the driver's eyes; the mouse looks round, easing back a second after.
-  - 8 side: fixed beside the left flank, looking along the car.
+- **Vehicle cameras** (`car_camera`, `Play::vehicleCamera`, tested), keys 5–8, one choice
+  kept for every vehicle (cars, planes, the helicopter, trains); 7 is each one's own chase
+  camera (the default):
+  - 5 roadside: a point 7 m beside the vehicle's way, 14 m plus 1.6 s of travel ahead,
+    watching it go by; 35 m past it (or 80 m off) a new one. A cast keeps it out of walls.
+  - 6 first person: the driver's eyes (a craft's `CraftSpec::eye` in its cockpit, a train's
+    cab at the front of the leading car); the mouse looks round, easing back a second after.
+    On foot, 6 is first person too: the camera at the eyes (1.62 m), the body hidden and
+    facing the view, the mouse alone turning it (`FollowCamera::manual`: no swing behind
+    the travel); 5, 7 and 8 are the third-person camera.
+  - 8 side: fixed beside the left flank, looking along the vehicle.
   - `--act roadside / cockpit / side` drives off seen from them.
 - **Tab back to play** loads the colliders where the camera is and puts the player there,
   out of any car. While a run is on it goes back to the player where they were instead, so

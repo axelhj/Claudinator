@@ -1,8 +1,10 @@
-// The driven car's other cameras (pure maths, unit-tested), keys 5-8 (7 is the follow camera):
+// The vehicle cameras (pure maths, unit-tested), keys 5-8 (7 is the vehicle's own chase camera),
+// the same for cars, aircraft and trains (on foot, 6 is first person and the rest third):
 // - Roadside: a point beside the road ahead, the camera turning to watch the car go by; once
 //   the car is past and 35 m on (or 80 m off), a new point ahead. Kept clear by a cast.
-// - FirstPerson: the driver's eyes (left of the middle, by the roof), looking along the car;
-//   the mouse looks round, easing back ahead a second after it rests.
+// - FirstPerson: the driver's eyes (`eye` in the model, else left of the middle by a car's
+//   roof), looking along the vehicle; the mouse looks round, easing back ahead a second after
+//   it rests.
 // - Side: an action camera fixed beside the car's left flank, looking along it.
 // Yaw / pitch follow Camera's convention (yaw 0 looks along -z, + pitch looks up).
 #pragma once
@@ -37,9 +39,11 @@ struct CarCamera {
         lookYaw = lookPitch = 0.0f;
     }
 
-    // body: the car's model -> world (+x the driver's side, on the left; +y up; +z ahead);
-    // half: its half extents; velocity in m/s. Behind leaves pos / yaw / pitch alone.
-    void update(const glm::mat4& body, glm::vec3 half, glm::vec3 velocity, glm::vec2 look, float dt, const Cast& cast) {
+    // body: the vehicle's model -> world (+x the driver's side, on the left; +y up; +z ahead);
+    // half: its half extents; velocity in m/s; eye: the driver's eye in the model (first
+    // person). Behind leaves pos / yaw / pitch alone.
+    void update(const glm::mat4& body, glm::vec3 half, glm::vec3 velocity, glm::vec2 look, float dt, const Cast& cast,
+                std::optional<glm::vec3> eye = std::nullopt) {
         const glm::vec3 at(body[3]), right(body[0]), up(body[1]), ahead(body[2]);
         switch (view) {
             case View::Behind: return;
@@ -52,7 +56,8 @@ struct CarCamera {
                     const float k = std::exp(-kLookBack * dt);
                     lookYaw *= k, lookPitch *= k;
                 }
-                pos = at + right * (half.x * 0.35f) + up * (half.y * 1.5f) + ahead * (half.z * 0.05f);
+                pos = eye ? glm::vec3(body * glm::vec4(*eye, 1.0f))
+                          : at + right * (half.x * 0.35f) + up * (half.y * 1.5f) + ahead * (half.z * 0.05f);
                 // Mouse right turns the view right: toward -x in the body frame (+x is Jolt's left).
                 const glm::vec3 flat = ahead * std::cos(lookYaw) - right * std::sin(lookYaw);
                 aim(flat * std::cos(lookPitch) + up * std::sin(lookPitch));

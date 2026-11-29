@@ -41,6 +41,7 @@ struct FollowCamera {
     float sinceLook = 1e3f, still = 0.0f;  // seconds
     bool placed = false;
     bool aiming = false;  // set before update()
+    bool manual = false;  // first person: the mouse alone turns it (no swing behind, no re-centring)
     float maxPitch = kMaxPitch;  // a car lowers it (the camera stays over the roof)
     float aim = 0.0f;     // 0..1 toward the shoulder view
 
@@ -80,7 +81,7 @@ struct FollowCamera {
         still = speed < 0.3f ? still + dt : 0.0f;
 
         aim += ((aiming ? 1.0f : 0.0f) - aim) * ease(kAimRate, dt);
-        const bool settle = !aiming && sinceLook > kSwingDelay;  // aiming: the mouse decides
+        const bool settle = !aiming && !manual && sinceLook > kSwingDelay;  // aiming: the mouse decides
         if (settle && speed > 1.0f) {
             // Swing behind the travel direction, not when running at the camera (no flip).
             const float d = wrap(std::atan2(flat.x, -flat.z) - yaw);

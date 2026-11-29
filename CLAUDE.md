@@ -30,7 +30,8 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view crossing --play --act watch --shot out.png # pedestrians at a junction
 ./build/release/town.exe --view giver --play --act talk --shot out.png  # a mission giver's talk
 ./build/release/town.exe --view station --play --act train --shot out.png  # waits for a train (42 s), boards, rides 25 s
-./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb (newsroof: the helicopter)
+./build/release/town.exe --view pilot --play --act fly --shot out.png  # the base's fighter, 30 s into a climb (newsroof: the helicopter; fly-cockpit: first person)
+./build/debug/town.exe --view garden --play --act eyes --shot out.png  # first person on foot
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
@@ -40,14 +41,14 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x400; Ctrl+Shift x4000), wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 car cameras, I flips an upset car, Backspace give it up, M the map), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 cameras (any vehicle; on foot 6 first person, the rest third), I flips an upset car, Backspace give it up, M the map), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
 - **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
   `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
-  `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8), `vehicle` (Jolt wheeled car), `cars` (parked
+  `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8, every vehicle), `vehicle` (Jolt wheeled car), `cars` (parked
   bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift), `trains` (timetabled trains on the railway, boarding),
   `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),

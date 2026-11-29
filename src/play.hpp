@@ -78,7 +78,12 @@ public:
     const phys::Aircraft* plane() const { return planes_.flown(); }  // the one flown, or null
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out); }
     bool flipCar() { return cars_.flip(); }  // the I key: an upset car back on its wheels
-    void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp)
+    void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp), any vehicle
+    // On foot with key 6's view (and not knocked down): the camera at the eyes, the body hidden.
+    bool firstPerson() const {
+        return carCam_.view == CarCamera::View::FirstPerson && player_ && !down() && !cars_.driving() && !planes_.flying() && riding_ < 0;
+    }
+    static constexpr float kEyeHeight = 1.62f;  // m over the feet
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }  // Cars::kNone on foot
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
@@ -164,6 +169,7 @@ private:
     int riding_ = -1;  // the train the player rides
     glm::vec2 rideLook_{0.0f};
     void trainCamera(glm::vec2 look, float dt, Camera& camera);
+    void vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, Camera& camera);
     phys::Fences fences_{world_};
     phys::Bushes bushes_;
     fx::Particles particles_;

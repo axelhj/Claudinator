@@ -63,6 +63,7 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
 }
 
 #include "car_camera.hpp"
+#include "follow_camera.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -102,4 +103,26 @@ TEST_CASE("car cameras: first person inside, side beside, roadside waits then mo
     c.select(CarCamera::View::Roadside);
     c.update(body(0.0f), half, vel, {}, 0.016f, [](glm::vec3, glm::vec3, float) { return 5.0f; });
     CHECK(glm::distance(c.pos, glm::vec3(0.0f, CarCamera::kHeight, 0.0f)) < 5.0f);
+}
+
+TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), turned with the body") {
+    // A plane pitched 30 degrees nose up at (100, 50, 0), its pilot's eye 2.3 m up, 4.7 m ahead.
+    const glm::mat4 body = glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 50.0f, 0.0f)) *
+                           glm::rotate(glm::mat4(1.0f), -0.5235988f, glm::vec3(1, 0, 0));
+    CarCamera c;
+    c.select(CarCamera::View::FirstPerson);
+    c.update(body, {0.9f, 0.8f, 7.4f}, {0.0f, 50.0f, 86.0f}, {}, 0.016f, {}, glm::vec3(0.0f, 2.3f, 4.7f));
+    CHECK(near(c.pos, glm::vec3(body * glm::vec4(0.0f, 2.3f, 4.7f, 1.0f))));
+    CHECK(c.pitch == doctest::Approx(0.5235988f).epsilon(0.01));  // looking where the nose points
+}
+
+TEST_CASE("follow camera, manual (first person on foot): moving sideways doesn't swing it") {
+    FollowCamera f;
+    f.manual = true;
+    f.update({0, 0, 0}, {}, 0.0f, {}, 0.016f, {});
+    for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});  // strafing right
+    CHECK(f.yaw == doctest::Approx(0.0f));
+    f.manual = false;
+    for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});
+    CHECK(f.yaw > 0.5f);  // third person swings behind the travel
 }

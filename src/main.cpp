@@ -262,7 +262,8 @@ bool run(const Options& opt) {
             }
             play.setDrive(drive);
             phys::FlightInput flight = readFlightInput();
-            if (opt.act == "fly") {  // into the airfield's plane, full throttle, then up
+            if (opt.act == "eyes" || opt.act == "fly-cockpit") play.setCarView(CarCamera::View::FirstPerson);
+            if (opt.act == "fly" || opt.act == "fly-cockpit") {  // into the airfield's plane, full throttle, then up
                 if (!play.flying() && play.settled()) play.toggleCar();
                 flight.throttle = 1.0f;
                 const phys::Aircraft* a = play.plane();
@@ -305,7 +306,7 @@ bool run(const Options& opt) {
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
         if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
-                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act == "fly" ? 30.0f : 2.0f)) &&
+                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f)
                       ? settled + 1 : 0;
 

@@ -29,6 +29,7 @@ struct CraftSpec {
     glm::vec3 wingCentre{0.0f}, wingHalf{0.5f};
     glm::vec3 prop{0.0f};                 // the propeller (rotor) hub (none if y = 0)
     glm::vec3 door{0.0f};                 // the player gets in and out here (beside it, on the ground)
+    glm::vec3 eye{0.0f};                  // the pilot's eye (first person, car_camera.hpp)
     std::vector<glm::vec3> probes;        // nose, tail, wing tips, belly: what hits the ground
 };
 CraftSpec craftSpec(Craft c);
