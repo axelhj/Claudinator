@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <vector>
 
 namespace hud {
@@ -90,20 +91,25 @@ inline void damage(float d) {
     dl->AddText({a.x, b.y + 4.0f}, IM_COL32(255, 255, 255, 230), "car");
 }
 
+// `under` draws the minimap inside the compass disc (centre, radius in pixels), `range` m to its
+// rim (0: no map; the dots then sit by a rough distance scale).
 inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
-                 const missions::Run* run, float percent) {
+                 const missions::Run* run, float percent, const std::function<void(ImDrawList*, ImVec2, float)>& under = {},
+                 float range = 0.0f) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     constexpr float kR = 70.0f;
     const ImVec2 c(20.0f + kR, size.y - 20.0f - kR - 18.0f);
     dl->AddCircleFilled(c, kR, IM_COL32(10, 14, 20, 150), 48);
+    if (under) under(dl, c, kR);
     dl->AddCircle(c, kR, IM_COL32(230, 230, 230, 200), 48, 2.0f);
     // World offset -> compass pixels: up is where the camera looks.
     const glm::vec2 fwd(std::sin(cam.yaw), -std::cos(cam.yaw)), right(std::cos(cam.yaw), std::sin(cam.yaw));
     const auto toCompass = [&](glm::vec2 d) { return glm::vec2(glm::dot(d, right), -glm::dot(d, fwd)); };
     const glm::vec2 north = toCompass({0.0f, -1.0f}) * (kR - 11.0f);
     dl->AddText({c.x + north.x - 4.0f, c.y + north.y - 7.0f}, IM_COL32(255, 255, 255, 230), "N");
-    dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
+    if (under) arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 240));  // the player, facing up
+    else dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
 
     for (const missions::Blip& b : blips) {
         const glm::vec2 d(b.at - player);
@@ -117,7 +123,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
             std::snprintf(text, sizeof text, dist < 1000.0f ? "%.0f m" : "%.1f km", dist < 1000.0f ? dist : dist / 1000.0f);
             dl->AddText({c.x - ImGui::CalcTextSize(text).x * 0.5f, c.y + 14.0f}, IM_COL32(255, 255, 255, 230), text);
         } else {
-            const glm::vec2 q = dir * (kR - 6.0f) * std::min(1.0f, 0.25f + dist / 1200.0f);
+            const glm::vec2 q = dir * (range > 0.0f ? std::min(kR - 6.0f, dist * kR / range) : (kR - 6.0f) * std::min(1.0f, 0.25f + dist / 1200.0f));
             dl->AddCircleFilled({c.x + q.x, c.y + q.y}, 5.5f, colourOf(b.colour));
             dl->AddCircle({c.x + q.x, c.y + q.y}, 5.5f, IM_COL32(0, 0, 0, 200), 12, 1.5f);
         }

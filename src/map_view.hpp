@@ -3,6 +3,7 @@
 // whole world coarse, the town's square fine over it) with the player as an arrow, the offered
 // mission starts as dots in their series colours and a run's next point as a ring. Drag to pan,
 // the wheel zooms round the cursor, out to the whole world (the other towns, the highways).
+// mini() draws the land round the player inside the HUD's compass, turned with the camera.
 #pragma once
 
 #include "gl.hpp"
@@ -104,6 +105,57 @@ public:
         std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
         dl->AddText({30.0f + px, y - 8.0f}, IM_COL32(255, 255, 255, 255), text);
         dl->AddText({26.0f, y - 24.0f}, IM_COL32(220, 220, 220, 255), "M close   drag to pan   wheel to zoom");
+    }
+
+    // The land within `range` m of the player as a disc of radius r pixels at c, the camera's
+    // view (yaw) up: the town's fine layer while the disc lies in it, else the world's; the
+    // highways over it, clipped to the disc.
+    void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range) {
+        upload();
+        const glm::dvec2 fwd(std::sin(yaw), -std::cos(yaw)), right(std::cos(yaw), std::sin(yaw));
+        const auto world = [&](glm::dvec2 s) { return player + (right * s.x - fwd * s.y) * (range / r); };  // compass px -> world
+        const auto screen = [&](glm::dvec2 w) {
+            const glm::dvec2 d = (w - player) * (r / range);
+            return ImVec2(c.x + float(glm::dot(d, right)), c.y - float(glm::dot(d, fwd)));
+        };
+        const bool fine = layers_[1].tex && std::abs(player.x) + range < kHalf[1] && std::abs(player.y) + range < kHalf[1];
+        const int li = fine ? 1 : 0;
+        if (layers_[li].tex) {
+            constexpr int kN = 48;
+            const auto uv = [&](glm::dvec2 s) {
+                const glm::dvec2 t = town::mapPixel(world(s), kSize, kHalf[li]) / double(kSize);
+                return ImVec2(float(t.x), float(t.y));
+            };
+            const ImU32 col = IM_COL32(255, 255, 255, 215);
+            dl->PushTextureID(ImTextureID(std::uintptr_t(layers_[li].tex.get())));
+            const unsigned base = dl->_VtxCurrentIdx;
+            dl->PrimReserve(kN * 3, kN + 1);
+            dl->PrimWriteVtx(c, uv({0.0, 0.0}), col);
+            for (int i = 0; i < kN; ++i) {
+                const double a = 6.283185307179586 * i / kN;
+                const glm::dvec2 s(std::cos(a) * r, std::sin(a) * r);
+                dl->PrimWriteVtx({c.x + float(s.x), c.y + float(s.y)}, uv(s), col);
+            }
+            for (int i = 0; i < kN; ++i) {
+                dl->PrimWriteIdx(ImDrawIdx(base));
+                dl->PrimWriteIdx(ImDrawIdx(base + 1 + unsigned(i)));
+                dl->PrimWriteIdx(ImDrawIdx(base + 1 + unsigned((i + 1) % kN)));
+            }
+            dl->PopTextureID();
+        }
+        // The highways, each piece clipped to the disc.
+        for (const town::MapLine& l : highways_) {
+            const glm::dvec2 d = l.b - l.a;
+            const double a2 = glm::dot(d, d);
+            if (a2 < 1e-6) continue;
+            const glm::dvec2 f = l.a - player;
+            const double b = glm::dot(f, d), q = glm::dot(f, f) - range * range, disc = b * b - a2 * q;
+            if (disc <= 0.0) continue;
+            const double t0 = std::max(0.0, (-b - std::sqrt(disc)) / a2), t1 = std::min(1.0, (-b + std::sqrt(disc)) / a2);
+            if (t0 >= t1) continue;
+            const float w = std::max(2.0f, float(l.width * r / range));
+            dl->AddLine(screen(l.a + d * t0), screen(l.a + d * t1), l.deck ? IM_COL32(255, 200, 64, 230) : IM_COL32(242, 128, 20, 230), w);
+        }
     }
 
 private:

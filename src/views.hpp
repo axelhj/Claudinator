@@ -30,7 +30,7 @@ constexpr View kViews[] = {
     {"airstrip", {-1232.0f, 70.0f, 11820.0f}, {-1316.0f, 8.0f, 11503.0f}},  // the airstrip's hangar over the runway (66a)
     {"airbase", {-20338.0f, 90.0f, 2668.0f}, {-20606.0f, 10.0f, 2400.0f}},  // the air force base (66a)
     {"hangar", {-1299.0f, 4.0f, 11567.0f}, {-1316.0f, 2.0f, 11503.0f}},  // into the airstrip's hangar, its plane (66b)
-    {"pilot", {-20569.0f, 1.7f, 2434.5f}, {-20572.8f, 2.0f, 2433.4f}},  // by the base fighter's door (--act fly)
+    {"pilot", {-51113.2f, 12.8f, 36302.4f}, {-51115.7f, 13.1f, 36299.9f}},  // by the base fighter's door (--act fly)
     {"news", {-218.0f, 9.0f, 287.0f}, {-240.0f, 14.0f, 251.7f}},  // the news station, its helicopter on the roof (66c)
     {"newsroof", {-238.2f, 10.1f, 251.0f}, {-240.3f, 10.0f, 251.2f}},  // by the helicopter's door (--act fly)
     {"railway", {-2040.0f, 25.0f, 1990.0f}, {-1979.0f, 2.0f, 1933.0f}},  // the home town's station by a tunnel (67)

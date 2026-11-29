@@ -269,6 +269,7 @@ bool run(const Options& opt) {
                 const phys::Aircraft* a = play.plane();
                 flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)  // up, then nose down: forward
                                : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
+                if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);  // wings held level (let go, they stay as they are)
             }
             play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);

@@ -88,7 +88,11 @@ struct Game {
         if (map.open()) return map.draw(at(), {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
-        hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent());
+        // The compass's map: about 200 m round on foot, 450 m in a car, 5 km flying (eased).
+        const float want = play.flying() ? 5000.0f : play.driving() ? 450.0f : 200.0f;
+        miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
+        const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
+        hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
             hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->throttle(), a->heli() ? -1.0f : a->gear());
@@ -118,6 +122,7 @@ private:
     glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
     std::uint64_t kept_ = Cars::kNone;  // a kept-car delivery's car, once loaded
+    float miniRange_ = 200.0f;          // m to the rim of the compass's map
 };
 
 // Hands the renderer this frame's driven and knocked cars, fence panels and mission markers

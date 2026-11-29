@@ -26,9 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step.
 
 Next not as of yet planned roadmap. Can be included in current turn:
-- **73: The compass widget map:** It was not included before, but a small section of the map
-  should be continuously updated in the left hand bottom widget on screen to orient the
-  player. It zooms out a lot while flying a plane.
 - **74 Lighting:** The day is very bright, and lighting is not very deep, dynamic or varied.
   Larger/sider clouds and more ranges of colors for ground, trees and lessened saturation,
   like a filter, could set a more deep and moody atmosphere. Think film, grain, moods/atmosphere

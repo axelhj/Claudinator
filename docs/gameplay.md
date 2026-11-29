@@ -250,8 +250,12 @@ runs and one of taxi fares.
   with pauses; a glottal pulse train with intonation and vibrato through two formant
   resonators. A man's voice is 100–135 Hz and a woman's 195–235 Hz, by mission. The jaw
   reads the same schedule (`openness`), so it moves with the sound.
-- **HUD:** a compass in the lower left, turned with the camera: the offered start of each
-  crime series as dots, or the objective as an arrow on the rim with its distance. The
+- **HUD:** a compass in the lower left, turned with the camera, over a minimap
+  (`MapView::mini`: the map's picture as a textured disc, the town's fine layer while the disc
+  lies in it, the world's otherwise, the highways clipped to it; the player an arrow in the
+  middle). It reaches about 200 m on foot, 450 m in a car and 5 km flying, eased between. The
+  offered start of each crime series as dots at their place (on the rim when further), or the
+  objective as an arrow on the rim with its distance. The
   percentage is under it, a timer at the top (red for the last 10 s) with a checkpoint run's
   count under it, and an arrow at the screen edge points to an objective off screen.
 - **Map** (`map_view`, `map_image`): M while playing opens a full-screen map and pauses the
