@@ -28,7 +28,15 @@ commands and controls are in `CLAUDE.md`.
 
 ## How we work
 - **Steps of at least about 11 min:** one area of work each; split only what is much bigger.
-  Questions to the user go as numbered plain text.
+  Questions to the user go as numbered plain text, never the question dialog.
+- **Batches:** work through the planned steps in order without asking; the user gives
+  feedback after the last one.
+- **Playtest points:** group the user's loose points by area into numbered steps with
+  lettered parts in ROADMAP (quick fixes first), then implement them without asking.
+- **Rough roadmap items** the user adds: review them, ask about problems, and plan them
+  into lettered steps at the start or end of a batch; never skip them.
+- **Token thrift:** grep, then read only the line ranges needed; skip a shot when the
+  tests confirm the change.
 - **Every step:**
   - a release build with zero warnings;
   - the release tests (about 20 s);

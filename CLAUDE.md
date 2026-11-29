@@ -85,3 +85,6 @@ sky, materials and impostors.
 - `enum class Material` order = layers in `bake_material.frag`.
 - Shader errors print `[source i=file]`; NVIDIA reports `i(line)`.
 - ./README.md is just for github purposes.
+- `sed -i` (Git Bash) silently rewrites CRLF files as LF, and `\r$` patterns don't match:
+  script edits in python (read, `\r\n` -> `\n`, edit, write back with `\r\n`). Check with
+  `git ls-files --eol | grep w/lf`.
