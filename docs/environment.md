@@ -145,8 +145,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - Where that route would cross built land or sea, it goes straight from the yard's edge
     instead.
 - **Airfields** (`airfields.cpp`, `gen/airfield.cpp`; views `airstrip`, `airbase`):
-  - An airstrip 4–12 km from the town (a 1,200 × 30 m asphalt runway) and an air force base
-    at least 16 km out on the mainland (2,400 × 45 m, concrete).
+  - An airstrip 4–12 km from the town (a 1,200 × 30 m asphalt runway), an air force base
+    3–9 km from the big city (the mainland's first; 2,400 × 45 m, concrete), and an airstrip
+    2.5–8 km from some other cities (60 %) and towns (30 %), on their own land; airfields
+    8 km apart (tested; seed 42 has none extra, seed 7 three).
   - The site is the flattest found (sampled every 100 m over the pad, 12 headings), on land,
     clear of the neighbourhoods, the cities and the routes between towns. Its pad is levelled
     into the terrain (`terrain::Pad`, through `Island::ground`), blending back over 80 m. No

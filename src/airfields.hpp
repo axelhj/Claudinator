@@ -1,5 +1,6 @@
-// The airfields (pure, doubles, metres): an airstrip a few kilometres out from the home town and
-// an air force base far out on the mainland. Each is a runway with an apron along one side
+// The airfields (pure, doubles, metres): an airstrip a few kilometres out from the home town, an
+// air force base a few kilometres out from the big city (the mainland's first), and an airstrip
+// by some of the other cities (kCityStrip %) and towns (kTownStrip %). Each is a runway with an apron along one side
 // (towards the nearest road between towns, so its access road never crosses the runway), on
 // a pad levelled into the terrain (terrain::Pad): the sites are the flattest found, clear of the
 // neighbourhoods, the cities and the routes between towns. buildRoads gives each an access road
@@ -25,7 +26,9 @@ inline constexpr double kPadEnd = 60.0, kPadSide = 25.0, kPadBack = 15.0;
 inline constexpr double kStripLength = 1200.0, kStripWidth = 30.0;  // the airstrip's runway
 inline constexpr double kBaseLength = 2400.0, kBaseWidth = 45.0;    // the air force base's
 inline constexpr double kStripFrom = 4000.0, kStripTo = 12000.0;    // m from the town centre
-inline constexpr double kBaseFrom = 16000.0;
+inline constexpr double kBaseFrom = 3000.0, kBaseTo = 9000.0;       // m from the big city's centre
+inline constexpr double kNearFrom = 2500.0, kNearTo = 8000.0;       // another town's strip, from it
+inline constexpr unsigned kCityStrip = 60, kTownStrip = 30;         // % of cities, towns with one
 
 struct Airfield {
     glm::dvec2 centre{0.0};          // the runway's middle
@@ -34,6 +37,7 @@ struct Airfield {
     double length = kStripLength, width = kStripWidth;
     double height = 0.0;             // the levelled pad's
     bool military = false;
+    int town = 0;                    // the town it serves (towns.hpp: 0 the home town)
 
     glm::dvec2 at(double u, double v) const { return centre + along * u + side * v; }
     glm::dvec2 local(glm::dvec2 p) const { return {glm::dot(p - centre, along), glm::dot(p - centre, side)}; }
@@ -51,7 +55,8 @@ struct Airfield {
     }
 };
 
-// Places them (the airstrip first; either may be missing where no site fits) and levels
+// Places them (the home town's airstrip first, then the base, then the others; any may be
+// missing where no site fits) and levels
 // their pads into the island.
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns);

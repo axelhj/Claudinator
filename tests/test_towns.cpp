@@ -218,21 +218,36 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     CHECK(steepest < 0.2);  // the router allows 11 % between its nodes, 120 m apart
 }
 
-TEST_CASE("airfields: an airstrip out from the town and a far air force base, levelled, clear, reached by road") {
+TEST_CASE("airfields: an airstrip out from the town, an air force base by the big city, strips by some others; levelled, clear, reached by road") {
+    int others = 0;  // strips by other towns
     for (const std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const auto& fields = plan.airfields();
-        REQUIRE(fields.size() == 2);
+        REQUIRE(fields.size() >= 2);  // the home town's and the base
+        others += int(fields.size()) - 2;
         CHECK_FALSE(fields[0].military);
+        CHECK(fields[0].town == 0);
         CHECK(fields[1].military);
-        const double home0 = glm::length(fields[0].centre - grid::kTownCentre), home1 = glm::length(fields[1].centre - grid::kTownCentre);
+        const town::Town& big = plan.towns()[std::size_t(fields[1].town)];
+        CHECK(big.city);
+        CHECK_FALSE(big.far);
+        CHECK(std::none_of(plan.towns().begin(), plan.towns().begin() + fields[1].town, [](const town::Town& t) { return t.city && !t.far; }));
+        const double home0 = glm::length(fields[0].centre - grid::kTownCentre), big1 = glm::length(fields[1].centre - big.centre);
         CHECK(home0 >= town::kStripFrom);
         CHECK(home0 <= town::kStripTo);
-        CHECK(home1 >= town::kBaseFrom);
+        CHECK(big1 >= town::kBaseFrom);
+        CHECK(big1 <= town::kBaseTo);
+        for (std::size_t k = 2; k < fields.size(); ++k) {
+            const town::Town& t = plan.towns()[std::size_t(fields[k].town)];
+            CHECK_FALSE(fields[k].military);
+            CHECK_FALSE(t.village);
+            CHECK(glm::length(fields[k].centre - t.centre) <= town::kNearTo);
+            for (std::size_t o = 0; o < k; ++o) CHECK(glm::length(fields[k].centre - fields[o].centre) > 8000.0);
+        }
         for (const town::Airfield& a : fields) {
-            std::printf("seed %llu airfield %s at (%.0f, %.0f) height %.1f along (%.2f, %.2f) side (%.2f, %.2f)\n",
-                        (unsigned long long)seed, a.military ? "base" : "strip", a.centre.x, a.centre.y, a.height,
+            std::printf("seed %llu airfield %s (town %d) at (%.0f, %.0f) height %.1f along (%.2f, %.2f) side (%.2f, %.2f)\n",
+                        (unsigned long long)seed, a.military ? "base" : "strip", a.town, a.centre.x, a.centre.y, a.height,
                         a.along.x, a.along.y, a.side.x, a.side.y);
             const terrain::Island& island = plan.island();
             // Flat over the runway and apron, on land.
@@ -259,4 +274,5 @@ TEST_CASE("airfields: an airstrip out from the town and a far air force base, le
             CHECK(reached);
         }
     }
+    CHECK(others >= 1);
 }

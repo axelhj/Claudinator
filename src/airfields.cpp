@@ -27,6 +27,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr int kHeadings = 12;          // 15° apart
 constexpr double kRouteClear = 110.0;  // m from the pad's edge rows to a route between towns
 constexpr int kMostSites = 500;
+constexpr double kApart = 8000.0;  // m between airfields
 
 struct Site {
     glm::dvec2 pos;
@@ -55,13 +56,14 @@ bool eachSample(const Airfield& a, F&& f) {
     return true;
 }
 
-// The ground's rise over the pad (infinite off the land), and its mean.
-double rise(const terrain::Island& island, const Airfield& a, double limit, double& mean) {
+// The ground's rise over the pad (infinite off the land, or off the second island when far,
+// on it otherwise), and its mean.
+double rise(const terrain::Island& island, const Airfield& a, bool far, double limit, double& mean) {
     double lo = 1e18, hi = -1e18, sum = 0.0;
     int n = 0;
     const bool ok = eachSample(a, [&](glm::dvec2 p, double) {
         const terrain::Sample s = island.sample(p);
-        if (s.shore < 150.0 || island.farShore(p) > 0.0) return false;
+        if (s.shore < 150.0 || (island.farShore(p) > 0.0) != far) return false;
         lo = std::min(lo, s.height), hi = std::max(hi, s.height), sum += s.height, ++n;
         return hi - lo <= limit;
     });
@@ -74,18 +76,20 @@ double rise(const terrain::Island& island, const Airfield& a, double limit, doub
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns) {
     std::vector<Airfield> out;
-    const auto place = [&](bool military) {
-        const glm::dvec2 centre = military ? island.mainCentre() : grid::kTownCentre;
-        const double lo = military ? 0.0 : kStripFrom, hi = military ? terrain::kMainlandRadius : kStripTo;
-        const double pitch = military ? 1500.0 : 800.0;
+    // An airfield for towns[town], lo..hi from its centre.
+    const auto place = [&](bool military, int town, double lo, double hi) {
+        const glm::dvec2 centre = towns[std::size_t(town)].centre;
+        const bool far = towns[std::size_t(town)].far;
+        const double pitch = town == 0 ? 800.0 : 550.0;
         std::vector<Site> sites;
         const int n = int(std::ceil(hi / pitch));
         for (int j = -n; j <= n; ++j)
             for (int i = -n; i <= n; ++i) {
-                Rng r(rng::hash(island.seed(), military ? 0xA1BA5Eu : 0xA125u, i, j));
+                const std::uint64_t salt = military ? 0xA1BA5Eu : 0xA125u;
+                Rng r(town == 0 ? rng::hash(island.seed(), salt, i, j) : rng::hash(island.seed(), salt, town, i, j));
                 const glm::dvec2 p = centre + (glm::dvec2(i, j) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * pitch;
-                const double d = glm::length(p - centre), home = glm::length(p - grid::kTownCentre);
-                if (d < lo || d > hi || (military && home < kBaseFrom)) continue;
+                const double d = glm::length(p - centre);
+                if (d < lo || d > hi) continue;
                 sites.push_back({p, r.next()});
             }
         std::sort(sites.begin(), sites.end(), [](const Site& a, const Site& b) { return a.order < b.order; });
@@ -97,16 +101,16 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         for (const Site& s : sites) {
             if (tried >= kMostSites || bestRise <= good) break;
             Airfield a;
-            a.military = military;
+            a.military = military, a.town = town;
             a.length = military ? kBaseLength : kStripLength, a.width = military ? kBaseWidth : kStripWidth;
             const double reach = a.length * 0.5 + kPadEnd + 300.0;
             const terrain::Sample here = island.sample(s.pos);
-            if (here.shore < reach * 0.5 || here.height < 4.0 || here.height > 150.0 || island.farShore(s.pos) > 0.0) continue;
+            if (here.shore < reach * 0.5 || here.height < 4.0 || here.height > 150.0 || (island.farShore(s.pos) > 0.0) != far) continue;
             if (here.weight[std::size_t(terrain::Landscape::Mountains)] > 0.2) continue;
             bool clear = true;
             for (const Neighbourhood& h : hoods) clear = clear && glm::length(s.pos - h.centre) > h.reach + reach + 200.0;
-            for (const Town& t : towns) clear = clear && (!t.city || glm::length(s.pos - t.centre) > (military ? 6000.0 : 4000.0));
-            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > 8000.0;
+            for (const Town& t : towns) clear = clear && (!t.city || glm::length(s.pos - t.centre) > kBaseFrom);
+            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > kApart;
             glm::dvec2 road{0.0};
             const double toRoad = routeDistance(towns, s.pos, &road);
             if (!clear || toRoad > 2500.0 || toRoad < reach * 0.3) continue;
@@ -118,7 +122,7 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
                 a.side = {-a.along.y, a.along.x};
                 if (glm::dot(road - s.pos, a.side) < 0.0) a.side = -a.side;  // the apron faces the road
                 double mean = 0.0;
-                const double r = rise(island, a, bestRise, mean);
+                const double r = rise(island, a, far, bestRise, mean);
                 if (r >= bestRise) continue;
                 const bool apart = eachSample(a, [&](glm::dvec2 p, double) { return routeDistance(towns, p) > kRouteClear; });
                 if (!apart) continue;
@@ -130,8 +134,14 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         island.level(best.pad());
         out.push_back(best);
     };
-    place(false);
-    place(true);
+    place(false, 0, kStripFrom, kStripTo);
+    const auto big = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.city && !t.far; });
+    if (big != towns.end()) place(true, int(big - towns.begin()), kBaseFrom, kBaseTo);
+    for (std::size_t t = 1; t < towns.size(); ++t) {  // the other cities and towns, some of them
+        const Town& o = towns[t];
+        if (o.village || o.twin || o.route.empty() || towns.begin() + std::ptrdiff_t(t) == big) continue;
+        if (rng::hash(island.seed(), 0xA1C, t) % 100 < (o.city ? kCityStrip : kTownStrip)) place(false, int(t), kNearFrom, kNearTo);
+    }
     return out;
 }
 
