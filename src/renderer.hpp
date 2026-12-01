@@ -75,6 +75,7 @@ public:
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
                         const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump = {});
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
+    void setBoatWake(const std::vector<BoatWake>& wake) { boatWake_ = wake; }
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
                      const std::vector<TrainDraw>& trains = {}, const std::vector<BoatDraw>& boats = {});
     // Knocked fence panels (skinned, one joint each) and the holes they leave in the fences.
@@ -143,6 +144,7 @@ private:
     Sky skyBake_;  // environment cubemap + SH irradiance
     Materials materials_;
     Ocean ocean_;
+    std::vector<BoatWake> boatWake_;
     Markers markers_;
     ParticlePass particles_;
 

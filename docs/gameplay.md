@@ -190,6 +190,17 @@ pure, with Jolt and no GL, and tested.
   hidden and carried along, the camera behind and above the leading car (the mouse swings
   it). **E** at a stop alights onto the platform. A moving train knocks the player over.
 
+### Boats
+
+- The motorboat and sailboat are at the ends of the marina pontoons. E boards the nearby
+  boat and steps ashore again near a dock or beach at low speed. Use the `motorboat`
+  and `sailboat` views to start on their pontoons.
+- W and S control the motor's throttle and reverse. A and D steer, Space slows the
+  boat, and S spills the sail. The sail trims itself to a fixed wind and loses drive
+  into the wind. The follow camera and keys 5–8 work from either boat.
+- Water lift at four points floats the Jolt hull and makes it follow the swell. Hulls
+  beach on the streamed terrain. Moving boats leave foam whose spread depends on speed.
+
 ### People
 - **Ragdolls only while down:**
   - A person knocked over (by a car, a shot, or a sprinting player) becomes an 11-part

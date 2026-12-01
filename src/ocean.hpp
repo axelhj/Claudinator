@@ -5,6 +5,9 @@
 #pragma once
 
 #include "gl.hpp"
+#include "vehicle_draw.hpp"
+
+#include <span>
 
 #include <glm/glm.hpp>
 
@@ -18,7 +21,7 @@ public:
     // Draws into the bound framebuffer. Matrices and positions are in render space; renderOrigin
     // is the world xz of its origin, so the waves stay put in the world.
     void draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 renderOrigin,
-              float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao) const;
+              float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao, std::span<const BoatWake> wake) const;
 
 private:
     gl::Texture depth_;

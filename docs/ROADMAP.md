@@ -10,6 +10,8 @@ own, each at least about 11 min of work.
   - Asphalt looks navy in sun.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
+  - Low-detail metro buildings read as bare boxes. Vary their rooflines and add subtle
+    façade cues within the far-tile budget (view `metro-skyline`).
   - Dark vertical slabs stand on the far horizon (seed 42, view `city`, top left): cliffs or a
     far-tile fault.
 - **Layout:**
@@ -26,9 +28,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **77 Drivable boats:** Jolt buoyancy, a motorboat and a small sailboat (wind from one
-  direction, the sail trimmed itself), boarding at a pontoon with E, a wake, a follow camera;
-  tests (floats level, top speed, turns, beaches).
 - **78 Car parks** (the decks are driven on: colliders throughout):
   - **78a Surface lots** at shops, offices, stations and squares: painted bays, kerbs, lamps,
     trees, entrances from the street, parked cars to take (traffic doesn't use them).
@@ -62,6 +61,17 @@ says what it needs.
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
 
-- **82 Larger travel regions:** increase each playable region's width and length tenfold.
+- **82 Aircraft handling:** increase coast-down drag at 0% throttle for aeroplanes and
+  helicopters. The helicopter should descend at minimum input, with the governor and
+  near-ground lift behaving consistently. Aeroplanes should brake at 0% after runway
+  touchdown and have up to 10% reverse thrust at low speed on the ground, including
+  when backing out of bushes. Keep the aircraft upright through moderate-speed taxi
+  turns. Make rudder input produce a visible yaw and lateral response on the ground and
+  in flight, with measurable sideslip, enough authority for a slight overcorrection
+  into the wind, and a sustained heading change of around 45°.
+  Check coast-down, helicopter descent, landing rollout, reverse, taxi turns and rudder
+  response.
+
+- **83 Larger travel regions:** increase each playable region's width and length tenfold.
   Keep land and water traversable, and check cell keys, terrain streaming and physics
   precision at the expanded distances.

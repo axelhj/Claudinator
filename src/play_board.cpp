@@ -16,6 +16,15 @@ bool Play::toggleCar(float reach) {
         riding_ = -1;
         return true;
     }
+    if (boating()) {
+        const auto feet = boats_.leave();
+        if (feet) player_->teleport(*feet);
+        return feet.has_value();
+    }
+    if (!cars_.driving() && !planes_.flying() && boats_.enter(player_->feet(), waterTime_.value_or(float(time_)))) {
+        aiming_ = false;
+        return true;
+    }
     if (!cars_.driving() && !planes_.flying() && board(4.0f)) return true;
     if (planes_.flying()) {
         const auto feet = planes_.leave();

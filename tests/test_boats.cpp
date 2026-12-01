@@ -1,0 +1,59 @@
+#include "boat_physics.hpp"
+#include "sea.hpp"
+
+#include <doctest.h>
+
+namespace {
+
+void simulate(phys::World& world, phys::Boat& boat, const phys::DriveInput& in, float& clock, int steps) {
+    for (int i = 0; i < steps; ++i) {
+        boat.step(in, clock);
+        world.step();
+        boat.afterStep();
+        clock += phys::World::kStep;
+    }
+}
+
+}  // namespace
+
+TEST_CASE("a motorboat floats, reaches cruising speed and turns under thrust") {
+    phys::World world;
+    float seconds = 0.0f;
+    phys::Boat boat(world, gen::BoatKind::Motor, {0, 0, 0}, 0.0f);
+    simulate(world, boat, {}, seconds, 360);
+    CHECK(boat.body(1.0f)[1].y > 0.98f);
+    CHECK(std::abs(boat.position().y - sea::height({boat.position().x, boat.position().z}, seconds)) < 0.19f);
+    simulate(world, boat, {.throttle = 1.0f}, seconds, 1200);
+    CHECK(glm::length(boat.velocity()) > 10.0f);
+    CHECK(glm::length(boat.velocity()) < 14.0f);
+    const auto heading = boat.forward();
+    simulate(world, boat, {.throttle = 1.0f, .steer = 0.8f}, seconds, 240);
+    CHECK(glm::dot(boat.forward(), heading) < 0.80f);
+}
+
+TEST_CASE("a boat comes to rest when it runs up onto a sloping beach") {
+    phys::World world;
+    gen::CellColliders beach{};
+    beach.triangles = {{-100, -2, 20}, {-100, 2.5f, 40}, {100, 2.5f, 40},
+                       {-100, -2, 20}, {100, 2.5f, 40}, {100, -2, 20}};
+    world.addStatic(beach);
+    float seconds = 0.0f;
+    phys::Boat boat(world, gen::BoatKind::Motor, {12, 0, 0}, 0.0f);
+    simulate(world, boat, {.throttle = 1.0f}, seconds, 900);
+    CHECK(boat.position().z > 20.0f);
+    CHECK(boat.position().z < 39.0f);
+    CHECK(glm::length(boat.velocity()) < 2.0f);
+    CHECK(boat.position().y > 0.3f);
+}
+
+TEST_CASE("the sailboat gains speed with the wind and stalls into it") {
+    phys::World world;
+    float seconds = 0.0f;
+    phys::Boat downwind(world, gen::BoatKind::Sail, {0, 0, 0}, 0.35f);
+    simulate(world, downwind, {}, seconds, 650);
+    CHECK(glm::length(downwind.velocity()) > 2.5f);
+    CHECK(std::abs(downwind.sailAngle()) > 0.01f);
+    phys::Boat upwind(world, gen::BoatKind::Sail, {0, 0, 80}, -2.1f);
+    simulate(world, upwind, {}, seconds, 650);
+    CHECK(glm::length(upwind.velocity()) < 0.5f);
+}

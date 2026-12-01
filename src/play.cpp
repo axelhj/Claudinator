@@ -80,7 +80,7 @@ bool Play::spawnAtStation(int station) {
 }
 
 bool Play::atTicketMachine() const {
-    if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding()) return false;
+    if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
     const glm::dvec3 feet(player_->feet());
     const town::Railway& rail = plan_.railway();
     for (const auto& stop : rail.stations)
@@ -141,13 +141,16 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (aiming_ || firstPerson()) in.face = true, in.faceYaw = camera.yaw;  // first person: facing the view
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
+    const phys::Boat* boat = boats_.driven();
     time_ += dt;
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
-    const glm::vec3 focus = plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
+    const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
     // A spawn (Tab back from flying) loads the colliders where the player is going. High up in
     // a plane none are needed (its gear finds the island's ground anyway).
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
+    const float water = waterTime_.value_or(float(time_));
+    boats_.parkBeyond(at, water);
     streamColliders(at, !plane || plane->altitude() < 150.0f);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
@@ -160,6 +163,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (cars_.driving()) cars_.leave();  // the car stays where it was
         clearBoarding();
         planes_.abandon();
+        boats_.abandon();
+        boat = nullptr;
         riding_ = -1;
         doll_.reset();
         getUp_ = 0.0f;
@@ -181,14 +186,14 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (loaded(at)) updateGraphs(at);
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
-        if (!car && !plane) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
+        if (!car && !plane && !boat) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
         if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
         traffic_.update(focus, isLoaded, others, dt, true);
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
-        if (!car && !plane && riding_ < 0 && !down()) {
+        if (!car && !plane && !boat && riding_ < 0 && !down()) {
             hitByCar(moving);
             if (const auto v = trains_.hit(player_->feet() + glm::vec3(0.0f, 0.9f, 0.0f), 0.3f)) {  // a train
                 const float speed = glm::length(*v);
@@ -198,19 +203,22 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
-            crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt, true);
+            crowd_->update(focus, car || boat || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt, true);
         }
         const int steps = world_.due(dt);
         cars_.drive(boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_, dt);
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
-            if (!car && !plane && riding_ < 0 && !doll_) player_->step(in, phys::World::kStep);
+            boats_.step(drive_, water);
+            if (!car && !plane && !boat && riding_ < 0 && !doll_) player_->step(in, phys::World::kStep);
             world_.step();
             cars_.afterStep();
             traffic_.afterStep();
             planes_.afterStep();
-            settledSteps_ = car || plane || riding_ >= 0 || player_->onGround() ? settledSteps_ + 1 : 0;
+            boats_.afterStep(water);
+            if (boat) player_->teleport(boat->position());
+            settledSteps_ = car || plane || boat || riding_ >= 0 || player_->onGround() ? settledSteps_ + 1 : 0;
         }
         if (const auto crash = planes_.takeCrash()) {  // the pilot thrown clear, the wreck burning
             player_->teleport(crash->first + glm::vec3(0.0f, 2.0f, 0.0f));
@@ -233,16 +241,17 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     car = driving() ? cars_.driven() : nullptr;
     // Other cars block the camera too. The driven one cannot get in front of it: the focus is
     // over its roof and the camera may not look up past level, so it stays above.
-    const JPH::BodyID own = cars_.driving() ? cars_.driven()->id() : plane ? plane->id() : JPH::BodyID();
+    const JPH::BodyID own = cars_.driving() ? cars_.driven()->id() : plane ? plane->id() : boat ? boat->id() : JPH::BodyID();
     const auto cast = [this, own](glm::vec3 from, glm::vec3 dir, float maxDist) {
         return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius, true, own);
     };
     follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
     follow_.aiming = aiming_;
     follow_.manual = firstPerson();
-    follow_.range = car ? kCarRange : FollowCamera::kDistance;
-    follow_.height = car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
+    follow_.range = boat ? (boat->kind() == gen::BoatKind::Sail ? 19.0f : 13.0f) : car ? kCarRange : FollowCamera::kDistance;
+    follow_.height = boat ? 2.5f : car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
+    else if (boat) follow_.update(glm::vec3(boat->body(world_.alpha())[3]), boat->velocity(), boat->heading(), look, dt, cast);
     else if (doll_) follow_.update(doll_->hips() - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
     else if (boarding()) {
         const glm::mat4 body = cars_.driven()->body(world_.alpha());
@@ -286,6 +295,10 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     } else if (const phys::Aircraft* plane = planes_.flown()) {
         const gen::CraftSpec& s = plane->spec();
         body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;
+    } else if (const phys::Boat* boat = boats_.driven()) {
+        const auto size = gen::boatSize(boat->kind());
+        body = boat->body(alpha), half = {size.beam * 0.5f, 0.9f, size.length * 0.5f}, velocity = boat->velocity();
+        eye = glm::vec3(0, 1.65f, -0.5f);
     } else if (riding_ >= 0) {
         const Trains::Train& t = trains_.trains()[std::size_t(riding_)];
         const Trains::Pose p = trains_.car(t, 0);
@@ -329,6 +342,7 @@ void Play::trainCamera(glm::vec2 look, float dt, Camera& camera) {
 float Play::speed() const {
     if (const phys::Vehicle* car = cars_.driven()) return glm::length(car->velocity());
     if (const phys::Aircraft* plane = planes_.flown()) return glm::length(plane->velocity());
+    if (const phys::Boat* boat = boats_.driven()) return glm::length(boat->velocity());
     if (riding_ >= 0) return float(std::abs(trains_.trains()[std::size_t(riding_)].speed));
     return player_ ? glm::length(player_->velocity()) : 0.0f;
 }
@@ -341,7 +355,7 @@ bool Play::settled() const {
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
+    if (!player_ || !animator_ || planes_.flying() || boating() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
     if (board_) {
         if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;

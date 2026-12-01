@@ -161,7 +161,9 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     g.play.trains().draws(glm::dvec3(g.at().x, 0.0, g.at().y), 3000.0, trains);
     std::vector<BoatDraw> boats;
     g.shipping.draws(glm::dvec3(camera.pos), seconds, boats);
+    g.play.boats(glm::dvec3(camera.pos), seconds, boats);
     r.setVehicles(cars, planes, trains, boats);
+    r.setBoatWake(g.play.wake());
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
     r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});

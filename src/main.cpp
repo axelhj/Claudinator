@@ -234,6 +234,8 @@ bool run(const Options& opt) {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
         const float dt = ImGui::GetIO().DeltaTime;
+        const double now = double(SDL_GetTicks()) / 1000.0;
+        play.setWaterTime(float(now));
         if (sceneVisible) stats.add(dt * 1000.0f);
         if (fly == Fly::Warmup) {
             path.pose(camera, 0.0f);
@@ -256,15 +258,15 @@ bool run(const Options& opt) {
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
-            if (play.driving() || play.flying() || play.down()) aimOn = false;
+            if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});
             phys::DriveInput drive = readDriveInput();
             const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
-            if (opt.act == "drive" || carView >= 0) {  // into the nearest car, then away
-                if (!play.driving() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
+            if (opt.act == "drive" || opt.act == "boat" || carView >= 0) {  // into the nearest car, then away
+                if (!play.driving() && !play.boating() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
                     play.setCarView(CarCamera::View(carView));
                 drive.throttle = 1.0f;
             }
@@ -290,7 +292,6 @@ bool run(const Options& opt) {
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
-        const double now = double(SDL_GetTicks()) / 1000.0;
         {
             glm::dvec3 feet;
             std::vector<glm::mat4> joints;
@@ -305,7 +306,6 @@ bool run(const Options& opt) {
             renderer.setCharacters(variants, feetOf, joints, glm::dvec3(camera.pos));
             feedRenderer(renderer, *game, playing, camera, float(now));
         }
-
         streamWorld(world, renderer, camera, kUploadBudget, !sceneVisible);
         if (!sceneVisible) {
             sceneVisible = world.startupReady() && !renderer.busy() && (!playing || menu.open || play.settled());
@@ -325,8 +325,8 @@ bool run(const Options& opt) {
             else game->map.toggle(metros.front().centre, metros.front().radius * 2.45);
         }
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
-                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : 2.0f)) &&
-                          (opt.act != "train" || rode > 25.0f) &&
+                          (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
+                          (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) &&
                           ((opt.act != "drive" && opt.act != "side" && opt.act != "roadside" && opt.act != "cockpit") || play.driving())
                       ? settled + 1 : 0;
 

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace gen {
 namespace {
@@ -14,32 +15,61 @@ void panel(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, g
     m.quad(a, b, c, d, {0, 0}, {1, 0}, {1, 1}, {0, 1});
 }
 
-void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo) {
-    struct Section { float z, width, lift; };
-    const std::array<Section, 5> sections{{
-        {-0.50f, cargo ? 0.82f : 0.65f, 0.18f}, {-0.32f, 0.98f, 0.0f},
-        {0.14f, 1.0f, 0.0f}, {0.38f, 0.76f, 0.18f}, {0.50f, 0.07f, 0.85f}}};
-    const auto pt = [&](const Section& s, float side, int level) {
-        const float y = level == 0 ? -size.draft * (1.0f - s.lift) : level == 1 ? 0.0f : size.deck + s.lift * size.deck * 0.25f;
-        const float width = level == 0 ? (cargo ? 0.78f : 0.36f) : level == 1 ? 0.93f : 1.0f;
-        return glm::vec3(side * size.beam * 0.5f * s.width * width, y, s.z * size.length);
+void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, int lod) {
+    // Smooth breadth and sheer along the length of the hull.
+    const std::array<glm::vec3, 5> sections{{
+        {-0.50f, cargo ? 0.82f : 0.69f, 0.22f}, {-0.32f, 0.98f, 0.0f},
+        {0.14f, 1.0f, 0.0f}, {0.38f, 0.73f, 0.25f}, {0.50f, 0.037f, 0.85f}}};
+    const auto profile = [&](float arc) {
+        const int i = std::min(int(arc), 3);
+        const float t = arc - i;
+        const auto a = sections[std::max(0, i - 1)], b = sections[i], c = sections[i + 1], d = sections[std::min(i + 2, 4)];
+        return 0.5f * (2.0f * b + (c - a) * t + (2.0f * a - 5.0f * b + 4.0f * c - d) * (t * t) +
+                       (3.0f * b - a - 3.0f * c + d) * (t * t * t));
     };
-    for (std::size_t k = 1; k < sections.size(); ++k) {
-        const auto a = sections[k - 1], b = sections[k];
+    const auto point = [&](float arc, float up, float side) {
+        const auto p = profile(arc);
+        const float lift = std::clamp(p.z, 0.0f, 1.0f);
+        const float y = up < 0.5f ? -size.draft * (1.0f - lift) * (1.0f - 2.0f * up)
+                                  : size.deck * (1.0f + 0.25f * lift) * (2.0f * up - 1.0f);
+        const float keel = cargo ? 0.73f : 0.23f;
+        const float breadth = glm::mix(keel, 1.0f, 1.0f - std::pow(1.0f - up, cargo ? 1.85f : 2.7f));
+        const float x = side * size.beam * 0.5f * std::clamp(p.y, 0.037f, 1.0f) * breadth;
+        return glm::vec3(x, y, p.x * size.length);
+    };
+    constexpr std::array<int, 3> rings{7, 4, 2}, levels{5, 3, 2};  // subdivisions per span and per side of the waterline
+    const int n = 4 * rings[std::size_t(lod)], m = 2 * levels[std::size_t(lod)];
+    const auto vertex = [&](float arc, float up, float side, Surface surface) {
+        constexpr float e = 0.002f;
+        const glm::vec3 along = point(std::min(4.0f, arc + e), up, side) - point(std::max(0.0f, arc - e), up, side);
+        const glm::vec3 rise = point(arc, std::min(1.0f, up + e), side) - point(arc, std::max(0.0f, up - e), side);
+        const auto p = point(arc, up, side);
+        return Vertex{p, side * glm::normalize(glm::cross(rise, along)), {p.z, p.y},
+                      surface.tint, std::uint32_t(surface.material), 0};
+    };
+    auto& out = mesh.vertices();
+    for (int i = 0; i < n; ++i) {
+        const float a = 4.0f * i / n, b = 4.0f * (i + 1) / n;
         for (const float side : {-1.0f, 1.0f})
-            for (int l = 0; l < 2; ++l) {
-                mesh.surface = {Material::TrimPaint, l == 0 ? glm::vec3(0.26f, 0.042f, 0.026f) : tone};
-                panel(mesh, pt(a, side, l), pt(b, side, l), pt(b, side, l + 1), pt(a, side, l + 1), {side, 0, 0});
+            for (int j = 0; j < m; ++j) {
+                const float y = float(j) / m, z = float(j + 1) / m;
+                const Surface surface = j < m / 2 ? Surface{Material::TrimPaint, {0.26f, 0.042f, 0.026f}}
+                    : Surface{cargo ? Material::TrimPaint : Material::CarPaint, tone};
+                const auto p = vertex(a, y, side, surface), q = vertex(a, z, side, surface);
+                const auto r = vertex(b, z, side, surface), s = vertex(b, y, side, surface);
+                if (side > 0) out.insert(out.end(), {p, q, r, p, r, s});
+                else out.insert(out.end(), {p, r, q, p, s, r});
             }
         mesh.surface = {Material::StandingSeam, cargo ? glm::vec3(0.27f, 0.29f, 0.29f) : glm::vec3(0.78f, 0.7f, 0.54f)};
-        panel(mesh, pt(a, -1, 2), pt(a, 1, 2), pt(b, 1, 2), pt(b, -1, 2), {0, 1, 0});
+        panel(mesh, point(a, 1, -1), point(a, 1, 1), point(b, 1, 1), point(b, 1, -1), {0, 1, 0});
         mesh.surface = {Material::TrimPaint, glm::vec3(0.26f, 0.042f, 0.026f)};
-        panel(mesh, pt(a, -1, 0), pt(a, 1, 0), pt(b, 1, 0), pt(b, -1, 0), {0, -1, 0});
+        panel(mesh, point(a, 0, -1), point(a, 0, 1), point(b, 0, 1), point(b, 0, -1), {0, -1, 0});
     }
-    for (const auto& end : {sections.front(), sections.back()})
-        for (int l = 0; l < 2; ++l) {
-            mesh.surface = {Material::TrimPaint, l == 0 ? glm::vec3(0.26f, 0.042f, 0.026f) : tone};
-            panel(mesh, pt(end, -1, l), pt(end, 1, l), pt(end, 1, l + 1), pt(end, -1, l + 1), {0, 0, end.z});
+    for (float end : {0.0f, 4.0f})
+        for (int j = 0; j < m; ++j) {
+            const float a = float(j) / m, b = float(j + 1) / m;
+            mesh.surface = {Material::TrimPaint, j < m / 2 ? glm::vec3(0.26f, 0.042f, 0.026f) : tone};
+            panel(mesh, point(end, a, -1), point(end, a, 1), point(end, b, 1), point(end, b, -1), {0, 0, end - 2.0f});
         }
 }
 
@@ -70,7 +100,7 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
     const auto size = boatSize(kind);
     const bool cargo = kind == BoatKind::Freighter;
     const auto paint = colours[r.below(colours.size())];
-    hull(m, size, cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f), cargo);
+    hull(m, size, cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f), cargo, lod);
     if (cargo) {
         cabin(m, {0, 12.5f, -47}, {8.3f, 7.3f, 8});
         m.surface = {Material::TrimPaint, paint};

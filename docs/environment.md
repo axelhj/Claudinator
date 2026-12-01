@@ -184,7 +184,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   and moored boats. The yard has a shed, chandlery, harbour office and sailboats on stands.
   Meshes and colliders use the same local coastal frame and cell ownership. Freighters,
   sailboats and motorboats travel timed routes from the approaches out along the coast
-  (view `ships`). Sampled hull depth keeps the routes away from shoals.
+  (view `ships`). Sampled hull depth keeps the routes away from shoals. Hulls use curved
+  cross-sections and smooth side normals, sampled less densely at distance.
 - **Railway** (`railway.cpp`, `terrain_cut.cpp`, `gen/railway.cpp`; views `railway`,
   `railbridge`): a double-track high-speed loop round the mainland (about 200 km, tested).
   - Waypoints on 40 rays from the mainland's centre, 1.5 km in from the coast (further where

@@ -62,4 +62,13 @@ struct BoatDraw {
     std::uint64_t seed = 0;
     glm::dvec3 origin{0.0};
     glm::mat4 rotation{1.0f};
+    float sailAngle = 0.0f;
+};
+
+inline constexpr std::size_t kWakeSamples = 16;
+
+struct BoatWake {
+    glm::dvec2 position;
+    glm::vec2 forward;
+    float seconds, strength;
 };

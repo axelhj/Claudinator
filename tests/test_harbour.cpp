@@ -1,3 +1,4 @@
+#include "boats.hpp"
 #include "gen/boat.hpp"
 #include "gen/harbour.hpp"
 #include "mesh.hpp"
@@ -82,4 +83,30 @@ TEST_CASE("the coastal routes stay at sea and the vessels follow the same fixed 
         }
         CHECK(changingWaterline);
     }
+}
+
+TEST_CASE("the outer pontoon supports boarding and returning to the dock") {
+    const auto& plan = plan42();
+    const auto& marina = plan.harbours().back();
+    REQUIRE_FALSE(marina.terminal());
+    const auto p = marina.at(-19.0, 80.0);
+    const auto cell = grid::cellAt(p.x, p.y);
+    phys::World world;
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x) {
+            gen::CellColliders shapes;
+            shapes.cell = {cell.x + x, cell.z + z};
+            gen::harbourColliders(shapes, plan);
+            world.addStatic(shapes);
+        }
+    world.step();
+    sea::Boats boats(world, plan);
+    REQUIRE(boats.enter({float(p.x), 0.88f, float(p.y)}, 0.0f));
+    REQUIRE(boats.driven()->kind() == gen::BoatKind::Motor);
+    const auto feet = boats.leave();
+    REQUIRE(feet);
+    CHECK(feet->y == doctest::Approx(0.89f).epsilon(0.02f));
+    CHECK(boats.driven() == nullptr);
+    boats.parkBeyond(p + glm::dvec2(1000, 0), 0.0f);
+    CHECK(boats.enter(*feet, 0.0f));
 }

@@ -318,8 +318,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
 
     // The sea, over the opaque scene (it reads that scene's depth).
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
-    ocean_.draw(viewProj, camera.pos, o, float(std::fmod(seconds, 3600.0)), cloudTime,
-                skyBake_.envMap(), emptyVao_.get());
+    ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
+                skyBake_.envMap(), emptyVao_.get(), boatWake_);
     // Markers and smoke stay near the ground, under the cloud layer: seen from below it they
     // lie in front of every cloud, so they go over the clouds; from above, the clouds over them.
     const auto lowLights = [&] {

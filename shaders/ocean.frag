@@ -23,6 +23,10 @@ layout(location = 0, index = 1) out vec4 oOpacity;
 const int kWaves = 20;
 uniform vec4 uChop[kWaves];  // kx, kz, angular frequency, steepness
 uniform float uChopTotal;
+uniform int uWakeCount;
+uniform vec4 uWake[16];  // relative xz and heading
+uniform vec2 uWakeData[16];  // age and strength
+uniform vec4 uWakeBounds;
 const vec3 kExtinction = vec3(0.32, 0.075, 0.06);      // per metre of water
 const vec3 kScatter = vec3(0.012, 0.045, 0.05);        // in-scattering "albedo" of deep water
 
@@ -76,6 +80,22 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
         lost += 0.05 * (1.0 - fade);
     }
     return slope;
+}
+
+float wakeFoam(vec2 xz, float footprint) {
+    if (any(lessThan(xz, uWakeBounds.xy)) || any(greaterThan(xz, uWakeBounds.zw))) return 0.0;
+    float wake = 0.0;
+    for (int i = 0; i < uWakeCount; ++i) {
+        vec2 d = xz - uWake[i].xy, forward = uWake[i].zw;
+        float age = uWakeData[i].x;
+        float longitudinal = abs(dot(d, forward));
+        float lateral = abs(dot(d, vec2(forward.y, -forward.x)));
+        float spread = 0.70 + 0.42 * age * uWakeData[i].y;
+        float arm = 1.0 - smoothstep(0.13, 0.45 + footprint, abs(lateral - spread));
+        float end = 1.0 - smoothstep(0.7, 2.8, longitudinal);
+        wake = max(wake, 0.76 * uWakeData[i].y * arm * end * (1.0 - smoothstep(0.4, 5.0, age)));
+    }
+    return wake * (1.0 - smoothstep(0.75, 4.0, footprint));
 }
 
 // The opaque scene point behind this pixel, in render space.
@@ -140,6 +160,7 @@ void main() {
     surf *= smoothstep(0.35, 0.65, valueNoise(world * 0.05 + uTime * 0.02));  // broken crests
     float foam = clamp(rim * smoothstep(0.2, 0.5, grain) + surf * smoothstep(0.4, 0.75, grain),
                        0.0, 1.0) * 0.9;
+    if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz, footprint) * smoothstep(0.2, 0.62, grain));
     vec3 foamColor = vec3(0.85) * (kSunColor * kSunIlluminance * cloud * max(dot(n, kSunDir), 0.0) +
                                    PI * skyRadiance(vec3(0.0, 1.0, 0.0))) / PI;
 

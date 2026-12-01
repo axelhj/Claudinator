@@ -141,25 +141,33 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
     }
     for (const BoatDraw& d : boats) {
-        const std::uint64_t key = 3ull << 48 | std::uint64_t(d.kind) << 40 | (d.seed & 0xFFFFFFFFFFull);
+        const double distance = glm::distance(d.origin, worldEye_);
+        const int lod = distance < 120.0 ? 0 : distance < 350.0 ? 1 : 2;
+        const std::uint64_t key = 3ull << 48 | std::uint64_t(lod) << 44 | std::uint64_t(d.kind) << 40 | (d.seed & 0xFFFFFFFFFFull);
         Skinned& s = vehicles_[key];
         if (!s.ready()) {
             std::vector<Vertex> source;
             MeshBuilder mesh(source);
-            gen::addBoat(mesh, d.kind, d.seed, 0);
+            gen::addBoat(mesh, d.kind, d.seed, lod);
             std::vector<anim::SkinVertex> vertices;
             vertices.reserve(source.size());
             for (const Vertex& x : source) {
                 anim::SkinVertex v;
                 v.pos = x.pos, v.normal = x.normal, v.uv = x.uv, v.color = x.color;
                 v.material = Material(x.material);
+                if (d.kind == gen::BoatKind::Sail && v.material == Material::Cloth) v.joints = glm::u8vec4(1, 0, 0, 0);
                 vertices.push_back(v);
             }
-            s.init(vertices, 1);
+            s.init(vertices, d.kind == gen::BoatKind::Sail ? 2 : 1);
         }
         Batch& b = batches[key];
         b.origins.push_back(d.origin);
         b.joints.push_back(d.rotation);
+        if (d.kind == gen::BoatKind::Sail) {
+            const glm::vec3 mast(0.0f, 0.0f, 0.78f);
+            const auto trim = glm::rotate(glm::translate(glm::mat4(1.0f), mast), d.sailAngle, glm::vec3(0, 1, 0));
+            b.joints.push_back(d.rotation * glm::translate(trim, -mast));
+        }
     }
     for (auto& [key, s] : vehicles_) {
         const auto it = batches.find(key);

@@ -38,7 +38,7 @@ void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
 }
 
 void Play::knockPlayer(glm::vec3 vel) {
-    if (!player_ || !animator_ || !people_ || doll_ || cars_.driving()) return;
+    if (!player_ || !animator_ || !people_ || doll_ || cars_.driving() || boating()) return;
     const anim::Rig& rig = people_->rig(0);
     std::vector<glm::mat4> nodes = anim::globals(rig, animator_->pose());
     const glm::mat4 at = glm::translate(glm::mat4(1.0f), player_->feet()) *
@@ -87,12 +87,12 @@ void Play::updateDoll(float dt) {
 }
 
 bool Play::shoot(const Camera& camera) {
-    if (!player_ || !aiming_ || down() || cars_.driving()) return false;
+    if (!player_ || !aiming_ || down() || cars_.driving() || boating()) return false;
     return fire(camera.pos, camera.forward());
 }
 
 bool Play::shootNearest() {
-    if (!player_ || !crowd_ || down() || cars_.driving()) return false;
+    if (!player_ || !crowd_ || down() || cars_.driving() || boating()) return false;
     const glm::vec3 from = player_->feet() + glm::vec3(0.0f, 1.4f, 0.0f);
     int best = -1;
     float bestD = 60.0f;

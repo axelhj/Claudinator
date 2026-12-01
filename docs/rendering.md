@@ -40,13 +40,51 @@ How the world is drawn and streamed, and why it is drawn that way.
   low in it. Within `kPlantNear` of the camera a car's body has its cabin and see-through
   glass (as parked cars at LOD 0), further dark glass and none.
 
+## Levels of detail
+
+The world uses three cell levels, numbered 0, 1 and 2. Level 0 is the most detailed.
+Distances below are measured to the nearest point of each 256 m cell at ground level.
+
+| Cell level | Ground range | Terrain grid | Typical model changes |
+| --- | ---: | --- | --- |
+| 0 | Within 250 m | 32 × 32 quads, 8 m pitch | Detailed façades, recessed windows, trim and kerbs. Grass, garden props and the full street and building meshes. |
+| 1 | 250 m to 1 km | 16 × 16 quads, 16 m pitch | Simpler façades and flatter windows. Sidewalks stay, while road pieces merge and small ground detail drops out. |
+| 2 | 1 km to 5 km | 8 × 8 quads, 32 m pitch | Simplified building shapes with painted window patterns where supported. Roads keep broad carriageways and omit sidewalks and kerbs. Trees use cheap solid crowns. |
+
+Road pieces merge from 8 m at level 0 to 16 m at level 1 and 32 m at level 2. The boundaries
+have 64 m of hysteresis when coarsening. Climbing more than 175 m above the surface shrinks
+the rings. At 550 m the active ring fits within about 1.6 km and contains coarse cells.
+
+### Per-model detail
+
+- **Buildings:** façades choose details by building type. Close office windows can have
+  recessed glass and modeled surrounds. A typical LOD 1 office keeps separate wall and
+  glass surfaces, while LOD 2 paints windows on the wall. House dormers and attic windows
+  can survive LOD 1 and disappear at LOD 2.
+- **People:** the detailed mesh is selected within 15 m, with finer face and body
+  geometry. Both variants use the same poses and skinning.
+- **Cars and vegetation:** within 120 m, cars can show a cabin through the glass and
+  trees have detailed crowns. Instanced plants and parked cars choose their mesh in
+  64 m groups. More distant cars use opaque glass and simpler geometry. The coarsest
+  cells drop parked cars and bushes, retaining distant trees.
+- **Boats:** the hull uses the same waterline and profile across its three meshes,
+  sampled more densely up close. Moored boats follow the cell levels. Moving boats
+  use detailed geometry within 120 m, medium geometry to 350 m and coarse geometry
+  beyond that.
+
+### Far terrain and skyline
+
+Far tiles extend coverage beyond the cell rings. They use 2 km and 8 km grids with
+coarse forest, major roads and buildings. A metro tile uses approximate blocks to suggest
+the skyline before neighbourhood geometry streams in. These blocks currently look too
+boxy. They need more varied rooflines and restrained façade detail within the far-tile
+budget. The `metro-skyline` view shows the transition. Use `--lod-tint` to see cell
+levels in red, green and blue.
+
 ### Streaming (`world`, `cell_meshes`)
-- **Cells and rings:** 256 m cells in LOD rings of 250 / 1000 / 5000 m. A built-up LOD 0
-  cell is about 15 MB on the CPU side. Above 175 m over the surface the rings shrink
-  gradually. At 550 m they fit within 1.6 km and request coarse cells. Far tiles cover
-  the rest of the view as the aircraft moves or the camera climbs. An unstreamed metro
-  cell arrives at LOD 2 first, then refines to the locally required LOD. Existing far
-  coverage dithers into the first cell mesh before the next LOD starts fading in.
+- **First coverage:** an unstreamed metro cell arrives at LOD 2 first, then refines
+  to the locally required level. Existing far coverage dithers into the first cell mesh
+  before the next LOD starts fading in. A built-up LOD 0 cell is about 15 MB on the CPU side.
 - **Jobs:** cells are generated on worker threads. Uploads are spread over frames (4 MB per
   frame) and swapped in when complete.
 - **GPU data:**

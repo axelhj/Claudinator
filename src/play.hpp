@@ -15,6 +15,7 @@
 
 #include "anim/animator.hpp"
 #include "boarding.hpp"
+#include "boats.hpp"
 #include "bushes.hpp"
 #include "camera.hpp"
 #include "cars.hpp"
@@ -70,7 +71,7 @@ public:
     void populate(const Camera& camera, float aspect, float dt);
     // Item in the hand or at the hip (aiming draws it anyway).
     void toggleHolster() { equipped_ = !equipped_; }
-    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !down(); }
+    void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !boating() && !down(); }
     bool aiming() const { return aiming_; }
     // Starts getting into the nearest car within reach (a traffic car slower than
     // Traffic::kJackSpeed: its driver is pulled out), or out of the one driven. False if
@@ -81,6 +82,12 @@ public:
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
     bool driving() const { return cars_.driving() && !boarding(); }
     bool flying() const { return planes_.flying(); }
+    bool boating() const { return boats_.driven() != nullptr; }
+    void setWaterTime(float seconds) { waterTime_ = seconds; }
+    void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
+        boats_.draws(eye, world_.alpha(), seconds, out);
+    }
+    const auto& wake() const { return boats_.wake(); }
     bool riding() const { return riding_ >= 0; }  // on a train (E by a stopped train's door)
     bool board(float reach);                       // onto a stopped train whose door is within reach
     const Trains& trains() const { return trains_; }
@@ -93,7 +100,7 @@ public:
     void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp), any vehicle
     // On foot with key 6's view (and not knocked down): the camera at the eyes, the body hidden.
     bool firstPerson() const {
-        return carCam_.view == CarCamera::View::FirstPerson && player_ && !down() && !cars_.driving() && !planes_.flying() && riding_ < 0;
+        return carCam_.view == CarCamera::View::FirstPerson && player_ && !down() && !cars_.driving() && !planes_.flying() && !boating() && riding_ < 0;
     }
     static constexpr float kEyeHeight = 1.62f;  // m over the feet
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
@@ -189,6 +196,8 @@ private:
     std::unique_ptr<phys::Player> player_;
     Cars cars_{world_};  // after world_: its bodies go first
     Planes planes_{world_, plan_};
+    sea::Boats boats_{world_, plan_};
+    std::optional<float> waterTime_;
     Trains trains_{plan_.railway()};
     double time_ = 0.0;
     int riding_ = -1;  // the train the player rides

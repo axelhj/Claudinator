@@ -51,7 +51,7 @@ void Ocean::copyDepth(GLuint sceneFbo, glm::ivec2 size) {
 }
 
 void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 renderOrigin,
-                 float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao) const {
+                 float seconds, float cloudSeconds, GLuint envMap, GLuint emptyVao, std::span<const BoatWake> wake) const {
     if (!program) return;
     const GLuint p = program.get();
     glUseProgram(p);
@@ -74,6 +74,24 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     }();
     glUniform1f(glGetUniformLocation(p, "uChopTotal"), totalChop);
     glUniform1f(glGetUniformLocation(p, "uCloudTime"), cloudSeconds);
+    std::array<glm::vec4, kWakeSamples> trail;
+    std::array<glm::vec2, kWakeSamples> wakeData;
+    glm::vec2 lo(1e9f), hi(-1e9f);
+    int count = 0;
+    for (const auto& w : wake) {
+        const float age = seconds - w.seconds;
+        if (age >= 5.0f || count == int(kWakeSamples)) continue;
+        const glm::vec2 p(w.position - renderOrigin);
+        lo = glm::min(lo, p - 6.0f), hi = glm::max(hi, p + 6.0f);
+        trail[count] = glm::vec4(p, w.forward);
+        wakeData[count++] = {age, w.strength};
+    }
+    glUniform1i(glGetUniformLocation(p, "uWakeCount"), count);
+    if (count) {
+        glUniform4fv(glGetUniformLocation(p, "uWake[0]"), count, glm::value_ptr(trail.front()));
+        glUniform2fv(glGetUniformLocation(p, "uWakeData[0]"), count, glm::value_ptr(wakeData.front()));
+        glUniform4f(glGetUniformLocation(p, "uWakeBounds"), lo.x, lo.y, hi.x, hi.y);
+    }
     glBindTextureUnit(2, envMap);
     glBindTextureUnit(5, depth_.get());
 

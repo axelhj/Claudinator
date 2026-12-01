@@ -172,7 +172,7 @@ void marina(const Scene& s, std::uint64_t seed) {
             const auto code = rng::hash(seed, 0xB047, int(u), i);
             const BoatKind kind = i % 2 == 0 ? BoatKind::Sail : BoatKind::Motor;
             s.boat({u + 4.2f, 0, z + 4.9f}, kind, false, code);
-            if (i != 2) s.boat({u - 4.7f, 0, z + 4.6f}, i % 2 == 0 ? BoatKind::Motor : BoatKind::Sail, false, code + 1);
+            if (i != 4 || (u != -19.0f && u != 17.0f)) s.boat({u - 4.7f, 0, z + 4.6f}, i % 2 == 0 ? BoatKind::Motor : BoatKind::Sail, false, code + 1);
         }
     }
     shed(s, -54, -44, y, 18, 12, 6.5f, {0.40f, 0.57f, 0.60f});

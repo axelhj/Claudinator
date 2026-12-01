@@ -1,0 +1,119 @@
+#include "boat_physics.hpp"
+
+#include "sea.hpp"
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+namespace phys {
+namespace {
+
+float mass(gen::BoatKind kind) { return kind == gen::BoatKind::Sail ? 2200.0f : 1250.0f; }
+
+}  // namespace
+
+Boat::Boat(World& world, gen::BoatKind kind, glm::vec3 at, float yaw)
+    : world_(world), kind_(kind) {
+    const auto size = gen::boatSize(kind_);
+    const glm::vec3 half(size.beam * 0.43f, size.draft * 0.79f, size.length * 0.40f);
+    const auto shape = new JPH::BoxShape(toJolt(half), 0.08f);
+    const JPH::RefConst<JPH::Shape> placed =
+        JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, -0.22f, 0.0f), shape).Create().Get();
+    JPH::BodyCreationSettings body(placed, JPH::RVec3(at.x, at.y, at.z),
+                                   JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw), JPH::EMotionType::Dynamic, layers::kMoving);
+    body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+    body.mMassPropertiesOverride.mMass = mass(kind_);
+    body.mFriction = 0.42f;
+    body.mRestitution = 0.06f;
+    body.mLinearDamping = 0.0f;
+    body.mAngularDamping = 0.48f;
+    body.mAllowSleeping = false;
+    body.mMotionQuality = JPH::EMotionQuality::LinearCast;
+    body_ = world_.bodies().CreateAndAddBody(body, JPH::EActivation::Activate);
+    previous_ = current_ = read();
+}
+
+Boat::~Boat() {
+    world_.bodies().RemoveBody(body_);
+    world_.bodies().DestroyBody(body_);
+}
+
+Boat::Pose Boat::read() const {
+    const auto p = world_.bodies().GetPosition(body_);
+    const auto q = world_.bodies().GetRotation(body_);
+    return {{float(p.GetX()), float(p.GetY()), float(p.GetZ())}, {q.GetW(), q.GetX(), q.GetY(), q.GetZ()}};
+}
+
+glm::vec3 Boat::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
+
+float Boat::heading() const {
+    const auto f = forward();
+    return std::atan2(f.x, -f.z);
+}
+
+glm::mat4 Boat::body(float alpha) const {
+    const glm::vec3 pos = glm::mix(previous_.pos, current_.pos, alpha);
+    return glm::translate(glm::mat4(1.0f), pos) * glm::mat4_cast(glm::slerp(previous_.rot, current_.rot, alpha));
+}
+
+void Boat::afterStep() {
+    previous_ = current_;
+    current_ = read();
+}
+
+void Boat::step(const DriveInput& input, float seconds) {
+    auto& bi = world_.bodies();
+    const float weight = mass(kind_) * 9.81f;
+    const auto size = gen::boatSize(kind_);
+    const glm::vec3 v = velocity(), w = toGlm(bi.GetAngularVelocity(body_));
+    const glm::vec3 f = forward();
+    const float rest = std::min(size.draft * 0.65f, 0.48f);
+    const float spring = weight / (4.0f * rest);
+    const float damper = mass(kind_) * 1.65f;
+
+    // Four waterplane samples create lift and resist pitch and heel. Only immersed
+    // samples provide lift. Their force acts at the hull point, leaving Jolt to resolve contact.
+    float wet = 0.0f;
+    for (const float x : {-0.33f, 0.33f})
+        for (const float z : {-0.35f, 0.35f}) {
+            const glm::vec3 arm = current_.rot * glm::vec3(x * size.beam, -rest, z * size.length);
+            const glm::vec3 p = current_.pos + arm;
+            const float depth = sea::height({p.x, p.z}, seconds) - p.y;
+            if (depth <= 0.0f) continue;
+            const float dy = (v + glm::cross(w, arm)).y;
+            const float lift = std::clamp(spring * depth - damper * dy, 0.0f, weight * 0.8f);
+            bi.AddForce(body_, JPH::Vec3(0.0f, lift, 0.0f), JPH::RVec3(p.x, p.y, p.z));
+            wet += std::min(depth / rest, 1.0f) * 0.25f;
+        }
+    if (wet <= 0.0f) return;
+    const glm::vec3 flat(f.x, 0, f.z);
+    if (glm::dot(flat, flat) < 1e-6f) return;
+    const glm::vec3 along = glm::normalize(flat);
+    const glm::vec3 across = glm::vec3(along.z, 0.0f, -along.x);
+    const float speed = glm::dot(v, along), sideslip = glm::dot(v, across);
+
+    float thrust = std::clamp(input.throttle, -0.32f, 1.0f) * 4.2f;
+    if (kind_ == gen::BoatKind::Sail) {
+        constexpr glm::vec3 wind(5.5f, 0.0f, 3.2f);
+        const glm::vec3 windDir = glm::normalize(wind), apparent = wind - glm::vec3(v.x, 0.0f, v.z);
+        const float reach = glm::smoothstep(-0.74f, -0.27f, glm::dot(windDir, along));
+        thrust = (input.throttle < -0.15f ? 0.0f : 1.25f) * reach;
+        sailAngle_ = std::clamp(std::atan2(-glm::dot(apparent, across), std::abs(glm::dot(apparent, along)) + 0.8f),
+                                -1.08f, 1.08f);
+    }
+    const float brake = input.brake || input.handbrake ? 1.4f : 0.0f;
+    if (brake > 0.0f) thrust = 0.0f;
+    const float drag = (0.20f + 0.013f * std::abs(speed) + brake) * speed;
+    bi.AddForce(body_, toJolt((along * (thrust - drag) - across * (2.1f * sideslip)) * (wet * mass(kind_))));
+    const float steer = std::clamp(input.steer, -1.0f, 1.0f);
+    const float turn = steer * std::clamp(0.12f + std::abs(speed) * 0.085f, 0.12f, 0.65f);
+    bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * wet * mass(kind_) * 3.0f, 0.0f));
+}
+
+}  // namespace phys
