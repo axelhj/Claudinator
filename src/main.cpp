@@ -81,13 +81,13 @@ bool run(const Options& opt) {
 
     // The town builds on a worker (Game is pure) while the renderer compiles and bakes.
     bool quitAsked = false;
-    const auto loading = [&] { loadingFrame(window, quitAsked, "Preparing graphics..."); };
+    const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const auto startGame = [threads](town::RegionFrame frame) {
         return std::async(std::launch::async, [frame, threads] { return std::make_unique<Game>(frame, threads); });
     };
-    const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending, const char* message = "Building the town...") {
-        while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loadingFrame(window, quitAsked, message);
+    const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
+        while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
         return pending.get();
     };
     auto pending = startGame(region);
@@ -210,7 +210,7 @@ bool run(const Options& opt) {
             if (destination->region == world.plan().frame().id) { game->missions.quit(); game->arrive(destination->station, camera); }
             else {
                 auto pending = startGame(town::catalogue(game->seed)[destination->region]);
-                auto next = finishGame(pending, "Building the destination...");
+                auto next = finishGame(pending);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
                 game = std::move(next);
@@ -309,7 +309,7 @@ bool run(const Options& opt) {
             sceneVisible = world.idle() && !renderer.busy() && (!playing || menu.open || play.settled());
             if (!sceneVisible) {
                 ImGui::EndFrame();
-                loadingFrame(window, quitAsked, "Streaming the scene...");
+                loadingFrame(window, quitAsked, true);
                 running = running && !quitAsked;
                 continue;
             }
@@ -317,7 +317,11 @@ bool run(const Options& opt) {
         }
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
-        if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
+        if (opt.act == "map" && acted > 1.0f && !game->map.open()) {
+            const auto& metros = world.plan().metro().metros();
+            if (metros.empty()) game->map.toggle(game->at());
+            else game->map.toggle(metros.front().centre, metros.front().radius * 2.45);
+        }
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f) &&

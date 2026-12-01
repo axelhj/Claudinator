@@ -32,9 +32,9 @@ public:
 
     bool open() const { return open_; }
     // Opens on the player (about 2.5 km tall), or closes.
-    void toggle(glm::dvec2 player) {
+    void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
-        if (open_) centre_ = player, mpp_ = 2500.0 / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
+        if (open_) centre_ = player, mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
     }
 
     // Draws the open map over everything; facing: the player's view direction (xz).
@@ -98,13 +98,13 @@ public:
         // A scale bar and the keys.
         const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));  // 1, 2 or 5 of them
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
-        const float px = float(metres / mpp_), y = size.y - 30.0f;
-        dl->AddRectFilled({16.0f, y - 30.0f}, {std::max(330.0f, 40.0f + px), size.y - 10.0f}, IM_COL32(15, 15, 20, 190));
+        const float px = float(metres / mpp_), y = size.y - 23.0f;
+        dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(425.0f, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
         char text[64];
         std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
-        dl->AddText({30.0f + px, y - 8.0f}, IM_COL32(255, 255, 255, 255), text);
-        dl->AddText({26.0f, y - 24.0f}, IM_COL32(220, 220, 220, 255), "M close   drag to pan   wheel to zoom");
+        dl->AddText({34.0f + px, y - ImGui::GetTextLineHeight() * 0.5f}, IM_COL32(255, 255, 255, 255), text);
+        dl->AddText({26.0f, y - 43.0f}, IM_COL32(220, 220, 220, 255), "M close   drag to pan   wheel to zoom");
     }
 
     // The land within `range` m of the player as a disc of radius r pixels at c, the camera's

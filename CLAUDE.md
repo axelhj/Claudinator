@@ -11,7 +11,8 @@ Keep each current and short; no step history in the docs.
 - Zero warnings (`-Wall -Wextra -Werror`); Debug adds UBSan trap + `_GLIBCXX_ASSERTIONS`.
 - Randomness only via `rng::hash` / `Rng` (`src/rng.hpp`), never std distributions (not portable).
 - Files are UTF-8 with CRLF line endings; keep both when editing.
-- Commit after each step; tag `stage-N` at stage end.
+- Commit after each step; tag `stage-N` at stage end. For Codex-assisted commits, add
+  the Git trailer `Co-authored-by: Codex <codex@openai.com>`.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```

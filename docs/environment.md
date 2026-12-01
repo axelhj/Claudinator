@@ -27,7 +27,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   plans its terrain, towns and roads before streaming. The home region is 164 km square.
   The same 256 m cell grid covers every region. `--region N` selects 0–6 at launch.
 - **Population:** settlements have seeded population targets, up to 12 million for a
-  metropolis. Outside the home region, a settlement links to its nearest earlier
+  metropolis. The regional plan reserves land for downtown and midtown, commercial corridors,
+  inner residential districts, suburbs, upscale hills and waterfront, industry, docks and
+  an airport. Ring freeways and radials link the districts, with arterials about a mile apart.
+  `--region 1 --play --act map --shot PATH` captures the plan at metro scale. Outside the home region, a settlement links to its nearest earlier
   settlement on the same island within 10 km if a road can reach it.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
   a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island

@@ -71,6 +71,29 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
         }
     }
     CHECK((city && town && village && linked && unlinked));
+    const auto& metro = plan.metro();
+    REQUIRE(metro.metros().size() > 1);
+    const auto& primary = metro.metros().front();
+    CHECK(primary.population == 12000000);
+    CHECK(primary.radius >= 30000.0);
+    CHECK(metro.district(primary.centre) == town::District::Downtown);
+    std::array<int, std::size_t(town::District::Count)> uses{};
+    for (const auto& entry : metro.districts())
+        if (entry.second.metro == 0) ++uses[std::size_t(entry.second.use)];
+    CHECK(uses[std::size_t(town::District::Suburb)] * town::kLayoutSize * town::kLayoutSize / 1e6 > 2000.0);
+    for (int i = 1; i < int(town::District::Count); ++i) CHECK(uses[std::size_t(i)] > 0);
+    std::array<int, 3> roads{};
+    for (const auto& road : metro.roads())
+        if (road.metro == 0) {
+            CHECK(plan.island().shore(road.a) > 0.0);
+            CHECK(plan.island().shore(road.b) > 0.0);
+            if (road.kind == town::MetroRoadKind::Arterial)
+                CHECK(std::abs(glm::distance(road.a, road.b) - town::kArterialPitch) < 200.0);
+            ++roads[std::size_t(road.kind)];
+        }
+    CHECK(roads[0] > 600);
+    CHECK(roads[1] > 20);
+    CHECK(roads[2] > 50);
     const grid::CellCoord edge{frame.bounds.halfCells.x - 1, -frame.bounds.halfCells.y};
     CHECK(frame.bounds.contains(edge));
     CHECK_FALSE(grid::inWorld(edge));

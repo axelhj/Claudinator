@@ -26,11 +26,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **75 Regions and true-scale metropolises** (first: the other steps build on it):
-  - **75c Metro layout up front:** a metro's districts at lifelike scale and in real
-    proportions for its population (12 M: a few km² of downtown, midtown and commercial
-    corridors, dense inner residential, thousands of km² of suburban sprawl, upscale hills and
-    waterfront, industrial belts, the docks district (76) on its coast, an airport), and a
-    freeway web (radials and rings) with arterials on a mile grid, all planned up front.
   - **75d Neighbourhoods on demand:** a district's streets and plots are generated per layout
     tile (about 2 km) near the player on the workers, deterministic and cached; plan queries
     (plots, roads, sidewalks, parking) go through the tiles; LOD streaming unchanged. Start-up
@@ -82,3 +77,7 @@ says what it needs.
     elevators), stairs between floors, elevators (a floor by number, like the station lift),
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
+
+- **82 Larger travel regions:** increase each playable region's width and length tenfold.
+  Keep land and water traversable, and check cell keys, terrain streaming and physics
+  precision at the expanded distances.

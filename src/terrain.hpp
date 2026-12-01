@@ -59,7 +59,7 @@ struct Sample {
 
 class Island {
 public:
-    explicit Island(std::uint64_t seed, grid::Bounds bounds = {});
+    explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius);
 
     Sample sample(glm::dvec2 xz) const;
     double height(glm::dvec2 xz) const { return sample(xz).height; }
@@ -78,6 +78,7 @@ public:
     glm::dvec2 beachDir() const { return beachDir_; }  // unit, town centre -> sea
     glm::dvec2 ridgeA() const { return sites_[3].a; }
     glm::dvec2 ridgeB() const { return sites_[3].b; }
+    double mainlandRadius() const { return mainlandRadius_; }
     glm::dvec2 mainCentre() const { return mainCentre_; }
     glm::dvec2 farCentre() const { return farCentre_; }
     // Where the second island's axis crosses the strait: the mainland's coast and the island's.
@@ -115,6 +116,7 @@ private:
     Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;
 
     std::uint64_t seed_;
+    double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     std::array<Site, 4> sites_{};  // the town's island; [3] its mountains
     glm::dvec2 mainCentre_{0.0}, farCentre_{0.0}, straitMain_{0.0}, straitFar_{0.0};

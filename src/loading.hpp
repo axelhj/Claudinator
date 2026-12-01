@@ -1,5 +1,5 @@
 // Starting the UI (ImGui, its font) and the loading frame (GL thread): while the town builds on a worker and the renderer compiles
-// and bakes, the window describes the current work and keeps answering (moved, closed).
+// and bakes, the window shows one loading message and keeps answering (moved, closed).
 // Leaves the bound framebuffer and viewport as it found them (it runs between bakes).
 #pragma once
 
@@ -36,7 +36,7 @@ inline void startUi(SDL_Window* window, SDL_GLContext context) {
 }
 
 // One frame; quit is set if the window was asked to close.
-inline void loadingFrame(SDL_Window* window, bool& quit, const char* text) {
+inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         ImGui_ImplSDL3_ProcessEvent(&event);
@@ -54,7 +54,8 @@ inline void loadingFrame(SDL_Window* window, bool& quit, const char* text) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    const ImVec2 size = ImGui::GetIO().DisplaySize, t = ImGui::CalcTextSize(text);
+    const char* text = streaming ? "Preparing the town .." : "Preparing the town..";
+    const ImVec2 size = ImGui::GetIO().DisplaySize, t = ImGui::CalcTextSize("Preparing the town ..");
     ImGui::GetForegroundDrawList()->AddText(ImVec2((size.x - t.x) * 0.5f, (size.y - t.y) * 0.5f), IM_COL32(220, 220, 220, 255), text);
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

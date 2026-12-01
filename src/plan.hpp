@@ -6,6 +6,7 @@
 #include "airfields.hpp"
 #include "fields.hpp"
 #include "grid.hpp"
+#include "metro.hpp"
 #include "neighbourhood.hpp"
 #include "news.hpp"
 #include "plots.hpp"
@@ -31,6 +32,7 @@ public:
 
     const RegionFrame& frame() const { return frame_; }
     const grid::Bounds& bounds() const { return frame_.bounds; }
+    const MetroLayout& metro() const { return metro_; }
 
     const terrain::Island& island() const { return island_; }
     std::uint64_t seed() const { return island_.seed(); }
@@ -76,6 +78,7 @@ private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
+    MetroLayout metro_;
     std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     RoadNet roads_;
     Railway rail_;

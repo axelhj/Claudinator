@@ -64,7 +64,7 @@ double seaFloor(double shore, double slope) {
 
 }  // namespace
 
-Island::Island(std::uint64_t seed, grid::Bounds bounds) : seed_(seed) {
+Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius) : seed_(seed), mainlandRadius_(mainlandRadius) {
     Rng r(rng::hash(seed, 0x15A4D));
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
@@ -105,12 +105,12 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds) : seed_(seed) {
     // The mainland: its coast kMainlandOverlap inside the island's back coast (a few rounds,
     // as its coves move with its centre).
     const glm::dvec2 join = centre_ - beachDir_ * (coast(-beachDir_) - kMainlandOverlap);
-    mainCentre_ = join - beachDir_ * kMainlandRadius;
+    mainCentre_ = join - beachDir_ * mainlandRadius_;
     for (int i = 0; i < 6; ++i) mainCentre_ -= beachDir_ * mainShore(join);
     placeFarIsland(bounds.half());
     Rng m(rng::hash(seed, 0x3A1A));
-    const glm::dvec2 lo = glm::min(mainCentre_ - 1.3 * kMainlandRadius, farCentre_ - 1.5 * kFarIslandRadius);
-    const glm::dvec2 hi = glm::max(mainCentre_ + 1.3 * kMainlandRadius, farCentre_ + 1.5 * kFarIslandRadius);
+    const glm::dvec2 lo = glm::min(mainCentre_ - 1.3 * mainlandRadius_, farCentre_ - 1.5 * kFarIslandRadius);
+    const glm::dvec2 hi = glm::max(mainCentre_ + 1.3 * mainlandRadius_, farCentre_ + 1.5 * kFarIslandRadius);
     siteLo_ = glm::ivec2(glm::floor(lo / kSitePitch));
     siteN_ = int(std::ceil(std::max(hi.x - lo.x, hi.y - lo.y) / kSitePitch)) + 2;
     for (int j = 0; j < siteN_; ++j)
@@ -140,13 +140,13 @@ double Island::homeShore(glm::dvec2 xz) const { return shoreRelative(seed_, xz -
 double Island::mainShore(glm::dvec2 xz) const {
     const glm::dvec2 q = xz - mainCentre_;
     const double calm = glm::smoothstep(5000.0, 11000.0, glm::length(xz - grid::kTownCentre));
-    const double bound = kMainlandRadius * (1.0 + kCoastNoise * calm) + calm * 1800.0 + 350.0 - glm::length(q);
+    const double bound = mainlandRadius_ * (1.0 + kCoastNoise * calm) + calm * 1800.0 + 350.0 - glm::length(q);
     if (bound < kFarBound) return bound;
     const double coves = 350.0 * noise::fbm(rng::hash(seed_, 32), q / 800.0, 4) - glm::length(q);
-    if (calm <= 0.0) return kMainlandRadius + coves;  // by the town: no bays or capes
+    if (calm <= 0.0) return mainlandRadius_ + coves;  // by the town: no bays or capes
     const double wobble = 0.6 * noise::fbm(rng::hash(seed_, 30), q / 22000.0, 3) +
                           0.4 * noise::fbm(rng::hash(seed_, 31), q / 6000.0, 4);
-    return kMainlandRadius * (1.0 + kCoastNoise * calm * std::clamp(2.6 * wobble, -1.0, 1.0)) +
+    return mainlandRadius_ * (1.0 + kCoastNoise * calm * std::clamp(2.6 * wobble, -1.0, 1.0)) +
            calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
 
@@ -161,7 +161,7 @@ void Island::placeFarIsland(glm::dvec2 half) {
         const double front = glm::dot(dir, beachDir_);
         if (front < 0.35 || front > 0.75) continue;
         double coast = 0.0;  // the outermost crossing along the axis
-        for (double d = 0.5 * kMainlandRadius; d < 1.8 * kMainlandRadius; d += 50.0)
+        for (double d = 0.5 * mainlandRadius_; d < 1.8 * mainlandRadius_; d += 50.0)
             if (mainShore(mainCentre_ + dir * d) >= 0.0) coast = d;
         straitMain_ = mainCentre_ + dir * coast;
         straitFar_ = straitMain_ + dir * kStrait;

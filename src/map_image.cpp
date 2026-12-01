@@ -3,6 +3,7 @@
 #include "terrain.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace town {
@@ -24,6 +25,19 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
         std::uint8_t* v = &out[(std::size_t(y) * std::size_t(size) + std::size_t(x)) * 4];
         for (int k = 0; k < 3; ++k) v[k] = std::uint8_t(std::clamp(glm::mix(v[k] / 255.0, c[k], a), 0.0, 1.0) * 255.0 + 0.5);
     };
+    constexpr std::array<glm::dvec3, std::size_t(District::Count)> districts{{
+        {0.0, 0.0, 0.0}, {0.78, 0.42, 0.54}, {0.64, 0.46, 0.58}, {0.89, 0.62, 0.29},
+        {0.90, 0.77, 0.51}, {0.69, 0.70, 0.51}, {0.38, 0.64, 0.48}, {0.56, 0.56, 0.64},
+        {0.35, 0.61, 0.69}, {0.66, 0.68, 0.78}
+    }};
+    for (const auto& entry : plan.metro().districts()) {
+        const DistrictTile& tile = entry.second;
+        const glm::dvec2 start = glm::dvec2(tile.cell) * kLayoutSize;
+        const glm::ivec2 lo(glm::clamp(glm::ceil(mapPixel(start, size) - 0.5), 0.0, double(size)));
+        const glm::ivec2 hi(glm::clamp(glm::ceil(mapPixel(start + kLayoutSize, size) - 0.5), 0.0, double(size)));
+        for (int y = lo.y; y < hi.y; ++y)
+            for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65);
+    }
     // Plots: light blocks (a square paler still).
     for (const Plot& p : plan.plots()) {
         glm::dvec2 lo(1e18), hi(-1e18);
@@ -71,6 +85,11 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
             const glm::dvec3 c = street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
             for (std::size_t i = 1; i < road.pts.size(); ++i) stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
         }
+    for (const MetroRoad& road : plan.metro().roads()) {
+        const bool arterial = road.kind == MetroRoadKind::Arterial;
+        stroke(road.a, road.b, arterial ? 0.4 : 0.8,
+               [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(0.99, 0.64, 0.23); });
+    }
     // The railway: dark, dashed white where it is open (not in a tunnel); its stations.
     const Railway& rail = plan.railway();
     for (std::size_t i = 0; i < rail.pts.size(); ++i) {

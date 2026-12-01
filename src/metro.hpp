@@ -1,0 +1,67 @@
+// The metro's regional land use and major roads, planned before its neighbourhoods stream.
+#pragma once
+
+#include "grid.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+namespace terrain { class Island; }
+
+namespace town {
+
+struct Town;
+
+inline constexpr double kLayoutSize = 2048.0;
+inline constexpr double kArterialPitch = 1609.344;  // 1 mile in metres
+
+enum class District : std::uint8_t {
+    Rural, Downtown, Midtown, Commercial, InnerResidential, Suburb, Upscale, Industrial, Docks, Airport, Count
+};
+
+struct Metro {
+    int town;
+    int population;
+    glm::dvec2 centre;
+    double radius;
+};
+
+struct DistrictTile {
+    glm::ivec2 cell;
+    std::size_t metro;
+    District use;
+};
+
+enum class MetroRoadKind : std::uint8_t { Arterial, Radial, Ring };
+
+struct MetroRoad {
+    glm::dvec2 a, b;
+    MetroRoadKind kind;
+    std::size_t metro;
+};
+
+inline glm::ivec2 layoutAt(glm::dvec2 p) { return glm::ivec2(glm::floor(p / kLayoutSize)); }
+inline glm::dvec2 layoutCentre(glm::ivec2 cell) { return (glm::dvec2(cell) + 0.5) * kLayoutSize; }
+
+class MetroLayout {
+public:
+    const DistrictTile* tile(glm::ivec2 cell) const;
+    District district(glm::dvec2 p) const;
+    const auto& metros() const { return metros_; }
+    const auto& districts() const { return districts_; }
+    const auto& roads() const { return roads_; }
+
+private:
+    friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds);
+    std::vector<Metro> metros_;
+    std::unordered_map<std::uint64_t, DistrictTile> districts_;
+    std::vector<MetroRoad> roads_;
+};
+
+MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds);
+
+}  // namespace town

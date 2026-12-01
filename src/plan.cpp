@@ -9,9 +9,10 @@ Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSee
 
 Plan::Plan(const RegionFrame& frame)
     : frame_(frame),
-      island_(frame.terrainSeed, frame.bounds),
+      island_(frame.terrainSeed, frame.bounds, frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius),
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),
+      metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds)),
       airfields_(placeAirfields(island_, hoods_, towns_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_)),
       rail_(buildRailway(island_, hoods_, towns_, airfields_, roads_)),

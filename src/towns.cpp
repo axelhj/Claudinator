@@ -182,7 +182,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             }
         }
     };
-    const double farReach = terrain::kFarIslandRadius * 1.3, mainReach = terrain::kMainlandRadius * 1.25;
+    const double farReach = terrain::kFarIslandRadius * 1.3, mainReach = island.mainlandRadius() * 1.25;
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x705A, false), false, Kind::City, kCities);
     settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, Kind::City, kIslandCities);
     settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);

@@ -197,7 +197,8 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         const double a = kTwoPi * k / kRailAngles;
         const glm::dvec2 d(std::cos(a), std::sin(a));
         double coast = -1.0;
-        for (double r = 50000.0; r > 2000.0 && coast < 0.0; r -= 200.0)
+        const double reach = std::max(50000.0, std::ceil(island.mainlandRadius() * 1.6 / 200.0) * 200.0);
+        for (double r = reach; r > 2000.0 && coast < 0.0; r -= 200.0)
             if (land(c + d * r) > 0.0) coast = r;
         for (const double in : {1.0, 1.7, 2.7, 4.0}) {
             const glm::dvec2 p = c + d * (coast - kRailInland * in);
