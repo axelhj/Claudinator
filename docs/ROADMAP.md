@@ -33,16 +33,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **80 Interiors** (only for the building the player has entered):
-  - **80b Layouts:** rooms and halls by type (house: living room, kitchen, bedrooms; shop: the
-    floor and a back room; office: open plan round a core; tower: a core with stairs and
-    elevators), stairs between floors, elevators (a floor by number, like the station lift),
-    a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
-    is generated when the player reaches it. Give selected larger offices and towers a
-    two-storey atrium with one partial upper floor. A few taller towers can use three
-    storeys with two partial upper floors. Match outward views to façade windows in most
-    enterable buildings. Tests cover room bounds, stairs, and floor openings.
-
 - **82 Aircraft handling (draft, needs more planning):** increase coast-down drag at 0% throttle for aeroplanes and
   helicopters. The helicopter should descend at minimum input, with the governor and
   near-ground lift behaving consistently. Aeroplanes should brake at 0% after runway

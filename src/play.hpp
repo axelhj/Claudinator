@@ -69,6 +69,9 @@ public:
     bool toggleInterior();
     const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
     bool insideBuilding() const;
+    int interiorFloor() const { return interior_ ? interior_->floor : 0; }
+    bool atLift() const;
+    bool takeLift(int floor);
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.
     // look = mouse pixels this frame. Aiming turns the body to the camera and draws the item.
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
@@ -192,6 +195,7 @@ private:
         JPH::BodyID replaced;
         std::vector<JPH::BodyID> bodies;
         grid::CellCoord cell;
+        int floor = 0;
     };
     void closeInterior();
     bool openInterior(glm::vec2 input);

@@ -52,6 +52,12 @@ public:
             centre_ += under - world(io.MousePos);
         }
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
+        const auto& harbours = plan_.harbours();
+        if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
+            centre_ = harbours[nextHarbour_ % harbours.size()].gate();
+            ++nextHarbour_;
+            mpp_ = 1600.0 / std::max(1.0f, size.y);
+        }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
 
         ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -92,18 +98,33 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
+        for (const town::Harbour& harbour : harbours) {
+            const ImVec2 p = screen(harbour.gate());
+            if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) continue;
+            const char* label = harbour.terminal() ? "Cargo port" : "Marina";
+            const ImVec2 text(p.x + 12.0f, p.y - ImGui::GetTextLineHeight() * .5f);
+            const ImVec2 extent = ImGui::CalcTextSize(label);
+            dl->AddCircleFilled(p, 8.0f, IM_COL32(0, 0, 0, 225));
+            dl->AddCircleFilled(p, 5.0f, IM_COL32(109, 225, 233, 255));
+            dl->AddRectFilled({text.x - 4.0f, text.y - 2.0f},
+                              {text.x + extent.x + 4.0f, text.y + extent.y + 2.0f}, IM_COL32(15, 20, 28, 235), 4.0f);
+            dl->AddText(text, IM_COL32(177, 245, 249, 255), label);
+        }
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
         // A scale bar and the keys.
         const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));  // 1, 2 or 5 of them
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
-        dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(425.0f, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
+        const char* keys = harbours.empty() ? "M close   drag to pan   wheel to zoom" :
+                                              "M close   drag to pan   wheel to zoom   H harbours";
+        const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
+        dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
         char text[64];
         std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
         dl->AddText({34.0f + px, y - ImGui::GetTextLineHeight() * 0.5f}, IM_COL32(255, 255, 255, 255), text);
-        dl->AddText({26.0f, y - 43.0f}, IM_COL32(220, 220, 220, 255), "M close   drag to pan   wheel to zoom");
+        dl->AddText({26.0f, y - 43.0f}, IM_COL32(220, 220, 220, 255), keys);
     }
 
     // The land within `range` m of the player as a disc of radius r pixels at c, the camera's
@@ -192,6 +213,7 @@ private:
     }
 
     Layer layers_[2];
+    std::size_t nextHarbour_ = 0;
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};

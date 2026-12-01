@@ -13,6 +13,8 @@ enum class InteriorUse { House, Shop, Office, Tower };
 struct InteriorFloor {
     Footprint bounds;
     float base, top;
+    FacadeSpec facade;
+    int storey;
 };
 
 struct InteriorPlan {
@@ -23,6 +25,10 @@ struct InteriorPlan {
     std::vector<InteriorFloor> floors;
     glm::vec3 door;
     glm::vec3 aperture;
+    std::optional<Footprint> stairs, atrium;
+    int atriumStoreys = 0;
+    int floorAt(float localY) const;
+    glm::vec3 liftAt(int floor) const;
     glm::vec3 local(glm::dvec3 world) const;
     glm::dvec3 world(glm::vec3 local) const;
 };
@@ -34,7 +40,18 @@ struct InteriorGeometry {
     CellColliders collision;
 };
 
-InteriorGeometry interiorShell(const InteriorPlan& plan);
+enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby };
+struct InteriorRoom { RoomUse use; Footprint bounds; };
+struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
+struct InteriorLayout {
+    std::vector<InteriorRoom> rooms;
+    std::vector<InteriorPart> parts;
+};
+
+void planInteriorCore(InteriorPlan& plan);
+InteriorLayout interiorLayout(const InteriorPlan& plan, int floor);
+std::vector<InteriorPart> interiorStairs(const InteriorPlan& plan, int from);
+InteriorGeometry interiorShell(const InteriorPlan& plan, int detail = 0);
 inline constexpr std::uint32_t kIndoorSurface = 0x7FFFE130u;
 
 }  // namespace gen

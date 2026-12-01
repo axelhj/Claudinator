@@ -48,3 +48,6 @@ The tree model switches to medium detail at 102 m and a solid crown at 270 m.
 Road cell loading peaked at three pending jobs and 151.7 MiB before and after the
 change. The home queue peaked at seven and memory stayed near 209 MiB. The road
 retest peaked at 36.87 ms and the first pass had a single 658.62 ms stall.
+
+The stage 80 home flyover averaged 62 FPS, 16.14 ms per frame and 25.74 ms at p99.
+The queue peaked at seven cells and resident cell meshes peaked at 208.9 MiB.

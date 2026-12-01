@@ -65,11 +65,36 @@ bool Play::toggleInterior() {
     return openInterior(glm::vec2(0.0f));
 }
 
+bool Play::atLift() const {
+    if (!onFoot() || !insideBuilding() || interior_->plan.use != gen::InteriorUse::Tower) return false;
+    const auto& p = interior_->plan;
+    const glm::vec3 at = p.local(glm::dvec3(player_->feet()));
+    return glm::distance(at, p.liftAt(p.floorAt(at.y))) < 1.45f;
+}
+
+bool Play::takeLift(int floor) {
+    if (!atLift() || floor < 0 || floor >= int(interior_->plan.floors.size())) return false;
+    player_->teleport(glm::vec3(interior_->plan.world(interior_->plan.liftAt(floor))));
+    follow_.snap(player_->feet(), player_->yaw());
+    return true;
+}
+
 void Play::updateInterior(const phys::PlayerInput& input) {
     if (interior_) {
         if (spawnPending_ || !player_ || (!insideBuilding() &&
             glm::distance(glm::dvec3(player_->feet()), interior_->plan.world(interior_->plan.door)) > 2.8))
             closeInterior();
+        else if (insideBuilding()) {
+            auto& in = *interior_;
+            const int floor = in.plan.floorAt(in.plan.local(glm::dvec3(player_->feet())).y);
+            if (floor != in.floor) {
+                auto geometry = gen::interiorShell(in.plan, floor);
+                auto bodies = world_.addStatic(geometry.collision);
+                world_.remove(in.bodies);
+                in.bodies = std::move(bodies);
+                in.floor = floor;
+            }
+        }
     } else if (glm::dot(input.move, input.move) > .01f) {
         openInterior(input.move);
     }

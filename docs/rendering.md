@@ -207,6 +207,15 @@ levels in red, green and blue.
     finer than a pixel). `pbr.vert` mixes a parked car's position into the seed, so each has
     its own.
 
+## Building interiors
+
+One active building at a time has an interior mesh fitted to its seeded exterior
+footprint, tiers and floor heights. The open doorway cuts through the exterior
+mesh. Interior wall openings line up with façade bays, giving outward views while
+the outside continues to use the normal window material. Interior surfaces use
+their own lighting, with ceiling fixtures and independent shading from sunlight.
+Stairwells and atriums cut real openings in the floor slabs.
+
 ## Trees and plants
 
 The most fought-over part of the renderer: plants are where looks and frame time pull

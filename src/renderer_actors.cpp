@@ -258,7 +258,7 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
     if (fenceHoles_.size() > kFenceHoles) fenceHoles_.resize(kFenceHoles);  // the shader's array
 }
 
-void Renderer::setInterior(const gen::InteriorPlan* plan) {
+void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {
     if (!plan) {
         if (interior_) {
             interior_.reset();
@@ -266,9 +266,10 @@ void Renderer::setInterior(const gen::InteriorPlan* plan) {
         }
         return;
     }
-    if (interior_ && interior_->seed == plan->seed && interior_->origin == plan->origin) return;
+    if (interior_ && interior_->seed == plan->seed && interior_->origin == plan->origin && detail == interiorDetail_) return;
     interior_ = *plan;
-    const auto shell = gen::interiorShell(*plan);
+    interiorDetail_ = detail;
+    const auto shell = gen::interiorShell(*plan, detail);
     std::vector<anim::SkinVertex> vertices;
     vertices.reserve(shell.mesh.size());
     for (const Vertex& x : shell.mesh) {

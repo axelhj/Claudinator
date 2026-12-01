@@ -167,6 +167,15 @@ inline void scriptedWalk(const Options& opt, Play& play, Camera& camera, phys::P
         input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
 
+inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
+    if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
+    const auto& p = *play.interior();
+    const auto& b = p.floors.front().bounds;
+    const glm::vec3 at(p.world({glm::mix(b.min.x, b.max.x, .19f), p.door.y + 1.8f,
+                               glm::mix(b.min.y, b.max.y, .24f)}));
+    camera.lookAt(at);
+}
+
 inline void demoCarHit(Play& play, float yaw) {
     play.hurtPlayer(.73f);
     play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});

@@ -150,6 +150,7 @@ bool run(const Options& opt) {
                 case SDL_EVENT_QUIT: running = false; break;
                 case SDL_EVENT_KEY_DOWN:
                     if (tickets.open()) { if (!event.key.repeat) destination = tickets.key(event.key.key); break; }
+                    if (playing && game->lift.key(play, event.key.key)) break;
                     if (event.key.key == SDLK_ESCAPE) {
                         if (opt.menu()) {  // toggles the menu in game; the start menu stays
                             menu.open = !(menu.open && menu.inGame);
@@ -167,7 +168,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
-                        else if (!game->accept() && !play.toggleInterior()) play.toggleCar();
+                        else game->interact();
                     }
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && playing) play.flipCar();
@@ -254,7 +255,7 @@ bool run(const Options& opt) {
                 populateScene(play, camera, dt);
             }
         } else if (playing) {
-            phys::PlayerInput in = readPlayerInput(camera.yaw);
+            phys::PlayerInput in = game->lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw);
             scriptedWalk(opt, play, camera, in, acted);
             if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
@@ -283,6 +284,7 @@ bool run(const Options& opt) {
             play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
             game->updateMissions(dt, camera);
+            scriptedInteriorView(opt, play, camera, acted);
             if (opt.act == "train" && !play.riding() && trainHere(play)) play.board(200.0f);
             if (opt.act == "train" && play.riding()) rode += dt;
             if (opt.act == "watch" || (opt.act == "train" && !play.riding())) camera = viewCamera;

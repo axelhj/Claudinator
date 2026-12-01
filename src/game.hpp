@@ -6,6 +6,7 @@
 #include "missions/givers.hpp"
 #include "camera.hpp"
 #include "hud.hpp"
+#include "interior_ui.hpp"
 #include "map_view.hpp"
 #include "trophy_draw.hpp"
 #include "people.hpp"
@@ -28,6 +29,7 @@ struct Game {
     missions::Director missions;
     missions::Givers givers{people};
     MapView map;
+    LiftPanel lift;
     sea::Shipping shipping;
     Game(const town::RegionFrame& frame, int threads)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
@@ -92,6 +94,10 @@ struct Game {
         if (givers.talking() >= 0) camera.pos = glm::vec3(eye), camera.lookAt(glm::vec3(target));
     }
     // E while a giver talks: takes the job. False if nobody talks.
+    void interact() {
+        if (!accept() && !lift.show(play) && !play.toggleInterior()) play.toggleCar();
+    }
+
     bool accept() {
         const int id = givers.talking();
         givers.stopTalk();
@@ -128,6 +134,7 @@ struct Game {
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
         hud::health(play.health(), play.deathFade());
+        lift.draw(play);
         if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
@@ -176,7 +183,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     if (playing) g.play.weaponDraws(camera, weapons);
     r.setVehicles(cars, planes, trains, boats, weapons);
     r.setBoatWake(g.play.wake());
-    r.setInterior(playing ? g.play.interior() : nullptr);
+    r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});

@@ -70,7 +70,17 @@ Walk toward a front door or press E at the threshold. Houses, shopfronts,
 offices and towers with regular façades can open. The active building uses
 walkable floors at its exterior storey heights and an indoor lighting model.
 Walk back through the door to close it. Use 6 for an eye-level view indoors.
-Exterior windows keep their shader interiors when viewed from the street.
+
+Houses have a hall, bedrooms, a kitchen and a living area. Shops have a sales
+floor and stockroom. Offices and towers group desks around a circulation core.
+Stairs connect the storeys. In towers, press E at the elevator panel, type a floor
+number and press Enter. Floor 1 is the ground floor. The current floor and its
+neighbours get their room detail as you move.
+
+Some larger offices and towers have a two-storey atrium with one partial floor.
+Selected taller towers have a three-storey atrium with two partial floors. You can
+see the town through interior window openings. The window collision still blocks
+the player. From the street, the building keeps its exterior window shading.
 
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
@@ -231,7 +241,8 @@ pure, with Jolt and no GL, and tested.
 
 - The motorboat and sailboat are at the ends of the marina pontoons. E boards the nearby
   boat and steps ashore again near a dock or beach at low speed. Use the `motorboat`
-  and `sailboat` views to start on their pontoons.
+  and `sailboat` views to start on their pontoons. Open the map with M and press H
+  to centre it on the cargo port or marina.
 - W and S control the motor's throttle and reverse. A and D steer, Space slows the
   boat, and S spills the sail. The sail trims itself to a fixed wind and loses drive
   into the wind. The follow camera and keys 5–8 work from either boat.
