@@ -3,6 +3,7 @@
 #pragma once
 
 #include "gen/aircraft.hpp"
+#include "gen/boat.hpp"
 #include "gen/plants.hpp"
 #include "gen/train.hpp"
 
@@ -54,4 +55,11 @@ struct AircraftDraw {
 struct TrainDraw {
     glm::dvec3 origin{0.0};
     std::array<glm::mat4, gen::kTrainCars> joints{};
+};
+
+struct BoatDraw {
+    gen::BoatKind kind = gen::BoatKind::Motor;
+    std::uint64_t seed = 0;
+    glm::dvec3 origin{0.0};
+    glm::mat4 rotation{1.0f};
 };

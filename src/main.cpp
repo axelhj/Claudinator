@@ -290,6 +290,7 @@ bool run(const Options& opt) {
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }
+        const double now = double(SDL_GetTicks()) / 1000.0;
         {
             glm::dvec3 feet;
             std::vector<glm::mat4> joints;
@@ -302,7 +303,7 @@ bool run(const Options& opt) {
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
             renderer.setCharacters(variants, feetOf, joints, glm::dvec3(camera.pos));
-            feedRenderer(renderer, *game, playing);
+            feedRenderer(renderer, *game, playing, camera, float(now));
         }
 
         streamWorld(world, renderer, camera, kUploadBudget, !sceneVisible);
@@ -374,7 +375,6 @@ bool run(const Options& opt) {
         if (opt.shot.empty()) dayClock += dt;  // shots keep the time they were given
         renderer.setDaylight(dayclock::at(dayClock));
         // Shots freeze the cloud clock, so the sky is the same every run.
-        const double now = double(SDL_GetTicks()) / 1000.0;
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s

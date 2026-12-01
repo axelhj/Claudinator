@@ -1,18 +1,17 @@
 #version 460 core
-// Sea surface over the opaque scene. Waves are only in the normal: a sum of directional sine
-// waves with deep-water speeds, each faded out once it is shorter than a few pixels (the far
-// sea turns into a rougher mirror instead of aliasing). Fresnel mixes sky reflection (env
+// Sea surface over the opaque scene. Displaced swell comes from the vertex grid, while
+// shorter waves add normal detail and fade by screen footprint. Fresnel mixes sky reflection (env
 // cubemap) with light scattered in the water; the scene behind is seen through water whose
 // thickness comes from the copied scene depth, red fading first. Foam where it is shallow.
 // Dual-source blending: final = oColor + (1 - oOpacity) * scene, per channel.
 #include "common.glsl"
 #include "clouds.glsl"
+#include "sea_swell.glsl"
 
 in vec3 vWorldPos;
 
 uniform vec3 uCameraPos;
 uniform vec2 uRenderOrigin;  // world xz of the render-space origin
-uniform float uTime;         // seconds
 uniform float uCloudTime;    // seconds on the cloud clock (clouds.glsl)
 uniform mat4 uInvViewProj;
 layout(binding = 2) uniform samplerCube uEnvMap;
@@ -22,11 +21,10 @@ layout(location = 0, index = 0) out vec4 oColor;
 layout(location = 0, index = 1) out vec4 oOpacity;
 
 const int kWaves = 20;
-const float kWind = 0.6;                               // radians, mean wave direction
+uniform vec4 uChop[kWaves];  // kx, kz, angular frequency, steepness
+uniform float uChopTotal;
 const vec3 kExtinction = vec3(0.32, 0.075, 0.06);      // per metre of water
 const vec3 kScatter = vec3(0.012, 0.045, 0.05);        // in-scattering "albedo" of deep water
-
-float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 
 float hash2(ivec2 c) {  // integer hash: exact at any world position
     uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u;
@@ -49,21 +47,22 @@ float valueNoise(vec2 p) {
 
 // Surface slope (dy/dx, dy/dz) at world xz; `footprint` = metres per pixel. `lost` returns how
 // much steepness was faded out, which becomes roughness.
-vec2 waveSlope(vec2 p, float footprint, out float lost) {
+vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
     vec2 slope = vec2(0.0);
-    lost = 0.0;
-    float len = 60.0;
-    for (int i = 0; i < kWaves; ++i, len *= 0.82) {
-        float k = 2.0 * PI / len;
-        float angle = kWind + (hash1(float(i) + 0.5) - 0.5) * 2.8;
-        vec2 d = vec2(cos(angle), sin(angle));
-        // amplitude * k: long swells stay gentle (they would read as stripes), chop is steeper
-        float steep = mix(0.05, 0.14, float(i) / float(kWaves - 1)) *
-                      (0.6 + 0.4 * hash1(float(i) + 7.5));
-        float fade = smoothstep(2.0, 5.0, len / footprint);
-        float phase = k * dot(d, p) - sqrt(9.81 * k) * uTime + 6.2832 * hash1(float(i) + 3.1);
-        slope += steep * fade * cos(phase) * d;
-        lost += steep * (1.0 - fade);
+    lost = uChopTotal;
+    vec2 drift = 17.0 * (vec2(valueNoise(p / 97.0), valueNoise(p / 89.0 + vec2(71.0, 37.0))) - 0.5);
+    for (int i = 0; i < kWaves; ++i) {
+        vec4 w = uChop[i];
+        float len = 2.0 * PI * 9.81 / (w.z * w.z);
+        if (len <= 1.5 * footprint) break;
+        float along = max(abs(dot(w.xy, dx)), abs(dot(w.xy, dy)));
+        float fade = smoothstep(3.0, 7.0, 2.0 * PI / max(along, 1e-3));
+        fade *= smoothstep(1.5, 3.0, len / footprint);
+        lost -= w.w * fade;
+        if (fade > 0.0) {
+            float phase = dot(w.xy, p + drift) - w.z * uTime + 2.399963 * i;
+            slope += w.xy * (len / (2.0 * PI) * w.w * fade * cos(phase));
+        }
     }
     // Drifting noise chop breaks up the regular crests of the sines.
     for (int o = 0; o < 2; ++o) {
@@ -97,7 +96,8 @@ void main() {
     float footprint = max(length(fwidth(vWorldPos.xz)), 1e-3);
 
     float lost;
-    vec2 s = waveSlope(world, footprint, lost);
+    vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
+    vec2 s = waveSlope(world, dx, dy, footprint, lost) + swellSlope(world, toCam.xz);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));  // no back-facing normals
     float roughness = clamp(0.03 + 0.6 * lost, 0.03, 0.4);
@@ -105,7 +105,7 @@ void main() {
     // How much water the eye looks through, and how deep it is under the scene point.
     vec3 scene = scenePosition();
     float thickness = max(length(scene - uCameraPos) - dist, 0.0);
-    float depth = max(-scene.y, 0.0);
+    float depth = max(vWorldPos.y - scene.y, 0.0);
     vec3 T = exp(-kExtinction * thickness);
 
     // Sky reflection (the reflected ray never dips below the horizon) and the sun's glint.
@@ -120,7 +120,8 @@ void main() {
     float NdotH = max(dot(n, h), 0.0), NdotL = max(dot(n, kSunDir), 0.0);
     float D = a * a / (PI * pow(NdotH * NdotH * (a * a - 1.0) + 1.0, 2.0));
     float cloud = cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
-    vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * F / max(4.0 * NdotV, 1e-3);
+    float masking = 2.0 * NdotV / (NdotV + sqrt(a * a + (1.0 - a * a) * NdotV * NdotV));
+    vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * F * masking / max(4.0 * NdotV, 1e-3);
 
     // Light scattered back out of the water body.
     vec3 light = kSunColor * kSunIlluminance * cloud * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));

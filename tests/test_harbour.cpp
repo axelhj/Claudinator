@@ -2,6 +2,8 @@
 #include "gen/harbour.hpp"
 #include "mesh.hpp"
 #include "shared_plan.hpp"
+#include "sea.hpp"
+#include "shipping.hpp"
 
 #include <doctest.h>
 
@@ -55,5 +57,29 @@ TEST_CASE("boat models sit across their waterline and give the bow room") {
         CHECK(high->pos.y > size.deck);
         for (const auto& x : vertices)
             REQUIRE(glm::dot(x.normal, x.normal) == doctest::Approx(1.0f).epsilon(0.001f));
+    }
+}
+
+TEST_CASE("the coastal routes stay at sea and the vessels follow the same fixed swell") {
+    const auto& plan = plan42();
+    const sea::Shipping shipping(plan);
+    REQUIRE(shipping.routes().size() == 3);
+    for (const auto& route : shipping.routes()) {
+        REQUIRE(route.arc.size() == route.path.size());
+        REQUIRE(route.arc.back() > 200.0);
+        CHECK(glm::distance(route.at(0.0), route.at(route.arc.back())) < 1e-8);
+        const auto size = gen::boatSize(route.kind);
+        bool changingWaterline = false;
+        for (float t = 0.0f; t <= float(route.arc.back() / route.speed); t += 2.0f) {
+            const auto pose = route.pose(t);
+            const glm::dvec2 p(pose.origin.x, pose.origin.z);
+            CHECK(plan.island().ground(p) + size.draft < 0.0);
+            CHECK(pose.origin.y == doctest::Approx(sea::height(p, t)));
+            const glm::vec3 up(pose.rotation[1]), forward(pose.rotation[2]);
+            CHECK(glm::length(up) == doctest::Approx(1.0f));
+            CHECK(glm::dot(up, forward) == doctest::Approx(0.0f).epsilon(0.00001f));
+            changingWaterline = changingWaterline || std::abs(pose.origin.y - route.pose(0.0f).origin.y) > 0.1;
+        }
+        CHECK(changingWaterline);
     }
 }

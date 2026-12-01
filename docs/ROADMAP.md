@@ -6,7 +6,7 @@ own, each at least about 11 min of work.
 
 ## Known issues
 - **Look:**
-  - Ocean swells streak at grazing angles.
+  - Some water reflections still streak at grazing angles.
   - Asphalt looks navy in sun.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
@@ -26,11 +26,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **76 Docks district and the sea** (a district of a coastal region, not tied to one city):
-  - **76b Ships and swell:** freighters, sailboats and motorboats moving on fixed paths (in
-    and out of the docks, along the coast), riding the waves; a long-period swell (100-200 m
-    waves, 10-14 s) in the ocean, the same on the CPU so boats ride it (and the grazing-angle
-    streaks in Known issues looked at).
 - **77 Drivable boats:** Jolt buoyancy, a motorboat and a small sailboat (wind from one
   direction, the sail trimmed itself), boarding at a pontoon with E, a wake, a follow camera;
   tests (floats level, top speed, turns, beaches).

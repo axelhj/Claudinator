@@ -17,7 +17,11 @@ How the world is drawn and streamed, and why it is drawn that way.
   ([trees and plants](#trees-and-plants)).
 - **Windows:** interior-mapped. Painted mullions are box-filtered.
 - **Shadows:** the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
-- **Sea:** a quad round the camera (50 km) that reads a copy of the scene depth.
+- **Sea:** nested grids follow the camera and read a copy of the scene depth. Near
+  grids displace 104–196 m swells with 10–14 s periods. The distant surface fades flat.
+  Short waves bend the normal, filtered along their direction on screen. Reflection
+  masking reduces bright streaks at grazing angles. The CPU and GPU share the swell
+  terms, so vessels pitch and roll with the same passing crests.
 - **Sky and clouds:** come after the scene ([sky and clouds](#sky-and-clouds)).
 - **Mission markers** (`markers`): additive light after the sea, depth-tested but not
   written. Built on the CPU each frame and pulled from a storage buffer.

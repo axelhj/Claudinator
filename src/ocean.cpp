@@ -1,9 +1,31 @@
 #include "ocean.hpp"
+#include "rng.hpp"
+#include "sea.hpp"
 
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cstdio>
 #include <cstdlib>
+
+namespace {
+
+const std::array<glm::vec4, 20>& chopTerms() {
+    static const std::array<glm::vec4, 20> terms = [] {
+        std::array<glm::vec4, 20> out;
+        float length = 34.0f;
+        Rng r(0x5E4C);
+        for (std::size_t i = 0; i < out.size(); ++i, length *= 0.82f) {
+            const float k = 2.0f * std::numbers::pi_v<float> / length;
+            const float angle = 0.6f + r.uniform(-1.4f, 1.4f);
+            const float steep = glm::mix(0.05f, 0.14f, float(i) / float(out.size() - 1)) * r.uniform(0.6f, 1.0f);
+            out[i] = {k * std::cos(angle), k * std::sin(angle), std::sqrt(9.81f * k), steep};
+        }
+        return out;
+    }();
+    return terms;
+}
+
+}  // namespace
 
 void Ocean::copyDepth(GLuint sceneFbo, glm::ivec2 size) {
     if (size != size_) {
@@ -41,6 +63,16 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     glUniform2f(glGetUniformLocation(p, "uRenderOrigin"), float(renderOrigin.x),
                 float(renderOrigin.y));
     glUniform1f(glGetUniformLocation(p, "uTime"), seconds);
+    const auto& waves = sea::swellTerms();
+    glUniform4fv(glGetUniformLocation(p, "uSwell[0]"), GLsizei(waves.size()), glm::value_ptr(waves.front()));
+    const auto& chop = chopTerms();
+    glUniform4fv(glGetUniformLocation(p, "uChop[0]"), GLsizei(chop.size()), glm::value_ptr(chop.front()));
+    static const float totalChop = [&] {
+        float total = 0.0f;
+        for (const auto& w : chop) total += w.w;
+        return total;
+    }();
+    glUniform1f(glGetUniformLocation(p, "uChopTotal"), totalChop);
     glUniform1f(glGetUniformLocation(p, "uCloudTime"), cloudSeconds);
     glBindTextureUnit(2, envMap);
     glBindTextureUnit(5, depth_.get());
@@ -51,7 +83,7 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC1_COLOR);
     glBindVertexArray(emptyVao);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 32 * 32 * 6, 5);  // ocean.vert
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);

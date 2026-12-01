@@ -2,6 +2,7 @@
 #include "renderer.hpp"
 
 #include "gen/car.hpp"
+#include "mesh.hpp"
 #include "gen/fence.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -45,7 +46,7 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
 }
 
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
-                           const std::vector<TrainDraw>& trains) {
+                           const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -138,6 +139,27 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         Batch& b = batches[kTrainKey];
         b.origins.push_back(d.origin);
         b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
+    }
+    for (const BoatDraw& d : boats) {
+        const std::uint64_t key = 3ull << 48 | std::uint64_t(d.kind) << 40 | (d.seed & 0xFFFFFFFFFFull);
+        Skinned& s = vehicles_[key];
+        if (!s.ready()) {
+            std::vector<Vertex> source;
+            MeshBuilder mesh(source);
+            gen::addBoat(mesh, d.kind, d.seed, 0);
+            std::vector<anim::SkinVertex> vertices;
+            vertices.reserve(source.size());
+            for (const Vertex& x : source) {
+                anim::SkinVertex v;
+                v.pos = x.pos, v.normal = x.normal, v.uv = x.uv, v.color = x.color;
+                v.material = Material(x.material);
+                vertices.push_back(v);
+            }
+            s.init(vertices, 1);
+        }
+        Batch& b = batches[key];
+        b.origins.push_back(d.origin);
+        b.joints.push_back(d.rotation);
     }
     for (auto& [key, s] : vehicles_) {
         const auto it = batches.find(key);

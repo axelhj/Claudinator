@@ -1,5 +1,5 @@
 // The sea pass (GL). After the opaque scene is drawn into the multisampled HDR target, the
-// scene's depth is copied (sample 0) into a single-sample texture, and the ocean quad
+// scene's depth is copied (sample 0) into a single-sample texture, and the nested sea grids
 // (shaders/ocean.vert/.frag) is drawn over it with dual-source blending: the shader reads the
 // copied depth to know how much water lies in front of the ground (colour, clarity, foam).
 #pragma once
