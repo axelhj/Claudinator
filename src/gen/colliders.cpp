@@ -9,6 +9,7 @@
 #include "gen/building.hpp"
 #include "gen/cell.hpp"
 #include "gen/parking.hpp"
+#include "gen/parking_lots.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
@@ -110,6 +111,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
+    parkingColliders(c, plan);
     stationBoxes(c.boxes, plan, cell);
     c.cars = parkCars(plan, cell, buildings);
 

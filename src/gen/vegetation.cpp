@@ -1,4 +1,5 @@
 #include "gen/parking.hpp"
+#include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
 
 #include "gen/cell.hpp"
@@ -355,6 +356,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     gardens(c);
     streetTrees(c, roads);
     pruneTrees(c.out, buildingsAround(plan, cell));
+    lotTrees(c.out, plan, cell);
     if (lod < 2) {  // parked cars only within 1 km
         std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
         dropCarsInTrees(cars, c.out);

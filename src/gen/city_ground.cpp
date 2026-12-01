@@ -1,4 +1,5 @@
 #include "gen/city_ground.hpp"
+#include "parking_sites.hpp"
 
 #include "rng.hpp"
 
@@ -8,6 +9,7 @@
 namespace gen {
 
 bool isPark(const town::Plot& plot) {
+    if (plot.parking != town::ParkingUse::None) return false;
     if (plot.park) return true;
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;
 }
@@ -21,6 +23,7 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
                 const auto& plot = *ref.plot;
                 downtown_ = downtown_ || plot.zone == grid::Zone::Downtown;
                 if (isPark(plot)) parks_.push_back(&plot);
+                if (plot.parking != town::ParkingUse::None) parking_.push_back(&plot);
             }
         }
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -33,6 +36,11 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
 }
 
 float CityGround::paved(glm::dvec2 p) const {
+    for (const auto* lot : parking_) {
+        const auto d = p - lot->centre, h = town::parkingHalf(*lot);
+        const double x = std::abs(glm::dot(d, lot->right())), z = glm::dot(d, lot->front);
+        if ((x <= h.x && std::abs(z) <= h.y) || (x <= 3.2 && z >= h.y && z <= lot->size.y * 0.5 + 2.05)) return 1.0f;
+    }
     if (!downtown_ || streets_.empty()) return 0.0f;
     const town::Region r = plan_.region(p);
     if (!town::cityAt(plan_.hoods(), r, p) && plan_.metro().district(p) != town::District::Downtown) return 0.0f;

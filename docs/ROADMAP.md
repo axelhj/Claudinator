@@ -29,8 +29,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **78 Car parks** (the decks are driven on: colliders throughout):
-  - **78a Surface lots** at shops, offices, stations and squares: painted bays, kerbs, lamps,
-    trees, entrances from the street, parked cars to take (traffic doesn't use them).
   - **78b Multi-storey garages** in the cities: ramps, decks, columns, barriers, lights inside,
     a roof deck, parked cars on every deck, entrance and exit; driveable throughout.
 - **79 Guns and health:**
@@ -61,7 +59,7 @@ says what it needs.
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
 
-- **82 Aircraft handling:** increase coast-down drag at 0% throttle for aeroplanes and
+- **82 Aircraft handling (draft, needs more planning):** increase coast-down drag at 0% throttle for aeroplanes and
   helicopters. The helicopter should descend at minimum input, with the governor and
   near-ground lift behaving consistently. Aeroplanes should brake at 0% after runway
   touchdown and have up to 10% reverse thrust at low speed on the ground, including

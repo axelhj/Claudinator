@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "parking_sites.hpp"
 
 #include "rng.hpp"
 
@@ -29,6 +30,7 @@ Plan::Plan(const RegionFrame& frame)
     });
     station_ = placeStation(island_, plots_);
     if (station_) plots_[std::size_t(station_->plot)].news = true;
+    reserveParking(plots_, island_, &rail_);
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     std::erase_if(tracks_, [&](const Track& t) {  // a farm cut by an airfield has no farmstead

@@ -50,6 +50,24 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             break;
         }
     }
+    if (name == "parking" || name == "station-parking") {
+        const town::Plot* lot = nullptr;
+        double best = 1e18;
+        for (const auto& plot : game.world.plan().plots()) {
+            const auto need = name == "parking" ? town::ParkingUse::Surface : town::ParkingUse::Station;
+            if (plot.parking != need) continue;
+            const double d = glm::dot(plot.centre, plot.centre);
+            if (d < best) best = d, lot = &plot;
+        }
+        if (lot) {
+            const auto pose = [&](glm::vec3 local) {
+                const auto p = lot->centre + double(local.x) * lot->right() + double(local.z) * lot->front;
+                return glm::vec3(float(p.x), local.y, float(p.y));
+            };
+            at.pos = pose(at.pos);
+            at.target = pose(at.target);
+        }
+    }
     const auto& metros = game.world.plan().metro().metros();
     if (std::string_view(view.name).starts_with("metro") && !metros.empty()) {
         const auto centre = metros.front().centre;

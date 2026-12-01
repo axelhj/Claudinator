@@ -1,6 +1,7 @@
 #include "gen/parking.hpp"
 
 #include "gen/car.hpp"
+#include "gen/parking_lots.hpp"
 #include "gen/road_mesh.hpp"
 #include "rng.hpp"
 
@@ -191,6 +192,7 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
     std::vector<Plant> out;
     kerbside(out, plan, cell);
     atBuildings(out, plan, cell, buildings);
+    lotCars(out, plan, cell);
     return out;
 }
 

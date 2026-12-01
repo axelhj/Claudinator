@@ -115,7 +115,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
             addParkHedge(m, plan, cell, plot, lod, panels);
             continue;
         }
-        if (plot.square) continue;
+        if (plot.square || plot.parking != town::ParkingUse::None) continue;
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
         addPlotFences(m, plan, cell, plot, lod, panels);

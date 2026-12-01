@@ -1,6 +1,7 @@
 #include "layout.hpp"
 
 #include "plan.hpp"
+#include "parking_sites.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -112,6 +113,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
             return false;
         });
+        if (district->use != District::InnerResidential) reserveParking(out.plots, land);
         for (std::uint32_t i = 0; i < out.plots.size(); ++i) {
             const auto& p = out.plots[i].centre;
             out.byCell[grid::key(grid::cellAt(p.x, p.y))].push_back(i);

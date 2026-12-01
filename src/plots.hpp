@@ -22,6 +22,8 @@ namespace town {
 
 inline constexpr double kPlotGap = 0.5;  // m kept clear inside every lot line
 
+enum class ParkingUse : std::uint8_t { None, Surface, Station };
+
 struct Plot {
     enum : std::uint8_t { kSharedLeft = 1, kSharedRight = 2 };  // side line fenced by the neighbour
     glm::dvec2 centre{0.0};
@@ -36,6 +38,7 @@ struct Plot {
     bool civic = false;   // the civic building facing the neighbourhood's square across a street
     bool park = false;    // one of a downtown park's (gen::isPark has the odd lot too)
     bool tight = false;   // a dense neighbourhood's: its house stands on the pavement
+    ParkingUse parking = ParkingUse::None;
     bool news = false;    // the news station's (news.hpp), drawn by gen/news
     // The plot's right axis (front × up), so (right, front) is a rotation of (+x, +z).
     glm::dvec2 right() const { return {front.y, -front.x}; }
