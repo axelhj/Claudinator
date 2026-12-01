@@ -67,6 +67,7 @@ struct Leafy {
     int cards = 22;
     float cardSize = 1.0f;  // times the cluster's mean radius
     float lump = 0.4f;
+    int shellDetail = 1;
 };
 // A closed knot of bark round a joint (hides where tubes meet at an angle).
 void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark);

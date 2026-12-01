@@ -1,4 +1,5 @@
 #include "cars.hpp"
+#include "rng.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -38,8 +39,8 @@ Cars::~Cars() {
 }
 
 std::uint64_t Cars::slotKey(glm::dvec3 p) {
-    return (std::uint64_t(std::uint32_t(std::lround(p.x * 10.0))) << 32) |
-           std::uint32_t(std::lround(p.z * 10.0));
+    return rng::hash(0x5C07, std::lround(p.x * 10.0), std::lround(p.y * 10.0), std::lround(p.z * 10.0)) &
+           ((1ull << 63) - 1);
 }
 
 void Cars::addCell(const gen::CellColliders& c) {
@@ -116,7 +117,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
         taken_.insert(slotKey(p.slot));
         driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
                                                            pos + glm::vec3(0.0f, 0.1f, 0.0f), std::atan2(f.x, f.z)),
-                           p.plant.model, p.plant.tint, slotKey(p.slot)});
+                           p.plant.model, p.plant.tint, slotKey(p.slot), p.slot});
         bestDriven = int(driven_.size()) - 1;
         refreshHidden();
     }
@@ -127,7 +128,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
 void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint) {
     if (driving()) return;
     // Ids apart from parked slots' keys (no slot to hide or fill).
-    driven_.push_back({std::move(vehicle), model, paint, (std::uint64_t(1) << 63) | ++adopted_});
+    driven_.push_back({std::move(vehicle), model, paint, (std::uint64_t(1) << 63) | ++adopted_, {}});
     driving_ = int(driven_.size()) - 1;
 }
 
@@ -231,7 +232,7 @@ void Cars::refreshHidden() {
         for (const Parked& p : list)
             if (p.moved) hidden_.push_back(p.slot);
     for (const Driven& d : driven_)
-        hidden_.push_back({double(std::int32_t(d.slot >> 32)) / 10.0, 0.0, double(std::int32_t(d.slot & 0xffffffffu)) / 10.0});
+        if (d.slotPosition) hidden_.push_back(*d.slotPosition);
 }
 
 void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {

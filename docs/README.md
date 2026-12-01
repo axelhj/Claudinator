@@ -72,7 +72,7 @@ Check new work against this before showing it.
   feel physical (handbrake turns, locking brakes, roll-overs, wrecks that burn).
 - **Trees:**
   - Full crowns of leaf cards round see-through shells, with no opaque balls.
-  - Detail out to about 120–150 m.
+  - Detailed crowns out to about 100 m, then medium-detail trees to about 270 m.
   - Never cutting into buildings.
 - **Play:**
   - A loose follow camera that orbits, swings behind the direction of travel and never

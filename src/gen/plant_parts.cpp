@@ -149,7 +149,7 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
 
 void knot(std::vector<Vertex>& out, glm::vec3 c, float radius, const Brush& bark) {
     Rng none(0);
-    blob(out, c, glm::vec3(radius), 1, 0.0f, none, c, bark);
+    blob(out, c, glm::vec3(radius), 0, 0.0f, none, c, bark);
 }
 
 void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm::vec3 shadeCentre,
@@ -166,7 +166,9 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
         }
         // Near: an inner see-through shell of tiled leaves (an opaque mass looked like a dark
         // ball from below) with leaf cards through and round it.
-        shell(v, c.centre, c.radii * 0.6f, 1, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.75f, kLeafShell});
+        const float inner = leafy.shellDetail == 0 ? 0.64f : 0.6f;
+        shell(v, c.centre, c.radii * inner, leafy.shellDetail, leafy.lump, shape, shadeCentre,
+              {Material::Leaves, tint * 0.75f, kLeafShell});
         const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
         leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
                   {Material::Leaves, tint, leafy.pattern});

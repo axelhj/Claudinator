@@ -33,7 +33,7 @@ std::vector<Vertex> billboard(Model m) {
     return v;
 }
 
-// The farthest tree (cell LOD 2, past 1 km): its LOD 0 crown's span as one opaque six-sided
+// The coarsest tree mesh: its LOD 0 crown's span as one opaque six-sided
 // blob (a cone for pines) of its mean leaf colour on a three-sided trunk, 18 triangles, so the
 // forest out there is drawn tree by tree where the nearer LODs put them.
 std::vector<Vertex> farthestTree(Model m) {

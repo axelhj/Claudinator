@@ -138,9 +138,9 @@ bool Instancing::updateFades(double now) {
 
 void Instancing::applyHidden(Set& s) const {
     for (auto& [index, made] : s.cars) {
-        const glm::dvec2 at(s.origin.x + made.pos.x, s.origin.z + made.pos.z);
+        const glm::dvec3 at = s.origin + glm::dvec3(made.pos);
         bool hide = false;
-        for (const glm::dvec3& h : hidden_) hide = hide || glm::length(at - glm::dvec2(h.x, h.z)) < 0.1;
+        for (const glm::dvec3& h : hidden_) hide = hide || glm::distance(at, h) < 0.1;
         const float scale = hide ? 0.0f : made.scale;
         glNamedBufferSubData(s.buffer.get(), GLintptr(index * sizeof(gen::Instance) + offsetof(gen::Instance, scale)),
                              sizeof(float), &scale);
@@ -169,14 +169,20 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float d = glm::length(e - glm::clamp(e, lo, hi));
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
-        const float nearMesh = shadowPass && gen::hasImpostor(g.model) ? gen::kShadowNear : gen::kPlantNear;
-        // Both meshes where the group straddles the switch, each dithered per instance.
-        // A cell at LOD 2 draws the farthest meshes alone.
+        const bool tree = gen::hasImpostor(g.model);
+        if (shadowPass && tree && d > gen::kTreeFar) continue;
+        const float nearMesh = tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
+        const bool thinTrees = tree && !shadowPass && s.lod < 2;
+        // Cell fades use a single mesh. Between fades, instance distances dither across
+        // either tree boundary. A 64 m group cannot overlap both tree boundaries.
         const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
-        const bool wantFar = s.lod < 2 && (dither != 0 || s.lod > 0 || far > nearMesh - band);
+        const bool wantCoarse = s.lod >= 2 || (thinTrees && (dither ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
+        const bool wantMid = s.lod < 2 && (dither != 0 || s.lod > 0 || far > nearMesh - band) &&
+                             (!thinTrees || (dither ? !wantCoarse : d < gen::kTreeFar + band));
+        const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;  // each LOD: opaque part, cut-outs, car glass
-            if (!(lod == 0 ? wantNear : lod == 1 ? wantFar : s.lod >= 2)) continue;
+            if (!(lod == 0 ? wantNear : lod == 1 ? wantMid : wantCoarse)) continue;
             const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)][std::size_t(part)];
             if (mm.count == 0) continue;
             // Box of every instance: positions grown by the model's reach at the largest scale
@@ -191,7 +197,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const int mode = dither != 0 ? dither : wantNear && wantFar ? 1 + lod : 0;
+            const int mode = dither != 0 ? dither : crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
             if (part == 2 && shadowPass) continue;  // the sun shines through car glass
             const bool glass = part == 2;
@@ -199,7 +205,8 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 continue;
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
-            glUniform2f(loc.fadeRange, nearMesh - band, dither != 0 ? 0.0f : nearMesh + band);
+            const float edge = crossFar ? gen::kTreeFar : nearMesh;
+            glUniform2f(loc.fadeRange, edge - band, (dither != 0 || mode == 0) ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
             glDrawElementsInstancedBaseInstance(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,

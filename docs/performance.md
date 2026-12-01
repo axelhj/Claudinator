@@ -34,3 +34,17 @@ Run the home pass with `--seed 42 --flyover --shot PATH` and add `--region 1 --v
 for the metro pass. Use `--seed 42 --region 1 --view metro --play --frames 720` to time
 startup. The close pass used the same frame counter with a temporary test camera following
 the first kilometre of the ring road after arc length 120 m, looking 35 m ahead.
+
+## Tree mesh comparison
+
+Seed 42 on the same hardware and routes. The detailed tree crowns use fewer triangles.
+The tree model switches to medium detail at 102 m and a solid crown at 270 m.
+
+| Pass | FPS before → after | p99 ms before → after | GPU plants ms before → after | Drawn triangles per frame before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Ring road, 22 m/s, 3.2 m above the road | 41 → 44 | 29.20 → 27.70 | 4.95 → 3.52 | 3.77 → 3.21 M |
+| Home flyover, 180 m/s, 160 m above plaza | 56 → 61 | 27.92 → 25.78 | 3.82 → 2.19 | 1.49 → 1.03 M |
+
+Road cell loading peaked at three pending jobs and 151.7 MiB before and after the
+change. The home queue peaked at seven and memory stayed near 209 MiB. The road
+retest peaked at 36.87 ms and the first pass had a single 658.62 ms stall.

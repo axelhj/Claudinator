@@ -22,6 +22,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -102,6 +103,7 @@ private:
         gen::Model model;
         glm::vec3 paint;
         std::uint64_t slot;
+        std::optional<glm::dvec3> slotPosition;
         float damage = 0.0f, tipped = 0.0f;
         float smoke = -1.0f;  // s since a crash over kSmokeSpeed; < 0: none
         bool burnt = false;   // exploded

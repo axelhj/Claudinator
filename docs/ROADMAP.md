@@ -18,8 +18,9 @@ own, each at least about 11 min of work.
   - Office neighbourhoods grow few streets.
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
 - **Performance:** cell meshes could use early depth tests (as trees do), but their fences
-  discard and would need their own draw. The home flyover averages 56 fps, below the
-  60 fps target. The metro flyover passes the average and p99 targets, with occasional
+  discard and would need their own draw. The home flyover now reaches 61 fps. The
+  close-to-ground ring road averages 44 fps, below the 60 fps target. The metro flyover
+  passes the average and p99 targets, with occasional
   longer stalls. Seed 42's metro takes 8.5 s to reach its first gameplay frame with the
   loading screen covering initial streaming. The target is 5.5 s.
 - **Play:** sign posts have no colliders (cars pass through them).

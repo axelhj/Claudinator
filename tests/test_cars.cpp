@@ -10,6 +10,8 @@
 
 #include <doctest.h>
 
+#include "cars.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -158,4 +160,26 @@ TEST_CASE("traffic signs: deterministic, by the road facing along it, text and s
     MESSAGE(text << " text signs, " << symbol << " symbol signs");
     CHECK(text > 3);
     CHECK(symbol > 1);
+}
+
+TEST_CASE("parking slots on different decks remain independent") {
+    phys::World world;
+    Cars cars(world);
+    gen::CellColliders cell{};
+    cell.cars = {
+        {gen::Model::Sedan, {12.0f, 0.0f, 10.0f}, 0.0f, 1.0f, glm::vec3(1.0f)},
+        {gen::Model::Sedan, {12.0f, 3.35f, 10.0f}, 0.0f, 1.0f, glm::vec3(1.0f)}
+    };
+    cars.addCell(cell);
+    REQUIRE(cars.enter({13.0f, 0.0f, 10.0f}, 0.4f));
+    const auto first = cars.drivenId();
+    REQUIRE(cars.hidden().size() == 1);
+    CHECK(cars.hidden().front().y == 0.0);
+    cars.leave();
+    cars.dropCell(cell.cell);
+    cars.addCell(cell);
+    REQUIRE(cars.enter({13.0f, 3.35f, 10.0f}, 0.4f));
+    CHECK(cars.drivenId() != first);
+    REQUIRE(cars.hidden().size() == 2);
+    CHECK(cars.hidden().back().y == doctest::Approx(3.35));
 }

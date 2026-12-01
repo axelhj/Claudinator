@@ -37,17 +37,16 @@ inline constexpr int kModelCount = int(Model::Count);
 inline constexpr int kFirstBush = int(Model::BushA);
 inline constexpr int kPlantLods = 3;  // plant meshes for cell LODs 0, 1 and 2 (trees alone at 2)
 inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chunk for culling
-// The renderer draws a group's LOD 0 mesh only when the camera is within this of the group's
-// box (and its cell is at LOD 0); further away the LOD 1 mesh, so bushes vanish there.
-inline constexpr float kPlantNear = 120.0f;
-// In the shadow passes trees switch to their billboard (turned to the sun) already this far
-// from the camera: full meshes in both cascades cost more than their shadows show.
+// Split points for instance meshes, subject to the finest mesh allowed by the cell.
+inline constexpr float kPlantNear = 120.0f;  // cars and other props
+inline constexpr float kTreeNear = 102.0f, kTreeFar = 270.0f;
+// In the shadow passes trees switch to their medium mesh this far from the camera.
 inline constexpr float kShadowNear = 40.0f;
 // Each switch is a dither fade over ± this distance (per instance, lod_fade.glsl).
 inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 
 // The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD. LOD 2
-// (cells past 1 km) has trees alone, each an opaque 18-triangle blob on a trunk spanning its
+// has trees alone, each an opaque 18-triangle blob on a trunk spanning its
 // crown (no shadows). A palm's LOD 1 is a billboard (Material::Impostor): a vertical quad
 // showing its side impostor, which
 // pbr.vert turns to face the camera (shadow.vert: the sun), and a level quad at

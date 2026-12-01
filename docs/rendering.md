@@ -6,8 +6,8 @@ How the world is drawn and streamed, and why it is drawn that way.
 
 ### Renderer (kept small)
 - **Lighting:**
-  - Forward PBR with 2 shadow cascades, to 40 m and 320 m (trees past 40 m cast as
-    billboards turned to the sun), so tree shadows reach well out (flyover 62 fps, p99 25 ms).
+  - Forward PBR with 2 shadow cascades, to 40 m and 320 m (trees past 40 m use medium-detail meshes
+    for shadows, up to 270 m), so tree shadows reach well out (flyover 62 fps, p99 25 ms).
   - A Preetham sky, an env cubemap and SH.
   - 4× MSAA and ACES tonemapping at an exposure of 0.85 (a moodier day), then a film grade
     (`tonemap.frag: grade`): the sky's blues desaturated 42 % and the foliage's greens 32 %,
@@ -63,10 +63,10 @@ the rings. At 550 m the active ring fits within about 1.6 km and contains coarse
   can survive LOD 1 and disappear at LOD 2.
 - **People:** the detailed mesh is selected within 15 m, with finer face and body
   geometry. Both variants use the same poses and skinning.
-- **Cars and vegetation:** within 120 m, cars can show a cabin through the glass and
-  trees have detailed crowns. Instanced plants and parked cars choose their mesh in
-  64 m groups. More distant cars use opaque glass and simpler geometry. The coarsest
-  cells drop parked cars and bushes, retaining distant trees.
+- **Cars and vegetation:** within 120 m, cars can show a cabin through the glass.
+  Farther cars use opaque glass and simpler geometry. Trees switch detail at about
+  100 m and 270 m. Instanced vegetation and cars use 64 m groups for culling. The
+  coarsest cells drop parked cars and bushes, retaining distant trees.
 - **Boats:** the hull uses the same waterline and profile across its three meshes,
   sampled more densely up close. Moored boats follow the cell levels. Moving boats
   use detailed geometry within 120 m, medium geometry to 350 m and coarse geometry
@@ -217,16 +217,15 @@ hardest against each other.
   instanced from a few models per kind (`gen/tree`, `bush`, `plants`, `plant_parts`). The
   instance tint and scale vary each tree. Up to 8 bushes pushed aside by a car lean
   (`bend.glsl`: found by their base, sheared more the higher up; `Instancing::setBends`).
-- **LOD by camera distance** per 64 m group, not by the cell ring:
-  - **Within 120 m (LOD 0):** each crown cluster is an inner see-through shell of tiled leaves
-    (needles on pines), with cut-out leaf cards through and round it.
-  - **Beyond (LOD 1):** a few coarse 20-triangle see-through leaf shells round dark cores. Pines
-    are a dark cone in four tiers of needle shells.
-  - **Cells at LOD 2 (past 1 km):** the same trees where the nearer LODs put them (gardens,
-    streets, forest; no bushes or cars), each an opaque 18-triangle blob of its crown's span
-    and mean leaf colour on a three-sided trunk (a cone for pines), casting no shadow, so the
-    far forest is where the near one will be (a leafy shell over it never matched). About
-    150 k trees in a high view: plants 4.5 → 6.5 ms there.
+- **Tree model LOD** uses horizontal camera distance, with 10 m of fade on each
+  side of a boundary. The cell level limits the finest model it can draw.
+  - **Within 102 m (LOD 0):** each crown cluster has a translucent 20-triangle shell
+    with cut-out leaf cards around and through it. Palm fronds curve in four segments.
+  - **102–270 m (LOD 1):** fewer translucent shells around dark cores. Pines use
+    needle shells in four tiers.
+  - **Beyond 270 m (LOD 2):** each tree has an opaque crown and three-sided trunk
+    with 18 triangles in total. Coarse cells also use this mesh at shorter distances.
+    The sparse canopy in gardens, streets and forest keeps the same tree positions.
 - **Palms** keep billboards: one quad turned to the viewer plus a top quad, with impostors
   baked premultiplied.
 - **Shells:** a shell's uv is in leaf cells, each face projected along its main axis

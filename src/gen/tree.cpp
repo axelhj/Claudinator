@@ -53,7 +53,7 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
     }
 
     const Brush bark{Material::Bark, glm::vec3(1.0f), 0};
-    const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 22, 1.0f, 0.55f};
+    const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 17, 1.05f, 0.55f, 0};
     if (lod > 0) return farTree(seed, top, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
     std::vector<Vertex> v;
     const int sides = 8;
@@ -124,7 +124,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
             for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
         }
     }
-    const Leafy leafy{kSmallLeaves, {0.75f, 0.85f, 0.7f}, 34, 0.95f, 0.4f};
+    const Leafy leafy{kSmallLeaves, {0.75f, 0.85f, 0.7f}, 24, 1.05f, 0.4f, 0};
     if (lod > 0) {  // the flat top and each limb's outer cluster
         std::vector<Cluster> far{clusters[0]};
         for (std::size_t k = 1; k < clusters.size(); k += 2) far.push_back(clusters[k]);
@@ -140,7 +140,7 @@ std::vector<Vertex> palmTree(std::uint64_t seed, int lod) {
     const glm::vec3 lean = horizontal(r.uniform(0.0f, 2.0f * kPi)) * r.uniform(0.4f, 1.8f);
     std::vector<Vertex> v;
     const Brush bark{Material::Bark, {1.5f, 1.35f, 1.15f}, 0};
-    const int segs = 4, sides = lod == 0 ? 8 : 5;
+    const int segs = 4, sides = lod == 0 ? 6 : 5;
     auto at = [&](float t) { return glm::vec3(0, (height + 0.4f) * t - 0.4f, 0) + lean * t * t; };
     for (int i = 0; i < segs; ++i) {
         const float t0 = float(i) / segs, t1 = float(i + 1) / segs;
@@ -149,7 +149,7 @@ std::vector<Vertex> palmTree(std::uint64_t seed, int lod) {
     }
     const glm::vec3 top = at(1.0f);
     Rng boot(rng::hash(seed, 5));
-    blob(v, top + glm::vec3(0, 0.1f, 0), {0.5f, 0.75f, 0.5f}, 1, 0.3f, boot, top,
+    blob(v, top + glm::vec3(0, 0.1f, 0), {0.5f, 0.75f, 0.5f}, 0, 0.3f, boot, top,
          {Material::Bark, {1.3f, 0.95f, 0.6f}, 0});
 
     // Fronds: drooping strips folded into a shallow V along the rib.
@@ -159,7 +159,7 @@ std::vector<Vertex> palmTree(std::uint64_t seed, int lod) {
         const float e = r.uniform(-0.45f, 0.9f), len = r.uniform(3.2f, 4.5f);
         const float droop = r.uniform(0.45f, 0.75f), w = r.uniform(0.8f, 1.0f);
         const glm::vec3 h = horizontal(a);
-        const int n = lod == 0 ? 5 : 3;
+        const int n = lod == 0 ? 4 : 3;
         auto point = [&](float t) {
             return top + h * (len * t * std::cos(e)) +
                    glm::vec3(0, len * t * std::sin(e) - droop * len * t * t, 0);
@@ -217,9 +217,9 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         const glm::vec3 radii(rad, 0.45f + 0.1f * rad, rad);
         const glm::vec3 shadeAt(0.0f, y - 1.0f, 0.0f);
         const glm::vec3 tint = glm::vec3(0.55f, 0.75f, 0.7f) * c.uniform(0.85f, 1.1f);
-        shell(v, centre - glm::vec3(0, 0.2f, 0), radii * glm::vec3(0.6f, 1.0f, 0.6f), 1, 0.3f, c, shadeAt,
+        shell(v, centre - glm::vec3(0, 0.2f, 0), radii * glm::vec3(0.64f, 1.0f, 0.64f), 0, 0.3f, c, shadeAt,
               {Material::Leaves, tint * 0.75f, kNeedleShell});
-        leafCards(v, centre, radii, 10 + int(rad * 6.0f), 1.9f, c, shadeAt, {Material::Leaves, tint, kNeedles});
+        leafCards(v, centre, radii, 8 + int(rad * 4.5f), 2.0f, c, shadeAt, {Material::Leaves, tint, kNeedles});
     }
     return v;
 }
