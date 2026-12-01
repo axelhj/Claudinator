@@ -111,8 +111,14 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
             }
         }
         if (c.chaser) s.gap = 1e9f;  // rams whatever is there
-        c.input = c.driver.update(s, dt);
-        c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
+        if (c.burning > 0.0f) {
+            c.burning += dt;
+            c.input = {.handbrake = true, .brake = true};
+            c.wrecked += dt;
+        } else {
+            c.input = c.driver.update(s, dt);
+            c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
+        }
     }
     if (!deferSpawn) spawn(player, loaded, all, false);
 }
@@ -218,11 +224,24 @@ void Traffic::afterStep() {
     for (Car& c : cars_) c.vehicle->afterStep();
 }
 
+void Traffic::ignite(JPH::BodyID id) {
+    for (Car& c : cars_)
+        if (c.vehicle->id() == id && c.burning == 0.0f) c.burning = .01f;
+}
+
+void Traffic::fires(std::vector<fx::Source>& out) const {
+    for (const Car& c : cars_)
+        if (c.burning > 0.0f)
+            out.push_back({glm::dvec3(c.vehicle->position() + glm::vec3(0, .8f, 0)),
+                           c.vehicle->velocity(), c.burning < 8.0f ? 1.0f : .45f, c.burning < 8.0f ? .8f : 0.0f});
+}
+
 void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
     for (const Car& c : cars_) {
         VehicleDraw d;
         d.model = c.model;
         d.paint = c.paint;
+        d.burnt = c.burning >= 8.0f;
         glm::mat4 body = c.vehicle->body(alpha);
         d.origin = glm::dvec3(body[3]);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);

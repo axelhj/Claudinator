@@ -43,10 +43,11 @@ private:
 
 class Gunshot : public OneShot {
 public:
-    explicit Gunshot(std::uint64_t seed);
+    explicit Gunshot(std::uint64_t seed, float pitch = 1.0f);
 
 private:
     float sample(float t) override;
+    float pitch_;
     LowPass boom_, tail_;
     double phase_ = 0.0;
 };

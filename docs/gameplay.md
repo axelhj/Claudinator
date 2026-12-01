@@ -28,12 +28,26 @@ missions are planned in [ROADMAP](ROADMAP.md). Controls are in `CLAUDE.md`.
     cab at the front of the leading car); the mouse looks round, easing back a second after.
     On foot, 6 is first person too: the camera at the eyes (1.62 m), the body hidden and
     facing the view, the mouse alone turning it (`FollowCamera::manual`: no swing behind
-    the travel); 5, 7 and 8 are the third-person camera.
+    the travel); 7 and 8 select third-person cameras.
   - 8 side: fixed beside the left flank, looking along the vehicle.
   - `--act roadside / cockpit / side` drives off seen from them.
 - **Tab back to play** loads the colliders where the camera is and puts the player there,
   out of any car. While a run is on it goes back to the player where they were instead, so
   flying can't skip a run.
+
+### Weapons
+
+On foot, use 1–5 for melee, handguns, automatic weapons, shotguns and special
+weapons. Press the category again to switch between owned weapons in it, or
+scroll through owned weapons with the wheel. The HUD shows the selection and
+its remaining ammo for two seconds. F draws or holsters, right click toggles
+aim and left click fires or swings. Hold left click for automatic weapons.
+
+You start with a knife and pistol. Walk over weapons at town squares to pick
+them up or replenish ammo. The rocket launcher, flamethrower and minigun
+are at military airfields. Heavy weapons use a lower stance. The minigun
+winds up before firing. Rockets fly to an impact and explode, while flame
+sets nearby targets alight. The knife uses a short close-range swing.
 
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or

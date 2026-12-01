@@ -66,6 +66,7 @@ public:
     void update(glm::vec3 focus);
 
     // Once per frame: the crashes of the frame's steps damage the driven cars in them.
+    void ignite(JPH::BodyID id);
     void hurt(const std::vector<phys::Crash>& crashes, float dt);
     std::uint64_t drivenId() const { return driving() ? driven_[std::size_t(driving_)].slot : kNone; }
     // 0 unhurt .. 1 wrecked; 1 for a car that is gone.
@@ -109,6 +110,7 @@ private:
         bool burnt = false;   // exploded
     };
     static std::uint64_t slotKey(glm::dvec3 p);
+    int promote(Parked p);
     void refreshHidden();
     void explode(Driven& d);
 

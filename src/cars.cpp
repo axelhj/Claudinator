@@ -106,23 +106,25 @@ bool Cars::enter(glm::vec3 feet, float reach) {
                                 glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ()), p.plant.model);
             if (g < best) best = g, bestParked = &p, bestDriven = -1;
         }
-    if (bestParked) {
-        // The parked body becomes a vehicle where it stands (upright, same heading).
-        Parked p = *bestParked;
-        const glm::vec3 pos = phys::toGlm(JPH::Vec3(bi.GetPosition(p.body)));
-        const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
-        for (auto& [k, list] : cells_) std::erase_if(list, [&](const Parked& q) { return q.body == p.body; });
-        bi.RemoveBody(p.body);
-        bi.DestroyBody(p.body);
-        taken_.insert(slotKey(p.slot));
-        driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
-                                                           pos + glm::vec3(0.0f, 0.1f, 0.0f), std::atan2(f.x, f.z)),
-                           p.plant.model, p.plant.tint, slotKey(p.slot), p.slot});
-        bestDriven = int(driven_.size()) - 1;
-        refreshHidden();
-    }
+    if (bestParked) bestDriven = promote(*bestParked);
     driving_ = bestDriven;
     return driving();
+}
+
+int Cars::promote(Parked p) {
+    // Replace the parked box with a wheeled body upright at the same heading.
+    JPH::BodyInterface& bi = world_.bodies();
+    const glm::vec3 pos = phys::toGlm(JPH::Vec3(bi.GetPosition(p.body)));
+    const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
+    for (auto& [k, list] : cells_) std::erase_if(list, [&](const Parked& q) { return q.body == p.body; });
+    bi.RemoveBody(p.body);
+    bi.DestroyBody(p.body);
+    taken_.insert(slotKey(p.slot));
+    driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
+                                                       pos + glm::vec3(0.0f, 0.1f, 0.0f), std::atan2(f.x, f.z)),
+                       p.plant.model, p.plant.tint, slotKey(p.slot), p.slot});
+    refreshHidden();
+    return int(driven_.size()) - 1;
 }
 
 void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint) {
@@ -144,6 +146,20 @@ glm::vec3 Cars::leave() {
 void Cars::drive(const phys::DriveInput& in, float dt) {
     for (std::size_t i = 0; i < driven_.size(); ++i)  // parked ones hold their handbrake
         driven_[i].vehicle->drive(int(i) == driving_ ? in : phys::DriveInput{0.0f, 0.0f, true}, dt);
+}
+
+void Cars::ignite(JPH::BodyID id) {
+    for (Driven& d : driven_)
+        if (d.vehicle->id() == id) {
+            if (!d.burnt) d.smoke = std::max(d.smoke, kFireAfter);
+            return;
+        }
+    for (auto& [key, list] : cells_)
+        for (const Parked& p : list)
+            if (p.body == id) {
+                driven_[std::size_t(promote(p))].smoke = kFireAfter;
+                return;
+            }
 }
 
 void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {

@@ -86,11 +86,6 @@ void Play::updateDoll(float dt) {
     lastYaw_ = yaw;
 }
 
-bool Play::shoot(const Camera& camera) {
-    if (!player_ || !aiming_ || down() || cars_.driving() || boating()) return false;
-    return fire(camera.pos, camera.forward());
-}
-
 bool Play::shootNearest() {
     if (!player_ || !crowd_ || down() || cars_.driving() || boating()) return false;
     const glm::vec3 from = player_->feet() + glm::vec3(0.0f, 1.4f, 0.0f);
@@ -110,31 +105,4 @@ bool Play::shootNearest() {
         bestD = d, best = i, dir = glm::normalize(to - from);
     }
     return best >= 0 && fire(from, dir);
-}
-
-bool Play::fire(glm::vec3 from, glm::vec3 dir) {
-    ++shots_;
-    JPH::BodyID id;
-    glm::vec3 point;
-    const bool any = world_.castRay(from, dir, kShotRange, id, point);
-    const float range = any ? glm::distance(from, point) : kShotRange;
-    // Tyres first: the car bodies sit above them.
-    std::vector<phys::Vehicle*> vs;
-    cars_.vehicles(vs);
-    traffic_.vehicles(vs);
-    for (phys::Vehicle* v : vs)
-        if (const int w = v->wheelOnRay(from, dir, range); w >= 0) {
-            v->puncture(w);
-            return true;
-        }
-    if (!any) return true;
-    const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
-    if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
-        crowd_->hit(id, point, dir * kShotImpulse);
-    } else if (kind == phys::tag::kCar) {
-        JPH::BodyInterface& bi = world_.bodies();
-        bi.AddImpulse(id, phys::toJolt(dir * kShotImpulse * 20.0f), JPH::RVec3(point.x, point.y, point.z));
-        bi.ActivateBody(id);
-    }
-    return true;
 }

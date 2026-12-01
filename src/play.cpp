@@ -142,7 +142,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
-    time_ += dt;
+    time_ += dt; updateWeapons(dt);
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
     const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
@@ -229,7 +229,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         cars_.hurt(kicks_.crashes(), dt);
         std::vector<fx::Source> fires;
         cars_.fires(fires);
+        traffic_.fires(fires);
         planes_.fires(fires);
+        if (crowd_) crowd_->fires(fires);
         particles_.update(fires, kWind, dt);
         explosions();
         updateBoarding(dt);
@@ -266,6 +268,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.verticalSpeed = v.y;
         m.onGround = player_->onGround();
         m.turnRate = dt > 0.0f ? FollowCamera::wrap(player_->yaw() - lastYaw_) / dt : 0.0f;
+        m.weaponKick = inventory_.kick(), m.weaponSlash = inventory_.slash();
+        m.weaponHeavy = weapons::spec(inventory_.selected()).heavy;
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
         if (getUp_ > 0.0f) m.act = upFront_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
         getUp_ = std::max(getUp_ - dt, 0.0f);
@@ -278,7 +282,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     lastYaw_ = player_->yaw();
     camera.pos = follow_.eye();
     camera.yaw = follow_.yaw;
-    camera.pitch = follow_.pitch;
+    camera.pitch = follow_.pitch + (aiming_ ? inventory_.kick() * 0.25f : 0.0f);
     if (firstPerson()) camera.pos = drawnFeet() + glm::vec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f);
     vehicleCamera(look, dt, cast, camera);
 }

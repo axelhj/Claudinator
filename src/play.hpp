@@ -32,6 +32,7 @@
 #include "player.hpp"
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
+#include "weapons.hpp"
 
 #include <glm/glm.hpp>
 
@@ -107,7 +108,15 @@ public:
     std::uint64_t carId() const { return cars_.drivenId(); }  // Cars::kNone on foot
     float carDamage(std::uint64_t id) const { return cars_.damage(id); }
     // Fires along the camera's view if aiming on foot; false if not.
-    bool shoot(const Camera& camera);
+    bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
+    bool shoot(const Camera& camera, bool held = false);
+    void trigger(bool held) { trigger_ = held; }
+    void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
+    void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
+    const weapons::Inventory& inventory() const { return inventory_; }
+    void inheritInventory(const Play& from) { inventory_ = from.inventory_; }
+    void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const;
+    weapons::Id lastWeapon() const { return lastWeapon_; }
     // Fires from the chest at the nearest standing pedestrian within 40 m (--act shoot).
     bool shootNearest();
     // Throws the player as a ragdoll with `vel` (a car hit; --act knock).
@@ -168,7 +177,10 @@ private:
     };
     void streamColliders(glm::dvec2 at, bool submit = true);  // submit: ask for missing cells
     bool loaded(glm::dvec2 at) const;
-    bool fire(glm::vec3 from, glm::vec3 dir);
+    bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
+    void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
+    void updateWeapons(float dt);
+    void rocketBurst(glm::vec3 at);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
     // Moving cars and the player push bushes aside; the driven car loses a little speed.
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
@@ -235,6 +247,13 @@ private:
     float dollTime_ = 0.0f, getUp_ = 0.0f;
     bool upFront_ = false;
     int shots_ = 0;
+    weapons::Id lastWeapon_ = weapons::Id::Pistol;
+    weapons::Inventory inventory_;
+    std::vector<weapons::Pickup> pickups_ = weapons::pickups(plan_);
+    struct Rocket { glm::vec3 at, dir; float remaining; };
+    std::vector<Rocket> rockets_;
+    bool trigger_ = false;
+    float barrelAngle_ = 0.0f;
     std::optional<boarding::Sequence> board_;  // while in a car (or getting in or out)
     bool boardingStarted_ = false;
     int jacked_ = -1;                          // the variant of a driver being pulled out

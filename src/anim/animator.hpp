@@ -44,6 +44,8 @@ struct MotionInput {
     Arms arms = Arms::Holstered;
     Act act = Act::None;
     float phase = 0.0f;  // GetIn and Reach: 0..1 through the clip
+    float weaponKick = 0.0f, weaponSlash = 1.0f;
+    bool weaponHeavy = false;
     float steer = 0.0f;  // Sit: the wheel, -1 full left .. 1 full right
 };
 
@@ -88,7 +90,7 @@ private:
     float fade_ = 1.0f, fadeLen_ = 0.2f;
     Pose from_, pose_;
     Arms arms_ = Arms::Holstered;
-    float aim_ = 0.0f, lean_ = 0.0f;
+    float aim_ = 0.0f, lean_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, heavy_ = 0.0f;
     int footfalls_ = 0;
 };
 

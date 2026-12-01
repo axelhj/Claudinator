@@ -46,7 +46,8 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
 }
 
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
-                           const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats) {
+                           const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats,
+                           const std::vector<weapons::Draw>& items) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -168,6 +169,52 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             const auto trim = glm::rotate(glm::translate(glm::mat4(1.0f), mast), d.sailAngle, glm::vec3(0, 1, 0));
             b.joints.push_back(d.rotation * glm::translate(trim, -mast));
         }
+    }
+    for (const auto& d : items) {
+        const auto key = 4ull << 48 | std::uint64_t(d.id);
+        auto& skin = vehicles_[key];
+        const bool rotary = d.id == weapons::Id::Rotary;
+        if (!skin.ready()) {
+            using weapons::Id;
+            std::vector<Vertex> source;
+            MeshBuilder mesh(source);
+            const auto& spec = weapons::spec(d.id);
+            mesh.surface = {Material::Rubber, glm::vec3(.18f)};
+            mesh.box({0, -.052f, .01f}, {.024f, .063f, .029f});
+            if (spec.heavy) {
+                mesh.box({0, -.043f, .13f}, {.046f, .056f, .15f});
+                mesh.box({0, -.04f, -.19f}, {.039f, .05f, .06f});
+            }
+            const float length = d.id == Id::Rocket ? .42f : spec.heavy ? .32f : spec.group == 3 ? .2f : .115f;
+            const float width = d.id == Id::Rocket ? .08f : spec.heavy ? .051f : .022f;
+            mesh.surface = {Material::Aluminum, glm::vec3(d.id == Id::Knife ? .8f : .31f)};
+            if (d.id == Id::Knife) mesh.box({0, 0, -.12f}, {.011f, .024f, .13f});
+            else mesh.box({0, .027f, -length * .7f}, {width, .035f, length});
+            if (d.id == Id::Flame) {
+                mesh.surface = {Material::TrimPaint, {.55f, .24f, .08f}};
+                mesh.box({0, -.09f, -.16f}, {.09f, .06f, .19f});
+            }
+            const std::size_t bodyVertices = source.size();
+            if (rotary)
+                for (int i = 0; i < 6; ++i) {
+                    const float a = float(i) * 1.04719755f;
+                    mesh.box({.055f * std::cos(a), .055f * std::sin(a), -.52f}, {.012f, .012f, .21f});
+                }
+            std::vector<anim::SkinVertex> vertices;
+            for (std::size_t i = 0; i < source.size(); ++i) {
+                const Vertex& x = source[i];
+                anim::SkinVertex v;
+                v.pos = x.pos, v.normal = x.normal, v.uv = x.uv, v.color = x.color;
+                v.material = Material(x.material);
+                if (i >= bodyVertices) v.joints = glm::u8vec4(1, 0, 0, 0);
+                vertices.push_back(v);
+            }
+            skin.init(vertices, rotary ? 2 : 1);
+        }
+        auto& batch = batches[key];
+        batch.origins.push_back(d.at);
+        batch.joints.push_back(d.pose);
+        if (rotary) batch.joints.push_back(glm::rotate(d.pose, d.barrel, glm::vec3(0, 0, 1)));
     }
     for (auto& [key, s] : vehicles_) {
         const auto it = batches.find(key);

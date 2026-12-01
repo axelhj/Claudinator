@@ -12,6 +12,7 @@
 #pragma once
 
 #include "physics.hpp"
+#include "fx/particles.hpp"
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/obstacle.hpp"
@@ -69,6 +70,8 @@ public:
     // The nearest car within `reach` of `feet` (its footprint) going slower than kJackSpeed.
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
     void afterStep();
+    void ignite(JPH::BodyID id);
+    void fires(std::vector<fx::Source>& out) const;
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
     // Each car's driver: the car's model, its body (world) and id.
@@ -97,6 +100,7 @@ private:
         int id;
         bool chaser = false;
         std::shared_ptr<const Lanes> graph;
+        float burning = 0.0f;
     };
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,

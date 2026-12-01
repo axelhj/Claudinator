@@ -31,6 +31,7 @@
 #include "skinned.hpp"
 #include "sky.hpp"
 #include "vehicle_draw.hpp"
+#include "weapons.hpp"
 
 #include <glm/glm.hpp>
 
@@ -77,7 +78,8 @@ public:
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
     void setBoatWake(const std::vector<BoatWake>& wake) { boatWake_ = wake; }
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
-                     const std::vector<TrainDraw>& trains = {}, const std::vector<BoatDraw>& boats = {});
+                     const std::vector<TrainDraw>& trains = {}, const std::vector<BoatDraw>& boats = {},
+                     const std::vector<weapons::Draw>& items = {});
     // Knocked fence panels (skinned, one joint each) and the holes they leave in the fences.
     void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
     static constexpr std::size_t kFenceHoles = 48;  // = kFenceHoles in pbr.frag

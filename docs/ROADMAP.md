@@ -30,15 +30,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **79 Guns and health:**
-  - **79a Weapons:** keys 1-5 pick a category and pressing again toggles within it: 1 melee
-    (knife), 2 light (handguns), 3 automatic (compact and large machine guns), 4 shotguns,
-    5 special (rocket launcher, flamethrower, minigun); the wheel steps through them on foot. A
-    panel shows the weapon, its category and ammo for 2 s. The player starts with the knife and a
-    handgun and picks up the rest (with ammo) round the towns; the heaviest only at the air
-    force base. Every gun reuses the aim and fire animations (heavy ones held lower), each its
-    own recoil, rate, spread and sound; rockets are projectiles that explode
-    (`Particles::burst`), the flamethrower a particle stream that sets people and cars alight,
-    the minigun spins up; the knife needs a short slash clip. Tests.
   - **79b Health:** damage from shots, blasts, fire, falls and cars; a health bar; low health
     tones the screen down (grey, darker edges); dying fades out and the player comes back at
     the nearest town plaza; dying fails the run in progress.

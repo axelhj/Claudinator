@@ -20,13 +20,14 @@ void OneShot::render(float* out, int n) {
     }
 }
 
-Gunshot::Gunshot(std::uint64_t seed) : OneShot(seed, 0.9f) {}
+Gunshot::Gunshot(std::uint64_t seed, float pitch) : OneShot(seed, 0.9f / pitch), pitch_(pitch) {}
 
 float Gunshot::sample(float t) {
+    t *= pitch_;
     const float n = noise();
     const float crack = n * decay(t, 0.006f) * 0.9f;
     const float boom = boom_(n, 900.0f) * decay(t, 0.09f) * 1.6f;
-    phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * kDt;  // a thud sweeping down
+    phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * pitch_ * kDt;  // a thud sweeping down
     const float thud = float(std::sin(phase_)) * decay(t, 0.12f) * 0.45f;
     const float tail = tail_(n, 500.0f) * decay(t, 0.3f) * 0.35f * std::min(t / 0.02f, 1.0f);
     return std::clamp(crack + boom + thud + tail, -1.0f, 1.0f);

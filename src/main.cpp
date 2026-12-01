@@ -97,11 +97,9 @@ bool run(const Options& opt) {
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
 
-    std::unique_ptr<Game> game = finishGame(pending);
-    Camera camera;
+    std::unique_ptr<Game> game = finishGame(pending); Camera camera;
     const auto setUp = [&] { prepareView(*game, renderer, camera, *view, loading); };
-    setUp();
-    const Camera viewCamera = camera;  // --act watch keeps looking from here
+    setUp(); const Camera viewCamera = camera;  // --act watch keeps looking from here
     Speaker speaker(opt.shot.empty() && !opt.flyover && opt.frames < 0);  // no device in automated runs
     Sounds sounds;
     double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
@@ -174,8 +172,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && playing) play.flipCar();
                     if (event.key.key == SDLK_Q && playing) play.toggleGear();
-                    if (playing && event.key.key >= SDLK_5 && event.key.key <= SDLK_8)  // car cameras
-                        play.setCarView(CarCamera::View(int(event.key.key - SDLK_5)));
+                    if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         // In a run, back to the player where they are; else a new spawn here.
@@ -195,7 +192,7 @@ bool run(const Options& opt) {
                     if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = false;
                     break;
                 case SDL_EVENT_MOUSE_WHEEL:
-                    if (!uiMouse || captured) camera.scaleSpeed(event.wheel.y);
+                    if ((!uiMouse || captured) && !menu.open && !game->map.open() && !tickets.open()) playerWheel(play, camera, playing, event.wheel.y);
                     break;
                 case SDL_EVENT_WINDOW_FOCUS_LOST: captured = rightHeld = false; break;
                 case SDL_EVENT_MOUSE_MOTION:
@@ -214,6 +211,7 @@ bool run(const Options& opt) {
                 auto next = finishGame(pending);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
+                next->play.inheritInventory(play);
                 game = std::move(next);
                 renderer = Renderer();
                 if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
@@ -260,6 +258,7 @@ bool run(const Options& opt) {
             if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
             if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
+            updateTrigger(play, camera, captured);
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});
@@ -357,8 +356,7 @@ bool run(const Options& opt) {
                     const glm::dvec2 at = Play::onSidewalk(game->world.plan(), {camera.pos.x, camera.pos.z}, yaw);
                     game->play.spawn(at, yaw);
                 }
-                sceneVisible = showImmediately;
-                menu.open = false, menu.inGame = true;
+                sceneVisible = showImmediately; menu.open = false, menu.inGame = true;
                 continue;  // the old world's references are gone
             case MenuAction::Resume: menu.open = false; break;
             case MenuAction::Quit: running = false; break;

@@ -12,6 +12,7 @@
 
 #include "anim/animator.hpp"
 #include "crowd/walker.hpp"
+#include "fx/particles.hpp"
 #include "people.hpp"
 #include "physics.hpp"
 #include "ragdoll.hpp"
@@ -58,6 +59,9 @@ public:
     // A shot or blow at body `id` (a capsule or a ragdoll part): knocks the person over and
     // pushes the part hit. False if `id` is nobody's.
     bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
+    void ignite(JPH::BodyID id);
+    void blast(glm::vec3 at, float radius);
+    void fires(std::vector<fx::Source>& out) const;
     // A driver out of a taken car: a new person at `feet` who walks off to the walkways.
     void stepOut(glm::vec3 feet, float yaw, int variant = -1);  // -1: any look
     // Appends each walker's variant, feet and joint matrices (Animator::joints() each, the
@@ -81,7 +85,7 @@ private:
         std::uint64_t id;
         JPH::BodyID body;
         std::unique_ptr<phys::Ragdoll> doll;
-        float lying = 0.0f;
+        float lying = 0.0f, burning = 0.0f;
         glm::vec3 blow{0.0f}, blowAt{0.0f};  // impulse to give the ragdoll when it starts
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);

@@ -84,7 +84,7 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     const terrain::Island& island = game.world.island();
     renderer.setPlazaHeight(island.plazaHeight());
     const People& people = game.people;
-    renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints(), loading);
+    renderer.initCharacters(people.rigs(), people.close(), {}, people.joints(), loading);
     camera = Camera{};
     camera.ground = &island;
     views::placeView(camera, regionalView(game, view), island);
@@ -131,6 +131,22 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
     std::printf("gpu plants %.2f ms, clouds %.2f ms, frame %.2f ms\n", rs.gpuMs[Renderer::kGpuPlants],
                 rs.gpuMs[Renderer::kGpuClouds], std::accumulate(rs.gpuMs.begin(), rs.gpuMs.end(), 0.0f));
     return shotOk;
+}
+
+inline void playerNumberKey(Play& play, SDL_Keycode key) {
+    if (key >= SDLK_1 && key <= SDLK_5 && play.onFoot()) play.selectWeapon(int(key - SDLK_1) + 1);
+    else if (key >= SDLK_5 && key <= SDLK_8) play.setCarView(CarCamera::View(int(key - SDLK_5)));
+}
+
+inline void updateTrigger(Play& play, const Camera& camera, bool captured) {
+    const bool held = captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK);
+    play.trigger(held);
+    if (held) play.shoot(camera, true);
+}
+
+inline void playerWheel(Play& play, Camera& camera, bool playing, float y) {
+    if (playing && play.onFoot()) play.cycleWeapon(y > 0.0f ? 1 : y < 0.0f ? -1 : 0);
+    else camera.scaleSpeed(y);
 }
 
 inline void populateScene(Play& play, const Camera& camera, float dt) {

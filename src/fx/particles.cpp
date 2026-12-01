@@ -47,6 +47,15 @@ void Particles::burst(glm::dvec3 at) {
     for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f); // black smoke
 }
 
+void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
+    for (int i = 0; i < 8 && p_.size() < kMax; ++i) {
+        const float offset = reach * rng_.uniform(0.0f, 1.0f);
+        const glm::vec3 drift(rng_.uniform(-.3f, .3f), rng_.uniform(-.2f, .3f), rng_.uniform(-.3f, .3f));
+        p_.push_back({at + glm::dvec3(dir * offset + drift), 2.5f * dir + drift, 0.0f,
+                      rng_.uniform(.17f, .4f), .22f + .07f * offset, .8f, .75f, Kind::Fire});
+    }
+}
+
 void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float dt) {
     if (dt <= 0.0f) return;
     carry_.resize(sources.size() * 2, 0.0f);

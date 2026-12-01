@@ -1,0 +1,63 @@
+#include "shared_plan.hpp"
+#include "weapons.hpp"
+
+#include <doctest.h>
+
+using weapons::Id;
+
+TEST_CASE("weapon selection cycles owned items and spends ammo at the configured rate") {
+    weapons::Inventory inv;
+    CHECK(inv.owns(Id::Knife));
+    CHECK(inv.selected() == Id::Pistol);
+    CHECK_FALSE(inv.select(5));
+    const int ammo = inv.ammo(Id::Pistol);
+    REQUIRE(inv.fire(false));
+    CHECK(inv.ammo(Id::Pistol) == ammo - 1);
+    CHECK_FALSE(inv.fire(false));
+    inv.update(1.0f, false);
+    CHECK_FALSE(inv.fire(true));
+    inv.receive(Id::HeavyPistol);
+    CHECK(inv.selected() == Id::HeavyPistol);
+    REQUIRE(inv.select(2));
+    CHECK(inv.selected() == Id::Pistol);
+    REQUIRE(inv.cycle(-1));
+    CHECK(inv.selected() == Id::Knife);
+    REQUIRE(inv.fire(false));
+    CHECK(inv.slash() == 0.0f);
+    CHECK(inv.ammo(Id::Knife) == 0);
+    inv.update(2.1f, false);
+    CHECK(inv.panel() == 0.0f);
+    CHECK(inv.slash() == 1.0f);
+}
+
+TEST_CASE("minigun spins up before firing and winds down when released") {
+    weapons::Inventory inv;
+    inv.receive(Id::Rotary);
+    CHECK_FALSE(inv.fire(false));
+    inv.update(.23f, true);
+    CHECK(inv.spin() == doctest::Approx(.5f));
+    CHECK_FALSE(inv.fire(true));
+    inv.update(.24f, true);
+    REQUIRE(inv.fire(true));
+    CHECK_FALSE(inv.fire(true));
+    inv.update(.4f, false);
+    CHECK(inv.spin() == 0.0f);
+    CHECK_FALSE(inv.fire(true));
+}
+
+TEST_CASE("seeded pickups offer all weapons with special weapons on military aprons") {
+    const auto& plan = plan42();
+    const auto a = weapons::pickups(plan), b = weapons::pickups(plan);
+    REQUIRE(a.size() == b.size());
+    std::array<bool, weapons::kCount> found{};
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        CHECK(a[i].id == b[i].id);
+        CHECK(a[i].at == b[i].at);
+        found[std::size_t(a[i].id)] = true;
+        if (weapons::spec(a[i].id).group < 5) continue;
+        const glm::dvec2 at(a[i].at.x, a[i].at.z);
+        CHECK(std::any_of(plan.airfields().begin(), plan.airfields().end(),
+                          [&](const auto& field) { return field.military && field.paved(at); }));
+    }
+    for (int i = int(Id::HeavyPistol); i < weapons::kCount; ++i) CHECK(found[std::size_t(i)]);
+}

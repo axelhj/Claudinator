@@ -119,6 +119,7 @@ struct Game {
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
+        if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
             hud::flight(glm::length(a->velocity()) * 3.6f, a->altitude(), a->throttle(), a->heli() ? -1.0f : a->gear());
@@ -162,7 +163,9 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     std::vector<BoatDraw> boats;
     g.shipping.draws(glm::dvec3(camera.pos), seconds, boats);
     g.play.boats(glm::dvec3(camera.pos), seconds, boats);
-    r.setVehicles(cars, planes, trains, boats);
+    std::vector<weapons::Draw> weapons;
+    if (playing) g.play.weaponDraws(camera, weapons);
+    r.setVehicles(cars, planes, trains, boats, weapons);
     r.setBoatWake(g.play.wake());
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});

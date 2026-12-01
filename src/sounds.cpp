@@ -40,8 +40,12 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
         quiet(m);
         return;
     }
-    for (; shots_ < play.shotsFired(); ++shots_)
-        m.play(std::make_unique<audio::Gunshot>(seed()), play.focus() + glm::vec3(0.0f, 1.4f, 0.0f), 1.0f, 600.0f);
+    for (; shots_ < play.shotsFired(); ++shots_) {
+        const auto id = play.lastWeapon();
+        const glm::vec3 at = play.focus() + glm::vec3(0.0f, 1.4f, 0.0f);
+        if (id == weapons::Id::Knife) m.play(std::make_unique<audio::Knock>(seed()), at, .5f, 12.0f);
+        else m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(id).soundPitch), at, 1.0f, 600.0f);
+    }
     shots_ = play.shotsFired();
     for (; blasts_ < play.blasts().size(); ++blasts_)
         m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::vec3(0.0f, 1.0f, 0.0f), 1.0f, 1200.0f);

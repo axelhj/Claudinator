@@ -1,0 +1,144 @@
+#include "play.hpp"
+
+#include "rng.hpp"
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+bool Play::shoot(const Camera& camera, bool held) {
+    if (!onFoot() || (!aiming_ && !(equipped_ && inventory_.selected() == weapons::Id::Knife))) return false;
+    const glm::vec3 dir = camera.forward();
+    const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;
+    JPH::BodyID body;
+    glm::vec3 target;
+    if (!world_.castRay(camera.pos, dir, weapons::spec(inventory_.selected()).range, body, target))
+        target = camera.pos + dir * weapons::spec(inventory_.selected()).range;
+    return fire(from, glm::dot(target - from, dir) > 0.2f ? glm::normalize(target - from) : dir, held);
+}
+
+bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
+    if (!inventory_.fire(held)) return false;
+    lastWeapon_ = inventory_.selected();
+    ++shots_;
+    const auto& spec = weapons::spec(lastWeapon_);
+    if (lastWeapon_ == weapons::Id::Rocket) {
+        rockets_.push_back({from, dir, spec.range});
+        return true;
+    }
+    const bool flame = lastWeapon_ == weapons::Id::Flame;
+    const glm::vec3 axis = std::abs(dir.y) < .99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+    const glm::vec3 right = glm::normalize(glm::cross(dir, axis));
+    const glm::vec3 up = glm::cross(right, dir);
+    Rng spread(rng::hash(plan_.seed(), shots_, int(lastWeapon_)));
+    for (int i = 0; i < spec.rays; ++i) {
+        const glm::vec3 ray = glm::normalize(dir + spec.spread * (right * spread.uniform(-1, 1) + up * spread.uniform(-1, 1)));
+        strike(from, ray, spec, flame);
+    }
+    return true;
+}
+
+void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
+    JPH::BodyID id;
+    glm::vec3 point;
+    const bool any = world_.castRay(from, dir, spec.range, id, point);
+    const float range = any ? glm::distance(from, point) : spec.range;
+    if (flame) particles_.stream(glm::dvec3(from), dir, range);
+    if (!flame && spec.group > 1) {
+        std::vector<phys::Vehicle*> vs;
+        cars_.vehicles(vs);
+        traffic_.vehicles(vs);
+        for (phys::Vehicle* v : vs)
+            if (const int w = v->wheelOnRay(from, dir, range); w >= 0) {
+                v->puncture(w);
+                return;
+            }
+    }
+    if (!any) return;
+    const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
+    if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
+        if (flame) crowd_->ignite(id);
+        else crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph));
+    } else if (kind == phys::tag::kCar) {
+        if (flame) {
+            cars_.ignite(id);
+            traffic_.ignite(id);
+        } else if (spec.group > 1) {
+            JPH::BodyInterface& bi = world_.bodies();
+            bi.AddImpulse(id, phys::toJolt(dir * (kShotImpulse * 20.0f * spec.oomph)), JPH::RVec3(point.x, point.y, point.z));
+            bi.ActivateBody(id);
+        }
+    }
+}
+
+void Play::rocketBurst(glm::vec3 at) {
+    particles_.burst(glm::dvec3(at));
+    blasts_.push_back(at);
+    if (crowd_) crowd_->blast(at, kBlastReach);
+    std::vector<phys::Vehicle*> vs;
+    cars_.vehicles(vs);
+    traffic_.vehicles(vs);
+    for (auto* v : vs) {
+        const glm::vec3 delta = v->position() - at;
+        const float reach = glm::length(delta);
+        if (reach >= kBlastReach) continue;
+        world_.bodies().AddImpulse(v->id(), phys::toJolt(5200.0f * (1.0f - reach / kBlastReach) *
+                                                        glm::normalize(delta + glm::vec3(.001f, 2.0f, 0.0f))));
+        cars_.ignite(v->id());
+        traffic_.ignite(v->id());
+    }
+    if (onFoot() && glm::distance(player_->feet(), at) < kBlastReach)
+        knockPlayer(glm::vec3(0, 4, 0) + (player_->feet() - at) * 1.5f);
+}
+
+void Play::updateWeapons(float dt) {
+    inventory_.update(dt, trigger_ && onFoot() && aiming_);
+    barrelAngle_ = std::fmod(barrelAngle_ + dt * inventory_.spin() * 45.0f, 6.2831853f);
+    if (onFoot())
+        for (auto& p : pickups_)
+            if (!p.taken && glm::distance(glm::dvec3(player_->feet()), p.at) < 1.15) {
+                p.taken = true;
+                inventory_.receive(p.id);
+                equipped_ = true;
+            }
+    for (auto& r : rockets_) {
+        const float step = std::min(r.remaining, dt * 48.0f);
+        JPH::BodyID body;
+        glm::vec3 at;
+        if (step > 0.0f && world_.castRay(r.at, r.dir, step, body, at)) {
+            rocketBurst(at);
+            r.remaining = 0.0f;
+        } else {
+            particles_.stream(glm::dvec3(r.at), r.dir, step);
+            r.at += step * r.dir;
+            r.remaining -= step;
+        }
+    }
+    std::erase_if(rockets_, [](const Rocket& r) { return r.remaining <= 0.0f; });
+}
+
+void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const {
+    const auto eye = glm::dvec3(camera.pos);
+    for (const auto& p : pickups_)
+        if (!p.taken && glm::distance(eye, p.at) < 100.0)
+            out.push_back({p.id, p.at + glm::dvec3(0, .1 * std::sin(time_ * 3.0), 0),
+                           glm::rotate(glm::mat4(1.0f), float(time_), glm::vec3(0, 1, 0))});
+    for (const Rocket& r : rockets_) {
+        const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
+                                                       glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));
+        out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
+    }
+    if (!animator_ || !onFoot() || (!aiming_ && !equipped_)) return;
+    if (firstPerson()) {
+        const glm::vec3 f = camera.forward();
+        const glm::vec3 up = glm::cross(camera.right(), f);
+        const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
+        out.push_back({inventory_.selected(), eye + glm::dvec3(f * .42f + camera.right() * .22f - up * .21f),
+                       pose, barrelAngle_});
+    } else {
+        std::vector<glm::mat4> joints;
+        glm::dvec3 feet;
+        if (body(feet, joints)) out.push_back({inventory_.selected(), feet, joints.back(), barrelAngle_});
+    }
+}

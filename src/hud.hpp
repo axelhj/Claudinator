@@ -5,6 +5,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "weapons.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -172,6 +173,23 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         const glm::vec2 half(size.x * 0.5f - 36.0f, size.y * 0.5f - 36.0f);
         const float t = std::min(half.x / std::max(std::abs(d.x), 1e-4f), half.y / std::max(std::abs(d.y), 1e-4f));
         arrow(dl, {size.x * 0.5f + d.x * t, size.y * 0.5f + d.y * t}, d, 20.0f, colourOf(b.colour));
+    }
+}
+
+inline void weapon(const weapons::Inventory& inventory) {
+    if (inventory.panel() <= 0.0f) return;
+    const auto id = inventory.selected();
+    const auto& spec = weapons::spec(id);
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const float x = ImGui::GetIO().DisplaySize.x - 212.0f;
+    const float opacity = std::min(inventory.panel() * 4.0f, 1.0f);
+    dl->AddRectFilled({x, 32}, {x + 188, 94}, colourOf({.06f, .08f, .1f}, .85f * opacity), 6.0f);
+    dl->AddText({x + 12, 39}, colourOf({.73f, .77f, .81f}, opacity), weapons::category(spec.group));
+    dl->AddText({x + 12, 65}, colourOf(glm::vec3(1), opacity), spec.name);
+    if (id != weapons::Id::Knife) {
+        char ammo[16];
+        std::snprintf(ammo, sizeof ammo, "%d", inventory.ammo(id));
+        dl->AddText({x + 176 - ImGui::CalcTextSize(ammo).x, 39}, colourOf(glm::vec3(1), opacity), ammo);
     }
 }
 

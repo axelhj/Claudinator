@@ -42,7 +42,7 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x300; Ctrl+Shift x3000), wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 cameras (any vehicle; on foot 6 first person, the rest third), I flips an upset car, Backspace give it up, M the map, flying too), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, 1–5 weapons and wheel to cycle on foot, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 cameras (any vehicle; on foot 6 first person, the rest third), I flips an upset car, Backspace give it up, M the map, flying too), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
