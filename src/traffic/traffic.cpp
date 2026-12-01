@@ -82,6 +82,12 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
         near = near || glm::distance(glm::vec2(p.x, p.z), me) < kCaughtReach;
         if (!chase_) c.chaser = false;
     }
+    for (Car& c : cars_) {
+        if (c.hostileDriver < 0) continue;
+        const glm::vec3 at = c.vehicle->position();
+        if (!hostileChase_ || glm::distance(glm::vec2(at.x, at.z), me) > 140.0f) c.hostileDriver = -1;
+        c.driver.chase(c.hostileDriver >= 0 ? std::optional<glm::dvec2>(glm::dvec2(me)) : std::nullopt);
+    }
     caught_ = chase_ && near ? caught_ + dt : std::max(caught_ - dt, 0.0f);
     lost_ = any ? 0.0f : lost_ + dt;
     if (!deferSpawn && chase_ && !any && lost_ > kChaserRespawn) spawn(player, loaded, all, true);
@@ -110,7 +116,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
                 c.waiting += dt;
             }
         }
-        if (c.chaser) s.gap = 1e9f;  // rams whatever is there
+        if (c.chaser || c.hostileDriver >= 0) s.gap = 1e9f;  // rams whatever is there
         if (c.burning > 0.0f) {
             c.burning += dt;
             c.input = {.handbrake = true, .brake = true};
@@ -198,7 +204,7 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     int pick = -1;
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         const Car& c = cars_[i];
-        if (c.chaser || std::abs(c.vehicle->forwardSpeed()) > kJackSpeed) continue;
+        if (c.chaser || c.hostileDriver >= 0 || c.burning > 0.0f || std::abs(c.vehicle->forwardSpeed()) > kJackSpeed) continue;
         const glm::mat4 b = c.vehicle->body(1.0f);
         const glm::vec3 local = glm::transpose(glm::mat3(b)) * (feet - glm::vec3(b[3]));
         const glm::vec3 h = gen::carHalfExtents(c.model);
@@ -222,6 +228,36 @@ void Traffic::drive(float dt) {
 
 void Traffic::afterStep() {
     for (Car& c : cars_) c.vehicle->afterStep();
+}
+
+const Traffic::Car* Traffic::chaseCandidate(glm::vec3 from) const {
+    for (const Car& c : cars_) if (c.hostileDriver >= 0) return nullptr;
+    float best = 31.0f;
+    const Car* pick = nullptr;
+    for (const Car& c : cars_) {
+        if (c.chaser || c.burning > 0.0f || glm::length(c.vehicle->velocity()) > 4.0f) continue;
+        const glm::vec3 at = door(c);
+        const float gap = glm::distance(at, from);
+        if (std::abs(from.y - at.y) < 1.5f && gap < best) best = gap, pick = &c;
+    }
+    return pick;
+}
+
+glm::vec3 Traffic::door(const Car& c) {
+    const glm::mat4 body = c.vehicle->body(1.0f);
+    return glm::vec3(body[3]) + glm::vec3(body[0]) * (c.vehicle->spec().half.x + .55f);
+}
+
+std::optional<glm::vec3> Traffic::chaseDoor(glm::vec3 from) const {
+    if (const Car* car = chaseCandidate(from)) return door(*car);
+    return std::nullopt;
+}
+
+bool Traffic::boardHostile(glm::vec3 at, int variant) {
+    const Car* target = chaseCandidate(at);
+    if (!target || glm::distance(at, door(*target)) > 1.45f) return false;
+    cars_[std::size_t(target - cars_.data())].hostileDriver = variant;
+    return true;
 }
 
 void Traffic::ignite(JPH::BodyID id) {
@@ -253,7 +289,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
 }
 
 void Traffic::seats(float alpha, std::vector<Seat>& out) const {
-    for (const Car& c : cars_) out.push_back({c.model, c.vehicle->body(alpha), c.id, c.vehicle->steering()});
+    for (const Car& c : cars_) out.push_back({c.model, c.vehicle->body(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 
 void Traffic::obstacles(std::vector<Obstacle>& out) const {

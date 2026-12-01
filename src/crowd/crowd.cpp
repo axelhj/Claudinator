@@ -67,7 +67,7 @@ void Crowd::separate(glm::vec3 player, glm::vec3 playerVel) {
 }
 
 void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
-                   const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn) {
+                   const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn, traffic::Traffic* chase) {
     if (!walks_) return;
     const glm::vec2 me(player.x, player.z);
     std::erase_if(people_, [&](Person& p) {
@@ -99,6 +99,8 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             const float g = world_.groundBelow(q.x, q.y, y + 3.0f, y - 6.0f);
             return g > y + 0.6f;
         };
+        updateHostility(p, t, player, dt, chase);
+        if (p.tookCar) continue;
         p.walker.update(t, dt);
         p.walker.keepOutOfCars(t);
         if (p.walker.state() == WalkerState::Down) {  // a car, a shot, a sprinter: a ragdoll
@@ -108,9 +110,19 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         const glm::vec2 q = p.walker.pos();
         const float g = world_.groundBelow(q.x, q.y, p.y + 1.5f, p.y - 6.0f);
         if (g > p.y - 5.9f) p.y = g;
-        p.animator.update(p.walker.motion(), dt);
+        auto motion = p.walker.motion();
+        if (p.hostility > 0.0f) {
+            motion.arms = t.pursuitStop > 1.0f ? anim::Arms::Aiming : anim::Arms::Equipped;
+            motion.weaponHeavy = weapons::spec(p.weapon).heavy;
+            motion.weaponKick = p.recoil;
+        }
+        p.animator.update(motion, dt);
         bi.SetPosition(p.body, JPH::RVec3(q.x, p.y, q.y), JPH::EActivation::DontActivate);
     }
+    std::erase_if(people_, [&](Person& p) {
+        if (p.tookCar) remove(p);
+        return p.tookCar;
+    });
     if (!deferSpawn) populate(player, loaded, nullptr, 1);
 }
 
@@ -178,6 +190,7 @@ bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse) {
             return true;
         }
         if (p.body != id) continue;
+        if (p.weapon != weapons::Id::Count) p.hostility = 8.0f;
         p.walker.knock(glm::vec2(impulse.x, impulse.z) * 0.02f);
         p.blow = impulse, p.blowAt = point;
         return true;
@@ -247,6 +260,9 @@ void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
     const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
     people_.push_back({walks_, Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
                        anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
+    const auto armed = rng::hash(seed_, spawned_, 0xA60) % 100;
+    if (armed < 24)
+        people_.back().weapon = armed < 5 ? weapons::Id::Compact : armed < 10 ? weapons::Id::HeavyPistol : weapons::Id::Pistol;
 }
 
 void Crowd::obstacles(std::vector<traffic::Obstacle>& out) const {

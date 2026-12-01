@@ -206,6 +206,19 @@ void Walker::update(const Threats& t, float dt) {
             vel_ = car->vel * 0.8f + rightOf(car->forward) * (glm::dot(pos_ - car->pos, rightOf(car->forward)) > 0.0f ? 2.0f : -2.0f);
         }
 
+    if (!down()) {
+        if (t.pursuit.x < 1e8f) {
+            enter(WalkerState::Pursue);
+            const glm::vec2 to = t.pursuit - pos_;
+            if (glm::length(to) > t.pursuitStop) moveFree(to, kRunSpeed, t, dt);
+            else {
+                vel_ = glm::vec2(0.0f);
+                if (glm::dot(to, to) > 1e-6f) yaw_ = yawOf(to);
+            }
+            return;
+        }
+        if (state_ == WalkerState::Pursue) enter(WalkerState::CarryOn);
+    }
     switch (state_) {
         case WalkerState::Down:  // thrown, sliding to a stop, then lying
             pos_ += vel_ * dt;

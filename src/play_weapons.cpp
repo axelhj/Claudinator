@@ -22,6 +22,7 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     if (!inventory_.fire(held)) return false;
     lastWeapon_ = inventory_.selected();
     ++shots_;
+    if (crowd_) crowd_->provoke(from);
     const auto& spec = weapons::spec(lastWeapon_);
     if (lastWeapon_ == weapons::Id::Rocket) {
         rockets_.push_back({from, dir, spec.range});
@@ -124,6 +125,7 @@ void Play::updateWeapons(float dt) {
 
 void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const {
     const auto eye = glm::dvec3(camera.pos);
+    if (crowd_) crowd_->weaponsDraws(out);
     for (const auto& p : pickups_)
         if (!p.taken && glm::distance(eye, p.at) < 100.0)
             out.push_back({p.id, p.at + glm::dvec3(0, .1 * std::sin(time_ * 3.0), 0),
@@ -144,5 +146,22 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) co
         std::vector<glm::mat4> joints;
         glm::dvec3 feet;
         if (body(feet, joints)) out.push_back({inventory_.selected(), feet, joints.back(), barrelAngle_});
+    }
+}
+
+void Play::updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt) {
+    const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
+    const glm::vec3 motion = driving() || boating() || doll_ ? glm::vec3(0.0f) : player_->velocity();
+    if (const auto* car = cars_.driven())
+        for (const auto& crash : kicks_.crashes())
+            if ((crash.a == car->id() || crash.b == car->id()) && crash.speed > 7.0f) {
+                crowd_->provoke(focus);
+                break;
+            }
+    crowd_->update(focus, motion, aim, isLoaded, cars, dt, true, driving() ? &traffic_ : nullptr);
+    for (const auto& shot : crowd_->takeShots()) {
+        if (hostileShots_.size() < 32) hostileShots_.push_back(shot);
+        const float damage = shot.id == weapons::Id::HeavyPistol ? .24f : shot.id == weapons::Id::Compact ? .12f : .16f;
+        hitByShot(shot.at, shot.dir, weapons::spec(shot.id).range, damage);
     }
 }

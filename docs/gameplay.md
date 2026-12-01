@@ -56,6 +56,14 @@ Below 40% health, colour fades and the edges darken. Death ends the active
 mission and fades the screen out while the nearest plaza loads. The player
 returns there with full health and keeps their inventory.
 
+### Hostile pedestrians
+
+A seeded minority carry handguns, with compact automatics less common. Gunfire,
+a nearby crash involving the player, or aim held on an armed pedestrian can
+provoke them. They draw, pursue and fire with spread. Walls block shots.
+An armed pedestrian can take a nearby slow car when the player is driving and
+use the car chase steering. Pursuers drop the chase after falling far behind.
+
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
   random).

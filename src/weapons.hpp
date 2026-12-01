@@ -48,6 +48,7 @@ private:
     float panel_ = 0.0f, cooldown_ = 0.0f, kick_ = 0.0f, slash_ = 1.0f, spin_ = 0.0f;
 };
 
+struct Fired { Id id; glm::vec3 at, dir; };
 struct Draw { Id id; glm::dvec3 at; glm::mat4 pose; float barrel = 0.0f; };
 struct Pickup { Id id; glm::dvec3 at; bool taken = false; };
 std::vector<Pickup> pickups(const town::Plan& plan);

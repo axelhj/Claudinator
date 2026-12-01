@@ -26,6 +26,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     }
     m.setListener({camera.pos, camera.right()});
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
+    const auto hostileShots = game.play.takeHostileShots();
 
     std::uint64_t voiceSeed = 0;
     float pitch = 0.0f;
@@ -47,6 +48,8 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
         else m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(id).soundPitch), at, 1.0f, 600.0f);
     }
     shots_ = play.shotsFired();
+    for (const auto& shot : hostileShots)
+        m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(shot.id).soundPitch), shot.at, .9f, 600.0f);
     for (; blasts_ < play.blasts().size(); ++blasts_)
         m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::vec3(0.0f, 1.0f, 0.0f), 1.0f, 1200.0f);
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);

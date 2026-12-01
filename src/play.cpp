@@ -190,7 +190,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (!car && !plane && !boat) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
         if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
-        traffic_.update(focus, isLoaded, others, dt, true);
+        traffic_.setHostileChase(health_ > 0.0f); traffic_.update(focus, isLoaded, others, dt, true);
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
@@ -204,7 +204,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
-            crowd_->update(focus, car || boat || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt, true);
+            updateCrowd(focus, aim, moving, dt);
         }
         const int steps = world_.due(dt);
         cars_.drive(boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_, dt);

@@ -198,7 +198,7 @@ void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, st
     traffic_.seats(world_.alpha(), seats);
     for (const auto& seat : seats) {
         if (glm::distance(glm::vec3(seat.body[3]), focus_) > kDriversShown) continue;
-        const int variant = driverLook(seat.id);
+        const int variant = seat.variant >= 0 ? seat.variant : driverLook(seat.id);
         variants.push_back(variant);
         atWheel(seat.model, seat.steer, variant, seat.body, feet.emplace_back(), joints);
     }

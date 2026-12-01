@@ -33,11 +33,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **79 Guns and health:**
-  - **79c Hostile pedestrians:** a few carry handguns, fewer larger guns; provoked (shot at,
-    hit, aimed at, a car hit beside them) some may turn hostile: they draw, shoot inaccurately
-    and follow the player on foot, taking a car to chase one who drives (the chaser's driving);
-    they give up far behind.
 - **80 Interiors** (only for the building the player has entered):
   - **80a Entering:** front doors open with E or by walking in (houses, shops, offices,
     towers); inside, the building's own shell to its real size and floors (floor to floor is

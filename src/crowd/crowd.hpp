@@ -18,6 +18,7 @@
 #include "ragdoll.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/obstacle.hpp"
+#include "weapons.hpp"
 
 #include <glm/glm.hpp>
 
@@ -26,9 +27,11 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 class SpawnView;
+namespace traffic { class Traffic; }
 
 namespace crowd {
 
@@ -53,12 +56,16 @@ public:
 
     // player: feet and velocity; aim: unit xz the player aims along, zero when not aiming.
     void update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
-                const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn = false);
+                const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn = false, traffic::Traffic* chase = nullptr);
     void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                   const SpawnView* view, int budget);
     // A shot or blow at body `id` (a capsule or a ragdoll part): knocks the person over and
     // pushes the part hit. False if `id` is nobody's.
     bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
+    void provoke(glm::vec3 at);
+    std::vector<weapons::Fired> takeShots() { return std::exchange(shots_, {}); }
+    void weaponsDraws(std::vector<weapons::Draw>& out) const;
+    int hostiles() const;
     void ignite(JPH::BodyID id);
     void blast(glm::vec3 at, float radius);
     void fires(std::vector<fx::Source>& out) const;
@@ -86,11 +93,17 @@ private:
         JPH::BodyID body;
         std::unique_ptr<phys::Ragdoll> doll;
         float lying = 0.0f, burning = 0.0f;
+        weapons::Id weapon = weapons::Id::Count;
+        float hostility = 0.0f, nextShot = 0.0f, recoil = 0.0f;
+        bool tookCar = false;
         glm::vec3 blow{0.0f}, blowAt{0.0f};  // impulse to give the ragdoll when it starts
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);
     void add(int lane, double s, glm::dvec2 p, float y, int variant);  // a person and its capsule
     void separate(glm::vec3 player, glm::vec3 playerVel);
+    void updateHostility(Person& person, Threats& t, glm::vec3 player, float dt, traffic::Traffic* chase);
+    std::vector<weapons::Fired> shots_;
+    unsigned shotSerial_ = 0;
     void fall(Person& p);
     void rise(Person& p);
     void remove(Person& p);

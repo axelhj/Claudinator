@@ -58,6 +58,9 @@ public:
     void drive(float dt);  // applies the decisions; before the steps
     // A chaser on the player's tail, or none (the one there turns back into traffic).
     void setChase(bool on);
+    void setHostileChase(bool on) { hostileChase_ = on; }
+    std::optional<glm::vec3> chaseDoor(glm::vec3 from) const;
+    bool boardHostile(glm::vec3 at, int variant);
     bool caught() const { return caught_ >= kCaughtTime; }
     std::optional<glm::vec2> chaser() const;  // where it is
     // A taxi taken over: its vehicle, look, and where its driver gets out (world).
@@ -80,6 +83,7 @@ public:
         glm::mat4 body;
         int id;
         float steer;
+        int variant = -1;
     };
     void seats(float alpha, std::vector<Seat>& out) const;
     void obstacles(std::vector<Obstacle>& out) const;
@@ -101,7 +105,10 @@ private:
         bool chaser = false;
         std::shared_ptr<const Lanes> graph;
         float burning = 0.0f;
+        int hostileDriver = -1;
     };
+    const Car* chaseCandidate(glm::vec3 from) const;
+    static glm::vec3 door(const Car& car);
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                const std::vector<Obstacle>& all, bool chaser, const SpawnView* view = nullptr);
@@ -112,7 +119,7 @@ private:
     std::vector<Car> cars_;
     std::unordered_map<std::uint64_t, int> held_;  // junction position -> car id
     std::uint64_t spawned_ = 0;
-    bool chase_ = false;
+    bool chase_ = false, hostileChase_ = false;
     float caught_ = 0.0f, lost_ = 1e9f;  // s near the player; s without a chaser
 };
 

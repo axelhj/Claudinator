@@ -129,6 +129,7 @@ public:
     void hurtPlayer(float damage);
     bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage);
     int shotsFired() const { return shots_; }
+    std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
     // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
     void vehicles(std::vector<VehicleDraw>& out) const;
     const traffic::Traffic& traffic() const { return traffic_; }
@@ -185,6 +186,7 @@ private:
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
     void updateWeapons(float dt);
+    void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);
     void updateHealth(float dt);
     void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
@@ -262,6 +264,7 @@ private:
     std::vector<weapons::Pickup> pickups_ = weapons::pickups(plan_);
     struct Rocket { glm::vec3 at, dir; float remaining; };
     std::vector<Rocket> rockets_;
+    std::vector<weapons::Fired> hostileShots_;
     bool trigger_ = false;
     float barrelAngle_ = 0.0f;
     std::optional<boarding::Sequence> board_;  // while in a car (or getting in or out)

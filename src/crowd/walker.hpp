@@ -26,12 +26,14 @@
 
 namespace crowd {
 
-enum class WalkerState : std::uint8_t { Walk, Wait, Dodge, Flee, Down, GetUp, CarryOn };
+enum class WalkerState : std::uint8_t { Walk, Wait, Dodge, Flee, Down, GetUp, CarryOn, Pursue };
 
 struct Threats {
     const std::vector<traffic::Obstacle>* cars = nullptr;  // with velocities
     glm::vec2 player{1e9f};
     glm::vec2 aim{0.0f};          // unit, where the player aims; zero = not aiming
+    glm::vec2 pursuit{1e9f};
+    float pursuitStop = 0.0f;
     glm::vec2 alarm{1e9f};        // someone knocked down there this frame
     float y = 0.0f;               // the walker's height (cars on another level don't count)
     std::function<bool(glm::vec2)> blocked;

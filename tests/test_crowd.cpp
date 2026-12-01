@@ -275,3 +275,30 @@ TEST_CASE("footfall: crowds downtown and in the small centres, a few in resident
     CHECK(crowd::Crowd::target(homes) <= 12);
     CHECK(crowd::Crowd::target(country) == 1);
 }
+
+TEST_CASE("an armed pedestrian draws, pursues, fires and gives up when far away") {
+    std::uint64_t seed = 0;
+    while (rng::hash(seed, std::uint64_t(1), 0xA60) % 100 >= 24) ++seed;
+    phys::World world;
+    People people(seed);
+    crowd::Crowd crowd(people, world, seed);
+    crowd.setWalks(std::make_shared<traffic::Lanes>(walks42()));
+    crowd.stepOut({15, 0, 0}, 0.0f, 1);
+    world.step();
+    CHECK(crowd.hostiles() == 0);
+    crowd.provoke({0, 1, 0});
+    REQUIRE(crowd.hostiles() == 1);
+    const auto loaded = [](glm::dvec2) { return true; };
+    for (int i = 0; i < 30; ++i) {
+        crowd.update({0, 0, 0}, {}, {}, loaded, {}, 1.0f / 60.0f, true);
+        world.step();
+    }
+    REQUIRE(crowd.walker(0).state() == WalkerState::Pursue);
+    CHECK(crowd.walker(0).pos().x < 14.0f);
+    CHECK_FALSE(crowd.takeShots().empty());
+    std::vector<weapons::Draw> guns;
+    crowd.weaponsDraws(guns);
+    CHECK(guns.size() == 1);
+    crowd.update({125, 0, 0}, {}, {}, loaded, {}, 1.0f / 60.0f, true);
+    CHECK(crowd.hostiles() == 0);
+}

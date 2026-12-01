@@ -119,7 +119,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
                        : "FAILED to save %s (%dx%d, frame %ld)\n",
                 path.c_str(), w, h, frame);
     if (play && play->crowd())
-        std::printf("people %d, ragdolls %d, shots %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired());
+        std::printf("people %d, ragdolls %d, shots %d, hostile %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired(), play->crowd()->hostiles());
     const World::Stats& ws = world.stats();
     const Renderer::Stats& rs = renderer.stats();
     std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
