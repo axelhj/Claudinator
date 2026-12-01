@@ -361,7 +361,9 @@ Both live only near the player. None exist in fly mode.
   (`Traffic::takeCar`, `Cars::adopt`): the driver is pulled out as a pedestrian and walks to
   the nearest walkway.
   - They spawn 70–200 m away on lanes over loaded colliders, cast down from their lane's
-    surface (`Lanes::height`: the viaduct's deck, or the street under it).
+    surface (`Lanes::height`: the viaduct's deck, or the street under it). Traffic and
+     pedestrians spawn outside the final camera's frustum, with extra attempts for the
+     first two seconds after a player spawn or teleport.
   - **Levels:** obstacles carry a height; drivers and walkers ignore those more than 3 m
     above or below them, so traffic on the viaduct and on the street beneath pass (tested).
   - They are removed past 260 m, or when wrecked out of the way.

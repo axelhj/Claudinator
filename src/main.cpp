@@ -278,6 +278,8 @@ bool run(const Options& opt) {
             if (opt.act == "train" && !play.riding() && trainHere(play)) play.board(200.0f);
             if (opt.act == "train" && play.riding()) rode += dt;
             if (opt.act == "watch" || (opt.act == "train" && !play.riding())) camera = viewCamera;
+            const ImVec2 size = ImGui::GetIO().DisplaySize;
+            if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt);
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
         }

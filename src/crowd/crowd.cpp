@@ -1,5 +1,7 @@
 #include "crowd/crowd.hpp"
 
+#include "spawn_view.hpp"
+
 #include "rng.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -65,7 +67,7 @@ void Crowd::separate(glm::vec3 player, glm::vec3 playerVel) {
 }
 
 void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
-                   const std::vector<traffic::Obstacle>& cars, float dt) {
+                   const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn) {
     if (!walks_) return;
     const glm::vec2 me(player.x, player.z);
     std::erase_if(people_, [&](Person& p) {
@@ -108,7 +110,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         p.animator.update(p.walker.motion(), dt);
         bi.SetPosition(p.body, JPH::RVec3(q.x, p.y, q.y), JPH::EActivation::DontActivate);
     }
-    spawn(player, loaded);
+    if (!deferSpawn) populate(player, loaded, nullptr, 1);
 }
 
 // Knocked over: the capsule goes, a ragdoll takes the animated body with its velocity.
@@ -161,14 +163,20 @@ bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse) {
     return false;
 }
 
-void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded) {
-    if (int(people_.size()) >= kWalkers) return;
+void Crowd::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
+                     const SpawnView* view, int budget) {
+    if (!walks_ || int(people_.size()) >= kWalkers) return;
+    int want = kWalkers;
     if (busy_) {  // round the player: here and 60 m off each way
         float b = 0.0f;
         for (const glm::vec2 d : {glm::vec2(0.0f), glm::vec2(60.0f, 0.0f), glm::vec2(-60.0f, 0.0f), glm::vec2(0.0f, 60.0f), glm::vec2(0.0f, -60.0f)})
             b += busy_(glm::dvec2(player.x + d.x, player.z + d.y)) * 0.2f;
-        if (int(people_.size()) >= target(b)) return;
+        want = target(b);
     }
+    for (int i = 0; i < budget && int(people_.size()) < want; ++i) spawn(player, loaded, view);
+}
+
+void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view) {
     Rng r(rng::hash(seed_, 0x9ED, std::int64_t(spawned_++)));
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     for (int tries = 0; tries < 6; ++tries) {
@@ -189,6 +197,7 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const auto h = walks_->height(lane, p);  // under a viaduct: not on its deck
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
+        if (view && !view->hidden({float(p.x), y, float(p.y)}, 1.5f)) continue;
         add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
         return;
     }

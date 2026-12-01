@@ -2,6 +2,7 @@
 
 #include "gen/parking.hpp"
 #include "rng.hpp"
+#include "spawn_view.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,7 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
 }
 
 void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                     const std::vector<Obstacle>& others, float dt) {
+                     const std::vector<Obstacle>& others, float dt, bool deferSpawn) {
     if (!lanes_) return;
     const glm::vec2 me(player.x, player.z);
     // Remove: far, ground gone, or wrecked a while and not close.
@@ -83,7 +84,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
     }
     caught_ = chase_ && near ? caught_ + dt : std::max(caught_ - dt, 0.0f);
     lost_ = any ? 0.0f : lost_ + dt;
-    if (chase_ && !any && lost_ > kChaserRespawn) spawn(player, loaded, all, true);
+    if (!deferSpawn && chase_ && !any && lost_ > kChaserRespawn) spawn(player, loaded, all, true);
 
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
@@ -107,7 +108,23 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
         c.input = c.driver.update(s, dt);
         c.wrecked = c.driver.state() == DriverState::Crashed ? c.wrecked + dt : 0.0f;
     }
-    spawn(player, loaded, all, false);
+    if (!deferSpawn) spawn(player, loaded, all, false);
+}
+
+void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
+                       std::vector<Obstacle> all, const SpawnView& view, int budget) {
+    if (!lanes_) return;
+    obstacles(all);
+    if (chase_ && lost_ > kChaserRespawn) {
+        const std::size_t before = cars_.size();
+        spawn(player, loaded, all, true, &view);
+        if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
+    }
+    for (int i = 0; i < budget; ++i) {
+        const std::size_t before = cars_.size();
+        spawn(player, loaded, all, false, &view);
+        if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
+    }
 }
 
 void Traffic::setChase(bool on) {
@@ -126,7 +143,7 @@ std::optional<glm::vec2> Traffic::chaser() const {
 }
 
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                    const std::vector<Obstacle>& all, bool chaser) {
+                    const std::vector<Obstacle>& all, bool chaser, const SpawnView* view) {
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     const int want = lanes_->carsAt(centre);
     if (int(cars_.size()) >= (want < 0 ? kCars : std::min(want, kCars)) && !chaser) return;
@@ -148,6 +165,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const auto h = lanes_->height(lane, p);  // the deck, not the street under it
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
+        if (view && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) continue;
         const glm::dvec2 d = l.dir(s);
         gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);

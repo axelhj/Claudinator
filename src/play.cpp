@@ -1,5 +1,7 @@
 #include "play.hpp"
 
+#include "spawn_view.hpp"
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -140,6 +142,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         follow_.snap(feet, spawnYaw_);
         spawnPending_ = false;
         settledSteps_ = 0;
+        populationBoost_ = 2.0f;
     }
     if (!player_) return;
 
@@ -156,7 +159,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (crowd_ && walks_.valid() && walks_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
-        traffic_.update(focus, isLoaded, others, dt);
+        traffic_.update(focus, isLoaded, others, dt, true);
         std::vector<traffic::Obstacle> moving;
         cars_.obstacles(moving);
         traffic_.obstacles(moving);
@@ -170,7 +173,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         pushBushes(moving, car, dt);
         if (crowd_) {
             const glm::vec2 aim = aiming_ ? glm::vec2(std::sin(camera.yaw), -std::cos(camera.yaw)) : glm::vec2(0.0f);
-            crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt);
+            crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt, true);
         }
         const int steps = world_.due(dt);
         cars_.drive(boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_, dt);
@@ -244,6 +247,19 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pitch = follow_.pitch;
     if (firstPerson()) camera.pos = drawnFeet() + glm::vec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f);
     vehicleCamera(look, dt, cast, camera);
+}
+
+void Play::populate(const Camera& camera, float aspect, float dt) {
+    if (!player_ || spawnPending_ || !loaded({focus_.x, focus_.z})) return;
+    const SpawnView view(camera, aspect);
+    const int budget = populationBoost_ > 0.0f ? 4 : 1;
+    if (traffic_.ready() || (crowd_ && crowd_->ready())) populationBoost_ -= dt;
+    const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
+    if (crowd_) crowd_->populate(focus_, isLoaded, &view, budget);
+    std::vector<traffic::Obstacle> others;
+    cars_.obstacles(others);
+    if (crowd_) crowd_->obstacles(others);
+    traffic_.populate(focus_, isLoaded, std::move(others), view, budget);
 }
 
 // Keys 5-8 in whatever is driven, flown or ridden; 7 (Behind) leaves each its own chase camera.

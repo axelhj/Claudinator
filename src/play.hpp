@@ -64,6 +64,8 @@ public:
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.
     // look = mouse pixels this frame. Aiming turns the body to the camera and draws the item.
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
+    // Populate after the app has chosen the final camera for this frame.
+    void populate(const Camera& camera, float aspect, float dt);
     // Item in the hand or at the hip (aiming draws it anyway).
     void toggleHolster() { equipped_ = !equipped_; }
     void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !down(); }
@@ -202,6 +204,7 @@ private:
     glm::dvec2 spawnAt_{0.0};
     float spawnYaw_ = 0.0f;
     int settledSteps_ = 0;
+    float populationBoost_ = 0.0f;
     std::optional<anim::Animator> animator_;
     bool equipped_ = false, aiming_ = false;
     float lastYaw_ = 0.0f;

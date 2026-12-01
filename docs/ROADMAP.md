@@ -96,7 +96,3 @@ says what it needs.
     elevators), stairs between floors, elevators (a floor by number, like the station lift),
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
-- **81 Cars up close:**
-
-  - **81c Out of sight:** new pedestrians (and traffic) appear quickly at the start and after a
-    teleport, but only far off or behind the camera, never popping up in view.

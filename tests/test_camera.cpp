@@ -64,6 +64,7 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
 
 #include "car_camera.hpp"
 #include "follow_camera.hpp"
+#include "spawn_view.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -125,4 +126,19 @@ TEST_CASE("follow camera, manual (first person on foot): moving sideways doesn't
     f.manual = false;
     for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});
     CHECK(f.yaw > 0.5f);  // third person swings behind the travel
+}
+
+TEST_CASE("population: spawns outside the final camera, with room for the actor") {
+    Camera camera;
+    camera.pos = {1024.0f, 20.0f, 2048.0f};
+    const SpawnView normal(camera, 1.0f), wide(camera, 2.0f);
+    const auto at = [&](glm::vec3 offset) { return camera.pos + offset; };
+    CHECK_FALSE(normal.hidden(at({0, 0, -50}), 1.5f));
+    CHECK(normal.hidden(at({0, 0, 50}), 1.5f));
+    CHECK(normal.hidden(at({45, 0, -50}), 1.5f));
+    CHECK_FALSE(wide.hidden(at({45, 0, -50}), 1.5f));
+    CHECK_FALSE(normal.hidden(at({34, 0, -50}), 5.0f));  // a car can straddle the screen edge
+
+    camera.lookAt(at({0, -50, 20}));
+    CHECK_FALSE(SpawnView(camera, 1.0f).hidden(at({0, -50, 20}), 1.5f));
 }

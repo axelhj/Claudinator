@@ -27,6 +27,8 @@
 #include <unordered_map>
 #include <vector>
 
+class SpawnView;
+
 namespace traffic {
 
 class Traffic {
@@ -49,7 +51,9 @@ public:
     // Once per frame before the steps: senses, decides, spawns and removes. `loaded` says
     // whether the colliders under a world xz are in.
     void update(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                const std::vector<Obstacle>& others, float dt);
+                const std::vector<Obstacle>& others, float dt, bool deferSpawn = false);
+    void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
+                  std::vector<Obstacle> all, const SpawnView& view, int budget);
     void drive(float dt);  // applies the decisions; before the steps
     // A chaser on the player's tail, or none (the one there turns back into traffic).
     void setChase(bool on);
@@ -95,7 +99,7 @@ private:
     };
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-               const std::vector<Obstacle>& all, bool chaser);
+               const std::vector<Obstacle>& all, bool chaser, const SpawnView* view = nullptr);
 
     phys::World& world_;
     std::uint64_t seed_;

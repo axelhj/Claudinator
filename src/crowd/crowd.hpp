@@ -27,6 +27,8 @@
 #include <memory>
 #include <vector>
 
+class SpawnView;
+
 namespace crowd {
 
 class Crowd {
@@ -50,7 +52,9 @@ public:
 
     // player: feet and velocity; aim: unit xz the player aims along, zero when not aiming.
     void update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
-                const std::vector<traffic::Obstacle>& cars, float dt);
+                const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn = false);
+    void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
+                  const SpawnView* view, int budget);
     // A shot or blow at body `id` (a capsule or a ragdoll part): knocks the person over and
     // pushes the part hit. False if `id` is nobody's.
     bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
@@ -79,7 +83,7 @@ private:
         float lying = 0.0f;
         glm::vec3 blow{0.0f}, blowAt{0.0f};  // impulse to give the ragdoll when it starts
     };
-    void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded);
+    void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);
     void add(int lane, double s, glm::dvec2 p, float y, int variant);  // a person and its capsule
     void separate(glm::vec3 player, glm::vec3 playerVel);
     void fall(Person& p);
