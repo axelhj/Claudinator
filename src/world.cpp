@@ -28,7 +28,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds) {
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear) {
     std::vector<FarTile> out;
     const glm::dvec2 half = bounds.half();
     const auto inWorld = [half](const FarTile& t) {
@@ -54,7 +54,7 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds) {
             for (int j = 0; j < 4; ++j)
                 for (int i = 0; i < 4; ++i) {
                     const FarTile small{0, x * 4 + i, z * 4 + j};
-                    if (inWorld(small) && !covered(small)) out.push_back(small);
+                    if (inWorld(small) && (fillNear || !covered(small))) out.push_back(small);
                 }
         }
     return out;
@@ -147,7 +147,8 @@ void World::request(State& s) {
     });
 }
 
-World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
+World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool warming) {
+    const bool stage = warming && far_ && !plan_.metro().metros().empty();
     workers_.setFocus(camera);
     // Read before done_: once no job is busy, every finished job has already pushed its mesh.
     const bool workersBusy = workers_.busy() > 0;
@@ -200,7 +201,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
         if (s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
-        } else if (s.target != s.resident && s.target != s.requested) {
+        } else if ((!stage || s.target < 2) && s.target != s.resident && s.target != s.requested) {
             request(s);
         }
         ++it;
@@ -231,7 +232,10 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     // 4. Stats and the idle flag.
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
-    updateFar(camera, out, settled);
+    bool farReady = true;
+    updateFar(camera, out, farReady, stage);
+    settled = settled && farReady;
+    startupReady_ = farReady;
     for (const auto& [k, s] : cells_) {
         if (s.resident != kNone) {
             ++stats_.resident[std::size_t(s.resident)];
@@ -239,8 +243,10 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
         }
         if (s.requested != kNone) ++stats_.pending;
         settled = settled && s.resident == s.target && s.requested == kNone;
+        if (s.target >= 0 && s.target < 2) startupReady_ = startupReady_ && s.resident == s.target;
     }
     idle_ = settled;
+    if (!stage) startupReady_ = idle_;
     return out;
 }
 
@@ -275,9 +281,9 @@ bool World::farNeeded(const world::FarTile& t) const {
     return false;
 }
 
-void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
+void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds()) : std::vector<world::FarTile>{}) {
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }

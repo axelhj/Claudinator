@@ -138,16 +138,17 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
     return planCell(town::Plan(seed), cell);
 }
 
-std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
+static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
-    for (const std::uint32_t i : plan.plotsIn(cell)) {
-        const town::Plot& plot = plan.plots()[i];
+    const auto plots = plan.plotsAt(cell);
+    for (const auto& ref : plots.plots) {
+        const town::Plot& plot = *ref.plot;
         Rng r(plot.seed);
         if (plot.square || plot.news) continue;  // open (gen/square.hpp), the news station (gen/news.hpp)
         if (plot.civic) {  // facing the square across its street
             Placement p;
-            p.plot = int(i);
+            p.plot = ref.index;
             p.type = BuildingType::Civic;
             p.seed = r.next();
             p.lot = {-glm::vec2(plot.size * 0.5), glm::vec2(plot.size * 0.5)};
@@ -159,7 +160,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         }
         if (plot.flex) {
             Placement p;
-            p.plot = int(i);
+            p.plot = ref.index;
             p.type = BuildingType::Flex;
             p.seed = r.next();
             p.lot = {-glm::vec2(plot.size * 0.5), glm::vec2(plot.size * 0.5)};
@@ -169,7 +170,7 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
             if (fitPad(plan.island(), origin, p)) out.push_back(p);
             continue;
         }
-        const town::Neighbourhood& nb = plan.hoods()[std::size_t(plot.hood)];
+        const town::Neighbourhood& nb = *ref.hood;
         const bool city = plot.zone == grid::Zone::Downtown;
         const Mix& mix = nb.suburb                                         ? kSuburb
                          : nb.dense && plot.zone == grid::Zone::Residential ? kDense
@@ -177,9 +178,9 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
                          : city && plot.hood != 0                          ? kCentre
                          : city && lowDowntown(plan, plot.centre)          ? kLowDowntown
                                                                            : kMixes[std::size_t(plot.zone)];
-        if (isPark(plot) || !r.chance(mix.build * plan.hoods()[std::size_t(plot.hood)].density / 0.85f)) continue;
+        if (isPark(plot) || !r.chance(mix.build * nb.density / 0.85f)) continue;
         Placement p;
-        p.plot = int(i);
+        p.plot = ref.index;
         p.type = pickType(r, mix);
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
@@ -230,6 +231,15 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
         }
     }
     return out;
+}
+
+std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
+    constexpr int side = town::kCellsPerLayoutSide;
+    const auto tile = plan.layout({grid::floorDiv(cell.x, side), grid::floorDiv(cell.z, side)});
+    if (!tile) return buildPlacements(plan, cell);
+    auto& entry = tile->buildings->cells[std::size_t(grid::floorMod(cell.z, side) * side + grid::floorMod(cell.x, side))];
+    std::call_once(entry.ready, [&] { entry.buildings = buildPlacements(plan, cell); });
+    return entry.buildings;
 }
 
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {

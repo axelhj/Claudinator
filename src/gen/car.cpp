@@ -157,7 +157,9 @@ CarCabin carCabin(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
     const DoorSpan d = doorSpan(s);
-    return {{c.seatX, c.seatTop, c.frontBack + 0.2f}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from};
+    const float z = c.frontBack + 0.2f;
+    const float roof = std::min({sectionAt(s, z - 0.25f).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
+    return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - c.seatTop - 0.09f};
 }
 
 glm::mat4 carSteeringFrame(Model model, float steer) {

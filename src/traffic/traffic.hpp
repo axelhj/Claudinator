@@ -96,6 +96,7 @@ private:
         float waiting = 0.0f, wrecked = 0.0f;  // s at a held junction, s tipped or given up
         int id;
         bool chaser = false;
+        std::shared_ptr<const Lanes> graph;
     };
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
@@ -105,7 +106,7 @@ private:
     std::uint64_t seed_;
     std::shared_ptr<const Lanes> lanes_;
     std::vector<Car> cars_;
-    std::unordered_map<int, int> held_;  // junction node -> car id
+    std::unordered_map<std::uint64_t, int> held_;  // junction position -> car id
     std::uint64_t spawned_ = 0;
     bool chase_ = false;
     float caught_ = 0.0f, lost_ = 1e9f;  // s near the player; s without a chaser

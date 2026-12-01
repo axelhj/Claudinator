@@ -108,8 +108,9 @@ void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, 
 
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
                    std::vector<FencePanel>* panels) {
-    for (const std::uint32_t i : plan.plotsIn(cell)) {
-        const town::Plot& plot = plan.plots()[i];
+    const auto plots = plan.plotsAt(cell);
+    for (const auto& ref : plots.plots) {
+        const auto& plot = *ref.plot;
         if (isPark(plot)) {
             addParkHedge(m, plan, cell, plot, lod, panels);
             continue;

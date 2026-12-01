@@ -50,7 +50,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {});
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false);
 // A far tile's terrain (no city, rock by the grid's own slope), standing in for what the cells would
 // draw: tinted by the crop of each farm field, and where forest grows darker and raised by
 // its canopy (gen::kCanopyHeight).
@@ -95,7 +95,8 @@ public:
     World(const town::RegionFrame& frame, int threads, bool far = true) : plan_(frame), far_(far), workers_(threads) {}
 
     // camera = region-local xz. At least one mesh is uploaded per call even if it exceeds the budget.
-    Changes update(glm::dvec2 camera, std::size_t uploadBudget);
+    Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false);
+    bool startupReady() const { return startupReady_; }
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }
     int residentLod(grid::CellCoord c) const;
@@ -110,7 +111,7 @@ private:
         std::size_t bytes = 0;
     };
     void request(State& s);
-    void updateFar(glm::dvec2 camera, Changes& out, bool& settled);
+    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t) const;
     struct FarState {
@@ -126,7 +127,7 @@ private:
     bool far_;
     std::unordered_map<std::uint64_t, FarState> farTiles_;
     std::vector<FarMesh> farDone_;  // written by workers under doneMutex_
-    bool idle_ = false;
+    bool idle_ = false, startupReady_ = false;
     Stats stats_;
     Workers workers_;  // last: its threads stop before the members they write are freed
 };

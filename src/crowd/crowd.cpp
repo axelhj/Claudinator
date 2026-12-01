@@ -204,7 +204,7 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
 }
 
 void Crowd::stepOut(glm::vec3 feet, float yaw, int variant) {
-    if (!walks_) return;
+    if (!walks_ || walks_->lanes.empty()) return;
     double s = 0.0;
     const int lane = std::max(walks_->nearest({feet.x, feet.z}, glm::dvec2(0.0), 60.0, s), 0);
     ++spawned_;
@@ -223,7 +223,7 @@ void Crowd::add(int lane, double s, glm::dvec2 p, float y, int variant) {
         phys::layers::kPeople);
     body.mUserData = phys::tag::kPerson | spawned_;
     const JPH::BodyID id = world_.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
-    people_.push_back({Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
+    people_.push_back({walks_, Walker(*walks_, lane, s, rng::hash(seed_, 0x3A1C, std::int64_t(spawned_))),
                        anim::Animator(variants_.rig(variant)), y, variant, spawned_, id, nullptr});
 }
 

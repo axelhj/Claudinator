@@ -1,10 +1,9 @@
 #version 460 core
 // Resolves the multisampled HDR target: tonemaps each sample (so bright/dark edges stay
-// antialiased), averages, grades it like film (grade()), encodes sRGB and adds grain.
+// antialiased), averages, applies the colour grade and encodes sRGB.
 #include "common.glsl"
 
 layout(binding = 0) uniform sampler2DMS uHdr;
-uniform float uTime;  // s, for the grain
 
 out vec4 oColor;
 
@@ -45,8 +44,6 @@ vec3 grade(vec3 c) {
     return clamp(c, 0.0, 1.0);
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-
 vec3 linearToSrgb(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
@@ -59,10 +56,5 @@ void main() {
     vec3 c = grade(sum / float(n));
     vec2 uv = gl_FragCoord.xy / vec2(textureSize(uHdr));
     c *= 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 2.0;  // vignette
-    c = linearToSrgb(c);
-    // Film grain: new every 1/24 s, strongest in the mid-tones.
-    float frame = floor(uTime * 24.0);
-    float g = hash(gl_FragCoord.xy + frame * vec2(37.0, 17.0)) + hash(gl_FragCoord.xy * 1.37 + frame * vec2(11.0, 53.0)) - 1.0;
-    float mid = 4.0 * dot(c, vec3(0.333)) * (1.0 - dot(c, vec3(0.333)));
-    oColor = vec4(c + g * (0.02 + 0.025 * mid), 1.0);
+    oColor = vec4(linearToSrgb(c), 1.0);
 }

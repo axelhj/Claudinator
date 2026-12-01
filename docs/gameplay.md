@@ -87,7 +87,8 @@ pure, with Jolt and no GL, and tested.
 - **Getting in and out:** E starts a walk around the car to the driver's door, then opens it,
   steps over the sill and shuts it. A taken traffic car brakes first and its driver is pulled out
   and walks off. E while driving brakes and reverses the sequence. Each driver sits with both
-  hands following the steering-wheel rim. The cockpit camera hides the player's body.
+  hands following the steering-wheel rim. The seated pose fits the driver's hair and head
+  under the car's headliner. The cockpit camera hides the player's body.
 - **Handling** (`vehicle.cpp`, tested):
   - Four-wheel drive. Jolt grips with sqrt(tyre × ground); the tyres give about 1.1 g of side
     grip at their peak (5° of slip), falling to about 0.75 of it past 30°, so a slide grips

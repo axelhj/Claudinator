@@ -118,21 +118,18 @@ void tintHeath(std::vector<Vertex>& v, std::size_t first, const town::Plan& plan
 void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     // Roads and plots that could reach into the cell.
-    const glm::dvec2 mn = origin - 40.0, mx = origin + grid::kCellSize + 40.0;
-    std::vector<const town::Road*> roads;
-    for (const town::Road& road : plan.roads().roads) {
-        glm::dvec2 lo(1e18), hi(-1e18);
-        for (const glm::dvec2& q : road.pts) lo = glm::min(lo, q), hi = glm::max(hi, q);
-        if (lo.x <= mx.x && hi.x >= mn.x && lo.y <= mx.y && hi.y >= mn.y) roads.push_back(&road);
-    }
+    const auto roadView = plan.roadsNear(cell, 40.0);
+    std::vector<town::PlotView> plotViews;
     std::vector<const town::Plot*> plots;
     for (int dz = -1; dz <= 1; ++dz)
-        for (int dx = -1; dx <= 1; ++dx)
-            for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz})) plots.push_back(&plan.plots()[i]);
+        for (int dx = -1; dx <= 1; ++dx) {
+            const auto& view = plotViews.emplace_back(plan.plotsAt({cell.x + dx, cell.z + dz}));
+            for (const auto& ref : view.plots) plots.push_back(ref.plot);
+        }
     // Clear of the roads by `room` (a tree: most of its crown, so none reaches over a highway's
     // deck where it rides up a slope or a bridge), the tracks and the plots.
     const auto clear = [&](glm::dvec2 p, double room = 3.0) {
-        for (const town::Road* road : roads)
+        for (const auto& [road, id] : roadView.roads)
             for (std::size_t k = 1; k < road->pts.size(); ++k)
                 if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + room)
                     return false;

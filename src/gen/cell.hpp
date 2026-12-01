@@ -7,7 +7,7 @@
 // a foundation; buildings on the beach or on ground that drops more than kMaxPadDrop stay unbuilt.
 #pragma once
 
-#include "gen/building.hpp"
+#include "gen/placement.hpp"
 #include "grid.hpp"
 #include "plan.hpp"
 #include "scene.hpp"
@@ -21,19 +21,6 @@ namespace gen {
 inline constexpr int kLodCount = 3;       // 0 = full detail .. 2 = far skyline
 inline constexpr float kMinPadGround = 1.8f;  // m above the sea: lower is beach
 inline constexpr float kMaxPadDrop = 4.0f;    // m between the highest and lowest pad corner
-
-// One building in a cell: its lot centred on the origin with the street side at +z (front 0),
-// placed at `centre` (cell-local xz) with +z turned to `forward`; its own seed; the absolute y of
-// the pad top (where the building starts) and of the footing.
-struct Placement {
-    BuildingType type = BuildingType::Office;
-    Footprint lot;        // what the building is generated in (a plot, or a part of one)
-    Footprint footprint;  // the ground it covers, same frame as lot
-    glm::vec2 centre{0.0f}, forward{0.0f, 1.0f};
-    std::uint64_t seed = 0;
-    float base = 0.0f, footing = 0.0f;
-    int plot = -1;  // index into town::Plan::plots(); -1 = none (farmsteads)
-};
 
 // The buildings of a cell (same for every LOD). Depends only on (island seed, cell).
 // Low downtown patches: noise picks some blocks at least kLowFromCentre from the town centre

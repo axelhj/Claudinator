@@ -36,7 +36,7 @@ struct DistrictTile {
     District use;
 };
 
-enum class MetroRoadKind : std::uint8_t { Arterial, Radial, Ring };
+enum class MetroRoadKind : std::uint8_t { Arterial, Highway, Ring };
 
 struct MetroRoad {
     glm::dvec2 a, b;
@@ -54,12 +54,14 @@ public:
     const auto& metros() const { return metros_; }
     const auto& districts() const { return districts_; }
     const auto& roads() const { return roads_; }
+    const std::vector<std::size_t>& roadsIn(glm::ivec2 cell) const;
 
 private:
     friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds);
     std::vector<Metro> metros_;
     std::unordered_map<std::uint64_t, DistrictTile> districts_;
     std::vector<MetroRoad> roads_;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> roadIndex_;
 };
 
 MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds);

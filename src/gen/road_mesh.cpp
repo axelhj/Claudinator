@@ -377,15 +377,8 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     c.city = &city;
     Near near;
     near.net = &plan.roads();
-    const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
-    for (const town::Road& r : plan.roads().roads)
-        for (std::size_t k = 1; k < r.pts.size(); ++k) {
-            const glm::dvec2 a = glm::min(r.pts[k - 1], r.pts[k]), b = glm::max(r.pts[k - 1], r.pts[k]);
-            if (b.x >= mn.x && a.x <= mx.x && b.y >= mn.y && a.y <= mx.y) {
-                near.roads.push_back(&r);
-                break;
-            }
-        }
+    const auto roads = plan.roadsNear(cell, 40.0);
+    for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
     for (const town::Road* r : near.roads) addPolyline(c, near, *r, near.deckOf(r));
     if (lod < 2) addCorners(c, near);
 }

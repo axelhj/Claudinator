@@ -170,14 +170,14 @@ void finishHighway(RoadNet& net);
 void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector<Town>& towns);
 // Where a main road (not the ring) crosses another road, both get the crossing point as a
 // shared vertex, so it is a junction (snapped to a vertex within 3 m); not under a viaduct.
-void nodeCrossings(RoadNet& net);
+void nodeCrossings(RoadNet& net, bool startsWithRing = true);
 // The airfields' access roads (see buildRoads), from a country road or an arterial between
 // towns (a highway off its viaducts if none is near), never across the runway.
 void linkAirfields(RoadNet& net, const std::vector<Airfield>& airfields);
 // One neighbourhood's streets (streets.cpp); empty if it has no room for any. A residential or
 // office neighbourhood (not a suburb) also gets its square, if one fits.
 std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,
-                               std::optional<SquareSite>& square);
+                               std::optional<SquareSite>& square, std::uint64_t layoutSalt = 0);
 
 struct Segment {
     glm::dvec2 a, b;

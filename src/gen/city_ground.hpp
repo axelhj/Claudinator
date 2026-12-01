@@ -25,6 +25,8 @@ public:
 
 private:
     const town::Plan& plan_;
+    town::RoadView roads_;
+    std::vector<town::PlotView> plots_;
     std::vector<const town::Plot*> parks_;
     std::vector<const town::Road*> streets_;  // streets near the cell
     bool downtown_ = false;  // any downtown near the cell

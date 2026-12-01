@@ -45,7 +45,7 @@ glm::vec3 carEye(Model m);
 // door's back edge (z).
 struct CarCabin {
     glm::vec3 seat, hinge;
-    float doorBack;
+    float doorBack, headroom;  // height above the seat under the headliner
 };
 CarCabin carCabin(Model m);
 inline constexpr float kDoorOpen = 1.1f;   // rad: a door fully open

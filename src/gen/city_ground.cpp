@@ -12,20 +12,19 @@ bool isPark(const town::Plot& plot) {
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;
 }
 
-CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell) : plan_(plan) {
+CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
+    : plan_(plan), roads_(plan.roadsNear(cell, kPaveReach)) {
     for (int dz = -1; dz <= 1; ++dz)
-        for (int dx = -1; dx <= 1; ++dx)
-            for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz})) {
-                const town::Plot& plot = plan.plots()[i];
+        for (int dx = -1; dx <= 1; ++dx) {
+            const auto& view = plots_.emplace_back(plan.plotsAt({cell.x + dx, cell.z + dz}));
+            for (const auto& ref : view.plots) {
+                const auto& plot = *ref.plot;
                 downtown_ = downtown_ || plot.zone == grid::Zone::Downtown;
                 if (isPark(plot)) parks_.push_back(&plot);
             }
-    const glm::dvec2 o = grid::cellOrigin(cell), mn = o - kPaveReach, mx = o + grid::kCellSize + kPaveReach;
-    for (const town::Road& road : plan.roads().roads) {
-        glm::dvec2 lo(1e18), hi(-1e18);
-        for (const glm::dvec2& p : road.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
-        if (lo.x <= mx.x && hi.x >= mn.x && lo.y <= mx.y && hi.y >= mn.y) streets_.push_back(&road);
-    }
+        }
+    const glm::dvec2 o = grid::cellOrigin(cell);
+    for (const auto& ref : roads_.roads) streets_.push_back(ref.road);
     for (const glm::dvec2 c : {o, o + glm::dvec2(grid::kCellSize, 0.0), o + glm::dvec2(0.0, grid::kCellSize),
                                o + glm::dvec2(grid::kCellSize), o + glm::dvec2(grid::kCellSize * 0.5)}) {
         const town::Region r = plan.region(c);
@@ -36,7 +35,7 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell) : plan_(pla
 float CityGround::paved(glm::dvec2 p) const {
     if (!downtown_ || streets_.empty()) return 0.0f;
     const town::Region r = plan_.region(p);
-    if (!town::cityAt(plan_.hoods(), r, p)) return 0.0f;
+    if (!town::cityAt(plan_.hoods(), r, p) && plan_.metro().district(p) != town::District::Downtown) return 0.0f;
     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
     for (const town::Plot* park : parks_) {
         const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;

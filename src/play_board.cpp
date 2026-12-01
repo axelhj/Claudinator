@@ -121,15 +121,29 @@ int Play::driverLook(int car) {
     return 1 + car % (People::kVariants - 1);
 }
 
-const std::vector<glm::mat4>& Play::sitting(int variant) const {
+const Play::SittingPose& Play::sitting(int variant) const {
     if (sitting_.empty()) sitting_.resize(People::kVariants);
-    auto& joints = sitting_[std::size_t(variant)];
-    if (joints.empty()) {
-        anim::Animator animator(people_->rig(variant));
+    auto& pose = sitting_[std::size_t(variant)];
+    if (pose.nodes.empty()) {
+        const auto& rig = people_->rig(variant);
+        anim::Animator animator(rig);
         animator.update({.act = anim::Act::Sit}, 0.15f);
-        joints = anim::globals(people_->rig(variant), animator.pose());
+        pose.nodes = anim::globals(rig, animator.pose());
+        std::vector<glm::mat4> skin;
+        anim::skinMatrices(rig, pose.nodes, glm::mat4(1.0f), skin);
+        const auto measure = [&](const std::vector<anim::SkinVertex>& mesh) {
+            for (const auto& v : mesh) {
+                if (v.pos.y < people_->look(variant).build.height * 0.8f) continue;
+                float y = 0.0f;
+                for (int i = 0; i < 4; ++i)
+                    if (v.weights[i] > 0.0f) y += (skin[v.joints[i]] * glm::vec4(v.pos, 1.0f)).y * v.weights[i];
+                pose.crown = std::max(pose.crown, y);
+            }
+        };
+        measure(rig.vertices);
+        measure(people_->close()[std::size_t(variant)]);
     }
-    return joints;
+    return pose;
 }
 
 void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
@@ -137,7 +151,11 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     const boarding::Person person = boarding::Sequence::seated(model).player();
     const glm::mat4 seat = glm::rotate(glm::translate(glm::mat4(1.0f), person.at), person.yaw, glm::vec3(0, 1, 0));
     const glm::mat4 wheel = glm::inverse(seat) * gen::carSteeringFrame(model, steer);
-    std::vector<glm::mat4> nodes = sitting(variant);
+    const SittingPose& pose = sitting(variant);
+    const float scale = std::min(1.0f, gen::carCabin(model).headroom / std::max(pose.crown, 0.01f));
+    const glm::mat4 fit = glm::scale(glm::mat4(1.0f), {1.0f, scale, 1.0f});
+    std::vector<glm::mat4> nodes = pose.nodes;
+    for (auto& node : nodes) node = fit * node;
     for (const int arm : {anim::bone::UpperArmL, anim::bone::UpperArmR}) {
         const glm::vec3 shoulder(nodes[arm][3]), elbow(nodes[arm + 1][3]), wrist(nodes[arm + 2][3]);
         const float side = arm == anim::bone::UpperArmL ? 1.0f : -1.0f;
@@ -176,11 +194,17 @@ void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, st
         atWheel(seat.model, seat.steer, variant, seat.body, feet.emplace_back(), joints);
     }
     if (jackedAnim_) {
-        const auto driver = board_->driver().value_or(boarding::Sequence::seated(cars_.drivenModel()).player());
+        const auto driver = board_->driver();
+        if (!driver) {
+            const auto& car = *cars_.driven();
+            variants.push_back(jacked_);
+            atWheel(cars_.drivenModel(), car.steering(), jacked_, car.body(world_.alpha()), feet.emplace_back(), joints);
+            return;
+        }
         std::vector<glm::mat4> pose;
         jackedAnim_->skin(0.0f, pose);
         variants.push_back(jacked_);
-        inCar(cars_.driven()->body(world_.alpha()), driver, pose, feet.emplace_back(), joints);
+        inCar(cars_.driven()->body(world_.alpha()), *driver, pose, feet.emplace_back(), joints);
     }
 }
 

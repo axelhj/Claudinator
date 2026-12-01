@@ -1,5 +1,7 @@
 #include "plan.hpp"
 
+#include "rng.hpp"
+
 #include <algorithm>
 #include <array>
 
@@ -40,9 +42,54 @@ const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     return it == plotIndex_.end() ? kNone : it->second;
 }
 
+PlotView Plan::plotsAt(grid::CellCoord cell) const {
+    PlotView view;
+    for (const std::uint32_t i : plotsIn(cell)) view.plots.push_back({&plots_[i], &hoods_[std::size_t(plots_[i].hood)], int(i)});
+    view.tile = layout(layoutAt(grid::cellOrigin(cell) + grid::kCellSize * 0.5));
+    if (view.tile) {
+        const auto it = view.tile->byCell.find(grid::key(cell));
+        if (it != view.tile->byCell.end())
+            for (const auto i : it->second) {
+                const Plot& plot = view.tile->plots[i];
+                view.plots.push_back({&plot, &view.tile->hoods[std::size_t(plot.hood)], -int(i) - 2});
+            }
+    }
+    return view;
+}
+
+RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
+    RoadView view;
+    const auto intersects = [&](const Road& road) {
+        for (std::size_t i = 1; i < road.pts.size(); ++i) {
+            const glm::dvec2 a = glm::min(road.pts[i - 1], road.pts[i]), b = glm::max(road.pts[i - 1], road.pts[i]);
+            if (b.x >= lo.x && a.x <= hi.x && b.y >= lo.y && a.y <= hi.y) return true;
+        }
+        return false;
+    };
+    for (std::size_t i = 0; i < roads_.roads.size(); ++i) {
+        if (i < roads_.bounds.size()) {
+            const auto& box = roads_.bounds[i];
+            if (box.lo.x > hi.x || box.hi.x < lo.x || box.lo.y > hi.y || box.hi.y < lo.y) continue;
+        }
+        if (intersects(roads_.roads[i])) view.roads.push_back({&roads_.roads[i], i});
+    }
+    if (metro_.metros().empty()) return view;
+    const auto min = layoutAt(lo), max = layoutAt(hi);
+    for (int z = min.y; z <= max.y; ++z)
+        for (int x = min.x; x <= max.x; ++x) {
+            auto tile = layout({x, z});
+            if (!tile) continue;
+            for (std::size_t i = 0; i < tile->roads.size(); ++i)
+                if (intersects(tile->roads[i]))
+                    view.roads.push_back({&tile->roads[i], rng::hash(seed(), 0x70AD, x, z, i)});
+            view.tiles.push_back(std::move(tile));
+        }
+    return view;
+}
+
 grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     const Region r = hoodAt(island_, hoods_, p);
-    if (r.hood < 0) return grid::Zone::Rural;
+    if (r.hood < 0) return districtZone(metro_.district(p));
     const Neighbourhood& h = hoods_[std::size_t(r.hood)];
     return h.inCentre(p, kCentreFringe) ? grid::Zone::Downtown : h.zone;
 }

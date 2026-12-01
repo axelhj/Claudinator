@@ -168,11 +168,16 @@ private:
     void updateDoll(float dt);
     void explosions();  // a fireball; the driver thrown out, anyone near knocked over
     void clearBoarding();
+    void updateGraphs(glm::dvec2 at);
     void updateBoarding(float dt);  // play_board.cpp
     // `pose` (joints relative to the feet, facing -z) placed at `p` in the car's `body` (world).
     static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                       glm::dvec3& feet, std::vector<glm::mat4>& out);
-    const std::vector<glm::mat4>& sitting(int variant) const;  // seated global transforms (cached)
+    struct SittingPose {
+        std::vector<glm::mat4> nodes;
+        float crown = 0.0f;
+    };
+    const SittingPose& sitting(int variant) const;
     void atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) const;
     boarding::Person boardPose(const glm::mat4& body) const;
@@ -197,6 +202,12 @@ private:
     int blownUp_ = 0;
     glm::vec3 focus_{0.0f};  // the player or the car driven
     traffic::Traffic traffic_;
+    struct GraphWindow {
+        glm::ivec2 cell;
+        traffic::Lanes lanes, walks;
+    };
+    std::future<GraphWindow> graphPending_;
+    std::optional<glm::ivec2> graphAt_;
     std::future<traffic::Lanes> lanes_, walks_;  // built on their own threads at the start
     std::optional<crowd::Crowd> crowd_;          // needs the people
     phys::DriveInput drive_;
@@ -219,7 +230,7 @@ private:
     bool boardingStarted_ = false;
     int jacked_ = -1;                          // the variant of a driver being pulled out
     std::optional<anim::Animator> jackedAnim_;
-    mutable std::vector<std::vector<glm::mat4>> sitting_;
+    mutable std::vector<SittingPose> sitting_;
     phys::CrashKicks kicks_;
     std::unordered_map<std::uint64_t, Cell> cells_;
     std::mutex doneMutex_;

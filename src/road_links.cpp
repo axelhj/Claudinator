@@ -107,16 +107,17 @@ void ringArterials(RoadNet& net, const terrain::Island& island, const std::vecto
     }
 }
 
-void nodeCrossings(RoadNet& net) {
+void nodeCrossings(RoadNet& net, bool startsWithRing) {
     std::vector<Road>& roads = net.roads;
     const auto box = [](const Road& r, glm::dvec2& lo, glm::dvec2& hi) {
         lo = glm::dvec2(1e18), hi = glm::dvec2(-1e18);
         for (const glm::dvec2& p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
     };
-    for (std::size_t i = 1; i < roads.size(); ++i) {
+    const std::size_t first = startsWithRing ? 1 : 0;
+    for (std::size_t i = first; i < roads.size(); ++i) {
         if (roads[i].hood >= 0) continue;  // main roads (not the ring) against every other road
         for (std::size_t j = 0; j < roads.size(); ++j) {
-            if (j == i || (roads[j].hood < 0 && j != 0 && j < i)) continue;  // main pairs once
+            if (j == i || (roads[j].hood < 0 && j >= first && j < i)) continue;  // main pairs once
             glm::dvec2 alo, ahi, blo, bhi;
             box(roads[i], alo, ahi);
             box(roads[j], blo, bhi);

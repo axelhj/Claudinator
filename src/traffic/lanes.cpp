@@ -158,8 +158,25 @@ int trafficAt(const town::Plan& plan, glm::dvec2 p) {
     return h.zone == grid::Zone::Downtown ? 14 : h.centreReach > 0.0 ? 8 : 5;  // a city's downtown, a town's
 }
 
-Lanes buildLanes(const town::Plan& plan) {
-    const std::vector<town::Road>& roads = plan.roads().roads;
+GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
+    : base_(plan.roads().roads), view_(view != nullptr) {
+    if (!view) return;
+    local_.reserve(view->roads.size());
+    original_.reserve(view->roads.size());
+    for (const auto& ref : view->roads) {
+        local_.push_back(*ref.road);
+        original_.push_back(ref.seedId < base_.size() && &base_[std::size_t(ref.seedId)] == ref.road
+                            ? int(ref.seedId) : -1);
+    }
+}
+
+int GraphRoads::baseIndex(std::size_t road) const {
+    return view_ ? original_[road] : int(road);
+}
+
+Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
+    const GraphRoads graph(plan, view);
+    const auto& roads = graph.roads();
     Lanes out;
     out.plan = &plan;
     std::vector<Stretch> edges;
@@ -189,7 +206,7 @@ Lanes buildLanes(const town::Plan& plan) {
             l.node = to;
             l.speed = speedOf(r.kind);
             l.halfWidth = r.width * 0.5;
-            l.road = int(e.road);
+            l.road = graph.baseIndex(e.road);
             const int id = int(out.lanes.size());
             arriving[std::size_t(to)].push_back(id);
             leaving[std::size_t(from)].push_back(id);

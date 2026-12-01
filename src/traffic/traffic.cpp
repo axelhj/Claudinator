@@ -91,13 +91,19 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
         Sense s = sense(c, all, int(i));
         // Junctions: hold the next one when close; release what is behind.
         const int node = c.driver.nextJunction();
-        const bool onLink = lanes_->lanes[std::size_t(c.driver.lane())].link;
+        const auto& graph = *c.graph;
+        const bool onLink = graph.lanes[std::size_t(c.driver.lane())].link;
+        std::uint64_t junction = ~std::uint64_t(0);
+        if (node >= 0) {
+            const glm::dvec2 p = graph.nodes[std::size_t(node)].pos;
+            junction = grid::pack(int(std::llround(p.x * 100.0)), int(std::llround(p.y * 100.0)));
+        }
         for (auto it = held_.begin(); it != held_.end();)
-            it = it->second == c.id && it->first != node ? held_.erase(it) : std::next(it);
+            it = it->second == c.id && it->first != junction ? held_.erase(it) : std::next(it);
         if (node >= 0 && (onLink || c.driver.toLaneEnd() < 15.0)) {
-            const auto it = held_.find(node);
+            const auto it = held_.find(junction);
             if (it == held_.end() || it->second == c.id || c.waiting > kJunctionPatience) {
-                held_[node] = c.id;
+                held_[junction] = c.id;
                 c.waiting = 0.0f;
             } else {
                 s.junctionHeld = true;
@@ -175,7 +181,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::vec3(float(p.x), y + 0.1f, float(p.y)),
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),
-                         model, paint, {}, 0.0f, 0.0f, int(spawned_), chaser});
+                         model, paint, {}, 0.0f, 0.0f, int(spawned_), chaser, lanes_});
         if (chaser) cars_.back().driver.chase(glm::dvec2(player.x, player.z));
         return;
     }

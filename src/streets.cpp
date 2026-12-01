@@ -386,8 +386,9 @@ std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSit
 }  // namespace
 
 std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,
-                               std::optional<SquareSite>& square) {
-    Ctx c{island, hoods, hood, Rng(rng::hash(island.seed(), 0x57EE7, hood)), {}, {}};
+                               std::optional<SquareSite>& square, std::uint64_t layoutSalt) {
+    const std::uint64_t seed = layoutSalt == 0 ? island.seed() : layoutSalt;
+    Ctx c{island, hoods, hood, Rng(rng::hash(seed, 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
     const Style st = styleOf(h.zone, h.village, h.dense);

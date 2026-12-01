@@ -6,6 +6,7 @@
 #include "airfields.hpp"
 #include "fields.hpp"
 #include "grid.hpp"
+#include "layout.hpp"
 #include "metro.hpp"
 #include "neighbourhood.hpp"
 #include "news.hpp"
@@ -33,6 +34,13 @@ public:
     const RegionFrame& frame() const { return frame_; }
     const grid::Bounds& bounds() const { return frame_.bounds; }
     const MetroLayout& metro() const { return metro_; }
+    std::shared_ptr<const LayoutTile> layout(glm::ivec2 tile) const { return layouts_.get(*this, tile); }
+    PlotView plotsAt(grid::CellCoord cell) const;
+    RoadView roadsNear(glm::dvec2 lo, glm::dvec2 hi) const;
+    RoadView roadsNear(grid::CellCoord cell, double margin = 0.0) const {
+        const glm::dvec2 at = grid::cellOrigin(cell);
+        return roadsNear(at - margin, at + grid::kCellSize + margin);
+    }
 
     const terrain::Island& island() const { return island_; }
     std::uint64_t seed() const { return island_.seed(); }
@@ -68,7 +76,7 @@ public:
     // ground (3 more samples).
     bool farmland(glm::dvec2 p, bool steep = true) const {
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
-        return r.hood < 0 && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !nearRail(p, 15.0);
+        return r.hood < 0 && metro_.district(p) == District::Rural && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !nearRail(p, 15.0);
     }
     Land land(glm::dvec2 p) const { return landAt(island_, roads_, p); }
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
@@ -79,6 +87,7 @@ private:
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
     MetroLayout metro_;
+    LayoutCache layouts_;
     std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     RoadNet roads_;
     Railway rail_;

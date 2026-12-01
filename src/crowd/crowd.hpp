@@ -73,6 +73,7 @@ public:
 
 private:
     struct Person {
+        std::shared_ptr<const traffic::Lanes> graph;
         Walker walker;
         anim::Animator animator;
         float y;

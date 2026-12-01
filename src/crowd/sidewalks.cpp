@@ -139,9 +139,10 @@ float footfall(const town::Plan& plan, glm::dvec2 p) {
     return f;
 }
 
-traffic::Lanes buildSidewalks(const town::Plan& plan) {
+traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view) {
     using traffic::Lane;
-    const std::vector<town::Road>& roads = plan.roads().roads;
+    const traffic::GraphRoads graph(plan, view);
+    const auto& roads = graph.roads();
     traffic::Lanes out;
     out.plan = &plan;
     std::vector<traffic::Stretch> edges;
@@ -189,7 +190,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan) {
                 traffic::measure(l);
                 l.speed = kWalkSpeed;
                 l.halfWidth = r.sidewalk * 0.5;
-                l.road = int(s.road);
+                l.road = graph.baseIndex(s.road);
                 l.roadSide = float(forward ? -side : side);
                 const int from = forward ? s.n0 : s.n1, to = forward ? s.n1 : s.n0;
                 l.node = to;

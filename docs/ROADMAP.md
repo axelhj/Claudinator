@@ -26,13 +26,10 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **75 Regions and true-scale metropolises** (first: the other steps build on it):
-  - **75d Neighbourhoods on demand:** a district's streets and plots are generated per layout
-    tile (about 2 km) near the player on the workers, deterministic and cached; plan queries
-    (plots, roads, sidewalks, parking) go through the tiles; LOD streaming unchanged. Start-up
-    no slower than now (5.5 s to the first frame).
   - **75e Scale pass:** the map (M) and compass at metro scale, traffic and crowd density by
     district, far tiles and the skyline over a 60 km city, a flyover for frame times and memory;
-    a test that the residential plots house about the metro's population.
+    a test that the residential plots house about the metro's population. Recheck the
+    5.5 s target to the first gameplay frame with the loading screen covering initial streaming.
 - **76 Docks district and the sea** (a district of a coastal region, not tied to one city):
   - **76a The docks:** a container terminal (quays, gantry cranes, container stacks, big
     freighters moored: static meshes, warehouses, a road in) and a marina with a small boatyard

@@ -55,9 +55,10 @@ Plant car(Model m, glm::dvec2 p, glm::dvec2 dir, float y, glm::dvec2 origin, glm
 }
 
 // Road points shared by two or more roads (junctions), keyed to the centimetre.
-std::unordered_set<std::uint64_t> junctions(const std::vector<town::Road>& roads) {
+std::unordered_set<std::uint64_t> junctions(const std::vector<town::RoadRef>& roads) {
     std::unordered_map<std::uint64_t, int> seen;
-    for (const town::Road& road : roads) {
+    for (const auto& ref : roads) {
+        const auto& road = *ref.road;
         std::unordered_set<std::uint64_t> mine;
         for (const glm::dvec2& p : road.pts) mine.insert(pointKey(p));
         for (const std::uint64_t k : mine) ++seen[k];
@@ -70,18 +71,15 @@ std::unordered_set<std::uint64_t> junctions(const std::vector<town::Road>& roads
 
 void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
-    const glm::dvec2 lo = origin - 10.0, hi = origin + grid::kCellSize + 10.0;
-    const auto& roads = plan.roads().roads;
+    const auto view = plan.roadsNear(cell, 38.0);
     std::unordered_set<std::uint64_t> shared;
     bool sharedBuilt = false;
-    for (std::size_t ri = 0; ri < roads.size(); ++ri) {
-        const town::Road& road = roads[ri];
+    for (const auto& ref : view.roads) {
+        const auto& road = *ref.road;
+        const auto ri = ref.seedId;
         if (road.kind != town::RoadKind::Street && road.kind != town::RoadKind::Collector) continue;
         if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
-        glm::dvec2 rlo(1e18), rhi(-1e18);
-        for (const glm::dvec2& p : road.pts) rlo = glm::min(rlo, p), rhi = glm::max(rhi, p);
-        if (rhi.x < lo.x || rlo.x > hi.x || rhi.y < lo.y || rlo.y > hi.y) continue;
-        if (!sharedBuilt) shared = junctions(roads), sharedBuilt = true;
+        if (!sharedBuilt) shared = junctions(view.roads), sharedBuilt = true;
 
         // Arc length at each point, and how much road each point keeps free round it:
         // junctions and ends kJunctionClear (a cul-de-sac bulb more), sharp bends a little.

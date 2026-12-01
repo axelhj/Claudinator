@@ -1,7 +1,5 @@
 #include "play.hpp"
 
-#include "spawn_view.hpp"
-
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -17,9 +15,11 @@ using grid::key;
 Play::Play(const town::Plan& plan, const People* people)
     : plan_(plan),
       people_(people),
-      traffic_(world_, plan.seed()),
-      lanes_(std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); })),
-      walks_(std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); })) {
+      traffic_(world_, plan.seed()) {
+    if (plan.metro().metros().empty()) {
+        lanes_ = std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); });
+        if (people) walks_ = std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); });
+    }
     if (people) animator_.emplace(people->rig(0)), crowd_.emplace(*people, world_, plan.seed());
     if (crowd_) crowd_->setBusy([&plan](glm::dvec2 p) { return crowd::footfall(plan, p); });
 }
@@ -29,16 +29,17 @@ Play::~Play() {
 }
 
 glm::dvec2 Play::onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw) {
-    const auto& roads = plan.roads().roads;
+    const auto nearby = plan.roadsNear(p - 430.0, p + 430.0);
     const auto clear = [&](glm::dvec2 q) {  // off every carriageway, with a little room
-        for (const town::Road& r : roads)
-            for (std::size_t k = 1; k < r.pts.size(); ++k)
-                if (town::segmentDistance(q, r.pts[k - 1], r.pts[k]) < r.width * 0.5 + 0.4) return false;
+        for (const auto& [road, index] : nearby.roads)
+            for (std::size_t k = 1; k < road->pts.size(); ++k)
+                if (town::segmentDistance(q, road->pts[k - 1], road->pts[k]) < road->width * 0.5 + 0.4) return false;
         return true;
     };
     glm::dvec2 best = p, along(0.0);
     double bestD = 400.0;
-    for (const town::Road& r : roads) {
+    for (const auto& ref : nearby.roads) {
+        const auto& r = *ref.road;
         if (r.sidewalk < 1.0) continue;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], ab = b - a;
@@ -177,14 +178,11 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     // the colliders).
     planes_.update(focus, [&](glm::dvec2 p) { return loaded(p); });
     if (loaded(at) || plane) {
-        if (lanes_.valid() && lanes_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-            traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
+        if (loaded(at)) updateGraphs(at);
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
         if (!car && !plane) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
         if (crowd_) crowd_->obstacles(others);  // drivers stop for people on the road
-        if (crowd_ && walks_.valid() && walks_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-            crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
         const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
         traffic_.update(focus, isLoaded, others, dt, true);
         std::vector<traffic::Obstacle> moving;
@@ -274,19 +272,6 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pitch = follow_.pitch;
     if (firstPerson()) camera.pos = drawnFeet() + glm::vec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f);
     vehicleCamera(look, dt, cast, camera);
-}
-
-void Play::populate(const Camera& camera, float aspect, float dt) {
-    if (!player_ || spawnPending_ || !loaded({focus_.x, focus_.z})) return;
-    const SpawnView view(camera, aspect);
-    const int budget = populationBoost_ > 0.0f ? 4 : 1;
-    if (traffic_.ready() || (crowd_ && crowd_->ready())) populationBoost_ -= dt;
-    const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
-    if (crowd_) crowd_->populate(focus_, isLoaded, &view, budget);
-    std::vector<traffic::Obstacle> others;
-    cars_.obstacles(others);
-    if (crowd_) crowd_->obstacles(others);
-    traffic_.populate(focus_, isLoaded, std::move(others), view, budget);
 }
 
 // Keys 5-8 in whatever is driven, flown or ridden; 7 (Behind) leaves each its own chase camera.

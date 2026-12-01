@@ -63,6 +63,7 @@ constexpr long kShotSettleFrames = 3;           // frames after streaming goes i
 constexpr long kShotTimeoutFrames = 3000;
 
 bool run(const Options& opt) {
+    const auto launched = std::chrono::steady_clock::now();
     const town::RegionFrame region = town::catalogue(opt.seed)[opt.region];
     if (!opt.map.empty()) return savePlanMaps(opt, region);
     const View* view = findView(opt.view);
@@ -83,14 +84,15 @@ bool run(const Options& opt) {
     bool quitAsked = false;
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    const auto startGame = [threads](town::RegionFrame frame) {
-        return std::async(std::launch::async, [frame, threads] { return std::make_unique<Game>(frame, threads); });
+    const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
+    const auto startGame = [threads, view, showImmediately](town::RegionFrame frame, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, *view, station, !showImmediately); });
     };
     const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
         while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
         return pending.get();
     };
-    auto pending = startGame(region);
+    auto pending = startGame(region, opt.act == "tickets" || opt.act == "travel");
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
@@ -109,7 +111,6 @@ bool run(const Options& opt) {
     menu.setSeed(opt.seed);
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
-    const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
     bool sceneVisible = showImmediately;
     bool playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
@@ -122,7 +123,7 @@ bool run(const Options& opt) {
         // The start (no --view): on the sidewalk nearest the camera.
         const glm::dvec2 at(camera.pos.x, camera.pos.z);
         float yaw = camera.yaw;
-        game->play.spawn(opt.view == "default" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
+        game->play.spawn(opt.view == "default" || opt.view == "metro" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
     }
 
     FrameStats stats;
@@ -209,7 +210,7 @@ bool run(const Options& opt) {
             sceneVisible = showImmediately;
             if (destination->region == world.plan().frame().id) { game->missions.quit(); game->arrive(destination->station, camera); }
             else {
-                auto pending = startGame(town::catalogue(game->seed)[destination->region]);
+                auto pending = startGame(town::catalogue(game->seed)[destination->region], true);
                 auto next = finishGame(pending);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
@@ -304,16 +305,16 @@ bool run(const Options& opt) {
             feedRenderer(renderer, *game, playing);
         }
 
-        streamWorld(world, renderer, camera, kUploadBudget);
+        streamWorld(world, renderer, camera, kUploadBudget, !sceneVisible);
         if (!sceneVisible) {
-            sceneVisible = world.idle() && !renderer.busy() && (!playing || menu.open || play.settled());
+            sceneVisible = world.startupReady() && !renderer.busy() && (!playing || menu.open || play.settled());
             if (!sceneVisible) {
                 ImGui::EndFrame();
                 loadingFrame(window, quitAsked, true);
                 running = running && !quitAsked;
                 continue;
             }
-            if (opt.frames >= 0) std::puts("scene ready");
+            if (opt.frames >= 0) std::printf("scene ready in %.2f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - launched).count());
         }
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders

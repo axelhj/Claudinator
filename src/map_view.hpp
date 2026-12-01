@@ -25,10 +25,9 @@ class MapView {
 public:
     static constexpr int kSize = 2048;  // pixels a side: 8 m each in the town, 80 m in the world
 
-    explicit MapView(const town::Plan& plan) : half_{plan.bounds().mapHalf(), town::kMapHalf}, planHalf_(plan.bounds().half()), highways_(town::mapHighways(plan)) {
-        for (int i = 0; i < 2; ++i)
-            layers_[i].pending = std::async(std::launch::async, [&plan, half = half_[i]] { return town::mapImage(plan, kSize, half); });
-    }
+    explicit MapView(const town::Plan& plan)
+        : plan_(plan), half_{plan.bounds().mapHalf(), town::kMapHalf}, planHalf_(plan.bounds().half()),
+          highways_(town::mapHighways(plan)) {}
 
     bool open() const { return open_; }
     // Opens on the player (about 2.5 km tall), or closes.
@@ -163,11 +162,19 @@ private:
         std::future<std::vector<std::uint8_t>> pending;
         gl::Texture tex;
     };
+    const town::Plan& plan_;
     const double half_[2];
     const glm::dvec2 planHalf_;
 
     void upload() {
-        for (Layer& l : layers_) upload(l);
+        for (int i = 0; i < 2; ++i) {
+            Layer& layer = layers_[i];
+            if (!layer.tex && !layer.pending.valid())
+                layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i]] {
+                    return town::mapImage(*plan, kSize, half);
+                });
+            upload(layer);
+        }
     }
     static void upload(Layer& l) {
         if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;

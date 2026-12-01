@@ -21,14 +21,26 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
            gl::writePng(named("-world"), 1024, 1024, world.data());
 }
 
-inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget) {
-    World::Changes changes = world.update({camera.pos.x, camera.pos.z}, budget);
+inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget, bool warming) {
+    World::Changes changes = world.update({camera.pos.x, camera.pos.z}, budget, warming);
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
     for (CellMesh& m : changes.uploads)
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0);
+}
+
+inline views::View regionalView(const Game& game, const views::View& view) {
+    auto at = view;
+    const auto& metros = game.world.plan().metro().metros();
+    if (std::string_view(view.name) == "metro" && !metros.empty()) {
+        const auto centre = metros.front().centre;
+        const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
+        at.pos += offset;
+        at.target += offset;
+    }
+    return at;
 }
 
 inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const views::View& view,
@@ -39,7 +51,23 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints(), loading);
     camera = Camera{};
     camera.ground = &island;
-    views::placeView(camera, view, island);
+    views::placeView(camera, regionalView(game, view), island);
+}
+
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm) {
+    auto game = std::make_unique<Game>(frame, threads);
+    glm::dvec2 at;
+    if (station && game->mainStation() >= 0) {
+        const auto& rail = game->world.plan().railway();
+        const auto& stop = rail.stations[std::size_t(game->mainStation())];
+        const auto p = rail.platform(stop, stop.side).arrival;
+        at = {p.x, p.z};
+    } else {
+        const glm::vec3 p = regionalView(*game, view).pos;
+        at = {p.x, p.z};
+    }
+    game->world.update(at, 0, warm);  // first request only, before a mesh can be ready
+    return game;
 }
 
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,

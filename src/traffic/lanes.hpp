@@ -68,7 +68,20 @@ int trafficAt(const town::Plan& plan, glm::dvec2 p);
 
 // Lane offset from the centre line for a road of this kind and width.
 double laneOffset(const town::Road& road);
-Lanes buildLanes(const town::Plan& plan);
+// A streamed window copies only the roads selected for its graph. Indices for the base
+// roads still refer to the full plan so viaduct heights agree with the mesh.
+struct GraphRoads {
+    GraphRoads(const town::Plan& plan, const town::RoadView* view);
+    const std::vector<town::Road>& roads() const { return view_ ? local_ : base_; }
+    int baseIndex(std::size_t road) const;
+private:
+    const std::vector<town::Road>& base_;
+    bool view_;
+    std::vector<town::Road> local_;
+    std::vector<int> original_;
+};
+
+Lanes buildLanes(const town::Plan& plan, const town::RoadView* view = nullptr);
 
 // Shared by the lane and sidewalk graphs (sidewalks.hpp).
 // A road between two nodes: points [i0, i1] of roads[road].

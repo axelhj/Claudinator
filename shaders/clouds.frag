@@ -18,6 +18,23 @@ layout(location = 1) out float oLimit;  // the march limit (m), for the composit
 
 const float kSkyLimit = 1e6;  // = cloud_up.frag
 
+uint pixelHash(uvec2 p) {
+    uint n = (p.x * 0x9e3779b9u) ^ (p.y * 0x85ebca6bu);
+    n = (n ^ (n >> 16u)) * 0x7feb352du;
+    n = (n ^ (n >> 15u)) * 0x846ca68bu;
+    return n ^ (n >> 16u);
+}
+
+float stepOffset(uvec2 p) {
+    // Every 2x2 group covers all four quarters of a ray step. A permuted order and an
+    // independent offset within each quarter break up stripes without temporal flicker.
+    uint block = pixelHash(p >> 1u);
+    uint sampleId = (p.x & 1u) | ((p.y & 1u) << 1u);
+    uint quarter = (sampleId * (1u + 2u * ((block >> 2u) & 1u)) + block) & 3u;
+    float within = float(pixelHash(p + uvec2(71u, 137u)) >> 8u) * (1.0 / 16777216.0);
+    return 0.25 * (float(quarter) + within);
+}
+
 void main() {
     vec4 near = uInvViewProj * vec4(vNdc, 1.0, 1.0);
     vec3 dir = normalize(near.xyz / near.w - uCameraPos);
@@ -28,11 +45,7 @@ void main() {
         vec4 p = uInvViewProj * vec4(vNdc, d, 1.0);
         maxT = length(p.xyz / p.w - uCameraPos);
     }
-    // A step offset per pixel turns banding into fine grain: interleaved gradient noise, whose
-    // neighbours differ evenly, so the composite's small filter averages it away (white noise
-    // left clumps, seen as dots up close).
-    vec2 q = gl_FragCoord.xy;
-    float jitter = fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715))));
+    float jitter = stepOffset(uvec2(gl_FragCoord.xy));
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
     oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
     oLimit = min(maxT, kSkyLimit);

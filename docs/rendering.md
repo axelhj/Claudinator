@@ -12,7 +12,7 @@ How the world is drawn and streamed, and why it is drawn that way.
   - 4× MSAA and ACES tonemapping at an exposure of 0.85 (a moodier day), then a film grade
     (`tonemap.frag: grade`): the sky's blues desaturated 42 % and the foliage's greens 32 %,
     warm reds a touch richer (objects keep deep colours), a gentle S-curve, cool shadows and
-    warm highlights, a vignette, and grain new every 1/24 s, strongest in the mid-tones.
+    warm highlights and a vignette.
 - **Materials:** a baked material array (`materials`), plus the leaf bake
   ([trees and plants](#trees-and-plants)).
 - **Windows:** interior-mapped. Painted mullions are box-filtered.
@@ -245,8 +245,8 @@ hardest against each other.
   - Short steps (30 m, longer with distance) once inside a cloud, so the per-pixel jitter
     shows no coarse grain up close.
 - **Half resolution** (`cloud_pass`):
-  - The march writes colour and a depth limit at half size. Its step jitter is interleaved
-    gradient noise (white noise left clumps that read as dots up close).
+  - The march writes colour and a depth limit at half size. Its step jitter is stratified
+    across four quarters of a step in each 2×2 group, permuted by a stable pixel hash.
   - `cloud_blur.frag` averages 3×3 half-size texels by their limits, so the jitter is smooth.
   - `cloud_up.frag` composites, weighting the four texels round a pixel by their depth, so
     edges stay sharp at buildings.

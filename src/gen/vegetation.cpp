@@ -97,13 +97,14 @@ Model townTree(Rng& r, double shore, bool garden) {
 
 // Street trees: in pits on downtown and office sidewalks, in front yards along residential
 // streets, on the ring road's verge where it runs through town. None near junctions.
-void streetTrees(Ctx& c) {
+void streetTrees(Ctx& c, const town::RoadView& view) {
     const town::Plan& plan = c.plan;
-    for (const town::Road* road : c.roads) {
+    for (const auto& [road, ri] : view.roads) {
         const bool ring = road->kind == town::RoadKind::Ring;
         if (road->hood < 0 && !ring) continue;  // arterials run through the countryside
-        const std::size_t ri = std::size_t(road - plan.roads().roads.data());
-        const grid::Zone zone = road->hood >= 0 ? plan.hoods()[std::size_t(road->hood)].zone : grid::Zone::Downtown;
+        const bool base = ri < plan.roads().roads.size();
+        const grid::Zone zone = ring ? grid::Zone::Downtown : base ? plan.hoods()[std::size_t(road->hood)].zone
+                                                                    : plan.zoneAt(road->pts.front());
         if (zone == grid::Zone::Industrial) continue;
         const bool pits = !ring && road->sidewalk >= 2.5;
         const double pitch = pits ? 11.0 : ring ? 16.0 : 17.0;
@@ -194,8 +195,9 @@ void squareTrees(Ctx& c, const town::Plot& plot) {
 // front lot line, a few down the sides. Offices get a planted strip along their street front.
 void gardens(Ctx& c) {
     const town::Plan& plan = c.plan;
-    for (const std::uint32_t i : plan.plotsIn(c.cell)) {
-        const town::Plot& plot = plan.plots()[i];
+    const auto plots = plan.plotsAt(c.cell);
+    for (const auto& ref : plots.plots) {
+        const auto& plot = *ref.plot;
         if (isPark(plot)) park(c, plot);
         if (plot.square) {
             squareTrees(c, plot);
@@ -224,7 +226,7 @@ void gardens(Ctx& c) {
         if (!c.bushes) continue;
         // Foundation planting along the house's front.
         for (const Placement& b : c.buildings) {
-            if (b.plot != int(i) || (b.type != BuildingType::Victorian && b.type != BuildingType::Villa)) continue;
+            if (b.plot != ref.index || (b.type != BuildingType::Victorian && b.type != BuildingType::Villa)) continue;
             const Model m = gardenBush(r, palmetto * 0.5f);
             const glm::vec2 bright(b.forward.y, -b.forward.x);
             for (float x = b.footprint.min.x + 0.6f; x < b.footprint.max.x - 0.4f;
@@ -341,12 +343,8 @@ float crownReach(Model m) {
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
     Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
-    const glm::dvec2 mn = c.origin - 40.0, mx = c.origin + grid::kCellSize + 40.0;
-    for (const town::Road& road : plan.roads().roads) {
-        glm::dvec2 lo(1e18), hi(-1e18);
-        for (const glm::dvec2& p : road.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
-        if (lo.x <= mx.x && hi.x >= mn.x && lo.y <= mx.y && hi.y >= mn.y) c.roads.push_back(&road);
-    }
+    const auto roads = plan.roadsNear(cell, 40.0);
+    for (const auto& ref : roads.roads) c.roads.push_back(ref.road);
     addForest(c.out, plan, cell, lod);
     c.buildings = planCell(plan, cell);
     for (int dz = -1; dz <= 1; ++dz)
@@ -355,7 +353,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
                 if (plan.plots()[i].square) c.squares.push_back(&plan.plots()[i]);
     c.bushes = lod == 0;  // bushes are only drawn near
     gardens(c);
-    streetTrees(c);
+    streetTrees(c, roads);
     pruneTrees(c.out, buildingsAround(plan, cell));
     if (lod < 2) {  // parked cars only within 1 km
         std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
