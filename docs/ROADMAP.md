@@ -98,8 +98,5 @@ says what it needs.
     is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
 - **81 Cars up close:**
 
-  - **81b Doors and getting in:** doors as hinged parts; the player walks to the driver's
-    door, opens it, gets in, sits and closes it, and the reverse to get out (new clips); a driver
-    pulled out of a taken traffic car; hands on the wheel, which turns with the steering.
   - **81c Out of sight:** new pedestrians (and traffic) appear quickly at the start and after a
     teleport, but only far off or behind the camera, never popping up in view.

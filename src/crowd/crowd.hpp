@@ -55,7 +55,7 @@ public:
     // pushes the part hit. False if `id` is nobody's.
     bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
     // A driver out of a taken car: a new person at `feet` who walks off to the walkways.
-    void stepOut(glm::vec3 feet, float yaw);
+    void stepOut(glm::vec3 feet, float yaw, int variant = -1);  // -1: any look
     // Appends each walker's variant, feet and joint matrices (Animator::joints() each, the
     // item hidden); ragdolls from their parts.
     void draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;

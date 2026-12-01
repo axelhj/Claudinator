@@ -54,7 +54,11 @@ void Play::explosions() {
         particles_.burst(glm::dvec3(b.at));
         blasts_.push_back(b.at);
         if (!player_) continue;
-        if (b.driven) player_->teleport(b.out), ++blownUp_;
+        if (b.driven) {
+            clearBoarding();
+            player_->teleport(b.out);
+            ++blownUp_;
+        }
         const glm::vec3 away = player_->feet() - b.at;
         const float d = glm::length(glm::vec2(away.x, away.z));
         if (d > kBlastReach) continue;

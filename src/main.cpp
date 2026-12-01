@@ -308,7 +308,8 @@ bool run(const Options& opt) {
         if (opt.act == "map" && acted > 1.0f && !game->map.open()) game->map.toggle(game->at());
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : 2.0f)) &&
-                          (opt.act != "train" || rode > 25.0f)
+                          (opt.act != "train" || rode > 25.0f) &&
+                          ((opt.act != "drive" && opt.act != "side" && opt.act != "roadside" && opt.act != "cockpit") || play.driving())
                       ? settled + 1 : 0;
 
         if (playing && play.aiming() && !menu.open) drawCrosshair();

@@ -99,12 +99,21 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<gl
 
 }  // namespace
 
+DoorSpan doorSpan(const Shape& s) {
+    const float bPillar = s.roofFront - 0.8f;
+    const float back = bPillar > s.roofRear + 0.15f ? bPillar : s.roofRear - 0.1f;
+    const float arch = s.wheelbase * 0.5f - (s.wheelR + 0.07f) - 0.25f;  // the front flare's end
+    return {back, arch - back > 0.8f ? arch : s.wsBase - 0.1f};          // else over the arch (vans)
+}
+
 Section sectionAt(const Shape& s, float z) {
     const Profile p = profileAt(s, z, true);
     return {p.yb, p.yt, p.yt + p.h, p.w};
 }
 
-void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining) {
+void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining,
+              const DoorSplit* doors) {
+    const DoorSpan door = doorSpan(s);
     const Detail dl = lod == 0 ? Detail{1, 1, 2, 0.8f, true} : Detail{1, 1, 1, 2.0f, false};
     const float half = s.length * 0.5f;
     const float bPillar = s.roofFront - 0.8f;
@@ -120,6 +129,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
         for (const float z : {sideFrom, sideTo, s.roofFront + 0.03f, s.wsBase - 0.03f, s.blBase + 0.03f, s.roofRear - 0.03f})
             zs.push_back(z);
         if (hasB) zs.push_back(bPillar - 0.05f), zs.push_back(bPillar + 0.05f);
+        zs.push_back(door.from), zs.push_back(door.to);
     }
     for (const float d : lod == 0 ? std::vector<float>{0.03f, 0.1f, 0.22f, s.endRound} : std::vector<float>{0.12f})
         zs.push_back(half - d), zs.push_back(d - half);
@@ -170,8 +180,17 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             }
         }
 
+    std::vector<Vertex>* out = &m.vertices();
     const auto emit = [&](glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& sf) {
-        m.vertices().push_back({p, n, uv, sf.tint, std::uint32_t(sf.material), 0});
+        out->push_back({p, n, uv, sf.tint, std::uint32_t(sf.material), 0});
+    };
+    // Where strip (k, j) goes: a door's part, or the body.
+    const auto target = [&](std::size_t k, std::size_t j, float zm) {
+        const Part part = ringParts[j];
+        if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::Side))
+            return &m.vertices();
+        const float x = grid[k][j].x + grid[k][(j + 1) % rn].x;
+        return doors->out[x > 0.0f ? 0 : 1];
     };
     for (std::size_t k = 0; k + 1 < sn; ++k) {
         const float zm = (zs[k] + zs[k + 1]) * 0.5f;
@@ -184,6 +203,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                                 : part == Part::Roof && topGlass   ? glass
                                                                    : paint;
             const auto c = corners(k, j);
+            out = target(k, j, zm);
             for (const auto& t : {std::array<int, 3>{0, 1, 2}, std::array<int, 3>{0, 2, 3}}) {
                 const glm::vec3 a = grid[c[t[0]].first][c[t[0]].second], b = grid[c[t[1]].first][c[t[1]].second],
                                 d = grid[c[t[2]].first][c[t[2]].second];
@@ -213,6 +233,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                 if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass)) continue;
                 const Surface& sf = part == Part::Body ? lining->door : lining->head;
                 const auto c = corners(k, j);
+                out = target(k, j, zm);
                 const auto inner = [&](int i) {
                     const auto [gk, gj] = c[i];
                     const glm::vec3 sum = normal[gk][gj];
@@ -231,6 +252,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                 }
             }
         }
+    out = &m.vertices();
     // Flat end caps, fanned from the middle.
     for (const std::size_t k : {std::size_t(0), sn - 1}) {
         const glm::vec3 out(0.0f, 0.0f, k == 0 ? -1.0f : 1.0f);

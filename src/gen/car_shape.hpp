@@ -43,11 +43,23 @@ struct Lining {
     Surface door, head;
 };
 
+// The front doors' span along the car (z): their back edge (the B pillar), the hinge edge.
+struct DoorSpan {
+    float from, to;
+};
+DoorSpan doorSpan(const Shape& s);
+// LOD 0's front doors as parts: the loft's strips between the span's ends on each side (skin,
+// window, lining) go to out[0] (+x, the driver's) and out[1] (-x) instead.
+struct DoorSplit {
+    std::vector<Vertex>* out[2];
+};
+
 // The lower body and glasshouse as one smooth loft (smooth normals): rounded in plan and in
 // section, the cabin's sides leaning in; at LOD 0 wheel arches with flares cut into the sides.
 // The underside (and so the arches' liners) is dark; windows are `glass` between painted
 // pillars.
-void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining = nullptr);
+void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface glass, const Lining* lining = nullptr,
+              const DoorSplit* doors = nullptr);
 
 // Where the cabin's parts stand (gen/car_interior.cpp). The driver sits at +x (on the left).
 struct Cabin {

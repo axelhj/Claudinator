@@ -140,7 +140,7 @@ int Vehicle::wheelsOnGround() const {
 
 void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
-    float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = 0.0f;
+    float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
     // Steering eases toward the stick and narrows a little with speed; from the keys more at
     // first, then the full lock once held (keyLimit).

@@ -21,6 +21,10 @@ struct VehicleDraw {
     // far the rubber sags (m) and the radius it rolls on; skin.glsl squashes the rubber below
     // the hub to that radius (setFlat). Zero for a sound tyre.
     std::array<glm::mat4, 5> joints{};
+    // The steering wheel (-1 left .. 1 right) and the front doors (+x, -x: 0 shut .. 1 open);
+    // the renderer turns them in the body (gen::carSteeringFrame, gen::carDoorFrame).
+    float steer = 0.0f;
+    std::array<float, 2> doors{};
 };
 
 inline void setFlat(glm::mat4& wheel, float sag, float rolling) {

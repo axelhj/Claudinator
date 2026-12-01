@@ -14,6 +14,9 @@
 //   ragdoll's), so getting up crossfades from wherever the body came to lie.
 //   Talking (setTalk, a mission giver) opens the jaw and raises either forearm in a stiff
 //   presenter's gesture, over whatever else plays.
+//   Cars: Sit (at the wheel, the hands turning with MotionInput::steer), GetIn (from standing
+//   to sitting at MotionInput::phase 0..1; getting out runs it back) and Reach (a hand to a
+//   door handle, at phase) override the rest while asked for (boarding.hpp).
 // The item is one extra joint after the rig's, so it is drawn with the character.
 #pragma once
 
@@ -24,8 +27,8 @@
 
 namespace anim {
 
-enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp, GetUpFront };
-enum class Act : std::uint8_t { None, Down, GetUp, GetUpFront };
+enum class Loco : std::uint8_t { Idle, Move, Jump, Fall, Land, Down, GetUp, GetUpFront, Sit, GetIn, Reach };
+enum class Act : std::uint8_t { None, Down, GetUp, GetUpFront, Sit, GetIn, Reach };
 enum class Arms : std::uint8_t { Holstered, Equipped, Aiming };
 
 struct Talk {
@@ -40,6 +43,8 @@ struct MotionInput {
     bool onGround = true;
     Arms arms = Arms::Holstered;
     Act act = Act::None;
+    float phase = 0.0f;  // GetIn and Reach: 0..1 through the clip
+    float steer = 0.0f;  // Sit: the wheel, -1 full left .. 1 full right
 };
 
 class Animator {
@@ -71,6 +76,8 @@ private:
 
     const Rig* rig_;
     int idleClip_, walkClip_, runClip_, jumpClip_, leapClip_, aimClip_, downClip_, upFrontClip_;
+    int sitClip_, getInClip_, reachClip_;
+    float actPhase_ = 0.0f, steer_ = 0.0f;
     int handNode_, hipNode_, jawNode_;
     int armNodes_[4];  // UpperArm.L, LowerArm.L, UpperArm.R, LowerArm.R (-1 if missing)
     Talk talk_;

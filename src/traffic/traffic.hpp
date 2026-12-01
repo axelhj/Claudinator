@@ -60,12 +60,21 @@ public:
         std::unique_ptr<phys::Vehicle> vehicle;
         gen::Model model;
         glm::vec3 paint, door;
+        int id;
     };
     // The nearest car within `reach` of `feet` (its footprint) going slower than kJackSpeed.
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
     void afterStep();
 
     void draws(float alpha, std::vector<VehicleDraw>& out) const;
+    // Each car's driver: the car's model, its body (world) and id.
+    struct Seat {
+        gen::Model model;
+        glm::mat4 body;
+        int id;
+        float steer;
+    };
+    void seats(float alpha, std::vector<Seat>& out) const;
     void obstacles(std::vector<Obstacle>& out) const;
     void vehicles(std::vector<phys::Vehicle*>& out) {
         for (Car& c : cars_) out.push_back(c.vehicle.get());

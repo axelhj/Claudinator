@@ -29,12 +29,32 @@ struct CarSpec {
     glm::vec3 half;  // carHalfExtents
 };
 CarSpec carSpec(Model m);
-// A driven car in parts: LOD 0 without its wheels (with its interior and see-through glass,
-// or dark glass and none), and one wheel centred on the origin (axle along x, hub toward +x;
+// A driven car in parts: LOD 0 without its wheels, front doors and steering wheel (with its
+// interior and see-through glass, or dark glass and none); the doors as they are shut (turn
+// them with carDoorFrame); the steering wheel round its centre (carSteeringFrame; none
+// without the interior); and one wheel centred on the origin (axle along x, hub toward +x;
 // turn it half round for the left side).
-std::vector<Vertex> carBody(Model m, bool interior);
+struct CarParts {
+    std::vector<Vertex> body, doors[2], steering;  // doors: +x (the driver's), -x
+};
+CarParts carParts(Model m, bool interior);
 // The driver's eyes in the model (first person); the driver sits at +x.
 glm::vec3 carEye(Model m);
+// Getting in (boarding.hpp), in the model: the driver's seat (its cushion's top, where a
+// sitting person's origin goes), the driver's door hinge (+x, at its front edge) and the
+// door's back edge (z).
+struct CarCabin {
+    glm::vec3 seat, hinge;
+    float doorBack;
+};
+CarCabin carCabin(Model m);
+inline constexpr float kDoorOpen = 1.1f;   // rad: a door fully open
+inline constexpr float kSteeringRim = 0.19f;
+inline constexpr float kWheelLock = 2.4f;  // rad the steering wheel turns at full lock
+// The steering wheel's frame (model space) turned by `steer` (-1 left .. 1 right).
+glm::mat4 carSteeringFrame(Model m, float steer);
+// A front door's frame (side 0 = +x, 1 = -x) swung `open` (0 shut .. 1 open) about its hinge.
+glm::mat4 carDoorFrame(Model m, int side, float open);
 std::vector<Vertex> carWheel(Model m);
 
 }  // namespace gen

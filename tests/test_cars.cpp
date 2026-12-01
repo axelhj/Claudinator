@@ -44,7 +44,17 @@ TEST_CASE("car interiors: near by behind see-through glass, inside the body; the
         CHECK(count(near, Material::Glass) < count(near, Material::CarGlass));  // the screen alone
         CHECK(count(far, Material::CarGlass) == 0);
         CHECK(count(near, Material::Cloth) > 300);  // seats, lining, carpet
-        CHECK(count(gen::carBody(m, false), Material::Cloth) == 0);
+        CHECK(count(gen::carParts(m, false).body, Material::Cloth) == 0);
+        // The parts make up the parked car's mesh (less its wheels), the doors on their sides.
+        const gen::CarParts parts = gen::carParts(m, true);
+        for (int side = 0; side < 2; ++side) {
+            CHECK(parts.doors[side].size() > 100);
+            for (const Vertex& x : parts.doors[side]) CHECK((x.pos.x > 0.0f) == (side == 0));
+        }
+        CHECK(count(parts.doors[0], Material::CarGlass) > 0);  // its window
+        CHECK(!parts.steering.empty());
+        const std::size_t whole = parts.body.size() + parts.doors[0].size() + parts.doors[1].size() + parts.steering.size();
+        CHECK(whole == near.size() - 4 * gen::carWheel(m).size());
         // The cabin's parts lie inside the body's box (the lining inside the arches' flares,
         // 3.5 cm out), over the sill.
         const glm::vec3 h = gen::carHalfExtents(m);

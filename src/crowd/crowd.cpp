@@ -194,12 +194,13 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
     }
 }
 
-void Crowd::stepOut(glm::vec3 feet, float yaw) {
+void Crowd::stepOut(glm::vec3 feet, float yaw, int variant) {
     if (!walks_) return;
     double s = 0.0;
     const int lane = std::max(walks_->nearest({feet.x, feet.z}, glm::dvec2(0.0), 60.0, s), 0);
     ++spawned_;
-    add(lane, s, {feet.x, feet.z}, feet.y, 1 + int(rng::hash(seed_, 0xD0A, std::int64_t(spawned_)) % (People::kVariants - 1)));
+    add(lane, s, {feet.x, feet.z}, feet.y,
+        variant >= 0 ? variant : 1 + int(rng::hash(seed_, 0xD0A, std::int64_t(spawned_)) % (People::kVariants - 1)));
     people_.back().walker.stepOut({feet.x, feet.z}, yaw);
 }
 

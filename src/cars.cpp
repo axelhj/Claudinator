@@ -263,6 +263,7 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
     for (const Driven& d : driven_) {
         add(d.model, d.paint, d.vehicle->body(alpha), d.vehicle->wheels());
         out.back().burnt = d.burnt;
+        out.back().steer = d.vehicle->steering();
         d.vehicle->wheelJoints(out.back().joints[0], &out.back().joints[1]);  // flat tyres
     }
     const JPH::BodyInterface& bi = world_.bodies();

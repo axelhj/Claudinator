@@ -11,6 +11,10 @@
 #include <cstddef>
 #include <vector>
 
+namespace {
+constexpr int kCarJoints = 8;  // VehicleDraw's 5, the steering wheel and the two front doors
+}
+
 void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
                               const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump) {
     characterVariants_ = variants.size();
@@ -53,7 +57,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const bool cabin = !d.burnt && glm::distance(d.origin, worldEye_) < double(gen::kPlantNear);
         const std::uint64_t key = std::uint64_t(cabin) << 41 | std::uint64_t(d.burnt) << 40 | std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
         Skinned& s = vehicles_[key];
-        if (!s.ready()) {  // body on joint 0, the wheels on 1..4
+        if (!s.ready()) {  // body on joint 0, the wheels on 1..4, the steering wheel 5, the doors 6, 7
             std::vector<anim::SkinVertex> v;
             const auto add = [&](const std::vector<Vertex>& mesh, int joint) {
                 for (const Vertex& x : mesh) {
@@ -72,14 +76,20 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                     v.push_back(sv);
                 }
             };
-            add(gen::carBody(d.model, cabin), 0);
+            const gen::CarParts parts = gen::carParts(d.model, cabin);
+            add(parts.body, 0);
             const std::vector<Vertex> wheel = gen::carWheel(d.model);
             for (int w = 1; w <= 4; ++w) add(wheel, w);
-            s.init(v, 5);
+            add(parts.steering, 5);
+            add(parts.doors[0], 6);
+            add(parts.doors[1], 7);
+            s.init(v, kCarJoints);
         }
         Batch& b = batches[key];
         b.origins.push_back(d.origin);
         b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
+        b.joints.push_back(d.joints[0] * gen::carSteeringFrame(d.model, d.steer));
+        for (int side = 0; side < 2; ++side) b.joints.push_back(d.joints[0] * gen::carDoorFrame(d.model, side, d.doors[std::size_t(side)]));
     }
     // Aircraft: the body on joint 0, the propeller on 1, the gear on 2 (gen/aircraft.hpp).
     for (const AircraftDraw& d : aircraft) {

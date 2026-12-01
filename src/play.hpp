@@ -7,9 +7,14 @@
 // knock people over, push cars and flatten tyres; cars that crash are kicked up and aside
 // (crash.hpp). The airfields' planes (planes.hpp) are flown much as cars are driven; a crash
 // throws the pilot out.
+// Cars (play_board.cpp): getting in walks round to the driver's door, opens it (pulling a
+// traffic car's driver out first), steps in and shuts it; getting out the reverse
+// (boarding.hpp). The player sits at the wheel while driving, and traffic cars near by show
+// their drivers.
 #pragma once
 
 #include "anim/animator.hpp"
+#include "boarding.hpp"
 #include "bushes.hpp"
 #include "camera.hpp"
 #include "cars.hpp"
@@ -63,11 +68,14 @@ public:
     void toggleHolster() { equipped_ = !equipped_; }
     void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !down(); }
     bool aiming() const { return aiming_; }
-    // Gets into the nearest car within reach (a traffic car slower than Traffic::kJackSpeed: its
-    // driver is pulled out), or out of the one driven. False if neither.
+    // Starts getting into the nearest car within reach (a traffic car slower than
+    // Traffic::kJackSpeed: its driver is pulled out), or out of the one driven. False if
+    // neither (or while getting in or out).
     bool toggleCar(float reach = Cars::kReach);
+    // Getting in or out (the car held on its handbrake); false once seated, or on foot.
+    bool boarding() const { return board_ && !board_->seated(); }
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
-    bool driving() const { return cars_.driving(); }
+    bool driving() const { return cars_.driving() && !boarding(); }
     bool flying() const { return planes_.flying(); }
     bool riding() const { return riding_ >= 0; }  // on a train (E by a stopped train's door)
     bool board(float reach);                       // onto a stopped train whose door is within reach
@@ -97,10 +105,7 @@ public:
     bool down() const { return doll_ != nullptr || getUp_ > 0.0f; }
     int shotsFired() const { return shots_; }
     // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
-    void vehicles(std::vector<VehicleDraw>& out) const {
-        cars_.draws(world_.alpha(), out);
-        traffic_.draws(world_.alpha(), out);
-    }
+    void vehicles(std::vector<VehicleDraw>& out) const;
     const traffic::Traffic& traffic() const { return traffic_; }
     void setChase(bool on) { traffic_.setChase(on); }  // a chaser on the player's tail
     // Knocked fence panels and where they stood (Renderer::setFences).
@@ -123,10 +128,10 @@ public:
     }
     std::vector<glm::vec3> takeKnocks() { return fences_.takeKnocks(); }  // panels knocked (sounds)
     const phys::Vehicle* car() const { return cars_.driven(); }          // the one driven, or null
-    // Appends the pedestrians to draw (Crowd::draws).
-    void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
-        if (crowd_) crowd_->draws(variants, feet, joints);
-    }
+    // Appends the pedestrians to draw (Crowd::draws), and the drivers in traffic cars within
+    // kDriversShown (and one being pulled out).
+    void walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const;
+    static constexpr float kDriversShown = 80.0f;
     const crowd::Crowd* crowd() const { return crowd_ ? &*crowd_ : nullptr; }
     const std::vector<glm::dvec3>& hiddenCars() const { return cars_.hidden(); }
     // The body to draw: feet (world) and joint matrices relative to them; false if none.
@@ -158,6 +163,16 @@ private:
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
     void updateDoll(float dt);
     void explosions();  // a fireball; the driver thrown out, anyone near knocked over
+    void clearBoarding();
+    void updateBoarding(float dt);  // play_board.cpp
+    // `pose` (joints relative to the feet, facing -z) placed at `p` in the car's `body` (world).
+    static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
+                      glm::dvec3& feet, std::vector<glm::mat4>& out);
+    const std::vector<glm::mat4>& sitting(int variant) const;  // seated global transforms (cached)
+    void atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
+                 glm::dvec3& feet, std::vector<glm::mat4>& out) const;
+    boarding::Person boardPose(const glm::mat4& body) const;
+    static int driverLook(int car);  // a traffic car's driver's variant
 
     const town::Plan& plan_;
     const People* people_;
@@ -194,6 +209,11 @@ private:
     float dollTime_ = 0.0f, getUp_ = 0.0f;
     bool upFront_ = false;
     int shots_ = 0;
+    std::optional<boarding::Sequence> board_;  // while in a car (or getting in or out)
+    bool boardingStarted_ = false;
+    int jacked_ = -1;                          // the variant of a driver being pulled out
+    std::optional<anim::Animator> jackedAnim_;
+    mutable std::vector<std::vector<glm::mat4>> sitting_;
     phys::CrashKicks kicks_;
     std::unordered_map<std::uint64_t, Cell> cells_;
     std::mutex doneMutex_;

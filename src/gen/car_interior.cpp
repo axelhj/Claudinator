@@ -84,7 +84,7 @@ Cabin cabinOf(const Shape& s) {
 
 void addSteeringWheel(MeshBuilder& m) {
     constexpr int kRim = 14;
-    constexpr float r = 0.19f, t = 0.028f;
+    constexpr float r = kSteeringRim, t = 0.028f;
     m.surface = kDash;
     const auto at = [&](float a) { return glm::vec3(std::cos(a), std::sin(a), 0.0f); };
     for (int i = 0; i < kRim; ++i) {

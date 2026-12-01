@@ -129,6 +129,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         world_.step();  // the broad phase sees the new bodies
         const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
         if (cars_.driving()) cars_.leave();  // the car stays where it was
+        clearBoarding();
         planes_.abandon();
         riding_ = -1;
         doll_.reset();
@@ -172,7 +173,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             crowd_->update(focus, car || doll_ ? glm::vec3(0.0f) : player_->velocity(), aim, isLoaded, moving, dt);
         }
         const int steps = world_.due(dt);
-        cars_.drive(drive_, dt);
+        cars_.drive(boarding() ? phys::DriveInput{.handbrake = true, .brake = true} : drive_, dt);
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
@@ -195,14 +196,16 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         planes_.fires(fires);
         particles_.update(fires, kWind, dt);
         explosions();
+        updateBoarding(dt);
         updateDoll(dt);
         fences_.update(focus);
         focus_ = focus;
     }
     cars_.update(focus);
+    car = driving() ? cars_.driven() : nullptr;
     // Other cars block the camera too. The driven one cannot get in front of it: the focus is
     // over its roof and the camera may not look up past level, so it stays above.
-    const JPH::BodyID own = car ? car->id() : plane ? plane->id() : JPH::BodyID();
+    const JPH::BodyID own = cars_.driving() ? cars_.driven()->id() : plane ? plane->id() : JPH::BodyID();
     const auto cast = [this, own](glm::vec3 from, glm::vec3 dir, float maxDist) {
         return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius, true, own);
     };
@@ -213,7 +216,12 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     follow_.height = car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(car->body(world_.alpha())[3]), car->velocity(), car->heading(), look, dt, cast);
     else if (doll_) follow_.update(doll_->hips() - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
-    else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
+    else if (boarding()) {
+        const glm::mat4 body = cars_.driven()->body(world_.alpha());
+        const boarding::Person p = board_->player();
+        const glm::vec3 f = glm::mat3(body) * glm::vec3(-std::sin(p.yaw), 0.0f, -std::cos(p.yaw));
+        follow_.update(drawnFeet(), glm::vec3(0.0f), std::atan2(f.x, -f.z), look, dt, cast);
+    } else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
     if (animator_) {
         const glm::vec3 v = player_->velocity();
         anim::MotionInput m;
@@ -224,6 +232,10 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
         if (getUp_ > 0.0f) m.act = upFront_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
         getUp_ = std::max(getUp_ - dt, 0.0f);
+        if (board_) {
+            const boarding::Person p = boardPose(cars_.driven()->body(world_.alpha()));
+            m = {.speed = p.speed, .act = p.act, .phase = p.phase, .steer = cars_.driven()->steering()};
+        }
         animator_->update(m, dt);
     }
     lastYaw_ = player_->yaw();
@@ -240,6 +252,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     glm::mat4 body(1.0f);
     glm::vec3 half(0.0f), velocity(0.0f);
     std::optional<glm::vec3> eye;
+    if (boarding()) return;
     if (const phys::Vehicle* car = cars_.driven()) {
         body = car->body(alpha), half = car->spec().half, velocity = car->velocity(), eye = gen::carEye(cars_.drivenModel());
     } else if (const phys::Aircraft* plane = planes_.flown()) {
@@ -299,42 +312,22 @@ bool Play::settled() const {
     return true;
 }
 
-bool Play::toggleCar(float reach) {
-    if (!player_ || down()) return false;
-    if (riding_ >= 0) {  // off at a stop, onto the platform
-        if (trains_.trains()[std::size_t(riding_)].stopped < 0) return false;
-        player_->teleport(trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f));
-        riding_ = -1;
-        return true;
-    }
-    if (!cars_.driving() && !planes_.flying() && board(4.0f)) return true;
-    if (planes_.flying()) {
-        const auto feet = planes_.leave();
-        if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f));
-        return feet.has_value();
-    }
-    if (!cars_.driving() && planes_.enter(player_->feet())) return true;
-    if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {  // up to the roof, or down
-        player_->teleport(*to + glm::vec3(0.0f, 0.05f, 0.0f));
-        return true;
-    }
-    if (cars_.driving()) {
-        player_->teleport(cars_.leave());
-        return true;
-    }
-    if (cars_.enter(player_->feet(), reach)) return true;
-    // A traffic car going slowly: its driver is pulled out and walks off, the player drives.
-    auto taxi = traffic_.takeCar(player_->feet(), reach);
-    if (!taxi) return false;
-    const glm::mat4 b = taxi->vehicle->body(1.0f);
-    if (crowd_) crowd_->stepOut(taxi->door, std::atan2(b[0].x, -b[0].z));
-    cars_.adopt(std::move(taxi->vehicle), taxi->model, taxi->paint);
-    return true;
-}
-
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || cars_.driving() || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
+    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
+    if (board_) {
+        if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
+        const auto& car = *cars_.driven();
+        const glm::mat4 frame = car.body(world_.alpha());
+        if (driving() || board_->stage() == boarding::Stage::OpenOut) {
+            atWheel(cars_.drivenModel(), car.steering(), 0, frame, feet, joints);
+        } else {
+            std::vector<glm::mat4> pose;
+            animator_->skin(0.0f, pose);
+            inCar(frame, boardPose(frame), pose, feet, joints);
+        }
+        return true;
+    }
     if (doll_) {  // from the parts, relative to the hips
         std::vector<glm::mat4> nodes;
         doll_->nodes(nodes);
@@ -351,5 +344,9 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
 }
 
 glm::vec3 Play::drawnFeet() const {
+    if (board_) {
+        const glm::mat4 body = cars_.driven()->body(world_.alpha());
+        return glm::vec3(body * glm::vec4(boardPose(body).at, 1.0f));
+    }
     return player_ ? player_->drawnFeet(world_.alpha()) : glm::vec3(0.0f);
 }

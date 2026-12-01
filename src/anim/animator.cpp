@@ -34,6 +34,9 @@ Animator::Animator(const Rig& rig)
       aimClip_(rig.clip("Aim")),
       downClip_(rig.clip("Death")),
       upFrontClip_(rig.clip("GetUpFront")),
+      sitClip_(rig.clip("Sit")),
+      getInClip_(rig.clip("GetIn")),
+      reachClip_(rig.clip("Reach")),
       handNode_(std::max(rig.node("Hand.R"), 0)),
       hipNode_(std::max(rig.node("Hips"), 0)),
       jawNode_(rig.node("Jaw")),
@@ -65,8 +68,14 @@ void Animator::update(const MotionInput& in, float dt) {
     air_ = in.onGround ? 0.0f : air_ + dt;
     const bool moving = in.speed > (state_ == Loco::Move ? 0.25f : 0.4f);
     const bool grounded = state_ == Loco::Idle || state_ == Loco::Move;
-    const bool overridden = state_ == Loco::Down || state_ == Loco::GetUp || state_ == Loco::GetUpFront;
+    const bool overridden = state_ == Loco::Down || state_ == Loco::GetUp || state_ == Loco::GetUpFront ||
+                            state_ == Loco::Sit || state_ == Loco::GetIn || state_ == Loco::Reach;
+    actPhase_ = std::clamp(in.phase, 0.0f, 1.0f);
+    steer_ = std::clamp(in.steer, -1.0f, 1.0f);
     if (in.act == Act::Down) enter(Loco::Down, 0.15f);
+    else if (in.act == Act::Sit) enter(Loco::Sit, 0.15f);
+    else if (in.act == Act::GetIn) enter(Loco::GetIn, 0.12f);
+    else if (in.act == Act::Reach) enter(Loco::Reach, 0.15f);
     else if (in.act == Act::GetUp) enter(Loco::GetUp, 0.3f);
     else if (in.act == Act::GetUpFront) enter(Loco::GetUpFront, 0.3f);
     else if (overridden) enter(moving ? Loco::Move : Loco::Idle, 0.3f);
@@ -139,6 +148,15 @@ Pose Animator::evaluate() const {
         case Loco::GetUpFront:
             if (const Clip* c = clip(upFrontClip_)) sample(*c, time_, false, p);
             break;
+        case Loco::Sit:
+            if (const Clip* c = clip(sitClip_)) sample(*c, 0.0f, false, p);
+            break;
+        case Loco::GetIn:
+            if (const Clip* c = clip(getInClip_)) sample(*c, actPhase_ * c->duration, false, p);
+            break;
+        case Loco::Reach:
+            if (const Clip* c = clip(reachClip_)) sample(*c, actPhase_ * c->duration, false, p);
+            break;
     }
     if (aim_ > 0.001f)
         if (const Clip* c = clip(aimClip_)) {
@@ -152,6 +170,10 @@ Pose Animator::evaluate() const {
         if (node >= 0 && angle != 0.0f) p[std::size_t(node)].r = glm::angleAxis(angle, axis) * p[std::size_t(node)].r;
     };
     turn(jawNode_, -0.32f * talk_.jaw, {1, 0, 0});
+    if (state_ == Loco::Sit) {  // turning right the left hand rises on the rim, the right drops
+        turn(armNodes_[0], 0.3f * steer_, {1, 0, 0});
+        turn(armNodes_[2], -0.3f * steer_, {1, 0, 0});
+    }
     for (int side = 0; side < 2; ++side) {
         const float g = side == 0 ? talk_.left : talk_.right, out = side == 0 ? -1.0f : 1.0f;
         turn(armNodes_[side * 2], 0.35f * g, {1, 0, 0});

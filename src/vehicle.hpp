@@ -23,6 +23,7 @@ struct DriveInput {
     float steer = 0.0f;     // -1 left .. 1 right
     bool handbrake = false;
     bool keys = false;      // steer from keys (on or off): light at speed till held (keyGain)
+    bool brake = false;     // hold all four brakes while boarding
 };
 
 // Keyboard steering at highway speed (fading in from 70 km/h to kLightFrom): a key steers
@@ -74,6 +75,7 @@ public:
     int wheelsOnGround() const;
     float rpm() const;                       // the engine's
     float load() const { return load_; }     // the throttle asked for, 0..1
+    float steering() const { return steer_; }  // the wheel, -1 left .. 1 right (eased)
     JPH::BodyID id() const { return body_; }
     // The wheel the ray from `from` along unit `dir` meets within maxDist, or -1.
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;

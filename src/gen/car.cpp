@@ -3,6 +3,9 @@
 #include "gen/car_shape.hpp"
 #include "mesh.hpp"
 
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -119,7 +122,7 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
     }
 }
 
-std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior);
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr);
 
 }  // namespace
 
@@ -132,12 +135,42 @@ CarSpec carSpec(Model m) {
 }
 
 std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
-std::vector<Vertex> carBody(Model model, bool interior) { return build(model, 0, false, interior); }
+
+CarParts carParts(Model model, bool interior) {
+    CarParts p;
+    const DoorSplit split{{&p.doors[0], &p.doors[1]}};
+    p.body = build(model, 0, false, interior, &split);
+    if (interior) {
+        MeshBuilder m(p.steering);
+        addSteeringWheel(m);
+    }
+    return p;
+}
 
 glm::vec3 carEye(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
     return {c.seatX, std::min(c.seatTop + 0.62f, s.roof - 0.17f), c.frontBack + 0.1f};
+}
+
+CarCabin carCabin(Model model) {
+    const Shape s = shapeOf(model);
+    const Cabin c = cabinOf(s);
+    const DoorSpan d = doorSpan(s);
+    return {{c.seatX, c.seatTop, c.frontBack + 0.2f}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from};
+}
+
+glm::mat4 carSteeringFrame(Model model, float steer) {
+    const glm::mat4 f = glm::rotate(glm::translate(glm::mat4(1.0f), cabinOf(shapeOf(model)).wheel), kWheelTilt, glm::vec3(1, 0, 0));
+    return glm::rotate(f, steer * kWheelLock, glm::vec3(0, 0, 1));
+}
+
+glm::mat4 carDoorFrame(Model model, int side, float open) {
+    glm::vec3 h = carCabin(model).hinge;
+    if (side != 0) h.x = -h.x;
+    const float a = (side == 0 ? -1.0f : 1.0f) * kDoorOpen * std::clamp(open, 0.0f, 1.0f);
+    return glm::translate(glm::mat4(1.0f), h) * glm::rotate(glm::mat4(1.0f), a, glm::vec3(0, 1, 0)) *
+           glm::translate(glm::mat4(1.0f), -h);
 }
 
 std::vector<Vertex> carWheel(Model model) {
@@ -156,7 +189,7 @@ glm::vec3 carHalfExtents(Model m) {
 
 namespace {
 
-std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior) {
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = shapeOf(model);
@@ -164,8 +197,8 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior) {
     const Surface paint = s.box() ? kCab : kPaint;
     const Lining lining{cabinOf(s).liningFrom, s.wsBase + 0.05f, {Material::Cloth, {0.11f, 0.11f, 0.115f}},
                         {Material::Cloth, {0.45f, 0.43f, 0.4f}}};
-    loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr);
-    if (interior) addInterior(m, s, model, true);
+    loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr, doors);
+    if (interior) addInterior(m, s, model, !doors);
     if (s.box()) addBox(m, s, lod);
     if (model == Model::Taxi) {  // the roof sign, lit white, on a dark foot
         const float z = (s.roofFront + s.roofRear) * 0.5f;
