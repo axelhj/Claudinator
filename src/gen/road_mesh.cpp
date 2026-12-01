@@ -343,6 +343,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
             std::min(p.y, q.y) > mx.y)
             continue;
         const double len = glm::length(q - p);
+        if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;  // its median: 1.5 m each side
         Strip road{p, (q - p) / len, len, highway ? std::vector<double>{-hw, -1.5, 1.5, hw} : std::vector<double>{-hw, 0.0, hw},
                    highway ? std::vector<Band>{Band::Road, Band::Road, Band::Road} : std::vector<Band>{Band::Road, Band::Road}, lift};

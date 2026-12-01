@@ -170,9 +170,13 @@ struct Near {
 
 // tan of half the signed turn at r.pts[i] (positive = towards the left); 0 at the ends.
 inline double halfTurn(const town::Road& r, std::size_t i) {
-    if (i == 0 || i + 1 >= r.pts.size()) return 0.0;
-    const glm::dvec2 a = glm::normalize(r.pts[i] - r.pts[i - 1]);
-    const glm::dvec2 b = glm::normalize(r.pts[i + 1] - r.pts[i]);
+    const glm::dvec2 p = r.pts[i];
+    std::size_t before = i, after = i;
+    while (before > 0 && r.pts[before] == p) --before;
+    while (after + 1 < r.pts.size() && r.pts[after] == p) ++after;
+    if (r.pts[before] == p || r.pts[after] == p) return 0.0;
+    const glm::dvec2 a = glm::normalize(p - r.pts[before]);
+    const glm::dvec2 b = glm::normalize(r.pts[after] - p);
     const double turn = std::atan2(a.x * b.y - a.y * b.x, glm::dot(a, b));
     return std::clamp(std::tan(turn * 0.5), -1.0, 1.0);  // sharper than 90°: mitre capped
 }
