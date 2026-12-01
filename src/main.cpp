@@ -76,8 +76,9 @@ bool trainHere(const Play& play) {
 }
 
 bool run(const Options& opt) {
+    const town::RegionFrame region = town::catalogue(opt.seed)[opt.region];
     if (!opt.map.empty()) {
-        const town::Plan plan(opt.seed);
+        const town::Plan plan(region);
         std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
         missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
         const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
@@ -107,14 +108,14 @@ bool run(const Options& opt) {
     bool quitAsked = false;
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
-    const auto startGame = [threads](std::uint32_t seed) {
-        return std::async(std::launch::async, [seed, threads] { return std::make_unique<Game>(seed, threads); });
+    const auto startGame = [threads](town::RegionFrame frame) {
+        return std::async(std::launch::async, [frame, threads] { return std::make_unique<Game>(frame, threads); });
     };
     const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
         while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
         return pending.get();
     };
-    auto pending = startGame(opt.seed);
+    auto pending = startGame(region);
 
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
@@ -324,10 +325,10 @@ bool run(const Options& opt) {
         switch (menu.draw(SDL_GetPerformanceCounter())) {
             case MenuAction::NewGame:
                 ImGui::EndFrame();
-                if (menu.inGame || menu.seed() != game->seed) {  // a new world: rebuilt from scratch
+                if (menu.inGame || menu.seed() != game->seed || !world.plan().frame().home()) {  // a new world: rebuilt from scratch
                     game.reset();
                     renderer = Renderer();
-                    auto next = startGame(menu.seed());
+                    auto next = startGame(town::catalogue(menu.seed()).front());
                     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
                     game = finishGame(next);
                     std::printf("new game, seed %u\n", unsigned(menu.seed()));

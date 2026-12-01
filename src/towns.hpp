@@ -38,6 +38,8 @@ inline constexpr double kTownMin = 4500.0, kTownMax = 13000.0, kTownSpacing = 35
 inline constexpr double kVillageSpacing = 3000.0;  // m from a village to any other town
 inline constexpr double kCountryWidth = 8.0;       // a village's road, two lanes
 
+inline constexpr double kRegionalRoadReach = 10000.0;
+
 struct Town {
     glm::dvec2 centre{0.0};
     int firstHood = 0, hoods = 0;  // its neighbourhoods: [firstHood, firstHood + hoods)
@@ -45,6 +47,7 @@ struct Town {
     bool far = false;              // on the second island
     bool village = false;          // one small neighbourhood, linked by a country road
     bool city = false;             // a downtown and neighbourhoods round it
+    int population = 0;           // settlement or metro, before its building layout
     bool twin = false;             // a city grown into the one before it (a metropolis)
     // Its route crosses the strait from bridgeA (mainland) to bridgeB (the island): a bridge.
     bool bridged = false;
@@ -53,6 +56,6 @@ struct Town {
 };
 
 // The home town (index 0, every neighbourhood so far) and the others; appends their hoods.
-std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods);
+std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods, int metroPopulation = 0);
 
 }  // namespace town

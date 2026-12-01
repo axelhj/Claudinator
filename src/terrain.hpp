@@ -15,6 +15,7 @@
 #pragma once
 
 #include "terrain_cut.hpp"
+#include "grid.hpp"
 
 #include <glm/glm.hpp>
 
@@ -58,7 +59,7 @@ struct Sample {
 
 class Island {
 public:
-    explicit Island(std::uint64_t seed);
+    explicit Island(std::uint64_t seed, grid::Bounds bounds = {});
 
     Sample sample(glm::dvec2 xz) const;
     double height(glm::dvec2 xz) const { return sample(xz).height; }
@@ -108,7 +109,7 @@ private:
     // The sites near the (warped) point and their weights (summing to 1).
     Weighted homeWeights(Shared& s) const;
     Weighted mainWeights(Shared& s) const;
-    void placeFarIsland();
+    void placeFarIsland(glm::dvec2 half);
     double landHeight(const Site& site, Shared& s) const;
     // One landmass's sample; its shore ramp at least minWidth wide.
     Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;

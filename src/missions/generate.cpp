@@ -101,6 +101,7 @@ std::array<int, kSeries> seriesHomes(const town::Plan& plan) {
 }
 
 std::vector<Mission> generateMissions(const town::Plan& plan) {
+    if (!plan.frame().home()) return {};
     const std::vector<Spot> spots = roadSpots(plan);
     const std::array<int, kSeries> homes = seriesHomes(plan);
     std::vector<Mission> out;

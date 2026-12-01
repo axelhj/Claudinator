@@ -21,8 +21,14 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 
 ## Generation
 
-### The plan (one per seed, `town::Plan`)
-- **World:** 640 × 640 cells of 256 m (164 km a side), mostly sea.
+### The regional plan (`town::Plan`)
+- **World:** a seed's catalogue contains the home region and six coastal regions with
+  rectangular bounds, about 10,000 km apart. Each opens into its own local frame and
+  plans its terrain, towns and roads before streaming. The home region is 164 km square.
+  The same 256 m cell grid covers every region. `--region N` selects 0–6 at launch.
+- **Population:** settlements have seeded population targets, up to 12 million for a
+  metropolis. Outside the home region, a settlement links to its nearest earlier
+  settlement on the same island within 10 km if a road can reach it.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
   a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island
   slides to fit the town, not the other way round. The plain rolls into rounded knolls (up to

@@ -50,7 +50,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
-std::vector<FarTile> farTiles(glm::dvec2 camera);
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {});
 // A far tile's terrain (no city, rock by the grid's own slope), standing in for what the cells would
 // draw: tinted by the crop of each farm field, and where forest grows darker and raised by
 // its canopy (gen::kCanopyHeight).
@@ -92,7 +92,9 @@ public:
     // far: also the far ground (tests of the cells alone leave it out).
     World(std::uint64_t seed, int threads, bool far = true) : plan_(seed), far_(far), workers_(threads) {}
 
-    // camera = world xz. At least one mesh is uploaded per call even if it exceeds the budget.
+    World(const town::RegionFrame& frame, int threads, bool far = true) : plan_(frame), far_(far), workers_(threads) {}
+
+    // camera = region-local xz. At least one mesh is uploaded per call even if it exceeds the budget.
     Changes update(glm::dvec2 camera, std::size_t uploadBudget);
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }

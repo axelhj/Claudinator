@@ -8,7 +8,7 @@
 namespace missions {
 
 Director::Director(const town::Plan& plan, std::filesystem::path progressFile)
-    : plan_(plan), seed_(plan.island().seed()), missions_(generateMissions(plan)),
+    : plan_(plan), seed_(plan.frame().worldSeed), missions_(generateMissions(plan)),
       progress_(std::move(progressFile)) {}
 
 glm::dvec3 Director::ground(glm::dvec2 p) const { return {p.x, gen::roadHeight(plan_.island(), p), p.y}; }

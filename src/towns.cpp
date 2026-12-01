@@ -45,9 +45,12 @@ double routeDistance(const std::vector<Town>& towns, glm::dvec2 p) {
 
 }  // namespace
 
-std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods) {
+std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods, int metroPopulation) {
     std::vector<Town> towns(1);
     towns[0].hoods = int(hoods.size());
+    const bool regional = metroPopulation > 0;
+    towns[0].city = regional;
+    towns[0].population = regional ? metroPopulation : 95000;
 
     struct Candidate {
         glm::dvec2 pos;
@@ -89,18 +92,26 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
                 (linked < 0 || glm::length(p - towns[t].centre) < glm::length(p - towns[std::size_t(linked)].centre)))
                 linked = int(t);
         if (twin) linked = int(towns.size()) - 1;
+        if (regional && linked >= 0 && glm::distance(p, towns[std::size_t(linked)].centre) > kRegionalRoadReach)
+            linked = -1;
         Town town;
         town.centre = p;
         town.far = far;
         town.village = village;
         town.city = city;
+        Rng people(rng::hash(island.seed(), 0x7059A, towns.size()));
+        town.population = village ? people.range(200, 1900) : city ? people.range(10, regional ? 75 : 28) * 10000
+                                                                    : people.range(3, 28) * 1000;
         town.twin = twin;
         town.linkedTo = linked;
         if (linked >= 0) {
             leaving = linked;
             town.route = routeOverLand(island, towns[std::size_t(linked)].centre, p, penalty, kRouteMaxSlope,
                                        village ? kCountryWind : kHighwayWind);
-            if (town.route.empty()) return false;
+            if (town.route.empty()) {
+                if (!regional) return false;
+                town.linkedTo = -1;
+            }
         }
         town.firstHood = int(hoods.size());
 
@@ -160,7 +171,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             ++placed;
             // The mainland's first city may grow into a metropolis: a twin city kTwinSpacing
             // off, the two rings of neighbourhoods meeting between them.
-            if (!city || far || placed > 1 || rng::hash(island.seed(), 0x3E7) % 100 >= kTwinChance) continue;
+            if (regional || !city || far || placed > 1 || rng::hash(island.seed(), 0x3E7) % 100 >= kTwinChance) continue;
             const double turn = double(rng::hash(island.seed(), 0x3E8) % 360) * kPi / 180.0;
             for (int k = 0; k < 12; ++k) {
                 const double a = turn + k * kPi / 6.0;
@@ -185,6 +196,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         const bool city = nb.town > 0 && towns[std::size_t(nb.town)].city;
         nb.dense = rng::hash(island.seed(), 0xDE45, h) % 100 < (city ? 50u : 25u);
     }
+
+    if (regional) return towns;
 
     // The island's first town: from one of the mainland settlements nearest the strait over its
     // bridge (towns.hpp: kBridgeLand).

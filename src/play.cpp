@@ -90,7 +90,7 @@ void Play::streamColliders(glm::dvec2 at, bool submit) {
     for (int dz = -kColliderRing; dz <= kColliderRing; ++dz)
         for (int dx = -kColliderRing; dx <= kColliderRing; ++dx) {
             const grid::CellCoord c{centre.x + dx, centre.z + dz};
-            if (!submit || !grid::inWorld(c) || cells_.contains(key(c))) continue;
+            if (!submit || !plan_.bounds().contains(c) || cells_.contains(key(c))) continue;
             cells_[key(c)] = Cell{c, false, {}};
             workers_.submit(key(c), grid::cellOrigin(c) + grid::kCellSize * 0.5, [this, c] {
                 gen::CellColliders colliders = gen::cellColliders(plan_, c);

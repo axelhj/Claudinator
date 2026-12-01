@@ -28,6 +28,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "regions.hpp"
 #include "views.hpp"
 
 #include <cstdint>
@@ -42,6 +43,7 @@
 
 struct Options {
     std::uint32_t seed = 42;
+    unsigned region = 0;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
@@ -57,7 +59,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
-    "  --seed N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --off shadows,mullions,interior,painted\n"
     "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk|fly|fly-cockpit|train|eyes  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
@@ -107,11 +109,12 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
         else if (a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
-                 a == "--frames" || a == "--off" || a == "--mission" || a == "--time") {
+                 a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
             bool ok = true;
             if (a == "--seed") ok = number(v, o.seed);
+            else if (a == "--region") ok = number(v, o.region) && o.region < town::kRegionCount;
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--mission") ok = number(v, o.mission);
             else if (a == "--time") ok = number(v, o.time);

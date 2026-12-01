@@ -95,7 +95,7 @@ Check new work against this before showing it.
 ## Decisions
 - **Determinism:**
   - Everything is seeded by `rng::hash(seed, …)`, never by load order or std distributions.
-  - There is one read-only `town::Plan` per seed, shared by the workers.
+  - The active region has a read-only `town::Plan` shared by the workers.
   - Generators are pure: `randomX(Rng&, …)` makes params, then
     `generateX(MeshBuilder&, params, lod)` builds the mesh.
 - **Tests over docs:** the rules of procedural code live in its tests; the docs keep the why.

@@ -5,10 +5,13 @@
 
 namespace town {
 
-Plan::Plan(std::uint64_t seed)
-    : island_(seed),
+Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
+
+Plan::Plan(const RegionFrame& frame)
+    : frame_(frame),
+      island_(frame.terrainSeed, frame.bounds),
       hoods_(placeNeighbourhoods(island_)),
-      towns_(placeTowns(island_, hoods_)),
+      towns_(placeTowns(island_, hoods_, frame.population)),
       airfields_(placeAirfields(island_, hoods_, towns_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_)),
       rail_(buildRailway(island_, hoods_, towns_, airfields_, roads_)),
@@ -44,7 +47,7 @@ grid::Zone Plan::zoneAt(glm::dvec2 p) const {
 }
 
 std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
-    if (half <= 0.0) half = grid::kWorldHalf;
+    if (half <= 0.0) half = plan.bounds().mapHalf();
     std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, true, half);
     const double texel = 2.0 * half / size;
     const auto at = [&](int x, int y) {

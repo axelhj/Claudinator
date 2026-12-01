@@ -27,8 +27,8 @@ struct Game {
     missions::Director missions;
     missions::Givers givers{people};
     MapView map;
-    Game(std::uint32_t s, int threads)
-        : seed(s), world(s, threads), people(s), play(world.plan(), &people), missions(world.plan(), progressFile()),
+    Game(const town::RegionFrame& frame, int threads)
+        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan()) {}
 
     static std::filesystem::path progressFile() {

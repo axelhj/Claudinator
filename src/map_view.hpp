@@ -25,9 +25,9 @@ class MapView {
 public:
     static constexpr int kSize = 2048;  // pixels a side: 8 m each in the town, 80 m in the world
 
-    explicit MapView(const town::Plan& plan) : highways_(town::mapHighways(plan)) {
+    explicit MapView(const town::Plan& plan) : half_{plan.bounds().mapHalf(), town::kMapHalf}, planHalf_(plan.bounds().half()), highways_(town::mapHighways(plan)) {
         for (int i = 0; i < 2; ++i)
-            layers_[i].pending = std::async(std::launch::async, [&plan, i] { return town::mapImage(plan, kSize, kHalf[i]); });
+            layers_[i].pending = std::async(std::launch::async, [&plan, half = half_[i]] { return town::mapImage(plan, kSize, half); });
     }
 
     bool open() const { return open_; }
@@ -49,11 +49,11 @@ public:
         // Zoom round the cursor; drag to pan.
         if (io.MouseWheel != 0.0f) {
             const glm::dvec2 under = world(io.MousePos);
-            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * town::kWorldMapHalf / std::max(1.0f, size.y));
+            mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * half_[0] / std::max(1.0f, size.y));
             centre_ += under - world(io.MousePos);
         }
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
-        centre_ = glm::clamp(centre_, glm::dvec2(-town::kWorldMapHalf), glm::dvec2(town::kWorldMapHalf));
+        centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
 
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
@@ -62,10 +62,10 @@ public:
             const float alpha = i == 0 ? 1.0f : float(std::clamp((32.0 - mpp_) / 16.0, 0.0, 1.0));
             if (!layers_[i].tex || alpha <= 0.0f) continue;
             // The layer's square on the screen, clipped to it.
-            const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), glm::dvec2(-kHalf[i]));
-            const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), glm::dvec2(kHalf[i]));
+            const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), glm::dvec2(-half_[i]));
+            const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), glm::dvec2(half_[i]));
             if (lo.x >= hi.x || lo.y >= hi.y) continue;
-            const glm::dvec2 a = town::mapPixel(lo, kSize, kHalf[i]) / double(kSize), b = town::mapPixel(hi, kSize, kHalf[i]) / double(kSize);
+            const glm::dvec2 a = town::mapPixel(lo, kSize, half_[i]) / double(kSize), b = town::mapPixel(hi, kSize, half_[i]) / double(kSize);
             dl->AddImage(ImTextureID(std::uintptr_t(layers_[i].tex.get())), screen(lo), screen(hi), {float(a.x), float(a.y)}, {float(b.x), float(b.y)},
                          IM_COL32(255, 255, 255, int(alpha * 255.0f)));
         }
@@ -118,12 +118,12 @@ public:
             const glm::dvec2 d = (w - player) * (r / range);
             return ImVec2(c.x + float(glm::dot(d, right)), c.y - float(glm::dot(d, fwd)));
         };
-        const bool fine = layers_[1].tex && std::abs(player.x) + range < kHalf[1] && std::abs(player.y) + range < kHalf[1];
+        const bool fine = layers_[1].tex && std::abs(player.x) + range < half_[1] && std::abs(player.y) + range < half_[1];
         const int li = fine ? 1 : 0;
         if (layers_[li].tex) {
             constexpr int kN = 48;
             const auto uv = [&](glm::dvec2 s) {
-                const glm::dvec2 t = town::mapPixel(world(s), kSize, kHalf[li]) / double(kSize);
+                const glm::dvec2 t = town::mapPixel(world(s), kSize, half_[li]) / double(kSize);
                 return ImVec2(float(t.x), float(t.y));
             };
             const ImU32 col = IM_COL32(255, 255, 255, 215);
@@ -163,7 +163,8 @@ private:
         std::future<std::vector<std::uint8_t>> pending;
         gl::Texture tex;
     };
-    static constexpr double kHalf[2] = {town::kWorldMapHalf, town::kMapHalf};
+    const double half_[2];
+    const glm::dvec2 planHalf_;
 
     void upload() {
         for (Layer& l : layers_) upload(l);

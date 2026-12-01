@@ -26,15 +26,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **75 Regions and true-scale metropolises** (first: the other steps build on it):
-  - **75a Regions:** the world becomes a catalogue of rectangular regions, 100-1000 km a side,
-    placed loosely (not on a grid), metropolitan areas thousands of km apart (about 10 000 km).
-    Each is its own plan frame (local coordinates from its origin, so floats stay small): its
-    terrain (land and coast), its cities, towns and villages, all planned up front, and roads
-    built only between the places nearest each other (the far ones need none). The catalogue is
-    pure, per seed, cheap; one region is active (today's island is the home region). Region
-    cells are for generating layouts and roads only; LOD and streaming keep the cell grid (it
-    grows to the region's size; check `grid::key` packing). Cities are on an equal footing,
-    different sizes (up to a 12 M metro). Tests (spacing, determinism, sizes).
   - **75b Ticket machines:** a machine on every station platform; E opens a numbered list of
     destinations (this region's stations and the other regions' main stations), a number key
     picks one and the player is there at once (on the platform). Another region rebuilds the

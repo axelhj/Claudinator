@@ -61,6 +61,18 @@ constexpr bool inWorld(CellCoord c) {
 }
 constexpr bool inWorld(TileCoord t) { return inWorld(cellOf(t)); }
 
+// Region bounds are local to the active plan and aligned to the streaming cells.
+struct Bounds {
+    glm::ivec2 halfCells{kWorldCells / 2};
+    constexpr glm::dvec2 half() const { return glm::dvec2(halfCells) * kCellSize; }
+    constexpr bool contains(CellCoord c) const {
+        return c.x >= -halfCells.x && c.x < halfCells.x && c.z >= -halfCells.y && c.z < halfCells.y;
+    }
+    constexpr double mapHalf() const {
+        return double(halfCells.x > halfCells.y ? halfCells.x : halfCells.y) * kCellSize;
+    }
+};
+
 // Two ints as one map key (any values, negatives included); key(c) for cells.
 constexpr std::uint64_t pack(std::int32_t a, std::int32_t b) {
     return std::uint64_t(std::uint32_t(a)) << 32 | std::uint32_t(b);

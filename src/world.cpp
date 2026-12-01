@@ -28,11 +28,12 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-std::vector<FarTile> farTiles(glm::dvec2 camera) {
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds) {
     std::vector<FarTile> out;
-    const auto inWorld = [](const FarTile& t) {
+    const glm::dvec2 half = bounds.half();
+    const auto inWorld = [half](const FarTile& t) {
         const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
-        return mx.x > -grid::kWorldHalf && mx.y > -grid::kWorldHalf && mn.x < grid::kWorldHalf && mn.y < grid::kWorldHalf;
+        return mx.x > -half.x && mx.y > -half.y && mn.x < half.x && mn.y < half.y;
     };
     const auto covered = [&](const FarTile& t) {  // its far corner within the cells' reach
         const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
@@ -103,7 +104,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         for (int z = 0; z < n; ++z)
             for (int x = 0; x < n; ++x) {
                 const grid::CellCoord c{c0.x + x, c0.y + z};
-                if (!grid::inWorld(c) || plan.plotsIn(c).empty()) continue;
+                if (!plan.bounds().contains(c) || plan.plotsIn(c).empty()) continue;
                 b.clear();
                 gen::addCellBuildings(b, plan, c, gen::kLodCount - 1);
                 const glm::vec3 shift(glm::dvec3(grid::cellOrigin(c).x - t.origin().x, 0.0, grid::cellOrigin(c).y - t.origin().y));
@@ -160,7 +161,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget) {
     for (int z = cc.z - reach; z <= cc.z + reach; ++z)
         for (int x = cc.x - reach; x <= cc.x + reach; ++x) {
             const grid::CellCoord c{x, z};
-            if (!grid::inWorld(c)) continue;
+            if (!plan_.bounds().contains(c)) continue;
             const auto it = cells_.find(key(c));
             // Hysteresis also applies to a LOD still being generated, so it is not resubmitted.
             int current = kNone;
@@ -276,7 +277,7 @@ bool World::farNeeded(const world::FarTile& t) const {
 
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera) : std::vector<world::FarTile>{}) {
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds()) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }

@@ -10,6 +10,7 @@
 #include "news.hpp"
 #include "plots.hpp"
 #include "railway.hpp"
+#include "regions.hpp"
 #include "roads.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -26,6 +27,10 @@ namespace town {
 class Plan {
 public:
     explicit Plan(std::uint64_t seed);
+    explicit Plan(const RegionFrame& frame);
+
+    const RegionFrame& frame() const { return frame_; }
+    const grid::Bounds& bounds() const { return frame_.bounds; }
 
     const terrain::Island& island() const { return island_; }
     std::uint64_t seed() const { return island_.seed(); }
@@ -67,6 +72,7 @@ public:
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
 
 private:
+    RegionFrame frame_;
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;

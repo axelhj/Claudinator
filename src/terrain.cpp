@@ -64,7 +64,7 @@ double seaFloor(double shore, double slope) {
 
 }  // namespace
 
-Island::Island(std::uint64_t seed) : seed_(seed) {
+Island::Island(std::uint64_t seed, grid::Bounds bounds) : seed_(seed) {
     Rng r(rng::hash(seed, 0x15A4D));
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
@@ -107,7 +107,7 @@ Island::Island(std::uint64_t seed) : seed_(seed) {
     const glm::dvec2 join = centre_ - beachDir_ * (coast(-beachDir_) - kMainlandOverlap);
     mainCentre_ = join - beachDir_ * kMainlandRadius;
     for (int i = 0; i < 6; ++i) mainCentre_ -= beachDir_ * mainShore(join);
-    placeFarIsland();
+    placeFarIsland(bounds.half());
     Rng m(rng::hash(seed, 0x3A1A));
     const glm::dvec2 lo = glm::min(mainCentre_ - 1.3 * kMainlandRadius, farCentre_ - 1.5 * kFarIslandRadius);
     const glm::dvec2 hi = glm::max(mainCentre_ + 1.3 * kMainlandRadius, farCentre_ + 1.5 * kFarIslandRadius);
@@ -152,7 +152,7 @@ double Island::mainShore(glm::dvec2 xz) const {
 
 // Off the mainland's side towards the town (40-70° round from it), inside the world: the
 // mainland's coast along the axis found, the island slid out till its own coast is kStrait on.
-void Island::placeFarIsland() {
+void Island::placeFarIsland(glm::dvec2 half) {
     Rng r(rng::hash(seed_, 0xF1A5));
     const double start = r.uniform() * 2.0 * kPi;
     for (int k = 0; k < 48; ++k) {
@@ -168,7 +168,7 @@ void Island::placeFarIsland() {
         farCentre_ = straitFar_ + dir * kFarIslandRadius;
         for (int i = 0; i < 6; ++i) farCentre_ += dir * farShore(straitFar_);
         const glm::dvec2 far = glm::abs(farCentre_) + 1.35 * kFarIslandRadius + 3000.0;
-        if (std::max(far.x, far.y) < grid::kWorldHalf) return;
+        if (far.x < half.x && far.y < half.y) return;
     }
 }
 
