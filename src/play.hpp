@@ -122,7 +122,12 @@ public:
     // Throws the player as a ragdoll with `vel` (a car hit; --act knock).
     void knockPlayer(glm::vec3 vel);
     // Lying as a ragdoll or getting up: no control.
-    bool down() const { return doll_ != nullptr || getUp_ > 0.0f; }
+    bool down() const { return doll_ != nullptr || getUp_ > 0.0f || health_ <= 0.0f; }
+    float health() const { return health_; }
+    float deathFade() const;
+    int deaths() const { return deaths_; }
+    void hurtPlayer(float damage);
+    bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage);
     int shotsFired() const { return shots_; }
     // Cars drawn from their bodies, and the parked slots they left (Renderer::setVehicles).
     void vehicles(std::vector<VehicleDraw>& out) const;
@@ -181,6 +186,9 @@ private:
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
     void updateWeapons(float dt);
     void rocketBurst(glm::vec3 at);
+    void updateHealth(float dt);
+    void updateFireDamage(const std::vector<fx::Source>& fires, float dt);
+    void stepPlayer(const phys::PlayerInput& input);
     void hitByCar(const std::vector<traffic::Obstacle>& moving);
     // Moving cars and the player push bushes aside; the driven car loses a little speed.
     void pushBushes(const std::vector<traffic::Obstacle>& moving, const phys::Vehicle* car, float dt);
@@ -246,6 +254,8 @@ private:
     std::unique_ptr<phys::Ragdoll> doll_;  // the player's, while knocked over
     float dollTime_ = 0.0f, getUp_ = 0.0f;
     bool upFront_ = false;
+    float health_ = 1.0f, deathAge_ = 0.0f, fadeIn_ = 0.0f;
+    int deaths_ = 0;
     int shots_ = 0;
     weapons::Id lastWeapon_ = weapons::Id::Pistol;
     weapons::Inventory inventory_;

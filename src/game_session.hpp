@@ -138,6 +138,11 @@ inline void playerNumberKey(Play& play, SDL_Keycode key) {
     else if (key >= SDLK_5 && key <= SDLK_8) play.setCarView(CarCamera::View(int(key - SDLK_5)));
 }
 
+inline void demoCarHit(Play& play, float yaw) {
+    play.hurtPlayer(.73f);
+    play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});
+}
+
 inline void updateTrigger(Play& play, const Camera& camera, bool captured) {
     const bool held = captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK);
     play.trigger(held);

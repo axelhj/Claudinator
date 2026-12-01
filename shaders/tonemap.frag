@@ -6,6 +6,7 @@
 layout(binding = 0) uniform sampler2DMS uHdr;
 
 out vec4 oColor;
+uniform vec2 uHealth;
 
 // ACES filmic curve, Stephen Hill's fit of the RRT + ODT.
 vec3 acesFitted(vec3 c) {
@@ -56,5 +57,8 @@ void main() {
     vec3 c = grade(sum / float(n));
     vec2 uv = gl_FragCoord.xy / vec2(textureSize(uHdr));
     c *= 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 2.0;  // vignette
+    float low = 1.0 - smoothstep(0.0, 0.4, uHealth.x);
+    c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.82 * low);
+    c *= (1.0 - low * smoothstep(0.14, 0.66, length(uv - 0.5)) * 0.65) * (1.0 - uHealth.y);
     oColor = vec4(linearToSrgb(c), 1.0);
 }

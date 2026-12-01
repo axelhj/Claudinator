@@ -49,6 +49,13 @@ are at military airfields. Heavy weapons use a lower stance. The minigun
 winds up before firing. Rockets fly to an impact and explode, while flame
 sets nearby targets alight. The knife uses a short close-range swing.
 
+### Health and respawn
+
+The health bar tracks damage from shots, impacts, hard landings, fire and explosions.
+Below 40% health, colour fades and the edges darken. Death ends the active
+mission and fades the screen out while the nearest plaza loads. The player
+returns there with full health and keeps their inventory.
+
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
   random).

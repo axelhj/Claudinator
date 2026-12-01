@@ -261,7 +261,7 @@ bool run(const Options& opt) {
             updateTrigger(play, camera, captured);
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
-                play.knockPlayer({std::sin(camera.yaw) * 7.0f, 3.0f, -std::cos(camera.yaw) * 7.0f});
+                demoCarHit(play, camera.yaw);
             phys::DriveInput drive = readDriveInput();
             const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
             if (opt.act == "drive" || opt.act == "boat" || carView >= 0) {  // into the nearest car, then away

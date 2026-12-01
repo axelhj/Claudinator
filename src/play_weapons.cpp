@@ -88,8 +88,12 @@ void Play::rocketBurst(glm::vec3 at) {
         cars_.ignite(v->id());
         traffic_.ignite(v->id());
     }
-    if (onFoot() && glm::distance(player_->feet(), at) < kBlastReach)
-        knockPlayer(glm::vec3(0, 4, 0) + (player_->feet() - at) * 1.5f);
+    if (!player_) return;
+    const float reach = glm::distance(focus_, at);
+    if (reach < kBlastReach) {
+        hurtPlayer(1.25f * (1.0f - reach / kBlastReach));
+        knockPlayer(glm::vec3(0, 4, 0) + (focus_ - at) * 1.5f);
+    }
 }
 
 void Play::updateWeapons(float dt) {

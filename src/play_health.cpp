@@ -1,0 +1,68 @@
+#include "play.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+void Play::hurtPlayer(float damage) {
+    if (!player_ || spawnPending_ || health_ <= 0.0f || damage <= 0.0f) return;
+    health_ = std::max(0.0f, health_ - damage);
+    if (health_ > 0.0f) return;
+    ++deaths_;
+    deathAge_ = 0.0f;
+    knockPlayer({0.0f, 1.0f, 0.0f});
+    aiming_ = false;
+}
+
+bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage) {
+    if (!player_ || spawnPending_ || health_ <= 0.0f) return false;
+    const glm::vec3 chest = (cars_.driving() || flying() || boating() ? focus_ : player_->feet()) + glm::vec3(0, 1.15f, 0);
+    const float along = glm::dot(chest - from, dir);
+    if (along <= 0.0f || along > reach) return false;
+    glm::vec3 gap = from + along * dir - chest;
+    gap.y *= .55f;
+    if (glm::length(gap) > .42f) return false;
+    JPH::BodyID body;
+    glm::vec3 hit;
+    if (world_.castRay(from, dir, std::max(along - .42f, 0.0f), body, hit)) return false;
+    hurtPlayer(damage);
+    return true;
+}
+
+float Play::deathFade() const {
+    return health_ <= 0.0f ? std::min(deathAge_ / .8f, 1.0f) : fadeIn_;
+}
+
+void Play::updateHealth(float dt) {
+    fadeIn_ = std::max(fadeIn_ - dt, 0.0f);
+    if (health_ > 0.0f) return;
+    drive_ = {.handbrake = true, .brake = true};
+    deathAge_ += dt;
+    if (deathAge_ < 1.5f || spawnPending_) return;
+
+    glm::dvec2 plaza = grid::kTownCentre;
+    const glm::dvec2 at(focus_.x, focus_.z);
+    float facing = 0.0f;
+    for (const town::Plot& p : plan_.plots())
+        if (p.square && glm::distance(at, p.centre) < glm::distance(at, plaza)) {
+            plaza = p.centre;
+            facing = float(std::atan2(p.front.x, -p.front.y));
+        }
+    spawn(plaza, facing);
+}
+
+void Play::updateFireDamage(const std::vector<fx::Source>& fires, float dt) {
+    float exposure = 0.0f;
+    const glm::dvec3 centre(focus_ + glm::vec3(0, .8f, 0));
+    for (const fx::Source& fire : fires) {
+        const float reach = float(glm::distance(centre, fire.at));
+        exposure = std::max(exposure, fire.fire * std::clamp(1.0f - reach / 3.2f, 0.0f, 1.0f));
+    }
+    hurtPlayer(exposure * .45f * dt);
+}
+
+void Play::stepPlayer(const phys::PlayerInput& input) {
+    const bool grounded = player_->onGround();
+    const float fall = -player_->velocity().y;
+    player_->step(input, phys::World::kStep);
+    if (!grounded && player_->onGround()) hurtPlayer(std::max(0.0f, (fall - 8.5f) * .075f));
+}

@@ -49,6 +49,8 @@ TEST_CASE("seeded pickups offer all weapons with special weapons on military apr
     const auto& plan = plan42();
     const auto a = weapons::pickups(plan), b = weapons::pickups(plan);
     REQUIRE(a.size() == b.size());
+    REQUIRE(a.size() >= 6);
+    CHECK(glm::length(glm::dvec2(a.front().at.x, a.front().at.z) - grid::kTownCentre) == doctest::Approx(18.0));
     std::array<bool, weapons::kCount> found{};
     for (std::size_t i = 0; i < a.size(); ++i) {
         CHECK(a[i].id == b[i].id);

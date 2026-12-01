@@ -76,6 +76,7 @@ public:
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
                         const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump = {});
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
+    void setHealthGrade(float health, float fade) { healthGrade_ = health; deathFade_ = fade; }
     void setBoatWake(const std::vector<BoatWake>& wake) { boatWake_ = wake; }
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
                      const std::vector<TrainDraw>& trains = {}, const std::vector<BoatDraw>& boats = {},
@@ -141,6 +142,7 @@ private:
     std::string shaderDir_;
     std::function<void()> pump_;  // during init only
     // pbrSolid_: plants with early depth tests; pbrDepth_: the cut-out plants' depth pre-pass.
+    float healthGrade_ = 1.0f, deathFade_ = 0.0f;
     gl::Program pbr_, pbrSolid_, pbrDepth_, sky_, tonemap_, shadow_;
     CloudPass clouds_;
     Sky skyBake_;  // environment cubemap + SH irradiance

@@ -142,7 +142,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
-    time_ += dt; updateWeapons(dt);
+    time_ += dt; updateHealth(dt); updateWeapons(dt);
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
     const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
@@ -174,6 +174,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         follow_ = FollowCamera{};
         follow_.snap(feet, spawnYaw_);
         spawnPending_ = false;
+        if (health_ <= 0.0f) health_ = 1.0f, fadeIn_ = 1.0f;
         settledSteps_ = 0;
         populationBoost_ = 2.0f;
     }
@@ -211,7 +212,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
             boats_.step(drive_, water);
-            if (!car && !plane && !boat && riding_ < 0 && !doll_) player_->step(in, phys::World::kStep);
+            if (!car && !plane && !boat && riding_ < 0 && !doll_) stepPlayer(in);
             world_.step();
             cars_.afterStep();
             traffic_.afterStep();
@@ -232,7 +233,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         traffic_.fires(fires);
         planes_.fires(fires);
         if (crowd_) crowd_->fires(fires);
-        particles_.update(fires, kWind, dt);
+        updateFireDamage(fires, dt); particles_.update(fires, kWind, dt);
         explosions();
         updateBoarding(dt);
         updateDoll(dt);

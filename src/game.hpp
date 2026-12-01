@@ -57,6 +57,14 @@ struct Game {
     // After play.update: what happened to the player this frame; a talking giver takes the
     // camera (a narrow lens, half-body).
     void updateMissions(float dt, Camera& camera) {
+        if (play.deaths() > deaths_) {
+            deaths_ = play.deaths();
+            blownUp_ = play.blownUp();
+            respawn_ = 0.0f;
+            missions.fail(missions::Fail::Died);
+            givers.stopTalk();
+        }
+        if (play.health() <= 0.0f) return;
         blownUp(dt);
         missions::Status s;
         s.at = at();
@@ -119,6 +127,7 @@ struct Game {
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);
+        hud::health(play.health(), play.deathFade());
         if (play.onFoot()) hud::weapon(play.inventory());
         if (kept_ != Cars::kNone) hud::damage(play.carDamage(kept_));
         if (const phys::Aircraft* a = play.plane())
@@ -144,7 +153,7 @@ private:
         if (respawn_ > 0.0f && (respawn_ -= dt) <= 0.0f) play.spawn(respawnAt_, respawnYaw_);
     }
 
-    int blownUp_ = 0;
+    int blownUp_ = 0, deaths_ = 0;
     float respawn_ = 0.0f, respawnYaw_ = 0.0f;
     glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
@@ -167,6 +176,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     if (playing) g.play.weaponDraws(camera, weapons);
     r.setVehicles(cars, planes, trains, boats, weapons);
     r.setBoatWake(g.play.wake());
+    r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
     r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});

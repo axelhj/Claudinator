@@ -34,9 +34,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **79 Guns and health:**
-  - **79b Health:** damage from shots, blasts, fire, falls and cars; a health bar; low health
-    tones the screen down (grey, darker edges); dying fades out and the player comes back at
-    the nearest town plaza; dying fails the run in progress.
   - **79c Hostile pedestrians:** a few carry handguns, fewer larger guns; provoked (shot at,
     hit, aimed at, a car hit beside them) some may turn hostile: they draw, shoot inaccurately
     and follow the player on foot, taking a car to chase one who drives (the chaser's driving);

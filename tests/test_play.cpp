@@ -220,6 +220,26 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     REQUIRE(settle());
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(0.0f, 30.0f)) < 1.0f);
     CHECK(play.yaw() == doctest::Approx(1.0f).epsilon(0.05));
+
+    const glm::vec3 chest = play.drawnFeet() + glm::vec3(0, 1.15f, 0);
+    CHECK_FALSE(play.hitByShot(chest + glm::vec3(0, 0, 1), {1, 0, 0}, 3.0f, .7f));
+    REQUIRE(play.hitByShot(chest + glm::vec3(0, 0, 1), {0, 0, -1}, 3.0f, .7f));
+    CHECK(play.health() == doctest::Approx(.3f));
+    play.hurtPlayer(.8f);
+    play.hurtPlayer(.8f);
+    CHECK(play.deaths() == 1);
+    CHECK(play.down());
+    for (int i = 0; i < 54; ++i) play.update({}, {}, 1.0f / 60.0f, camera);
+    CHECK(play.deathFade() == 1.0f);
+    CHECK(play.health() == 0.0f);
+    for (int i = 0; i < 300 && play.health() <= 0.0f; ++i) {
+        play.update({}, {}, 1.0f / 60.0f, camera);
+        if (!play.spawned()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    REQUIRE(settle());
+    CHECK(play.health() == 1.0f);
+    CHECK(play.deaths() == 1);
+    CHECK(glm::length(glm::vec2(play.drawnFeet().x, play.drawnFeet().z)) < 100.0f);
 }
 
 TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every carriageway") {

@@ -52,7 +52,8 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     const bool passed = o.state == missions::State::Passed;
     const char* why = o.fail == Fail::Time ? "out of time" : o.fail == Fail::Wrecked ? "the car is wrecked"
                     : o.fail == Fail::Caught ? "caught" : o.fail == Fail::LeftTaxi ? "the fare walked off"
-                    : o.fail == Fail::Quit ? "given up" : o.fail == Fail::BlewUp ? "the car blew up" : "";
+                    : o.fail == Fail::Quit ? "given up" : o.fail == Fail::BlewUp ? "the car blew up"
+                    : o.fail == Fail::Died ? "you died" : "";
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     ImFont* font = ImGui::GetFont();
@@ -174,6 +175,19 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         const float t = std::min(half.x / std::max(std::abs(d.x), 1e-4f), half.y / std::max(std::abs(d.y), 1e-4f));
         arrow(dl, {size.x * 0.5f + d.x * t, size.y * 0.5f + d.y * t}, d, 20.0f, colourOf(b.colour));
     }
+}
+
+inline void health(float value, float fade) {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const ImVec2 at(size.x - 212.0f, size.y - 35.0f);
+    dl->AddRectFilled(at, {at.x + 188.0f, at.y + 11.0f}, colourOf({.08f, .08f, .09f}, .9f), 4.0f);
+    if (value > 0.0f) {
+        const auto color = glm::mix(glm::vec3(.87f, .18f, .16f), glm::vec3(.34f, .78f, .44f), value);
+        dl->AddRectFilled({at.x + 2.0f, at.y + 2.0f}, {at.x + 2.0f + 184.0f * value, at.y + 9.0f},
+                          colourOf(color), 3.0f);
+    }
+    if (fade > 0.0f) dl->AddRectFilled({0, 0}, size, colourOf(glm::vec3(0), fade));
 }
 
 inline void weapon(const weapons::Inventory& inventory) {

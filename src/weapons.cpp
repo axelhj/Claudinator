@@ -93,7 +93,7 @@ std::vector<Pickup> pickups(const town::Plan& plan) {
     const auto place = [&](Id id, glm::dvec2 at, float lift) {
         out.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}});
     };
-    const glm::dvec2 centre = plan.island().centre();
+    const glm::dvec2 centre = grid::kTownCentre;
     for (int i = int(Id::HeavyPistol); i <= int(Id::Auto); ++i) {
         const double a = .55 * double(i);
         place(Id(i), centre + 18.0 * glm::dvec2(std::cos(a), std::sin(a)), .38f);

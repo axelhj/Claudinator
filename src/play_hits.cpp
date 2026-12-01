@@ -31,6 +31,7 @@ void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
         const glm::vec2 d = me - c.pos, r(-c.forward.y, c.forward.x);
         if (std::abs(glm::dot(d, c.forward)) > c.halfLength + 0.35f || std::abs(glm::dot(d, r)) > c.halfWidth + 0.35f)
             continue;
+        hurtPlayer(std::clamp((glm::length(c.vel) - kKnockSpeed) * .041f, .05f, 1.0f));
         const glm::vec2 side = r * (glm::dot(d, r) > 0.0f ? 2.0f : -2.0f);
         knockPlayer(glm::vec3(c.vel.x * 0.9f + side.x, 2.0f + 0.1f * glm::length(c.vel), c.vel.y * 0.9f + side.y));
         return;
@@ -62,6 +63,7 @@ void Play::explosions() {
         const glm::vec3 away = player_->feet() - b.at;
         const float d = glm::length(glm::vec2(away.x, away.z));
         if (d > kBlastReach) continue;
+        hurtPlayer(b.driven ? 1.0f : .85f * (1.0f - d / kBlastReach));
         const glm::vec2 dir = d > 0.01f ? glm::vec2(away.x, away.z) / d : glm::vec2(1.0f, 0.0f);
         const float push = 4.0f + 8.0f * (1.0f - d / kBlastReach);
         knockPlayer(glm::vec3(dir.x * push, 3.0f + 0.5f * push, dir.y * push));

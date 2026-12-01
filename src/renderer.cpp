@@ -342,6 +342,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     // Tonemap to the window.
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glUseProgram(tonemap_.get());
+    glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);
     glBindTextureUnit(0, hdrColor_.get());
     glBindVertexArray(emptyVao_.get());
     glDrawArrays(GL_TRIANGLES, 0, 3);
