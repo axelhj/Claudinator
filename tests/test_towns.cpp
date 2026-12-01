@@ -91,7 +91,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
             }
         }
-        // One road per link: a highway to a town, a country road to a village or an airfield.
+        // One road per link: a highway to a town, a country road to a village, airfield or harbour.
         int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
@@ -102,7 +102,9 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         }
         MESSAGE("seed " << seed << ": " << towns.size() << " towns, " << villages << " villages on the mainland, " << farVillages
                         << " on the island, " << links << " links (" << country << " country roads)");
-        const int access = int(plan.airfields().size());  // each airfield's road
+        const auto harbourRoads = std::count_if(plan.harbours().begin(), plan.harbours().end(),
+                                               [](const town::Harbour& h) { return h.roadAccess; });
+        const int access = int(plan.airfields().size()) + int(harbourRoads);
         CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);  // a bridge splits its link in three
         CHECK(country == villages + farVillages + access);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");

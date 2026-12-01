@@ -73,7 +73,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             for (int x = 0; x < count; ++x) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
-                if (land.shore(p) < 180.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 200) ||
+                if (land.shore(p) < 180.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
                     plan.nearRail(p, 180) || hoodAt(land, plan.hoods(), p).hood >= 0) continue;
                 Neighbourhood hood;
                 hood.centre = p;
@@ -108,7 +108,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
                 if (q.x < lo.x || q.x >= hi.x || q.y < lo.y || q.y >= hi.y ||
-                    plan.onAirfield(q, 4) || plan.nearRail(q, 10) || hoodAt(land, plan.hoods(), q).hood >= 0) return true;
+                    plan.onAirfield(q, 4) || plan.onHarbour(q, 8) || plan.nearRail(q, 10) || hoodAt(land, plan.hoods(), q).hood >= 0) return true;
             }
             return false;
         });

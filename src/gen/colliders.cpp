@@ -2,6 +2,7 @@
 
 #include "gen/square.hpp"
 #include "gen/airfield.hpp"
+#include "gen/harbour.hpp"
 #include "gen/news.hpp"
 #include "gen/railway.hpp"
 
@@ -108,6 +109,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     }
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
     airfieldBoxes(c.boxes, plan, cell);
+    harbourColliders(c, plan);
     stationBoxes(c.boxes, plan, cell);
     c.cars = parkCars(plan, cell, buildings);
 

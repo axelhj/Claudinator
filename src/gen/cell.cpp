@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/harbour.hpp"
 
 #include "gen/airfield.hpp"
 #include "gen/news.hpp"
@@ -263,6 +264,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
     addAirfields(v, plan, cell, lod);
+    addHarbours(v, plan, cell, lod);
     addStation(v, plan, cell, lod);
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);

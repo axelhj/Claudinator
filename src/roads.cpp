@@ -239,7 +239,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
 }  // namespace
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                   const std::vector<Town>& towns, const std::vector<Airfield>& airfields) {
+                   const std::vector<Town>& towns, const std::vector<Airfield>& airfields, std::vector<Harbour>* harbours) {
     RoadNet net;
     net.roads.push_back(ringRoad(island, hoods));
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
@@ -338,6 +338,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     linkTowns(net, island, hoods, verts, towns);
     bridgeStrait(net, island, towns);
     linkAirfields(net, airfields);
+    if (harbours) linkHarbours(net, island, *harbours);
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);

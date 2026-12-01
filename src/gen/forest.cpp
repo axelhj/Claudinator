@@ -68,7 +68,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
-    if (plan.onAirfield(p, 30.0) || plan.nearRail(p, 14.0)) return 0.0f;
+    if (plan.onAirfield(p, 30.0) || plan.onHarbour(p, 12.0) || plan.nearRail(p, 14.0)) return 0.0f;
     const town::Land land = r.hood < 0 && !r.green ? plan.land(p) : town::Land{};
     const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green && land.cultivation > 0.5;
     bool pasture = false;  // farmland: only pasture fields (not the farmyard) take trees
@@ -197,7 +197,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const double h = island.ground(p);
     const town::Region reg = plan.region(p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
-    if (plan.onAirfield(p, 60.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
+    if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
     const town::Land land = plan.land(p);
     if (land.cultivation > 0.5) {  // farmland: only out on a pasture
         const town::Farm f = plan.farmAt(p);

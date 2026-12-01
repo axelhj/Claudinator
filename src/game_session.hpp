@@ -36,6 +36,19 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
 
 inline views::View regionalView(const Game& game, const views::View& view) {
     auto at = view;
+    const std::string_view name = view.name;
+    if (name == "docks" || name == "marina") {
+        for (const town::Harbour& h : game.world.plan().harbours()) {
+            if (h.terminal() != (name == "docks")) continue;
+            const auto pose = [&](glm::vec3 local) {
+                const auto p = h.at(local.x, local.z);
+                return glm::vec3(float(p.x), local.y - float(game.world.island().ground(p)), float(p.y));
+            };
+            at.pos = pose(at.pos);
+            at.target = pose(at.target);
+            break;
+        }
+    }
     const auto& metros = game.world.plan().metro().metros();
     if (std::string_view(view.name).starts_with("metro") && !metros.empty()) {
         const auto centre = metros.front().centre;

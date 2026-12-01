@@ -14,6 +14,7 @@
 #pragma once
 
 #include "airfields.hpp"
+#include "harbour.hpp"
 #include "neighbourhood.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
@@ -144,7 +145,8 @@ double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road
 // Each airfield gets an access road (a country road) from the nearest main road on its apron's
 // side to its gate, joining that road at a new vertex.
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                   const std::vector<Town>& towns = {}, const std::vector<Airfield>& airfields = {});
+                   const std::vector<Town>& towns = {}, const std::vector<Airfield>& airfields = {},
+                   std::vector<Harbour>* harbours = nullptr);
 
 // Building blocks of buildRoads (road_links.cpp); `verts` are each neighbourhood's street points.
 // Downtown street ends at or past the ring, heading out, carry on (an arterial) to the nearest

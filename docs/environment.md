@@ -178,6 +178,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     yellow taxi line to the hangar. A big barn-style hangar (red with white trim at the
     airstrip, olive at the base) stands open to the runway; a control tower by the gate.
     Colliders: its walls, a roof box, the tower. On the map: the runway dark, the apron pale.
+- **Harbours** (`harbour.cpp`, views `docks` and `marina`): flat coastal sites with
+  access roads and dredged berths. The container quay has warehouses, crane rails,
+  gantry cranes and freighters. The boatyard's boardwalk and ramps reach the pontoons
+  and moored boats. The yard has a shed, chandlery, harbour office and sailboats on stands.
+  Meshes and colliders use the same local coastal frame and cell ownership.
 - **Railway** (`railway.cpp`, `terrain_cut.cpp`, `gen/railway.cpp`; views `railway`,
   `railbridge`): a double-track high-speed loop round the mainland (about 200 km, tested).
   - Waypoints on 40 rays from the mainland's centre, 1.5 km in from the coast (further where

@@ -1,0 +1,217 @@
+#include "gen/harbour.hpp"
+
+#include "gen/boat.hpp"
+#include "mesh.hpp"
+#include "rng.hpp"
+
+#include <array>
+
+namespace gen {
+namespace {
+
+constexpr Surface kConcrete{Material::Concrete, {0.72f, 0.72f, 0.65f}};
+constexpr Surface kPaint{Material::TrimPaint, {0.95f, 0.64f, 0.15f}};
+constexpr Surface kSteel{Material::TrimPaint, {0.62f, 0.17f, 0.09f}};
+constexpr Surface kBlack{Material::Rubber, {0.27f, 0.27f, 0.26f}};
+constexpr Surface kTimber{Material::Clapboard, {0.42f, 0.32f, 0.21f}};
+constexpr Surface kFloat{Material::StandingSeam, {0.42f, 0.52f, 0.55f}};
+constexpr std::array<glm::vec3, 6> kContainers{{{0.52f, 0.18f, 0.10f}, {0.30f, 0.49f, 0.53f},
+    {0.50f, 0.39f, 0.17f}, {0.38f, 0.48f, 0.22f}, {0.55f, 0.39f, 0.33f}, {0.18f, 0.30f, 0.45f}}};
+
+struct Scene {
+    const town::Harbour& harbour;
+    grid::CellCoord cell;
+    glm::dvec2 origin;
+    int lod;
+    std::vector<Vertex>* mesh;
+    CellColliders* collision;
+
+    bool owns(glm::vec3 p) const {
+        const glm::dvec2 w = harbour.at(p.x, p.z);
+        return grid::cellAt(w.x, w.y) == cell;
+    }
+    glm::vec3 point(glm::vec3 p) const {
+        const glm::dvec2 w = harbour.at(p.x, p.z) - origin;
+        return {float(w.x), p.y, float(w.y)};
+    }
+    void move(std::vector<Vertex>& v, std::size_t start) const {
+        const glm::vec2 along(harbour.along()), sea(harbour.sea);
+        for (std::size_t i = start; i < v.size(); ++i) {
+            v[i].pos = point(v[i].pos);
+            const glm::vec2 n = v[i].normal.x * along + v[i].normal.z * sea;
+            v[i].normal = {n.x, v[i].normal.y, n.y};
+        }
+    }
+    template <typename Build>
+    void part(glm::vec3 owner, Build&& build) const {
+        if (!mesh || !owns(owner)) return;
+        const auto start = mesh->size();
+        MeshBuilder m(*mesh);
+        build(m);
+        move(*mesh, start);
+    }
+    void box(glm::vec3 at, glm::vec3 half, Surface surface, bool solid = true) const {
+        part(at, [&](MeshBuilder& m) { m.surface = surface; m.box(at, half); });
+        if (solid && collision && owns(at)) collision->boxes.push_back({point(at), half, glm::vec2(harbour.sea)});
+    }
+    void ramp(float x, float z0, float z1, float top, float bottom) const {
+        const glm::vec3 centre(x, (top + bottom) * 0.5f, (z0 + z1) * 0.5f);
+        if (!owns(centre)) return;
+        const glm::vec3 a(x - 1.65f, top, z0), b(x + 1.65f, top, z0);
+        const glm::vec3 c(x + 1.65f, bottom, z1), d(x - 1.65f, bottom, z1);
+        part(centre, [&](MeshBuilder& m) {
+            m.surface = kFloat;
+            m.quad(a, d, c, b, {0, 0}, {0, 1}, {1, 1}, {1, 0});
+        });
+        if (collision)
+            for (const auto p : {a, d, c, a, c, b}) collision->triangles.push_back(point(p));
+    }
+    void boat(glm::vec3 at, BoatKind kind, bool sideways, std::uint64_t seed) const {
+        const bool cargo = kind == BoatKind::Freighter;
+        part(at, [&](MeshBuilder& m) {
+            const auto start = m.size();
+            addBoat(m, kind, seed, lod);
+            for (std::size_t i = start; i < m.size(); ++i) {
+                Vertex& v = m.vertices()[i];
+                if (sideways) {
+                    v.pos = {v.pos.z, v.pos.y, -v.pos.x};
+                    v.normal = {v.normal.z, v.normal.y, -v.normal.x};
+                }
+                v.pos += at;
+            }
+        });
+        if (!collision || !owns(at)) return;
+        const BoatSize size = boatSize(kind);
+        const glm::vec2 forward(sideways ? harbour.along() : harbour.sea);
+        const glm::vec3 half(size.beam * 0.45f, (size.deck + size.draft) * 0.5f, size.length * 0.42f);
+        collision->boxes.push_back({point(at) + glm::vec3(0, (size.deck - size.draft) * 0.5f, 0), half, forward});
+        if (cargo) collision->boxes.push_back({point(at + glm::vec3(0, 9.2f, 0)), {8.6f, 4.0f, 42.0f}, forward});
+    }
+};
+
+void shed(const Scene& s, float u, float v, float y, float halfW, float halfD, float height, glm::vec3 tone) {
+    s.box({u, y + height * 0.5f, v}, {halfW, height * 0.5f, halfD}, {Material::CorrugatedSteel, tone});
+    s.box({u, y + height + 0.17f, v}, {halfW + 0.42f, 0.17f, halfD + 0.45f},
+          {Material::StandingSeam, glm::vec3(0.42f, 0.46f, 0.47f)}, false);
+    for (float x = -halfW + 4.0f; x < halfW - 2.0f; x += 8.0f)
+        s.box({u + x, y + height * 0.36f, v + halfD}, {2.35f, height * 0.36f, 0.10f},
+              {Material::CorrugatedSteel, {0.24f, 0.25f, 0.27f}}, false);
+}
+
+void bollards(const Scene& s, float z, float y, int count, float pitch) {
+    for (int i = 0; i < count; ++i) {
+        const float u = (float(i) - float(count - 1) * 0.5f) * pitch;
+        s.box({u, y + 0.22f, z}, {0.16f, 0.22f, 0.16f}, kSteel);
+        s.box({u, y + 0.45f, z}, {0.24f, 0.08f, 0.19f}, kBlack, false);
+    }
+}
+
+void crane(const Scene& s, float u, float deck) {
+    for (const float x : {u - 10.5f, u + 10.5f})
+        for (const float z : {1.0f, 35.0f}) {
+            s.box({x, deck + 0.5f, z}, {1.7f, 0.5f, 2.0f}, kBlack);
+            s.box({x, deck + 15.0f, z}, {0.82f, 15.0f, 0.82f}, kSteel);
+        }
+    for (const float z : {1.0f, 35.0f})
+        s.box({u, deck + 29.0f, z}, {11.6f, 1.05f, 0.85f}, kSteel);
+    for (float x : {u - 6.0f, u + 6.0f})
+        s.box({x, deck + 29.8f, 31.0f}, {0.64f, 0.88f, 54.0f}, kSteel, false);
+    s.box({u, deck + 32.1f, 6}, {5.4f, 1.5f, 4.1f}, kPaint);
+    s.box({u, deck + 28.5f, 69}, {2.1f, 0.9f, 2.7f}, kPaint);
+    if (s.lod < 2)
+        for (const float x : {u - 1.7f, u + 1.7f})
+            s.box({x, deck + 22.0f, 69}, {0.038f, 6.1f, 0.038f}, kBlack, false);
+    s.box({u, deck + 15.6f, 69}, {1.42f, 0.28f, 5.85f}, kPaint, false);
+}
+
+void terminal(const Scene& s, std::uint64_t seed) {
+    const float y = float(s.harbour.deck);
+    s.box({0, y - 2.7f, -44.0f}, {190.0f, 2.7f, 97.0f}, kConcrete);
+    s.box({0, y - 5.2f, 50.2f}, {190.0f, 5.2f, 1.1f}, kConcrete);
+    for (const float v : {1.0f, 35.0f})
+        s.box({0, y + 0.025f, v}, {180.0f, 0.025f, 0.12f}, kBlack, false);
+    bollards(s, 48.5f, y, 24, 15.5f);
+    for (const float u : {-97.0f, 74.0f, 137.0f}) crane(s, u, y);
+    s.boat({-90, 0, 68}, BoatKind::Freighter, true, rng::hash(seed, 0xD0C, 0));
+    s.boat({90, 0, 68}, BoatKind::Freighter, true, rng::hash(seed, 0xD0C, 1));
+
+    Rng r(rng::hash(seed, 0x7E441));
+    for (int row = 0; row < 6; ++row)
+        for (int col = -13; col <= 13; ++col) {
+            if (std::abs(col) < 2 || !r.chance(0.82f)) continue;
+            const float u = float(col) * 13.55f;
+            const float v = -16.0f - float(row) * 8.3f;
+            const unsigned count = 1 + r.below(4);
+            for (unsigned tier = 0; tier < count; ++tier) {
+                const auto tint = kContainers[r.below(kContainers.size())];
+                s.box({u, y + 1.29f + 2.59f * float(tier), v}, {6.05f, 1.29f, 1.22f},
+                      {Material::CorrugatedSteel, tint});
+            }
+        }
+    shed(s, -103, -106, y, 48, 21, 12, {0.65f, 0.65f, 0.61f});
+    shed(s, 99, -107, y, 49, 21, 10, {0.53f, 0.59f, 0.62f});
+    s.box({0, y + 0.012f, -99.5f}, {6.5f, 0.012f, 41.45f}, {Material::Asphalt, glm::vec3(0.8f)}, false);
+}
+
+void marina(const Scene& s, std::uint64_t seed) {
+    const float y = float(s.harbour.deck);
+    constexpr float floatTop = 0.83f;
+    s.box({0, y - 0.14f, 3.0f}, {79.0f, 0.14f, 5.4f}, kTimber);
+    s.box({0, y - 0.21f, -33.0f}, {79.0f, 0.21f, 30.75f}, kConcrete);
+    bollards(s, 7.7f, y, 15, 10.0f);
+    for (const float u : {-52.0f, -19.0f, 17.0f, 52.0f}) {
+        for (const float z : {1.0f, 48.0f, 78.0f})
+            s.box({u, -0.4f, z}, {0.18f, 2.5f, 0.18f}, kTimber);
+        s.ramp(u, 8.2f, 22.0f, y, floatTop);
+        s.box({u, floatTop - 0.21f, 52.0f}, {1.58f, 0.21f, 30.0f}, kTimber);
+        for (int i = 0; i < 5; ++i) {
+            const float z = 29.5f + float(i) * 10.7f;
+            s.box({u, floatTop - 0.20f, z}, {8.4f, 0.20f, 0.76f}, kTimber);
+            for (const float x : {u - 7.8f, u + 7.8f})
+                s.box({x, 0.35f, z}, {0.15f, 1.4f, 0.15f}, kTimber);
+            const auto code = rng::hash(seed, 0xB047, int(u), i);
+            const BoatKind kind = i % 2 == 0 ? BoatKind::Sail : BoatKind::Motor;
+            s.boat({u + 4.2f, 0, z + 4.9f}, kind, false, code);
+            if (i != 2) s.boat({u - 4.7f, 0, z + 4.6f}, i % 2 == 0 ? BoatKind::Motor : BoatKind::Sail, false, code + 1);
+        }
+    }
+    shed(s, -54, -44, y, 18, 12, 6.5f, {0.40f, 0.57f, 0.60f});
+    shed(s, -19, -37, y, 9.5f, 7.1f, 4.2f, {0.68f, 0.53f, 0.36f});
+    s.box({-19, y + 2.15f, -29.8f}, {6.1f, 0.86f, 0.12f}, {Material::Glass, {0.50f, 0.64f, 0.67f}}, false);
+    s.box({-19, y + 3.2f, -29.55f}, {6.7f, 0.12f, 0.49f}, {Material::TrimPaint, {0.28f, 0.33f, 0.45f}}, false);
+    shed(s, 52, -25, y, 8.3f, 6.5f, 4.8f, {0.76f, 0.74f, 0.61f});
+    s.box({52, y + 3.3f, -18.4f}, {5.9f, 0.59f, 0.12f}, {Material::Glass, {0.47f, 0.57f, 0.64f}}, false);
+    s.box({62, y + 3.3f, -14.9f}, {0.05f, 3.3f, 0.05f}, {Material::Aluminum, glm::vec3(0.7f)});
+    s.box({62.7f, y + 6.08f, -14.9f}, {0.73f, 0.37f, 0.03f}, {Material::Cloth, {0.10f, 0.40f, 0.54f}}, false);
+    for (int i = 0; i < 4; ++i) {
+        const float u = 16.0f + 9.5f * float(i);
+        for (const float z : {-46.0f, -40.0f})
+            for (const float x : {u - 1.2f, u + 1.2f})
+                s.box({x, y + 0.48f, z}, {0.11f, 0.48f, 0.18f}, kSteel);
+        s.boat({u, y + 2.25f, -43.0f}, BoatKind::Sail, false, rng::hash(seed, 0xA6D, i));
+    }
+}
+
+void harbourScene(std::vector<Vertex>* mesh, CellColliders* collision, const town::Plan& plan,
+                  grid::CellCoord cell, int lod) {
+    const glm::dvec2 origin = grid::cellOrigin(cell);
+    for (const auto& h : plan.harbours()) {
+        const glm::dvec2 rel = h.local(origin + grid::kCellSize * 0.5);
+        if (std::abs(rel.x) > h.halfWidth + grid::kCellSize || std::abs(rel.y) > h.yardDepth + grid::kCellSize) continue;
+        const Scene scene{h, cell, origin, lod, mesh, collision};
+        if (h.terminal()) terminal(scene, plan.seed());
+        else marina(scene, plan.seed());
+    }
+}
+
+}  // namespace
+
+void addHarbours(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+    harbourScene(&out, nullptr, plan, cell, lod);
+}
+
+void harbourColliders(CellColliders& out, const town::Plan& plan) {
+    harbourScene(nullptr, &out, plan, out.cell, 0);
+}
+
+}  // namespace gen

@@ -27,10 +27,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **76 Docks district and the sea** (a district of a coastal region, not tied to one city):
-  - **76a The docks:** a container terminal (quays, gantry cranes, container stacks, big
-    freighters moored: static meshes, warehouses, a road in) and a marina with a small boatyard
-    (boardwalk, pontoons, moored sailboats and motorboats, sailboats ashore on boat stands, boat
-    sheds, a chandlery, a harbour master's office); colliders; views.
   - **76b Ships and swell:** freighters, sailboats and motorboats moving on fixed paths (in
     and out of the docks, along the coast), riding the waves; a long-period swell (100-200 m
     waves, 10-14 s) in the ocean, the same on the CPU so boats ride it (and the grazing-angle
