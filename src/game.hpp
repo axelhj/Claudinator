@@ -31,6 +31,17 @@ struct Game {
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan()) {}
 
+    int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
+    void arrive(int station, Camera& camera) {
+        if (!play.spawnAtStation(station) || play.spawned()) return;
+        const auto& rail = world.plan().railway();
+        const auto& stop = rail.stations[std::size_t(station)];
+        const auto platform = rail.platform(stop, stop.side);
+        camera.pos = glm::vec3(platform.arrival) + glm::vec3(0, 1.65f, 0);
+        const glm::dvec2 along = rail.dir(stop.s);
+        camera.yaw = float(std::atan2(along.x, -along.y));
+    }
+
     static std::filesystem::path progressFile() {
         const char* base = SDL_GetBasePath();
         return std::filesystem::path(base ? base : "") / "missions.txt";

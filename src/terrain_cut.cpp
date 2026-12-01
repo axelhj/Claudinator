@@ -27,7 +27,8 @@ double Cut::apply(glm::dvec2 p, double h) const {
         if (dist > kReach) continue;
         if (std::isnan(floor[i]) || std::isnan(floor[j])) continue;
         const double f = glm::mix(double(floor[i]), double(floor[j]), t);
-        h = std::min(h, f + std::max(0.0, dist - half) / batter);
+        const double width = widths.empty() ? half : glm::mix(double(widths[i]), double(widths[j]), t);
+        h = std::min(h, f + std::max(0.0, dist - width) / batter);
     }
     return h;
 }

@@ -179,6 +179,10 @@ pure, with Jolt and no GL, and tested.
   train's place is a pure function of the play clock, so they never meet (tested).
 - Each car rides on two bogies 8.8 m from its middle (following curves and grades); all
   eight draw as one skinned mesh. Drawn within 3 km of the player.
+- **Tickets:** E at a platform's ticket machine opens a numbered destination list. Use 1–9
+  to choose and the arrow keys to see more destinations. Local trips place the player on
+  the new platform. Trips to another region rebuild the world at its central station.
+  Missions and their progress stay with the home region's seed.
 - **E** by a stopped train's door (within 4 m, on its platform) boards it: the player is
   hidden and carried along, the camera behind and above the leading car (the mouse swings
   it). **E** at a stop alights onto the platform. A moving train knocks the player over.

@@ -20,6 +20,7 @@ struct Cut {
     std::vector<glm::dvec2> pts;            // a closed loop
     std::vector<float> floor;               // at each point; NaN: not cut (a tunnel)
     double half = 6.5, batter = 1.5;
+    std::vector<float> widths;  // optional half-width at each point
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> index;  // segments by cell
 
     bool empty() const { return pts.size() < 3; }

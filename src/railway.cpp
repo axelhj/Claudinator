@@ -133,8 +133,37 @@ terrain::Cut railCut(const Railway& rail) {
     cut.half = kRailHalf;
     for (std::size_t i = 0; i < rail.pts.size(); ++i)
         cut.floor.push_back(rail.tunnel[i] ? std::numeric_limits<float>::quiet_NaN() : rail.height[i] - float(kRailFloor));
+    cut.widths.assign(rail.pts.size(), float(kRailHalf));
+    for (const RailStation& station : rail.stations) {
+        const int n = int(rail.pts.size()), mid = int(std::lround(station.s / rail.step));
+        const int pieces = int(kPlatform * 0.5 / rail.step) + 1;
+        for (int k = -pieces; k <= pieces; ++k)
+            cut.widths[std::size_t((mid + k + n) % n)] = float(kPlatformOut + 3.0);
+    }
     cut.buildIndex();
     return cut;
+}
+
+RailPlatform Railway::platform(const RailStation& station, int side) const {
+    const double s = station.s - 2.0 * step;  // past the canopy, away from the footbridge
+    const glm::dvec2 centre = at(s), across = normal(s) * double(side);
+    const double y = heightAt(s) + kPlatformUp;
+    const auto point = [&](double offset) {
+        const glm::dvec2 p = centre + across * offset;
+        return glm::dvec3(p.x, y, p.y);
+    };
+    return {point(kPlatformOut - 0.48), point(kPlatformOut - 1.75), glm::normalize(across)};
+}
+
+int Railway::mainStation(const std::vector<Town>& towns) const {
+    int best = -1;
+    for (std::size_t i = 0; i < stations.size(); ++i) {
+        const int town = stations[i].town;
+        if (town == 0) return int(i);
+        if (best < 0 || towns[std::size_t(town)].population > towns[std::size_t(stations[std::size_t(best)].town)].population)
+            best = int(i);
+    }
+    return best;
 }
 
 Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,

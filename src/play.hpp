@@ -61,6 +61,8 @@ public:
 
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
     void spawn(glm::dvec2 xz, float yaw);
+    bool spawnAtStation(int station);
+    bool atTicketMachine() const;
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.
     // look = mouse pixels this frame. Aiming turns the body to the camera and draws the item.
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
@@ -203,6 +205,7 @@ private:
     bool spawnPending_ = false;
     glm::dvec2 spawnAt_{0.0};
     float spawnYaw_ = 0.0f;
+    std::optional<float> spawnFloor_;
     int settledSteps_ = 0;
     float populationBoost_ = 0.0f;
     std::optional<anim::Animator> animator_;

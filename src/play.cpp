@@ -64,6 +64,30 @@ void Play::spawn(glm::dvec2 xz, float yaw) {
     spawnPending_ = true;
     spawnAt_ = xz;
     spawnYaw_ = yaw;
+    spawnFloor_.reset();
+}
+
+bool Play::spawnAtStation(int station) {
+    const town::Railway& rail = plan_.railway();
+    if (station < 0 || std::size_t(station) >= rail.stations.size()) return false;
+    const auto& stop = rail.stations[std::size_t(station)];
+    const auto platform = rail.platform(stop, stop.side);
+    const glm::dvec2 along = rail.dir(stop.s);
+    spawn({platform.arrival.x, platform.arrival.z}, float(std::atan2(along.x, -along.y)));
+    spawnFloor_ = float(platform.arrival.y);
+    return true;
+}
+
+bool Play::atTicketMachine() const {
+    if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding()) return false;
+    const glm::dvec3 feet(player_->feet());
+    const town::Railway& rail = plan_.railway();
+    for (const auto& stop : rail.stations)
+        for (const int side : {-1, 1}) {
+            const glm::dvec3 d = feet - rail.platform(stop, side).machine;
+            if (std::abs(d.y) < 0.9 && glm::length(glm::dvec2(d.x, d.z)) < 2.0) return true;
+        }
+    return false;
 }
 
 bool Play::loaded(glm::dvec2 at) const {
@@ -129,15 +153,18 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const float x = float(spawnAt_.x), z = float(spawnAt_.y);
         const float ground = float(plan_.island().ground(spawnAt_));
         world_.step();  // the broad phase sees the new bodies
-        const glm::vec3 feet(x, world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f) + 0.05f, z);
+        const float floor = spawnFloor_ ? world_.groundBelow(x, z, *spawnFloor_ + 0.6f, *spawnFloor_ - 0.1f)
+                                        : world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f);
+        const glm::vec3 feet(x, floor + 0.05f, z);
         if (cars_.driving()) cars_.leave();  // the car stays where it was
         clearBoarding();
         planes_.abandon();
         riding_ = -1;
         doll_.reset();
         getUp_ = 0.0f;
-        if (player_) player_->teleport(feet), player_->face(spawnYaw_);
+        if (player_) player_->teleport(feet);
         else player_ = std::make_unique<phys::Player>(world_, feet);
+        player_->face(spawnYaw_);
         follow_ = FollowCamera{};
         follow_.snap(feet, spawnYaw_);
         spawnPending_ = false;

@@ -1,0 +1,79 @@
+// App setup and streaming, shared by new games and inter-region travel.
+#pragma once
+
+#include "game.hpp"
+#include "missions/generate.hpp"
+#include "options.hpp"
+#include "views.hpp"
+
+inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
+    constexpr double kTownMapHalf = 8192.0;
+    const town::Plan plan(frame);
+    std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
+    missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
+    const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
+    const std::vector<std::uint8_t> world = town::debugMap(plan, 1024);
+    const std::size_t dot = opt.map.rfind('.');
+    const auto named = [&](const char* tag) {
+        return opt.map.substr(0, dot) + tag + (dot == std::string::npos ? "" : opt.map.substr(dot));
+    };
+    return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(named("-region"), 1024, 1024, region.data()) &&
+           gl::writePng(named("-world"), 1024, 1024, world.data());
+}
+
+inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget) {
+    World::Changes changes = world.update({camera.pos.x, camera.pos.z}, budget);
+    for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
+    for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
+    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
+    for (CellMesh& m : changes.uploads)
+        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
+    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0);
+}
+
+inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const views::View& view,
+                        const std::function<void()>& loading) {
+    const terrain::Island& island = game.world.island();
+    renderer.setPlazaHeight(island.plazaHeight());
+    const People& people = game.people;
+    renderer.initCharacters(people.rigs(), people.close(), anim::Animator::itemMesh(people.joints() - 1), people.joints(), loading);
+    camera = Camera{};
+    camera.ground = &island;
+    views::placeView(camera, view, island);
+}
+
+inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,
+                         const Renderer& renderer, const Play* play) {
+    const bool shotOk = gl::saveScreenshot(path, w, h);
+    std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"
+                       : "FAILED to save %s (%dx%d, frame %ld)\n",
+                path.c_str(), w, h, frame);
+    if (play && play->crowd())
+        std::printf("people %d, ragdolls %d, shots %d\n", play->crowd()->count(), play->crowd()->ragdolls(), play->shotsFired());
+    const World::Stats& ws = world.stats();
+    const Renderer::Stats& rs = renderer.stats();
+    std::printf("cells L0 %d  L1 %d  L2 %d  %.0f MB; drawn %d meshes + %lld plants "
+                "%.2f Mtri, shadow %.2f Mtri\n",
+                ws.resident[0], ws.resident[1], ws.resident[2],
+                double(ws.bytes) / (1 << 20), rs.meshes[0], rs.plants[0],
+                double(rs.triangles[0]) * 1e-6,
+                double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
+    std::printf("gpu plants %.2f ms, clouds %.2f ms, frame %.2f ms\n", rs.gpuMs[Renderer::kGpuPlants],
+                rs.gpuMs[Renderer::kGpuClouds], std::accumulate(rs.gpuMs.begin(), rs.gpuMs.end(), 0.0f));
+    return shotOk;
+}
+
+inline void populateScene(Play& play, const Camera& camera, float dt) {
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt);
+}
+
+// A train standing at the platforms nearest the player (--act train waits for one).
+inline bool trainHere(const Play& play) {
+    for (const Trains::Train& t : play.trains().trains())
+        if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
+                                          glm::vec2(play.focus().x, play.focus().z)) < 150.0f)
+            return true;
+    return false;
+}
+

@@ -61,7 +61,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --off shadows,mullions,interior,painted\n"
-    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk|fly|fly-cockpit|train|eyes  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|watch|talk|fly|fly-cockpit|train|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
 // Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
@@ -126,7 +126,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
                      o.act == "knock" || o.act == "watch" || o.act == "talk" || o.act == "map" ||
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||  // drive, seen from cameras 5, 6, 8
-                     o.act == "eyes" || o.act == "fly-cockpit";  // first person on foot, flying
+                     o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel";  // first person on foot, flying
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;
             else ok = false;
             if (!ok) return bad("bad value for", argv[i - 1]);

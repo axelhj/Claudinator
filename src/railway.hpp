@@ -45,6 +45,8 @@ inline constexpr double kRailClear = 7.5;    // m from a road's surface to the s
 inline constexpr double kRailBridge = 12.0;  // m over the ground: a bridge
 inline constexpr double kRailDeepest = 22.0; // m under the ground at most in a cutting; deeper: a tunnel
 inline constexpr double kRailFloor = 0.8;    // m from the sleepers' top down to the formation
+inline constexpr float kPlatformUp = 0.76f;  // m over the sleepers
+inline constexpr double kPlatformIn = kRailTrack + 1.65, kPlatformOut = kRailTrack + 6.0;
 inline constexpr double kPlatform = 220.0;   // m long
 inline constexpr double kRailVillage = 1500.0, kRailApart = 4000.0;  // a village's station
 
@@ -52,6 +54,12 @@ struct RailStation {
     double s = 0.0;  // arc along the line of its middle
     int town = 0;    // the town it serves
     int side = 1;    // the building's side: +1 on normal()'s side (right of the line's direction), -1 left
+};
+
+struct RailPlatform {
+    glm::dvec3 machine;      // machine's base
+    glm::dvec3 arrival;      // feet in front of the machine
+    glm::dvec2 right;        // toward this platform from the tracks
 };
 
 struct Railway {
@@ -73,6 +81,8 @@ struct Railway {
     glm::dvec2 normalAt(std::size_t i) const;    // right, mitred: across the chord through i's neighbours
     glm::dvec2 normal(double s) const;           // right of the line's direction (x-z, y up), between the points' mitred normals
     glm::dvec2 track(double s, int side) const { return at(s) + normal(s) * (side * kRailTrack); }  // side ±1: right / left track
+    RailPlatform platform(const RailStation& station, int side) const;
+    int mainStation(const std::vector<Town>& towns) const;
     double heightAt(double s) const;             // the sleepers' top
     bool bridgeAt(double s) const { return !empty() && bridge[std::size_t(wrap(s) / step)] != 0; }
     // The segments (i: pts[i] -> pts[next(i)]) passing within kRailIndexReach of a cell.

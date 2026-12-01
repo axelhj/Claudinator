@@ -1,3 +1,5 @@
+#include "gen/colliders.hpp"
+#include "physics.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -63,5 +65,28 @@ TEST_CASE("railway: a closed, graded loop round the mainland with stations, brid
         }
         MESSAGE("road crossings sampled " << crossings << ", too low or unbridged " << under);
         CHECK(under == 0);
+    }
+}
+
+TEST_CASE("tickets: an arrival lies on each platform in front of its machine") {
+    const auto& plan = planOf(42);
+    const auto& rail = plan.railway();
+    const int main = rail.mainStation(plan.towns());
+    REQUIRE(main >= 0);
+    const auto& stop = rail.stations[std::size_t(main)];
+    for (const int side : {-1, 1}) {
+        const auto p = rail.platform(stop, side);
+        CHECK(glm::distance(p.arrival, p.machine) > 1.0);
+        CHECK(glm::distance(p.arrival, p.machine) < 2.0);
+        CHECK(p.arrival.y == p.machine.y);
+        phys::World world;
+        const auto cell = grid::cellAt(p.arrival.x, p.arrival.z);
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dz = -1; dz <= 1; ++dz)
+                world.addStatic(gen::cellColliders(plan, {cell.x + dx, cell.z + dz}));
+        world.step();
+        const float y = world.groundBelow(float(p.arrival.x), float(p.arrival.z), float(p.arrival.y + 0.3), float(p.arrival.y - 0.3));
+        CHECK(y >= p.arrival.y - 0.03);  // platform or the ground that meets it
+        CHECK(y <= p.arrival.y + 0.2);
     }
 }

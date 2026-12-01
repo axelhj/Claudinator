@@ -26,11 +26,6 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **75 Regions and true-scale metropolises** (first: the other steps build on it):
-  - **75b Ticket machines:** a machine on every station platform; E opens a numbered list of
-    destinations (this region's stations and the other regions' main stations), a number key
-    picks one and the player is there at once (on the platform). Another region rebuilds the
-    world with the loading frame (like a new game; the trains themselves don't change).
-    Missions stay in the home region for now.
   - **75c Metro layout up front:** a metro's districts at lifelike scale and in real
     proportions for its population (12 M: a few km² of downtown, midtown and commercial
     corridors, dense inner residential, thousands of km² of suburban sprawl, upscale hills and

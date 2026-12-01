@@ -193,7 +193,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     over the sleepers, paved with a yellow line by the edge and faced in concrete down to the
     ground; canopies on posts over their middle 60 m; a brick building with a glass front
     beyond the platform on the town's side; a footbridge (two stair towers, a glazed span) at
-    one end. Colliders for the platforms.
+    one end. Colliders for the platforms. The cutting widens around stations to keep
+    the surrounding ground clear of the platforms and their ticket machines.
 
 ### Cells (`gen::generateCell`, on worker threads)
 - **Placements:**

@@ -36,8 +36,6 @@ constexpr float kRailGauge = 1.435f;
 constexpr float kDeckDepth = 2.2f;
 constexpr float kWireHeight = 5.6f;
 constexpr int kMastEvery = 3;          // points (60 m)
-constexpr float kPlatformUp = 0.76f;   // m over the sleepers' top
-constexpr double kPlatformIn = kRailTrack + 1.65, kPlatformOut = kRailTrack + 6.0;  // m from the line
 
 struct Ctx {
     const town::Plan& plan;
@@ -169,13 +167,13 @@ void segment(const Ctx& c, std::size_t i) {
     }
 }
 
-// Station platforms along segment i (in a station): outside each track, kPlatformUp over the
+// Station platforms along segment i (in a station): outside each track, town::kPlatformUp over the
 // sleepers, paved, a yellow line by the edge, faced down to the formation and the ground.
 void platforms(const Ctx& c, std::size_t i) {
     const std::size_t j = c.rail.next(i);
-    const float top = kPlatformUp, floor = -float(kRailFloor);
+    const float top = town::kPlatformUp, floor = -float(kRailFloor);
     for (const double side : {-1.0, 1.0}) {
-        const double in = side * kPlatformIn, out = side * kPlatformOut;
+        const double in = side * town::kPlatformIn, out = side * town::kPlatformOut;
         c.m.surface = kPlatformTop;
         strip(c, i, j, {in, top}, {out, top}, {0.0, 1.0});
         c.m.surface = kPlatformEdge;
@@ -190,7 +188,7 @@ void platforms(const Ctx& c, std::size_t i) {
 
 // A station's canopies, building (on its side) and footbridge, round its middle point i.
 void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
-    const float top = kPlatformUp, mid = float(kPlatformIn + kPlatformOut) * 0.5f;
+    const float top = town::kPlatformUp, mid = float(town::kPlatformIn + town::kPlatformOut) * 0.5f;
     for (const float side : {-1.0f, 1.0f}) {  // canopies over the middle 60 m on posts
         c.m.surface = kMast;
         for (float z = -30.0f; z <= 30.0f; z += 15.0f) boxAt(c, i, {side * mid, top + 1.8f, z}, {0.1f, 1.8f, 0.1f});
@@ -198,7 +196,7 @@ void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
         boxAt(c, i, {side * mid, top + 3.75f, 0.0f}, {2.6f, 0.15f, 31.0f});
     }
     // The building beyond its platform: brick, a glass front to the platform, a flat roof.
-    const float x = float(buildingSide) * float(kPlatformOut + 7.0), ground = float(c.groundAt(i, x) - double(c.rail.height[i]));
+    const float x = float(buildingSide) * float(town::kPlatformOut + 7.0), ground = float(c.groundAt(i, x) - double(c.rail.height[i]));
     const float base = std::min(ground - 0.5f, top);
     c.m.surface = kBrick;
     boxAt(c, i, {x, (base + top + 7.0f) * 0.5f, 0.0f}, {6.5f, (top + 7.0f - base) * 0.5f, 16.0f});
@@ -213,6 +211,32 @@ void stationBuildings(const Ctx& c, std::size_t i, int buildingSide) {
     boxAt(c, i, {0.0f, top + 7.6f, 45.0f}, {mid, 0.6f, 1.3f});
     c.m.surface = kRoof;
     boxAt(c, i, {0.0f, top + 6.9f, 45.0f}, {mid, 0.12f, 1.4f});
+}
+
+void ticketMachine(const Ctx& c, const town::RailPlatform& p) {
+    const glm::vec2 outward(p.right), along(-outward.y, outward.x);
+    const glm::vec3 origin(float(p.machine.x - c.origin.x), float(p.machine.y), float(p.machine.z - c.origin.y));
+    const std::size_t begin = c.m.size();
+    c.m.surface = {Material::TrimPaint, {0.14f, 0.35f, 0.49f}};
+    c.m.box({0.0f, 0.83f, 0.0f}, {0.42f, 0.83f, 0.26f});
+    if (!c.collide) {
+        c.m.surface = kDark;
+        c.m.box({0.0f, 1.08f, -0.265f}, {0.34f, 0.24f, 0.015f});
+        c.m.surface = {Material::Lamp, {0.32f, 0.74f, 1.0f}};
+        c.m.box({0.0f, 1.17f, -0.285f}, {0.24f, 0.12f, 0.014f});
+        c.m.surface = kYellow;
+        c.m.box({0.0f, 1.48f, -0.265f}, {0.33f, 0.035f, 0.017f});
+    }
+    const auto transform = [&](glm::vec3 q) {
+        const glm::vec2 xz = along * q.x + outward * q.z;
+        return glm::vec3(xz.x, q.y, xz.y);
+    };
+    auto& vertices = c.m.vertices();
+    for (std::size_t k = begin; k < vertices.size(); ++k) {
+        vertices[k].pos = origin + transform(vertices[k].pos);
+        vertices[k].normal = transform(vertices[k].normal);
+    }
+    for (std::size_t k = begin; k < vertices.size(); k += 3) std::swap(vertices[k + 1], vertices[k + 2]);
 }
 
 // A pier under a bridge's point i (not over a road), down into the ground.
@@ -251,6 +275,11 @@ void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) == cell) platforms(c, i);
         }
         if (grid::cellAt(rail.pts[i0].x, rail.pts[i0].y) == cell) stationBuildings(c, i0, st.side);
+        if (lod < 2)
+            for (const int side : {-1, 1}) {
+                const auto p = rail.platform(st, side);
+                if (grid::cellAt(p.machine.x, p.machine.z) == cell) ticketMachine(c, p);
+            }
     }
     for (const std::uint32_t i : rail.segmentsIn(cell)) {
         if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) != cell) continue;  // a piece's cell: its first point's
