@@ -182,6 +182,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   have drawn bays, kerbs, lamp posts and trees. The entry apron crosses the sidewalk to
   meet the carriageway. Parked cars use the same slots for rendering and physics, while
   through traffic stays on the street. Views `parking` and `station-parking`.
+- **Parking garages:** larger city parcels support four levels with parked cars, marked
+  bays, columns, barriers, and ceiling fixtures below the open roof deck. Drivers use
+  the street apron and alternate between side ramps as they climb. Views `garage` and
+  `garage-deck`. Tests drive a car up each ramp using the gameplay wheel physics.
 - **Harbours** (`harbour.cpp`, views `docks` and `marina`): flat coastal sites with
   access roads and dredged berths. The container quay has warehouses, crane rails,
   gantry cranes and freighters. The boatyard's boardwalk and ramps reach the pontoons

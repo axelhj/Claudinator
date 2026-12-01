@@ -88,21 +88,26 @@ struct Draw {
         if (solid && collision) collision->boxes.push_back({lot.at(at), half, glm::vec2(lot.plot.front)});
     }
 
+    void ramp(float x, float half, float z0, float h0, float z1, float h1) const {
+        if (z1 < z0) {
+            std::swap(z0, z1);
+            std::swap(h0, h1);
+        }
+        const auto a = lot.at({x - half, h0, z0}), b = lot.at({x + half, h0, z0});
+        const auto c = lot.at({x + half, h1, z1}), d = lot.at({x - half, h1, z1});
+        if (mesh) {
+            mesh->surface = kPaving;
+            mesh->quad(a, d, c, b, {-half, z0}, {-half, z1}, {half, z1}, {half, z0});
+        }
+        if (collision) collision->triangles.insert(collision->triangles.end(), {a, d, c, a, c, b});
+    }
+
     void entrance() const {
-        const auto ramp = [&](float z0, float h0, float z1, float h1) {
-            const auto a = lot.at({-kEntrance, h0, z0}), b = lot.at({kEntrance, h0, z0});
-            const auto c = lot.at({kEntrance, h1, z1}), d = lot.at({-kEntrance, h1, z1});
-            if (mesh) {
-                mesh->surface = kPaving;
-                mesh->quad(a, d, c, b, {-kEntrance, z0}, {-kEntrance, z1}, {kEntrance, z1}, {kEntrance, z0});
-            }
-            if (collision) collision->triangles.insert(collision->triangles.end(), {a, d, c, a, c, b});
-        };
         if (lot.lip > 0) {
             const float lipHeight = lot.entryHeight + 0.17f;
-            ramp(lot.half.y - 0.06f, lot.height, lot.lip, lipHeight);
-            ramp(lot.lip, lipHeight, lot.apron, lot.entryHeight);
-        } else ramp(lot.half.y - 0.06f, lot.height, lot.apron, lot.entryHeight);
+            ramp(0, kEntrance, lot.half.y - 0.06f, lot.height, lot.lip, lipHeight);
+            ramp(0, kEntrance, lot.lip, lipHeight, lot.apron, lot.entryHeight);
+        } else ramp(0, kEntrance, lot.half.y - 0.06f, lot.height, lot.apron, lot.entryHeight);
     }
 };
 
@@ -138,15 +143,84 @@ void surface(const Draw& d, int lod) {
     });
 }
 
+float innerHalf(const Lot& lot) { return lot.half.x - town::kGarageRamp; }
+
+template <class Fn>
+void garageBays(const Lot& lot, Fn&& f) {
+    constexpr float pitch = 5.8f;
+    const int count = std::max(2, int((2.0f * lot.half.y - 2.0f * town::kGarageLanding - 2.0f) / pitch));
+    for (int deck = 0; deck < town::kGarageDecks; ++deck)
+        for (float side : {-1.0f, 1.0f})
+            for (int k = 0; k < count; ++k)
+                f(deck, side * (innerHalf(lot) - 1.6f), (float(k) - float(count - 1) * 0.5f) * pitch);
+}
+
+void garage(const Draw& d, int lod) {
+    constexpr Surface concrete{Material::Concrete, {0.73f, 0.72f, 0.67f}};
+    constexpr Surface rail{Material::TrimPaint, {0.41f, 0.48f, 0.48f}};
+    const Lot& l = d.lot;
+    const auto h = l.half;
+    const float inner = innerHalf(l), run = h.y - town::kGarageLanding;
+    const float top = l.height + (town::kGarageDecks - 1) * town::kGarageRise;
+    d.box({0, (l.height + l.low) * 0.5f, 0}, {h.x, (l.height - l.low) * 0.5f, h.y}, kPaving);
+    d.entrance();
+    for (int k = 0; k < town::kGarageDecks; ++k) {
+        const float y = l.height + k * town::kGarageRise;
+        if (k > 0) {
+            d.box({0, y - 0.14f, 0}, {inner + 0.015f, 0.14f, h.y}, concrete);
+            for (float x : {-1.0f, 1.0f})
+                for (float z : {-1.0f, 1.0f})
+                    d.box({x * (h.x + inner) * 0.5f, y - 0.14f, z * (h.y + run) * 0.5f},
+                          {town::kGarageRamp * 0.5f, 0.14f, town::kGarageLanding * 0.5f + 0.015f}, concrete);
+            for (float z : {-h.y + 0.15f, h.y - 0.15f})
+                d.box({0, y + 0.46f, z}, {h.x, 0.46f, 0.15f}, rail);
+        }
+        for (float x : {-1.0f, 1.0f}) {
+            d.box({x * (h.x - 0.1f), y + 0.41f, 0}, {0.10f, 0.41f, h.y}, rail);
+            if (k > 0) d.box({x * (inner + 0.075f), y + 0.45f, 0}, {0.075f, 0.45f, run - 0.55f}, rail);
+        }
+        if (k + 1 == town::kGarageDecks) continue;
+        const float side = k % 2 == 0 ? 1.0f : -1.0f;
+        const float rampX = side * (h.x + inner) * 0.5f;
+        d.ramp(rampX, town::kGarageRamp * 0.5f, -side * (run + 0.04f), y, side * (run + 0.04f), y + town::kGarageRise);
+        if (lod < 2) {
+            const int segments = int(std::ceil(2.0f * run / 2.3f));
+            for (int i = 0; i < segments; ++i) {
+                const float f = (float(i) + 0.5f) / segments;
+                const float z = side * glm::mix(-run, run, f);
+                const float r = y + f * town::kGarageRise;
+                for (float x : {h.x - 0.12f, inner + 0.12f})
+                    d.box({side * x, r + 0.46f, z}, {0.11f, 0.47f, run / segments}, rail);
+            }
+            for (float z : {-0.53f * run, 0.53f * run})
+                d.box({0, y + town::kGarageRise - 0.33f, z}, {1.17f, 0.074f, 0.23f},
+                      {Material::Lamp, {0.82f, 0.9f, 0.89f}}, false);
+        }
+    }
+    for (float x : {-h.x + 0.31f, h.x - 0.31f})
+        for (float z : {-h.y + 0.29f, 0.0f, h.y - 0.29f})
+            d.box({x, (top + l.height) * 0.5f, z}, {0.30f, (top - l.height) * 0.5f, 0.28f}, concrete);
+    if (lod < 2 && d.mesh) garageBays(l, [&](int k, float x, float z) {
+        const float y = l.height + k * town::kGarageRise + 0.015f;
+        d.box({x - std::copysign(1.26f, x), y, z}, {0.036f, 0.005f, 2.83f}, kLine, false);
+        for (float v : {-2.83f, 2.83f}) d.box({x, y, z + v}, {1.3f, 0.005f, 0.034f}, kLine, false);
+    });
+}
+
+void drawLot(const Draw& d, int lod) {
+    if (d.lot.plot.parking == town::ParkingUse::Garage) garage(d, lod);
+    else surface(d, lod);
+}
+
 }  // namespace
 
 void addParkingLots(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     MeshBuilder mesh(out);
-    eachLot(plan, cell, [&](const Lot& l) { surface({l, &mesh, nullptr}, lod); }, true);
+    eachLot(plan, cell, [&](const Lot& l) { drawLot({l, &mesh, nullptr}, lod); }, true);
 }
 
 void parkingColliders(CellColliders& out, const town::Plan& plan) {
-    eachLot(plan, out.cell, [&](const Lot& l) { surface({l, nullptr, &out}, 0); }, true);
+    eachLot(plan, out.cell, [&](const Lot& l) { drawLot({l, nullptr, &out}, 0); }, true);
 }
 
 void lotCars(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell) {
@@ -161,6 +235,18 @@ void lotCars(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord ce
             });
     eachLot(plan, cell, [&](const Lot& l) {
         Rng r(rng::hash(l.plot.seed, 0x5E71));
+        if (l.plot.parking == town::ParkingUse::Garage) {
+            int occupied = -1;
+            garageBays(l, [&](int level, float x, float z) {
+                if (occupied == level && !r.chance(0.45f)) return;
+                occupied = level;
+                const auto dir = l.plot.front * (x < 0.0f ? 1.0 : -1.0);
+                const auto model = pickModel(r, false);
+                out.push_back({model, l.at({x, l.height + level * town::kGarageRise, z}),
+                    float(std::atan2(dir.x, dir.y)), 1.0f, pickPaint(r, model)});
+            });
+            return;
+        }
         l.slots([&](float x, int row, float z) {
             if (!r.chance(0.65f)) return;
             const auto dir = l.plot.front * -double(row);
@@ -181,6 +267,7 @@ void lotTrees(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCoor
                 });
             });
     eachLot(plan, cell, [&](const Lot& l) {
+        if (l.plot.parking == town::ParkingUse::Garage) return;
         for (float side : {-1.0f, 1.0f})
             plants.push_back({Model::LiveOakA, l.at({side * (l.half.x - 0.8f), l.height, -0.5f}),
                 0.5f * side, 0.46f, {0.88f, 0.93f, 0.84f}});

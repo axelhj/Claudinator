@@ -50,11 +50,12 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             break;
         }
     }
-    if (name == "parking" || name == "station-parking") {
+    if (name == "parking" || name == "station-parking" || name == "garage" || name == "garage-deck") {
         const town::Plot* lot = nullptr;
         double best = 1e18;
         for (const auto& plot : game.world.plan().plots()) {
-            const auto need = name == "parking" ? town::ParkingUse::Surface : town::ParkingUse::Station;
+            const auto need = name == "parking" ? town::ParkingUse::Surface
+                            : name == "station-parking" ? town::ParkingUse::Station : town::ParkingUse::Garage;
             if (plot.parking != need) continue;
             const double d = glm::dot(plot.centre, plot.centre);
             if (d < best) best = d, lot = &plot;

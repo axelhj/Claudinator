@@ -1,6 +1,8 @@
 #include "gen/parking_lots.hpp"
 #include "parking_sites.hpp"
+#include "physics.hpp"
 #include "shared_plan.hpp"
+#include "vehicle.hpp"
 
 #include <doctest.h>
 
@@ -10,7 +12,7 @@ TEST_CASE("surface parking reserves real plots and supplies floors, entrances an
     for (const auto& plot : plan.plots()) {
         surface += plot.parking == town::ParkingUse::Surface;
         station += plot.parking == town::ParkingUse::Station;
-        if (plot.parking == town::ParkingUse::None || checked >= 8) continue;
+        if (plot.parking == town::ParkingUse::None || plot.parking == town::ParkingUse::Garage || checked >= 8) continue;
         ++checked;
         const auto cell = grid::cellAt(plot.centre.x, plot.centre.y);
         gen::CellColliders physics{};
@@ -39,4 +41,54 @@ TEST_CASE("surface parking reserves real plots and supplies floors, entrances an
     CHECK(surface > 8);
     CHECK(station >= 1);
     CHECK(cars > 8);
+}
+
+TEST_CASE("the garage connects four driveable decks with ramps and parks cars on each") {
+    const auto& plan = plan42();
+    const auto& plots = plan.plots();
+    const auto site = std::find_if(plots.begin(), plots.end(), [](const auto& p) { return p.parking == town::ParkingUse::Garage; });
+    REQUIRE(site != plots.end());
+    const auto half = town::parkingHalf(*site);
+    const auto [low, high] = town::parkingHeights(plan.island(), *site);
+    const float ground = float(high + 0.055);
+    const auto cell = grid::cellAt(site->centre.x, site->centre.y);
+    phys::World world;
+    gen::CellColliders physics{};
+    physics.cell = cell;
+    gen::parkingColliders(physics, plan);
+    world.addStatic(physics);
+    world.step();
+    std::vector<gen::Plant> cars;
+    gen::lotCars(cars, plan, cell);
+    const auto origin = grid::cellOrigin(cell);
+    for (int level = 0; level < town::kGarageDecks; ++level) {
+        const float y = ground + level * town::kGarageRise;
+        CHECK(world.groundBelow(float(site->centre.x), float(site->centre.y), y + 0.5f, y - 0.5f) == doctest::Approx(y));
+        bool parked = false;
+        for (const auto& car : cars) {
+            const auto displacement = origin + glm::dvec2(car.pos.x, car.pos.z) - site->centre;
+            if (std::abs(glm::dot(displacement, site->right())) < half.x &&
+                std::abs(glm::dot(displacement, site->front)) < half.y && std::abs(car.pos.y - y) < 0.02f)
+                parked = true;
+        }
+        CHECK(parked);
+        if (level + 1 == town::kGarageDecks) continue;
+        const double side = level % 2 == 0 ? 1.0 : -1.0;
+        const auto mid = site->centre + site->right() * (side * (half.x - town::kGarageRamp * 0.5));
+        const float ramp = y + town::kGarageRise * 0.5f;
+        CHECK(world.groundBelow(float(mid.x), float(mid.y), ramp + 0.3f, ramp - 0.3f) == doctest::Approx(ramp).epsilon(0.001f));
+
+        const auto forward = site->front * side;
+        const auto start = mid - forward * (half.y - town::kGarageLanding + 2.45);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan),
+                          {float(start.x), y + 0.21f, float(start.y)}, float(std::atan2(forward.x, forward.y)));
+        const float target = y + town::kGarageRise - 0.15f;
+        for (int tick = 0; tick < 720 && car.position().y < target; ++tick) {
+            car.drive({.throttle = car.forwardSpeed() < 5.0f ? 0.65f : 0.0f}, phys::World::kStep);
+            world.step();
+            car.afterStep();
+        }
+        CHECK(car.position().y >= target);
+        CHECK(car.body(1.0f)[1].y > 0.8f);
+    }
 }

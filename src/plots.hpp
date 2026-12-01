@@ -22,7 +22,7 @@ namespace town {
 
 inline constexpr double kPlotGap = 0.5;  // m kept clear inside every lot line
 
-enum class ParkingUse : std::uint8_t { None, Surface, Station };
+enum class ParkingUse : std::uint8_t { None, Surface, Station, Garage };
 
 struct Plot {
     enum : std::uint8_t { kSharedLeft = 1, kSharedRight = 2 };  // side line fenced by the neighbour

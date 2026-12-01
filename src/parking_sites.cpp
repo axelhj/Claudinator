@@ -9,7 +9,8 @@
 namespace town {
 
 glm::dvec2 parkingHalf(const Plot& plot) {
-    return glm::min(plot.size * 0.5 - glm::dvec2(0.7, 0.85), glm::dvec2(22.0, 17.0));
+    const double depth = plot.parking == ParkingUse::Garage ? 22.0 : 17.0;
+    return glm::min(plot.size * 0.5 - glm::dvec2(0.7, 0.85), glm::dvec2(22.0, depth));
 }
 
 std::pair<double, double> parkingHeights(const terrain::Island& land, const Plot& plot) {
@@ -46,8 +47,7 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
         if (rng::hash(p.seed, 0xA4721) % 100 < chance && usable(land, p))
             p.parking = ParkingUse::Surface;
     }
-    if (!rail) return;
-    for (const auto& stop : rail->stations) {
+    if (rail) for (const auto& stop : rail->stations) {
         const auto p = rail->at(stop.s) + rail->normal(stop.s) * (stop.side * 30.0);
         double nearest = 510.0;
         Plot* chosen = nullptr;
@@ -58,6 +58,19 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
         }
         if (chosen) chosen->parking = ParkingUse::Station;
     }
+
+    std::unordered_map<std::uint64_t, Plot*> garages;
+    for (Plot& p : plots) {
+        const bool city = p.zone == grid::Zone::Office || p.zone == grid::Zone::Downtown;
+        if (!city || p.parking == ParkingUse::Station || p.size.x < 23.8 || p.size.y < 31.0) continue;
+        Plot garage = p;
+        garage.parking = ParkingUse::Garage;
+        if (!usable(land, garage)) continue;
+        const auto tile = glm::ivec2(glm::floor(p.centre / 6200.0));
+        Plot*& chosen = garages[rail ? grid::pack(tile.x, tile.y) : 0];
+        if (!chosen || p.size.x * p.size.y > chosen->size.x * chosen->size.y) chosen = &p;
+    }
+    for (const auto& [key, p] : garages) p->parking = ParkingUse::Garage;
 }
 
 }  // namespace town

@@ -11,6 +11,8 @@ namespace views {
 // Heights are above the ground under each point (see placeView).
 struct View { const char* name; glm::vec3 pos, target; };
 constexpr View kViews[] = {
+    {"garage", {33.0f, 20.0f, 39.0f}, {0.0f, 5.0f, 0.0f}},
+    {"garage-deck", {0.0f, 5.15f, 11.5f}, {2.5f, 4.4f, -10.0f}},
     {"parking", {20.0f, 19.0f, 25.0f}, {0.0f, 0.4f, -2.0f}},
     {"station-parking", {23.0f, 22.0f, 32.0f}, {0.0f, 0.4f, -2.0f}},
     {"docks", {178.0f, 104.0f, 205.0f}, {0.0f, 8.0f, -23.0f}},

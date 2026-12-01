@@ -28,9 +28,6 @@ own, each at least about 11 min of work.
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **78 Car parks** (the decks are driven on: colliders throughout):
-  - **78b Multi-storey garages** in the cities: ramps, decks, columns, barriers, lights inside,
-    a roof deck, parked cars on every deck, entrance and exit; driveable throughout.
 - **79 Guns and health:**
   - **79a Weapons:** keys 1-5 pick a category and pressing again toggles within it: 1 melee
     (knife), 2 light (handguns), 3 automatic (compact and large machine guns), 4 shotguns,
