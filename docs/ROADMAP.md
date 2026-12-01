@@ -15,6 +15,10 @@ own, each at least about 11 min of work.
   - Dark vertical slabs stand on the far horizon (seed 42, view `city`, top left): cliffs or a
     far-tile fault.
 - **Layout:**
+  - The current metro generation does not form a connected metropolitan area. In playtesting,
+    cities were roughly 100 km apart, with too much space between their developed areas.
+    Use Tokyo as the visual reference for the scale. From the air, the cityscape should
+    look vast, with many connected neighbourhoods.
   - Office neighbourhoods grow few streets.
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
 - **Performance:** cell meshes could use early depth tests (as trees do), but their fences
