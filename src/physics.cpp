@@ -139,7 +139,7 @@ int World::due(float dt) {
 
 void World::step() { system_->Update(kStep, 1, temp_.get(), jobs_.get()); }
 
-std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c) {
+std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vector<JPH::BodyID>* buildings) {
     std::vector<JPH::BodyID> ids;
     JPH::BodyInterface& bi = bodies();
     const glm::dvec2 o = grid::cellOrigin(c.cell);
@@ -171,6 +171,9 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c) {
         s.mFriction = World::kGroundFriction;
         ids.push_back(bi.CreateAndAddBody(s, JPH::EActivation::DontActivate));
     }
+    if (buildings)
+        buildings->assign(ids.end() - std::ptrdiff_t(c.boxes.size()),
+                          ids.end() - std::ptrdiff_t(c.boxes.size() - c.buildings.size()));
     if (!c.posts.empty()) {  // trunks: one compound body
         JPH::StaticCompoundShapeSettings posts;
         for (const gen::ColliderPost& p : c.posts) {

@@ -32,6 +32,7 @@
 #include "sky.hpp"
 #include "vehicle_draw.hpp"
 #include "weapons.hpp"
+#include "gen/interior.hpp"
 
 #include <glm/glm.hpp>
 
@@ -76,6 +77,7 @@ public:
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
                         const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump = {});
     // Driven or knocked cars this frame (vehicles.hpp), drawn skinned: body and 4 wheels.
+    void setInterior(const gen::InteriorPlan* plan);
     void setHealthGrade(float health, float fade) { healthGrade_ = health; deathFade_ = fade; }
     void setBoatWake(const std::vector<BoatWake>& wake) { boatWake_ = wake; }
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
@@ -162,6 +164,9 @@ private:
     std::vector<Skinned> characters_;  // per variant, then their close-up bodies
     std::size_t characterVariants_ = 0;
     int characterJoints_ = 0;
+    Skinned interiorMesh_;
+    std::optional<gen::InteriorPlan> interior_;
+    void interiorDoor(const gl::Program& program, glm::dvec3 renderOrigin, bool open) const;
     std::map<std::uint64_t, Skinned> vehicles_;  // per model, paint and detail
     std::map<std::uint64_t, Skinned> fences_;    // knocked panels, per look and length
     std::vector<phys::FenceHole> fenceHoles_;    // at most kFenceHoles, nearest first

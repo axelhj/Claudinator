@@ -79,18 +79,6 @@ bool Play::spawnAtStation(int station) {
     return true;
 }
 
-bool Play::atTicketMachine() const {
-    if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
-    const glm::dvec3 feet(player_->feet());
-    const town::Railway& rail = plan_.railway();
-    for (const auto& stop : rail.stations)
-        for (const int side : {-1, 1}) {
-            const glm::dvec3 d = feet - rail.platform(stop, side).machine;
-            if (std::abs(d.y) < 0.9 && glm::length(glm::dvec2(d.x, d.z)) < 2.0) return true;
-        }
-    return false;
-}
-
 bool Play::loaded(glm::dvec2 at) const {
     const auto it = cells_.find(key(grid::cellAt(at.x, at.y)));
     return it != cells_.end() && it->second.loaded;
@@ -102,7 +90,8 @@ void Play::streamColliders(glm::dvec2 at, bool submit) {
         for (gen::CellColliders& c : done_) {
             const auto it = cells_.find(key(c.cell));
             if (it == cells_.end() || it->second.loaded) continue;  // dropped meanwhile
-            it->second.bodies = world_.addStatic(c);
+            it->second.bodies = world_.addStatic(c, &it->second.buildingBodies);
+            it->second.buildings = std::move(c.buildings);
             it->second.loaded = true;
             cars_.addCell(c);
             fences_.add(c.cell, c.panels);
@@ -116,7 +105,7 @@ void Play::streamColliders(glm::dvec2 at, bool submit) {
         for (int dx = -kColliderRing; dx <= kColliderRing; ++dx) {
             const grid::CellCoord c{centre.x + dx, centre.z + dz};
             if (!submit || !plan_.bounds().contains(c) || cells_.contains(key(c))) continue;
-            cells_[key(c)] = Cell{c, false, {}};
+            cells_[key(c)] = Cell{c, false, {}, {}, {}};
             workers_.submit(key(c), grid::cellOrigin(c) + grid::kCellSize * 0.5, [this, c] {
                 gen::CellColliders colliders = gen::cellColliders(plan_, c);
                 std::lock_guard lock(doneMutex_);
@@ -127,6 +116,7 @@ void Play::streamColliders(glm::dvec2 at, bool submit) {
         const grid::CellCoord c = entry.second.cell;
         if (std::max(std::abs(c.x - centre.x), std::abs(c.z - centre.z)) <= kDropRing) return false;
         workers_.cancel(entry.first);
+        if (interior_ && interior_->cell == c) closeInterior();
         world_.remove(entry.second.bodies);
         cars_.dropCell(c);
         fences_.remove(c);
@@ -142,7 +132,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const phys::Vehicle* car = cars_.driven();
     const phys::Aircraft* plane = planes_.flown();
     const phys::Boat* boat = boats_.driven();
-    time_ += dt; updateHealth(dt); updateWeapons(dt);
+    time_ += dt; updateHealth(dt); updateWeapons(dt); updateInterior(in);
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
     const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);

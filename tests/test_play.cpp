@@ -260,3 +260,47 @@ TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every
         CHECK(onWalk);
     }
 }
+
+TEST_CASE("play opens a real building's front door and restores outside collision on exit") {
+    const town::Plan& plan = plan42();
+    std::optional<gen::InteriorPlan> building;
+    double best = 1e9;
+    for (const int z : {-1, 0})
+        for (const int x : {-1, 0}) {
+            const grid::CellCoord cell{x, z};
+            for (const auto& b : gen::planCell(plan, cell)) {
+                if (b.type != gen::BuildingType::Office && b.type != gen::BuildingType::Loft) continue;
+                auto p = gen::interiorPlan(b, grid::cellOrigin(cell));
+                if (!p) continue;
+                const double distance = glm::length(glm::dvec2(p->origin.x, p->origin.z));
+                if (distance < best) building = std::move(p), best = distance;
+            }
+        }
+    REQUIRE(building);
+    const auto& p = *building;
+    const auto entrance = p.world(p.door + glm::vec3(0, 0, 1.35f));
+    Play play(plan, nullptr);
+    Camera camera;
+    play.spawn({entrance.x, entrance.z}, std::atan2(-p.front.x, p.front.y));
+    for (int i = 0; i < 3000 && !play.settled(); ++i) {
+        play.update({}, {}, 1.0f / 60.0f, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
+    REQUIRE(play.settled());
+    REQUIRE(play.toggleInterior());
+    const auto line = [&](glm::vec2 move, int frames) {
+        phys::PlayerInput input;
+        input.move = move;
+        for (int i = 0; i < frames; ++i) play.update(input, {}, 1.0f / 60.0f, camera);
+    };
+    line(-p.front, 84);
+    CHECK(play.insideBuilding());
+    CHECK(glm::abs(play.drawnFeet().y - float(p.origin.y + p.door.y)) < .2f);
+    line(p.front, 150);
+    CHECK_FALSE(play.insideBuilding());
+    CHECK(play.interior() == nullptr);
+    JPH::BodyID body;
+    glm::vec3 hit;
+    const glm::vec3 from(p.world(p.door + glm::vec3(0, 1.15f, 1.0f)));
+    CHECK(play.world().castRay(from, {-p.front.x, 0, -p.front.y}, 2.0f, body, hit));
+}

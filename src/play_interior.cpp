@@ -1,0 +1,88 @@
+#include "play.hpp"
+
+#include <cmath>
+
+void Play::closeInterior() {
+    if (!interior_) return;
+    world_.remove(interior_->bodies);
+    world_.bodies().AddBody(interior_->replaced, JPH::EActivation::DontActivate);
+    interior_.reset();
+}
+
+bool Play::insideBuilding() const {
+    if (!interior_ || !player_) return false;
+    const auto& p = interior_->plan;
+    const glm::vec3 at = p.local(glm::dvec3(player_->feet()));
+    for (const auto& f : p.floors)
+        if (at.y >= f.base - .3f && at.y < f.top && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
+            at.z >= f.bounds.min.y && at.z <= f.bounds.max.y) return true;
+    return false;
+}
+
+bool Play::openInterior(glm::vec2 input) {
+    if (!onFoot() || interior_) return false;
+    const glm::dvec3 feet(player_->feet());
+    const bool walking = glm::dot(input, input) > .01f;
+    const auto xz = glm::dvec2(feet.x, feet.z);
+    const auto playerCell = grid::cellAt(xz.x, xz.y);
+    float best = walking ? 1.65f : 2.45f;
+    std::optional<ActiveInterior> find;
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x) {
+            const grid::CellCoord coord{playerCell.x + x, playerCell.z + z};
+            const auto entry = cells_.find(grid::key(coord));
+            if (entry == cells_.end() || !entry->second.loaded) continue;
+            const auto& c = entry->second;
+            const glm::dvec2 o = grid::cellOrigin(coord);
+            for (std::size_t k = 0; k < c.buildings.size(); ++k) {
+                const auto& b = c.buildings[k];
+                if (walking && glm::dot(input, b.forward) > -.2f) continue;
+                if (std::abs(feet.y - b.base) > 1.6f) continue;
+                const glm::vec2 right(b.forward.y, -b.forward.x), delta(xz - o - glm::dvec2(b.centre));
+                const float along = glm::dot(right, delta), forward = glm::dot(b.forward, delta);
+                if (std::abs(forward - b.footprint.max.y) > 5.5f || along < b.footprint.min.x - 1.0f ||
+                    along > b.footprint.max.x + 1.0f) continue;
+                auto p = gen::interiorPlan(b, o);
+                if (!p) continue;
+                const glm::vec3 d = p->local(feet) - p->door;
+                const float distance = glm::length(glm::vec2(d.x, d.z));
+                if (d.z < -.2f || std::abs(d.y) > .9f || distance >= best ||
+                    std::abs(d.x) > p->aperture.x + (walking ? .22f : .65f)) continue;
+                best = distance;
+                find = ActiveInterior{std::move(*p), c.buildingBodies[k], {}, coord};
+            }
+        }
+    if (!find) return false;
+    auto geometry = gen::interiorShell(find->plan);
+    find->bodies = world_.addStatic(geometry.collision);
+    world_.bodies().RemoveBody(find->replaced);
+    interior_ = std::move(find);
+    return true;
+}
+
+bool Play::toggleInterior() {
+    if (interior_) return insideBuilding();
+    return openInterior(glm::vec2(0.0f));
+}
+
+void Play::updateInterior(const phys::PlayerInput& input) {
+    if (interior_) {
+        if (spawnPending_ || !player_ || (!insideBuilding() &&
+            glm::distance(glm::dvec3(player_->feet()), interior_->plan.world(interior_->plan.door)) > 2.8))
+            closeInterior();
+    } else if (glm::dot(input.move, input.move) > .01f) {
+        openInterior(input.move);
+    }
+}
+
+bool Play::atTicketMachine() const {
+    if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
+    const glm::dvec3 feet(player_->feet());
+    const town::Railway& rail = plan_.railway();
+    for (const auto& stop : rail.stations)
+        for (const int side : {-1, 1}) {
+            const glm::dvec3 d = feet - rail.platform(stop, side).machine;
+            if (std::abs(d.y) < 0.9 && glm::length(glm::dvec2(d.x, d.z)) < 2.0) return true;
+        }
+    return false;
+}

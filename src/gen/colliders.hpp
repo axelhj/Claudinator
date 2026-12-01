@@ -10,6 +10,7 @@
 
 #include "gen/fence.hpp"
 #include "gen/plants.hpp"
+#include "gen/placement.hpp"
 #include "grid.hpp"
 #include "plan.hpp"
 
@@ -34,6 +35,7 @@ struct CellColliders {
     grid::CellCoord cell;
     std::vector<glm::vec3> triangles;  // cell-local xz, absolute y; 3 per triangle
     std::vector<ColliderBox> boxes;
+    std::vector<Placement> buildings;  // the first boxes correspond to these placements
     std::vector<Plant> cars;  // parked, cell-local
     std::vector<ColliderPost> posts;   // trunks
     std::vector<ColliderPost> bushes;  // soft (bushes.hpp), not bodies

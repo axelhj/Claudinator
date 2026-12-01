@@ -101,7 +101,8 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addRailway(v, plan, cell, 0, true);
     c.triangles.reserve(v.size());
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
-    const std::vector<Placement> buildings = planCell(plan, cell);
+    c.buildings = planCell(plan, cell);
+    const auto& buildings = c.buildings;
     std::vector<ColliderBox> porches;  // after the bodies, so box i is building i's
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);

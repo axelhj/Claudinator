@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/type_ptr.hpp>
 #include <cstddef>
 #include <vector>
 
@@ -255,4 +256,43 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
     }
     fenceHoles_ = holes;
     if (fenceHoles_.size() > kFenceHoles) fenceHoles_.resize(kFenceHoles);  // the shader's array
+}
+
+void Renderer::setInterior(const gen::InteriorPlan* plan) {
+    if (!plan) {
+        if (interior_) {
+            interior_.reset();
+            interiorMesh_ = Skinned{};
+        }
+        return;
+    }
+    if (interior_ && interior_->seed == plan->seed && interior_->origin == plan->origin) return;
+    interior_ = *plan;
+    const auto shell = gen::interiorShell(*plan);
+    std::vector<anim::SkinVertex> vertices;
+    vertices.reserve(shell.mesh.size());
+    for (const Vertex& x : shell.mesh) {
+        anim::SkinVertex v;
+        v.pos = x.pos;
+        v.normal = x.normal;
+        v.uv = x.uv;
+        v.color = x.color;
+        v.material = Material(x.material);
+        v.windowId = x.windowId;
+        vertices.push_back(v);
+    }
+    const float yaw = std::atan2(plan->front.x, plan->front.y);
+    interiorMesh_ = Skinned{};
+    interiorMesh_.init(vertices, 1);
+    interiorMesh_.set({plan->origin}, {glm::rotate(glm::mat4(1), yaw, glm::vec3(0, 1, 0))});
+}
+
+void Renderer::interiorDoor(const gl::Program& program, glm::dvec3 renderOrigin, bool open) const {
+    if (!interior_) return;
+    const auto& p = *interior_;
+    const glm::vec3 at(p.world(p.door) - renderOrigin);
+    const auto loc = glGetUniformLocation(program.get(), "uInteriorDoor");
+    glUniform4f(loc, at.x, at.y, at.z, open ? p.aperture.x : 0.0f);
+    if (open) glUniform4f(glGetUniformLocation(program.get(), "uInteriorPlane"),
+                          p.front.x, p.front.y, p.aperture.y, p.aperture.z);
 }

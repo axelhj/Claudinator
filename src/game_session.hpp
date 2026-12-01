@@ -69,6 +69,28 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             at.target = pose(at.target);
         }
     }
+    if (name == "doorway") {
+        std::optional<gen::InteriorPlan> nearest;
+        double best = 1e9;
+        for (const int z : {-1, 0})
+            for (const int x : {-1, 0}) {
+                const grid::CellCoord cell{x, z};
+                for (const auto& building : gen::planCell(game.world.plan(), cell)) {
+                    if (building.type != gen::BuildingType::Office && building.type != gen::BuildingType::Loft) continue;
+                    auto p = gen::interiorPlan(building, grid::cellOrigin(cell));
+                    if (!p) continue;
+                    const double d = glm::length(glm::dvec2(p->origin.x, p->origin.z));
+                    if (d < best) nearest = std::move(p), best = d;
+                }
+            }
+        if (nearest) {
+            const auto pose = [&](float offset) {
+                const auto p = nearest->world(nearest->door + glm::vec3(0, 1.65f, offset));
+                return glm::vec3(float(p.x), float(p.y - game.world.island().ground({p.x, p.z})), float(p.z));
+            };
+            at.pos = pose(1.35f), at.target = pose(-1.5f);
+        }
+    }
     const auto& metros = game.world.plan().metro().metros();
     if (std::string_view(view.name).starts_with("metro") && !metros.empty()) {
         const auto centre = metros.front().centre;
@@ -130,12 +152,19 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
                 double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
     std::printf("gpu plants %.2f ms, clouds %.2f ms, frame %.2f ms\n", rs.gpuMs[Renderer::kGpuPlants],
                 rs.gpuMs[Renderer::kGpuClouds], std::accumulate(rs.gpuMs.begin(), rs.gpuMs.end(), 0.0f));
+    if (play && play->insideBuilding()) std::printf("inside building\n");
     return shotOk;
 }
 
 inline void playerNumberKey(Play& play, SDL_Keycode key) {
     if (key >= SDLK_1 && key <= SDLK_5 && play.onFoot()) play.selectWeapon(int(key - SDLK_1) + 1);
     else if (key >= SDLK_5 && key <= SDLK_8) play.setCarView(CarCamera::View(int(key - SDLK_5)));
+}
+
+inline void scriptedWalk(const Options& opt, Play& play, Camera& camera, phys::PlayerInput& input, float acted) {
+    if (opt.act == "enter") play.setCarView(CarCamera::View::FirstPerson);
+    if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f))
+        input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
 
 inline void demoCarHit(Play& play, float yaw) {

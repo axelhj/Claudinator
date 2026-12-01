@@ -33,6 +33,7 @@
 #include "traffic/traffic.hpp"
 #include "workers.hpp"
 #include "weapons.hpp"
+#include "gen/interior.hpp"
 
 #include <glm/glm.hpp>
 
@@ -65,6 +66,9 @@ public:
     void spawn(glm::dvec2 xz, float yaw);
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
+    bool toggleInterior();
+    const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
+    bool insideBuilding() const;
     // Streams colliders, steps the physics, moves the player and sets `camera` to follow.
     // look = mouse pixels this frame. Aiming turns the body to the camera and draws the item.
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
@@ -180,7 +184,19 @@ private:
         grid::CellCoord cell;
         bool loaded = false;
         std::vector<JPH::BodyID> bodies;
+        std::vector<JPH::BodyID> buildingBodies;
+        std::vector<gen::Placement> buildings;
     };
+    struct ActiveInterior {
+        gen::InteriorPlan plan;
+        JPH::BodyID replaced;
+        std::vector<JPH::BodyID> bodies;
+        grid::CellCoord cell;
+    };
+    void closeInterior();
+    bool openInterior(glm::vec2 input);
+    void updateInterior(const phys::PlayerInput& input);
+    std::optional<ActiveInterior> interior_;
     void streamColliders(glm::dvec2 at, bool submit = true);  // submit: ask for missing cells
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);

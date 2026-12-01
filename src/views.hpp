@@ -27,6 +27,7 @@ constexpr View kViews[] = {
     {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
     {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
     {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
+    {"doorway", {0.0f, 1.6f, 0.0f}, {0.0f, 1.6f, -1.0f}},  // nearest office entrance
     {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
     {"plants", {0.0f, 16.0f, -4.0f}, {0.0f, 3.0f, 44.0f}},  // every plant model in a row
     {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},  // palms and pines

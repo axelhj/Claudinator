@@ -64,7 +64,7 @@ public:
     void step();  // one kStep
 
     // Static bodies for one cell's colliders, placed at the cell's world origin.
-    std::vector<JPH::BodyID> addStatic(const gen::CellColliders& c);
+    std::vector<JPH::BodyID> addStatic(const gen::CellColliders& c, std::vector<JPH::BodyID>* buildings = nullptr);
     void remove(const std::vector<JPH::BodyID>& ids);
 
     // Distance a sphere of `radius` moves from `from` along unit `dir` before it touches static

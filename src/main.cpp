@@ -167,7 +167,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
-                        else if (!game->accept()) play.toggleCar();
+                        else if (!game->accept() && !play.toggleInterior()) play.toggleCar();
                     }
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && playing) play.flipCar();
@@ -255,7 +255,7 @@ bool run(const Options& opt) {
             }
         } else if (playing) {
             phys::PlayerInput in = readPlayerInput(camera.yaw);
-            if (opt.act == "run") in.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
+            scriptedWalk(opt, play, camera, in, acted);
             if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
             updateTrigger(play, camera, captured);
@@ -325,7 +325,7 @@ bool run(const Options& opt) {
         }
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
-                          (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) &&
+                          (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
                           ((opt.act != "drive" && opt.act != "side" && opt.act != "roadside" && opt.act != "cockpit") || play.driving())
                       ? settled + 1 : 0;
 

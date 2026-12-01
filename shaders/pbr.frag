@@ -34,6 +34,10 @@ flat in float vFade;
 
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
+#ifndef EARLY_DEPTH
+uniform vec4 uInteriorDoor;  // render-space door centre at the threshold, half-width
+uniform vec4 uInteriorPlane; // outward xz-axis, aperture height and depth
+#endif
 // Debug switches (Renderer::DebugOff): 1 shadows, 2 painted mullions, 4 interior mapping,
 // 8 LOD2 painted windows. A set bit turns the feature off.
 uniform uint uDebugOff;
@@ -222,6 +226,18 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 void main() {
 #ifndef EARLY_DEPTH
     gl_SampleMask[0] = vMaterial == kCarGlassMaterial ? 0x5 : -1;
+    if (uInteriorDoor.w > 0.0) {
+        vec3 p = vWorldPos - uInteriorDoor.xyz;
+        vec2 f = uInteriorPlane.xy;
+        if (p.y >= -0.02 && p.y < uInteriorPlane.z &&
+            abs(dot(p.xz, vec2(f.y, -f.x))) < uInteriorDoor.w &&
+            abs(dot(p.xz, f)) < uInteriorPlane.w) discard;
+    }
+    if (vWindowId == 0x7FFFE130u) {  // gen::kIndoorSurface
+        float light = 0.65 + 0.18 * abs(vNormal.y) + 0.065 * vNormal.x;
+        oColor = vec4(vColor * light, 1.0);
+        return;
+    }
 #endif
     if (!lodFadeKeep(vFade)) discard;
     if (uFarMask.z != 0) {

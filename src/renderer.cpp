@@ -64,6 +64,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT,
                        reinterpret_cast<const void*>(m.indexOffset));
     };
+    if (pass == 0) interiorDoor(program, renderOrigin, true);
     for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
@@ -73,6 +74,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glUniform3i(glGetUniformLocation(program.get(), "uFarMask"), 0, 0, 0);
     }
     glUniform1i(ditherLoc, 0), glUniform1f(slackLoc, 0.0f);
+    if (pass == 0) {
+        interiorDoor(program, renderOrigin, false);
+        if (interior_) triangles += interiorMesh_.draw(program);
+    }
     for (const Skinned& c : characters_) triangles += c.draw(program);
     for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
     for (const auto& [key, f] : fences_) triangles += f.draw(program);
@@ -271,6 +276,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         envRefreshed_ = seconds;
     }
 
+    if (interior_) interiorMesh_.prepare(renderOrigin);
     for (Skinned& c : characters_) c.prepare(renderOrigin);
     for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
     for (auto& [key, f] : fences_) f.prepare(renderOrigin);

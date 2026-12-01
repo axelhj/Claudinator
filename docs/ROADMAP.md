@@ -34,15 +34,14 @@ In this order; feedback after the last step. The context is cleared before each 
 says what it needs.
 
 - **80 Interiors** (only for the building the player has entered):
-  - **80a Entering:** front doors open with E or by walking in (houses, shops, offices,
-    towers); inside, the building's own shell to its real size and floors (floor to floor is
-    already 3.3-4.4 m: lifelike, no change needed), slabs, ceilings, lights, no sun leaking in;
-    colliders; out again by the door. Seen from outside, windows keep their shader interiors.
   - **80b Layouts:** rooms and halls by type (house: living room, kitchen, bedrooms; shop: the
     floor and a back room; office: open plan round a core; tower: a core with stairs and
     elevators), stairs between floors, elevators (a floor by number, like the station lift),
     a little furniture (tables, chairs, a kitchen stove, beds, sofas, desks); a tower's floor
-    is generated when the player reaches it. Tests (rooms within the footprint, stairs reach).
+    is generated when the player reaches it. Give selected larger offices and towers a
+    two-storey atrium with one partial upper floor. A few taller towers can use three
+    storeys with two partial upper floors. Match outward views to façade windows in most
+    enterable buildings. Tests cover room bounds, stairs, and floor openings.
 
 - **82 Aircraft handling (draft, needs more planning):** increase coast-down drag at 0% throttle for aeroplanes and
   helicopters. The helicopter should descend at minimum input, with the governor and

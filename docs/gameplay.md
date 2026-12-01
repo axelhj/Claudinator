@@ -64,6 +64,14 @@ provoke them. They draw, pursue and fire with spread. Walls block shots.
 An armed pedestrian can take a nearby slow car when the player is driving and
 use the car chase steering. Pursuers drop the chase after falling far behind.
 
+### Entering buildings
+
+Walk toward a front door or press E at the threshold. Houses, shopfronts,
+offices and towers with regular façades can open. The active building uses
+walkable floors at its exterior storey heights and an indoor lighting model.
+Walk back through the door to close it. Use 6 for an eye-level view indoors.
+Exterior windows keep their shader interiors when viewed from the street.
+
 ### Menu and new game
 - **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
   random).
