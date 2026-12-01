@@ -3,7 +3,7 @@
 // first), and hands finished meshes to the renderer within an upload budget. Cells past the
 // last ring are evicted once the far ground there is in. A cell keeps drawing its old LOD
 // until the new one is uploaded; a far tile stays till the cells or tiles replacing it are in.
-// Past the cells lies the far ground: terrain alone in far tiles (kFarTile, kFarQuads a side),
+// Past the cells lies the far ground: coast, roads, forest and skyline in far tiles (kFarTile, kFarQuads a side),
 // small ones out to kFarRange[0], big ones (16 small ones each) out to kFarRange[1], made on
 // the same workers (last, being furthest) and handed over whole.
 #pragma once
@@ -35,7 +35,7 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
 // The LOD a cell at distance d should have, given the one it has now (or kNone). Refining
 // happens at the ring; coarsening (and eviction) only kHysteresis past it, so a camera on a
 // boundary does not make cells flip every frame.
-int chooseLod(double d, int current);
+int chooseLod(double d, int current, double aboveGround = 0.0);
 
 inline constexpr std::array<double, 2> kFarTile{2048.0, 8192.0};  // m a side: small, big
 inline constexpr std::array<double, 2> kFarRange{20000.0, 60000.0};
@@ -51,7 +51,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
 std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false);
-// A far tile's terrain (no city, rock by the grid's own slope), standing in for what the cells would
+// A far tile's terrain and coarse landmarks, standing in for what the cells would
 // draw: tinted by the crop of each farm field, and where forest grows darker and raised by
 // its canopy (gen::kCanopyHeight).
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
@@ -71,6 +71,7 @@ struct CellMesh {
     int lod;
     pack::Mesh mesh;               // cell-local, see gen::generateCell
     gen::Instances plants;         // see gen::plantCell
+    bool replacesFar = false;
     std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
@@ -95,7 +96,7 @@ public:
     World(const town::RegionFrame& frame, int threads, bool far = true) : plan_(frame), far_(far), workers_(threads) {}
 
     // camera = region-local xz. At least one mesh is uploaded per call even if it exceeds the budget.
-    Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false);
+    Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0);
     bool startupReady() const { return startupReady_; }
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }
@@ -110,7 +111,7 @@ private:
         int resident = world::kNone, target = world::kNone, requested = world::kNone;
         std::size_t bytes = 0;
     };
-    void request(State& s);
+    void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t) const;

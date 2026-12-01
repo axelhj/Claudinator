@@ -16,20 +16,16 @@ own, each at least about 11 min of work.
   - Office neighbourhoods grow few streets.
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
 - **Performance:** cell meshes could use early depth tests (as trees do), but their fences
-  discard and would need their own draw. The flyover reads 57-58 fps since step 63 even
-  with each of 62b-64a's additions switched off (66 at 62a): the machine's clocks, it seems;
-  measure again when idle.
+  discard and would need their own draw. The home flyover averages 56 fps, below the
+  60 fps target. The metro flyover passes the average and p99 targets, with occasional
+  longer stalls. Seed 42's metro takes 8.5 s to reach its first gameplay frame with the
+  loading screen covering initial streaming. The target is 5.5 s.
 - **Play:** sign posts have no colliders (cars pass through them).
 
 ## Next
 In this order; feedback after the last step. The context is cleared before each step, so each
 says what it needs.
 
-- **75 Regions and true-scale metropolises** (first: the other steps build on it):
-  - **75e Scale pass:** the map (M) and compass at metro scale, traffic and crowd density by
-    district, far tiles and the skyline over a 60 km city, a flyover for frame times and memory;
-    a test that the residential plots house about the metro's population. Recheck the
-    5.5 s target to the first gameplay frame with the loading screen covering initial streaming.
 - **76 Docks district and the sea** (a district of a coastal region, not tied to one city):
   - **76a The docks:** a container terminal (quays, gantry cranes, container stacks, big
     freighters moored: static meshes, warehouses, a road in) and a marina with a small boatyard

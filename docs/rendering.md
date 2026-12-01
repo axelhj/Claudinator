@@ -38,7 +38,11 @@ How the world is drawn and streamed, and why it is drawn that way.
 
 ### Streaming (`world`, `cell_meshes`)
 - **Cells and rings:** 256 m cells in LOD rings of 250 / 1000 / 5000 m. A built-up LOD 0
-  cell is about 15 MB on the CPU side.
+  cell is about 15 MB on the CPU side. Above 175 m over the surface the rings shrink
+  gradually. At 550 m they fit within 1.6 km and request coarse cells. Far tiles cover
+  the rest of the view as the aircraft moves or the camera climbs. An unstreamed metro
+  cell arrives at LOD 2 first, then refines to the locally required LOD. Existing far
+  coverage dithers into the first cell mesh before the next LOD starts fading in.
 - **Jobs:** cells are generated on worker threads. Uploads are spread over frames (4 MB per
   frame) and swapped in when complete.
 - **GPU data:**
@@ -48,16 +52,14 @@ How the world is drawn and streamed, and why it is drawn that way.
   casts into the shadow map meanwhile (shading itself rightly); the old one's walls and roofs
   may lie inside its cornices, balconies and roof boxes, so the fading-out mesh looks up its
   shadow 2.5 m further out along the normal (`uShadowSlack`): no dark flash on buildings.
-- **Far ground** (`world::farTiles`, `farTerrain`): past the cells, terrain alone in far
-  tiles of 32 × 32 quads: 2 km ones (64 m apart) out to 20 km, 8 km ones (256 m) out to 60
-  km. A big tile draws itself or, where it comes within 20 km, its 16 small ones, so every
-  spot is drawn once (tested); small tiles the cells cover entirely are left out. Small
-  tiles also carry the buildings in them at the coarsest LOD (blocks with painted windows,
-  on their pads), so downtown and the other towns stand on the skyline from afar (view
-  `skyline`; tested). Vertex tints stand in for the rest of what the cells draw: each farm field's crop over the grass albedo,
-  forest darker green and raised by the canopy height. Made on the cell workers (last, being
-  furthest; about 15 ms a land tile) and uploaded whole; drawn in the camera pass only, and
-  `pbr.frag` discards it on the cells that draw a mesh (`far_mask.hpp`: a 160-cell mask
+- **Far ground** (`world::farTiles`, `farTerrain`): 32 × 32 terrain grids in 2 km tiles out
+  to 20 km and 8 km tiles out to 60 km. A big tile draws itself or its 16 small ones.
+  Metro tiles carry coarse district silhouettes and ribbons of the planned highways and
+  arterials clipped to the terrain. Smaller tiles add roads and buildings from the base
+  town plan. Forest canopy and crop colours are baked into the terrain vertices, with
+  simple crowns breaking up the canopy in near metro tiles (view `metro-skyline`).
+  Far tiles are made on the cell workers, uploaded whole and drawn in the camera pass.
+  `pbr.frag` masks far geometry on the cells that draw a mesh (`far_mask.hpp`: a 160-cell mask
   texture refilled each frame), not by distance. Nothing goes before what replaces it is
   in: a far tile stays till the cells (or tiles) over it are resident, and a cell past the
   range till the far tile under it is, so flying fast opens no ring of nothing (tested).
@@ -71,9 +73,10 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Target:** a release flyover at ≥ 60 fps with p99 < 33 ms on the GTX 1650.
 - **Window:** play and the flyover open at 1920×1080, shrunk (16:9) to fit a smaller
   display's usable area (`window_size.hpp`); shots stay 1280×720 so checkpoints compare.
-- **Recent flyovers** (1920×1080): about 65 fps, p99 29 ms. The meshes pass is the largest
-  (about 8 ms), then plants (3 ms); at 1280×720 it ran 120–150 fps with p99 13–15 ms, so it is
-  fill-bound and the headroom is slim.
+- **Flyover profile** (seed 42, 1920×1080): home averages 56 fps at p99 28 ms. Metro
+  region 1 flies 65 km at 650 m/s and averages 79 fps at p99 19 ms, with 41 pending
+  cells and 26 MiB of cell meshes at peak. Far tiles and GPU fades are outside that cell
+  memory figure.
 
 ### On purpose
 - **Reversed Z and camera-relative rendering** keep 70 km views precise.
@@ -246,7 +249,8 @@ hardest against each other.
     shows no coarse grain up close.
 - **Half resolution** (`cloud_pass`):
   - The march writes colour and a depth limit at half size. Its step jitter is stratified
-    across four quarters of a step in each 2×2 group, permuted by a stable pixel hash.
+    across four quarters in each 2×2 group, permuted by a stable pixel hash. Nearby
+    rays start with short steps and use less jitter inside the cloud layer.
   - `cloud_blur.frag` averages 3×3 half-size texels by their limits, so the jitter is smooth.
   - `cloud_up.frag` composites, weighting the four texels round a pixel by their depth, so
     edges stay sharp at buildings.

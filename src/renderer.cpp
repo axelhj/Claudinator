@@ -58,7 +58,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUniform1i(ditherLoc, dither);
         glUniform1f(slackLoc, dither == 2 ? kFadeSlack : 0.0f);  // the old LOD clears the new one's casters
-        glUniform1f(fadeLoc, float(std::clamp((now_ - m.fadeStart) / kLodFadeSeconds, 0.0, 1.0)));
+        glUniform1f(fadeLoc, m.fadeWeight(now_));
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
         glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT,
@@ -67,7 +67,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
-        const glm::ivec2 at = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z});
+        const glm::ivec2 at = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);
         glUniform3i(glGetUniformLocation(program.get(), "uFarMask"), at.x, at.y, 1);  // see far_mask.hpp
         for (const auto& [key, m] : far_) drawOne(m);
         glUniform3i(glGetUniformLocation(program.get(), "uFarMask"), 0, 0, 0);

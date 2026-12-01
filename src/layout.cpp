@@ -10,25 +10,6 @@
 namespace town {
 namespace {
 
-bool cropLine(glm::dvec2& a, glm::dvec2& b, glm::dvec2 lo, glm::dvec2 hi) {
-    const glm::dvec2 d = b - a;
-    double begin = 0.0, end = 1.0;
-    for (int axis = 0; axis < 2; ++axis) {
-        if (std::abs(d[axis]) < 1e-8) {
-            if (a[axis] < lo[axis] || a[axis] >= hi[axis]) return false;
-            continue;
-        }
-        double t0 = (lo[axis] - a[axis]) / d[axis], t1 = (hi[axis] - a[axis]) / d[axis];
-        if (t0 > t1) std::swap(t0, t1);
-        begin = std::max(begin, t0);
-        end = std::min(end, t1);
-    }
-    if (end - begin < 1e-7) return false;
-    b = glm::clamp(a + end * d, lo, hi);
-    a = glm::clamp(a + begin * d, lo, hi);
-    return true;
-}
-
 void connectStreet(RoadNet& net, const terrain::Island& land, std::size_t collector, int town) {
     if (collector == 0) return;
     const auto& road = net.roads[collector];
@@ -80,7 +61,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     if (district && district->use != District::Docks && district->use != District::Airport) {
         const auto& land = plan.island();
         const int town = metro.metros()[district->metro].town;
-        const auto zone = districtZone(district->use);
+        const auto zone = district->use == District::InnerResidential ? grid::Zone::Downtown : districtZone(district->use);
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;

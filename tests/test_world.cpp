@@ -56,6 +56,32 @@ TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
 }
 
+TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
+    CHECK(chooseLod(0.0, kNone, 125.0) == 0);
+    CHECK(chooseLod(1250.0, kNone, 125.0) == 2);
+    CHECK(chooseLod(0.0, kNone, 550.0) == 2);
+    CHECK(chooseLod(1250.0, kNone, 550.0) == 2);
+    CHECK(chooseLod(2000.0, 2, 550.0) == kNone);
+    CHECK(chooseLod(0.0, 2, 2.0) == 0);
+    CHECK(chooseLod(2000.0, kNone, 2.0) == 2);
+}
+
+TEST_CASE("metro streaming uploads coarse coverage before refining a new cell") {
+    World w(town::catalogue(42)[1], 4);
+    const auto at = w.plan().metro().metros().front().centre;
+    const auto here = grid::cellAt(at.x, at.y);
+    std::vector<int> lods;
+    for (int i = 0; i < 200000 && w.residentLod(here) != 0; ++i) {
+        const auto ch = w.update(at, 1 << 22, true);
+        for (const CellMesh& m : ch.uploads)
+            if (m.cell == here) lods.push_back(m.lod);
+        if (ch.uploads.empty()) std::this_thread::yield();
+    }
+    REQUIRE(lods.size() == 2);
+    CHECK(lods[0] == 2);
+    CHECK(lods[1] == 0);
+}
+
 TEST_CASE("cell distance is to the nearest point of the cell") {
     CHECK(cellDistance({0, 0}, {100.0, 100.0}) == 0.0);
     CHECK(cellDistance({1, 0}, {0.0, 100.0}) == doctest::Approx(256.0));

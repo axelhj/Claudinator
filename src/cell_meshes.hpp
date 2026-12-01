@@ -26,16 +26,19 @@ struct GpuMesh {
     cull::Aabb bounds;       // mesh-local
     int lod = 0;
     double fadeStart = -1.0;  // fading in (cells) or out (leaving) since; < 0 = not
+    bool replacesFar = false;
+    float fadeWeight(double now) const;
+    std::uint8_t farMask(double now) const;
 };
 // Allocates the buffer; `fill` also uploads the data (otherwise CellMeshes streams it).
 GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fill);
 
 class CellMeshes {
 public:
-    void upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants);
+    void upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar);
     void evict(grid::CellCoord cell, Instancing& plants);
-    // Uploads up to `budget` bytes of queued meshes (oldest first, at least one chunk) and
-    // swaps in the ones that are complete; ends finished fades. `now` = fade clock (s).
+    // Uploads up to `budget` bytes of queued meshes in order. Complete meshes replace
+    // the old ones once the initial fade from far coverage finishes. `now` is the fade clock.
     void stream(std::size_t budget, Instancing& plants, double now);
     bool busy() const { return !queue_.empty() || fading_; }  // shots wait for this
     int queued() const { return int(queue_.size()); }

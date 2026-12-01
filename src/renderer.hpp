@@ -54,8 +54,8 @@ public:
     void reloadShaders();
     // Queues one streamed cell's mesh (cell-local) and plants to replace its current ones /
     // frees them. stream() uploads up to `budget` bytes of the queue; `seconds` = fade clock.
-    void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants) {
-        cells_.upload(cell, lod, std::move(mesh), std::move(plants));
+    void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
+        cells_.upload(cell, lod, std::move(mesh), std::move(plants), replacesFar);
     }
     void evictCell(grid::CellCoord cell) { cells_.evict(cell, plants_); }
     // A far tile's ground (World::Changes::farUploads; vertices relative to `origin`), uploaded

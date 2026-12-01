@@ -21,6 +21,16 @@ void uploadRange(const GpuMesh& g, const pack::Mesh& m, std::size_t from, std::s
 
 }  // namespace
 
+float GpuMesh::fadeWeight(double now) const {
+    const double progress = std::clamp((now - fadeStart) / kLodFadeSeconds, 0.0, 1.0);
+    return replacesFar ? float(farMask(now)) / 255.0f : float(progress);
+}
+
+std::uint8_t GpuMesh::farMask(double now) const {
+    if (!replacesFar || fadeStart < 0.0) return 255;
+    return std::uint8_t(std::clamp((now - fadeStart) / kLodFadeSeconds, 0.0, 1.0) * 255.0);
+}
+
 GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fill) {
     GpuMesh g;
     g.count = static_cast<GLsizei>(mesh.indices.size());
@@ -37,10 +47,13 @@ GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fil
     return g;
 }
 
-void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants) {
-    std::erase_if(queue_, [cell](const Queued& q) { return q.cell == cell; });  // superseded
+void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
+    // When the coarse cover is still uploading, briefly keep it ahead of its refinement.
+    const bool first = !cells_.contains(grid::key(cell));
+    std::erase_if(queue_, [=](const Queued& q) { return q.cell == cell && !(first && q.mesh.lod > lod); });
     const glm::dvec2 o = grid::cellOrigin(cell);
     GpuMesh g = makeGpuMesh(mesh, {o.x, 0.0, o.y}, lod, false);
+    g.replacesFar = replacesFar;
     queue_.push_back({cell, std::move(mesh), std::move(plants), std::move(g), 0});
 }
 
@@ -60,32 +73,40 @@ void CellMeshes::install(Queued& q, Instancing& plants, double now) {
     if (had && it->second.count > 0) {
         it->second.fadeStart = now;
         leaving_[key] = std::move(it->second);
+        q.mesh.replacesFar = false;
+        q.mesh.fadeStart = now;
+    } else if (q.mesh.replacesFar && q.mesh.count > 0) {
         q.mesh.fadeStart = now;
     }
+    const bool fade = had || q.mesh.replacesFar;
     cells_[key] = std::move(q.mesh);
-    plants.uploadCell(q.cell, lod, q.plants, now, had);
+    plants.uploadCell(q.cell, lod, q.plants, now, fade);
 }
 
 void CellMeshes::stream(std::size_t budget, Instancing& plants, double now) {
-    std::size_t n = 0;  // queued meshes completed this frame (a prefix of the queue)
-    for (; n < queue_.size(); ++n) {
-        Queued& q = queue_[n];
+    std::erase_if(queue_, [&](Queued& q) {
         const std::size_t total = q.data.bytes();
         if (q.done < total) {
-            if (budget == 0) break;
+            if (budget == 0) return false;
             const std::size_t to = q.done + std::min(budget, total - q.done);
             uploadRange(q.mesh, q.data, q.done, to);
             budget -= to - q.done;
             q.done = to;
-            if (q.done < total) break;
+            if (q.done < total) return false;
         }
+        const auto old = cells_.find(grid::key(q.cell));
+        // Let coarse cover finish fading in before starting its next transition.
+        if (old != cells_.end() && old->second.replacesFar && old->second.fadeStart >= 0.0 &&
+            now - old->second.fadeStart < kLodFadeSeconds) return false;
         install(q, plants, now);
-    }
-    queue_.erase(queue_.begin(), queue_.begin() + std::ptrdiff_t(n));
+        return true;
+    });
 
     std::erase_if(leaving_, [now](const auto& kv) { return now - kv.second.fadeStart >= kLodFadeSeconds; });
     fading_ = !leaving_.empty();
-    for (auto& [key, m] : cells_)
+    for (auto& [key, m] : cells_) {
         if (m.fadeStart >= 0.0 && now - m.fadeStart >= kLodFadeSeconds) m.fadeStart = -1.0;
+        fading_ = fading_ || m.fadeStart >= 0.0;
+    }
     fading_ = plants.updateFades(now) || fading_;
 }

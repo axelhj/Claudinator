@@ -19,13 +19,30 @@ inline constexpr float kFlySpeed = 180.0f;      // m/s; 3.6 km takes 20 s
 inline constexpr float kFlyLookAhead = 500.0f;  // looks at the ground this far ahead
 enum class Fly { Off, Warmup, Flying, Done };
 
-// Returns true once `metres` reaches the end of the path.
-inline bool flyoverPose(Camera& cam, float metres, float plaza) {
-    const float t = std::min(metres / glm::length(kFlyTo - kFlyFrom), 1.0f);
-    cam.pos = glm::mix(kFlyFrom, kFlyTo, t) + glm::vec3(0.0f, plaza, 0.0f);
-    const glm::vec3 dir = glm::normalize(kFlyTo - kFlyFrom);
-    cam.lookAt(glm::vec3(cam.pos.x, plaza, cam.pos.z) + dir * kFlyLookAhead);
-    return t >= 1.0f;
+struct FlyoverPath {
+    glm::vec3 from, to;
+    float speed, ahead, targetY;
+    bool pose(Camera& cam, float metres) const {
+        const float t = std::min(metres / glm::length(to - from), 1.0f);
+        cam.pos = glm::mix(from, to, t);
+        cam.lookAt(glm::vec3(cam.pos.x, targetY, cam.pos.z) + glm::normalize(to - from) * ahead);
+        return t >= 1.0f;
+    }
+};
+
+inline FlyoverPath flyoverPath(const town::Plan& plan) {
+    const auto& metros = plan.metro().metros();
+    const float plaza = float(plan.island().plazaHeight());
+    if (metros.empty()) return {kFlyFrom + glm::vec3(0, plaza, 0), kFlyTo + glm::vec3(0, plaza, 0),
+                                kFlySpeed, kFlyLookAhead, plaza};
+    const auto& metro = metros.front();
+    const glm::dvec2 axis = glm::normalize(glm::dvec2(0.93, -0.37));
+    const auto a = metro.centre - axis * (0.82 * metro.radius), b = metro.centre + axis * (0.82 * metro.radius);
+    double ground = 0.0;
+    for (double t = 0.0; t <= 1.0; t += 0.025) ground = std::max(ground, plan.island().ground(glm::mix(a, b, t)));
+    const float height = float(ground + 540.0);
+    return {{float(a.x), height, float(a.y)}, {float(b.x), height, float(b.y)},
+            std::min(650.0f, float(glm::distance(a, b) / 20.0)), 3000.0f, float(plan.island().ground(metro.centre))};
 }
 
 struct FlyoverReport {
@@ -33,6 +50,7 @@ struct FlyoverReport {
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
+    std::size_t peakBytes = 0;
     void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
         ms.push_back(frameMs);
         float total = 0.0f;
@@ -45,6 +63,7 @@ struct FlyoverReport {
         for (int p = 1; p < Renderer::kPasses; ++p) shadowCells += rs.meshes[p];
         triangles += rs.triangles[0];
         maxPending = std::max(maxPending, ws.pending);
+        peakBytes = std::max(peakBytes, ws.bytes);
     }
     void print() {
         if (ms.empty()) return;
@@ -53,10 +72,10 @@ struct FlyoverReport {
         for (float v : ms) sum += v;
         std::sort(ms.begin(), ms.end());
         std::printf("flyover: %zu frames  avg %.2f ms (%.0f fps)  p99 %.2f ms  max %.2f ms\n"
-                    "         avg drawn %.0f cells, %.2f Mtri, shadow casters %.0f; max pending %d\n",
+                    "         avg drawn %.0f cells, %.2f Mtri, shadow casters %.0f; max pending %d; peak cell memory %.1f MiB\n",
                     ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
                     double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
-                    maxPending);
+                    maxPending, double(peakBytes) / (1 << 20));
         // GPU ms per section: mean and 99th percentile (each sorted on its own).
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];

@@ -29,13 +29,18 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 - **Population:** settlements have seeded population targets, up to 12 million for a
   metropolis. The regional plan reserves land for downtown and midtown, commercial corridors,
   inner residential districts, suburbs, upscale hills and waterfront, industry, docks and
-  an airport. Ring roads and connecting highways link the districts, with arterials about a mile apart.
-  `--region 1 --play --act map --shot PATH` captures the plan at metro scale.
+  an airport. Curved bypasses and the highways connecting them use buildable corridors,
+  leaving gaps where there is no suitable pass. Arterials branch between usable junctions
+  and flatter districts. Highway grades are limited to 7.5% and arterial grades to 10%.
+  The residential capacity test samples generated plots and uses usable floor area to
+  allow for about 12 million residents in the largest region for seed 42. The M map opens
+  at metro scale in flight and can be zoomed and panned.
 - **Metro neighbourhoods:** workers build streets and plots in 2.048 km layout tiles, each
   with independently seeded neighbourhoods. Rendering, colliders, parking and actor graphs
   read the same cached data. A road crossing a tile edge has the same endpoint on both sides.
-  The normal cell LODs change mesh detail. View `metro` frames the active metro's centre. Outside the home region, a settlement links to its nearest earlier
-  settlement on the same island within 10 km if a road can reach it.
+  View `metro` frames the active metro's centre. Outside the home region, a settlement
+  links to its nearest earlier settlement on the same island within 10 km if a road can
+  reach it.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
   a ridge and a rocky coast. Downtown sits at the origin behind a gentle beach; the island
   slides to fit the town, not the other way round. The plain rolls into rounded knolls (up to

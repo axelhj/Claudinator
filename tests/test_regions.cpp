@@ -1,6 +1,7 @@
 #include "crowd/sidewalks.hpp"
 #include "gen/cell.hpp"
 #include "plan.hpp"
+#include "rng.hpp"
 #include "world.hpp"
 
 #include <doctest.h>
@@ -85,15 +86,32 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK(uses[std::size_t(town::District::Suburb)] * town::kLayoutSize * town::kLayoutSize / 1e6 > 2000.0);
     for (int i = 1; i < int(town::District::Count); ++i) CHECK(uses[std::size_t(i)] > 0);
     std::array<int, 3> roads{};
+    double highwayGrade = 0.0, arterialGrade = 0.0, shoulderRise = 0.0;
     for (const auto& road : metro.roads())
         if (road.metro == 0) {
-            CHECK(plan.island().shore(road.a) > 0.0);
-            CHECK(plan.island().shore(road.b) > 0.0);
-            if (road.kind == town::MetroRoadKind::Arterial)
-                CHECK(std::abs(glm::distance(road.a, road.b) - town::kArterialPitch) < 200.0);
+            const bool arterial = road.kind == town::MetroRoadKind::Arterial;
+            const double length = glm::distance(road.a, road.b);
+            const int steps = int(std::ceil(length / town::kMetroRoadSample));
+            REQUIRE(steps > 0);
+            double previous = plan.island().height(road.a);
+            const auto dir = (road.b - road.a) / length;
+            const glm::dvec2 side = 12.0 * glm::dvec2(-dir.y, dir.x);
+            for (int k = 1; k <= steps; ++k) {
+                const auto p = glm::mix(road.a, road.b, double(k) / steps);
+                const auto sample = plan.island().sample(p);
+                CHECK(sample.shore >= 60.0);
+                double& grade = arterial ? arterialGrade : highwayGrade;
+                grade = std::max(grade, std::abs(sample.height - previous) / (length / steps));
+                shoulderRise = std::max({shoulderRise, std::abs(plan.island().height(p + side) - sample.height),
+                                         std::abs(plan.island().height(p - side) - sample.height)});
+                previous = sample.height;
+            }
             ++roads[std::size_t(road.kind)];
         }
-    CHECK(roads[0] > 600);
+    CHECK(highwayGrade <= town::kMetroHighwayGrade + 0.00001);
+    CHECK(arterialGrade <= town::kMetroArterialGrade + 0.00001);
+    CHECK(shoulderRise <= 2.80001);
+    CHECK(roads[0] > 200);
     CHECK(roads[1] >= 6);
     CHECK(roads[2] > 50);
     const auto core = town::layoutAt(primary.centre);
@@ -123,4 +141,50 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK(grid::key(edge) != grid::key({-edge.x, edge.z}));
     CHECK_FALSE(frame.bounds.contains({edge.x + 1, edge.z}));
     CHECK_FALSE(world::farTiles(grid::cellOrigin(edge), frame.bounds).empty());
+}
+
+TEST_CASE("metro: seed 42 residential buildings provide capacity near the regional population") {
+    const town::Plan plan(town::catalogue(42)[1]);
+    const auto& layout = plan.metro();
+    std::array<std::vector<std::uint64_t>, std::size_t(town::District::Count)> districts;
+    for (const auto& [key, tile] : layout.districts())
+        if (tile.metro == 0) districts[std::size_t(tile.use)].push_back(key);
+    double total = 0.0;
+    for (auto district : {town::District::InnerResidential, town::District::Suburb, town::District::Upscale}) {
+        auto& keys = districts[std::size_t(district)];
+        std::sort(keys.begin(), keys.end(), [&](std::uint64_t a, std::uint64_t b) {
+            return rng::hash(plan.seed(), 0x5309, a) < rng::hash(plan.seed(), 0x5309, b);
+        });
+        double people = 0.0;
+        const int n = int(std::min(keys.size(), std::size_t(16)));
+        REQUIRE(n > 0);
+        for (int i = 0; i < n; ++i) {
+            const auto& tile = layout.districts().at(keys[std::size_t(i)]);
+            constexpr int side = town::kCellsPerLayoutSide;
+            for (int z = 0; z < side; ++z)
+                for (int x = 0; x < side; ++x)
+                    for (const auto& building : gen::planCell(plan, {tile.cell.x * side + x, tile.cell.y * side + z})) {
+                        if (building.plot >= -1) continue;  // the existing settlements are outside the sample
+                        if (building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa) {
+                            people += 2.7;
+                        } else if (building.type == gen::BuildingType::Loft) {
+                            const auto p = gen::randomBuilding(building.type, building.seed, building.lot, 0).office;
+                            const glm::vec2 dims = building.footprint.size();
+                            const double floor = dims.x * dims.y * (p.facade.floors - int(p.shops));
+                            people += 0.79 * floor / 65.0 * 2.15;
+                        } else if (building.type == gen::BuildingType::HighRise) {
+                            const auto p = gen::randomBuilding(building.type, building.seed, building.lot, 0).highRise;
+                            const glm::vec2 dims = p.box.size() - (p.podium ? 2.0f * p.towerInset : 0.0f);
+                            const double floor = std::max(0.0f, dims.x) * std::max(0.0f, dims.y) * p.floors;
+                            people += 0.72 * floor / 65.0 * 2.15;
+                        }
+                    }
+        }
+        total += people * keys.size() / n;
+        MESSAGE("district " << int(district) << ": tiles " << keys.size() << ", residents per sampled tile " << people / n);
+    }
+    const double population = layout.metros().front().population;
+    MESSAGE("metro residential capacity estimate: " << total);
+    CHECK(total >= population * 0.75);
+    CHECK(total <= population * 1.25);
 }

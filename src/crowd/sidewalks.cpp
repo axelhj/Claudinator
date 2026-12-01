@@ -121,7 +121,9 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
 
 float footfall(const town::Plan& plan, glm::dvec2 p) {
     const town::Region r = plan.region(p);
-    float f = 0.03f;
+    constexpr std::array<float, std::size_t(town::District::Count)> density{
+        0.03f, 1.0f, 0.82f, 0.78f, 0.64f, 0.22f, 0.12f, 0.15f, 0.11f, 0.25f};
+    float f = density[std::size_t(plan.metro().district(p))];
     if (r.hood >= 0 && !r.green) {
         if (town::cityAt(plan.hoods(), r, p)) f = 1.0f;
         else

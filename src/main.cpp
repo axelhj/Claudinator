@@ -85,8 +85,8 @@ bool run(const Options& opt) {
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, view, showImmediately](town::RegionFrame frame, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, *view, station, !showImmediately); });
+    const auto startGame = [threads, view, showImmediately, fly = opt.flyover](town::RegionFrame frame, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, *view, station, !showImmediately, fly); });
     };
     const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
         while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
@@ -138,10 +138,10 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
     FlyoverReport report;
+    const auto path = flyoverPath(game->world.plan());
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
         Play& play = game->play;
-        const float plaza = float(world.island().plazaHeight());
         glm::vec2 mouseDelta{0.0f};
         std::optional<TicketDestination> destination;
         SDL_Event event;
@@ -165,7 +165,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
                     if (event.key.key == SDLK_M && (playing || fly == Fly::Off))  // the free camera too
-                        game->map.toggle(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z)), captured = false;
+                        game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
@@ -236,12 +236,12 @@ bool run(const Options& opt) {
         const float dt = ImGui::GetIO().DeltaTime;
         if (sceneVisible) stats.add(dt * 1000.0f);
         if (fly == Fly::Warmup) {
-            flyoverPose(camera, 0.0f, plaza);
+            path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;  // as of the last frame
         } else if (fly == Fly::Flying) {
-            flown += kFlySpeed * dt;
+            flown += path.speed * dt;
             report.add(dt * 1000.0f, renderer.stats(), world.stats());
-            if (flyoverPose(camera, flown, plaza)) {
+            if (path.pose(camera, flown)) {
                 report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;

@@ -86,13 +86,16 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
     const std::vector<Vertex> v = world::farTerrain(plan, t);
     int walls = 0, under = 0;
     for (const Vertex& x : v) {
-        if (x.material == std::uint32_t(Material::Ground)) continue;
+        if (x.material == std::uint32_t(Material::Ground) || x.material == std::uint32_t(Material::Asphalt)) continue;
         walls += std::abs(x.normal.y) < 0.1f;
         const glm::dvec2 p = t.origin() + glm::dvec2(x.pos.x, x.pos.z);
         under += x.pos.y < plan.island().ground(p) - gen::kMaxPadDrop - 1.0;  // (foundations reach down)
     }
     MESSAGE(v.size() << " vertices, " << walls << " on walls");
     CHECK(walls > 1000);
+    CHECK(std::any_of(v.begin(), v.end(), [](const Vertex& x) {
+        return x.material == std::uint32_t(Material::Asphalt);
+    }));
     CHECK(under == 0);
     const world::FarTile big{1, int(std::floor(c.x / world::kFarTile[1])), int(std::floor(c.y / world::kFarTile[1]))};
     for (const Vertex& x : world::farTerrain(plan, big)) CHECK(x.material == std::uint32_t(Material::Ground));

@@ -226,9 +226,11 @@ void main() {
     if (!lodFadeKeep(vFade)) discard;
     if (uFarMask.z != 0) {
         ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
-        if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0))) &&
-            texelFetch(uFarCells, c, 0).r != 0u)
-            discard;
+        if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {
+            uint cover = texelFetch(uFarCells, c, 0).r;
+            if (cover == 255u || (cover > 0u && lodFadeNoise(floor(gl_FragCoord.xy)) < float(cover) / 255.0))
+                discard;
+        }
     }
     if (vMaterial == kFenceMaterial && (!fenceKeep(vWindowId, vUv) || fenceHole(vWindowId, vWorldPos))) discard;
     bool impostor = vMaterial == kImpostorMaterial;

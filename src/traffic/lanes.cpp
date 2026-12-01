@@ -152,7 +152,10 @@ void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, s
 
 int trafficAt(const town::Plan& plan, glm::dvec2 p) {
     const town::Region g = town::hoodAt(plan.island(), plan.hoods(), p);
-    if (g.hood < 0) return 6;
+    if (g.hood < 0) {
+        constexpr std::array<int, std::size_t(town::District::Count)> density{6, 20, 18, 17, 15, 11, 8, 10, 8, 7};
+        return density[std::size_t(plan.metro().district(p))];
+    }
     const town::Neighbourhood& h = plan.hoods()[std::size_t(g.hood)];
     if (h.town == 0) return h.zone == grid::Zone::Downtown || h.zone == grid::Zone::Office ? 20 : 12;
     return h.zone == grid::Zone::Downtown ? 14 : h.centreReach > 0.0 ? 8 : 5;  // a city's downtown, a town's

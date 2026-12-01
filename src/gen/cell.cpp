@@ -40,6 +40,9 @@ constexpr std::array<Mix, 5> kMixes{{
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
 // Dense neighbourhoods (town::Neighbourhood::dense): houses, built close.
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
+// Metro housing districts use the existing loft and tower forms for apartments.
+constexpr Mix kMetroHousing{0.95f, {0.0f, 0.82f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.18f, 0.0f, 0.0f}};
+constexpr Mix kMetroSuburb{0.88f, {0.0f, 0.0f, 0.58f, 0.0f, 0.0f, 0.0f, 0.0f, 0.31f, 0.11f, 0.0f}};
 constexpr float kTightPull = 3.4f;  // m a tight plot's house lot reaches past its front: the porch at the pavement
 // Small centres (town::Neighbourhood::centreReach): offices and brick lofts, nothing tall.
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};
@@ -172,7 +175,10 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         const town::Neighbourhood& nb = *ref.hood;
         const bool city = plot.zone == grid::Zone::Downtown;
-        const Mix& mix = nb.suburb                                         ? kSuburb
+        const auto district = ref.index < -1 ? plan.metro().district(plot.centre) : town::District::Rural;
+        const Mix& mix = district == town::District::InnerResidential     ? kMetroHousing
+                         : district == town::District::Suburb            ? kMetroSuburb
+                         : nb.suburb                                         ? kSuburb
                          : nb.dense && plot.zone == grid::Zone::Residential ? kDense
                          : city && plot.hood != 0 && nb.zone == grid::Zone::Downtown ? kCity
                          : city && plot.hood != 0                          ? kCentre

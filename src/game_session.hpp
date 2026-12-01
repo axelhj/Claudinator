@@ -1,6 +1,7 @@
 // App setup and streaming, shared by new games and inter-region travel.
 #pragma once
 
+#include "flyover.hpp"
 #include "game.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
@@ -22,19 +23,21 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
 }
 
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget, bool warming) {
-    World::Changes changes = world.update({camera.pos.x, camera.pos.z}, budget, warming);
+    const glm::dvec2 at(camera.pos.x, camera.pos.z);
+    const double aboveGround = camera.pos.y - std::max(0.0, world.island().ground(at));
+    World::Changes changes = world.update(at, budget, warming, aboveGround);
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
     for (CellMesh& m : changes.uploads)
-        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants));
+        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0);
 }
 
 inline views::View regionalView(const Game& game, const views::View& view) {
     auto at = view;
     const auto& metros = game.world.plan().metro().metros();
-    if (std::string_view(view.name) == "metro" && !metros.empty()) {
+    if (std::string_view(view.name).starts_with("metro") && !metros.empty()) {
         const auto centre = metros.front().centre;
         const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
         at.pos += offset;
@@ -54,10 +57,15 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     views::placeView(camera, regionalView(game, view), island);
 }
 
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm) {
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover) {
     auto game = std::make_unique<Game>(frame, threads);
     glm::dvec2 at;
-    if (station && game->mainStation() >= 0) {
+    double height = 0.0;
+    if (flyover) {
+        const glm::vec3 p = flyoverPath(game->world.plan()).from;
+        at = {p.x, p.z};
+        height = p.y - std::max(0.0, game->world.island().ground(at));
+    } else if (station && game->mainStation() >= 0) {
         const auto& rail = game->world.plan().railway();
         const auto& stop = rail.stations[std::size_t(game->mainStation())];
         const auto p = rail.platform(stop, stop.side).arrival;
@@ -65,8 +73,9 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
     } else {
         const glm::vec3 p = regionalView(*game, view).pos;
         at = {p.x, p.z};
+        height = warm ? 0.0 : p.y;
     }
-    game->world.update(at, 0, warm);  // first request only, before a mesh can be ready
+    game->world.update(at, 0, warm, height);  // first request only, before a mesh can be ready
     return game;
 }
 

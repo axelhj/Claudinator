@@ -76,9 +76,8 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float haze = exp(-t0 / 14000.0);
     if (haze < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
 
-    // Big steps through clear air; at the first cloud back up a step and go on in short ones
-    // (back to big after a few empty), so the per-pixel jitter of a 150 m step is no grain in
-    // nearby dense clouds.
+    // Big steps through distant clear air. Near the camera, use a short, stable
+    // sampling interval so neighbours see the same cloud even when flying inside it.
     int steps = clamp(int((t1 - t0) / kCloudStep), 8, kCloudSteps);
     float big = (t1 - t0) / float(steps);
     float cosTheta = dot(dir, kSunDir);
@@ -88,22 +87,24 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
-    float t = t0 + jitter * big;
-    bool fine = false;
+    const float nearCloud = 500.0;
+    float t = t0;
+    bool fine = t < nearCloud;
     int empty = 0;
     for (int i = 0; i < kCloudSteps + 16 && t < t1 && transmittance > 0.05; ++i) {
-        float dt = fine ? min(big, max(kCloudFine, t * 0.025)) : big;
-        vec3 p = origin + dir * t;
+        float dt = min(t1 - t, fine ? min(big, max(kCloudFine, t * 0.025)) : big);
+        float offset = fine ? mix(0.36, 0.64, jitter) : jitter;
+        vec3 p = origin + dir * (t + offset * dt);
         float dark;
         float density = cloudDensity(p, seconds, true, dark);
         if (!fine && density > 0.0) {
             fine = true, empty = 0;
-            t = max(t - 0.5 * big, t0) + jitter * min(big, max(kCloudFine, t * 0.025));
+            t = max(t - 0.5 * big, t0);
             continue;
         }
         t += dt;
         if (density <= 0.0) {
-            if (fine && ++empty > 4) fine = false;
+            if (fine && t >= nearCloud && ++empty > 4) fine = false;
             continue;
         }
         empty = 0;

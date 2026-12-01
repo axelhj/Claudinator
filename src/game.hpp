@@ -31,6 +31,11 @@ struct Game {
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan()) {}
 
+    void toggleMap(glm::dvec2 at, bool free) {
+        const auto* tile = world.plan().metro().tile(town::layoutAt(at));
+        const double span = (free || play.flying()) && tile ? world.plan().metro().metros()[tile->metro].radius * 1.9 : 2500.0;
+        map.toggle(at, span);
+    }
     int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
     void arrive(int station, Camera& camera) {
         if (!play.spawnAtStation(station) || play.spawned()) return;
@@ -98,15 +103,17 @@ struct Game {
         const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
         std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
         if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
+        const auto* district = world.plan().metro().tile(town::layoutAt(here));
+        const float flyingRange = district ? 9000.0f : 5000.0f;
         if (free) {
-            miniRange_ += (5000.0f - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
+            miniRange_ += (flyingRange - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
             const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, here, cam.yaw, miniRange_); };
             return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         }
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
         if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
-        // The compass's map: about 200 m round on foot, 450 m in a car, 5 km flying (eased).
-        const float want = play.flying() ? 5000.0f : play.driving() ? 450.0f : 200.0f;
+        // The compass's map: eases to the range for walking, driving or flying.
+        const float want = play.flying() ? flyingRange : play.driving() ? (district ? 650.0f : 450.0f) : 200.0f;
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
         hud::draw(cam, at(), play.focus().y, blips, missions.run(), missions.percent(), mini, miniRange_);

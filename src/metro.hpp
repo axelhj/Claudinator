@@ -17,7 +17,8 @@ namespace town {
 struct Town;
 
 inline constexpr double kLayoutSize = 2048.0;
-inline constexpr double kArterialPitch = 1609.344;  // 1 mile in metres
+inline constexpr double kMetroHighwayGrade = 0.075, kMetroArterialGrade = 0.10;
+inline constexpr double kMetroRoadSample = 40.0;
 
 enum class District : std::uint8_t {
     Rural, Downtown, Midtown, Commercial, InnerResidential, Suburb, Upscale, Industrial, Docks, Airport, Count
