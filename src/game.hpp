@@ -12,7 +12,6 @@
 #include "people.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
-#include "shipping.hpp"
 #include "world.hpp"
 
 #include <SDL3/SDL.h>
@@ -30,10 +29,9 @@ struct Game {
     missions::Givers givers{people};
     MapView map;
     LiftPanel lift;
-    sea::Shipping shipping;
     Game(const town::RegionFrame& frame, int threads)
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
-          map(world.plan()), shipping(world.plan()) {}
+          map(world.plan()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {
         const auto* tile = world.plan().metro().tile(town::layoutAt(at));
@@ -178,8 +176,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     if (playing) g.play.vehicles(cars), g.play.planes(planes);
     g.play.trains().draws(glm::dvec3(g.at().x, 0.0, g.at().y), 3000.0, trains);
     std::vector<BoatDraw> boats;
-    g.shipping.draws(glm::dvec3(camera.pos), seconds, boats);
-    g.play.boats(glm::dvec3(camera.pos), seconds, boats);
+    g.play.boats(camera.precisePosition(), seconds, boats);
     std::vector<weapons::Draw> weapons;
     if (playing) g.play.weaponDraws(camera, weapons);
     r.setVehicles(cars, planes, trains, boats, weapons);

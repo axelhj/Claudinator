@@ -13,24 +13,28 @@ own, each at least about 11 min of work.
 
 ### 1. Outstanding performance work
 
-- Reduce megacity startup from 9.04 s toward 5.5 s. Profile world generation and far
+- Reduce megacity startup from 9.89 s toward 5.5 s. Profile world generation and far
   coverage separately, then time the first presented frame and check the first seconds of play.
-- Bring rapid-descent p99 from 32.08 ms below 28 ms. Reproduce the queue spike on the
+- Bring rapid-descent p99 from 33.11 ms below 28 ms. Reproduce the queue spike on the
   descent route, then measure how mesh cost and uploads change through the last kilometre.
   Check road, canopy and skyline continuity before accepting any range changes.
 
 ### 2. Look and layout
+
+- Connect adjoining city boroughs into one built-up area. Identify the grassy
+  and wooded gaps in the seed 42 and 43 city views and trace them to district
+  boundaries, street coverage, lot placement or far rendering.
+- Extend local streets and building lots across borough boundaries and connect
+  them to adjoining streets. Use highways where they serve the network, with
+  local crossings or frontage streets where needed.
+- Keep wooded land inside city parks. Keep countryside and forest between
+  separate towns and outlying neighbourhoods.
+- Inspect the same borough boundaries at street level, in `megacity-wide`
+  and in `megacity-skyline`. Compare the overview map and all detail levels
+  for continuous development across each boundary.
 
 - Capture daytime and nighttime building LOD fades in motion and compare window
   brightness and shadow continuity across the switch.
 - Compare wide and close views beyond the megacity core. Keep representative
   low-rise coverage within the far mesh budget and inspect the remaining small
   dark marks on the mountains in seed 42's city view.
-
-### 3. Play
-
-2. Give boats more berth clearance and refine sailboat and open-top motorboat models.
-3. Simulate mass, buoyancy and wave response. Check low-speed motion at region edges.
-4. Verify each harbour motorboat can be driven and underway boats can be boarded from water.
-
-**Boats/sailboats**: The sailboats lack some detail They don't get enough space each in their harbour; increase that and make them move with the waves using physical simulation (they must have mass). The motorboats are a different kind of boat with an open top, a small visor and a "drivers" posts with a wheel. They have a wooden floor on the inside. Each motorboat in the harbour is driveable. They also have more space. If a motorboat is caught up with on the sea, they can be hijacked.

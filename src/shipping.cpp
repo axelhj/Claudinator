@@ -107,6 +107,25 @@ Shipping::Shipping(const town::Plan& plan) {
     }
 }
 
+std::optional<MotorTransfer> Shipping::takeMotor(glm::dvec3 from, glm::vec3 velocity, float seconds) {
+    auto nearest = routes_.end();
+    std::optional<MotorTransfer> transfer;
+    double reach = 6.0;
+    for (auto it = routes_.begin(); it != routes_.end(); ++it) {
+        if (it->kind != gen::BoatKind::Motor) continue;
+        const BoatDraw pose = it->pose(seconds);
+        const auto speed = glm::vec3(pose.rotation[2]) * float(it->speed);
+        const double distance = glm::distance(pose.origin, from);
+        if (distance > reach || std::abs(pose.origin.y - from.y) > 1.0 ||
+            glm::length(glm::vec2(speed.x - velocity.x, speed.z - velocity.z)) > 3.5f) continue;
+        reach = distance;
+        nearest = it;
+        transfer = MotorTransfer{pose, speed};
+    }
+    if (transfer) routes_.erase(nearest);
+    return transfer;
+}
+
 void Shipping::draws(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
     for (const auto& r : routes_) {
         const auto pose = r.pose(seconds);

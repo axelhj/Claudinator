@@ -31,6 +31,25 @@ TEST_CASE("a motorboat floats, reaches cruising speed and turns under thrust") {
     CHECK(glm::dot(boat.forward(), heading) < 0.80f);
 }
 
+TEST_CASE("a moored sailboat follows waves with precise positions far from origin") {
+    phys::World world;
+    const glm::dvec2 berth(470000.123, -200000.234);
+    const glm::dvec3 start(berth.x, 0.0, berth.y);
+    phys::Boat boat(world, gen::BoatKind::Sail, start, 0.0f);
+    CHECK(glm::distance(boat.precisePosition(), start) < 1e-6);
+    float clock = 0.0f;
+    float low = 1.0f, high = -1.0f;
+    for (int i = 0; i < 420; ++i) {
+        boat.moor(berth, {0, 1});
+        simulate(world, boat, {.brake = true}, clock, 1);
+        low = std::min(low, boat.position().y);
+        high = std::max(high, boat.position().y);
+    }
+    const auto p = boat.precisePosition();
+    CHECK(glm::distance(glm::dvec2(p.x, p.z), berth) < 0.1);
+    CHECK(high - low > 0.09f);
+}
+
 TEST_CASE("a boat comes to rest when it runs up onto a sloping beach") {
     phys::World world;
     gen::CellColliders beach{};

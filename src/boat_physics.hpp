@@ -11,14 +11,16 @@ namespace phys {
 
 class Boat {
 public:
-    Boat(World& world, gen::BoatKind kind, glm::vec3 at, float yaw);
+    Boat(World& world, gen::BoatKind kind, glm::dvec3 at, float yaw, glm::vec3 velocity = {});
     ~Boat();
     Boat(const Boat&) = delete;
     Boat& operator=(const Boat&) = delete;
 
     void step(const DriveInput& input, float seconds);
     void afterStep();
-    glm::vec3 position() const { return current_.pos; }
+    glm::vec3 position() const { return glm::vec3(current_.pos); }
+    glm::dvec3 precisePosition(float alpha = 1.0f) const { return glm::mix(previous_.pos, current_.pos, double(alpha)); }
+    void moor(glm::dvec2 at, glm::dvec2 heading);
     glm::vec3 velocity() const;
     glm::vec3 forward() const { return current_.rot * glm::vec3(0, 0, 1); }
     glm::mat4 body(float alpha) const;
@@ -28,7 +30,7 @@ public:
     JPH::BodyID id() const { return body_; }
 
 private:
-    struct Pose { glm::vec3 pos; glm::quat rot; };
+    struct Pose { glm::dvec3 pos; glm::quat rot; };
     Pose read() const;
 
     World& world_;

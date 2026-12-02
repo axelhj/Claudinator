@@ -85,6 +85,24 @@ TEST_CASE("the coastal routes stay at sea and the vessels follow the same fixed 
     }
 }
 
+TEST_CASE("a moving motorboat can be taken once the player matches its course") {
+    sea::Shipping shipping(plan42());
+    const auto& routes = shipping.routes();
+    const auto motor = std::find_if(routes.begin(), routes.end(), [](const auto& route) {
+        return route.kind == gen::BoatKind::Motor;
+    });
+    REQUIRE(motor != routes.end());
+    const auto pose = motor->pose(8.0f);
+    const auto velocity = glm::vec3(pose.rotation[2]) * float(motor->speed);
+    CHECK_FALSE(shipping.takeMotor(pose.origin + glm::dvec3(20, 0, 0), velocity, 8.0f));
+    CHECK_FALSE(shipping.takeMotor(pose.origin, -velocity, 8.0f));
+    const auto transfer = shipping.takeMotor(pose.origin + glm::dvec3(3, 0, 0), velocity, 8.0f);
+    REQUIRE(transfer);
+    CHECK(transfer->pose.origin == pose.origin);
+    CHECK(transfer->velocity == velocity);
+    CHECK_FALSE(shipping.takeMotor(pose.origin, velocity, 8.0f));
+}
+
 TEST_CASE("the outer pontoon supports boarding and returning to the dock") {
     const auto& plan = plan42();
     const auto& marina = plan.harbours().back();
@@ -107,6 +125,6 @@ TEST_CASE("the outer pontoon supports boarding and returning to the dock") {
     REQUIRE(feet);
     CHECK(feet->y == doctest::Approx(0.89f).epsilon(0.02f));
     CHECK(boats.driven() == nullptr);
-    boats.parkBeyond(p + glm::dvec2(1000, 0), 0.0f);
+    boats.stream(p + glm::dvec2(1000, 0), 0.0f);
     CHECK(boats.enter(*feet, 0.0f));
 }

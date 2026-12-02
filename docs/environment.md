@@ -49,3 +49,14 @@ shorter branch spacing and more secondary streets. Traffic sign posts use the
 same placement and dimensions for rendering and collision.
 
 Inspect with `--view graded`, `junctions`, `bulb`, `viaduct-under`, or `bridge`.
+
+## Marina
+
+Wider berths give the sailboats and open motorboats clearance around the
+pontoons. Nearby boats have mass and float on the same swell as the water.
+Motorboats have an open cockpit with a wooden floor, windscreen and helm.
+Use E near a berth to board. At sea, catch up to a moving motorboat and match
+its speed and course, then press E to take the helm. E also steps off onto a
+nearby pontoon at low speed.
+
+Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.

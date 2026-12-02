@@ -3,6 +3,7 @@
 
 #include "boat_physics.hpp"
 #include "harbour.hpp"
+#include "shipping.hpp"
 
 #include <optional>
 
@@ -14,11 +15,12 @@ class Boats {
 public:
     Boats(phys::World& world, const town::Plan& plan);
 
-    bool enter(glm::vec3 feet, float seconds);
+    bool enter(glm::dvec3 feet, float seconds);
+    bool hijack(float seconds);
     std::optional<glm::vec3> leave();
     void abandon() { driven_ = nullptr; }
     const phys::Boat* driven() const { return driven_; }
-    void parkBeyond(glm::dvec2 focus, float seconds);
+    void stream(glm::dvec2 focus, float seconds);
     void step(const phys::DriveInput& in, float seconds);
     void afterStep(float seconds);
     void draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out) const;
@@ -31,10 +33,12 @@ private:
         glm::dvec2 at, heading;
         std::unique_ptr<phys::Boat> body;
         std::optional<BoatDraw> grounded{};
+        bool moored = false;
     };
 
     phys::World& world_;
     const town::Plan& plan_;
+    Shipping shipping_;
     std::vector<Slot> slots_;
     phys::Boat* driven_ = nullptr;
     std::vector<BoatWake> wake_;

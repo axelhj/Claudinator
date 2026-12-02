@@ -3,6 +3,7 @@
 
 #include "vehicle_draw.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace town { class Plan; }
@@ -22,10 +23,16 @@ struct BoatRoute {
     BoatDraw pose(float seconds) const;
 };
 
+struct MotorTransfer {
+    BoatDraw pose;
+    glm::vec3 velocity;
+};
+
 class Shipping {
 public:
     explicit Shipping(const town::Plan& plan);
     const auto& routes() const { return routes_; }
+    std::optional<MotorTransfer> takeMotor(glm::dvec3 from, glm::vec3 velocity, float seconds);
     void draws(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const;
 
 private:

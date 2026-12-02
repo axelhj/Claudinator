@@ -18,7 +18,7 @@ float mass(gen::BoatKind kind) { return kind == gen::BoatKind::Sail ? 2200.0f : 
 
 }  // namespace
 
-Boat::Boat(World& world, gen::BoatKind kind, glm::vec3 at, float yaw)
+Boat::Boat(World& world, gen::BoatKind kind, glm::dvec3 at, float yaw, glm::vec3 velocity)
     : world_(world), kind_(kind) {
     const auto size = gen::boatSize(kind_);
     const glm::vec3 half(size.beam * 0.43f, size.draft * 0.79f, size.length * 0.40f);
@@ -36,6 +36,7 @@ Boat::Boat(World& world, gen::BoatKind kind, glm::vec3 at, float yaw)
     body.mAllowSleeping = false;
     body.mMotionQuality = JPH::EMotionQuality::LinearCast;
     body_ = world_.bodies().CreateAndAddBody(body, JPH::EActivation::Activate);
+    world_.bodies().SetLinearVelocity(body_, toJolt(velocity));
     previous_ = current_ = read();
 }
 
@@ -47,7 +48,7 @@ Boat::~Boat() {
 Boat::Pose Boat::read() const {
     const auto p = world_.bodies().GetPosition(body_);
     const auto q = world_.bodies().GetRotation(body_);
-    return {{float(p.GetX()), float(p.GetY()), float(p.GetZ())}, {q.GetW(), q.GetX(), q.GetY(), q.GetZ()}};
+    return {{p.GetX(), p.GetY(), p.GetZ()}, {q.GetW(), q.GetX(), q.GetY(), q.GetZ()}};
 }
 
 glm::vec3 Boat::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
@@ -58,8 +59,22 @@ float Boat::heading() const {
 }
 
 glm::mat4 Boat::body(float alpha) const {
-    const glm::vec3 pos = glm::mix(previous_.pos, current_.pos, alpha);
+    const glm::vec3 pos(precisePosition(alpha));
     return glm::translate(glm::mat4(1.0f), pos) * glm::mat4_cast(glm::slerp(previous_.rot, current_.rot, alpha));
+}
+
+void Boat::moor(glm::dvec2 at, glm::dvec2 heading) {
+    auto& bodies = world_.bodies();
+    const auto p = current_.pos;
+    const auto v = velocity();
+    const glm::vec2 offset(at - glm::dvec2(p.x, p.z));
+    const auto f = forward();
+    const float turn = std::atan2(f.z * float(heading.x) - f.x * float(heading.y),
+                                 f.x * float(heading.x) + f.z * float(heading.y));
+    const glm::vec2 force = 1.6f * offset - 1.8f * glm::vec2(v.x, v.z);
+    bodies.AddForce(body_, JPH::Vec3(force.x, 0.0f, force.y) * mass(kind_));
+    const float yawRate = bodies.GetAngularVelocity(body_).GetY();
+    bodies.AddTorque(body_, JPH::Vec3(0.0f, (2.1f * turn - 2.4f * yawRate) * mass(kind_), 0.0f));
 }
 
 void Boat::afterStep() {
@@ -83,8 +98,8 @@ void Boat::step(const DriveInput& input, float seconds) {
     for (const float x : {-0.33f, 0.33f})
         for (const float z : {-0.35f, 0.35f}) {
             const glm::vec3 arm = current_.rot * glm::vec3(x * size.beam, -rest, z * size.length);
-            const glm::vec3 p = current_.pos + arm;
-            const float depth = sea::height({p.x, p.z}, seconds) - p.y;
+            const glm::dvec3 p = current_.pos + glm::dvec3(arm);
+            const float depth = sea::height({p.x, p.z}, seconds) - float(p.y);
             if (depth <= 0.0f) continue;
             const float dy = (v + glm::cross(w, arm)).y;
             const float lift = std::clamp(spring * depth - damper * dy, 0.0f, weight * 0.8f);

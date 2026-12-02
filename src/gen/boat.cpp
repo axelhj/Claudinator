@@ -15,7 +15,7 @@ void panel(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, g
     m.quad(a, b, c, d, {0, 0}, {1, 0}, {1, 1}, {0, 1});
 }
 
-void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, int lod) {
+void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool open, int lod) {
     // Smooth breadth and sheer along the length of the hull.
     const std::array<glm::vec3, 5> sections{{
         {-0.50f, cargo ? 0.82f : 0.69f, 0.22f}, {-0.32f, 0.98f, 0.0f},
@@ -61,7 +61,32 @@ void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, int lod)
                 else out.insert(out.end(), {p, r, q, p, s, r});
             }
         mesh.surface = {Material::StandingSeam, cargo ? glm::vec3(0.27f, 0.29f, 0.29f) : glm::vec3(0.78f, 0.7f, 0.54f)};
-        panel(mesh, point(a, 1, -1), point(a, 1, 1), point(b, 1, 1), point(b, 1, -1), {0, 1, 0});
+        const auto floor = [&](float arc, float side) {
+            glm::vec3 p = point(arc, 1.0f, side);
+            p.x *= 0.74f;
+            p.y = 0.52f;
+            return p;
+        };
+        if (open && a >= 1.0f && b <= 3.0f) {
+            for (float side : {-1.0f, 1.0f}) {
+                const auto p = point(a, 1, side), q = point(b, 1, side);
+                auto r = p, s = q;
+                r.x *= 0.74f, s.x *= 0.74f;
+                panel(mesh, p, q, s, r, {0, 1, 0});
+                panel(mesh, r, s, floor(b, side), floor(a, side), {-side, 0, 0});
+            }
+            for (const float end : {a, b}) {
+                if (end != 1.0f && end != 3.0f) continue;
+                auto p = point(end, 1, -1), q = point(end, 1, 1);
+                p.x *= 0.74f, q.x *= 0.74f;
+                panel(mesh, p, q, floor(end, 1), floor(end, -1), {0, 0, 2.0f - end});
+            }
+            mesh.surface = {Material::FloorBoards, {0.72f, 0.58f, 0.39f}};
+            const auto p = floor(a, -1), q = floor(b, -1), r = floor(b, 1), s = floor(a, 1);
+            mesh.quad(p, q, r, s, {p.x, p.z}, {q.x, q.z}, {r.x, r.z}, {s.x, s.z});
+        } else {
+            panel(mesh, point(a, 1, -1), point(a, 1, 1), point(b, 1, 1), point(b, 1, -1), {0, 1, 0});
+        }
         mesh.surface = {Material::TrimPaint, glm::vec3(0.26f, 0.042f, 0.026f)};
         panel(mesh, point(a, 0, -1), point(a, 0, 1), point(b, 0, 1), point(b, 0, -1), {0, -1, 0});
     }
@@ -100,7 +125,7 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
     const auto size = boatSize(kind);
     const bool cargo = kind == BoatKind::Freighter;
     const auto paint = colours[r.below(colours.size())];
-    hull(m, size, cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f), cargo, lod);
+    hull(m, size, cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f), cargo, kind == BoatKind::Motor, lod);
     if (cargo) {
         cabin(m, {0, 12.5f, -47}, {8.3f, 7.3f, 8});
         m.surface = {Material::TrimPaint, paint};
@@ -112,7 +137,25 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
                     m.box({float(row) * 3.75f, 6.46f + float(tier) * 2.52f, -28 + float(col) * 12.25f}, {1.19f, 1.25f, 6.05f});
                 }
     } else if (kind == BoatKind::Motor) {
-        cabin(m, {0, 1.12f, -0.02f}, {0.77f, 0.37f, 0.68f});
+        m.surface = {Material::TrimPaint, {0.86f, 0.87f, 0.83f}};
+        m.box({0, 0.85f, 0.62f}, {0.39f, 0.33f, 0.32f});
+        m.surface = {Material::CarGlass, {0.48f, 0.63f, 0.69f}};
+        const glm::vec3 p(-0.41f, 1.14f, 0.91f), q(0.41f, 1.14f, 0.91f);
+        const glm::vec3 rise(0.0f, 0.25f, -0.16f);
+        panel(m, p, q, q + rise, p + rise, {0, 0, 1});
+        panel(m, q, p, p + rise, q + rise, {0, 0, -1});
+        m.surface = {Material::Rubber, {0.23f, 0.25f, 0.25f}};
+        m.box({0, 0.91f, -0.68f}, {0.34f, 0.075f, 0.27f});
+        m.box({0, 1.09f, -0.93f}, {0.34f, 0.20f, 0.065f});
+        if (lod < 2) {
+            const glm::vec3 hub(0, 1.14f, 0.24f);
+            m.box(hub, {0.025f, 0.12f, 0.022f});
+            for (int i = 0; i < 10; ++i) {
+                const float a = float(i) * 0.6283185f, b = float(i + 1) * 0.6283185f;
+                const glm::vec3 u(std::cos(a), std::sin(a), 0), v(std::cos(b), std::sin(b), 0);
+                m.beam(hub + u * 0.13f, hub + v * 0.13f, u * 0.023f, {0, 0, 0.024f});
+            }
+        }
         m.surface = {Material::Rubber, {0.19f, 0.20f, 0.2f}};
         m.box({0, 0.47f, -3.27f}, {0.24f, 0.61f, 0.35f});
     } else {
@@ -124,6 +167,18 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
         const glm::vec3 a(0.05f, 8.8f, 0.7f), b(0.12f, 2.05f, 0.7f), c(0.24f, 2.05f, -2.31f);
         m.tri(a, b, c, {0, 0}, {0, 1}, {1, 1});
         m.tri(a, c, b, {0, 0}, {1, 1}, {0, 1});
+        const glm::vec3 head(0.0f, 7.65f, 0.86f), tack(0.0f, 1.26f, 3.78f), clew(0.18f, 2.0f, 1.19f);
+        m.surface = {Material::Cloth, {0.88f, 0.86f, 0.78f}};
+        m.tri(head, tack, clew, {0, 0}, {1, 1}, {0, 1});
+        m.tri(head, clew, tack, {0, 0}, {0, 1}, {1, 1});
+        if (lod < 2) {
+            m.surface = {Material::Aluminum, {0.54f, 0.56f, 0.54f}};
+            for (float side : {-1.0f, 1.0f}) {
+                m.beam({side * 1.08f, 0.91f, -0.10f}, {0, 6.45f, 0.78f}, {0.012f, 0, 0}, {0, 0, 0.012f});
+                m.box({side * 1.02f, 1.18f, -2.44f}, {0.026f, 0.026f, 0.78f});
+                for (float z : {-3.13f, -1.72f}) m.box({side * 1.02f, 1.02f, z}, {0.022f, 0.17f, 0.022f});
+            }
+        }
     }
 }
 

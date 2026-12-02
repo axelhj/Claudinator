@@ -159,20 +159,16 @@ void marina(const Scene& s, std::uint64_t seed) {
     s.box({0, y - 0.14f, 3.0f}, {79.0f, 0.14f, 5.4f}, kTimber);
     s.box({0, y - 0.21f, -33.0f}, {79.0f, 0.21f, 30.75f}, kConcrete);
     bollards(s, 7.7f, y, 15, 10.0f);
-    for (const float u : {-52.0f, -19.0f, 17.0f, 52.0f}) {
+    for (const float u : town::kMarinaPiers) {
         for (const float z : {1.0f, 48.0f, 78.0f})
             s.box({u, -0.4f, z}, {0.18f, 2.5f, 0.18f}, kTimber);
         s.ramp(u, 8.2f, 22.0f, y, floatTop);
         s.box({u, floatTop - 0.21f, 52.0f}, {1.58f, 0.21f, 30.0f}, kTimber);
-        for (int i = 0; i < 5; ++i) {
-            const float z = 29.5f + float(i) * 10.7f;
+        for (int i = 0; i < town::kMarinaBerthRows; ++i) {
+            const float z = town::marinaFinger(i);
             s.box({u, floatTop - 0.20f, z}, {8.4f, 0.20f, 0.76f}, kTimber);
             for (const float x : {u - 7.8f, u + 7.8f})
                 s.box({x, 0.35f, z}, {0.15f, 1.4f, 0.15f}, kTimber);
-            const auto code = rng::hash(seed, 0xB047, int(u), i);
-            const BoatKind kind = i % 2 == 0 ? BoatKind::Sail : BoatKind::Motor;
-            s.boat({u + 4.2f, 0, z + 4.9f}, kind, false, code);
-            if (i != 4 || (u != -19.0f && u != 17.0f)) s.boat({u - 4.7f, 0, z + 4.6f}, i % 2 == 0 ? BoatKind::Motor : BoatKind::Sail, false, code + 1);
         }
     }
     shed(s, -54, -44, y, 18, 12, 6.5f, {0.40f, 0.57f, 0.60f});

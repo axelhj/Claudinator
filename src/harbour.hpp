@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -18,6 +19,9 @@ struct Town;
 class MetroLayout;
 
 enum class HarbourKind { Terminal, Marina };
+inline constexpr std::array<float, 4> kMarinaPiers{-52.0f, -19.0f, 17.0f, 52.0f};
+inline constexpr int kMarinaBerthRows = 4;
+constexpr float marinaFinger(int row) { return 29.5f + float(row) * 13.5f; }
 
 struct Harbour {
     HarbourKind kind;
