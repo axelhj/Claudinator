@@ -100,11 +100,13 @@ Surface material(int id, vec2 p) {
         s.roughness = 0.95;
         s.height = 0.006 * fine;
     } else if (id == ASPHALT) {
-        float n = fbm(p, 16, 20), grit = noise(p, 512, 30);
-        float stone = step(0.85, grit);
-        s.albedo = vec3(0.045 + 0.025 * n + 0.07 * stone);
-        s.roughness = 0.9 - 0.15 * stone;
-        s.height = 0.0015 * grit;
+        float binder = fbm(p, 16, 20), grit = noise(p, 512, 30);
+        float stone = smoothstep(0.62, 0.88, noise(p, 192, 31));
+        vec3 tar = vec3(0.065, 0.059, 0.052) * mix(0.8, 1.18, binder);
+        vec3 aggregate = vec3(0.20, 0.183, 0.159) * mix(0.7, 1.2, grit);
+        s.albedo = mix(tar, aggregate, 0.75 * stone);
+        s.roughness = 0.96 - 0.12 * stone;
+        s.height = 0.002 * stone + 0.0007 * grit;
     } else if (id == CONCRETE) {
         float blotch = fbm(p, 4, 40), fine = fbm(p, 128, 50);
         s.albedo = vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * blotch) * (0.9 + 0.2 * fine);
@@ -125,12 +127,19 @@ Surface material(int id, vec2 p) {
         s.height = mix(-0.008, 0.0, brick) + 0.0006 * fine;
         s.ao = mix(0.65, 1.0, brick);
     } else if (id == CLAPBOARD) {
-        float f = fract(p.y / (kMaterialTile / 16.0));  // 125 mm boards, 0 = bottom edge
-        float grain = noise(p, ivec2(4, 128), 80);
-        s.albedo = vec3(0.82) * (0.96 + 0.06 * grain);
-        s.roughness = 0.82 + 0.08 * grain;  // weathered matte paint
-        s.height = -0.012 * f;  // each board leans back under the one above
-        s.ao = 1.0 - 0.3 * smoothstep(0.7, 1.0, f);
+        const int rows = 16;
+        float y = p.y * float(rows) / kMaterialTile;
+        float f = fract(y);  // 125 mm boards, 0 = bottom lip
+        float grain = noise(p, ivec2(5, 96), 80);
+        float wear = noise(p, ivec2(7, 6), 82);
+        float board = hash(ivec2(0, int(y)), ivec2(1, rows), 84);
+        float lip = smoothstep(0.0, 0.075, f);
+        float overlap = smoothstep(0.82, 1.0, f);
+        s.albedo = vec3(0.82) * (0.92 + 0.12 * board + 0.07 * grain - 0.1 * wear);
+        s.albedo *= 1.0 - overlap * (0.16 + 0.15 * wear);
+        s.roughness = 0.78 + 0.17 * wear;
+        s.height = 0.017 * lip * (1.0 - f) + 0.0012 * grain;
+        s.ao = 1.0 - 0.42 * overlap;
     } else if (id == TRIM_PAINT) {
         float n = noise(p, 64, 90);
         s.albedo = vec3(0.85) * (0.98 + 0.04 * n);
@@ -142,11 +151,12 @@ Surface material(int id, vec2 p) {
         float w = kMaterialTile / 6.0, f = local.y / (kMaterialTile / 14.0);
         float slot = 1.0 - smoothstep(0.002, 0.005, min(local.x, w - local.x));
         float granules = noise(p, 512, 100);
-        float shade = 0.75 + 0.5 * hash(unit, ivec2(6, 14), 110);
-        s.albedo = vec3(0.10, 0.10, 0.105) * shade * (0.75 + 0.5 * granules) * (1.0 - 0.6 * slot);
-        s.roughness = 0.92;
-        s.height = -0.006 * f - 0.004 * slot;
-        s.ao = 1.0 - 0.3 * smoothstep(0.75, 1.0, f) - 0.4 * slot;
+        float shade = 0.86 + 0.28 * hash(unit, ivec2(6, 14), 110);
+        float lap = smoothstep(0.84, 1.0, f);
+        s.albedo = vec3(0.10, 0.10, 0.105) * shade * (0.72 + 0.56 * granules) * (1.0 - 0.32 * lap - 0.5 * slot);
+        s.roughness = 0.88 + 0.10 * granules;
+        s.height = -0.008 * f - 0.005 * slot + 0.001 * granules;
+        s.ao = 1.0 - 0.36 * lap - 0.32 * slot;
     } else if (id == CORRUGATED) {
         float rib = cos(2.0 * PI * p.x / (kMaterialTile / 26.0));  // 77 mm pitch
         float spangle = noise(p, 64, 120), streak = noise(p, ivec2(32, 2), 130);

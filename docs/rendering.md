@@ -19,9 +19,10 @@ How the world is drawn and streamed, and why it is drawn that way.
 - **Shadows:** the shadow pass uses a cheaper cut-out (alpha test is fill-bound there).
 - **Sea:** nested grids follow the camera and read a copy of the scene depth. Near
   grids displace 104–196 m swells with 10–14 s periods. The distant surface fades flat.
-  Short waves bend the normal, filtered along their direction on screen. Reflection
-  masking reduces bright streaks at grazing angles. The CPU and GPU share the swell
-  terms, so vessels pitch and roll with the same passing crests.
+  Short waves bend the normal, filtered along their direction on screen. At grazing
+  angles the sky reflection broadens and follows the mean surface more closely. The
+  sun glint uses Fresnel at the half vector and masks waves facing away. The CPU and
+  GPU share the swell terms, so vessels pitch and roll with the same passing crests.
 - **Sky and clouds:** come after the scene ([sky and clouds](#sky-and-clouds)).
 - **Mission markers** (`markers`): additive light after the sea, depth-tested but not
   written. Built on the CPU each frame and pulled from a storage buffer.
@@ -129,8 +130,12 @@ levels in red, green and blue.
 ## How the look is made
 
 - **Materials:** a baked material array (one layer per `Material`, in `bake_material.frag`).
-  - Vertex colour tints paint, clapboard, crops and fences. Clapboard and trim paint are a
-    weathered matte (roughness about 0.85 and 0.65), not satin.
+  - Vertex colour tints paint, clapboard, crops and fences. Matte clapboard has rounded
+    lips with grain and darker recesses under each overlap. Shingle courses have shaded
+    overlaps and granular relief. Albedo, tangent normals and ambient occlusion come
+    from the existing material bake.
+  - Asphalt has a warm charcoal binder, raised mineral aggregate and a matte finish.
+    The road shader adds resurfaced stretches, cracks, repair seams and tyre tracks.
   - uv is in metres, so textures keep their scale on any size of surface.
   - Lines drawn in a shader (joints, mullions) are faded by their own axis's pixel footprint,
     so joints across a walk seen at a glancing angle do not vanish with those along it.

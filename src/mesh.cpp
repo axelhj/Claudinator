@@ -178,9 +178,10 @@ void MeshBuilder::gableRoof(glm::vec2 min, glm::vec2 max, float y, float rise, b
     const float slope = std::hypot(zc - z0, rise), len = x1 - x0;
     quad(a1, a0, r0, r1, {0, 0}, {len, 0}, {len, slope}, {0, slope});  // faces -z'
     quad(b0, b1, r1, r0, {0, 0}, {len, 0}, {len, slope}, {0, slope});  // faces +z'
-    quad(a0, a1, b1, b0, {x0, z0}, {x1, z0}, {x1, z1}, {x0, z1});      // soffit, faces down
     const Surface roof = surface;
-    if (gable) surface = *gable;
+    if (roofTrim) surface = *roofTrim;
+    quad(a0, a1, b1, b0, {x0, z0}, {x1, z0}, {x1, z1}, {x0, z1});      // soffit, faces down
+    surface = gable ? *gable : roof;
     tri(a0, b0, r0, {z0, y}, {z1, y}, {zc, top});  // -x' end
     tri(b1, a1, r1, {z1, y}, {z0, y}, {zc, top});  // +x' end
     if (roofTrim) {
@@ -241,10 +242,10 @@ void MeshBuilder::hipRoof(glm::vec2 min, glm::vec2 max, float y, float rise, flo
     slope(p10, p11, r1, alongX ? r1 : r0);  // +x
     slope(p11, p01, alongX ? r0 : r1, r1);  // +z
     slope(p01, p00, r0, alongX ? r0 : r1);  // -x
+    const Surface roof = surface;
+    if (roofTrim) surface = *roofTrim;
     quad(p00, p10, p11, p01, {a.x, a.y}, {b.x, a.y}, {b.x, b.y}, {a.x, b.y});  // soffit
     if (roofTrim) {  // fascia round all four eaves
-        const Surface roof = surface;
-        surface = *roofTrim;
         const glm::vec3 lift(0.0f, kBoardLift, 0.0f), down(0.0f, -kFascia, 0.0f);
         beam(p00 + lift, p10 + lift, down, {0.0f, 0.0f, -kBoardThick});
         beam(p10 + lift, p11 + lift, down, {kBoardThick, 0.0f, 0.0f});

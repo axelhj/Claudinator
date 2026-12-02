@@ -119,8 +119,7 @@ void main() {
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
     vec2 s = waveSlope(world, dx, dy, footprint, lost) + swellSlope(world, toCam.xz);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
-    if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));  // no back-facing normals
-    float roughness = clamp(0.03 + 0.6 * lost, 0.03, 0.4);
+    float roughness = clamp(0.06 + 0.6 * lost, 0.06, 0.45);
 
     // How much water the eye looks through, and how deep it is under the scene point.
     vec3 scene = scenePosition();
@@ -128,20 +127,31 @@ void main() {
     float depth = max(vWorldPos.y - scene.y, 0.0);
     vec3 T = exp(-kExtinction * thickness);
 
-    // Sky reflection (the reflected ray never dips below the horizon) and the sun's glint.
-    float NdotV = max(dot(n, v), 1e-3);
-    float F = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
-    vec3 r = reflect(-v, n);
-    r.y = abs(r.y);
-    vec3 reflection = textureLod(uEnvMap, r, roughness * 6.0).rgb;
+    // At low angles, crests obscure the steep faces behind them. Approximate the
+    // average reflection by leaning toward the mean surface and sampling a wider sky lobe.
+    float grazing = 1.0 - smoothstep(0.02, 0.28, v.y);
+    vec3 reflectionNormal = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.94 * grazing));
+    float cosView = clamp(dot(reflectionNormal, v), 0.0, 1.0);
+    vec3 r = reflect(-v, reflectionNormal);
+    float skyVisibility = mix(smoothstep(-0.15, 0.08, r.y), 1.0, grazing);
+    r.y = 0.5 * (r.y + sqrt(r.y * r.y + 0.004));  // roll smoothly onto the horizon
+    float F = (0.02 + 0.98 * pow(1.0 - cosView, 5.0)) * mix(0.3, 1.0, skyVisibility);
+    vec3 reflection = textureLod(uEnvMap, r, (roughness + 0.21 * grazing) * 6.0).rgb;
+
+    // The solar lobe uses Fresnel at the half vector and masks both view and light
+    // directions. Fade occluded wave faces smoothly without forcing their normals to face us.
     vec3 h = normalize(kSunDir + v);
-    float a = max(roughness, 0.06);
-    a *= a;
+    float a = max(roughness * roughness, 0.025);
+    float a2 = a * a;
     float NdotH = max(dot(n, h), 0.0), NdotL = max(dot(n, kSunDir), 0.0);
-    float D = a * a / (PI * pow(NdotH * NdotH * (a * a - 1.0) + 1.0, 2.0));
+    float NdotV = max(dot(n, v), 0.0);
+    float D = a2 / (PI * pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0));
     float cloud = cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
-    float masking = 2.0 * NdotV / (NdotV + sqrt(a * a + (1.0 - a * a) * NdotV * NdotV));
-    vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * F * masking / max(4.0 * NdotV, 1e-3);
+    float masking = NdotL * sqrt(a2 + (1.0 - a2) * NdotV * NdotV)
+                  + NdotV * sqrt(a2 + (1.0 - a2) * NdotL * NdotL);
+    float sunF = 0.02 + 0.98 * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+    float visible = smoothstep(0.0, 0.08, NdotV) * (1.0 - 0.8 * grazing);
+    vec3 glint = kSunColor * kSunIlluminance * cloud * NdotL * D * sunF * visible / max(2.0 * masking, 1e-3);
 
     // Light scattered back out of the water body.
     vec3 light = kSunColor * kSunIlluminance * cloud * kSunDir.y + PI * skyRadiance(vec3(0.0, 1.0, 0.0));

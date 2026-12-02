@@ -6,8 +6,6 @@ own, each at least about 11 min of work.
 
 ## Known issues
 - **Look:**
-  - Some water reflections still streak at grazing angles.
-  - Asphalt looks navy in sun.
   - Some cliff bands look stepped.
   - Distant glass towers show per-pane noise.
   - Far metro scenery still groups buildings into simplified blocks. Some suburbs

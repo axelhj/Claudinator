@@ -211,6 +211,18 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
             m.block(pf, {{x - 0.11f, roofY - 0.36f}, {x + 0.11f, roofY - 0.2f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
         }
     }
+    // Paired timber braces connect the posts to the header, above head height.
+    if (lod == 0 && roofY - deckY > 2.75f) {
+        for (std::size_t i = 0; i + 1 < xs.size(); ++i) {
+            if (xs[i + 1] - xs[i] < 0.9f) continue;
+            for (float side : {1.0f, -1.0f}) {
+                const float x = side > 0.0f ? xs[i] : xs[i + 1];
+                m.beam(pf.at(x + side * 0.05f, roofY - 0.58f, pzc - 0.04f),
+                       pf.at(x + side * 0.43f, roofY - 0.23f, pzc - 0.04f),
+                       (up - side * right) * 0.075f, out * 0.08f);
+            }
+        }
+    }
     // Rails: a top and a bottom rail with balusters between (LOD 0; LOD 1 only the top rail),
     // along the front between posts but the steps' opening, and down both sides to the wall.
     const float r0 = deckY + 0.08f, r1 = deckY + 0.14f, t0 = deckY + 0.84f, t1 = q.t1;

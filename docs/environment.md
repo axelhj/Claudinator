@@ -426,7 +426,8 @@ Road meshes are built per cell from the plan's road polylines (`gen/road_mesh`,
 - **Victorian:**
   - 1–3 storeys, sash windows with trim, bay windows and a turret on some.
   - A front, side or hip gable roof with dormers or an attic window, and a chimney.
-  - Usually a porch.
+  - Usually a porch. Close up, paired timber braces join the porch posts to the header.
+  - Painted soffits finish the underside of house eaves where they have fascia and rake boards.
 - **Barn:** at farmsteads. Gable end to the street, sliding doors, a gambrel or gable roof.
 - **Warehouse:** in industry. Corrugated steel with roll-up dock doors and an office annex.
 - **Shed:** a garden shed or garage at the back of a yard; half the garages are carports
