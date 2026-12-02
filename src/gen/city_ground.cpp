@@ -7,6 +7,14 @@
 #include <cmath>
 
 namespace gen {
+namespace {
+
+bool pavedDistrict(town::District district) {
+    return district == town::District::Downtown || district == town::District::Midtown ||
+           district == town::District::InnerResidential || district == town::District::Commercial;
+}
+
+}  // namespace
 
 bool isPark(const town::Plot& plot) {
     if (plot.parking != town::ParkingUse::None) return false;
@@ -31,7 +39,7 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
     for (const glm::dvec2 c : {o, o + glm::dvec2(grid::kCellSize, 0.0), o + glm::dvec2(0.0, grid::kCellSize),
                                o + glm::dvec2(grid::kCellSize), o + glm::dvec2(grid::kCellSize * 0.5)}) {
         const town::Region r = plan.region(c);
-        downtown_ = downtown_ || town::cityAt(plan.hoods(), r, c);
+        downtown_ = downtown_ || town::cityAt(plan.hoods(), r, c) || pavedDistrict(plan.metro().district(c));
     }
 }
 
@@ -43,7 +51,7 @@ float CityGround::paved(glm::dvec2 p) const {
     }
     if (!downtown_ || streets_.empty()) return 0.0f;
     const town::Region r = plan_.region(p);
-    if (!town::cityAt(plan_.hoods(), r, p) && plan_.metro().district(p) != town::District::Downtown) return 0.0f;
+    if (!town::cityAt(plan_.hoods(), r, p) && !pavedDistrict(plan_.metro().district(p))) return 0.0f;
     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
     for (const town::Plot* park : parks_) {
         const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;

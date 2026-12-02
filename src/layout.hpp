@@ -18,6 +18,9 @@ namespace town {
 
 class Plan;
 
+// Both adjacent districts independently obtain the same crossing point.
+std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell);
+
 inline constexpr int kCellsPerLayoutSide = int(kLayoutSize / grid::kCellSize);
 
 struct LayoutPlacements {

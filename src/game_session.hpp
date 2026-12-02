@@ -41,6 +41,50 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0);
 }
 
+struct MetroCrossing { glm::dvec2 at, into; };
+
+inline std::optional<MetroCrossing> metroCrossing(const town::Plan& plan, glm::dvec2 centre) {
+    const glm::dvec2 anchor = centre + glm::dvec2(4800.0, -4400.0);
+    const auto layout = town::layoutAt(anchor);
+    std::optional<MetroCrossing> crossing;
+    double best = 1e18;
+    for (int z = -2; z <= 2; ++z)
+        for (int x = -2; x <= 2; ++x)
+            for (const auto& road : town::metroSeams(plan, layout + glm::ivec2(x, z))) {
+                const auto seam = road.pts.front();
+                const double distance = glm::distance(seam, anchor);
+                if (distance >= best) continue;
+                crossing = MetroCrossing{seam, glm::normalize(road.pts.back() - seam)};
+                best = distance;
+            }
+    return crossing;
+}
+
+inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 centre, float height) {
+    const glm::dvec2 outward = glm::normalize(seam - centre);
+    const double focusY = plan.island().ground(seam) + 40.0;
+    double best = -1e18;
+    glm::vec3 result{};
+    for (int i = -4; i <= 4; ++i) {
+        const double a = .35 * i;
+        const glm::dvec2 direction = outward * std::cos(a) + glm::dvec2(-outward.y, outward.x) * std::sin(a);
+        const auto eye = seam + direction * 3100.0;
+        const double eyeGround = plan.island().ground(eye);
+        const double eyeY = std::max(focusY + height, eyeGround + 250.0);
+        double score = -std::abs(i) - .02 * (eyeY - focusY - height);
+        for (int j = 1; j < 12; ++j) {
+            const double t = j / 12.0;
+            const auto p = glm::mix(seam, eye, t);
+            const double clearance = glm::mix(focusY, eyeY, t) - plan.island().ground(p);
+            score -= .1 * std::max(0.0, 60.0 - clearance);
+        }
+        if (score <= best) continue;
+        best = score;
+        result = {float(eye.x), float(eyeY - eyeGround), float(eye.y)};
+    }
+    return result;
+}
+
 inline views::View regionalView(const Game& game, const views::View& view) {
     auto at = view;
     const std::string_view name = view.name;
@@ -189,6 +233,19 @@ inline views::View regionalView(const Game& game, const views::View& view) {
                 at.pos = {float(eye.x), float(eyeY - eyeGround), float(eye.y)};
             }
         }
+        if (name == "megacity-boundary" || name == "megacity-skyline")
+            if (const auto crossing = metroCrossing(plan, centre)) {
+                if (name == "megacity-skyline") {
+                    at.pos = skylineEye(plan, crossing->at, centre, view.pos.y);
+                    at.target = {float(crossing->at.x), 40.0f, float(crossing->at.y)};
+                } else {
+                    const auto [seam, into] = *crossing;
+                    const auto eye = seam + into * 26.0 + glm::dvec2(-into.y, into.x) * 7.0;
+                    const auto target = seam - into * 65.0;
+                    at.pos = {float(eye.x), 1.65f, float(eye.y)};
+                    at.target = {float(target.x), 1.65f, float(target.y)};
+                }
+            }
         if (name == "megacity-street") {
             float yaw = 0.0f;
             const auto sidewalk = Play::onSidewalk(game.world.plan(), centre, yaw);
@@ -248,6 +305,13 @@ inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pend
                                          const std::function<void()>& loading) {
     while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
     return pending.get();
+}
+
+inline void openScriptedMap(Game& game, const Options& opt, float acted) {
+    if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
+    const auto& metros = game.world.plan().metro().metros();
+    if (metros.empty() || opt.view == "megacity-boundary") game.map.toggle(game.at());
+    else game.map.toggle(metros.front().centre, metros.front().radius * 2.45);
 }
 
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,

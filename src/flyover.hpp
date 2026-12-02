@@ -22,8 +22,9 @@ enum class Fly { Off, Warmup, Flying, Done };
 struct FlyoverPath {
     glm::vec3 from, to;
     float speed, ahead, targetY;
+    float length() const { return glm::length(to - from); }
     bool pose(Camera& cam, float metres) const {
-        const float t = std::min(metres / glm::length(to - from), 1.0f);
+        const float t = std::min(metres / length(), 1.0f);
         cam.pos = glm::mix(from, to, t);
         cam.lookAt(glm::vec3(cam.pos.x, targetY, cam.pos.z) + glm::normalize(to - from) * ahead);
         return t >= 1.0f;
@@ -99,5 +100,21 @@ struct FrameTimeReport {
                         s / double(v.size()), v[std::size_t(double(v.size()) * 0.99)]);
         }
         std::fflush(stdout);
+    }
+};
+
+struct FlyoverReport {
+    FrameTimeReport route, finalKm;
+    float flown = 0.0f;
+    bool advance(const FlyoverPath& path, Camera& camera, float dt, const Renderer::Stats& renderer,
+                 const World::Stats& world, bool descent) {
+        flown += path.speed * dt;
+        route.add(dt * 1000.0f, renderer, world);
+        if (descent && path.length() - flown <= 1000.0f) finalKm.add(dt * 1000.0f, renderer, world);
+        return path.pose(camera, flown);
+    }
+    void print() {
+        route.print("flyover");
+        finalKm.print("descent final kilometre");
     }
 };

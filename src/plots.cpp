@@ -227,12 +227,12 @@ struct Builder {
 }  // namespace
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                             const RoadNet& roads) {
+                             const RoadNet& roads, bool metro) {
     Builder b(island, hoods, roads);
     for (const SquareSite& site : roads.squares) b.square(site);
     // The ring (roads[0]) first, so its frontage wins; arterials get none.
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
-        if (i == 0 || roads.roads[i].hood >= 0)
+        if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))
             for (const double s : {1.0, -1.0}) b.line(i, s);
     std::vector<Plot>& out = b.out;
     for (std::size_t h = 1; h < hoods.size(); ++h) {
@@ -256,15 +256,15 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     // and in the home town's, out past its plaza (one).
     for (std::size_t h = 0; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];
-        if (nb.zone != grid::Zone::Downtown) continue;
-        for (int k = 0; k < (h == 0 ? 1 : 2); ++k) {
+        if (nb.zone != grid::Zone::Downtown && !metro) continue;
+        for (int k = 0; k < (h == 0 || nb.zone != grid::Zone::Downtown ? 1 : 2); ++k) {
             Rng r(rng::hash(island.seed(), 0x9A4D, h, k));
             const double a = r.uniform(0.0f, 6.2831853f);
-            const double d = h == 0 ? r.uniform(260.0f, 420.0f) : r.uniform(0.15f, 0.6f) * nb.centreReach;
+            const double d = h == 0 ? r.uniform(260.0f, 420.0f) : r.uniform(0.15f, 0.6f) * (nb.centreReach > 0.0 ? nb.centreReach : nb.reach);
             const glm::dvec2 c = nb.centre + d * glm::dvec2(std::cos(a), std::sin(a));
             const double radius = r.uniform(float(kParkMin), float(kParkMax));
             for (Plot& p : out)
-                if (p.hood == int(h) && p.zone == grid::Zone::Downtown && !p.civic && !p.flex && !p.square &&
+                if (p.hood == int(h) && (p.zone == grid::Zone::Downtown || metro) && !p.civic && !p.flex && !p.square &&
                     glm::length(p.centre - c) < radius)
                     p.park = true;
         }

@@ -28,10 +28,16 @@ turns seeded parameters into meshes. Cliff shelves have sloped treads. Building
 foundations use finite terrain samples across valid footprints, and offices need a
 building lot at least nine metres across.
 
-Near the megacity core, the smallest far tiles use the same streets and building
-placements as the streamed cells. Remote suburbs use simpler houses, with gable
-roofs on the smaller tiles. Far ground uses darker colours in built-up districts
-and dense forest, including at the ranges with ground geometry only.
+City districts share collector crossings at their borders. The collectors have
+sidewalks, join the neighbourhood streets and carry building lots up to the
+boundary. Sidewalk paving extends into the nearby blocks in dense districts.
+Planted parks and yards provide the city trees. Wild woodland starts
+outside the built-up area.
+
+Near the megacity core, small far tiles use the streets and building placements
+from the streamed cells. Farther away, the small tiles keep the same borough
+crossings and use simplified streets and blocks. At the broadest ranges, the
+major roads and land colours carry the city outline.
 
 ## Roads
 
@@ -48,7 +54,10 @@ from the road plan through the [lane graph](../src/traffic/lanes.hpp) and
 shorter branch spacing and more secondary streets. Traffic sign posts use the
 same placement and dimensions for rendering and collision.
 
-Inspect with `--view graded`, `junctions`, `bulb`, `viaduct-under`, or `bridge`.
+Inspect borough connections with `--region 1 --view megacity-boundary`,
+`megacity-skyline` or `megacity-wide`. Press C on the in-game map for the
+megacity atlas. Zoom in to see the streets on both sides of a boundary.
+Other road views include `graded`, `junctions`, `bulb`, `viaduct-under` and `bridge`.
 
 ## Marina
 

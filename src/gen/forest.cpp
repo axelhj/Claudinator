@@ -62,6 +62,7 @@ Stand standAt(const town::Plan& plan, glm::dvec2 p) {
 }  // namespace
 
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
+    if (plan.metro().district(p) != town::District::Rural) return 0.0f;  // city trees come from the park and lot plan
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
     if (h < 2.5 || h > 280.0) return 0.0f;  // beach, sea, bare peaks

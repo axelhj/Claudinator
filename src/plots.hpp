@@ -50,6 +50,6 @@ struct Plot {
 };
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-                             const RoadNet& roads);
+                             const RoadNet& roads, bool metro = false);
 
 }  // namespace town

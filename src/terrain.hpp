@@ -136,6 +136,7 @@ private:
 // Top-down RGB map of the square [-half, half)² round the origin (size × size, row 0 = -z,
 // column 0 = -x; half 0 = the whole world): sea by depth, sand, landscapes by colour, rock on
 // steep ground, hill shading, 50 m contours, and the town centre as a red dot.
-std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre = true, double half = 0.0);  // centre: mark the town centre
+std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre = true, double half = 0.0,
+                                   glm::dvec2 origin = glm::dvec2(0));  // centre: mark the town centre
 
 }  // namespace terrain

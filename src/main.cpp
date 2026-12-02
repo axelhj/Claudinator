@@ -127,8 +127,7 @@ bool run(const Options& opt) {
     float rode = 0.0f;   // --act train: s on the train
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
-    float flown = 0.0f;  // metres
-    FrameTimeReport report, finalKm;
+    FlyoverReport report;
     const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
@@ -235,13 +234,8 @@ bool run(const Options& opt) {
             path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;  // as of the last frame
         } else if (fly == Fly::Flying) {
-            flown += path.speed * dt;
-            report.add(dt * 1000.0f, renderer.stats(), world.stats());
-            if (opt.descent && glm::length(path.to - path.from) - flown <= 1000.0f)
-                finalKm.add(dt * 1000.0f, renderer.stats(), world.stats());
-            if (path.pose(camera, flown)) {
-                report.print("flyover");
-                finalKm.print("descent final kilometre");
+            if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent)) {
+                report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
@@ -320,11 +314,7 @@ bool run(const Options& opt) {
         }
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
-        if (opt.act == "map" && acted > 1.0f && !game->map.open()) {
-            const auto& metros = world.plan().metro().metros();
-            if (metros.empty()) game->map.toggle(game->at());
-            else game->map.toggle(metros.front().centre, metros.front().radius * 2.45);
-        }
+        openScriptedMap(*game, opt, acted);
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
@@ -377,9 +367,10 @@ bool run(const Options& opt) {
         // Shots freeze the cloud clock, so the sky is the same every run.
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
+        const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
         const bool streetDone = street && street->done();
-        if (!opt.shot.empty() && (street ? streetDone : settled == kShotSettleFrames || shotTimeout)) {
+        const bool mapReady = opt.act != "map" || game->map.captureReady();
+        if (!opt.shot.empty() && mapReady && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout)) {
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr);
             running = false;

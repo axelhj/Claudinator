@@ -351,10 +351,10 @@ Sample Island::sample(glm::dvec2 xz) const {
     inland.height = glm::mix(0.8, inland.height, glm::smoothstep(0.0, 3.0, -core.height));
     return inland;
 }
-std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, double half) {
+std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, double half, glm::dvec2 origin) {
     if (half <= 0.0) half = grid::kWorldHalf;
     const double texel = 2.0 * half / size;
-    const auto at = [&](int x, int y) { return glm::dvec2(-half + (x + 0.5) * texel, -half + (y + 0.5) * texel); };
+    const auto at = [&](int x, int y) { return origin + glm::dvec2(-half + (x + 0.5) * texel, -half + (y + 0.5) * texel); };
     std::vector<Sample> samples(static_cast<std::size_t>(size) * size);
     for (int y = 0; y < size; ++y)
         for (int x = 0; x < size; ++x) samples[std::size_t(y) * size + x] = island.sample(at(x, y));

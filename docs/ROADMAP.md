@@ -11,21 +11,9 @@ own, each at least about 11 min of work.
 
 # Next
 
-Last completed step is 86b.
+Last completed step is 87.
 
 ### 2. Look and layout
-
-- Connect adjoining city boroughs into one built-up area. Identify the grassy
-  and wooded gaps in the seed 42 and 43 city views and trace them to district
-  boundaries, street coverage, lot placement or far rendering.
-- Extend local streets and building lots across borough boundaries and connect
-  them to adjoining streets. Use highways where they serve the network, with
-  local crossings or frontage streets where needed.
-- Keep wooded land inside city parks. Keep countryside and forest between
-  separate towns and outlying neighbourhoods.
-- Inspect the same borough boundaries at street level, in `megacity-wide`
-  and in `megacity-skyline`. Compare the overview map and all detail levels
-  for continuous development across each boundary.
 
 - Capture daytime and nighttime building LOD fades in motion and compare window
   brightness and shadow continuity across the switch.

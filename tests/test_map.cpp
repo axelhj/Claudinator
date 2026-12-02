@@ -22,6 +22,10 @@ TEST_CASE("map image: sea, plots and roads where they are") {
     CHECK(sea.z > sea.x + 40);  // blue
     const glm::ivec3 ring = at(plan.roads().roads[0].pts[5]);
     CHECK(ring.x > 230);  // a main road: white
+    constexpr int kInset = 64;
+    const auto ringPoint = plan.roads().roads[0].pts[5];
+    const auto inset = mapImage(plan, kInset, 512.0, ringPoint);
+    CHECK(inset[(std::size_t(kInset / 2) * kInset + kInset / 2) * 4] > 230);
     for (const Plot& p : plan.plots())
         if (p.zone == grid::Zone::Downtown && !p.square && p.size.x > 24.0 && p.size.y > 24.0) {
             const glm::ivec3 c = at(p.centre);

@@ -6,6 +6,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "mesh.hpp"
+#include "noise.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -28,7 +29,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
                              district == town::District::InnerResidential || district == town::District::Commercial;
         // Predominantly paved districts should not lift roofs into the raised forest layer.
         forest *= compact ? 0.20f : 0.70f;
-        const glm::vec3 buildings(0.65f, .57f, 0.83f);
+        const glm::vec3 buildings(.86f, .64f, 1.55f);  // neutral ground among distant buildings
         tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
     }
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
@@ -42,7 +43,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     // Tint and canopy on the grid points (skirts share their edge's).
     struct Look {
         glm::vec3 tint;
-        float raise, forest;
+        float raise, forest, paved;
     };
     std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
     for (int j = 0; j <= kFarQuads; ++j)
@@ -50,12 +51,18 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest) : glm::vec3(1.0f);
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f, forest};
+            const auto district = plan.metro().district(p);
+            const bool leafy = district == town::District::Suburb || district == town::District::Upscale;
+            const bool urban = district != town::District::Rural && district != town::District::Airport && district != town::District::Docks;
+            const float pave = urban ? (leafy ? .59f : .78f) + .17f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
+            const float raise = t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f;
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, forest, pave};
         }
     for (Vertex& v : out) {
         const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
         const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
         v.color = l.tint, v.pos.y += l.raise;
+        v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.97f, .997f, v.normal.y);
     }
     gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
     if (t.level >= 2) return out;

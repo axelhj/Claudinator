@@ -11,10 +11,10 @@ namespace town {
 glm::dvec2 mapPixel(glm::dvec2 p, int size, double half) { return (p + half) * (size / (2.0 * half)); }
 glm::dvec2 mapWorld(glm::dvec2 px, int size, double half) { return px * (2.0 * half / size) - half; }
 
-std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
-    const auto mapPixel = [&](glm::dvec2 p, int n) { return town::mapPixel(p, n, half); };
-    const auto mapWorld = [&](glm::dvec2 px, int n) { return town::mapWorld(px, n, half); };
-    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, half);
+std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm::dvec2 origin) {
+    const auto mapPixel = [&](glm::dvec2 p, int n) { return town::mapPixel(p - origin, n, half); };
+    const auto mapWorld = [&](glm::dvec2 px, int n) { return origin + town::mapWorld(px, n, half); };
+    const std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, false, half, origin);
     std::vector<std::uint8_t> out(std::size_t(size) * std::size_t(size) * 4);
     for (std::size_t i = 0; i < std::size_t(size) * std::size_t(size); ++i) {
         for (int k = 0; k < 3; ++k) out[i * 4 + std::size_t(k)] = std::uint8_t(rgb[i * 3 + std::size_t(k)] * 0.85);
@@ -89,6 +89,15 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half) {
                 for (std::size_t i = 1; i < road.pts.size(); ++i)
                     stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
             }
+    if (texel <= 256.0) {
+        for (const auto& [key, district] : plan.metro().districts()) {
+            const auto cell = layoutCentre(district.cell);
+            if (glm::any(glm::greaterThan(glm::abs(cell - origin), glm::dvec2(half + kLayoutSize)))) continue;
+            for (const auto& seam : metroSeams(plan, district.cell))
+                stroke(seam.pts.front(), seam.pts.back(), .25,
+                       [](glm::dvec2) { return glm::dvec3(.69, .72, .68); });
+        }
+    }
     for (const MetroRoad& road : plan.metro().roads()) {
         const bool arterial = road.kind == MetroRoadKind::Arterial;
         stroke(road.a, road.b, arterial ? 0.4 : 0.8,

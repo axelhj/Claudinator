@@ -18,15 +18,16 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
                 CHECK(plan.land(p).cultivation == 1.0);
                 CHECK(plan.land(p).heath == 0.0);
             }
-    // Far out on the mainland: mostly wild, some of it heath, much of it forest.
+    // Sample the mainland beyond the planned city footprint and the towns' farm belts.
     int land = 0, wild = 0, heath = 0, forest = 0, farmed = 0;
-    for (int j = -20; j <= 20; ++j)
-        for (int i = -20; i <= 20; ++i) {
+    for (int j = -35; j <= 35; ++j)
+        for (int i = -35; i <= 35; ++i) {
             const glm::dvec2 p = plan.island().mainCentre() + glm::dvec2(i, j) * 1100.0;
             double out = 1e18;  // from the nearest town's roads
             for (const town::RoadNet::Box& b : roads.towns)
                 out = std::min(out, glm::length(glm::max(glm::max(b.lo - p, p - b.hi), glm::dvec2(0.0))));
-            if (out < 2.0 * town::kFarmBelt || plan.island().shore(p) < 50.0) continue;
+            if (out < 2.0 * town::kFarmBelt || plan.island().shore(p) < 50.0 ||
+                plan.metro().district(p) != town::District::Rural) continue;
             ++land;
             const town::Land l = plan.land(p);
             CHECK(l.cultivation <= 0.5);

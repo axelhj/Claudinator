@@ -212,6 +212,36 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK_FALSE(world::farTiles(grid::cellOrigin(edge), frame.bounds).empty());
 }
 
+TEST_CASE("metro: borough connectors carry local streets and building lots to both sides") {
+    for (const int seed : {42, 43}) {
+        CAPTURE(seed);
+        const town::Plan plan(town::catalogue(seed)[town::kMetroRegion]);
+        const auto core = town::layoutAt(plan.metro().metros().front().centre);
+        int developed = 0;
+        for (const glm::ivec2 dir : {glm::ivec2(1, 0), glm::ivec2(0, 1), glm::ivec2(-1, 0), glm::ivec2(0, -1)}) {
+            const auto across = core + dir;
+            const auto a = plan.layout(core), b = plan.layout(across);
+            if (!a || !b) continue;
+            const auto neighbours = town::metroSeams(plan, across);
+            for (const auto& road : town::metroSeams(plan, core)) {
+                const auto seam = road.pts.front();
+                const auto mate = std::find_if(neighbours.begin(), neighbours.end(), [&](const town::Road& other) {
+                    return other.pts.front() == seam;
+                });
+                if (mate == neighbours.end()) continue;
+                const auto frontage = [&](const town::LayoutTile& layout, const town::Road& link) {
+                    return std::any_of(layout.plots.begin(), layout.plots.end(), [&](const town::Plot& p) {
+                        return glm::distance(seam, p.centre) < 225.0 &&
+                               town::segmentDistance(p.centre, seam, link.pts.back()) < 50.0;
+                    });
+                };
+                developed += frontage(*a, road) && frontage(*b, *mate);
+            }
+        }
+        CHECK(developed >= 2);
+    }
+}
+
 TEST_CASE("metro: the downtown can be built even when the preferred site is mountainous") {
     const town::Plan plan(town::catalogue(43)[town::kMetroRegion]);
     REQUIRE(plan.metro().metros().size() == 1);

@@ -26,13 +26,16 @@ occurred at world x/z (-261.0, -145.2). Power state was not recorded.
 | Megacity descent, before layout updates | 520 m/s | 75 | 13.33 / 32.08 / 39.12 | 1010 | 190.4 MiB |
 | Megacity descent, with layout updates | 520 m/s | 68 | 14.71 / 33.11 / 36.48 | 1032 | 185.3 MiB |
 | Megacity descent, budgeted streaming and depth pre-pass | 520 m/s | 79 | 12.70 / 24.12 / 42.50 | 61 | 217.4 MiB |
+| Megacity descent, connected boroughs | 520 m/s | 82 | 12.23 / 23.89 / 39.41 | 62 | 218.1 MiB |
 | Prior ring road, 3.2 m over the road | 22 m/s | 44 | — / 27.70 / 36.87 | 3 | 151.7 MiB |
 
 The fixed-detail street run meets 60 FPS and p99 below 28 ms. On the budgeted descent, GPU mesh drawing averaged 9.87 ms and peaked at
 18.15 ms at p99. Over the final kilometre it averaged 15.06 ms, and streaming
 handed the renderer 2.16 MiB per frame on average (12.47 MiB peak). That stretch
 averaged 20.44 ms per frame and included a 42.50 ms spike. The run used the
-borough layout under development. The steady-state view ranges are unchanged.
+borough layout under development. With the finished layout, the final kilometre
+averaged 19.58 ms per frame and 2.06 MiB per frame dispatched to the renderer,
+with an 11.17 MiB upload peak. The steady-state view ranges are unchanged.
 Use `--seed 42 --region 1 --view megacity --flyover-descent --shot PATH` for the
 descent from 1,550 m to 120 m above the city centre's ground elevation.
 
@@ -45,7 +48,9 @@ track planning and a coarse first pass over the outer skyline brought startup to
 8.32 s on the same route. The plan took 2.98 s and initial far coverage was ready
 2.15 s into streaming. The game presents with the nearest detailed cells and
 coarse outer coverage, then refines the outer skyline during play. The target
-is 5.5 s.
+is 5.5 s. A repeat with the finished borough layout reached the first presented
+frame in 8.09 s, with the plan ready in 3.03 s and far coverage ready 2.07 s into
+initial streaming.
 
 Run `--seed 42 --flyover --shot PATH` and add `--view megacity` for the
 megacity. The road run used a temporary camera along 1 km from arc length

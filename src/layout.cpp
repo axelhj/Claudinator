@@ -11,16 +11,19 @@
 namespace town {
 namespace {
 
-void connectStreet(RoadNet& net, const terrain::Island& land, std::size_t collector, int town) {
-    if (collector == 0) return;
+void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::size_t targetBegin,
+                   std::size_t targetEnd, int town, bool seam = false) {
+    const auto& land = plan.island();
     const auto& road = net.roads[collector];
     glm::dvec2 a, b;
     double best = 660.0;
     std::size_t target = net.roads.size(), segment = 0;
-    for (const glm::dvec2 from : {road.pts.front(), road.pts.back()})
-        for (std::size_t j = 0; j < collector; ++j) {
+    const std::array ends{road.pts.front(), road.pts.back()};
+    for (const glm::dvec2 from : std::span(ends).subspan(seam ? 1 : 0))
+        for (std::size_t j = targetBegin; j < targetEnd; ++j) {
             const Road& next = net.roads[j];
-            if (next.kind == RoadKind::Highway || next.kind == RoadKind::Street) continue;
+            if (next.kind == RoadKind::Highway || (!seam && next.kind == RoadKind::Street)) continue;
+            if (seam && next.hood < 0 && next.kind != RoadKind::Arterial) continue;
             for (std::size_t k = 1; k < next.pts.size(); ++k) {
                 const glm::dvec2 p = next.pts[k - 1], d = next.pts[k] - p;
                 const double len2 = glm::dot(d, d);
@@ -33,7 +36,8 @@ void connectStreet(RoadNet& net, const terrain::Island& land, std::size_t collec
     if (target == net.roads.size()) return;
     for (int i = 0; i <= 8; ++i) {
         const glm::dvec2 p = glm::mix(a, b, i / 8.0);
-        if (land.shore(p) < 70.0 || slopeAt(land, p) > 0.14) return;
+        if (land.shore(p) < 70.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
+            plan.onHarbour(p, 20.0) || plan.nearRail(p, 25.0)) return;
     }
     auto& points = net.roads[target].pts;
     if (glm::distance(points[segment - 1], b) > 1e-6 && glm::distance(points[segment], b) > 1e-6)
@@ -41,44 +45,53 @@ void connectStreet(RoadNet& net, const terrain::Island& land, std::size_t collec
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
 
-void seamRoads(RoadNet& net, const Plan& plan, glm::ivec2 cell, const DistrictTile& district) {
+}  // namespace
+
+std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
+    std::vector<Road> roads;
+    const auto* district = plan.metro().tile(cell);
     const auto urban = [](const DistrictTile* d) {
         return d && d->use != District::Docks && d->use != District::Airport;
     };
-    if (!urban(&district)) return;
+    if (!urban(district)) return roads;
     const auto lo = glm::dvec2(cell) * kLayoutSize;
     for (const glm::ivec2 dir : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
         const auto adjacent = cell + dir;
         const auto* neighbour = plan.metro().tile(adjacent);
-        if (!urban(neighbour) || neighbour->metro != district.metro) continue;
+        if (!urban(neighbour) || neighbour->metro != district->metro) continue;
         const bool horizontal = dir.x != 0;
         const auto base = glm::min(cell, adjacent);
         Rng r(rng::hash(plan.seed(), 0x5E4A, base.x, base.y, int(horizontal)));
         const glm::dvec2 normal(dir);
-        for (float slot : {.31f, .69f}) {
+        for (float slot : {.19f, .51f, .82f}) {
             const double offset = (slot + r.uniform(-.045f, .045f)) * kLayoutSize;
+            const glm::dvec2 tangent(-normal.y, normal.x);
+            const auto across = glm::normalize(normal + tangent * double(r.uniform(-.22f, .22f)));
             const auto seam = lo + (horizontal ? glm::dvec2(dir.x > 0 ? kLayoutSize : 0.0, offset)
                                                : glm::dvec2(offset, dir.y > 0 ? kLayoutSize : 0.0));
-            constexpr double reach = 259.0;
+            constexpr double reach = 350.0;
             const auto clear = [&](glm::dvec2 p) {
                 return plan.island().shore(p) >= 180.0 && !plan.onAirfield(p, 40.0) &&
                        !plan.onHarbour(p, 35.0) && !plan.nearRail(p, 55.0);
             };
             bool build = true;
-            double prior = plan.island().ground(seam - normal * reach);
+            double prior = plan.island().ground(seam - across * reach);
             for (int k = -8; k <= 8 && build; ++k) {
-                const auto p = seam + normal * (reach * k / 8.0);
+                const auto p = seam + across * (reach * k / 8.0);
                 const double h = plan.island().ground(p);
                 build = clear(p) && std::abs(h - prior) / (reach / 8.0) <= kMetroArterialGrade;
                 prior = h;
             }
             if (!build) continue;
-            const int town = plan.metro().metros()[district.metro].town;
-            net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false,
-                                 {seam, seam - normal * (reach / 2.0), seam - normal * reach}, 0, town});
+            const int town = plan.metro().metros()[district->metro].town;
+            roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false,
+                                 {seam, seam - across * (reach / 2.0), seam - across * reach}, 0, town});
         }
     }
+    return roads;
 }
+
+namespace {
 
 LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     LayoutTile out{};
@@ -99,7 +112,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         net.roads.back().pts.push_back(b);
     }
     if (district && district->use != District::Docks && district->use != District::Airport) {
-        seamRoads(net, plan, cell, *district);
+        const std::size_t seamBegin = net.roads.size();
+        auto seams = metroSeams(plan, cell);
+        for (auto& road : seams) net.roads.push_back(std::move(road));
+        const std::size_t seamEnd = net.roads.size();
         const auto& land = plan.island();
         const int town = metro.metros()[district->metro].town;
         const bool tallDistrict = district->use == District::InnerResidential || district->use == District::Midtown;
@@ -121,7 +137,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.centre = p;
                 hood.town = town;
                 hood.angle = double(r.below(12)) * std::numbers::pi / 12.0;
-                hood.reach = pitch * r.uniform(0.46f, 0.57f);
+                hood.reach = pitch * r.uniform(0.59f, 0.70f);
                 hood.zone = zone;
                 hood.density = district->use == District::Upscale ? 0.55f : 0.9f;
                 hood.dense = district->use == District::InnerResidential;
@@ -140,11 +156,14 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }
-            if (first < net.roads.size()) connectStreet(net, land, first, town);
+            if (first < net.roads.size()) connectStreet(net, plan, first, 0, first, town);
             if (square) net.squares.push_back(*square);
         }
+        const std::size_t localEnd = net.roads.size();
+        for (std::size_t i = seamBegin; i < seamEnd; ++i)
+            connectStreet(net, plan, i, seamEnd, localEnd, town, true);
         nodeCrossings(net, false);
-        if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net);
+        if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net, true);
         std::erase_if(out.plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic) return true;
             for (int i = 0; i < 4; ++i) {

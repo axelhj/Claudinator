@@ -25,6 +25,7 @@ constexpr View kViews[] = {
     {"continent", {0.0f, 74000.0f, 0.0f}, {0.0f, 0.0f, -100000.0f}},
     {"outer-coast", {38000.0f, 3500.0f, 4000.0f}, {0.0f, 800.0f, 0.0f}},
     {"megacity-wide", {7000.0f, 1050.0f, -11000.0f}, {0.0f, 30.0f, 0.0f}},
+    {"megacity-boundary", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the megacity suburbs
     {"megacity", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},  // add the active megacity centre

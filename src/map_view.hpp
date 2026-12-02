@@ -27,9 +27,24 @@ public:
 
     explicit MapView(const town::Plan& plan)
         : plan_(plan), half_{plan.bounds().mapHalf(), town::kMapHalf}, planHalf_(plan.bounds().half()),
-          highways_(town::mapHighways(plan)) {}
+          highways_(town::mapHighways(plan)) {
+        if (!plan.metro().metros().empty()) {
+            const auto& metro = plan.metro().metros().front();
+            origins_[2] = metro.centre;
+            half_[2] = metro.radius * 2.4;
+        }
+    }
 
     bool open() const { return open_; }
+    bool captureReady() const {
+        if (!open_) return false;
+        const ImVec2 size = ImGui::GetIO().DisplaySize;
+        const glm::dvec2 half = glm::dvec2(size.x, size.y) * (.5 * mpp_);
+        const bool backdrop = metroCovers(half) ? bool(layers_[2].tex) : bool(layers_[0].tex);
+        return backdrop && (std::max(half.x, half.y) > kMapStreetHalf ||
+               (glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
+                glm::all(glm::lessThanEqual(centre_ + half, localRoads_.hi))));
+    }
     // Opens on the player (about 2.5 km tall), or closes.
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
@@ -39,7 +54,6 @@ public:
     // Draws the open map over everything; facing: the player's view direction (xz).
     void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips, double compassRange) {
         if (!open_) return;
-        upload();
         ImGuiIO& io = ImGui::GetIO();
         const ImVec2 size = io.DisplaySize;
         const glm::dvec2 mid(size.x * 0.5, size.y * 0.5);
@@ -73,22 +87,26 @@ public:
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
 
+        const glm::dvec2 viewHalf = mid * mpp_;
+        const bool useMetro = half_[2] > 0.0 && glm::all(glm::lessThan(glm::abs(centre_ - origins_[2]), viewHalf + half_[2]));
+        if (useMetro) request(2);
+        if (!metroCovers(viewHalf)) request(0);
+        if (std::max(viewHalf.x, viewHalf.y) <= half_[1] && !metroCovers(viewHalf)) request(1);
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
-        for (int i = 0; i < 2; ++i) {  // the world, then the town's square over it (fading out
+        for (int i = 0; i < 3; ++i) {  // the world, then the town and megacity (fading out
             // as it is shrunk past its detail, its thin roads too thin)
-            const float alpha = i == 0 ? 1.0f : float(std::clamp((32.0 - mpp_) / 16.0, 0.0, 1.0));
+            const float alpha = i == 1 ? float(std::clamp((32.0 - mpp_) / 16.0, 0.0, 1.0)) : 1.0f;
             if (!layers_[i].tex || alpha <= 0.0f) continue;
             // The layer's square on the screen, clipped to it.
-            const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), glm::dvec2(-half_[i]));
-            const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), glm::dvec2(half_[i]));
+            const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), origins_[i] - half_[i]);
+            const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), origins_[i] + half_[i]);
             if (lo.x >= hi.x || lo.y >= hi.y) continue;
-            const glm::dvec2 a = town::mapPixel(lo, kSize, half_[i]) / double(kSize), b = town::mapPixel(hi, kSize, half_[i]) / double(kSize);
+            const glm::dvec2 a = town::mapPixel(lo - origins_[i], kSize, half_[i]) / double(kSize), b = town::mapPixel(hi - origins_[i], kSize, half_[i]) / double(kSize);
             dl->AddImage(ImTextureID(std::uintptr_t(layers_[i].tex.get())), screen(lo), screen(hi), {float(a.x), float(a.y)}, {float(b.x), float(b.y)},
                          IM_COL32(255, 255, 255, int(alpha * 255.0f)));
         }
         // Use the same generated streets as the compass, including while the images load.
-        const glm::dvec2 viewHalf = mid * mpp_;
         const bool localView = std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf;
         if (localView || compassRange <= kStreetRange) {
             updateRoads(localView ? centre_ : player, localView ? viewHalf : glm::dvec2(compassRange));
@@ -118,7 +136,7 @@ public:
             dl->AddLine(a, b, IM_COL32(23, 27, 35, 255), width + 2.0f);
             dl->AddLine(a, b, IM_COL32(183, 190, 197, 255), width);
         }
-        if (!layers_[0].tex && !layers_[1].tex) {
+        if (!layers_[0].tex && !layers_[1].tex && (!useMetro || !layers_[2].tex)) {
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         }
         for (const missions::Blip& b : blips) {
@@ -241,7 +259,11 @@ private:
         gl::Texture tex;
     };
     const town::Plan& plan_;
-    const double half_[2];
+    double half_[3];
+    glm::dvec2 origins_[3]{{0, 0}, {0, 0}, {0, 0}};
+    bool metroCovers(glm::dvec2 viewHalf) const {
+        return half_[2] > 0.0 && glm::all(glm::lessThanEqual(glm::abs(centre_ - origins_[2]) + viewHalf, glm::dvec2(half_[2])));
+    }
     const glm::dvec2 planHalf_;
 
     static constexpr double kStreetRange = 880.0;
@@ -300,24 +322,21 @@ private:
 
     void request(int i) {
         Layer& layer = layers_[i];
+        const int size = i == 2 ? 1024 : kSize;
         if (!layer.tex && !layer.pending.valid())
-            layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i]] {
-                return town::mapImage(*plan, kSize, half);
+            layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i], origin = origins_[i], size] {
+                return town::mapImage(*plan, size, half, origin);
             });
-        upload(layer);
+        upload(layer, size);
     }
-    void upload() {
-        request(0);
-        request(1);
-    }
-    static void upload(Layer& l) {
+    static void upload(Layer& l, int size) {
         if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         const std::vector<std::uint8_t> rgba = l.pending.get();
         GLuint id = 0;
         glCreateTextures(GL_TEXTURE_2D, 1, &id);
         l.tex = gl::Texture(id);
-        glTextureStorage2D(id, 1 + int(std::log2(double(kSize))), GL_RGBA8, kSize, kSize);
-        glTextureSubImage2D(id, 0, 0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glTextureStorage2D(id, 1 + int(std::log2(double(size))), GL_RGBA8, size, size);
+        glTextureSubImage2D(id, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         glGenerateTextureMipmap(id);
         glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -325,7 +344,7 @@ private:
         glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
-    Layer layers_[2];
+    Layer layers_[3];
     std::size_t nextHarbour_ = 0, nextAirport_ = 0;
     std::vector<town::MapLine> highways_;
     bool open_ = false;

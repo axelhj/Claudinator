@@ -144,6 +144,15 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
     const auto* district = metro.tile(town::layoutAt(origin + size * .5));
     if (!district || district->use == town::District::Docks || district->use == town::District::Airport) return;
     const auto sites = quarters(plan.seed(), district->cell);
+    for (const auto& road : town::metroSeams(plan, district->cell)) {
+        roadRibbon(out, surface, road.pts.front() - origin, road.pts.back() - origin, road.width, false);
+        const auto tail = road.pts.back();
+        const auto nearest = std::min_element(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+            return glm::distance(a, tail) < glm::distance(b, tail);
+        });
+        if (plan.island().shore(*nearest) > 180.0)
+            roadRibbon(out, surface, tail - origin, *nearest - origin, road.width, false);
+    }
     for (std::size_t i = 1; i < sites.size(); ++i) {
         const auto a = sites[i];
         if (plan.island().shore(a) < 160.0 || town::slopeAt(plan.island(), a) > .14) continue;
@@ -200,6 +209,33 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                 if (hi - lo > kMaxPadDrop) return std::nullopt;
                 return glm::vec2(lo - 0.4, hi);
             };
+            const auto seams = size == town::kLayoutSize ? town::metroSeams(plan, {x, z}) : std::vector<town::Road>{};
+            const auto awayFromSeams = [&](glm::dvec2 p, double room) {
+                return std::none_of(seams.begin(), seams.end(), [&](const town::Road& road) {
+                    return town::segmentDistance(p, road.pts.front(), road.pts.back()) < 50.0 + room;
+                });
+            };
+            for (const auto& road : seams) {
+                const auto a = road.pts.front(), b = road.pts.back();
+                const auto along = glm::normalize(b - a);
+                const glm::dvec2 side(-along.y, along.x);
+                for (double offset = 19.0; offset < glm::distance(a, b) - 16.0; offset += 32.0)
+                    for (const double sign : {-1.0, 1.0}) {
+                        const auto base = a + along * offset + side * (sign * 24.0);
+                        Rng frontage(rng::hash(plan.seed(), 0x5E4F, int(base.x), int(base.y)));
+                        if (frontage.chance(.12f)) continue;
+                        const auto p = base + along * double(frontage.uniform(-4.0f, 4.0f)) + side * double(frontage.uniform(-4.0f, 4.0f));
+                        const float w = frontage.uniform(7.5f, 12.0f), d = frontage.uniform(7.5f, 12.0f);
+                        if (!open(p, std::hypot(w, d))) continue;
+                        const auto foundation = pad(p, {w, 0.0}, {0.0, d});
+                        if (!foundation) continue;
+                        const float h = frontage.uniform(4.0f, 9.0f), tone = frontage.uniform(.55f, .95f);
+                        const glm::vec2 at(p - origin);
+                        mesh.surface = {Material::Concrete, glm::vec3(.62f, .59f, .56f) * tone};
+                        mesh.box({at.x, (foundation->x + foundation->y + h) * .5f, at.y},
+                                 {w, (foundation->y + h - foundation->x) * .5f, d}, kNoBottom);
+                    }
+            }
             // Low rows give the tall buildings a continuous city beneath them. Leave lanes
             // between rows and occasional parks, with wider spacing around the warehouses.
             if (shape.blocks > 0 && tile->use != town::District::Docks) {
@@ -220,7 +256,8 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                         const float h = rows.uniform(leafy ? 3.2f : 4.5f, leafy ? 6.8f : 11.0f);
                         const float tone = rows.uniform(.68f, 1.35f);
                         const bool park = rows.chance(leafy ? 0.15f : 0.07f);
-                        if (park || !open(p, std::hypot(longHalf, shortHalf))) continue;
+                        const double room = std::hypot(longHalf, shortHalf);
+                        if (park || !awayFromSeams(p, room) || !open(p, room)) continue;
                         const auto foundation = pad(p, u * double(longHalf), v * double(shortHalf));
                         if (!foundation) continue;
                         const float base = foundation->x, top = foundation->y + h;
@@ -251,7 +288,7 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                 const glm::dvec2 p = centres[i % centres.size()] + glm::dvec2(px, pz);
                 const float h = r.uniform(shape.heightMin, shape.heightMax), w = r.uniform(shape.halfMin, shape.halfMax);
                 const float tint = r.uniform(0.42f, 0.7f);
-                if (!open(p, w * 1.25f)) continue;
+                if (!awayFromSeams(p, w * 1.25f) || !open(p, w * 1.25f)) continue;
                 mesh.surface = {i % 3 == 0 ? Material::Brick : Material::Concrete, glm::vec3(tint)};
                 const auto foundation = pad(p, {w, 0.0}, {0.0, w * .8});
                 if (!foundation) continue;

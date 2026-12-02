@@ -59,7 +59,7 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 // fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp);
-// paved: 1 on downtown ground (src/gen/city_ground.hpp), concrete slabs there.
+// paved: positive for concrete slabs, negative for distant urban ground coverage.
 TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved, vec3 tint) {
     vec2 world = pos.xz + uRenderOrigin;
     // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
@@ -180,7 +180,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
         t.occlusion = mix(t.occlusion, ao, rock);
         t.n = normalize(mix(t.n, rn, rock));
     }
-    if (paved > 0.0) {  // 4 m concrete slabs, each its own tone, darker joints
+    if (paved < 0.0) {
+        // At borough scale the ground blends roofs, paving and planted spaces into one tone.
+        float urban = min(-paved, 1.0) * (1.0 - sand) * (1.0 - rock);
+        vec3 city = vec3(.123, .117, .109) * mix(.79, 1.15, n3);
+        t.albedo = mix(t.albedo, city, urban);
+    } else if (paved > 0.0) {  // 4 m concrete slabs, each its own tone, darker joints
         float p = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
         vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));
         vec4 cD = texture(uDetail, vec3(uv, float(kConcreteLayer)));
