@@ -81,6 +81,13 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
         const town::Crop c = town::cropOf(f, f.fieldOf(p));
         if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
     }
+    const auto district = plan.metro().district(p);
+    if (district != town::District::Rural && district != town::District::Airport && district != town::District::Docks) {
+        const bool compact = district == town::District::Downtown || district == town::District::Midtown ||
+                             district == town::District::InnerResidential || district == town::District::Commercial;
+        const glm::vec3 buildings(.86f, .59f, 1.95f);
+        tint = glm::mix(tint, buildings, (compact ? .83f : .59f) * (1.0f - .65f * forest));
+    }
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
 }
 

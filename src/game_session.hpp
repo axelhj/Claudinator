@@ -130,6 +130,12 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
         at.pos += offset;
         at.target += offset;
+        if (name == "metro-street") {
+            float yaw = 0.0f;
+            const auto sidewalk = Play::onSidewalk(game.world.plan(), centre, yaw);
+            at.pos = {float(sidewalk.x), 1.65f, float(sidewalk.y)};
+            at.target = at.pos + glm::vec3(std::sin(yaw) * 55.0f, 0.0f, -std::cos(yaw) * 55.0f);
+        }
     }
     return at;
 }

@@ -1,6 +1,7 @@
 #include "gen/metro_skyline.hpp"
 
 #include "gen/terrain_drape.hpp"
+#include "gen/facade.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
@@ -121,21 +122,52 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                 const double sx = r.uniform(0.34f, 0.66f), sz = r.uniform(0.34f, 0.66f);
                 centres[j] = tileOrigin + glm::dvec2(j % side + sx, j / side + sz) * pitch;
             }
+            const auto open = [&](glm::dvec2 p, float clearance) {
+                if (p.x < origin.x || p.x >= origin.x + size || p.y < origin.y || p.y >= origin.y + size ||
+                    plan.island().shore(p) < 120.0 || town::hoodAt(plan.island(), plan.hoods(), p).hood >= 0 ||
+                    town::slopeAt(plan.island(), p) > 0.12 || plan.onAirfield(p, clearance) ||
+                    plan.onHarbour(p, clearance) || plan.nearRail(p, clearance)) return false;
+                return std::none_of(roads.begin(), roads.end(), [&](std::size_t id) {
+                    const auto& road = metro.roads()[id];
+                    return town::segmentDistance(p, road.a, road.b) < 13.0 + clearance;
+                });
+            };
+            // Group low roofs along residential blocks for the high-altitude view.
+            if (shape.blocks > 0 && tile->use != town::District::Docks) {
+                Rng rows(rng::hash(plan.seed(), 0x7EA4, x, z));
+                for (const auto c : centres) {
+                    const bool alongX = rows.uniform() < .5f;
+                    for (int block = 0; block < 6; ++block) {
+                        const double along = (block % 2 - .5) * 146.0, across = (block / 2 - 1) * 72.0;
+                        const auto p = c + (alongX ? glm::dvec2(along, across) : glm::dvec2(across, along));
+                        const float longHalf = rows.uniform(40.0f, 63.0f), shortHalf = rows.uniform(16.0f, 26.0f);
+                        const float w = alongX ? longHalf : shortHalf, d = alongX ? shortHalf : longHalf;
+                        if (!open(p, std::max(w, d))) continue;
+                        const float h = rows.uniform(2.4f, 6.7f);
+                        const float ground = float(plan.island().ground(p));
+                        const glm::vec2 at(p - origin);
+                        mesh.surface = {Material::Concrete, glm::vec3(.50f, .47f, .43f) * rows.uniform(.72f, 1.33f)};
+                        mesh.box({at.x, ground + h * .5f - .8f, at.y}, {w, h * .5f + .8f, d}, kNoBottom);
+                    }
+                }
+            }
             for (int i = 0; i < shape.blocks; ++i) {
                 const double px = r.uniform(-140.0f, 140.0f), pz = r.uniform(-140.0f, 140.0f);
                 const glm::dvec2 p = centres[i % centres.size()] + glm::dvec2(px, pz);
                 const float h = r.uniform(shape.heightMin, shape.heightMax), w = r.uniform(shape.halfMin, shape.halfMax);
                 const float tint = r.uniform(0.42f, 0.7f);
-                if (p.x < origin.x || p.x >= origin.x + size || p.y < origin.y || p.y >= origin.y + size ||
-                    plan.island().shore(p) < 120.0 || town::hoodAt(plan.island(), plan.hoods(), p).hood >= 0 ||
-                    town::slopeAt(plan.island(), p) > 0.12) continue;
-                if (std::any_of(roads.begin(), roads.end(), [&](std::size_t id) {
-                    const auto& road = metro.roads()[id];
-                    return town::segmentDistance(p, road.a, road.b) < 13.0 + 1.25 * w;
-                })) continue;
+                if (!open(p, w * 1.25f)) continue;
                 mesh.surface = {i % 3 == 0 ? Material::Brick : Material::Concrete, glm::vec3(tint)};
                 const float ground = float(plan.island().ground(p));
-                mesh.box({float(p.x - origin.x), ground + h * 0.5f - 0.5f, float(p.y - origin.y)}, {w, h * 0.5f + 0.5f, w * 0.8f});
+                const glm::vec2 at(p - origin);
+                const float baseHeight = h > 32.0f && i % 3 == 0 ? h * .86f : h;
+                if (h > 14.0f)
+                    mesh.windowId = paintedFacadeId(3.0f, 3.65f, defaultWindow(WindowKind::Ribbon), unsigned(i) & 3u);
+                mesh.box({at.x, ground + baseHeight * 0.5f - .5f, at.y}, {w, baseHeight * .5f + .5f, w * .8f}, kNoBottom & ~kTop);
+                mesh.windowId = 0;
+                mesh.box({at.x, ground + baseHeight - .22f, at.y}, {w, .22f, w * .8f}, kTop);
+                if (baseHeight < h)
+                    mesh.box({at.x, ground + (baseHeight + h) * .5f, at.y}, {w * .72f, (h - baseHeight) * .5f, w * .67f}, kNoBottom);
             }
         }
 }

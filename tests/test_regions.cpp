@@ -9,6 +9,8 @@
 
 #include <doctest.h>
 
+#include <unordered_set>
+
 TEST_CASE("region catalogue: deterministic local frames and wide separation") {
     const auto regions = town::catalogue(42);
     const auto repeat = town::catalogue(42);
@@ -78,11 +80,29 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     }
     CHECK((city && town && village && linked && unlinked));
     const auto& metro = plan.metro();
-    REQUIRE(metro.metros().size() > 1);
+    REQUIRE(metro.metros().size() == 1);
     const auto& primary = metro.metros().front();
     CHECK(primary.population == 12000000);
     CHECK(primary.radius >= 30000.0);
     CHECK(metro.district(primary.centre) == town::District::Downtown);
+    MESSAGE(primary.centres.size() << " connected metro centres across " << metro.districts().size() << " districts");
+    REQUIRE(primary.centres.size() >= 4);
+    for (const auto& nucleus : primary.centres) {
+        CHECK(metro.district(nucleus) == town::District::Downtown);
+        CHECK(glm::distance(nucleus, primary.centre) < 22500.0);
+        CHECK(std::any_of(metro.roads().begin(), metro.roads().end(), [&](const town::MetroRoad& road) {
+            return glm::distance(road.a, nucleus) < 1e-4 || glm::distance(road.b, nucleus) < 1e-4;
+        }));
+    }
+    const auto key = [](glm::ivec2 cell) { return grid::pack(cell.x, cell.y); };
+    std::unordered_set<std::uint64_t> seen{key(town::layoutAt(primary.centre))};
+    std::vector<glm::ivec2> pending{town::layoutAt(primary.centre)};
+    for (std::size_t n = 0; n < pending.size(); ++n)
+        for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            const auto next = pending[n] + d;
+            if (metro.tile(next) && seen.insert(key(next)).second) pending.push_back(next);
+        }
+    CHECK(seen.size() == metro.districts().size());
     std::array<int, std::size_t(town::District::Count)> uses{};
     for (const auto& entry : metro.districts())
         if (entry.second.metro == 0) ++uses[std::size_t(entry.second.use)];
@@ -127,6 +147,21 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK(a->hoods.size() > 5);
     REQUIRE(a->plots.size() > 50);
     CHECK(b->plots.size() > 50);
+    const double sharedX = (double(core.x) + 1.0) * town::kLayoutSize;
+    std::vector<double> westEnds, eastEnds;
+    const auto exits = [&](const town::LayoutTile& tile, std::vector<double>& into) {
+        for (const auto& road : tile.roads) {
+            if (road.kind != town::RoadKind::Collector || road.hood >= 0) continue;
+            for (const auto& end : {road.pts.front(), road.pts.back()})
+                if (std::abs(end.x - sharedX) < 1e-5) into.push_back(end.y);
+        }
+        std::sort(into.begin(), into.end());
+        into.erase(std::unique(into.begin(), into.end()), into.end());
+    };
+    exits(*a, westEnds);
+    exits(*b, eastEnds);
+    CHECK_FALSE(westEnds.empty());
+    CHECK(westEnds == eastEnds);
     for (const auto& plot : a->plots) CHECK(town::layoutAt(plot.centre) == core);
     const auto lo = glm::dvec2(core) * town::kLayoutSize;
     const auto query = plan.roadsNear(lo, lo + town::kLayoutSize);

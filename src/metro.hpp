@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <span>
 #include <vector>
 
 namespace terrain { class Island; }
@@ -15,6 +16,7 @@ namespace terrain { class Island; }
 namespace town {
 
 struct Town;
+struct Airfield;
 
 inline constexpr double kLayoutSize = 2048.0;
 inline constexpr double kMetroHighwayGrade = 0.075, kMetroArterialGrade = 0.10;
@@ -29,6 +31,7 @@ struct Metro {
     int population;
     glm::dvec2 centre;
     double radius;
+    std::vector<glm::dvec2> centres;
 };
 
 struct DistrictTile {
@@ -58,13 +61,13 @@ public:
     const std::vector<std::size_t>& roadsIn(glm::ivec2 cell) const;
 
 private:
-    friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds);
+    friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds, std::span<const Airfield>);
     std::vector<Metro> metros_;
     std::unordered_map<std::uint64_t, DistrictTile> districts_;
     std::vector<MetroRoad> roads_;
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> roadIndex_;
 };
 
-MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds);
+MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds, std::span<const Airfield> fields = {});
 
 }  // namespace town

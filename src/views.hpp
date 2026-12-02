@@ -21,6 +21,8 @@ constexpr View kViews[] = {
     {"sailboat", {17.0f, 2.4f, 80.0f}, {13.9f, 1.5f, 92.0f}},
     {"marina", {77.0f, 34.0f, 112.0f}, {0.0f, 2.0f, 16.0f}},
     {"outer-coast", {38000.0f, 3500.0f, 4000.0f}, {0.0f, 800.0f, 0.0f}},
+    {"metro-wide", {7000.0f, 1050.0f, -11000.0f}, {0.0f, 30.0f, 0.0f}},
+    {"metro-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"metro-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the metro suburbs
     {"metro", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},  // add the active metro centre
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},

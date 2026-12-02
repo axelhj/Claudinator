@@ -93,9 +93,9 @@ private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
+    std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     MetroLayout metro_;
     LayoutCache layouts_;
-    std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     std::vector<Harbour> harbours_;
     RoadNet roads_;
     Railway rail_;

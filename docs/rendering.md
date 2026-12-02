@@ -7,7 +7,7 @@ How the world is drawn and streamed, and why it is drawn that way.
 ### Renderer (kept small)
 - **Lighting:**
   - Forward PBR with 2 shadow cascades, to 40 m and 320 m (trees past 40 m use medium-detail meshes
-    for shadows, up to 270 m), so tree shadows reach well out (flyover 62 fps, p99 25 ms).
+    for shadows, up to 270 m), so tree shadows reach well out (home flyover 61 fps, p99 26 ms).
   - A Preetham sky, an env cubemap and SH.
   - 4× MSAA and ACES tonemapping at an exposure of 0.85 (a moodier day), then a film grade
     (`tonemap.frag: grade`): the sky's blues desaturated 42 % and the foliage's greens 32 %,
@@ -76,9 +76,10 @@ the rings. At 550 m the active ring fits within about 1.6 km and contains coarse
 
 Far tiles extend coverage beyond the cell rings. They use 2 km and 8 km grids with
 coarse forest, major roads and buildings. A metro tile uses approximate blocks to suggest
-the skyline before neighbourhood geometry streams in. These blocks currently look too
-boxy. They need more varied rooflines and restrained façade detail within the far-tile
-budget. The `metro-skyline` view shows the transition. Use `--lod-tint` to see cell
+the skyline before neighbourhood geometry streams in. Groups of low roofs, stepped
+towers and painted windows suggest built-up districts. Terrain tint keeps the broad
+urban footprint visible between those groups. The `metro-wide` view shows the footprint
+and `metro-skyline` shows the transition. Use `--lod-tint` to see cell
 levels in red, green and blue.
 
 ### Streaming (`world`, `cell_meshes`)
