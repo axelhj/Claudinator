@@ -51,7 +51,6 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 namespace {
 using views::kViews;
 using views::View;
-constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
 bool run(const Options& opt) {
@@ -76,20 +75,16 @@ bool run(const Options& opt) {
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, showImmediately, fly = opt.flyover](town::RegionFrame frame, const View& pose, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly); });
-    };
-    const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
-        while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
-        return pending.get();
+    const auto startGame = [threads, showImmediately, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately && opt.frames >= 0](town::RegionFrame frame, const View& pose, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup); });
     };
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
-
-    std::unique_ptr<Game> game = finishGame(pending); Camera camera;
+    std::unique_ptr<Game> game = finishGame(pending, loading); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
     setUp(*view);
+    const auto initialStreaming = std::chrono::steady_clock::now();
     std::optional<StreetBenchmark> street;
     if (opt.streetBenchmark) {
         street.emplace(game->world.plan(), glm::dvec2(view->target.x, view->target.z));
@@ -100,13 +95,11 @@ bool run(const Options& opt) {
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);  // no device in automated runs
     double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
     Sounds sounds;
-    Menu menu;
-    menu.open = opt.menu() && !opt.play;
-    menu.inGame = opt.play;
-    menu.setSeed(opt.seed); TicketMenu tickets;
+    Menu menu; menu.open = opt.menu() && !opt.play;
+    menu.inGame = opt.play; menu.setSeed(opt.seed);
+    TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
-    bool sceneVisible = showImmediately;
-    bool playing = opt.play, travelled = false;
+    bool sceneVisible = showImmediately, playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
     else if (street) {
         float yaw = camera.yaw;
@@ -135,7 +128,7 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
     FrameTimeReport report;
-    const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name));
+    const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
         Play& play = game->play;
@@ -208,7 +201,7 @@ bool run(const Options& opt) {
             if (destination->region == world.plan().frame().id) { game->missions.quit(); game->arrive(destination->station, camera); }
             else {
                 auto pending = startGame(town::catalogue(game->seed)[destination->region], *view, true);
-                auto next = finishGame(pending);
+                auto next = finishGame(pending, loading);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
                 next->play.inheritInventory(play);
@@ -309,7 +302,8 @@ bool run(const Options& opt) {
             renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
             feedRenderer(renderer, *game, playing, camera, float(now));
         }
-        streamWorld(world, renderer, camera, kUploadBudget, !sceneVisible);
+        const bool loadingInitialFrame = !sceneVisible && opt.frames >= 0;
+        streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             sceneVisible = world.startupReady() && !renderer.busy() && (!playing || menu.open || play.settled());
             if (!sceneVisible) {
@@ -318,7 +312,6 @@ bool run(const Options& opt) {
                 running = running && !quitAsked;
                 continue;
             }
-            if (opt.frames >= 0) std::printf("scene ready in %.2f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - launched).count());
         }
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
@@ -349,7 +342,7 @@ bool run(const Options& opt) {
                     renderer = Renderer();
                     auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
                     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
-                    game = finishGame(next);
+                    game = finishGame(next, loading);
                     std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
                     setUp(*view);
                     running = !quitAsked;
@@ -387,6 +380,12 @@ bool run(const Options& opt) {
             running = false;
         }
         SDL_GL_SwapWindow(window);
+        if (loadingInitialFrame) {
+            const auto nowReady = std::chrono::steady_clock::now();
+            std::printf("first scene frame in %.2f s (%.2f s of initial streaming and frame presentation)\n",
+                        std::chrono::duration<double>(nowReady - launched).count(),
+                        std::chrono::duration<double>(nowReady - initialStreaming).count());
+        }
         if (streetDone) { street->print(w, h); break; }
     }
     return shotOk && (!street || street->done());  // the renderer, then teardown

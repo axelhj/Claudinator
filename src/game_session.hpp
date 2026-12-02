@@ -9,6 +9,9 @@
 #include "options.hpp"
 #include "views.hpp"
 
+#include <chrono>
+#include <future>
+
 inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     constexpr double kTownMapHalf = 8192.0;
     const town::Plan plan(frame);
@@ -24,7 +27,8 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
            gl::writePng(named("-world"), 1024, 1024, world.data());
 }
 
-inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget, bool warming) {
+inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
+    const std::size_t budget = (warming ? 16u : 4u) << 20;  // mesh bytes per frame
     const glm::dvec3 eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));
@@ -207,12 +211,16 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     views::placeView(camera, regionalView(game, view), island);
 }
 
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover) {
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup) {
+    const auto started = std::chrono::steady_clock::now();
     auto game = std::make_unique<Game>(frame, threads);
+    if (timeStartup)
+        std::printf("world and gameplay data ready in %.2f s\n",
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     glm::dvec2 at;
     double height = 0.0;
     if (flyover) {
-        const glm::vec3 p = flyoverPath(game->world.plan(), views::isMegacity(view.name)).from;
+        const glm::vec3 p = flyoverPath(game->world.plan(), views::isMegacity(view.name), descent).from;
         at = {p.x, p.z};
         height = p.y - std::max(0.0, game->world.island().ground(at));
     } else if (station && game->mainStation() >= 0) {
@@ -227,6 +235,12 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
     }
     game->world.update(at, 0, warm, height);  // first request only, before a mesh can be ready
     return game;
+}
+
+inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending,
+                                         const std::function<void()>& loading) {
+    while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
+    return pending.get();
 }
 
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,

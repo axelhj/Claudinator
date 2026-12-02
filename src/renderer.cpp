@@ -45,8 +45,8 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     long long triangles = 0;
     glBindVertexArray(vao_.get());
     // dither: 0 = whole mesh, 1 = fading in, 2 = fading out (camera pass only).
-    auto drawOne = [&](const GpuMesh& m, int dither = 0) {
-        if (m.count == 0) return;
+    auto drawOne = [&](const GpuMesh& m, int dither = 0, GLsizei skip = 0) {
+        if (m.count == skip) return;
         const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
         ++drawn;
@@ -61,11 +61,47 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glUniform1f(fadeLoc, m.fadeWeight(now_));
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
-        glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT,
-                       reinterpret_cast<const void*>(m.indexOffset));
+        glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
+                       reinterpret_cast<const void*>(m.indexOffset + std::size_t(skip) * sizeof(std::uint32_t)));
     };
+    const bool earlyCells = pass == 0 && !interior_;
+    if (earlyCells) {
+        const GLuint early = pbrSolid_.get();
+        glUseProgram(early);
+        const GLint offset = glGetUniformLocation(early, "uOffset");
+        const GLint color = glGetUniformLocation(early, "uTint");
+        std::vector<std::pair<float, const GpuMesh*>> visible;
+        for (const auto& [key, m] : cells_.cells()) {
+            if (m.opaqueCount == 0 || m.fadeStart >= 0.0) continue;
+            const auto bounds = m.bounds.offset(glm::vec3(m.origin - renderOrigin));
+            if (!cull::visible(frustum, bounds)) continue;
+            const glm::vec3 delta = glm::clamp(eye_, bounds.min, bounds.max) - eye_;
+            visible.emplace_back(glm::dot(delta, delta), &m);
+        }
+        // Fill depth with the nearest visible bounds first.
+        std::stable_sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [distance, mesh] : visible) {
+            const GpuMesh& m = *mesh;
+            const glm::vec3 local(m.origin - renderOrigin);
+            if (m.count == m.opaqueCount) {
+                ++drawn;
+                triangles += m.count / 3;
+            }
+            glUniform3fv(offset, 1, glm::value_ptr(local));
+            const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
+            glUniform3fv(color, 1, glm::value_ptr(t));
+            glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
+            glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
+            glDrawElements(GL_TRIANGLES, m.opaqueCount, GL_UNSIGNED_INT,
+                           reinterpret_cast<const void*>(m.indexOffset));
+        }
+        glUseProgram(program.get());
+    }
     if (pass == 0) interiorDoor(program, renderOrigin, true);
-    for (const auto& [key, m] : cells_.cells()) drawOne(m, pass == 0 && m.fadeStart >= 0.0 ? 1 : 0);
+    for (const auto& [key, m] : cells_.cells()) {
+        const bool fading = pass == 0 && m.fadeStart >= 0.0;
+        drawOne(m, fading ? 1 : 0, earlyCells && !fading ? m.opaqueCount : 0);
+    }
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
         const glm::ivec2 at = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);

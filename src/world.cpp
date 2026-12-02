@@ -186,7 +186,7 @@ void World::request(State& s, int lod) {
     s.requested = lod;
     const grid::CellCoord c = s.cell;
     workers_.submit(key(c), cellCentre(c), [this, c, lod] {
-        CellMesh m{c, lod, pack::indexed(gen::generateCell(plan_, c, lod)),
+        CellMesh m{c, lod, pack::indexedCell(gen::generateCell(plan_, c, lod)),
                     gen::plantCell(plan_, c, lod)};
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));
@@ -248,7 +248,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             it = cells_.erase(it);
             continue;
         }
-        const int next = coarseFirst && s.resident == kNone ? gen::kLodCount - 1 : s.target;
+        // The loading screen conceals the first near meshes, so build their target LOD directly.
+        const int next = coarseFirst && !stage && s.resident == kNone ? gen::kLodCount - 1 : s.target;
         if (s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
@@ -274,7 +275,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         const std::size_t b = m.bytes();
         if (n > 0 && bytes + b > uploadBudget) break;
         bytes += b;
-        m.replacesFar = s.resident == kNone && farCovers(m.cell);
+        m.replacesFar = !stage && s.resident == kNone && farCovers(m.cell);
         s.resident = m.lod;
         s.requested = kNone;
         s.bytes = b;
@@ -296,7 +297,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         }
         if (s.requested != kNone) ++stats_.pending;
         settled = settled && s.resident == s.target && s.requested == kNone;
-        if (s.target >= 0 && s.target < 2) startupReady_ = startupReady_ && s.resident == s.target;
+        if (s.target == 0) startupReady_ = startupReady_ && s.resident == s.target;
     }
     idle_ = settled;
     if (!stage) startupReady_ = idle_;

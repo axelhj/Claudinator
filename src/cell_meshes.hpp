@@ -20,6 +20,7 @@
 
 struct GpuMesh {
     gl::Buffer buffer;  // vertices, then the indices from indexOffset
+    GLsizei opaqueCount = 0;
     GLsizei count = 0;  // indices
     std::size_t indexOffset = 0;
     glm::dvec3 origin{0.0};  // world position of the mesh's local origin

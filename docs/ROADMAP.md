@@ -8,13 +8,6 @@ own, each at least about 11 min of work.
 
 ## Known issues
   - A few downtown offices stand on lots under 9 m across (seed 42 cell 0, 0; seed 7).
-- **Performance:** cell meshes could use early depth tests (as trees do), but their fences
-  discard and would need their own draw. The last close-to-ground ring road pass
-  averaged 44 fps, below the 60 fps target. The home and megacity flyovers meet both
-  frame-time targets (see [performance.md](performance.md)).
-  Seed 42's megacity previously took 8.5 s to reach its first gameplay frame with the
-  loading screen covering initial streaming. The target is 5.5 s.
-
 These issues currently sit outside the current roadmap.
 
 - Compare far skyline density with the street view. Test how much additional
@@ -30,33 +23,11 @@ These issues currently sit outside the current roadmap.
 ### 1. Outstanding performance work
 
 
-**Find the street bottleneck.** Profile before changing draw distances or mesh detail.
-The historical ring-road profile points to mesh drawing and vegetation, while the live
-benchmark will show what traffic, pedestrians and physics add. Compare CPU frame work,
-GPU passes, triangle counts and cell queues on the same route. If opaque cell geometry
-dominates, test early depth rejection by drawing cut-out fences separately. Compare the
-gain against the extra draw work. Check that fence silhouettes, shadows and close
-building detail survive the change. Repeat the recorded street run after each change
-so the effect can be measured. Record the worst frames and inspect what the camera was showing.
-
-**Measure streaming separately.** Retest startup in seed 42's current megacity and measure
-time to the first gameplay frame. The earlier reference was 8.5 seconds against a target
-of 5.5 seconds. Separate time spent generating the plan, preparing cells and uploading
-meshes where the timings allow it. Keep the existing flyover routes for streaming
-comparisons and add rapid altitude changes to the streaming checks. Record frame spikes,
-queue depth and peak resident mesh memory. Inspect whether roads, canopy and the skyline
-remain continuous when detail levels change, especially during a descent into dense
-districts.
-
-**Evaluate adaptive detail after profiling.** Keep fixed settings as the comparison.
-If sustained load warrants adapting detail, use rolling frame-time statistics to avoid
-reacting to single stalls. Reduce costly high-detail ranges first, preserve roads, trees
-and building silhouettes, and restore detail gradually after sustained headroom. Check
-for visible switching from the road and during fast flight. Compare street-level visual
-quality, average FPS and p99 with the fixed settings before deciding whether to keep
-adaptive detail. Record the test conditions alongside results in [performance.md](performance.md)
-so later runs can distinguish a change in rendering from differences in the route, hardware
-or power state.
+- Reduce megacity startup from 9.04 s toward 5.5 s. Profile world generation and far
+  coverage separately, then time the first presented frame and check the first seconds of play.
+- Bring rapid-descent p99 from 32.08 ms below 28 ms. Reproduce the queue spike on the
+  descent route, then measure how mesh cost and uploads change through the last kilometre.
+  Check road, canopy and skyline continuity before accepting any range changes.
 
 ### 2. Look and layout
 

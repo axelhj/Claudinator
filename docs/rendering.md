@@ -56,6 +56,9 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
 - **Tree crowns.** Near crowns use see-through shells. Far crowns use solid
   cores. Positions stay fixed across levels. See [tree meshes](../src/gen/tree.cpp)
   and the [foliage depth pass](../shaders/pbr_depth.frag).
+- Stable, opaque cell geometry uses early depth tests. Packed cell indices group
+  fences, vehicle glass and foliage cut-outs for a separate draw. Fading cells and
+  cells rendered with an active interior doorway keep fragment masking.
 - **Sky.** Clouds sit 1.2?2.5 km up, cast ground shadows and freeze in screenshots.
   See [cloud rendering](../shaders/clouds.frag) and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has

@@ -10,17 +10,31 @@ pass at 9 m/s. It averaged 20 active traffic cars and about 40 pedestrians.
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |
 | Baseline repeat | 44 | 22.96 / 28.11 / 29.31 | 22.81 | 13.40 |
+| Early depth for stable opaque cells | 59 | 17.08 / 21.59 / 23.59 | 16.93 | 7.55 |
+| Early depth, nearest bounds first | 61 | 16.39 / 19.95 / 23.94 | 16.23 | 7.09 |
 
-Both street runs peaked at two pending cells and 179.5 MiB of resident cell
-meshes. Mesh drawing was the largest GPU cost. Power state was not recorded.
+These street runs peaked at two pending cells and 179.5 MiB of resident cell
+meshes. Mesh drawing was the largest GPU cost. The 23.94 ms frame occurred at
+world x/z (-177.5, -193.6). Power state was not recorded.
 
 | Pass | Speed | FPS | Frame ms avg / p99 / max | Pending cells peak | Cell meshes peak |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Home town and shoreline | 180 m/s | 65 | 15.46 / 24.99 / 27.54 | 7 | 209.0 MiB |
-| Mainland megacity | 650 m/s | 98 | 10.16 / 19.91 / 34.84 | 28 | 19.3 MiB |
+| Home town and shoreline | 180 m/s | 72 | 13.95 / 23.08 / 25.90 | 6 | 209.0 MiB |
+| Mainland megacity | 650 m/s | 97 | 10.29 / 20.26 / 30.79 | 30 | 19.3 MiB |
+| Megacity descent | 520 m/s | 75 | 13.33 / 32.08 / 39.12 | 1010 | 190.4 MiB |
 | Prior ring road, 3.2 m over the road | 22 m/s | 44 | — / 27.70 / 36.87 | 3 | 151.7 MiB |
 
-Both flyovers meet 60 FPS and p99 below 28 ms. The road misses 60 FPS.
+The fixed-detail street run meets 60 FPS and p99 below 28 ms. The descent
+stays above 60 FPS on average, with a higher p99 as denser cells stream in.
+Use `--seed 42 --region 1 --view megacity --flyover-descent --shot PATH` for the
+descent from 1,550 m to 120 m above the city centre's ground elevation.
+
+Seed 42 megacity startup reached the first presented gameplay frame in
+9.04 s with `--region 1 --view megacity --play --frames 360`. World and gameplay
+data took 4.28 s and the initial streaming and frame presentation took 3.65 s.
+The corresponding current baseline was 10.07 s. Startup builds near cells
+at their target LOD during the loading screen and fills in the farther detail
+as play starts. The 5.5 s target remains open.
 
 Run `--seed 42 --flyover --shot PATH` and add `--view megacity` for the
 megacity. The road run used a temporary camera along 1 km from arc length

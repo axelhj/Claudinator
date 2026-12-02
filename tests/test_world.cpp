@@ -66,20 +66,22 @@ TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
     CHECK(chooseLod(2000.0, kNone, 2.0) == 2);
 }
 
-TEST_CASE("metro streaming uploads coarse coverage before refining a new cell") {
-    World w(town::catalogue(42)[1], 4);
-    const auto at = w.plan().metro().metros().front().centre;
-    const auto here = grid::cellAt(at.x, at.y);
-    std::vector<int> lods;
-    for (int i = 0; i < 200000 && w.residentLod(here) != 0; ++i) {
-        const auto ch = w.update(at, 1 << 22, true);
-        for (const CellMesh& m : ch.uploads)
-            if (m.cell == here) lods.push_back(m.lod);
-        if (ch.uploads.empty()) std::this_thread::yield();
+TEST_CASE("metro streaming builds near detail directly while the loading screen is visible") {
+    for (const bool warming : {false, true}) {
+        CAPTURE(warming);
+        World w(town::catalogue(42)[1], 4);
+        const auto at = w.plan().metro().metros().front().centre;
+        const auto here = grid::cellAt(at.x, at.y);
+        std::vector<int> lods;
+        for (int i = 0; i < 200000 && w.residentLod(here) != 0; ++i) {
+            const auto ch = w.update(at, 1 << 22, warming);
+            for (const CellMesh& m : ch.uploads)
+                if (m.cell == here) lods.push_back(m.lod);
+            if (ch.uploads.empty()) std::this_thread::yield();
+        }
+        const std::vector<int> expected = warming ? std::vector<int>{0} : std::vector<int>{2, 0};
+        CHECK(lods == expected);
     }
-    REQUIRE(lods.size() == 2);
-    CHECK(lods[0] == 2);
-    CHECK(lods[1] == 0);
 }
 
 TEST_CASE("cell distance is to the nearest point of the cell") {
@@ -136,7 +138,7 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             // Generating every cell again would take as long as the streaming: the near ones
             // and every 8th far one.
             if (want < 2 || (x + 3 * z) % 8 == 0)
-                CHECK(it->second.second == meshHash(pack::indexed(gen::generateCell(w.plan(), c, want))));
+                CHECK(it->second.second == meshHash(pack::indexedCell(gen::generateCell(w.plan(), c, want))));
         }
     CHECK(res.size() == inRange);
 

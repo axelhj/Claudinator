@@ -74,3 +74,18 @@ TEST_CASE("indexed meshes: same triangles, each packed vertex once") {
         CHECK(seen.insert(std::vector<char>((const char*)&p, (const char*)&p + sizeof(p))).second);
     CHECK(pack::indexed({}).empty());
 }
+
+TEST_CASE("cell indices put opaque triangles before masked triangles") {
+    std::vector<Vertex> triangles;
+    for (const Material material : {Material::Fence, Material::Brick, Material::CarGlass, Material::Concrete}) {
+        for (const glm::vec3 p : {glm::vec3(0, 0, 0), glm::vec3(1, 0, 0), glm::vec3(0, 1, 0)})
+            triangles.push_back({p, {0, 0, 1}, {}, glm::vec3(1), std::uint32_t(material)});
+    }
+    const pack::Mesh cell = pack::indexedCell(triangles);
+    REQUIRE(cell.indices.size() == triangles.size());
+    CHECK(cell.opaqueIndices == 6);
+    const auto flat = pack::vertices(triangles);
+    const std::size_t source[] = {3, 9, 0, 6};
+    for (std::size_t i = 0; i < cell.indices.size(); ++i)
+        CHECK(std::memcmp(&cell.vertices[cell.indices[i]], &flat[source[i / 3] + i % 3], sizeof(PackedVertex)) == 0);
+}

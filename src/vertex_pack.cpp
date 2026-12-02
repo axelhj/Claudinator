@@ -107,4 +107,22 @@ Mesh indexed(const std::vector<Vertex>& triangles) {
     return m;
 }
 
+Mesh indexedCell(const std::vector<Vertex>& triangles) {
+    Mesh mesh = indexed(triangles);
+    std::vector<std::uint32_t> cutouts;
+    for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const auto material = Material(triangles[i + 2].material);  // flat provoking vertex
+        const bool masked = material == Material::Fence || material == Material::CarGlass ||
+                            material == Material::Leaves || material == Material::Impostor;
+        if (masked) {
+            cutouts.insert(cutouts.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
+        } else {
+            for (std::size_t j = 0; j < 3; ++j)
+                mesh.indices[mesh.opaqueIndices++] = mesh.indices[i + j];
+        }
+    }
+    std::copy(cutouts.begin(), cutouts.end(), mesh.indices.begin() + mesh.opaqueIndices);
+    return mesh;
+}
+
 }  // namespace pack

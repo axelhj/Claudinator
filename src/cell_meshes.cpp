@@ -34,6 +34,7 @@ std::uint8_t GpuMesh::farMask(double now) const {
 GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fill) {
     GpuMesh g;
     g.count = static_cast<GLsizei>(mesh.indices.size());
+    g.opaqueCount = static_cast<GLsizei>(mesh.opaqueIndices);
     g.origin = origin;
     g.lod = lod;
     if (mesh.empty()) return g;
