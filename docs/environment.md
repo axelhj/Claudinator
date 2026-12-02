@@ -45,6 +45,7 @@ See [grading](../src/grade.cpp), [road meshes](../src/gen/road_mesh.cpp),
 and [bridge layout](../src/highway.cpp). Traffic lanes and pedestrian routes are built
 from the road plan through the [lane graph](../src/traffic/lanes.hpp) and
 [sidewalk graph](../src/crowd/sidewalks.hpp). Metro office neighbourhoods use
-shorter branch spacing and more secondary streets.
+shorter branch spacing and more secondary streets. Traffic sign posts use the
+same placement and dimensions for rendering and collision.
 
 Inspect with `--view graded`, `junctions`, `bulb`, `viaduct-under`, or `bridge`.

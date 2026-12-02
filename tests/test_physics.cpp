@@ -1,5 +1,6 @@
 #include "gen/cell.hpp"
 #include "gen/colliders.hpp"
+#include "gen/signs.hpp"
 #include "physics.hpp"
 #include "shared_plan.hpp"
 
@@ -22,6 +23,27 @@ gen::CellColliders floor(std::vector<gen::ColliderBox> boxes = {}) {
 }
 
 }  // namespace
+
+TEST_CASE("a sign post stops a cast at bumper height") {
+    const auto& plan = plan42();
+    const grid::CellCoord cell{0, 0};
+    const auto spots = gen::signSpots(plan, cell);
+    REQUIRE_FALSE(spots.empty());
+    const auto& sign = spots.front();
+    const auto shapes = gen::cellColliders(plan, cell);
+    gen::CellColliders fixture;
+    fixture.cell = cell;
+    const auto local = sign.pos - grid::cellOrigin(cell);
+    for (const auto& box : shapes.boxes)
+        if (box.centre.x == float(local.x) && box.centre.z == float(local.y) &&
+            box.half.x == gen::kSignPostHalfWidth) fixture.boxes.push_back(box);
+    REQUIRE(fixture.boxes.size() == 1);
+    phys::World world;
+    world.addStatic(fixture);
+    world.step();
+    CHECK(world.sphereCast({sign.pos.x - 3.0, sign.base + 0.5, sign.pos.y},
+                          {1, 0, 0}, 6.0f, 0.20f) == doctest::Approx(2.77).epsilon(0.01));
+}
 
 TEST_CASE("physics: a ball dropped on the floor comes to rest on it") {
     phys::World world;

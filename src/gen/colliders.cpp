@@ -11,6 +11,7 @@
 #include "gen/parking.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/signs.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -114,6 +115,13 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     harbourColliders(c, plan);
     parkingColliders(c, plan);
     stationBoxes(c.boxes, plan, cell);
+    const auto origin = grid::cellOrigin(cell);
+    for (const SignSpot& sign : signSpots(plan, cell)) {
+        const auto at = glm::vec2(sign.pos - origin);
+        const float bottom = sign.postBottom(), top = sign.postTop();
+        c.boxes.push_back({{at.x, (bottom + top) * 0.5f, at.y},
+                           {kSignPostHalfWidth, (top - bottom) * 0.5f, kSignPostHalfWidth}});
+    }
     c.cars = parkCars(plan, cell, buildings);
 
     // Fences as at LOD 0 (the mesh made on the way is LOD 1's, thrown away).

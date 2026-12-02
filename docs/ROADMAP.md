@@ -29,11 +29,8 @@ own, each at least about 11 min of work.
 
 ### 3. Play
 
-1. Share sign placements between rendering and collider generation. Verify car impacts.
 2. Give boats more berth clearance and refine sailboat and open-top motorboat models.
 3. Simulate mass, buoyancy and wave response. Check low-speed motion at region edges.
 4. Verify each harbour motorboat can be driven and underway boats can be boarded from water.
-
-**Sign posts:** sign posts have no colliders (cars pass through them).
 
 **Boats/sailboats**: The sailboats lack some detail They don't get enough space each in their harbour; increase that and make them move with the waves using physical simulation (they must have mass). The motorboats are a different kind of boat with an open top, a small visor and a "drivers" posts with a wheel. They have a wooden floor on the inside. Each motorboat in the harbour is driveable. They also have more space. If a motorboat is caught up with on the sea, they can be hijacked.

@@ -11,8 +11,9 @@ namespace gen {
 
 namespace {
 constexpr std::uint64_t kSalt = 0x5167;
-constexpr float kPost = 0.03f;  // half its width
 }  // namespace
+
+float SignSpot::postBottom() const { return float(std::min(base, ground)) - 0.3f; }
 
 std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<SignSpot> out;
@@ -73,12 +74,12 @@ void addSigns(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int 
     for (const SignSpot& s : signSpots(plan, cell)) {
         const glm::vec3 at(float(s.pos.x - o.x), float(s.base), float(s.pos.y - o.y));
         const glm::vec3 face(float(s.face.x), 0.0f, float(s.face.y)), right = glm::cross(-face, up);
-        const glm::vec2 size = s.kind == kTextSign ? glm::vec2(0.6f, 0.75f) : glm::vec2(0.6f);
-        const float bottom = float(std::min(s.base, s.ground)) - 0.3f, top = float(s.base) + kSignHeight + size.y;
+        const glm::vec2 size(0.6f, s.panelHeight());
+        const float bottom = s.postBottom(), top = s.postTop();
         m.surface = {Material::Aluminum};
-        m.box({at.x, (bottom + top) * 0.5f, at.z}, {kPost, (top - bottom) * 0.5f, kPost}, kAllFaces & ~kBottom);
+        m.box({at.x, (bottom + top) * 0.5f, at.z}, {kSignPostHalfWidth, (top - bottom) * 0.5f, kSignPostHalfWidth}, kAllFaces & ~kBottom);
         // The panel: a thin plate behind the face.
-        const glm::vec3 c = at + face * (kPost + 0.025f) + up * (kSignHeight + size.y * 0.5f);
+        const glm::vec3 c = at + face * (kSignPostHalfWidth + 0.025f) + up * (kSignHeight + size.y * 0.5f);
         const glm::vec3 p0 = c - right * (size.x * 0.5f) - up * (size.y * 0.5f);
         m.surface = {Material::Aluminum, {0.6f, 0.61f, 0.62f}};
         m.beam(p0, p0 + right * size.x, up * size.y, -face * 0.02f);
