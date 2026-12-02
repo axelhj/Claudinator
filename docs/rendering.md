@@ -76,15 +76,18 @@ the rings. At 550 m the active ring fits within about 1.6 km and contains coarse
 ### Far terrain and skyline
 
 Far tiles extend coverage beyond the cell rings. They use 2 km and 8 km grids with
-coarse forest, major roads and buildings. A metro tile uses approximate blocks to suggest
-the skyline before neighbourhood geometry streams in. Groups of low roofs, stepped
-towers and painted windows suggest built-up districts. Terrain tint keeps the broad
-urban footprint visible between those groups. The `metro-wide` view shows the footprint
-and `metro-skyline` shows the transition. Use `--lod-tint` to see cell
+coarse forest, major roads and buildings. At high altitude two larger tile levels
+extend coverage up to 1,000 km. Major routes are drawn with a minimum visible width
+and neighbourhood connectors remain visible on the near far tiles. A megacity tile uses approximate blocks to suggest
+the skyline before neighbourhood geometry streams in. Rows of low roofs separated
+by lanes and parks fill the space around stepped towers. Irregularly spaced
+quarters turn along different street angles, with curved local connectors between them. Roof density and tree cover
+vary by district, with more canopy in suburbs. The `megacity-wide` view shows the footprint
+and `megacity-skyline` shows the transition. Use `--lod-tint` to see cell
 levels in red, green and blue.
 
 ### Streaming (`world`, `cell_meshes`)
-- **First coverage:** an unstreamed metro cell arrives at LOD 2 first, then refines
+- **First coverage:** an unstreamed megacity cell arrives at LOD 2 first, then refines
   to the locally required level. Existing far coverage dithers into the first cell mesh
   before the next LOD starts fading in. A built-up LOD 0 cell is about 15 MB on the CPU side.
 - **Jobs:** cells are generated on worker threads. Uploads are spread over frames (4 MB per
@@ -98,10 +101,10 @@ levels in red, green and blue.
   shadow 2.5 m further out along the normal (`uShadowSlack`): no dark flash on buildings.
 - **Far ground** (`world::farTiles`, `farTerrain`): 32 × 32 terrain grids in 2 km tiles out
   to 20 km and 8 km tiles out to 60 km. A big tile draws itself or its 16 small ones.
-  Metro tiles carry coarse district silhouettes and ribbons of the planned highways and
+  Megacity tiles carry coarse district silhouettes and ribbons of the planned highways and
   arterials clipped to the terrain. Smaller tiles add roads and buildings from the base
   town plan. Forest canopy and crop colours are baked into the terrain vertices, with
-  simple crowns breaking up the canopy in near metro tiles (view `metro-skyline`).
+  simple crowns breaking up the canopy in near megacity tiles (view `megacity-skyline`).
   Far tiles are made on the cell workers, uploaded whole and drawn in the camera pass.
   `pbr.frag` masks far geometry on the cells that draw a mesh (`far_mask.hpp`: a 160-cell mask
   texture refilled each frame), not by distance. Nothing goes before what replaces it is
@@ -117,7 +120,7 @@ levels in red, green and blue.
 - **Target:** a release flyover at ≥ 60 fps with p99 < 33 ms on the GTX 1650.
 - **Window:** play and the flyover open at 1920×1080, shrunk (16:9) to fit a smaller
   display's usable area (`window_size.hpp`); shots stay 1280×720 so checkpoints compare.
-- **Flyover profile** (seed 42, 1920×1080): home averages 56 fps at p99 28 ms. Metro
+- **Flyover profile** (seed 42, 1920×1080): home averages 56 fps at p99 28 ms. Megacity
   region 1 flies 65 km at 650 m/s and averages 79 fps at p99 19 ms, with 41 pending
   cells and 26 MiB of cell meshes at peak. Far tiles and GPU fades are outside that cell
   memory figure.
@@ -134,6 +137,8 @@ levels in red, green and blue.
     lips with grain and darker recesses under each overlap. Shingle courses have shaded
     overlaps and granular relief. Albedo, tangent normals and ambient occlusion come
     from the existing material bake.
+  - Dirt tracks use compacted earth with dusty patches and raised gravel. The ruts'
+    tint drifts along the track over a larger scale than the material repeat.
   - Asphalt has a warm charcoal binder, raised mineral aggregate and a matte finish.
     The road shader adds resurfaced stretches, cracks, repair seams and tyre tracks.
   - uv is in metres, so textures keep their scale on any size of surface.
@@ -220,7 +225,10 @@ footprint, tiers and floor heights. The open doorway cuts through the exterior
 mesh. Interior wall openings line up with façade bays, giving outward views while
 the outside continues to use the normal window material. Interior surfaces use
 their own lighting, with ceiling fixtures and independent shading from sunlight.
-Stairwells and atriums cut real openings in the floor slabs.
+Stairwells and atriums cut real openings in the floor slabs. Floors use baked
+4 mm texels for wood grain, tile grout and concrete aggregate. Floor UVs follow
+the building axes across slab pieces. The indoor lighting reads their normals and
+occlusion.
 
 ## Trees and plants
 

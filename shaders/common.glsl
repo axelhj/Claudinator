@@ -78,10 +78,10 @@ vec3 groundRadiance() {
 float fogAmount(vec3 camPos, vec3 worldPos) {
     vec3 d = worldPos - camPos;
     float dist = length(d);
-    float dy = d.y * kFogFalloff;
-    // Mean of exp(-falloff * y) along the ray; the limit is 1 for a level ray.
-    float mean = abs(dy) < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
-    float optical = kFogDensity * exp(-kFogFalloff * camPos.y) * mean * dist;
+    float dy = abs(d.y) * kFogFalloff;
+    // Integrate from the lower endpoint so downward rays cannot overflow the exponential.
+    float mean = dy < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
+    float optical = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean * dist;
     return 1.0 - exp(-optical);
 }
 

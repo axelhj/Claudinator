@@ -38,6 +38,8 @@ inline constexpr double kStrait = 2200.0;           // its strait, where its axi
 inline constexpr double kBeachInland = 600.0;    // town centre to the waterline
 // The plain's rounded hills: up to kPlainHills m, faded in from kPlainHillsFrom m from the town.
 inline constexpr double kPlainHills = 38.0, kPlainHillsFrom = 2500.0;
+// The rendered swell can reach 0.68 m. Keep dry ground above it outside the wet fringe.
+inline constexpr double kCoastalClearance = 0.8, kWetFringe = 0.30;
 inline constexpr double kSeaDepth = 80.0;        // sea floor far from the shore
 // The plaza round the town centre is levelled to the centre's height out to kPadRadius, then
 // blends back into the terrain over kPadBlend.
@@ -67,8 +69,9 @@ public:
     double homeShore(glm::dvec2 xz) const;  // the town's island alone
     double mainShore(glm::dvec2 xz) const;  // the mainland alone
     double farShore(glm::dvec2 xz) const;   // the second island alone
-    // The walkable ground: height() with the plaza levelled to plazaHeight() and the pads.
+    // The walkable ground: height() with a raised coast, levelled plaza and pads, and railway cuttings.
     double ground(glm::dvec2 xz) const;
+    void extendMainland() { connectedWorld_ = true; }
     void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
     void carve(Cut cut) { cut_ = std::move(cut); }        // the railway's cuttings (terrain_cut.hpp)
     double plazaHeight() const { return plaza_; }
@@ -115,7 +118,9 @@ private:
     // One landmass's sample; its shore ramp at least minWidth wide.
     Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;
 
+    double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
+    bool connectedWorld_ = false;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     std::array<Site, 4> sites_{};  // the town's island; [3] its mountains

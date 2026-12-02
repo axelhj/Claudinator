@@ -1,12 +1,14 @@
 #include "gen/metro_skyline.hpp"
 
 #include "gen/terrain_drape.hpp"
+#include "gen/cell.hpp"
 #include "gen/facade.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
 #include <array>
+#include <optional>
 
 namespace gen {
 namespace {
@@ -18,16 +20,36 @@ struct SkyType {
 
 SkyType skylineOf(town::District d) {
     switch (d) {
-        case town::District::Downtown: return {180, 22, 91, 9, 20};
-        case town::District::Midtown: return {110, 12, 61, 9, 23};
-        case town::District::Commercial: return {32, 7, 27, 11, 26};
-        case town::District::InnerResidential: return {145, 15, 72, 8, 17};
+        case town::District::Downtown: return {245, 35, 108, 9, 20};
+        case town::District::Midtown: return {186, 22, 86, 9, 20};
+        case town::District::Commercial: return {95, 14, 57, 10, 22};
+        case town::District::InnerResidential: return {193, 21, 83, 8, 17};
         case town::District::Suburb: return {36, 4, 9, 5, 12};
         case town::District::Upscale: return {18, 4, 12, 6, 12};
         case town::District::Industrial: return {30, 7, 16, 15, 40};
         case town::District::Docks: return {12, 6, 14, 14, 34};
         default: return {};
     }
+}
+
+constexpr int kQuarterCount = 16;
+std::array<glm::dvec2, kQuarterCount> quarters(std::uint64_t seed, glm::ivec2 cell) {
+    Rng r(rng::hash(seed, 0x54B014, cell.x, cell.y));
+    const glm::dvec2 origin = glm::dvec2(cell) * town::kLayoutSize;
+    std::array<glm::dvec2, kQuarterCount> out;
+    for (int i = 0; i < kQuarterCount; ++i) {
+        glm::dvec2 p(0.0);
+        double best = -1.0;
+        for (int n = 0; n < 8; ++n) {
+            const double x = r.uniform(.08f, .92f), z = r.uniform(.08f, .92f);
+            const glm::dvec2 q = origin + glm::dvec2(x, z) * town::kLayoutSize;
+            double gap = town::kLayoutSize;
+            for (int j = 0; j < i; ++j) gap = std::min(gap, glm::distance(q, out[j]));
+            if (gap > best) best = gap, p = q;
+        }
+        out[i] = p;
+    }
+    return out;
 }
 
 struct FarSurface {
@@ -50,10 +72,11 @@ void roadRibbon(std::vector<Vertex>& out, const FarSurface& surface, glm::dvec2 
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
     const double length = glm::distance(a, b);
+    if (length < 0.01) return;
     const glm::dvec2 along = (b - a) / length, across(-along.y, along.x);
     const glm::dvec2 side = across * (0.5 * width);
     const int steps = int(std::ceil(length / (surface.step * 2.0)));
-    const glm::vec3 tone(highway ? 0.9f : 0.68f);
+    const glm::vec3 tone(highway ? 0.66f : 0.79f);
     for (int k = 0; k < steps; ++k) {
         const glm::dvec2 p = glm::mix(a, b, double(k) / steps);
         const glm::dvec2 q = glm::mix(a, b, double(k + 1) / steps);
@@ -71,15 +94,15 @@ void roadRibbon(std::vector<Vertex>& out, const FarSurface& surface, glm::dvec2 
 void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin,
                  double size, int quads, bool smallTile) {
     const FarSurface surface{out, quads, size / quads};
-    if (smallTile) {
-        const auto& net = plan.roads();
-        for (std::size_t i = 0; i < net.roads.size(); ++i) {
-            const town::Road& road = net.roads[i];
-            if (!net.near(i, origin + 0.5 * size, 0.5 * size + road.width)) continue;
-            const bool highway = road.kind == town::RoadKind::Highway;
-            for (std::size_t k = 1; k < road.pts.size(); ++k)
-                roadRibbon(out, surface, road.pts[k - 1] - origin, road.pts[k] - origin, road.width, highway);
-        }
+    const auto& net = plan.roads();
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const town::Road& road = net.roads[i];
+        if (!smallTile && road.kind == town::RoadKind::Street) continue;
+        const bool major = road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Ring;
+        const double width = std::max(road.width, surface.step * (major ? .21 : .12));
+        if (!net.near(i, origin + 0.5 * size, 0.5 * size + width)) continue;
+        for (std::size_t k = 1; k < road.pts.size(); ++k)
+            roadRibbon(out, surface, road.pts[k - 1] - origin, road.pts[k] - origin, width, major);
     }
     const auto& metro = plan.metro();
     if (metro.roads().empty()) return;
@@ -96,7 +119,30 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
     for (std::size_t id : roads) {
         const auto& road = metro.roads()[id];
         const bool highway = road.kind != town::MetroRoadKind::Arterial;
-        roadRibbon(out, surface, road.a - origin, road.b - origin, highway ? town::kHighwayWidth : 15.0, highway);
+        const double width = std::max(highway ? town::kHighwayWidth : 15.0, surface.step * (highway ? .28 : .13));
+        roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway);
+    }
+    if (!smallTile) return;
+    const auto* district = metro.tile(town::layoutAt(origin + size * .5));
+    if (!district || district->use == town::District::Docks || district->use == town::District::Airport) return;
+    const auto sites = quarters(plan.seed(), district->cell);
+    for (std::size_t i = 1; i < sites.size(); ++i) {
+        const auto a = sites[i];
+        if (plan.island().shore(a) < 160.0 || town::slopeAt(plan.island(), a) > .14) continue;
+        double best = 780.0;
+        glm::dvec2 previous = a;
+        for (std::size_t j = 0; j < i; ++j) {
+            const auto b = sites[j];
+            const double d = glm::distance(a, b);
+            if (d < best && plan.island().shore(b) > 160.0) best = d, previous = b;
+        }
+        if (previous == a) continue;
+        const auto d = previous - a;
+        const double bow = i % 2 == 0 ? .13 : -.11;
+        const auto middle = (a + previous) * .5 + glm::dvec2(-d.y, d.x) * bow;
+        if (town::slopeAt(plan.island(), middle) > .16 || plan.onAirfield(middle, 150.0)) continue;
+        roadRibbon(out, surface, a - origin, middle - origin, 12.0, false);
+        roadRibbon(out, surface, middle - origin, previous - origin, 12.0, false);
     }
 }
 
@@ -111,17 +157,10 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
             const auto* tile = metro.tile({x, z});
             if (!tile) continue;
             const auto shape = skylineOf(tile->use);
+            if (shape.blocks == 0) continue;
             const auto& roads = metro.roadsIn({x, z});
-            Rng r(rng::hash(plan.seed(), 0x54B014, x, z));
-            const glm::dvec2 tileOrigin = glm::dvec2(x, z) * town::kLayoutSize;
-            // Group distant blocks into neighbourhood silhouettes with green space between them.
-            constexpr int side = 4;
-            constexpr double pitch = town::kLayoutSize / side;
-            std::array<glm::dvec2, side * side> centres;
-            for (int j = 0; j < int(centres.size()); ++j) {
-                const double sx = r.uniform(0.34f, 0.66f), sz = r.uniform(0.34f, 0.66f);
-                centres[j] = tileOrigin + glm::dvec2(j % side + sx, j / side + sz) * pitch;
-            }
+            Rng r(rng::hash(plan.seed(), 0x54B015, x, z));
+            const auto centres = quarters(plan.seed(), {x, z});
             const auto open = [&](glm::dvec2 p, float clearance) {
                 if (p.x < origin.x || p.x >= origin.x + size || p.y < origin.y || p.y >= origin.y + size ||
                     plan.island().shore(p) < 120.0 || town::hoodAt(plan.island(), plan.hoods(), p).hood >= 0 ||
@@ -132,38 +171,72 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                     return town::segmentDistance(p, road.a, road.b) < 13.0 + clearance;
                 });
             };
-            // Group low roofs along residential blocks for the high-altitude view.
+            const auto pad = [&](glm::dvec2 p, glm::dvec2 u, glm::dvec2 v) -> std::optional<glm::vec2> {
+                double lo = plan.island().ground(p), hi = lo;
+                for (const double a : {-1.0, 1.0})
+                    for (const double b : {-1.0, 1.0}) {
+                        const double h = plan.island().ground(p + a * u + b * v);
+                        lo = std::min(lo, h);
+                        hi = std::max(hi, h);
+                    }
+                if (hi - lo > kMaxPadDrop) return std::nullopt;
+                return glm::vec2(lo - 0.4, hi);
+            };
+            // Low rows give the tall buildings a continuous city beneath them. Leave lanes
+            // between rows and occasional parks, with wider spacing around the warehouses.
             if (shape.blocks > 0 && tile->use != town::District::Docks) {
                 Rng rows(rng::hash(plan.seed(), 0x7EA4, x, z));
-                for (const auto c : centres) {
-                    const bool alongX = rows.uniform() < .5f;
-                    for (int block = 0; block < 6; ++block) {
-                        const double along = (block % 2 - .5) * 146.0, across = (block / 2 - 1) * 72.0;
-                        const auto p = c + (alongX ? glm::dvec2(along, across) : glm::dvec2(across, along));
-                        const float longHalf = rows.uniform(40.0f, 63.0f), shortHalf = rows.uniform(16.0f, 26.0f);
-                        const float w = alongX ? longHalf : shortHalf, d = alongX ? shortHalf : longHalf;
-                        if (!open(p, std::max(w, d))) continue;
-                        const float h = rows.uniform(2.4f, 6.7f);
-                        const float ground = float(plan.island().ground(p));
+                const bool industrial = tile->use == town::District::Industrial;
+                const bool leafy = tile->use == town::District::Suburb || tile->use == town::District::Upscale;
+                const int columns = industrial ? 2 : 4, rowsPerBlock = industrial ? 3 : 4;
+                for (int i = 0; i < int(centres.size()); ++i) {
+                    const glm::dvec2 c = centres[i];
+                    const double a = rows.uniform(0.0f, 6.2831853f);
+                    const glm::dvec2 u(std::cos(a), std::sin(a)), v(-u.y, u.x);
+                    for (int block = 0; block < columns * rowsPerBlock; ++block) {
+                        const double along = (block % columns - 0.5 * (columns - 1)) * (industrial ? 152.0 : 108.0);
+                        const double across = (block / columns - 0.5 * (rowsPerBlock - 1)) * (leafy ? 92.0 : 80.0);
+                        const auto p = c + u * (along + rows.uniform(-15.0f, 15.0f)) + v * (across + rows.uniform(-13.0f, 13.0f));
+                        const float longHalf = rows.uniform(leafy ? 32.0f : 40.0f, industrial ? 63.0f : 51.0f);
+                        const float shortHalf = rows.uniform(leafy ? 14.0f : 19.0f, industrial ? 31.0f : 25.0f);
+                        const float h = rows.uniform(leafy ? 3.2f : 4.5f, leafy ? 6.8f : 11.0f);
+                        const float tone = rows.uniform(.68f, 1.35f);
+                        const bool park = rows.chance(leafy ? 0.15f : 0.07f);
+                        if (park || !open(p, std::hypot(longHalf, shortHalf))) continue;
+                        const auto foundation = pad(p, u * double(longHalf), v * double(shortHalf));
+                        if (!foundation) continue;
+                        const float base = foundation->x, top = foundation->y + h;
                         const glm::vec2 at(p - origin);
-                        mesh.surface = {Material::Concrete, glm::vec3(.50f, .47f, .43f) * rows.uniform(.72f, 1.33f)};
-                        mesh.box({at.x, ground + h * .5f - .8f, at.y}, {w, h * .5f + .8f, d}, kNoBottom);
+                        const std::size_t first = mesh.size();
+                        mesh.surface = {Material::Concrete, glm::vec3(.48f, .43f, .38f) * tone};
+                        mesh.box({0, (base + top) * .5f, 0}, {longHalf, (top - base) * .5f, shortHalf}, kNoBottom & ~kTop);
+                        mesh.surface = {Material::Shingles, glm::vec3(.76f, .79f, .83f) * tone};
+                        mesh.box({0, top - .15f, 0}, {longHalf, .15f, shortHalf}, kTop);
+                        for (std::size_t k = first; k < mesh.size(); ++k) {
+                            auto& x = out[k];
+                            const glm::vec2 p = at + glm::vec2(u * double(x.pos.x) + v * double(x.pos.z));
+                            const glm::vec2 n(u * double(x.normal.x) + v * double(x.normal.z));
+                            x.pos.x = p.x, x.pos.z = p.y;
+                            x.normal.x = n.x, x.normal.z = n.y;
+                        }
                     }
                 }
             }
             for (int i = 0; i < shape.blocks; ++i) {
-                const double px = r.uniform(-140.0f, 140.0f), pz = r.uniform(-140.0f, 140.0f);
+                const double px = r.uniform(-152.0f, 152.0f), pz = r.uniform(-152.0f, 152.0f);
                 const glm::dvec2 p = centres[i % centres.size()] + glm::dvec2(px, pz);
                 const float h = r.uniform(shape.heightMin, shape.heightMax), w = r.uniform(shape.halfMin, shape.halfMax);
                 const float tint = r.uniform(0.42f, 0.7f);
                 if (!open(p, w * 1.25f)) continue;
                 mesh.surface = {i % 3 == 0 ? Material::Brick : Material::Concrete, glm::vec3(tint)};
-                const float ground = float(plan.island().ground(p));
+                const auto foundation = pad(p, {w, 0.0}, {0.0, w * .8});
+                if (!foundation) continue;
+                const float ground = foundation->y, base = foundation->x;
                 const glm::vec2 at(p - origin);
                 const float baseHeight = h > 32.0f && i % 3 == 0 ? h * .86f : h;
                 if (h > 14.0f)
                     mesh.windowId = paintedFacadeId(3.0f, 3.65f, defaultWindow(WindowKind::Ribbon), unsigned(i) & 3u);
-                mesh.box({at.x, ground + baseHeight * 0.5f - .5f, at.y}, {w, baseHeight * .5f + .5f, w * .8f}, kNoBottom & ~kTop);
+                mesh.box({at.x, (base + ground + baseHeight) * .5f, at.y}, {w, (ground + baseHeight - base) * .5f, w * .8f}, kNoBottom & ~kTop);
                 mesh.windowId = 0;
                 mesh.box({at.x, ground + baseHeight - .22f, at.y}, {w, .22f, w * .8f}, kTop);
                 if (baseHeight < h)

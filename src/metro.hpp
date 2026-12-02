@@ -61,13 +61,13 @@ public:
     const std::vector<std::size_t>& roadsIn(glm::ivec2 cell) const;
 
 private:
-    friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds, std::span<const Airfield>);
+    friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds, std::span<const Airfield>, int);
     std::vector<Metro> metros_;
     std::unordered_map<std::uint64_t, DistrictTile> districts_;
     std::vector<MetroRoad> roads_;
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> roadIndex_;
 };
 
-MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds, std::span<const Airfield> fields = {});
+MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds, std::span<const Airfield> fields = {}, int population = 0);
 
 }  // namespace town

@@ -11,8 +11,15 @@ Keep each current and short; no step history in the docs.
 - Zero warnings (`-Wall -Wextra -Werror`); Debug adds UBSan trap + `_GLIBCXX_ASSERTIONS`.
 - Randomness only via `rng::hash` / `Rng` (`src/rng.hpp`), never std distributions (not portable).
 - Files are UTF-8 with CRLF line endings; keep both when editing.
+- Give a full summary before handing the turn back whenever work wraps up or stops.
+  Cover completed changes, verification, and anything outstanding. An interruption is
+  an exception. When resuming after an interruption, briefly say where work left off.
 - Commit after each step; tag `stage-N` at stage end. For Codex-assisted commits, add
   the Git trailer `Co-authored-by: Codex <codex@openai.com>`.
+
+## How we work
+
+- Use Bash for shell commands. On Windows, use Git Bash.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```

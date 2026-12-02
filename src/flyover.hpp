@@ -30,10 +30,10 @@ struct FlyoverPath {
     }
 };
 
-inline FlyoverPath flyoverPath(const town::Plan& plan) {
+inline FlyoverPath flyoverPath(const town::Plan& plan, bool metroView = false) {
     const auto& metros = plan.metro().metros();
     const float plaza = float(plan.island().plazaHeight());
-    if (metros.empty()) return {kFlyFrom + glm::vec3(0, plaza, 0), kFlyTo + glm::vec3(0, plaza, 0),
+    if (metros.empty() || (plan.frame().home() && !metroView)) return {kFlyFrom + glm::vec3(0, plaza, 0), kFlyTo + glm::vec3(0, plaza, 0),
                                 kFlySpeed, kFlyLookAhead, plaza};
     const auto& metro = metros.front();
     const glm::dvec2 axis = glm::normalize(glm::dvec2(0.93, -0.37));

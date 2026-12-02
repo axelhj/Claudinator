@@ -43,7 +43,7 @@
 
 struct Options {
     std::uint32_t seed = 42;
-    unsigned region = 0;
+    std::optional<unsigned> region;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
@@ -114,7 +114,11 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             const char* v = argv[++i];
             bool ok = true;
             if (a == "--seed") ok = number(v, o.seed);
-            else if (a == "--region") ok = number(v, o.region) && o.region < town::kRegionCount;
+            else if (a == "--region") {
+                unsigned region = 0;
+                ok = number(v, region) && region < town::kRegionCount;
+                if (ok) o.region = region;
+            }
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--mission") ok = number(v, o.mission);
             else if (a == "--time") ok = number(v, o.time);
@@ -137,7 +141,14 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
     return o;
 }
 
-inline const views::View* findView(const std::string& name) {
+inline const views::View* findView(std::string_view name) {
+    std::string alias;
+    if (name == "metropolis") name = "megacity-wide";
+    if (name == "metro" || name.starts_with("metro-")) {
+        alias = "megacity";
+        alias.append(name.substr(5));
+        name = alias;
+    }
     for (const views::View& v : views::kViews)
         if (name == v.name) return &v;
     return nullptr;

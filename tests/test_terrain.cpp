@@ -1,5 +1,6 @@
 #include "grid.hpp"
 #include "rng.hpp"
+#include "sea.hpp"
 #include "terrain.hpp"
 
 #include <doctest.h>
@@ -70,6 +71,33 @@ TEST_CASE("terrain: town centre on a low plain behind a gentle beach") {
             prev = h;
         }
         CHECK(island.height(d * (terrain::kBeachInland + 100.0)) < 0.0);
+    }
+}
+
+TEST_CASE("terrain: low dry coast clears maximum swell and blends to the wet fringe") {
+    double maxSwell = 0.0;
+    for (const glm::vec4& wave : sea::swellTerms()) maxSwell += wave.w;
+    REQUIRE(terrain::kCoastalClearance > maxSwell);
+    for (const auto seed : kSeeds) {
+        const Island island(seed);
+        int raised = 0, undersea = 0;
+        for (double d = 550.0; d < 650.0; d += 0.25) {
+            const glm::dvec2 p = island.beachDir() * d;
+            const double raw = island.height(p), ground = island.ground(p);
+            if (raw <= 0.0 || raw >= terrain::kCoastalClearance) {
+                CHECK(ground == raw);
+                undersea += raw < 0.0;
+            } else {
+                CHECK(ground >= raw);
+                CHECK(ground <= terrain::kCoastalClearance);
+                if (raw >= terrain::kWetFringe) {
+                    CHECK(ground == terrain::kCoastalClearance);
+                    ++raised;
+                }
+            }
+        }
+        CHECK(raised > 0);
+        CHECK(undersea > 0);
     }
 }
 

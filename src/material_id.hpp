@@ -36,6 +36,9 @@ enum class Material : std::uint32_t {
     Sign,      // signs and plates: uv 0..1 over the face, windowId kind and seed (shaders/sign.glsl)
     Lamp,      // a lamp's lens: tint with the vertex colour (lit at night)
     CarGlass,  // a car's windows near by: glass covering half of each pixel's samples (pbr.frag)
+    DirtTrack, // compacted earth and embedded gravel on farm tracks
+    FloorBoards, // hardwood planks with staggered ends
+    FloorTile,   // grouted ceramic tiles
     Count
 };
 

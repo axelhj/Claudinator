@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace gen {
 
@@ -37,7 +38,21 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                : c + (d - c) * (1.0f - fx) + (b - c) * (1.0f - fy);
     };
 
-    // 4 m mask blocks: 0 = no grass, 1 = grass, 2 = grass but test the roads per tuft.
+    std::vector<std::pair<glm::dvec2, glm::dvec2>> tracks;
+    const auto nearCell = [&](glm::dvec2 lo, glm::dvec2 hi) {
+        const double pad = block + town::kTrackHalf;
+        return glm::all(glm::greaterThanEqual(hi + pad, origin)) &&
+               glm::all(glm::lessThanEqual(lo - pad, origin + grid::kCellSize));
+    };
+    for (const auto& track : plan.tracks()) {
+        if (!nearCell(track.lo, track.hi)) continue;
+        for (std::size_t k = 1; k < track.pts.size(); ++k) {
+            const auto a = track.pts[k - 1], b = track.pts[k];
+            if (nearCell(glm::min(a, b), glm::max(a, b))) tracks.emplace_back(a, b);
+        }
+    }
+
+    // 4 m blocks: 0 = no grass, 1 = grass, bit 1 = check roads, bit 2 = check tracks.
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
     const CityGround city(plan, cell);
     const double reach = block * 0.75;  // block centre to its corner, and a little
@@ -49,10 +64,14 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 for (std::size_t k = 1; k < road->pts.size() && m != 0; ++k) {
                     const double d = town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor();
                     if (d < -reach) m = 0;
-                    else if (d < reach + 0.3) m = 2;
+                    else if (d < reach + 0.3) m |= 2;
                 }
             if (m != 0 && (city.paved(p) > 0.5f || plan.onRunway(p, reach) || plan.onHarbour(p, reach) || plan.nearRail(p, reach + 6.0))) m = 0;
-            if (m == 0 || !plan.farmland(p, false)) continue;
+            if (m == 0) continue;
+            if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
+                    return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + kGrassPitch * 0.6;
+                })) m |= 4;
+            if (!plan.farmland(p, false)) continue;
             const town::Farm f = plan.farmAt(p);
             if (town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) m = 0;
         }
@@ -74,12 +93,17 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             // Patches: lush meadow to thin lawn.
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             if (r.uniform() > float(0.8 + 0.5 * patch)) continue;
-            if (m == 2) {
+            if ((m & 2) != 0) {
                 bool clear = true;
                 for (const town::Road* road : roads)
                     for (std::size_t k = 1; k < road->pts.size() && clear; ++k)
                         clear = town::segmentDistance(p, road->pts[k - 1], road->pts[k]) > road->halfCorridor() + 0.3;
                 if (!clear) continue;
+            }
+            if ((m & 4) != 0) {
+                double d = 1e6;
+                for (const auto& [a, b] : tracks) d = std::min(d, town::segmentDistance(p, a, b));
+                if (d > 0.54 && d < 1.22) continue;  // leave the grass along the shoulders and between the wheels
             }
             const glm::vec2 f(q);
             bool inside = false;

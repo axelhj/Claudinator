@@ -37,8 +37,8 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
 // boundary does not make cells flip every frame.
 int chooseLod(double d, int current, double aboveGround = 0.0);
 
-inline constexpr std::array<double, 2> kFarTile{2048.0, 8192.0};  // m a side: small, big
-inline constexpr std::array<double, 2> kFarRange{20000.0, 60000.0};
+inline constexpr std::array<double, 4> kFarTile{2048.0, 8192.0, 32768.0, 131072.0};  // m a side: small, big
+inline constexpr std::array<double, 4> kFarRange{20000.0, 60000.0, 230000.0, 1000000.0};
 inline constexpr int kFarQuads = 32;
 struct FarTile {
     int level = 0, x = 0, z = 0;  // tile (x, z) covers [x, x + 1) * kFarTile[level]
@@ -50,7 +50,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false);
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0);
 // A far tile's terrain and coarse landmarks, standing in for what the cells would
 // draw: tinted by the crop of each farm field, and where forest grows darker and raised by
 // its canopy (gen::kCanopyHeight).
@@ -112,7 +112,7 @@ private:
         std::size_t bytes = 0;
     };
     void request(State& s, int lod);
-    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear);
+    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t) const;
     struct FarState {

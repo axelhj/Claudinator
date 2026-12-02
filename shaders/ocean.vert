@@ -29,7 +29,7 @@ void main() {
         int v = gl_VertexID % 6;
         vec2 corner = edge[side];
         if (v == 1 || v >= 4) corner = edge[(side + 1) % 4];
-        float radius = v < 2 || v == 4 ? 70000.0 : 1600.0;
+        float radius = v < 2 || v == 4 ? 1100000.0 : 1600.0;
         vec2 local = uCameraPos.xz + corner * radius;
         vWorldPos = vec3(local.x, 0.0, local.y);
         gl_Position = uViewProj * vec4(vWorldPos, 1.0);

@@ -20,7 +20,7 @@ RegionCatalogue catalogue(std::uint64_t seed) {
         const int halfX = r.range(480, 1953), halfZ = r.range(480, 1953);
         out[i] = {i, seed, rng::hash(seed, 0x7E610C, i),
                   distance * glm::dvec2(std::cos(a), std::sin(a)), {{halfX * grid::kTravelScale, halfZ * grid::kTravelScale}},
-                  i == 1 ? 12000000 : r.range(90, 660) * 10000};
+                  i == kMetroRegion ? 12000000 : r.range(90, 660) * 10000};
     }
     return out;
 }

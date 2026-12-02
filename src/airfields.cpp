@@ -179,4 +179,34 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
     return out;
 }
 
+std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds) {
+    std::vector<Airfield> out;
+    // One civilian strip per viable sector, at the same density on the remote coast
+    // and offshore islands as in the interior. No arbitrary mark in inaccessible terrain.
+    constexpr double pitch = 42000.0;
+    constexpr int reach = 12;
+    for (int z = -reach; z <= reach; ++z)
+        for (int x = -reach; x <= reach; ++x) {
+            Rng r(rng::hash(island.seed(), 0xA721, x, z));
+            for (int n = 0; n < 7; ++n) {
+                const glm::dvec2 p = (glm::dvec2(x, z) + glm::dvec2(r.uniform(.18f, .82f), r.uniform(.18f, .82f))) * pitch;
+                if (glm::length(p) < 80000.0 || !bounds.contains(grid::cellAt(p.x, p.y)) ||
+                    island.shore(p) < 1800.0) continue;
+                Airfield strip;
+                strip.centre = p;
+                strip.town = -1;
+                const double a = r.uniform(0.0f, float(kPi));
+                strip.along = {std::cos(a), std::sin(a)};
+                strip.side = {-strip.along.y, strip.along.x};
+                double height = 0.0;
+                if (rise(island, strip, false, 12.0, height) > 12.0) continue;
+                strip.height = std::max(3.0, height);
+                island.level(strip.pad());
+                out.push_back(strip);
+                break;
+            }
+        }
+    return out;
+}
+
 }  // namespace town

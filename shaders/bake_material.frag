@@ -15,7 +15,8 @@ const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
           CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24,
-          PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28, CAR_GLASS = 29;
+          PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28, CAR_GLASS = 29, DIRT_TRACK = 30,
+          FLOOR_BOARDS = 31, FLOOR_TILE = 32;
 
 struct Surface {
     vec3 albedo;
@@ -107,6 +108,41 @@ Surface material(int id, vec2 p) {
         s.albedo = mix(tar, aggregate, 0.75 * stone);
         s.roughness = 0.96 - 0.12 * stone;
         s.height = 0.002 * stone + 0.0007 * grit;
+    } else if (id == DIRT_TRACK) {
+        float dust = fbm(p, 7, 400), grains = noise(p, 384, 407);
+        float pebble = smoothstep(0.57, 0.82, noise(p, 96, 408));
+        vec3 soil = mix(vec3(0.13, 0.090, 0.055), vec3(0.31, 0.238, 0.147), dust);
+        vec3 stone = vec3(0.33, 0.29, 0.225) * (0.65 + 0.55 * grains);
+        s.albedo = mix(soil, stone, pebble * 0.8) * (0.9 + 0.22 * grains);
+        s.roughness = 0.93 - 0.13 * pebble;
+        s.height = 0.004 * dust + 0.006 * pebble + 0.001 * grains;
+        s.ao = 1.0 - 0.17 * smoothstep(0.65, 0.9, pebble) * (1.0 - grains);
+    } else if (id == FLOOR_BOARDS) {
+        vec2 local;
+        ivec2 board = bond(p, 2, 14, local);
+        vec2 size = kMaterialTile / vec2(2, 14);
+        vec2 edge = min(local, size - local);
+        float seam = 1.0 - smoothstep(0.0015, 0.007, min(edge.x, edge.y));
+        float knot = noise(p, ivec2(6, 21), 413);
+        float grain = noise(p + vec2(0.0, 0.026 * knot), ivec2(8, 166), 416);
+        float tone = hash(board, ivec2(2, 14), 418);
+        vec3 timber = mix(vec3(0.18, 0.093, 0.041), vec3(0.49, 0.29, 0.137), tone);
+        s.albedo = timber * (0.73 + 0.42 * grain) * (1.0 - 0.52 * seam);
+        s.roughness = 0.43 + 0.16 * grain + 0.12 * seam;
+        s.height = 0.0007 * grain - 0.0035 * seam;
+        s.ao = 1.0 - 0.25 * seam;
+    } else if (id == FLOOR_TILE) {
+        const float side = kMaterialTile / 4.0;
+        vec2 unit = p / side, local = fract(unit) * side;
+        vec2 edge = min(local, side - local);
+        float tile = smoothstep(0.003, 0.011, min(edge.x, edge.y));
+        float patina = fbm(p, 17, 422);
+        float tone = hash(ivec2(floor(unit)), ivec2(4), 426);
+        vec3 ceramic = mix(vec3(0.27, 0.29, 0.28), vec3(0.70, 0.67, 0.60), 0.45 + 0.5 * tone);
+        s.albedo = mix(vec3(0.13, 0.125, 0.117), ceramic * (0.84 + 0.28 * patina), tile);
+        s.roughness = mix(0.9, 0.38 + 0.13 * patina, tile);
+        s.height = 0.004 * tile + 0.001 * patina;
+        s.ao = mix(0.68, 1.0, tile);
     } else if (id == CONCRETE) {
         float blotch = fbm(p, 4, 40), fine = fbm(p, 128, 50);
         s.albedo = vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * blotch) * (0.9 + 0.2 * fine);

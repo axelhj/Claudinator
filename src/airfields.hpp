@@ -57,5 +57,6 @@ struct Airfield {
 // their pads into the island.
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns);
+std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds);
 
 }  // namespace town

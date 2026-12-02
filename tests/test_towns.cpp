@@ -95,7 +95,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
-            if (r.town != -1) continue;
+            if (r.town != -1 || r.continental) continue;
             ++links;
             country += r.kind == town::RoadKind::Arterial;
             CHECK((r.kind == town::RoadKind::Highway || (r.kind == town::RoadKind::Arterial && r.width == town::kCountryWidth)));
@@ -104,7 +104,9 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                         << " on the island, " << links << " links (" << country << " country roads)");
         const auto harbourRoads = std::count_if(plan.harbours().begin(), plan.harbours().end(),
                                                [](const town::Harbour& h) { return h.roadAccess; });
-        const int access = int(plan.airfields().size()) + int(harbourRoads);
+        const auto localAirfields = std::count_if(plan.airfields().begin(), plan.airfields().end(),
+                                                  [](const town::Airfield& a) { return a.town >= 0; });
+        const int access = int(localAirfields) + int(harbourRoads);
         CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);  // a bridge splits its link in three
         CHECK(country == villages + farVillages + access);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
@@ -181,6 +183,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
         const bool main = r.hood < 0 && r.kind != town::RoadKind::Ring;
         bool viaduct = false;
         for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || v.road == ri;
+        if (r.continental) continue;  // distant links are draped and validated independently
         CHECK(r.grade.empty() == (!main || viaduct));
         if (r.grade.empty()) continue;
         ++graded;
@@ -244,8 +247,8 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
         CHECK(big1 >= town::kBaseFrom);
         CHECK(big1 <= town::kBaseTo);
         for (std::size_t k = 2; k < fields.size(); ++k) {
-            const town::Town& t = plan.towns()[std::size_t(fields[k].town)];
-            CHECK_FALSE(t.village);
+            if (fields[k].town >= 0) CHECK_FALSE(plan.towns()[std::size_t(fields[k].town)].village);
+            else CHECK_FALSE(fields[k].military);
             for (std::size_t o = 0; o < k; ++o) {
                 const double spacing = fields[k].military && fields[o].military ? 8000.0 : 4400.0;
                 CHECK(glm::length(fields[k].centre - fields[o].centre) > spacing);

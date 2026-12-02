@@ -44,8 +44,10 @@ its remaining ammo for two seconds. F draws or holsters, right click toggles
 aim and left click fires or swings. Hold left click for automatic weapons.
 
 You start with a knife and pistol. Walk over weapons at town squares to pick
-them up or replenish ammo. The rocket launcher, flamethrower and minigun
-are at military airfields. Heavy weapons use a lower stance. The minigun
+them up or replenish ammo. The heavier shotguns and automatic long gun
+(the HUD calls it Machine gun) are available at the starting plaza. The
+military-grade rocket launcher, flamethrower and minigun are at military
+airfields. Heavy and military-grade weapons use a lower stance. The minigun
 winds up before firing. Rockets fly to an impact and explode, while flame
 sets nearby targets alight. The knife uses a short close-range swing.
 
@@ -73,6 +75,8 @@ Walk back through the door to close it. Use 6 for an eye-level view indoors.
 
 Houses have a hall, bedrooms, a kitchen and a living area. Shops have a sales
 floor and stockroom. Offices and towers group desks around a circulation core.
+Homes have wood floors. Commercial buildings use wood, tile or concrete, picked
+by the building seed.
 Stairs connect the storeys. In towers, press E at the elevator panel, type a floor
 number and press Enter. Floor 1 is the ground floor. The current floor and its
 neighbours get their room detail as you move.
@@ -83,8 +87,8 @@ see the town through interior window openings. The window collision still blocks
 the player. From the street, the building keeps its exterior window shading.
 
 ### Menu and new game
-- **Start screen:** a crude ImGui screen over the town. Start, or enter a seed (typed or
-  random).
+- **Start screen:** Start opens the starting town. The megacity, mainland and
+  airports are part of the same world on every seed.
 - **Esc menu:** resume, new game or quit. A new game rebuilds the world, the people and the
   renderer.
 - **Skipping it:** `--no-menu`, shots, `--flyover` and `--frames` never show it.
@@ -241,10 +245,9 @@ pure, with Jolt and no GL, and tested.
   eight draw as one skinned mesh. Drawn within 3 km of the player.
 - **Tickets:** E at a platform's ticket machine opens a numbered destination list. Use 1–9
   to choose and the arrow keys to see more destinations. Local trips place the player on
-  the new platform. Trips to another region rebuild the world at its central station.
-  Missions and their progress stay with the home region's seed. Metro traffic and footfall
-  follow district density around the player. While flying over a metro, M opens the metro
-  overview and the compass minimap shows a 9 km radius.
+  the new platform. The ticket machine marks the station nearest the megacity.
+  Traffic and footfall follow district density around the player. While flying over
+  the megacity, M opens its overview and the compass minimap shows a 9 km radius.
 - **E** by a stopped train's door (within 4 m, on its platform) boards it: the player is
   hidden and carried along, the camera behind and above the leading car (the mouse swings
   it). **E** at a stop alights onto the platform. A moving train knocks the player over.
@@ -255,7 +258,7 @@ pure, with Jolt and no GL, and tested.
   boat and steps ashore again near a dock or beach at low speed. Use the `motorboat`
   and `sailboat` views to start on their pontoons. Open the map with M and press H
   to centre it on the cargo port or marina. On the minimap, cyan diamonds mark
-  nearby harbours and lavender diamonds mark airfields. Main roads stand out
+  nearby harbours and blue triangles mark civilian airports. Main roads stand out
   from local streets. The regional map is generated when opened.
 - W and S control the motor's throttle and reverse. A and D steer, Space slows the
   boat, and S spills the sail. The sail trims itself to a fixed wind and loses drive
@@ -385,11 +388,14 @@ runs and one of taxi fares.
   blocks, streets thin, main roads white; tested). The town's square lies over the world and
   fades out past 16 m a screen pixel, as its roads grow too thin. The highways are lines over
   both at their true width (at least 2.5 px), orange, brighter on a viaduct. The full map
-  shares local street data with the compass and shows its airfields, harbours and chaser.
+  shares local street data with the compass and shows its harbours and chaser.
   The player is an arrow, offered starts are dots in their series colours, and the next
   point in a run is a ring. Drag pans and the wheel zooms round the cursor, out to the
   whole world (the other towns, the
-  highways between them); a scale bar in the corner. `--act map` opens it for a shot.
+  highways between them); a scale bar in the corner. Blue triangles mark civilian
+  airports throughout the world. Press A to cycle through them or C to centre
+  the map on the megacity. Runway lines also show at military bases. `--act map` opens
+  the map for a shot.
 - **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
   passes. A timed run fails at 0:00. Backspace gives a run up. Either way the end shows for
   4 s in the middle ("MISSION PASSED", or "MISSION FAILED" and why); a failed run can be

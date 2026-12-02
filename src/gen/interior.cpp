@@ -1,6 +1,7 @@
 #include "gen/interior.hpp"
 
 #include "gen/windows.hpp"
+#include "rng.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,6 +9,14 @@
 
 namespace gen {
 namespace {
+
+Surface floorFinish(const InteriorPlan& plan) {
+    const auto finish = rng::hash(plan.seed, 0xF1002) % 12u;
+    if (plan.use == InteriorUse::House || finish >= 9u)
+        return {Material::FloorBoards, glm::vec3(0.82f + 0.04f * float(finish))};
+    if (finish < 4u) return {Material::Concrete, {.77f, .78f, .78f}};
+    return {Material::FloorTile, {.94f, .93f, .9f}};
+}
 
 void addLevels(InteriorPlan& out, Footprint box, const FacadeSpec& f, float& y) {
     for (int i = 0; i < f.floors; ++i) {
@@ -125,7 +134,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         out.collision.boxes.push_back({{float(at.x - begin.x), float(at.y), float(at.z - begin.y)}, half, p.front});
     };
     constexpr Surface wall{Material::TrimPaint, {.64f, .58f, .49f}};
-    constexpr Surface floor{Material::TrimPaint, {.39f, .26f, .16f}};
+    const Surface floor = floorFinish(p);
     constexpr Surface slab{Material::TrimPaint, {.68f, .68f, .65f}};
     constexpr Surface light{Material::TrimPaint, {2.1f, 1.9f, 1.45f}};
     const auto holesAt = [&](int floor) {
@@ -135,7 +144,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         if (p.atrium && floor < p.atriumStoreys) holes.push_back(*p.atrium);
         return holes;
     };
-    const auto slabWithVoids = [&](Footprint bounds, int floorIndex, float low, float high, Surface surface) {
+    const auto slabWithVoids = [&](Footprint bounds, int floorIndex, float low, float high, const Surface* finish = nullptr) {
         std::vector<Footprint> pieces{bounds};
         for (const Footprint& hole : holesAt(floorIndex)) {
             std::vector<Footprint> next;
@@ -152,7 +161,18 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             pieces = std::move(next);
         }
-        for (const auto& a : pieces) block({a.min.x, low, a.min.y}, {a.max.x, high, a.max.y}, surface);
+        for (const auto& a : pieces) {
+            const std::size_t start = m.size();
+            block({a.min.x, low, a.min.y}, {a.max.x, high, a.max.y}, slab);
+            if (!finish) continue;
+            for (std::size_t j = start; j < m.size(); ++j) {
+                Vertex& v = out.mesh[j];
+                if (v.normal.y < 0.5f) continue;
+                v.material = std::uint32_t(finish->material);
+                v.color = finish->tint;
+                v.uv = {v.pos.x, -v.pos.z};  // follow the building axes across the whole slab
+            }
+        }
     };
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
@@ -161,8 +181,8 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
         const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - .16f;
         const Footprint area{{x0, z0}, {x1, z1}};
-        slabWithVoids(area, int(i), y0 - .12f, y0, floor);
-        slabWithVoids(area, int(i) + 1, y1, y1 + .14f, slab);
+        slabWithVoids(area, int(i), y0 - .12f, y0, &floor);
+        slabWithVoids(area, int(i) + 1, y1, y1 + .14f);
         for (const auto& step : interiorStairs(p, int(i))) block(step.lo, step.hi, step.surface);
         if (p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;

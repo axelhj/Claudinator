@@ -16,6 +16,33 @@ gen::InteriorPlan sample(gen::BuildingType type, std::uint64_t seed) {
 
 }  // namespace
 
+TEST_CASE("interior floor finishes cover only the walking surface with continuous UVs") {
+    const auto check = [](const gen::InteriorPlan& plan) {
+        const auto shell = gen::interiorShell(plan);
+        std::optional<Material> finish;
+        for (const Vertex& v : shell.mesh) {
+            const auto material = Material(v.material);
+            if (material != Material::FloorBoards && material != Material::FloorTile && material != Material::Concrete)
+                continue;
+            if (!finish) finish = material;
+            CHECK(material == *finish);
+            CHECK(v.normal.y > 0.999f);
+            CHECK(v.uv == glm::vec2(v.pos.x, -v.pos.z));
+        }
+        REQUIRE(finish);
+        return *finish;
+    };
+    CHECK(check(sample(gen::BuildingType::Victorian, 42)) == Material::FloorBoards);
+    bool concrete = false, tile = false, timber = false;
+    for (std::uint64_t seed = 0; seed < 24 && !(concrete && tile && timber); ++seed) {
+        const Material material = check(sample(gen::BuildingType::Office, seed));
+        concrete |= material == Material::Concrete;
+        tile |= material == Material::FloorTile;
+        timber |= material == Material::FloorBoards;
+    }
+    CHECK((concrete && tile && timber));
+}
+
 TEST_CASE("room layouts stay inside the floor and stairs reach its next storey") {
     for (const auto type : {gen::BuildingType::Victorian, gen::BuildingType::Villa, gen::BuildingType::Loft,
                             gen::BuildingType::Office, gen::BuildingType::HighRise}) {

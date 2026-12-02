@@ -2,6 +2,7 @@
 
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
+#include "noise.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -194,33 +195,55 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
     const double lift = lod == 0 ? 0.05 : lod == 1 ? 0.12 : 0.32;  // just over the crop fields
     std::optional<TerrainGrid> tg;
-    // Two wheel ruts (one dirt strip on the coarse LODs), each segment a quad run on a little
-    // past its ends so bends close; uv in world metres, so overlaps shade alike.
-    const std::vector<std::pair<double, double>> ruts =
-        lod == 0 ? std::vector<std::pair<double, double>>{{-town::kTrackHalf, -0.55}, {0.55, town::kTrackHalf}}
-                 : std::vector<std::pair<double, double>>{{-town::kTrackHalf, town::kTrackHalf}};
+    constexpr double half = town::kTrackHalf;
+    const auto normal = [](P2 d) {
+        const double len = glm::length(d);
+        return len > 1e-6 ? P2(-d.y, d.x) / len : P2(0.0);
+    };
     for (const town::Track& t : plan.tracks()) {
-        if (t.hi.x < o.x - 4.0 || t.lo.x > mx.x + 4.0 || t.hi.y < o.y - 4.0 || t.lo.y > mx.y + 4.0) continue;
+        if (glm::any(glm::lessThan(t.hi + half, o)) || glm::any(glm::greaterThan(t.lo - half, mx))) continue;
+        const auto seed = rng::hash(plan.seed(), t.farmI, t.farmJ);
         for (std::size_t k = 1; k < t.pts.size(); ++k) {
-            const P2 a = t.pts[k - 1], b = t.pts[k];
-            const double len = glm::length(b - a);
-            if (len < 1e-6) continue;
-            const P2 d = (b - a) / len, side(-d.y, d.x), a0 = a - d * 0.4, b0 = b + d * 0.4;
-            for (const auto& [s0, s1] : ruts) {
-                std::vector<P2> local{a0 + side * s0 - o, b0 + side * s0 - o, b0 + side * s1 - o, a0 + side * s1 - o};
-                // Clip to the cell (the next cell draws the rest).
+            const P2 a = t.pts[k - 1], b = t.pts[k], side = normal(b - a);
+            if (glm::dot(side, side) < 0.5 || glm::any(glm::lessThan(glm::max(a, b) + half, o)) ||
+                glm::any(glm::greaterThan(glm::min(a, b) - half, mx))) continue;
+            // Each neighbour uses the same cross-section at the bend, without overlapping quads.
+            const auto joined = [&](P2 next) {
+                const P2 sum = side + normal(next);
+                return glm::dot(sum, sum) > 1e-8 ? glm::normalize(sum) : side;
+            };
+            const P2 first = k > 1 ? joined(a - t.pts[k - 2]) : side;
+            const P2 last = k + 1 < t.pts.size() ? joined(t.pts[k + 1] - b) : side;
+            const int steps = lod == 0 ? int(std::ceil(glm::length(b - a) / 8.0)) : 1;
+            const auto section = [&](int j, int sign) {
+                const double u = double(j) / steps;
+                const P2 p = glm::mix(a, b, u), across = glm::mix(first, last, u);
+                const double outer = lod == 0 ? half - 0.12 + 0.12 * noise::gradient(seed, p / 12.0 + double(sign)) : half;
+                const double inner = 0.56 + 0.23 * noise::gradient(seed, p / 9.0 + P2(5.2 * sign, 7.3));
+                return std::pair{p + across * (sign * outer) - o, p + across * (sign * inner) - o};
+            };
+            const auto draw = [&](std::vector<P2> local) {
                 for (const auto& [e0, e1] : {std::pair{P2(0, 0), P2(0, 1)}, std::pair{P2(0, 1), P2(1, 1)},
                                              std::pair{P2(1, 1), P2(1, 0)}, std::pair{P2(1, 0), P2(0, 0)}})
                     if (local.size() >= 3) local = clip(local, e0 * grid::kCellSize, e1 * grid::kCellSize, -1.0);
-                if (local.size() < 3) continue;
+                if (local.size() < 3) return;
                 if (!tg) tg.emplace(plan.island(), o, lod);
-                const std::uint64_t h = rng::hash(std::uint64_t(t.farmI), t.farmJ);
                 drape::polygon(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
                     const P2 w = p + o;
-                    return Vertex{{float(p.x), float(y), float(p.y)}, n, {float(w.x), float(w.y)},
-                                  glm::vec3(0.44f, 0.35f, 0.25f) * (0.92f + 0.08f * float(h % 3)),
-                                  std::uint32_t(Material::Sand), 0};
+                    const float tint = 0.88f + 0.25f * float(noise::gradient(seed, w / 22.0));
+                    return Vertex{{float(p.x), float(y), float(p.y)}, n, glm::vec2(w), glm::vec3(tint),
+                                  std::uint32_t(Material::DirtTrack), 0};
                 });
+            };
+            for (int j = 0; j < steps; ++j) {
+                const auto [left0, leftInner0] = section(j, -1);
+                const auto [left1, leftInner1] = section(j + 1, -1);
+                const auto [right0, rightInner0] = section(j, 1);
+                const auto [right1, rightInner1] = section(j + 1, 1);
+                if (lod == 0) {
+                    draw({left0, left1, leftInner1, leftInner0});
+                    draw({rightInner0, rightInner1, right1, right0});
+                } else draw({left0, left1, right1, right0});
             }
         }
     }

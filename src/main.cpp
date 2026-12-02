@@ -61,11 +61,8 @@ using views::View;
 constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
-
 bool run(const Options& opt) {
     const auto launched = std::chrono::steady_clock::now();
-    const town::RegionFrame region = town::catalogue(opt.seed)[opt.region];
-    if (!opt.map.empty()) return savePlanMaps(opt, region);
     const View* view = findView(opt.view);
     if (!view) {
         std::fprintf(stderr, "unknown --view %s; known:", opt.view.c_str());
@@ -73,33 +70,33 @@ bool run(const Options& opt) {
         std::fprintf(stderr, "\n");
         return false;
     }
+    const unsigned regionId = opt.region.value_or(0u);
+    const town::RegionFrame region = town::catalogue(opt.seed)[regionId];
+    if (!opt.map.empty()) return savePlanMaps(opt, region);
     Teardown teardown;
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
-
     startUi(window, teardown.context);
     teardown.imgui = true;
-
     // The town builds on a worker (Game is pure) while the renderer compiles and bakes.
     bool quitAsked = false;
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, view, showImmediately, fly = opt.flyover](town::RegionFrame frame, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, *view, station, !showImmediately, fly); });
+    const auto startGame = [threads, showImmediately, fly = opt.flyover](town::RegionFrame frame, const View& pose, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly); });
     };
     const auto finishGame = [&](std::future<std::unique_ptr<Game>>& pending) {
         while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
         return pending.get();
     };
-    auto pending = startGame(region, opt.act == "tickets" || opt.act == "travel");
-
+    auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;
     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
 
     std::unique_ptr<Game> game = finishGame(pending); Camera camera;
-    const auto setUp = [&] { prepareView(*game, renderer, camera, *view, loading); };
-    setUp(); const Camera viewCamera = camera;  // --act watch keeps looking from here
+    const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
+    setUp(*view); const Camera viewCamera = camera;  // --act watch keeps looking from here
     Speaker speaker(opt.shot.empty() && !opt.flyover && opt.frames < 0);  // no device in automated runs
     Sounds sounds;
     double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
@@ -121,9 +118,8 @@ bool run(const Options& opt) {
         // The start (no --view): on the sidewalk nearest the camera.
         const glm::dvec2 at(camera.pos.x, camera.pos.z);
         float yaw = camera.yaw;
-        game->play.spawn(opt.view == "default" || opt.view == "metro" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
+        game->play.spawn(opt.view == "default" || std::string_view(view->name) == "megacity" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
     }
-
     FrameStats stats;
     bool running = !quitAsked, shotOk = true;
     bool captured = false;   // mouse captured by a left click; Esc releases
@@ -136,7 +132,7 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
     FlyoverReport report;
-    const auto path = flyoverPath(game->world.plan());
+    const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name));
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
         Play& play = game->play;
@@ -163,7 +159,7 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
-                    if (event.key.key == SDLK_M && (playing || fly == Fly::Off))  // the free camera too
+                    if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))  // the free camera too
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
@@ -208,7 +204,7 @@ bool run(const Options& opt) {
             sceneVisible = showImmediately;
             if (destination->region == world.plan().frame().id) { game->missions.quit(); game->arrive(destination->station, camera); }
             else {
-                auto pending = startGame(town::catalogue(game->seed)[destination->region], true);
+                auto pending = startGame(town::catalogue(game->seed)[destination->region], *view, true);
                 auto next = finishGame(pending);
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
@@ -216,7 +212,7 @@ bool run(const Options& opt) {
                 game = std::move(next);
                 renderer = Renderer();
                 if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
-                setUp();
+                setUp(*view);
                 game->arrive(game->mainStation(), camera);
                 speaker.with([](audio::Mixer& m) { m.stopAll(); });
                 sounds = Sounds{};
@@ -340,16 +336,16 @@ bool run(const Options& opt) {
         speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
         switch (menu.draw(SDL_GetPerformanceCounter())) {
-            case MenuAction::NewGame:
+            case MenuAction::NewGame: {
                 ImGui::EndFrame();
-                if (menu.inGame || menu.seed() != game->seed || !world.plan().frame().home()) {  // a new world: rebuilt from scratch
+                if (menu.inGame || menu.seed() != game->seed || regionId != world.plan().frame().id) {
                     game.reset();
                     renderer = Renderer();
-                    auto next = startGame(town::catalogue(menu.seed()).front());
+                    auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
                     if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
                     game = finishGame(next);
-                    std::printf("new game, seed %u\n", unsigned(menu.seed()));
-                    setUp();
+                    std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
+                    setUp(*view);
                     running = !quitAsked;
                 }
                 playing = true;
@@ -360,6 +356,7 @@ bool run(const Options& opt) {
                 }
                 sceneVisible = showImmediately; menu.open = false, menu.inGame = true;
                 continue;  // the old world's references are gone
+            }
             case MenuAction::Resume: menu.open = false; break;
             case MenuAction::Quit: running = false; break;
             case MenuAction::None: break;
@@ -385,7 +382,6 @@ bool run(const Options& opt) {
         }
         SDL_GL_SwapWindow(window);
     }
-
     return shotOk;  // the renderer, then teardown
 }
 

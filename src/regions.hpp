@@ -9,7 +9,7 @@
 
 namespace town {
 
-inline constexpr unsigned kRegionCount = 7;
+inline constexpr unsigned kRegionCount = 7, kMetroRegion = 1;
 
 struct RegionFrame {
     unsigned id = 0;

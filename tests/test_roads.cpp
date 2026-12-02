@@ -88,9 +88,12 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
 
         // Flood fill over segment end points (exactly shared by construction).
         std::map<std::pair<long long, long long>, std::vector<std::pair<long long, long long>>> adj;
-        for (const Segment& s : segments(plan.roads())) {
-            adj[key(s.a)].push_back(key(s.b));
-            adj[key(s.b)].push_back(key(s.a));
+        for (const Road& r : plan.roads().roads) {
+            if (r.continental) continue;  // detached offshore networks have their own local roads
+            for (std::size_t i = 1; i < r.pts.size(); ++i) {
+                adj[key(r.pts[i - 1])].push_back(key(r.pts[i]));
+                adj[key(r.pts[i])].push_back(key(r.pts[i - 1]));
+            }
         }
         std::set<std::pair<long long, long long>> seen{key(ring.pts[5])};
         std::vector<std::pair<long long, long long>> todo{key(ring.pts[5])};

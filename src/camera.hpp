@@ -62,7 +62,7 @@ struct Camera {
         return glm::perspectiveRH_ZO(fovY, aspect, far(), kNear);
     }
     // High up (flying over the clouds) the sea and the island reach further.
-    float far() const { return std::clamp(pos.y * 12.0f, kFar, 120000.0f); }
+    float far() const { return std::clamp(pos.y * 12.0f, kFar, 1100000.0f); }
 
     void update(const CameraInput& in, float dt) {
         yaw += in.look.x * kMouseSensitivity;

@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <cmath>
-
 namespace terrain {
 namespace {
 
@@ -64,8 +63,8 @@ double seaFloor(double shore, double slope) {
 }
 
 }  // namespace
-
-Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius) : seed_(seed), mainlandRadius_(mainlandRadius) {
+Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
+    : seed_(seed), mainlandRadius_(mainlandRadius) {
     Rng r(rng::hash(seed, 0x15A4D));
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
@@ -135,8 +134,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius) :
     plaza_ = height(grid::kTownCentre);
 }
 double Island::homeShore(glm::dvec2 xz) const { return shoreRelative(seed_, xz - centre_); }
-
-// A circle with broad bays and headlands, capes (calm within ~5 km of the town) and coves.
 double Island::mainShore(glm::dvec2 xz) const {
     const glm::dvec2 q = xz - mainCentre_;
     const double calm = glm::smoothstep(5000.0, 11000.0, glm::length(xz - grid::kTownCentre));
@@ -150,8 +147,7 @@ double Island::mainShore(glm::dvec2 xz) const {
            calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
 
-// Off the mainland's side towards the town (40-70° round from it), inside the world: the
-// mainland's coast along the axis found, the island slid out till its own coast is kStrait on.
+// Slide the far island along the axis until its shore is kStrait from the mainland.
 void Island::placeFarIsland(glm::dvec2 half) {
     Rng r(rng::hash(seed_, 0xF1A5));
     const double start = r.uniform() * 2.0 * kPi;
@@ -171,8 +167,6 @@ void Island::placeFarIsland(glm::dvec2 half) {
         if (far.x < half.x && far.y < half.y) return;
     }
 }
-
-// A circle with bays and headlands and coves, as the mainland's.
 double Island::farShore(glm::dvec2 xz) const {
     const glm::dvec2 q = xz - farCentre_;
     const double bound = kFarIslandRadius * (1.0 + kCoastNoise) + 1200.0 - glm::length(q);
@@ -183,25 +177,33 @@ double Island::farShore(glm::dvec2 xz) const {
            900.0 * noise::fbm(rng::hash(seed_, 52), q / 1500.0, 4) + 300.0 * noise::fbm(rng::hash(seed_, 53), q / 600.0, 3) -
            glm::length(q);
 }
-
+double Island::outerShore(glm::dvec2 at) const {
+    return connectedWorld_ ? outer::continentalShore(seed_, at, mainCentre_, -beachDir_) : outer::shore(seed_, at);
+}
 double Island::shore(glm::dvec2 xz) const {
     double t = 0.0;
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
-    return std::max(core, outer::shore(seed_, xz));
+    return std::max(core, outerShore(xz));
 }
-
 double Island::ground(glm::dvec2 xz) const {
     const double r = glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
+    const auto coastGround = [&] {
+        const double h = height(xz);
+        if (h <= 0.0 || h >= kCoastalClearance) return h;
+        return glm::mix(h, kCoastalClearance, glm::smoothstep(0.0, kWetFringe, h));
+    };
     for (const Pad& p : pads_) {
         const glm::dvec2 d = xz - p.centre;
+        const double reach = p.half.x + p.half.y + p.blend;
+        if (std::max(std::abs(d.x), std::abs(d.y)) >= reach) continue;
         const glm::dvec2 out = glm::max(glm::abs(glm::dvec2(glm::dot(d, p.axis), d.x * p.axis.y - d.y * p.axis.x)) - p.half, 0.0);
         if (out.x >= p.blend || out.y >= p.blend) continue;
         const double t = glm::length(out);
         if (t <= 0.0) return p.height;
-        if (t < p.blend) return glm::mix(p.height, height(xz), glm::smoothstep(0.0, p.blend, t));
+        if (t < p.blend) return glm::mix(p.height, coastGround(), glm::smoothstep(0.0, p.blend, t));
     }
-    const double h = glm::mix(plaza_, height(xz), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
+    const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
     return cut_.empty() ? h : cut_.apply(xz, h);
 }
 
@@ -215,7 +217,6 @@ glm::dvec2 Island::warp(Shared& s) const {
     }
     return s.warp;
 }
-
 Island::Weighted Island::homeWeights(Shared& s) const {
     const glm::dvec2 w = s.xz + warp(s);
     Weighted out;
@@ -264,7 +265,6 @@ Island::Weighted Island::mainWeights(Shared& s) const {
     for (int i = 0; i < out.n; ++i) out.w[std::size_t(i)] /= total;
     return out;
 }
-
 double Island::landHeight(const Site& site, Shared& s) const {
     const glm::dvec2 xz = s.xz;
     switch (site.type) {
@@ -299,7 +299,6 @@ double Island::landHeight(const Site& site, Shared& s) const {
     const double bands = glm::smoothstep(0.15, 0.4, noise::fbm(rng::hash(seed_, 16), q / 900.0, 3));
     return glm::mix(h, terrace(h, 35.0), bands);
 }
-
 Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth) const {
     Sample s;
     s.shore = shore;
@@ -322,10 +321,10 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
 }
 
 Sample Island::sample(glm::dvec2 xz) const {
-    if (glm::dot(xz, xz) >= outer::kCore * outer::kCore) {
-        const double coast = outer::shore(seed_, xz);
-        if (coast > -12000.0) return outer::sample(seed_, xz, coast, seaFloor(coast, .042));
-    }
+    const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
+    const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
+    if (remote && (connectedWorld_ || coast > -12000.0))
+        return outer::sample(seed_, xz, coast, seaFloor(coast, .042));
     Shared shared;
     shared.xz = xz;
     const auto get = [&](double shore, bool home, double minWidth) {
@@ -346,9 +345,12 @@ Sample Island::sample(glm::dvec2 xz) const {
         for (int l = 0; l < kLandscapes; ++l) s.weight[l] = glm::mix(a.weight[l], b.weight[l], t);
         return s;
     };
-    return fuse(fuse(h, m), get(farShore(xz), false, 0.0));
+    const Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
+    if (coast <= 0.0 || core.height >= 0.8) return core;
+    Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042));
+    inland.height = glm::mix(0.8, inland.height, glm::smoothstep(0.0, 3.0, -core.height));
+    return inland;
 }
-
 std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, double half) {
     if (half <= 0.0) half = grid::kWorldHalf;
     const double texel = 2.0 * half / size;
@@ -395,5 +397,4 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
     }
     return rgb;
 }
-
 }  // namespace terrain

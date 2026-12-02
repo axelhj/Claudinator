@@ -43,6 +43,30 @@ inline double shore(std::uint64_t seed, glm::dvec2 at) {
     return best;
 }
 
+inline double continentalShore(std::uint64_t seed, glm::dvec2 at, glm::dvec2 mainland, glm::dvec2 inland) {
+    const glm::dvec2 across(-inland.y, inland.x), delta = at - mainland;
+    const glm::dvec2 local(glm::dot(delta, inland), glm::dot(delta, across));
+    if (local.x < 8000.0 || local.x > 490000.0 || std::abs(local.y) > 250000.0) return -1e9;
+
+    // The greater mainland extends inland from the old coast. A few offshore islands
+    // are kept apart by broad straits.
+    const glm::dvec2 q = local - glm::dvec2(210000.0, 0.0);
+    const auto salt = rng::hash(seed, 0xC047);
+    double coast = (1.0 - glm::length(q / glm::dvec2(201000.0, 151000.0))) * 151000.0;
+    if (coast > -24000.0)
+        coast += 18000.0 * noise::fbm(salt, local / 46500.0, 3) + 5800.0 * noise::fbm(salt + 1, local / 16300.0, 3);
+    coast = std::min(coast, local.x - 8000.0);
+    constexpr std::array<glm::dvec2, 3> islands{{{142000.0, 194000.0}, {266000.0, -192000.0}, {440000.0, 58000.0}}};
+    for (std::size_t i = 0; i < islands.size(); ++i) {
+        const glm::dvec2 offset = local - islands[i];
+        const double radius = Rng(rng::hash(salt, i)).uniform(17000.0f, 27500.0f);
+        const double base = radius - glm::length(offset);
+        if (base > -12000.0)
+            coast = std::max(coast, base + 3300.0 * noise::fbm(rng::hash(salt, i, 1), offset / 8500.0, 3));
+    }
+    return coast;
+}
+
 inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed) {
     Sample s;
     s.shore = coast;

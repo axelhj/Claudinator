@@ -223,6 +223,7 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
     emissive *= 1.0 - mask;
 }
 
+#include "indoor.glsl"
 void main() {
 #ifndef EARLY_DEPTH
     gl_SampleMask[0] = vMaterial == kCarGlassMaterial ? 0x5 : -1;
@@ -234,8 +235,7 @@ void main() {
             abs(dot(p.xz, f)) < uInteriorPlane.w) discard;
     }
     if (vWindowId == 0x7FFFE130u) {  // gen::kIndoorSurface
-        float light = 0.65 + 0.18 * abs(vNormal.y) + 0.065 * vNormal.x;
-        oColor = vec4(vColor * light, 1.0);
+        oColor = vec4(indoorLook(vMaterial, vColor, normalize(vNormal), vWorldPos, vUv), 1.0);
         return;
     }
 #endif

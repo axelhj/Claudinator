@@ -6,6 +6,8 @@
 
 #include <glm/glm.hpp>
 
+#include <string_view>
+
 namespace views {
 
 // Heights are above the ground under each point (see placeView).
@@ -20,11 +22,12 @@ constexpr View kViews[] = {
     {"motorboat", {-19.0f, 2.4f, 80.0f}, {-22.1f, 0.9f, 92.0f}},
     {"sailboat", {17.0f, 2.4f, 80.0f}, {13.9f, 1.5f, 92.0f}},
     {"marina", {77.0f, 34.0f, 112.0f}, {0.0f, 2.0f, 16.0f}},
+    {"continent", {0.0f, 74000.0f, 0.0f}, {0.0f, 0.0f, -100000.0f}},
     {"outer-coast", {38000.0f, 3500.0f, 4000.0f}, {0.0f, 800.0f, 0.0f}},
-    {"metro-wide", {7000.0f, 1050.0f, -11000.0f}, {0.0f, 30.0f, 0.0f}},
-    {"metro-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
-    {"metro-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the metro suburbs
-    {"metro", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},  // add the active metro centre
+    {"megacity-wide", {7000.0f, 1050.0f, -11000.0f}, {0.0f, 30.0f, 0.0f}},
+    {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
+    {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the megacity suburbs
+    {"megacity", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},  // add the active megacity centre
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
     {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
     {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
@@ -69,7 +72,7 @@ constexpr View kViews[] = {
     {"rock", {-3870.0f, 30.0f, 420.0f}, {-3900.0f, 75.0f, 600.0f}},      // a mountain face up close
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
     {"lane", {-29697.0f, 240.0f, 3916.0f}, {-29697.0f, 11.0f, 4136.0f}},  // a winding country road from above
-    {"metropolis", {-27000.0f, 900.0f, 26900.0f}, {-27900.0f, 30.0f, 28400.0f}},  // the twin cities grown into one
+    {"twin-cities", {-27000.0f, 900.0f, 26900.0f}, {-27900.0f, 30.0f, 28400.0f}},  // the twin cities grown into one
     {"ancient", {-14200.0f, 20.0f, -8700.0f}, {-14156.0f, 26.0f, -8661.0f}},  // an ancient tree (seed 42)
     {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},  // a park bench by the hedge's gap
     {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
@@ -83,6 +86,7 @@ constexpr View kViews[] = {
     {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},  // a cul-de-sac on a slope
+    {"farm-track", {-1470.0f, 1.8f, -450.0f}, {-1380.0f, 0.4f, -310.0f}},
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
@@ -107,6 +111,8 @@ constexpr View kViews[] = {
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},
     {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},  // the cloud layer from the beach          // straight down on the town
 };
+
+inline bool isMegacity(std::string_view name) { return name == "megacity" || name.starts_with("megacity-"); }
 
 // A view's heights are above the ground below pos and target, so views survive terrain changes.
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {

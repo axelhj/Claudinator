@@ -53,10 +53,23 @@ public:
         }
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
         const auto& harbours = plan_.harbours();
+        const auto& airfields = plan_.airfields();
+        const bool airports = std::any_of(airfields.begin(), airfields.end(), [](const auto& a) { return !a.military; });
         if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
             centre_ = harbours[nextHarbour_ % harbours.size()].gate();
             ++nextHarbour_;
             mpp_ = 1600.0 / std::max(1.0f, size.y);
+        }
+        if (airports && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+            while (airfields[nextAirport_].military) nextAirport_ = (nextAirport_ + 1) % airfields.size();
+            centre_ = airfields[nextAirport_].centre;
+            nextAirport_ = (nextAirport_ + 1) % airfields.size();
+            mpp_ = 1800.0 / std::max(1.0f, size.y);
+        }
+        const auto& metros = plan_.metro().metros();
+        if (!metros.empty() && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+            centre_ = metros.front().centre;
+            mpp_ = metros.front().radius * 1.75 / std::max(1.0f, size.y);
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
 
@@ -97,6 +110,14 @@ public:
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
+        // Runways stay legible on the overview and while the terrain textures load.
+        for (const auto& field : airfields) {
+            const ImVec2 a = screen(field.at(-field.length * 0.5, 0.0));
+            const ImVec2 b = screen(field.at(field.length * 0.5, 0.0));
+            const float width = std::max(2.0f, float(field.width / mpp_));
+            dl->AddLine(a, b, IM_COL32(23, 27, 35, 255), width + 2.0f);
+            dl->AddLine(a, b, IM_COL32(183, 190, 197, 255), width);
+        }
         if (!layers_[0].tex && !layers_[1].tex) {
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         }
@@ -110,28 +131,30 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
-        for (const town::Harbour& harbour : harbours) {
-            const ImVec2 p = screen(harbour.gate());
-            if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) continue;
-            const char* label = harbour.terminal() ? "Cargo port" : "Marina";
-            const ImVec2 text(p.x + 12.0f, p.y - ImGui::GetTextLineHeight() * .5f);
+        const auto labelLandmark = [&](ImVec2 p, const char* label, ImU32 colour) {
+            if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) return;
+            landmark(dl, p, colour);
             const ImVec2 extent = ImGui::CalcTextSize(label);
-            dl->AddCircleFilled(p, 8.0f, IM_COL32(0, 0, 0, 225));
-            dl->AddCircleFilled(p, 5.0f, IM_COL32(109, 225, 233, 255));
+            const float x = p.x + 12.0f + extent.x + 4.0f <= size.x ? p.x + 12.0f : p.x - extent.x - 12.0f;
+            const ImVec2 text(x, std::clamp(p.y - extent.y * 0.5f, 0.0f, std::max(0.0f, size.y - extent.y)));
             dl->AddRectFilled({text.x - 4.0f, text.y - 2.0f},
                               {text.x + extent.x + 4.0f, text.y + extent.y + 2.0f}, IM_COL32(15, 20, 28, 235), 4.0f);
-            dl->AddText(text, IM_COL32(177, 245, 249, 255), label);
-        }
-        for (const auto& field : plan_.airfields())
-            landmark(dl, screen(field.gate()), kAirfieldColour);
+            dl->AddText(text, colour, label);
+        };
+        for (const town::Harbour& harbour : harbours)
+            labelLandmark(screen(harbour.gate()), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
+        for (const auto& field : airfields)
+            if (!field.military) airportMarker(dl, screen(field.gate()));
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
         // A scale bar and the keys.
         const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));  // 1, 2 or 5 of them
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
-        const char* keys = harbours.empty() ? "M close   drag to pan   wheel to zoom" :
-                                              "M close   drag to pan   wheel to zoom   H harbours";
+        char keys[128];
+        std::snprintf(keys, sizeof keys, "M close   drag to pan   zoom with wheel%s%s%s",
+                      harbours.empty() ? "" : "   H harbours", airports ? "   A airports" : "",
+                      metros.empty() ? "" : "   C megacity");
         const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
         dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
@@ -207,7 +230,9 @@ public:
                 landmark(dl, screen(at), colour);
         };
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), IM_COL32(109, 225, 233, 255));
-        for (const auto& field : plan_.airfields()) mark(field.gate(), kAirfieldColour);
+        for (const auto& field : plan_.airfields())
+            if (!field.military && glm::distance(field.gate(), player) <= range * (1.0 - 8.0 / r))
+                airportMarker(dl, screen(field.gate()));
     }
 
 private:
@@ -221,7 +246,9 @@ private:
 
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;
-    static constexpr ImU32 kAirfieldColour = IM_COL32(168, 168, 255, 255);
+    static void airportMarker(ImDrawList* dl, ImVec2 p) {
+        hud::arrow(dl, p, {0.0f, -1.0f}, 8.0f, IM_COL32(96, 188, 255, 255));
+    }
 
     static bool intersects(glm::dvec2 a, glm::dvec2 b, glm::dvec2 lo, glm::dvec2 hi) {
         return glm::all(glm::lessThanEqual(glm::min(a, b), hi)) &&
@@ -299,7 +326,7 @@ private:
     }
 
     Layer layers_[2];
-    std::size_t nextHarbour_ = 0;
+    std::size_t nextHarbour_ = 0, nextAirport_ = 0;
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};

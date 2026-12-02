@@ -91,14 +91,24 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             break;
         }
     }
+    if (name == "continent") {
+        const auto& land = game.world.island();
+        const auto inland = -land.beachDir();
+        const glm::dvec2 side(-inland.y, inland.x);
+        const auto eye = land.mainCentre() + inland * 90000.0 + side * 96000.0;
+        const auto target = land.mainCentre() + inland * 176000.0;
+        at.pos = {float(eye.x), view.pos.y, float(eye.y)};
+        at.target = {float(target.x), view.target.y, float(target.y)};
+    }
     if (name == "outer-coast") {
         const auto& land = game.world.island();
-        const auto centre = terrain::outer::centre(land.seed(), {2, 1});
-        double bound = 24000.0;
-        while (bound < 71000.0 && terrain::outer::shore(land.seed(), centre + glm::dvec2(bound, 0.0)) > 0.0)
-            bound += 500.0;
-        const auto from = centre + glm::dvec2(bound + 1800.0, -1800.0);
-        const auto to = centre + glm::dvec2(bound - 4100.0, 1700.0);
+        const auto inland = -land.beachDir();
+        const glm::dvec2 cross(-inland.y, inland.x);
+        const auto centre = land.mainCentre() + inland * 230000.0;
+        double bound = 105000.0;
+        while (bound < 170000.0 && land.shore(centre + cross * bound) > 0.0) bound += 500.0;
+        const auto from = centre + cross * (bound + 1800.0) - inland * 1800.0;
+        const auto to = centre + cross * (bound - 4100.0) + inland * 1700.0;
         at.pos = {float(from.x), 1200.0f, float(from.y)};
         at.target = {float(to.x), 180.0f, float(to.y)};
     }
@@ -124,13 +134,58 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             at.pos = pose(1.35f), at.target = pose(-1.5f);
         }
     }
-    const auto& metros = game.world.plan().metro().metros();
-    if (std::string_view(view.name).starts_with("metro") && !metros.empty()) {
+    const auto& plan = game.world.plan();
+    if (name == "farm-track") {
+        const glm::dvec2 anchor(view.pos.x, view.pos.z);
+        double best = 1e18;
+        for (const auto& track : plan.tracks())
+            for (std::size_t k = 1; k < track.pts.size(); ++k) {
+                const auto a = track.pts[k - 1], b = track.pts[k];
+                if (glm::distance(a, b) < 30.0) continue;
+                const auto mid = (a + b) * 0.5;
+                const double distance = glm::distance(anchor, mid);
+                if (distance >= best) continue;
+                const auto d = glm::normalize(b - a);
+                const auto eye = mid - d * 6.5 + 2.8 * glm::dvec2(-d.y, d.x), aim = mid + d * 14.0;
+                at.pos = {float(eye.x), view.pos.y, float(eye.y)};
+                at.target = {float(aim.x), view.target.y, float(aim.y)};
+                best = distance;
+            }
+    }
+    const auto& metros = plan.metro().metros();
+    if (views::isMegacity(name) && !metros.empty()) {
         const auto centre = metros.front().centre;
         const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
         at.pos += offset;
         at.target += offset;
-        if (name == "metro-street") {
+        if (name == "megacity-wide") {
+            // Look over the most continuous built-up approach to the core for this seed.
+            const glm::dvec2 base(view.pos.x, view.pos.z);
+            const double elevation = plan.island().ground(centre);
+            double best = -1e18;
+            for (int i = 0; i < 16; ++i) {
+                const double a = 0.392699081698724 * i;
+                const glm::dvec2 orbit(base.x * std::cos(a) - base.y * std::sin(a),
+                                       base.x * std::sin(a) + base.y * std::cos(a));
+                const glm::dvec2 eye = centre + orbit;
+                const double eyeGround = plan.island().ground(eye);
+                const double eyeY = std::clamp(eyeGround + view.pos.y, eyeGround + 180.0, std::max(eyeGround + 180.0, 1050.0));
+                double score = (i == 0 ? 0.2 : 0.0) - 0.03 * std::max(0.0, eyeY - 1050.0);
+                for (int j = 1; j <= 10; ++j) {
+                    const double along = 0.1 * j;
+                    const auto p = centre + orbit * along;
+                    const bool built = plan.metro().tile(town::layoutAt(p)) != nullptr;
+                    const double ground = plan.island().ground(p);
+                    const double clearance = glm::mix(elevation + view.target.y, eyeY, along) - ground;
+                    score += (built ? 1.0 : -1.0) - 0.004 * std::abs(ground - elevation);
+                    score -= 0.03 * std::max(0.0, 40.0 - clearance);
+                }
+                if (score <= best) continue;
+                best = score;
+                at.pos = {float(eye.x), float(eyeY - eyeGround), float(eye.y)};
+            }
+        }
+        if (name == "megacity-street") {
             float yaw = 0.0f;
             const auto sidewalk = Play::onSidewalk(game.world.plan(), centre, yaw);
             at.pos = {float(sidewalk.x), 1.65f, float(sidewalk.y)};
@@ -157,7 +212,7 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
     glm::dvec2 at;
     double height = 0.0;
     if (flyover) {
-        const glm::vec3 p = flyoverPath(game->world.plan()).from;
+        const glm::vec3 p = flyoverPath(game->world.plan(), views::isMegacity(view.name)).from;
         at = {p.x, p.z};
         height = p.y - std::max(0.0, game->world.island().ground(at));
     } else if (station && game->mainStation() >= 0) {

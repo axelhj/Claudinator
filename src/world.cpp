@@ -40,7 +40,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear) {
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround) {
     std::vector<FarTile> out;
     const glm::dvec2 half = bounds.half();
     const auto inWorld = [half](const FarTile& t) {
@@ -52,23 +52,23 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
         const glm::dvec2 far = glm::max(glm::abs(camera - mn), glm::abs(camera - mx));
         return glm::length(far) < kLodRange.back() - grid::kCellSize;
     };
-    const glm::ivec2 c(glm::floor(camera / kFarTile[1]));
-    const int reach = int(std::ceil(kFarRange[1] / kFarTile[1]));
+    const double range = std::clamp(aboveGround * 12.0, kFarRange[1], kFarRange.back());
+    const int outer = range <= kFarRange[1] ? 1 : range <= kFarRange[2] ? 2 : 3;
+    const int inner = aboveGround > 30000.0 ? 2 : aboveGround > 6000.0 ? 1 : 0;
+    const auto visit = [&](const auto& self, FarTile tile) -> void {
+        const double d = tileDistance(tile, camera);
+        if (!inWorld(tile) || d > range) return;
+        if (tile.level > inner && d < kFarRange[std::size_t(tile.level - 1)]) {
+            for (int z = 0; z < 4; ++z)
+                for (int x = 0; x < 4; ++x)
+                    self(self, {tile.level - 1, tile.x * 4 + x, tile.z * 4 + z});
+        } else if (tile.level > 0 || fillNear || !covered(tile)) out.push_back(tile);
+    };
+    const double size = kFarTile[std::size_t(outer)];
+    const glm::ivec2 c(glm::floor(camera / size));
+    const int reach = int(std::ceil(range / size));
     for (int z = c.y - reach; z <= c.y + reach; ++z)
-        for (int x = c.x - reach; x <= c.x + reach; ++x) {
-            const FarTile big{1, x, z};
-            const double d = tileDistance(big, camera);
-            if (d > kFarRange[1] || !inWorld(big)) continue;
-            if (d >= kFarRange[0]) {
-                out.push_back(big);
-                continue;
-            }
-            for (int j = 0; j < 4; ++j)
-                for (int i = 0; i < 4; ++i) {
-                    const FarTile small{0, x * 4 + i, z * 4 + j};
-                    if (inWorld(small) && (fillNear || !covered(small))) out.push_back(small);
-                }
-        }
+        for (int x = c.x - reach; x <= c.x + reach; ++x) visit(visit, {outer, x, z});
     return out;
 }
 
@@ -85,8 +85,10 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
     if (district != town::District::Rural && district != town::District::Airport && district != town::District::Docks) {
         const bool compact = district == town::District::Downtown || district == town::District::Midtown ||
                              district == town::District::InnerResidential || district == town::District::Commercial;
-        const glm::vec3 buildings(.86f, .59f, 1.95f);
-        tint = glm::mix(tint, buildings, (compact ? .83f : .59f) * (1.0f - .65f * forest));
+        // Predominantly paved districts should not lift roofs into the raised forest layer.
+        forest *= compact ? 0.20f : 0.70f;
+        const glm::vec3 buildings(1.09f, .72f, 1.80f);
+        tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
     }
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
 }
@@ -96,6 +98,10 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f, 0.0);
     if (out.empty()) return out;
+    if (t.level >= 2) {
+        gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, false);
+        return out;
+    }
     // Tint and canopy on the grid points (skirts share their edge's).
     struct Look {
         glm::vec3 tint;
@@ -190,7 +196,7 @@ void World::request(State& s, int lod) {
 World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool warming, double aboveGround) {
     const double height = far_ ? aboveGround : 0.0;
     const double scale = world::flightRangeScale(height);
-    const bool metro = !plan_.metro().metros().empty();
+    const bool metro = plan_.metro().tile(town::layoutAt(camera)) != nullptr;
     const bool stage = warming && far_ && metro;
     const bool coarseFirst = far_ && (metro || scale < 1.0);
     workers_.setFocus(camera);
@@ -280,7 +286,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
-    updateFar(camera, out, farReady, coarseFirst);
+    updateFar(camera, out, farReady, coarseFirst, height);
     settled = settled && farReady;
     startupReady_ = farReady;
     for (const auto& [k, s] : cells_) {
@@ -299,7 +305,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
 
 bool World::farCovers(grid::CellCoord c) const {
     const glm::dvec2 o = grid::cellOrigin(c);
-    for (int level = 0; level < 2; ++level) {
+    for (int level = 0; level < int(world::kFarTile.size()); ++level) {
         const double size = world::kFarTile[std::size_t(level)];
         const world::FarTile t{level, int(std::floor(o.x / size)), int(std::floor(o.y / size))};
         const auto it = farTiles_.find(t.key());
@@ -314,11 +320,12 @@ bool World::farNeeded(const world::FarTile& t) const {
     const double size = world::kFarTile[std::size_t(t.level)];
     const int n = int(size / grid::kCellSize);
     const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
-    for (int z = 0; z < n; ++z)
-        for (int x = 0; x < n; ++x) {
-            const auto it = cells_.find(key({c0.x + x, c0.y + z}));
-            if (it != cells_.end() && it->second.target != kNone && it->second.resident == kNone) return true;
-        }
+    if (t.level < 2)
+        for (int z = 0; z < n; ++z)
+            for (int x = 0; x < n; ++x) {
+                const auto it = cells_.find(key({c0.x + x, c0.y + z}));
+                if (it != cells_.end() && it->second.target != kNone && it->second.resident == kNone) return true;
+            }
     for (const auto& [k, o] : farTiles_) {
         if (o.tile.level < 0 || o.resident) continue;  // unwanted, or in
         const double os = world::kFarTile[std::size_t(o.tile.level)];
@@ -328,9 +335,9 @@ bool World::farNeeded(const world::FarTile& t) const {
     return false;
 }
 
-void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear) {
+void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear) : std::vector<world::FarTile>{}) {
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear, height) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }

@@ -24,8 +24,15 @@ public:
         destinations_.clear();
         for (std::size_t i = 0; i < plan.railway().stations.size(); ++i)
             destinations_.push_back({plan.frame().id, int(i)});
-        for (unsigned i = 0; i < town::kRegionCount; ++i)
-            if (i != plan.frame().id) destinations_.push_back({i, -1});
+        megacityStation_ = -1;
+        if (!plan.metro().metros().empty()) {
+            double best = 1e18;
+            for (std::size_t i = 0; i < plan.railway().stations.size(); ++i) {
+                const auto p = plan.railway().at(plan.railway().stations[i].s);
+                const double distance = glm::distance(p, plan.metro().metros().front().centre);
+                if (distance < best) best = distance, megacityStation_ = int(i);
+            }
+        }
         page_ = 0;
         open_ = true;
         unavailable_ = false;
@@ -63,8 +70,9 @@ public:
                 for (std::size_t i = start; i < end; ++i) {
                     const auto& d = destinations_[i];
                     const int key = int(i - start) + 1;
-                    if (d.station < 0) ImGui::Text("%d   Region %u, central station", key, d.region);
-                    else ImGui::Text("%d   Station %d%s", key, d.station + 1, d.station == mainStation ? " (central)" : "");
+                    ImGui::Text("%d   Station %d%s", key, d.station + 1,
+                                d.station == megacityStation_ ? " (nearest megacity)"
+                                : d.station == mainStation ? " (central)" : "");
                 }
                 if (unavailable_) ImGui::TextUnformatted("No platform is available at that destination.");
                 ImGui::Separator();
@@ -76,6 +84,7 @@ public:
     }
 
 private:
+    int megacityStation_ = -1;
     static constexpr std::size_t kPerPage = 9;
     std::vector<TicketDestination> destinations_;
     std::size_t page_ = 0;

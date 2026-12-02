@@ -38,13 +38,32 @@ TEST_CASE("far tiles: each spot past the cells once, big ones far, none the cell
     }
 }
 
+TEST_CASE("high altitude tiles cover distant points without overlapping nearer tiles") {
+    const grid::Bounds bounds{glm::ivec2(6400)};
+    const auto tiles = world::farTiles({0.0, 0.0}, bounds, false, 85000.0);
+    CHECK(std::any_of(tiles.begin(), tiles.end(), [](const FarTile& t) {
+        return t.level == 3 && world::tileDistance(t, {0.0, 0.0}) > 900000.0;
+    }));
+    for (double distance : {15000.0, 60000.0, 230000.0, 960000.0}) {
+        const glm::dvec2 p(distance, distance * 0.02);
+        const auto hits = std::count_if(tiles.begin(), tiles.end(), [&](const FarTile& t) {
+            const auto o = t.origin();
+            const auto hi = o + world::kFarTile[std::size_t(t.level)];
+            return glm::all(glm::greaterThanEqual(p, o)) && glm::all(glm::lessThan(p, hi));
+        });
+        CHECK(hits == 1);
+    }
+}
+
 TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
     const town::Plan& plan = plan42();
     const world::FarTile land{0, -3, 2};  // inland, farmland and woods
     const std::vector<Vertex> v = world::farTerrain(plan, land);
     REQUIRE(!v.empty());
-    int crops = 0, woods = 0, exact = 0;
+    int crops = 0, woods = 0, exact = 0, ground = 0;
     for (const Vertex& x : v) {
+        if (x.material != std::uint32_t(Material::Ground)) continue;
+        ++ground;
         crops += x.color.x > 1.5f;  // wheat and hay are yellower than grass
         woods += x.color.y < 0.7f;
         const glm::dvec2 p = land.origin() + glm::dvec2(x.pos.x, x.pos.z);
@@ -53,7 +72,7 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
     MESSAGE(v.size() << " vertices, " << crops << " on crops, " << woods << " in woods, " << exact << " exactly on the ground");
     CHECK(crops > int(v.size()) / 50);
     CHECK(woods > int(v.size()) / 50);
-    CHECK(exact > int(v.size()) / 3);
+    CHECK(exact > ground / 3);
     CHECK(world::farTerrain(plan, {1, 6, -6}).empty());  // 50 km out to sea
 }
 
@@ -86,10 +105,11 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
     const std::vector<Vertex> v = world::farTerrain(plan, t);
     int walls = 0, under = 0;
     for (const Vertex& x : v) {
-        if (x.material == std::uint32_t(Material::Ground) || x.material == std::uint32_t(Material::Asphalt)) continue;
+        if (x.material == std::uint32_t(Material::Ground) || x.material == std::uint32_t(Material::Asphalt) ||
+            x.material == std::uint32_t(Material::Leaves)) continue;
         walls += std::abs(x.normal.y) < 0.1f;
         const glm::dvec2 p = t.origin() + glm::dvec2(x.pos.x, x.pos.z);
-        under += x.pos.y < plan.island().ground(p) - gen::kMaxPadDrop - 1.0;  // (foundations reach down)
+        under += x.pos.y < plan.island().ground(p) - gen::kMaxPadDrop - 1.0;  // foundations reach down
     }
     MESSAGE(v.size() << " vertices, " << walls << " on walls");
     CHECK(walls > 1000);
@@ -98,5 +118,8 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
     }));
     CHECK(under == 0);
     const world::FarTile big{1, int(std::floor(c.x / world::kFarTile[1])), int(std::floor(c.y / world::kFarTile[1]))};
-    for (const Vertex& x : world::farTerrain(plan, big)) CHECK(x.material == std::uint32_t(Material::Ground));
+    const auto broad = world::farTerrain(plan, big);
+    CHECK(std::any_of(broad.begin(), broad.end(), [](const Vertex& x) {
+        return x.material == std::uint32_t(Material::Asphalt);
+    }));
 }

@@ -11,9 +11,9 @@ These notes sit outside the current roadmap.
 
 - Compare far skyline density with the street view. Test how much additional
   low-rise coverage improves the aerial view at the current mesh budget.
-- Recheck cloud filtering at flight altitude. The `metro-wide` view still shows
+- Recheck cloud filtering at flight altitude. The `megacity-wide` view still shows
   bands on some cloud faces.
-- Profile initial metro loads and rapid altitude changes separately. Keep the
+- Profile initial megacity loads and rapid altitude changes separately. Keep the
   street-level and fast-flight test routes so changes can be compared.
 - Check low-speed watercraft and aircraft camera motion near the edges of the
   enlarged regions. Walking and free-camera precision are covered by the new

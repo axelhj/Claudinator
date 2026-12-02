@@ -102,7 +102,8 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         seamRoads(net, plan, cell, *district);
         const auto& land = plan.island();
         const int town = metro.metros()[district->metro].town;
-        const auto zone = district->use == District::InnerResidential ? grid::Zone::Downtown : districtZone(district->use);
+        const bool tallDistrict = district->use == District::InnerResidential || district->use == District::Midtown;
+        const auto zone = tallDistrict ? grid::Zone::Downtown : districtZone(district->use);
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;

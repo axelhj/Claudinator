@@ -125,7 +125,9 @@ void main() {
     vec3 scene = scenePosition();
     float thickness = max(length(scene - uCameraPos) - dist, 0.0);
     float depth = max(vWorldPos.y - scene.y, 0.0);
-    vec3 T = exp(-kExtinction * thickness);
+    // Sub-pixel shallows average into the water colour at flight and orbital altitude.
+    float distant = smoothstep(8.0, 36.0, footprint);
+    vec3 T = exp(-kExtinction * thickness) * (1.0 - distant);
 
     // At low angles, crests obscure the steep faces behind them. Approximate the
     // average reflection by leaning toward the mean surface and sampling a wider sky lobe.
@@ -176,6 +178,7 @@ void main() {
 
     vec3 water = F * reflection + glint + (1.0 - F) * body * (1.0 - T);
     vec3 through = (1.0 - F) * T;  // fraction of the scene behind that still shows
+    foam *= 1.0 - distant;
     vec3 color = mix(water, foamColor, foam);
     through *= 1.0 - foam;
 

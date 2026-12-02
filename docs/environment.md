@@ -22,25 +22,27 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 ## Generation
 
 ### The regional plan (`town::Plan`)
-- **World:** a seed's catalogue contains the home region and six coastal regions with
-  rectangular bounds. Each region uses a local frame and streams from the same
-  256 m cell grid. The home region is about 1,638 km square, ten times its original
-  width and length. Seeded outer islands and their shorelines are sampled as the
-  player approaches them. Use `--region N` to select 0–6 at launch, or
-  `--view outer-coast` to start near an outer island.
+- **World:** the starting town and the megacity share a mainland and the same map.
+  The original mainland continues inland into a larger continent. The old strait
+  and a few offshore islands remain. The 1,638 km world streams on a 256 m cell grid.
+  The `continent` and `outer-coast` testing views show the larger landmass.
 - **Population:** settlements have seeded population targets, up to 12 million for a
-  metropolis. A metro has several downtown centres within one connected district network.
-  Suburbs and commercial corridors join them. Inland valleys can carry curved bypasses
+  megacity. Its downtown centres share one district network on the mainland.
+  The main centre moves to buildable ground if the preferred site lands in mountains
+  or a bay.
+  Megacity districts are capped at 45% of inland mainland tiles, leaving room below half
+  for smaller settlements and infrastructure. High-rise housing and offices dominate
+  the built-up area. Suburbs and open space sit along the fringe. Inland valleys can carry curved bypasses
   and connecting arterials, while steep land and airfields stay clear. The region also
   reserves coastal and inland land for docks and airports. Highway grades are limited to
   7.5% and arterial grades to 10%.
   The residential capacity test samples generated plots and uses usable floor area to
   allow for about 12 million residents in the largest region for seed 42. The M map opens
-  at metro scale in flight and can be zoomed and panned.
-- **Metro neighbourhoods:** workers build streets and plots in 2.048 km layout tiles, each
+  at megacity scale in flight and can be zoomed and panned.
+- **Megacity neighbourhoods:** workers build streets and plots in 2.048 km layout tiles, each
   with independently seeded neighbourhoods. Rendering, colliders, parking and actor graphs
   read the same cached data. Buildable shared edges have matching street crossings on both
-  sides. The `metro-wide` and `metro-street` views show the area from the air and sidewalk.
+  sides. The `megacity-wide` and `megacity-street` views show the area from the air and sidewalk.
   Outside the home region, a settlement links to its nearest earlier settlement on the
   same island within 10 km if a road can reach it.
 - **Island:** a noisy disc (radius about 3.5 km) of blended landscapes: beach, plains, hills,
@@ -48,6 +50,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   slides to fit the town, not the other way round. The plain rolls into rounded knolls (up to
   `kPlainHills` 38 m, under a gentle swell) faded in from 2.5 km off the town, so the home
   town keeps its flat ground (tested: within 12 m round it, up to 50 m far out).
+  Low dry coastal ground is raised to 0.8 m above mean sea level. The lift blends
+  in over the lowest 0.3 m of beach, where waves still wash ashore.
 - **Mainland:** behind the island, ten times as wide (radius 30 km, 60–75 km across), fused to
   it: the larger of the two shores and (smoothly) heights, so the town's island keeps its own
   ground. Its coast runs 1.2 km inside the island's back coast and stays calm within 5 km of
@@ -69,9 +73,9 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   offices, lofts and a quarter high-rises, 14 cars a cell) with three or four neighbourhoods
   700 m round it (an office park, an industrial one, the rest homes), taking in hills (a rise
   of 16 m over 90 m allowed); in 60 % of seeds the mainland's first city grows into a
-  metropolis with a twin city 1350 m off, where the gap between them is free (its first
+  pair with a twin city 1350 m off, where the gap between them is free (its first
   neighbourhood faces the first city's downtown, so the two meet; tested; view
-  `metropolis`); a town is a residential
+  `twin-cities`); a town is a residential
   neighbourhood with a small centre and one or two more round it (one may be industrial); a village is one
   smaller neighbourhood of narrow streets (6.5 m, 1.5 m sidewalks, no kerbside parking, no
   square). Each is linked to the nearest town or village already linked on its land by a road
@@ -160,7 +164,9 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     main roads and within 1.2 km of some road (`kFarmReach`; further out, fields only).
 - **Farm tracks** (`tracks.cpp`): every farmstead gets one; a site whose track finds no way
   (through a neighbourhood, over water) gets no farmstead (`Plan::farmstead`).
-  - The track leaves the yard to the front and runs along field edges.
+  - The track leaves the yard to the front and runs along field edges. Two irregular ruts
+    share their cross-section at each bend. Grass grows between the ruts and along the verge.
+    The `farm-track` view puts the camera beside a rut.
   - It crosses at most half a field to the nearest road and ends where it first meets one.
   - Where that route would cross built land or sea, it goes straight from the yard's edge
     instead.
@@ -170,7 +176,8 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     City outskirts and routes through the countryside provide candidate sites.
     Military bases are spaced at least 8 km apart and the extra civilian strips
     at least 4.4 km from other fields. Terrain and clearance determine the
-    final count. Seed 42 has three bases and nine civilian strips.
+    final count. Beyond the original mainland, buildable 42 km sectors can host a
+    civilian airport and local access road. Dry routes link nearby airfields.
   - The site is the flattest found (sampled every 100 m over the pad, 12 headings), on land,
     clear of the neighbourhoods, the cities and the routes between towns. Its pad is levelled
     into the terrain (`terrain::Pad`, through `Island::ground`), blending back over 80 m. No

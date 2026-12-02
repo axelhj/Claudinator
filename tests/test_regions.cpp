@@ -43,6 +43,37 @@ TEST_CASE("region catalogue: deterministic local frames and wide separation") {
     }
 }
 
+namespace {
+
+void checkMetroFootprint(const town::Plan& plan) {
+    const auto& metro = plan.metro();
+    const auto& land = plan.island();
+    const bool extended = plan.frame().home();
+    const double extent = extended ? 68000.0 : 1.35 * land.mainlandRadius() + 3000.0;
+    const auto lo = town::layoutAt(land.mainCentre() - extent), hi = town::layoutAt(land.mainCentre() + extent);
+    std::size_t landTiles = 0;
+    for (int z = lo.y; z <= hi.y; ++z)
+        for (int x = lo.x; x <= hi.x; ++x) {
+            const auto p = town::layoutCentre({x, z});
+            landTiles += (extended && land.farShore(p) < 0.0 ? land.shore(p) : land.mainShore(p)) > 0.0;
+        }
+    std::size_t suburbs = 0, tall = 0;
+    for (const auto& [key, tile] : metro.districts()) {
+        suburbs += tile.use == town::District::Suburb || tile.use == town::District::Upscale;
+        tall += tile.use == town::District::Downtown || tile.use == town::District::Midtown ||
+                tile.use == town::District::InnerResidential || tile.use == town::District::Commercial;
+    }
+    const auto urban = metro.districts().size();
+    REQUIRE(landTiles > 0);
+    MESSAGE(urban << " metro districts of " << landTiles << " mainland tiles; "
+            << tall << " high-density districts, " << suburbs << " suburban districts");
+    CHECK(urban * 2 <= landTiles);
+    CHECK(suburbs > 0);
+    CHECK(tall > suburbs);
+}
+
+}  // namespace
+
 TEST_CASE("active region: local towns on dry land, roads only to close neighbours") {
     const town::RegionFrame frame = town::catalogue(42)[1];
     const town::Plan plan(frame);
@@ -106,7 +137,7 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     std::array<int, std::size_t(town::District::Count)> uses{};
     for (const auto& entry : metro.districts())
         if (entry.second.metro == 0) ++uses[std::size_t(entry.second.use)];
-    CHECK(uses[std::size_t(town::District::Suburb)] * town::kLayoutSize * town::kLayoutSize / 1e6 > 2000.0);
+    checkMetroFootprint(plan);
     for (int i = 1; i < int(town::District::Count); ++i) CHECK(uses[std::size_t(i)] > 0);
     std::array<int, 3> roads{};
     double highwayGrade = 0.0, arterialGrade = 0.0, shoulderRise = 0.0;
@@ -181,6 +212,20 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK_FALSE(world::farTiles(grid::cellOrigin(edge), frame.bounds).empty());
 }
 
+TEST_CASE("metro: the downtown can be built even when the preferred site is mountainous") {
+    const town::Plan plan(town::catalogue(43)[town::kMetroRegion]);
+    REQUIRE(plan.metro().metros().size() == 1);
+    const auto& metro = plan.metro().metros().front();
+    CHECK(metro.population == 12000000);
+    CHECK(plan.metro().district(metro.centre) == town::District::Downtown);
+    CHECK(town::slopeAt(plan.island(), metro.centre) <= 0.10);
+    const auto downtown = plan.layout(town::layoutAt(metro.centre));
+    REQUIRE(downtown);
+    CHECK(downtown->plots.size() > 40);
+    CHECK(metro.centres.size() > 2);
+    checkMetroFootprint(plan);
+}
+
 TEST_CASE("metro: seed 42 residential buildings provide capacity near the regional population") {
     const town::Plan plan(town::catalogue(42)[1]);
     const auto& layout = plan.metro();
@@ -225,6 +270,35 @@ TEST_CASE("metro: seed 42 residential buildings provide capacity near the region
     MESSAGE("metro residential capacity estimate: " << total);
     CHECK(total >= population * 0.75);
     CHECK(total <= population * 1.25);
+}
+
+TEST_CASE("normal world has a reachable mainland metro and airports across its extension") {
+    for (const std::uint64_t seed : {42u, 43u}) {
+        const town::Plan plan(town::catalogue(seed).front());
+        const auto& land = plan.island();
+        const auto& metro = plan.metro().metros();
+        REQUIRE(metro.size() == 1);
+        CHECK(metro.front().population == 12000000);
+        const auto downtown = plan.layout(town::layoutAt(metro.front().centre));
+        REQUIRE(downtown);
+        CHECK(downtown->plots.size() > 40);
+        CHECK(glm::length(metro.front().centre) > 9500.0);
+        checkMetroFootprint(plan);
+        const auto inland = -land.beachDir();
+        for (double d = 0.0; d <= 320000.0; d += 1000.0)
+            CHECK(land.shore(land.mainCentre() + inland * d) > 0.0);
+        int remoteAirports = 0;
+        for (const auto& a : plan.airfields()) {
+            if (a.town >= 0) continue;
+            ++remoteAirports;
+            CHECK_FALSE(a.military);
+            CHECK(a.height == doctest::Approx(land.ground(a.centre)));
+            CHECK(std::any_of(plan.roads().roads.begin(), plan.roads().roads.end(), [&](const town::Road& r) {
+                return !r.pts.empty() && r.pts.back() == a.gate();
+            }));
+        }
+        CHECK(remoteAirports >= 18);
+    }
 }
 
 TEST_CASE("expanded travel regions have outer land and centimetre-scale camera and walking motion") {
