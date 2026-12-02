@@ -74,7 +74,8 @@ inline void flight(float kmh, float height, float throttle, float gear) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     char text[160];
-    std::snprintf(text, sizeof text, "%5.0f km/h\n%5.0f m up\nthrottle %3.0f %%\ngear %s", kmh, height, throttle * 100.0f,
+    std::snprintf(text, sizeof text, "%5.0f km/h\n%5.0f m up\n%s %3.0f %%\ngear %s", kmh, height,
+                  gear < 0.0f ? "collective" : throttle < 0.0f ? "reverse" : "throttle", std::abs(throttle) * 100.0f,
                   gear < 0.0f ? "skids" : gear > 0.99f ? "down" : gear < 0.01f ? "up" : "moving");
     const ImVec2 a(size.x - 190.0f, 24.0f);
     dl->AddRectFilled(a, {size.x - 24.0f, a.y + 4.0f * ImGui::GetTextLineHeight() + 12.0f}, IM_COL32(15, 15, 20, 170));

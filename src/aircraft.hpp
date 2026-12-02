@@ -65,6 +65,7 @@ public:
     glm::vec3 velocity() const;
     glm::vec3 forward() const { return cur_.rot * glm::vec3(0.0f, 0.0f, 1.0f); }
     float throttle() const { return throttle_; }  // a helicopter: the rotor's spool, 0 .. 1
+    float power() const { return heli() ? collective_ : throttle_ - reverse_; }
     float gear() const { return gear_; }        // 1 down .. 0 up
     bool onGround() const { return wheels_ > 0; }
     bool crashed() const { return crashed_; }
@@ -96,6 +97,7 @@ private:
     glm::vec3 lastVel_{0.0f};
     FlightInput in_;
     float throttle_ = 0.0f, gear_ = 1.0f, prop_ = 0.0f, altitude_ = 0.0f;
+    float collective_ = .5f, reverse_ = 0.0f;
     int wheels_ = 0;
     bool crashed_ = false, gearDown_ = true;
 };

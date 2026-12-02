@@ -189,6 +189,13 @@ pure, with Jolt and no GL, and tested.
   on the ground gets out. The news helicopter stands on the news station's roof
   ([environment](environment.md)); E by the station's front door takes the player up to the
   roof, E by the roof hut down again.
+- At idle the plane slows in the air and brakes on the wheels. Hold S after reaching
+  idle to request 10% reverse thrust while moving slowly on the ground. The rudder
+  steers on the runway and builds sideslip in flight. A ground roll controller keeps
+  moderate-speed turns upright.
+- The helicopter HUD shows collective. Holding S at minimum collective reduces
+  forward speed and commands descent. The descent governor tapers the sink rate
+  near the surface and settles the skids.
 - **Controls:** W / S move the throttle lever, the up / down arrows pitch (up: nose down),
   left / right roll, A / D the rudder (and the nose wheel), Space brakes (the airbrake in
   the air), Q the gear (only off the ground). Top speeds 350 km/h (Cessna), 900 (jet),

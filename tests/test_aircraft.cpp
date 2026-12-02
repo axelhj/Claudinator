@@ -112,6 +112,30 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         in.rudder = 0.0f;
         MESSAGE("craft " << int(c) << ": nose and path at most " << apart * 57.3f << " deg apart in a hard pull");
         CHECK(apart < 0.35f);
+        if (c == gen::Craft::Cessna) {
+            glm::vec2 heading(a.forward().x, a.forward().z);
+            heading = glm::normalize(heading);
+            in.rudder = 1.0f;
+            for (int j = 0; j < 60; ++j) {
+                in.pitch = std::clamp((-0.02f - a.forward().y) * 8.0f, -1.0f, 1.0f);
+                REQUIRE(run(world, a, in, .25f));
+            }
+            const auto post = glm::normalize(glm::vec2(a.forward().x, a.forward().z));
+            const float swept = glm::degrees(std::acos(std::clamp(glm::dot(heading, post), -1.0f, 1.0f)));
+            MESSAGE("rudder-only heading change ", swept, " degrees");
+            CHECK(swept > 38.0f);
+            CHECK(swept < 65.0f);
+            in.rudder = 0.0f;
+        }
+        const float coastStart = glm::length(glm::vec2(a.velocity().x, a.velocity().z));
+        in.throttle = -1.0f;
+        for (int i = 0; i < 32; ++i) {
+            in.pitch = std::clamp((-0.05f - a.forward().y) * 8.0f, -1.0f, 1.0f);
+            REQUIRE(run(world, a, in, .25f));
+        }
+        CHECK(a.throttle() == 0.0f);
+        CHECK(glm::length(glm::vec2(a.velocity().x, a.velocity().z)) < .83f * coastStart);
+
         // Nose held well down (a full stick would loop) into the ground.
         in.throttle = 0.0f;
         for (int i = 0; i < 120 * 4 && !a.crashed(); ++i) {
@@ -197,7 +221,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     REQUIRE(run(world, h, in, 3.0f));
     CHECK(h.velocity().y < -0.8f * phys::Aircraft::kHeliSink);
     for (int i = 0; i < 60 * 30 && !h.onGround(); ++i) {
-        in.throttle = h.position().y - y > 25.0f ? -1.0f : h.position().y - y > 6.0f ? -0.5f : -0.15f;
         REQUIRE(run(world, h, in, 1.0f / 60.0f));
     }
     CHECK(h.onGround());
@@ -233,4 +256,31 @@ TEST_CASE("home airfields have three bases, extra civilian strips and one jet") 
     CHECK(bases == town::kMilitaryBases);
     CHECK(civilian >= town::kExtraCivilianStrips + 1);
     CHECK(jets == 1);
+}
+
+TEST_CASE("a plane taxis upright, brakes at idle and backs up only on its wheels") {
+    const auto& plan = plan42();
+    const auto& a = *std::find_if(plan.airfields().begin(), plan.airfields().end(),
+                                 [](const town::Airfield& field) { return field.military; });
+    const auto spawn = a.at(-a.length * .32, 0.0);
+    const glm::vec3 at(float(spawn.x), float(a.height), float(spawn.y));
+    const float yaw = float(std::atan2(a.along.x, a.along.y));
+    phys::World world;
+    phys::Aircraft plane(world, gen::Craft::Jet, plan.island(), at, yaw);
+    REQUIRE(run(world, plane, {}, 1.0f));
+    REQUIRE(run(world, plane, {.throttle = 1.0f}, .54f));
+    REQUIRE(run(world, plane, {}, 6.0f));
+    CHECK(glm::length(plane.velocity()) > 8.0f);
+    const auto nose = plane.forward();
+    REQUIRE(run(world, plane, {.rudder = 1.0f}, 3.8f));
+    CHECK(plane.body(1.0f)[1].y > .89f);
+    CHECK(plane.onGround());
+    CHECK(glm::dot(nose, plane.forward()) < .93f);
+    REQUIRE(run(world, plane, {.throttle = -1.0f}, .58f));
+    REQUIRE(run(world, plane, {}, 6.0f));
+    CHECK(plane.throttle() == 0.0f);
+    CHECK(glm::length(plane.velocity()) < .4f);
+    REQUIRE(run(world, plane, {.throttle = -1.0f}, 3.5f));
+    CHECK(plane.power() == doctest::Approx(-.1f));
+    CHECK(glm::dot(plane.velocity(), plane.forward()) < -.7f);
 }
