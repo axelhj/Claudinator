@@ -24,6 +24,7 @@ bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage) {
     JPH::BodyID body;
     glm::vec3 hit;
     if (world_.castRay(from, dir, std::max(along - .42f, 0.0f), body, hit)) return false;
+    particles_.impact(glm::dvec3(from + along * dir), dir);
     hurtPlayer(damage);
     return true;
 }

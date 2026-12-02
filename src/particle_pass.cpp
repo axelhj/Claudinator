@@ -17,7 +17,7 @@ void ParticlePass::draw(const glm::mat4& view, const glm::mat4& viewProj, glm::d
     for (const auto& [d, i] : order) {
         const fx::Particle& p = particles_[i];
         data_.push_back(glm::vec4(glm::vec3(p.pos - renderOrigin), p.size));
-        data_.push_back({p.kind == fx::Kind::Fire ? 1.0f : 0.0f, p.fade(), p.shade, float(i % 97) * 0.37f});
+        data_.push_back({float(p.kind), p.fade(), p.shade, float(i % 97) * 0.37f});
     }
     const std::size_t bytes = data_.size() * sizeof(glm::vec4);
     if (bytes > capacity_) {

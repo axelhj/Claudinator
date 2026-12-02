@@ -90,7 +90,7 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
             const glm::vec3 h = p.doll->hips();
             p.walker.lie({h.x, h.z});
             p.lying += dt;
-            if ((p.lying > 3.0f && p.doll->resting()) || p.lying > 9.0f) rise(p);
+            if (!p.incapacitated && ((p.lying > 3.0f && p.doll->resting()) || p.lying > 9.0f)) rise(p);
             continue;
         }
         const float y = p.y;
@@ -180,16 +180,18 @@ void Crowd::fires(std::vector<fx::Source>& out) const {
             out.push_back({{p.walker.pos().x, p.y + .7f, p.walker.pos().y}, {}, .35f, .9f});
 }
 
-bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse) {
+bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet) {
     for (Person& p : people_) {
         if (p.doll) {
             const int part = p.doll->part(id);
             if (part < 0) continue;
+            p.incapacitated |= bullet;
             p.doll->push(part, impulse);
             p.lying = std::min(p.lying, 1.0f);
             return true;
         }
         if (p.body != id) continue;
+        p.incapacitated |= bullet;
         if (p.weapon != weapons::Id::Count) p.hostility = 8.0f;
         p.walker.knock(glm::vec2(impulse.x, impulse.z) * 0.02f);
         p.blow = impulse, p.blowAt = point;

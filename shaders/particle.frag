@@ -19,6 +19,12 @@ float viewDistance(float depth) {  // reversed Z, perspective far -> near
 }
 
 void main() {
+    if (vInfo.x > 1.5) {
+        float a = .72 * (1.0 - vInfo.y);
+        vec3 red = nightLight(vec3(.48, .016, .025) * vInfo.z);
+        fragColor = vec4(red * a, a);
+        return;
+    }
     float r2 = dot(vUv, vUv);
     if (r2 > 1.0) discard;
     float lumps = periodicNoise(vUv * 2.5 + vInfo.w * 3.7, ivec2(64), 11);

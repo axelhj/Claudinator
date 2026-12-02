@@ -60,8 +60,8 @@ public:
     void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                   const SpawnView* view, int budget);
     // A shot or blow at body `id` (a capsule or a ragdoll part): knocks the person over and
-    // pushes the part hit. False if `id` is nobody's.
-    bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse);
+    // pushes the part hit. Bullet hits prevent recovery. False if `id` is nobody's.
+    bool hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet = false);
     void provoke(glm::vec3 at);
     std::vector<weapons::Fired> takeShots() { return std::exchange(shots_, {}); }
     void weaponsDraws(std::vector<weapons::Draw>& out) const;
@@ -95,7 +95,7 @@ private:
         float lying = 0.0f, burning = 0.0f;
         weapons::Id weapon = weapons::Id::Count;
         float hostility = 0.0f, nextShot = 0.0f, recoil = 0.0f;
-        bool tookCar = false;
+        bool tookCar = false, incapacitated = false;
         glm::vec3 blow{0.0f}, blowAt{0.0f};  // impulse to give the ragdoll when it starts
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);

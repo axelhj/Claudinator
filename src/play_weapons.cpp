@@ -60,7 +60,11 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
     if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
         if (flame) crowd_->ignite(id);
-        else crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph));
+        else {
+            const bool bullet = lastWeapon_ != weapons::Id::Knife;
+            if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)
+                particles_.impact(glm::dvec3(point), dir);
+        }
     } else if (kind == phys::tag::kCar) {
         if (flame) {
             cars_.ignite(id);

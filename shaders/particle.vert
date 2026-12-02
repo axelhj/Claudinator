@@ -1,7 +1,7 @@
 #version 460 core
 // Smoke and fire (particle_pass.cpp): each particle is a camera-facing quad, 6 vertices,
 // expanded from a storage buffer of two vec4: centre (render space) and size (m); kind
-// (0 smoke, 1 fire), fade (0 .. 1 of its life), shade, a seed.
+// (0 smoke, 1 fire, 2 impact), fade (0 .. 1 of its life), shade, a seed.
 
 layout(std430, binding = 0) readonly buffer Particles { vec4 parts[]; };
 uniform mat4 uViewProj;

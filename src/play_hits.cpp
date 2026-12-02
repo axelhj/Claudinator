@@ -72,7 +72,7 @@ void Play::explosions() {
 
 // Lying until still (at least a moment), then up where the body lies.
 void Play::updateDoll(float dt) {
-    if (!doll_) return;
+    if (!doll_ || health_ <= 0.0f) return;
     dollTime_ += dt;
     if (!((dollTime_ > 2.5f && doll_->resting()) || dollTime_ > 7.0f)) return;
     const glm::vec3 h = doll_->hips();

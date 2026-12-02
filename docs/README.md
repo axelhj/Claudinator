@@ -9,6 +9,8 @@ The street view matters most.
 The game is a third-person crime game with a first-person camera option. The player
 explores on foot or by car, aircraft, boat or train, with traffic and pedestrians simulated
 nearby. On foot the player can enter buildings, pick up weapons and fight.
+Pedestrians who fall after being shot stay down while the area is active. The player
+respawns after death, and pedestrians can still recover from other knockdowns.
 Each seed has 75 missions in five series, including timed checkpoint runs, deliveries
 and taxi fares. The game tracks completion per seed and awards a trophy at 100%.
 

@@ -5,6 +5,8 @@
 #include "shared_plan.hpp"
 
 #include <doctest.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
 
 #include <cmath>
 #include <functional>
@@ -139,6 +141,39 @@ TEST_CASE("sidewalks: from the walkways along a square's front, loops through it
     MESSAGE(served, " of ", squares, " squares reached from the sidewalks");
     REQUIRE(squares > 10);
     CHECK(served >= squares - 2);  // (seed 42: 45 of 47)
+}
+
+TEST_CASE("crowd: bullet hits keep pedestrians down past the recovery window") {
+    static const People variants(42);
+    phys::World world;
+    JPH::BodyCreationSettings floor(new JPH::BoxShape(JPH::Vec3(50, 1, 50)), JPH::RVec3(0, -1, 0),
+                                    JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(floor, JPH::EActivation::DontActivate);
+    crowd::Crowd people(variants, world, 42);
+    people.setWalks(std::make_shared<traffic::Lanes>(loop()));
+    people.stepOut({10, 0, 0}, 0, 0);
+    JPH::BodyID body;
+    glm::vec3 hit;
+    REQUIRE(world.castRay({10, 1.2f, -3}, {0, 0, 1}, 5, body, hit));
+    bool bullet = false, hitWhileDown = false;
+    SUBCASE("a standing pedestrian is shot") { bullet = true; }
+    SUBCASE("a pedestrian already on the ground is shot") { hitWhileDown = true; }
+    SUBCASE("a non-bullet knockdown still recovers") {}
+    REQUIRE(people.hit(body, hit, {0, 0, 1}, bullet));
+
+    const auto tick = [&] {
+        people.update({30, 0, -12}, {}, {}, [](glm::dvec2) { return true; }, {}, phys::World::kStep, true);
+        world.step();
+    };
+    tick();
+    REQUIRE(people.ragdolls() == 1);
+    if (hitWhileDown) {
+        REQUIRE(world.castRay({10, 1.2f, -3}, {0, 0, 1}, 5, body, hit));
+        REQUIRE(people.hit(body, hit, {0, 0, 1}, true));
+    }
+    for (int i = 0; i < int(12.0f / phys::World::kStep); ++i) tick();
+    CHECK(people.ragdolls() == int(bullet || hitWhileDown));
+    CHECK(people.walker(0).down() == (bullet || hitWhileDown));
 }
 
 TEST_CASE("walker: walks the loop, keeping right") {

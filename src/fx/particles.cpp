@@ -56,6 +56,15 @@ void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
     }
 }
 
+void Particles::impact(glm::dvec3 at, glm::vec3 dir) {
+    for (int i = 0; i < 10 && p_.size() < kMax; ++i) {
+        const glm::vec3 spray(rng_.uniform(-1.3f, 1.3f), rng_.uniform(-.2f, 1.7f), rng_.uniform(-1.3f, 1.3f));
+        p_.push_back({at - glm::dvec3(dir * .035f), spray - dir * rng_.uniform(.5f, 2.3f), 0.0f,
+                      rng_.uniform(.2f, .43f), rng_.uniform(.04f, .09f), -.02f,
+                      rng_.uniform(.55f, 1.0f), Kind::Impact});
+    }
+}
+
 void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float dt) {
     if (dt <= 0.0f) return;
     carry_.resize(sources.size() * 2, 0.0f);
@@ -69,6 +78,12 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     const glm::vec3 w(wind.x, 0.0f, wind.y);
     for (Particle& p : p_) {
         p.age += dt;
+        if (p.kind == Kind::Impact) {
+            p.vel.y -= 9.8f * dt;
+            p.pos += glm::dvec3(p.vel * dt);
+            p.size = std::max(p.size + p.grow * dt, .02f);
+            continue;
+        }
         // Drag towards the wind (smoke more), lifting a little (buoyancy, fire more).
         const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : 1.5f;
         p.vel += (w - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
