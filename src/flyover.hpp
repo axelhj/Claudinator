@@ -57,7 +57,7 @@ struct FrameTimeReport {
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
-    std::size_t peakBytes = 0;
+    std::size_t peakBytes = 0, uploaded = 0, peakUpload = 0;
     void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
         ms.push_back(frameMs);
         float total = 0.0f;
@@ -71,6 +71,8 @@ struct FrameTimeReport {
         triangles += rs.triangles[0];
         maxPending = std::max(maxPending, ws.pending);
         peakBytes = std::max(peakBytes, ws.bytes);
+        uploaded += ws.uploaded;
+        peakUpload = std::max(peakUpload, ws.uploaded);
     }
     void print(const char* label) {
         if (ms.empty()) return;
@@ -83,6 +85,8 @@ struct FrameTimeReport {
                     label, ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
                     double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
                     maxPending, double(peakBytes) / (1 << 20));
+        std::printf("         uploads %.2f MiB/frame avg, %.2f MiB peak\n",
+                    double(uploaded) / (n * (1 << 20)), double(peakUpload) / (1 << 20));
         // GPU ms per section: mean and 99th percentile (each sorted on its own).
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];

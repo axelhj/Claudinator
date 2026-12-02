@@ -99,6 +99,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUseProgram(program.get());
     }
+    if (earlyCells) {
+        drawFadingOpaque(frustum, renderOrigin, lodTint, drawn, triangles);
+        glUseProgram(program.get());
+    }
     if (pass == 0) interiorDoor(program, renderOrigin, true);
     for (const auto& [key, m] : cells_.cells()) {
         const bool fading = m.fadeStart >= 0.0;
@@ -106,14 +110,13 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             const auto old = cells_.leaving().find(key);
             if (old != cells_.leaving().end()) { drawOne(old->second); continue; }
         }
-        drawOne(m, pass == 0 && fading ? 1 : 0, earlyCells && !fading ? m.opaqueCount : 0);
+        drawOne(m, pass == 0 && fading ? 1 : 0, earlyCells ? m.opaqueCount : 0);
     }
     if (pass == 0) {
-        for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);
+        for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2, earlyCells ? m.opaqueCount : 0);
         const glm::ivec2 at = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);
-        glUniform3i(glGetUniformLocation(program.get(), "uFarMask"), at.x, at.y, 1);  // see far_mask.hpp
-        for (const auto& [key, m] : far_) drawOne(m);
-        glUniform3i(glGetUniformLocation(program.get(), "uFarMask"), 0, 0, 0);
+        drawFar(frustum, at, renderOrigin, lodTint, drawn, triangles);
+        glUseProgram(program.get());
     }
     glUniform1i(ditherLoc, 0), glUniform1f(slackLoc, 0.0f);
     if (pass == 0) {

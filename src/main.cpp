@@ -128,7 +128,7 @@ bool run(const Options& opt) {
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
-    FrameTimeReport report;
+    FrameTimeReport report, finalKm;
     const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
@@ -237,8 +237,11 @@ bool run(const Options& opt) {
         } else if (fly == Fly::Flying) {
             flown += path.speed * dt;
             report.add(dt * 1000.0f, renderer.stats(), world.stats());
+            if (opt.descent && glm::length(path.to - path.from) - flown <= 1000.0f)
+                finalKm.add(dt * 1000.0f, renderer.stats(), world.stats());
             if (path.pose(camera, flown)) {
                 report.print("flyover");
+                finalKm.print("descent final kilometre");
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }

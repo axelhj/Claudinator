@@ -11,13 +11,7 @@ own, each at least about 11 min of work.
 
 # Next
 
-### 1. Outstanding performance work
-
-- Reduce megacity startup from 9.89 s toward 5.5 s. Profile world generation and far
-  coverage separately, then time the first presented frame and check the first seconds of play.
-- Bring rapid-descent p99 from 33.11 ms below 28 ms. Reproduce the queue spike on the
-  descent route, then measure how mesh cost and uploads change through the last kilometre.
-  Check road, canopy and skyline continuity before accepting any range changes.
+Last completed step is 86b.
 
 ### 2. Look and layout
 

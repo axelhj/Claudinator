@@ -13,6 +13,7 @@ pass at 9 m/s. It averaged 20 active traffic cars and about 40 pedestrians.
 | Early depth for stable opaque cells | 59 | 17.08 / 21.59 / 23.59 | 16.93 | 7.55 |
 | Early depth, nearest bounds first | 61 | 16.39 / 19.95 / 23.94 | 16.23 | 7.09 |
 | With look and play changes | 61 | 16.43 / 20.04 / 34.37 | 16.29 | 7.31 |
+| Budgeted streaming and depth pre-pass | 62 | 16.20 / 18.83 / 26.82 | 16.06 | 7.21 |
 
 The street runs peaked at two pending cells and about 180 MiB of resident cell
 meshes. Mesh drawing was the largest GPU cost. The final run's 34.37 ms frame
@@ -24,10 +25,14 @@ occurred at world x/z (-261.0, -145.2). Power state was not recorded.
 | Mainland megacity | 650 m/s | 97 | 10.29 / 20.26 / 30.79 | 30 | 19.3 MiB |
 | Megacity descent, before layout updates | 520 m/s | 75 | 13.33 / 32.08 / 39.12 | 1010 | 190.4 MiB |
 | Megacity descent, with layout updates | 520 m/s | 68 | 14.71 / 33.11 / 36.48 | 1032 | 185.3 MiB |
+| Megacity descent, budgeted streaming and depth pre-pass | 520 m/s | 79 | 12.70 / 24.12 / 42.50 | 61 | 217.4 MiB |
 | Prior ring road, 3.2 m over the road | 22 m/s | 44 | — / 27.70 / 36.87 | 3 | 151.7 MiB |
 
-The fixed-detail street run meets 60 FPS and p99 below 28 ms. The descent
-stays above 60 FPS on average, with a higher p99 as denser cells stream in.
+The fixed-detail street run meets 60 FPS and p99 below 28 ms. On the budgeted descent, GPU mesh drawing averaged 9.87 ms and peaked at
+18.15 ms at p99. Over the final kilometre it averaged 15.06 ms, and streaming
+handed the renderer 2.16 MiB per frame on average (12.47 MiB peak). That stretch
+averaged 20.44 ms per frame and included a 42.50 ms spike. The run used the
+borough layout under development. The steady-state view ranges are unchanged.
 Use `--seed 42 --region 1 --view megacity --flyover-descent --shot PATH` for the
 descent from 1,550 m to 120 m above the city centre's ground elevation.
 
@@ -45,7 +50,10 @@ is 5.5 s.
 Run `--seed 42 --flyover --shot PATH` and add `--view megacity` for the
 megacity. The road run used a temporary camera along 1 km from arc length
 120 m. Pending cells include queued work, generation and meshes awaiting
-upload. Mesh memory counts resident vertex, index and instance data.
+upload. Coarse cells covered by a far tile enter the queue in nearest-first
+batches. Far mesh uploads have a separate allowance, and the depth pre-pass
+uses the same coverage masks as shading. Mesh memory counts resident vertex,
+index and instance data.
 
 ## Earlier measurements
 

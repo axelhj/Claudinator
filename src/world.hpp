@@ -89,6 +89,7 @@ public:
         std::array<int, gen::kLodCount> resident{};
         int pending = 0;            // generating or waiting for upload budget
         std::size_t bytes = 0;      // vertex + instance bytes resident
+        std::size_t uploaded = 0;   // cell and far mesh bytes handed to the renderer this frame
         int far = 0;                // far tiles resident
     };
 
@@ -116,7 +117,8 @@ private:
         std::size_t bytes = 0;
     };
     void request(State& s, int lod);
-    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage);
+    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
+                   std::size_t budget);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t) const;
     struct FarState {

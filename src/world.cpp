@@ -1,12 +1,6 @@
 #include "world.hpp"
 
-#include "gen/metro_skyline.hpp"
-
-#include "gen/forest.hpp"
-#include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
-#include "mesh.hpp"
-#include "rng.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -72,94 +66,6 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     const int reach = int(std::ceil(range / size));
     for (int z = c.y - reach; z <= c.y + reach; ++z)
         for (int x = c.x - reach; x <= c.x + reach; ++x) visit(visit, {outer, x, z});
-    return out;
-}
-
-glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
-    constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f}, kForest{0.42f, 0.55f, 0.45f};  // bake_material.frag's grass
-    forest = gen::forestDensity(plan, p);
-    glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
-    if (plan.farmland(p)) {
-        const town::Farm f = plan.farmAt(p);
-        const town::Crop c = town::cropOf(f, f.fieldOf(p));
-        if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
-    }
-    const auto district = plan.metro().district(p);
-    if (district != town::District::Rural && district != town::District::Airport && district != town::District::Docks) {
-        const bool compact = district == town::District::Downtown || district == town::District::Midtown ||
-                             district == town::District::InnerResidential || district == town::District::Commercial;
-        // Predominantly paved districts should not lift roofs into the raised forest layer.
-        forest *= compact ? 0.20f : 0.70f;
-        const glm::vec3 buildings(0.65f, .57f, 0.83f);
-        tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
-    }
-    return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
-}
-
-std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
-    std::vector<Vertex> out;
-    const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
-    gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f, 0.0);
-    if (out.empty()) return out;
-    // Tint and canopy on the grid points (skirts share their edge's).
-    struct Look {
-        glm::vec3 tint;
-        float raise, forest;
-    };
-    std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
-    for (int j = 0; j <= kFarQuads; ++j)
-        for (int i = 0; i <= kFarQuads; ++i) {
-            const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
-            float forest = 0.0f;
-            const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest) : glm::vec3(1.0f);
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f, forest};
-        }
-    for (Vertex& v : out) {
-        const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
-        const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
-        v.color = l.tint, v.pos.y += l.raise;
-    }
-    gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
-    if (t.level >= 2) return out;
-    // Small tiles: the buildings of the towns in them at the coarsest LOD (blocks with painted
-    // windows), so a distant town stands up on the skyline, not just as ground.
-    if (t.level == 0) {
-        const int n = int(size / grid::kCellSize);
-        const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
-        const bool planned = gen::usePlannedSkyline(plan, t.origin(), size);
-        std::vector<Vertex> b;
-        for (int z = 0; z < n; ++z)
-            for (int x = 0; x < n; ++x) {
-                const grid::CellCoord c{c0.x + x, c0.y + z};
-                if (!plan.bounds().contains(c) || (!planned && plan.plotsIn(c).empty())) continue;
-                b.clear();
-                gen::addCellBuildings(b, plan, c, gen::kLodCount - 1);
-                const glm::vec3 shift(glm::dvec3(grid::cellOrigin(c).x - t.origin().x, 0.0, grid::cellOrigin(c).y - t.origin().y));
-                for (Vertex& v : b) v.pos += shift;
-                out.insert(out.end(), b.begin(), b.end());
-            }
-    }
-    if (t.level == 0 && !plan.metro().metros().empty()) {
-        // A few low-poly crowns break up the canopy when seen from above.
-        MeshBuilder crowns(out);
-        for (int j = 0; j < kFarQuads; ++j)
-            for (int i = 0; i < kFarQuads; ++i) {
-                const Look& look = looks[std::size_t(j * (kFarQuads + 1) + i)];
-                if (look.forest < 0.52f) continue;
-                Rng r(rng::hash(plan.seed(), 0xFA7, t.x, t.z, i, j));
-                const int count = look.forest > 0.72f ? 3 : 1;
-                for (int k = 0; k < count; ++k) {
-                    const double x = (i + r.uniform(0.1f, 0.9f)) * step;
-                    const double z = (j + r.uniform(0.1f, 0.9f)) * step;
-                    const float y = float(plan.island().ground(t.origin() + glm::dvec2(x, z)));
-                    if (y < 2.5f) continue;
-                    const float h = r.uniform(9.0f, 17.0f);
-                    crowns.surface = {Material::Leaves, glm::vec3(0.5f, 0.69f, 0.43f) * r.uniform(0.75f, 1.15f)};
-                    crowns.cone({float(x), y + h * 0.22f, float(z)}, h * 0.52f, h * 0.78f, 5, false);
-                }
-            }
-    }
-    gen::addMetroSkyline(out, plan, t.origin(), size);
     return out;
 }
 
@@ -240,6 +146,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     }
 
     // 2. Evict unwanted cells, request missing LODs, forget requests that are no longer needed.
+    std::vector<std::pair<double, State*>> outer;
+    int outerPending = 0;
     for (auto it = cells_.begin(); it != cells_.end();) {
         State& s = it->second;
         if (s.target == kNone) {
@@ -261,9 +169,20 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
         } else if ((!stage || s.target == 0) && s.target != s.resident && next != s.requested) {
-            request(s, next);
+            if (coarseFirst && next == 2 && s.target == 2 && farCovers(s.cell))
+                outer.emplace_back(world::cellDistance(s.cell, camera), &s);
+            else request(s, next);
         }
+        outerPending += s.target == 2 && s.requested == 2;
         ++it;
+    }
+    // Far tiles already cover these cells. Keep the queue focused as the rings expand.
+    const auto count = std::min(outer.size(), std::size_t(std::max(0, 48 - outerPending)));
+    if (count > 0) {
+        std::partial_sort(outer.begin(), outer.begin() + std::ptrdiff_t(count), outer.end(), [](const auto& a, const auto& b) {
+            return a.first == b.first ? key(a.second->cell) < key(b.second->cell) : a.first < b.first;
+        });
+        for (std::size_t i = 0; i < count; ++i) request(*outer[i].second, 2);
     }
 
     // 3. Drop meshes nobody wants any more, then upload the nearest within budget.
@@ -294,7 +213,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
-    updateFar(camera, out, farReady, coarseFirst, height, stage);
+    stats_.uploaded = bytes;
+    updateFar(camera, out, farReady, coarseFirst, height, stage, uploadBudget / 2);
     farReady_ = farReady;
     settled = settled && farReady;
     startupReady_ = farReady;
@@ -344,7 +264,7 @@ bool World::farNeeded(const world::FarTile& t) const {
     return false;
 }
 
-void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage) {
+void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage, std::size_t budget) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
     for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear, height, stage ? 5000.0 : world::kFarRange[0]) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
@@ -352,13 +272,18 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
     }
     {
         std::lock_guard lock(doneMutex_);
-        for (FarMesh& m : farDone_) {
+        std::size_t bytes = 0;
+        std::erase_if(farDone_, [&](FarMesh& m) {
             const auto it = farTiles_.find(m.tile.key());
-            if (it == farTiles_.end() || it->second.tile.level < 0) continue;
+            if (it == farTiles_.end() || it->second.tile.level < 0 || it->second.resident) return true;
+            const std::size_t size = m.mesh.bytes();
+            if (bytes > 0 && bytes + size > budget) return false;
+            bytes += size;
             it->second.resident = true, it->second.requested = false;
             out.farUploads.push_back(std::move(m));
-        }
-        farDone_.clear();
+            return true;
+        });
+        stats_.uploaded += bytes;
     }
     for (auto it = farTiles_.begin(); it != farTiles_.end();) {
         FarState& s = it->second;

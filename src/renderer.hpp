@@ -135,6 +135,10 @@ private:
     void drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
                     glm::dvec3 renderOrigin, bool tint, bool lodTint);
 
+    void drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin, bool lodTint,
+                          int& drawn, long long& triangles);
+    void drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
+                 bool lodTint, int& drawn, long long& triangles);
     void resizeTarget(glm::ivec2 size);
     void createShadowMap();
     // Renders every cascade; returns render space -> [0,1]^3 shadow-map matrices for pbr.frag.
