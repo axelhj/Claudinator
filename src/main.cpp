@@ -84,6 +84,7 @@ bool run(const Options& opt) {
     std::unique_ptr<Game> game = finishGame(pending, loading); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
     setUp(*view);
+    bool loggedFar = false;
     const auto initialStreaming = std::chrono::steady_clock::now();
     std::optional<StreetBenchmark> street;
     if (opt.streetBenchmark) {
@@ -305,6 +306,7 @@ bool run(const Options& opt) {
         const bool loadingInitialFrame = !sceneVisible && opt.frames >= 0;
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
+            if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
             sceneVisible = world.startupReady() && !renderer.busy() && (!playing || menu.open || play.settled());
             if (!sceneVisible) {
                 ImGui::EndFrame();

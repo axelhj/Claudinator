@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
+#include <cstdio>
 
 namespace world {
 
@@ -40,7 +42,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround) {
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround, double detailRange) {
     std::vector<FarTile> out;
     const glm::dvec2 half = bounds.half();
     const auto inWorld = [half](const FarTile& t) {
@@ -58,7 +60,8 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     const auto visit = [&](const auto& self, FarTile tile) -> void {
         const double d = tileDistance(tile, camera);
         if (!inWorld(tile) || d > range) return;
-        if (tile.level > inner && d < kFarRange[std::size_t(tile.level - 1)]) {
+        const double split = tile.level <= 1 ? detailRange : kFarRange[std::size_t(tile.level - 1)];
+        if (tile.level > inner && d < split) {
             for (int z = 0; z < 4; ++z)
                 for (int x = 0; x < 4; ++x)
                     self(self, {tile.level - 1, tile.x * 4 + x, tile.z * 4 + z});
@@ -174,6 +177,12 @@ glm::dvec2 cellCentre(grid::CellCoord c) {
 
 }  // namespace
 
+World::World(const town::RegionFrame& frame, int threads, bool far, bool profile, std::chrono::steady_clock::time_point started)
+    : plan_(frame), far_(far), workers_(threads) {
+    if (profile) std::printf("world plan ready in %.2f s\n",
+                             std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+}
+
 int World::residentLod(grid::CellCoord c) const {
     const auto it = cells_.find(key(c));
     return it == cells_.end() ? kNone : it->second.resident;
@@ -251,7 +260,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         if (s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
-        } else if ((!stage || s.target < 2) && s.target != s.resident && next != s.requested) {
+        } else if ((!stage || s.target == 0) && s.target != s.resident && next != s.requested) {
             request(s, next);
         }
         ++it;
@@ -285,7 +294,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
-    updateFar(camera, out, farReady, coarseFirst, height);
+    updateFar(camera, out, farReady, coarseFirst, height, stage);
+    farReady_ = farReady;
     settled = settled && farReady;
     startupReady_ = farReady;
     for (const auto& [k, s] : cells_) {
@@ -334,9 +344,9 @@ bool World::farNeeded(const world::FarTile& t) const {
     return false;
 }
 
-void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height) {
+void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear, height) : std::vector<world::FarTile>{}) {
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear, height, stage ? 5000.0 : world::kFarRange[0]) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }

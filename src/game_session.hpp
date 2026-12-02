@@ -199,6 +199,13 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     return at;
 }
 
+inline void reportFarCoverage(const World& world, bool& logged, std::chrono::steady_clock::time_point start) {
+    if (logged || !world.farReady()) return;
+    logged = true;
+    std::printf("far coverage ready %.2f s into initial streaming\n",
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+}
+
 inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const views::View& view,
                         const std::function<void()>& loading) {
     const terrain::Island& island = game.world.island();
@@ -213,7 +220,7 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
 
 inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup) {
     const auto started = std::chrono::steady_clock::now();
-    auto game = std::make_unique<Game>(frame, threads);
+    auto game = std::make_unique<Game>(frame, threads, timeStartup);
     if (timeStartup)
         std::printf("world and gameplay data ready in %.2f s\n",
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());

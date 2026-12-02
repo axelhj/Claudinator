@@ -18,6 +18,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <unordered_map>
@@ -50,7 +51,8 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0);
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0,
+                              double detailRange = kFarRange[0]);
 // A far tile's terrain and coarse landmarks, standing in for what the cells would
 // draw: tinted by the crop of each farm field, and where forest grows darker and raised by
 // its canopy (gen::kCanopyHeight).
@@ -93,10 +95,12 @@ public:
     // far: also the far ground (tests of the cells alone leave it out).
     World(std::uint64_t seed, int threads, bool far = true) : plan_(seed), far_(far), workers_(threads) {}
 
-    World(const town::RegionFrame& frame, int threads, bool far = true) : plan_(frame), far_(far), workers_(threads) {}
+    World(const town::RegionFrame& frame, int threads, bool far = true, bool profile = false,
+          std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now());
 
     // camera = region-local xz. At least one mesh is uploaded per call even if it exceeds the budget.
     Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0);
+    bool farReady() const { return farReady_; }
     bool startupReady() const { return startupReady_; }
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }
@@ -112,7 +116,7 @@ private:
         std::size_t bytes = 0;
     };
     void request(State& s, int lod);
-    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround);
+    void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t) const;
     struct FarState {
@@ -128,7 +132,7 @@ private:
     bool far_;
     std::unordered_map<std::uint64_t, FarState> farTiles_;
     std::vector<FarMesh> farDone_;  // written by workers under doneMutex_
-    bool idle_ = false, startupReady_ = false;
+    bool idle_ = false, startupReady_ = false, farReady_ = false;
     Stats stats_;
     Workers workers_;  // last: its threads stop before the members they write are freed
 };

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <future>
 
 namespace town {
 namespace {
@@ -93,10 +94,14 @@ Plan::Plan(const RegionFrame& frame)
       airfields_(placeAirfields(island_, hoods_, towns_)),
       metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
-      roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)),
-      rail_(buildRailway(island_, hoods_, towns_, airfields_, roads_)),
-      plots_(buildPlots(island_, hoods_, roads_)),
-      tracks_(buildTracks(island_, hoods_, roads_)) {
+      roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
+    // Railway and frontage use the same uncarved terrain and can be planned independently.
+    const auto policy = frame.population >= 3000000 ? std::launch::async : std::launch::deferred;
+    auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
+    auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
+    rail_ = buildRailway(island_, hoods_, towns_, airfields_, roads_);
+    plots_ = plots.get();
+    tracks_ = tracks.get();
     island_.carve(railCut(rail_));
     std::erase_if(plots_, [&](const Plot& p) {  // none under the railway
         for (int k = 0; k < 4; ++k)

@@ -35,7 +35,12 @@ Seed 42 megacity startup took 10.07 s at baseline and 9.04 s after removing
 redundant coarse meshes during loading. With the layout updates, the first
 presented gameplay frame took 9.89 s. World and gameplay data took 4.39 s, and
 initial streaming and presentation took 4.26 s. Reproduce with
-`--region 1 --view megacity --play --frames 1350`. The target is 5.5 s.
+`--region 1 --view megacity --play --frames 1350`. Parallel railway, plot and
+track planning and a coarse first pass over the outer skyline brought startup to
+8.32 s on the same route. The plan took 2.98 s and initial far coverage was ready
+2.15 s into streaming. The game presents with the nearest detailed cells and
+coarse outer coverage, then refines the outer skyline during play. The target
+is 5.5 s.
 
 Run `--seed 42 --flyover --shot PATH` and add `--view megacity` for the
 megacity. The road run used a temporary camera along 1 km from arc length
