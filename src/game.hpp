@@ -118,7 +118,9 @@ struct Game {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
         std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
-        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
+        if (!free)
+            if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
+        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, miniRange_);
         const auto* district = world.plan().metro().tile(town::layoutAt(here));
         const float flyingRange = district ? 9000.0f : 5000.0f;
         if (free) {
@@ -127,7 +129,6 @@ struct Game {
             return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         }
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
-        if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         // The compass's map: eases to the range for walking, driving or flying.
         const float want = play.flying() ? flyingRange : play.driving() ? (district ? 650.0f : 450.0f) : 200.0f;
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);

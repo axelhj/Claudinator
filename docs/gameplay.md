@@ -384,9 +384,11 @@ runs and one of taxi fares.
   square at 8 m a pixel and the whole world at 80 m (land shaded by height, plots as light
   blocks, streets thin, main roads white; tested). The town's square lies over the world and
   fades out past 16 m a screen pixel, as its roads grow too thin. The highways are lines over
-  both at their true width (at least 2.5 px), orange, brighter on a viaduct. The player is an
-  arrow, offered starts are dots in their series colours, a run's next point is a ring. Drag
-  pans, the wheel zooms round the cursor, out to the whole world (the other towns, the
+  both at their true width (at least 2.5 px), orange, brighter on a viaduct. The full map
+  shares local street data with the compass and shows its airfields, harbours and chaser.
+  The player is an arrow, offered starts are dots in their series colours, and the next
+  point in a run is a ring. Drag pans and the wheel zooms round the cursor, out to the
+  whole world (the other towns, the
   highways between them); a scale bar in the corner. `--act map` opens it for a shot.
 - **Checkpoint runs:** reach each ring in order (within 6 m, on foot or driving); the last
   passes. A timed run fails at 0:00. Backspace gives a run up. Either way the end shows for

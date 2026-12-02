@@ -37,7 +37,7 @@ public:
     }
 
     // Draws the open map over everything; facing: the player's view direction (xz).
-    void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips) {
+    void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips, double compassRange) {
         if (!open_) return;
         upload();
         ImGuiIO& io = ImGui::GetIO();
@@ -74,6 +74,18 @@ public:
             dl->AddImage(ImTextureID(std::uintptr_t(layers_[i].tex.get())), screen(lo), screen(hi), {float(a.x), float(a.y)}, {float(b.x), float(b.y)},
                          IM_COL32(255, 255, 255, int(alpha * 255.0f)));
         }
+        // Use the same generated streets as the compass, including while the images load.
+        const glm::dvec2 viewHalf = mid * mpp_;
+        const bool localView = std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf;
+        if (localView || compassRange <= kStreetRange) {
+            updateRoads(localView ? centre_ : player, localView ? viewHalf : glm::dvec2(compassRange));
+            const glm::dvec2 lo = centre_ - viewHalf, hi = centre_ + viewHalf;
+            for (int pass = 0; pass < 2; ++pass)
+                for (const LocalRoad& road : localRoads_.segments)
+                    if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
+                        dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major), roadWidth(road.major));
+        }
+
         // The highways at their width, at least a few pixels (an outline, then the road).
         const float wide = 2.5f;
         for (int pass = 0; pass < 2; ++pass)
@@ -110,6 +122,8 @@ public:
                               {text.x + extent.x + 4.0f, text.y + extent.y + 2.0f}, IM_COL32(15, 20, 28, 235), 4.0f);
             dl->AddText(text, IM_COL32(177, 245, 249, 255), label);
         }
+        for (const auto& field : plan_.airfields())
+            landmark(dl, screen(field.gate()), kAirfieldColour);
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
         // A scale bar and the keys.
@@ -135,7 +149,7 @@ public:
         // The large world map is generated on demand when opened. Ground navigation has
         // sampled streets and can use the town texture when it is available.
         if (fineArea) request(1);
-        updateMiniRoads(player, range);
+        if (range <= kStreetRange) updateRoads(player, glm::dvec2(range));
         const glm::dvec2 fwd(std::sin(yaw), -std::cos(yaw)), right(std::cos(yaw), std::sin(yaw));
         const auto world = [&](glm::dvec2 s) { return player + (right * s.x - fwd * s.y) * (range / r); };  // compass px -> world
         const auto screen = [&](glm::dvec2 w) {
@@ -181,23 +195,19 @@ public:
         };
         if (range <= kStreetRange)
             for (int pass = 0; pass < 2; ++pass)
-                for (const MiniRoad& road : miniRoads_.segments)
+                for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
-                        line(road.a, road.b, road.major ? 2.5f : 1.4f,
-                             road.major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230));
+                        line(road.a, road.b, roadWidth(road.major), roadColour(road.major));
         for (const town::MapLine& l : highways_)
             line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
                  l.deck ? IM_COL32(255, 206, 91, 255) : IM_COL32(246, 145, 56, 255));
 
-        const auto landmark = [&](glm::dvec2 at, ImU32 colour) {
-            if (glm::distance(at, player) > range * (1.0 - 7.0 / r)) return;
-            const ImVec2 p = screen(at);
-            dl->AddCircleFilled(p, 6.0f, IM_COL32(15, 23, 30, 250));
-            dl->AddQuadFilled({p.x, p.y - 4.5f}, {p.x + 4.5f, p.y},
-                              {p.x, p.y + 4.5f}, {p.x - 4.5f, p.y}, colour);
+        const auto mark = [&](glm::dvec2 at, ImU32 colour) {
+            if (glm::distance(at, player) <= range * (1.0 - 7.0 / r))
+                landmark(dl, screen(at), colour);
         };
-        for (const auto& harbour : plan_.harbours()) landmark(harbour.gate(), IM_COL32(109, 225, 233, 255));
-        for (const auto& field : plan_.airfields()) landmark(field.gate(), IM_COL32(168, 168, 255, 255));
+        for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), IM_COL32(109, 225, 233, 255));
+        for (const auto& field : plan_.airfields()) mark(field.gate(), kAirfieldColour);
     }
 
 private:
@@ -210,34 +220,51 @@ private:
     const glm::dvec2 planHalf_;
 
     static constexpr double kStreetRange = 880.0;
-    struct MiniRoad {
+    static constexpr double kMapStreetHalf = 3000.0;
+    static constexpr ImU32 kAirfieldColour = IM_COL32(168, 168, 255, 255);
+
+    static bool intersects(glm::dvec2 a, glm::dvec2 b, glm::dvec2 lo, glm::dvec2 hi) {
+        return glm::all(glm::lessThanEqual(glm::min(a, b), hi)) &&
+               glm::all(glm::greaterThanEqual(glm::max(a, b), lo));
+    }
+    static float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
+    static ImU32 roadColour(bool major) {
+        return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
+    }
+    static void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
+        dl->AddCircleFilled(p, 6.0f, IM_COL32(15, 23, 30, 250));
+        dl->AddQuadFilled({p.x, p.y - 4.5f}, {p.x + 4.5f, p.y},
+                          {p.x, p.y + 4.5f}, {p.x - 4.5f, p.y}, colour);
+    }
+
+    struct LocalRoad {
         glm::dvec2 a, b;
         bool major;
     };
-    struct MiniRoads {
-        glm::dvec2 centre{1e9};
-        double range = 0.0;
-        std::vector<MiniRoad> segments;
+    struct LocalRoads {
+        glm::dvec2 lo{1e9}, hi{-1e9};
+        std::vector<LocalRoad> segments;
     };
-    MiniRoads miniRoads_;
-    std::future<MiniRoads> miniPending_;
+    LocalRoads localRoads_;
+    std::future<LocalRoads> roadsPending_;
 
-    void updateMiniRoads(glm::dvec2 player, double range) {
-        if (miniPending_.valid() && miniPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-            miniRoads_ = miniPending_.get();
-        if (range > kStreetRange || miniPending_.valid() ||
-            glm::distance(player, miniRoads_.centre) + range < miniRoads_.range - 65.0) return;
-        miniPending_ = std::async(std::launch::async, [plan = &plan_, player, padding = range + 180.0] {
-            MiniRoads result{player, padding, {}};
-            const auto view = plan->roadsNear(player - padding, player + padding);
+    void updateRoads(glm::dvec2 centre, glm::dvec2 half) {
+        if (roadsPending_.valid() && roadsPending_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            localRoads_ = roadsPending_.get();
+        const glm::dvec2 lo = centre - half, hi = centre + half;
+        if (roadsPending_.valid() ||
+            (glm::all(glm::greaterThanEqual(lo, localRoads_.lo + 65.0)) &&
+             glm::all(glm::lessThanEqual(hi, localRoads_.hi - 65.0)))) return;
+        roadsPending_ = std::async(std::launch::async, [plan = &plan_, lo = lo - 180.0, hi = hi + 180.0] {
+            LocalRoads result{lo, hi, {}};
+            const auto view = plan->roadsNear(lo, hi);
             for (const auto& ref : view.roads) {
                 const auto& road = *ref.road;
                 if (road.kind == town::RoadKind::Highway) continue;
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
-                    if (glm::any(glm::greaterThan(glm::min(a, b), player + padding)) ||
-                        glm::any(glm::lessThan(glm::max(a, b), player - padding))) continue;
-                    result.segments.push_back({a, b, road.kind != town::RoadKind::Street});
+                    if (intersects(a, b, lo, hi))
+                        result.segments.push_back({a, b, road.kind != town::RoadKind::Street});
                 }
             }
             return result;
