@@ -4,6 +4,7 @@
 #include "flyover.hpp"
 #include "game.hpp"
 #include "gen/airfield.hpp"
+#include "terrain_outer.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
 #include "views.hpp"
@@ -24,8 +25,9 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
 }
 
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, std::size_t budget, bool warming) {
-    const glm::dvec2 at(camera.pos.x, camera.pos.z);
-    const double aboveGround = camera.pos.y - std::max(0.0, world.island().ground(at));
+    const glm::dvec3 eye = camera.precisePosition();
+    const glm::dvec2 at(eye.x, eye.z);
+    const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));
     World::Changes changes = world.update(at, budget, warming, aboveGround);
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
@@ -89,6 +91,17 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             break;
         }
     }
+    if (name == "outer-coast") {
+        const auto& land = game.world.island();
+        const auto centre = terrain::outer::centre(land.seed(), {2, 1});
+        double bound = 24000.0;
+        while (bound < 71000.0 && terrain::outer::shore(land.seed(), centre + glm::dvec2(bound, 0.0)) > 0.0)
+            bound += 500.0;
+        const auto from = centre + glm::dvec2(bound + 1800.0, -1800.0);
+        const auto to = centre + glm::dvec2(bound - 4100.0, 1700.0);
+        at.pos = {float(from.x), 1200.0f, float(from.y)};
+        at.target = {float(to.x), 180.0f, float(to.y)};
+    }
     if (name == "doorway") {
         std::optional<gen::InteriorPlan> nearest;
         double best = 1e9;
@@ -129,6 +142,7 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     renderer.initCharacters(people.rigs(), people.close(), {}, people.joints(), loading);
     camera = Camera{};
     camera.ground = &island;
+    camera.travelHalf = game.world.plan().bounds().half();
     views::placeView(camera, regionalView(game, view), island);
 }
 

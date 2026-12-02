@@ -16,10 +16,13 @@ struct RegionFrame {
     std::uint64_t worldSeed = 0;
     std::uint64_t terrainSeed = 0;
     glm::dvec2 origin{0.0};  // catalogue metres
-    grid::Bounds bounds{};
+    grid::Bounds bounds{glm::ivec2(grid::kWorldCells / 2 * grid::kTravelScale)};
     int population = 0;      // primary city's metro population, before its layout is built
 
     bool home() const { return id == 0; }
+    grid::Bounds coreBounds() const {
+        return {glm::max(bounds.halfCells / grid::kTravelScale, glm::ivec2(grid::kWorldCells / 2))};
+    }
     glm::dvec2 toWorld(glm::dvec2 local) const { return origin + local; }
     glm::dvec2 toLocal(glm::dvec2 global) const { return global - origin; }
 };

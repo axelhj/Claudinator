@@ -14,6 +14,7 @@ namespace grid {
 inline constexpr double kTileSize = 8.0;  // metres
 inline constexpr int kCellTiles = 32;     // tiles per cell side
 inline constexpr double kCellSize = kTileSize * kCellTiles;
+inline constexpr int kTravelScale = 10;
 inline constexpr int kWorldCells = 640;  // cells per world side
 inline constexpr int kMinCell = -kWorldCells / 2;
 inline constexpr int kMaxCell = kWorldCells / 2 - 1;

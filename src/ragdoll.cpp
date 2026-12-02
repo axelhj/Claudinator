@@ -39,10 +39,8 @@ JPH::Mat44 toJolt(const glm::mat4& m) {
 
 glm::mat4 toGlm(const JPH::RMat44& m) {
     glm::mat4 r;
-    for (int c = 0; c < 4; ++c) {
-        const JPH::Vec4 v = m.GetColumn4(c);
-        r[c] = {v.GetX(), v.GetY(), v.GetZ(), v.GetW()};
-    }
+    for (int c = 0; c < 3; ++c) r[c] = {phys::toGlm(m.GetColumn3(c)), 0.0f};
+    r[3] = {phys::toGlm(m.GetTranslation()), 1.0f};
     return r;
 }
 

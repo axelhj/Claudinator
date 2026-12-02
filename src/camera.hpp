@@ -33,6 +33,11 @@ struct Camera {
     float speedScale = 1.0f;  // fly speed multiplier
     const terrain::Island* ground = nullptr;  // walk mode follows its ground; null = y 0
 
+    glm::dvec3 precisePosition() const { return pos == published_ ? precise_ : glm::dvec3(pos); }
+    void place(glm::dvec3 at) { precise_ = at; pos = published_ = glm::vec3(at); }
+
+    glm::dvec2 travelHalf{1e9};
+
     // Mouse-wheel notches scale fly speed by 1.25 each, kept within [1/20, 50].
     void scaleSpeed(float notches) {
         speedScale = std::clamp(speedScale * std::pow(1.25f, notches), 0.05f, 50.0f);
@@ -75,11 +80,18 @@ struct Camera {
         }
         const float len = glm::length(v);
         if (len > 1.0f) v /= len;  // diagonals are not faster
-        pos += v * speed * dt;
-        if (walk) pos.y = groundAt(pos.x, pos.z) + kEyeHeight;
+        glm::dvec3 next = precisePosition() + glm::dvec3(v) * double(speed) * double(dt);
+        next.x = std::clamp(next.x, -travelHalf.x + 1.0, travelHalf.x - 1.0);
+        next.z = std::clamp(next.z, -travelHalf.y + 1.0, travelHalf.y - 1.0);
+        if (walk) next.y = groundAt(next.x, next.z) + kEyeHeight;
+        place(next);
     }
 
     float groundAt(double x, double z) const {
         return ground ? float(ground->ground({x, z})) : 0.0f;
     }
+
+private:
+    glm::dvec3 precise_{0.0, kEyeHeight, 0.0};
+    glm::vec3 published_{0.0f, kEyeHeight, 0.0f};
 };

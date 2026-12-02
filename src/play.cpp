@@ -138,18 +138,19 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
     // A spawn (Tab back from flying) loads the colliders where the player is going. High up in
     // a plane none are needed (its gear finds the island's ground anyway).
-    const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(focus.x, focus.z) : spawnAt_;
+    const glm::dvec3 position = player_ && !car && !plane && !boat ? player_->position() : glm::dvec3(focus);
+    const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(position.x, position.z) : spawnAt_;
     const float water = waterTime_.value_or(float(time_));
     boats_.parkBeyond(at, water);
     streamColliders(at, !plane || plane->altitude() < 150.0f);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
-        const float x = float(spawnAt_.x), z = float(spawnAt_.y);
+        const double x = spawnAt_.x, z = spawnAt_.y;
         const float ground = float(plan_.island().ground(spawnAt_));
         world_.step();  // the broad phase sees the new bodies
         const float floor = spawnFloor_ ? world_.groundBelow(x, z, *spawnFloor_ + 0.6f, *spawnFloor_ - 0.1f)
                                         : world_.groundBelow(x, z, ground + 200.0f, ground - 5.0f);
-        const glm::vec3 feet(x, floor + 0.05f, z);
+        const glm::dvec3 feet(x, floor + 0.05f, z);
         if (cars_.driving()) cars_.leave();  // the car stays where it was
         clearBoarding();
         planes_.abandon();
@@ -162,7 +163,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         else player_ = std::make_unique<phys::Player>(world_, feet);
         player_->face(spawnYaw_);
         follow_ = FollowCamera{};
-        follow_.snap(feet, spawnYaw_);
+        followOrigin_ = {x, 0.0, z};
+        follow_.snap(glm::vec3(feet - followOrigin_), spawnYaw_);
         spawnPending_ = false;
         if (health_ <= 0.0f) health_ = 1.0f, fadeIn_ = 1.0f;
         settledSteps_ = 0;
@@ -235,8 +237,14 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     // Other cars block the camera too. The driven one cannot get in front of it: the focus is
     // over its roof and the camera may not look up past level, so it stays above.
     const JPH::BodyID own = cars_.driving() ? cars_.driven()->id() : plane ? plane->id() : boat ? boat->id() : JPH::BodyID();
+    const glm::dvec3 walkPose = player_->drawnPosition(world_.alpha());
+    const auto cell = grid::cellOrigin(grid::cellAt(walkPose.x, walkPose.z));
+    const bool walking = !car && !plane && !boat && !doll_ && !boarding() && !riding();
+    const glm::dvec3 localOrigin = walking ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
+    follow_.focus += glm::vec3(followOrigin_ - localOrigin);
+    followOrigin_ = localOrigin;
     const auto cast = [this, own](glm::vec3 from, glm::vec3 dir, float maxDist) {
-        return world_.sphereCast(from, dir, maxDist, FollowCamera::kRadius, true, own);
+        return world_.sphereCast(glm::dvec3(from) + followOrigin_, dir, maxDist, FollowCamera::kRadius, true, own);
     };
     follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
     follow_.aiming = aiming_;
@@ -251,7 +259,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const boarding::Person p = board_->player();
         const glm::vec3 f = glm::mat3(body) * glm::vec3(-std::sin(p.yaw), 0.0f, -std::cos(p.yaw));
         follow_.update(drawnFeet(), glm::vec3(0.0f), std::atan2(f.x, -f.z), look, dt, cast);
-    } else follow_.update(drawnFeet(), player_->velocity(), player_->yaw(), look, dt, cast);
+    } else follow_.update(walking ? glm::vec3(walkPose - followOrigin_) : drawnFeet(),
+                          player_->velocity(), player_->yaw(), look, dt, cast);
     if (animator_) {
         const glm::vec3 v = player_->velocity();
         anim::MotionInput m;
@@ -271,10 +280,10 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         animator_->update(m, dt);
     }
     lastYaw_ = player_->yaw();
-    camera.pos = follow_.eye();
+    camera.place(followOrigin_ + glm::dvec3(follow_.eye()));
     camera.yaw = follow_.yaw;
     camera.pitch = follow_.pitch + (aiming_ ? inventory_.kick() * 0.25f : 0.0f);
-    if (firstPerson()) camera.pos = drawnFeet() + glm::vec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f);
+    if (firstPerson()) camera.place(walkPose + glm::dvec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f));
     vehicleCamera(look, dt, cast, camera);
 }
 
@@ -375,7 +384,7 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         feet = glm::dvec3(o);
         return true;
     }
-    feet = glm::dvec3(drawnFeet());
+    feet = player_->drawnPosition(world_.alpha());
     animator_->skin(player_->yaw(), joints);
     return true;
 }

@@ -2,8 +2,8 @@
 // people (capsules and ragdolls) and car wheels (whose casts ignore people, so cars do not
 // climb them), a fixed 60 Hz step, the static colliders of the cells round the player
 // (gen/colliders.hpp: one triangle-mesh body per cell, one box body per building), and the
-// crashes of the last steps (a car meeting a car or scenery fast). Positions are world metres
-// in floats, fine within the +-5 km island.
+// crashes of the last steps (a car meeting a car or scenery fast). Jolt stores world
+// positions in doubles and velocities and cell-local meshes in floats.
 #pragma once
 
 #include "gen/colliders.hpp"
@@ -37,6 +37,9 @@ inline constexpr std::uint64_t kKind = 0xFFull << 56;
 
 inline JPH::Vec3 toJolt(glm::vec3 v) { return {v.x, v.y, v.z}; }
 inline glm::vec3 toGlm(JPH::Vec3Arg v) { return {v.GetX(), v.GetY(), v.GetZ()}; }
+inline glm::vec3 toGlm(JPH::DVec3Arg v) { return {float(v.GetX()), float(v.GetY()), float(v.GetZ())}; }
+inline JPH::RVec3 toJoltPos(glm::dvec3 v) { return {v.x, v.y, v.z}; }
+inline glm::dvec3 fromJoltPos(JPH::RVec3Arg v) { return {v.GetX(), v.GetY(), v.GetZ()}; }
 
 struct Crash {
     JPH::BodyID a, b;   // a is a car; b a car or scenery
@@ -70,10 +73,10 @@ public:
     // Distance a sphere of `radius` moves from `from` along unit `dir` before it touches static
     // scenery (and, with `cars`, moving bodies but `ignore`: the follow camera keeps out of
     // cars); maxDist if nothing is in the way.
-    float sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius, bool cars = false,
+    float sphereCast(glm::dvec3 from, glm::vec3 dir, float maxDist, float radius, bool cars = false,
                      JPH::BodyID ignore = {}) const;
     // Height of the first static surface below (x, yTop, z), down to yBottom; yBottom if none.
-    float groundBelow(float x, float z, float yTop, float yBottom) const;
+    float groundBelow(double x, double z, float yTop, float yBottom) const;
 
     // The crashes since the last call.
     std::vector<Crash> takeCrashes();

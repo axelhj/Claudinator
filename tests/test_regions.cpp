@@ -1,8 +1,11 @@
 #include "crowd/sidewalks.hpp"
+#include "camera.hpp"
 #include "gen/cell.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 #include "world.hpp"
+#include "terrain_outer.hpp"
+#include "player.hpp"
 
 #include <doctest.h>
 
@@ -11,7 +14,7 @@ TEST_CASE("region catalogue: deterministic local frames and wide separation") {
     const auto repeat = town::catalogue(42);
     CHECK(regions.front().home());
     CHECK(regions.front().origin == glm::dvec2(0.0));
-    CHECK(regions.front().bounds.half() == glm::dvec2(grid::kWorldHalf));
+    CHECK(regions.front().bounds.half() == glm::dvec2(grid::kWorldHalf * grid::kTravelScale));
     CHECK(regions[1].population == 12000000);
     CHECK(regions[1].origin != town::catalogue(7)[1].origin);
     for (unsigned i = 0; i < regions.size(); ++i) {
@@ -24,17 +27,17 @@ TEST_CASE("region catalogue: deterministic local frames and wide separation") {
         CHECK(r.bounds.halfCells == repeat[i].bounds.halfCells);
         CHECK(r.population == repeat[i].population);
         const glm::dvec2 size = r.bounds.half() * 2.0;
-        CHECK(size.x >= 100000.0);
-        CHECK(size.y >= 100000.0);
-        CHECK(size.x <= 1000000.0);
-        CHECK(size.y <= 1000000.0);
+        CHECK(size.x >= 1000000.0);
+        CHECK(size.y >= 1000000.0);
+        CHECK(size.x <= 10000000.0);
+        CHECK(size.y <= 10000000.0);
         const glm::dvec2 local(-37516.5, 10617.25);
-        CHECK(glm::distance(r.toLocal(r.toWorld(local)), local) < 1e-8);
+        CHECK(glm::distance(r.toLocal(r.toWorld(local)), local) < 1e-7);
         double nearest = 1e10;
         for (unsigned j = 0; j < regions.size(); ++j)
             if (i != j) nearest = std::min(nearest, glm::distance(r.origin, regions[j].origin));
-        CHECK(nearest > 6500000.0);
-        CHECK(nearest < 11500000.0);
+        CHECK(nearest > 65000000.0);
+        CHECK(nearest < 115000000.0);
     }
 }
 
@@ -187,4 +190,40 @@ TEST_CASE("metro: seed 42 residential buildings provide capacity near the region
     MESSAGE("metro residential capacity estimate: " << total);
     CHECK(total >= population * 0.75);
     CHECK(total <= population * 1.25);
+}
+
+TEST_CASE("expanded travel regions have outer land and centimetre-scale camera and walking motion") {
+    const auto frame = town::catalogue(42)[1];
+    const terrain::Island land(frame.terrainSeed, frame.coreBounds(), 48000.0);
+    const auto outer = terrain::outer::centre(frame.terrainSeed, {2, 1});
+    CHECK(glm::length(outer) > 250000.0);
+    CHECK(land.shore(outer) > 25000.0);
+    CHECK(land.ground(outer) > 10.0);
+    CHECK(frame.bounds.contains(grid::cellAt(outer.x, outer.y)));
+    CHECK_FALSE(world::farTiles(outer, frame.bounds).empty());
+
+    const glm::dvec2 nearEdge = frame.bounds.half() - 1500.0;
+    Camera camera;
+    camera.travelHalf = frame.bounds.half();
+    camera.place({nearEdge.x, 70.0, nearEdge.y});
+    const auto before = camera.precisePosition();
+    for (int i = 0; i < 60; ++i) camera.update({.move = {1, 0, 0}}, 1.0f / 60.0f);
+    CHECK(camera.precisePosition().x - before.x == doctest::Approx(Camera::kFlySpeed).epsilon(.0001));
+
+    phys::World world;
+    gen::CellColliders floor;
+    floor.cell = grid::cellAt(nearEdge.x, nearEdge.y);
+    const float span = float(grid::kCellSize);
+    floor.triangles = {{0, 0, 0}, {0, 0, span}, {span, 0, 0}, {span, 0, 0}, {0, 0, span}, {span, 0, span}};
+    const auto ids = world.addStatic(floor);
+    const auto start = grid::cellOrigin(floor.cell) + glm::dvec2(80.125, 80.125);
+    phys::Player player(world, {start.x, .04, start.y});
+    for (int i = 0; i < 120; ++i) {
+        player.step({.move = {1, 0}, .walk = true}, phys::World::kStep);
+        world.step();
+    }
+    CHECK(player.position().x - start.x > 3.2);
+    CHECK(player.position().x - start.x < 3.7);
+    CHECK(player.onGround());
+    world.remove(ids);
 }

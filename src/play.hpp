@@ -263,6 +263,7 @@ private:
     std::optional<crowd::Crowd> crowd_;          // needs the people
     phys::DriveInput drive_;
     FollowCamera follow_;
+    glm::dvec3 followOrigin_{0.0};
     CarCamera carCam_;
     bool spawnPending_ = false;
     glm::dvec2 spawnAt_{0.0};

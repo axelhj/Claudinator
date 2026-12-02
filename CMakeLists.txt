@@ -35,8 +35,8 @@ FetchContent_Declare(glm
 FetchContent_Declare(imgui
   URL https://github.com/ocornut/imgui/archive/refs/tags/v1.92.9.tar.gz)
 
-# Jolt: rigid bodies, the player's character controller, vehicles. Single precision: the
-# island fits in +-5 km, where floats still resolve half a millimetre.
+# Jolt uses doubles for world positions in the extended travel regions.
+set(DOUBLE_PRECISION ON CACHE BOOL "" FORCE)
 set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
 set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
 set(TARGET_PERFORMANCE_TEST OFF CACHE BOOL "" FORCE)

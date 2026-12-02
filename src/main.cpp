@@ -177,7 +177,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
                         // In a run, back to the player where they are; else a new spawn here.
-                        if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.pos.x, camera.pos.z}, camera.yaw);
+                        if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.precisePosition().x, camera.precisePosition().z}, camera.yaw);
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -304,7 +304,7 @@ bool run(const Options& opt) {
             if (opt.lineup)  // every variant in rows from the view's target on
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
-            renderer.setCharacters(variants, feetOf, joints, glm::dvec3(camera.pos));
+            renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
             feedRenderer(renderer, *game, playing, camera, float(now));
         }
         streamWorld(world, renderer, camera, kUploadBudget, !sceneVisible);

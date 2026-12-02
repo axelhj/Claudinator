@@ -121,7 +121,7 @@ std::vector<Crash> World::takeCrashes() {
 std::uint64_t World::userData(JPH::BodyID id) const { return system_->GetBodyInterfaceNoLock().GetUserData(id); }
 
 bool World::castRay(glm::vec3 from, glm::vec3 dir, float maxDist, JPH::BodyID& body, glm::vec3& point) const {
-    const JPH::RRayCast ray(toJolt(from), toJolt(dir * maxDist));
+    const JPH::RRayCast ray(toJoltPos(glm::dvec3(from)), toJolt(dir * maxDist));
     JPH::RayCastResult hit;
     if (!system_->GetNarrowPhaseQuery().CastRay(ray, hit)) return false;
     body = hit.mBodyID;
@@ -143,7 +143,7 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vect
     std::vector<JPH::BodyID> ids;
     JPH::BodyInterface& bi = bodies();
     const glm::dvec2 o = grid::cellOrigin(c.cell);
-    const JPH::RVec3 origin(float(o.x), 0.0f, float(o.y));
+    const JPH::RVec3 origin(o.x, 0.0, o.y);
     if (c.triangles.size() >= 3) {
         JPH::TriangleList tris;
         tris.reserve(c.triangles.size() / 3);
@@ -200,7 +200,7 @@ void World::remove(const std::vector<JPH::BodyID>& ids) {
     }
 }
 
-float World::sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radius, bool cars,
+float World::sphereCast(glm::dvec3 from, glm::vec3 dir, float maxDist, float radius, bool cars,
                         JPH::BodyID ignore) const {
     struct Layers final : JPH::ObjectLayerFilter {
         bool cars = false;
@@ -213,14 +213,14 @@ float World::sphereCast(glm::vec3 from, glm::vec3 dir, float maxDist, float radi
     JPH::SphereShape sphere(radius);
     sphere.SetEmbedded();
     const JPH::RShapeCast cast(&sphere, JPH::Vec3::sReplicate(1.0f),
-                               JPH::RMat44::sTranslation(toJolt(from)), toJolt(dir * maxDist));
+                               JPH::RMat44::sTranslation(toJoltPos(from)), toJolt(dir * maxDist));
     JPH::ShapeCastSettings settings;
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> hit;
     system_->GetNarrowPhaseQuery().CastShape(cast, settings, JPH::RVec3::sZero(), hit, {}, layersHit, notIgnored);
     return hit.HadHit() ? hit.mHit.mFraction * maxDist : maxDist;
 }
 
-float World::groundBelow(float x, float z, float yTop, float yBottom) const {
+float World::groundBelow(double x, double z, float yTop, float yBottom) const {
     const JPH::RRayCast ray(JPH::RVec3(x, yTop, z), JPH::Vec3(0.0f, yBottom - yTop, 0.0f));
     JPH::RayCastResult hit;
     if (!system_->GetNarrowPhaseQuery().CastRay(

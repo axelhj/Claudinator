@@ -259,12 +259,13 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
 
     // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
     // Snapping to cells keeps the shadow texel snap stable except when crossing a cell.
-    const glm::dvec2 o = grid::cellOrigin(grid::cellAt(worldCamera.pos.x, worldCamera.pos.z));
+    const glm::dvec3 cameraAt = worldCamera.precisePosition();
+    const glm::dvec2 o = grid::cellOrigin(grid::cellAt(cameraAt.x, cameraAt.z));
     const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
     Camera camera = worldCamera;
-    camera.pos = glm::vec3(glm::dvec3(worldCamera.pos) - renderOrigin);
+    camera.place(cameraAt - renderOrigin);
     eye_ = camera.pos;
-    worldEye_ = glm::dvec3(worldCamera.pos);
+    worldEye_ = cameraAt;
 
     stats_.total = 0;
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;

@@ -23,9 +23,11 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
 
 ### The regional plan (`town::Plan`)
 - **World:** a seed's catalogue contains the home region and six coastal regions with
-  rectangular bounds, about 10,000 km apart. Each opens into its own local frame and
-  plans its terrain, towns and roads before streaming. The home region is 164 km square.
-  The same 256 m cell grid covers every region. `--region N` selects 0–6 at launch.
+  rectangular bounds. Each region uses a local frame and streams from the same
+  256 m cell grid. The home region is about 1,638 km square, ten times its original
+  width and length. Seeded outer islands and their shorelines are sampled as the
+  player approaches them. Use `--region N` to select 0–6 at launch, or
+  `--view outer-coast` to start near an outer island.
 - **Population:** settlements have seeded population targets, up to 12 million for a
   metropolis. The regional plan reserves land for downtown and midtown, commercial corridors,
   inner residential districts, suburbs, upscale hills and waterfront, industry, docks and

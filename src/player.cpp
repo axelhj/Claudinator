@@ -23,7 +23,7 @@ float wrapAngle(float a) {
 
 }  // namespace
 
-Player::Player(World& world, glm::vec3 feet) : world_(world), previous_(feet) {
+Player::Player(World& world, glm::dvec3 feet) : world_(world), previous_(feet) {
     JPH::CharacterVirtualSettings s;
     // The capsule stands on the character's position (its feet).
     s.mShape = JPH::RotatedTranslatedShapeSettings(
@@ -34,27 +34,27 @@ Player::Player(World& world, glm::vec3 feet) : world_(world), previous_(feet) {
     s.mMaxSlopeAngle = JPH::DegreesToRadians(kMaxSlope);
     s.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), -kRadius);  // only the bottom sphere stands
     s.mEnhancedInternalEdgeRemoval = true;  // no snagging on triangle edges of the ground mesh
-    character_ = new JPH::CharacterVirtual(&s, toJolt(feet), JPH::Quat::sIdentity(), 0,
+    character_ = new JPH::CharacterVirtual(&s, toJoltPos(feet), JPH::Quat::sIdentity(), 0,
                                            &world.system());
 }
 
 Player::~Player() = default;
 
-glm::vec3 Player::feet() const { return toGlm(character_->GetPosition()); }
+glm::dvec3 Player::position() const { return fromJoltPos(character_->GetPosition()); }
 glm::vec3 Player::velocity() const { return toGlm(character_->GetLinearVelocity()); }
 bool Player::onGround() const {
     return character_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
 }
 
-void Player::teleport(glm::vec3 feet) {
-    character_->SetPosition(toJolt(feet));
+void Player::teleport(glm::dvec3 feet) {
+    character_->SetPosition(toJoltPos(feet));
     character_->SetLinearVelocity(JPH::Vec3::sZero());
     previous_ = feet;
     wish_ = glm::vec3(0.0f);
 }
 
 void Player::step(const PlayerInput& in, float dt) {
-    previous_ = feet();
+    previous_ = position();
     const float speed = in.walk ? kWalkSpeed : in.sprint ? kSprintSpeed : kRunSpeed;
     const glm::vec3 target(in.move.x * speed, 0.0f, in.move.y * speed);
     const bool grounded = onGround();

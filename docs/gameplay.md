@@ -100,6 +100,9 @@ the player. From the street, the building keeps its exterior window shading.
 
 ## Physics
 
+The free camera, walking positions and Jolt world coordinates carry double-precision
+positions. Camera and actor rendering use a nearby cell origin for transforms.
+
 Only the 3×3 cells round the player have colliders (`play` streams them). Everything here is
 pure, with Jolt and no GL, and tested.
 

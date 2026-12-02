@@ -30,17 +30,19 @@ public:
     static constexpr float kStepUp = 0.35f;    // m: kerbs and low steps
     static constexpr float kTurnRate = 10.0f;  // rad/s the body turns toward its motion
 
-    Player(World& world, glm::vec3 feet);
+    Player(World& world, glm::dvec3 feet);
     ~Player();
 
     // One fixed physics step (before World::step).
     void step(const PlayerInput& in, float dt);
-    void teleport(glm::vec3 feet);
+    void teleport(glm::dvec3 feet);
     void face(float yaw) { yaw_ = yaw; }
 
-    glm::vec3 feet() const;
+    glm::vec3 feet() const { return glm::vec3(position()); }
+    glm::dvec3 position() const;
     // Feet between the last two steps (alpha from World::alpha), for drawing.
-    glm::vec3 drawnFeet(float alpha) const { return glm::mix(previous_, feet(), alpha); }
+    glm::dvec3 drawnPosition(float alpha) const { return glm::mix(previous_, position(), double(alpha)); }
+    glm::vec3 drawnFeet(float alpha) const { return glm::vec3(drawnPosition(alpha)); }
     glm::vec3 velocity() const;
     float yaw() const { return yaw_; }
     bool onGround() const;
@@ -48,7 +50,7 @@ public:
 private:
     World& world_;
     JPH::Ref<JPH::CharacterVirtual> character_;
-    glm::vec3 previous_{0.0f};
+    glm::dvec3 previous_{0.0};
     glm::vec3 wish_{0.0f};  // eased horizontal velocity the player asks for
     float yaw_ = 0.0f;
 };

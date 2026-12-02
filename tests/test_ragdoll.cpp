@@ -33,7 +33,10 @@ TEST_CASE("ragdoll: falls in a heap, joints bend the right way, hands over a pos
     doll.nodes(nodes);
     CHECK(doll.hips().y < 0.35f);
     CHECK(doll.hips().z < -0.3f);
-    for (const glm::mat4& m : nodes) CHECK(m[3].y > -0.05f);  // nothing through the ground
+    for (std::size_t n = 0; n < nodes.size(); ++n) {
+        CAPTURE(n);
+        CHECK(nodes[n][3].y > -0.05f);  // nothing through the ground
+    }
     for (int thigh : {UpperLegL, UpperLegR}) {  // knees bend backward only
         const glm::vec3 knee(nodes[std::size_t(thigh + 1)][3]), ankle(nodes[std::size_t(thigh + 2)][3]);
         const glm::vec3 local = glm::inverse(glm::mat3(nodes[std::size_t(thigh)])) * glm::normalize(ankle - knee);

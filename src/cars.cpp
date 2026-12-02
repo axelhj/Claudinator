@@ -102,7 +102,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
     for (auto& [k, list] : cells_)
         for (Parked& p : list) {
             const JPH::Quat q = bi.GetRotation(p.body);
-            const float g = gap(phys::toGlm(JPH::Vec3(bi.GetPosition(p.body))),
+            const float g = gap(phys::toGlm(bi.GetPosition(p.body)),
                                 glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ()), p.plant.model);
             if (g < best) best = g, bestParked = &p, bestDriven = -1;
         }
@@ -114,7 +114,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
 int Cars::promote(Parked p) {
     // Replace the parked box with a wheeled body upright at the same heading.
     JPH::BodyInterface& bi = world_.bodies();
-    const glm::vec3 pos = phys::toGlm(JPH::Vec3(bi.GetPosition(p.body)));
+    const glm::vec3 pos = phys::toGlm(bi.GetPosition(p.body));
     const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
     for (auto& [k, list] : cells_) std::erase_if(list, [&](const Parked& q) { return q.body == p.body; });
     bi.RemoveBody(p.body);

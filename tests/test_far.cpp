@@ -71,11 +71,11 @@ TEST_CASE("far tiles stream in round the camera and leave with it") {
     };
     const glm::dvec2 a{60000.0, -60000.0}, b{60000.0, -30000.0};  // out at sea: quick to make
     run(a);
-    CHECK(far.size() == farTiles(a).size());
+    CHECK(far.size() == farTiles(a, w.plan().bounds()).size());
     CHECK(w.stats().far == int(far.size()));
     run(b);  // 30 km on: other tiles, the old ones gone
-    CHECK(far.size() == farTiles(b).size());
-    for (const FarTile& t : farTiles(b)) CHECK(far.contains(t.key()));
+    CHECK(far.size() == farTiles(b, w.plan().bounds()).size());
+    for (const FarTile& t : farTiles(b, w.plan().bounds())) CHECK(far.contains(t.key()));
 }
 
 TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on their pads") {

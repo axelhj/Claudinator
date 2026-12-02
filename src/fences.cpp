@@ -40,7 +40,7 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         p.rest = (p.spec.a + p.spec.b) * 0.5f + glm::vec3(0.0f, 0.5f * f.height + 0.04f, 0.0f);
         const float yaw = std::atan2(-(p.spec.b.z - p.spec.a.z), p.spec.b.x - p.spec.a.x);
         JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(0.5f * len, 0.5f * f.height, 0.04f), 0.02f),
-                                    toJolt(p.rest), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
+                                    toJoltPos(glm::dvec3(p.rest)), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                     JPH::EMotionType::Dynamic, layers::kMoving);
         s.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         s.mMassPropertiesOverride.mMass = kMass;

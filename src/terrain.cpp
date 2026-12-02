@@ -1,4 +1,5 @@
 #include "terrain.hpp"
+#include "terrain_outer.hpp"
 
 #include "grid.hpp"
 #include "noise.hpp"
@@ -133,7 +134,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius) :
         }
     plaza_ = height(grid::kTownCentre);
 }
-
 double Island::homeShore(glm::dvec2 xz) const { return shoreRelative(seed_, xz - centre_); }
 
 // A circle with broad bays and headlands, capes (calm within ~5 km of the town) and coves.
@@ -186,7 +186,8 @@ double Island::farShore(glm::dvec2 xz) const {
 
 double Island::shore(glm::dvec2 xz) const {
     double t = 0.0;
-    return smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
+    const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
+    return std::max(core, outer::shore(seed_, xz));
 }
 
 double Island::ground(glm::dvec2 xz) const {
@@ -320,8 +321,11 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     return s;
 }
 
-// The island and the mainland, each looked up only where it is not far out at sea.
 Sample Island::sample(glm::dvec2 xz) const {
+    if (glm::dot(xz, xz) >= outer::kCore * outer::kCore) {
+        const double coast = outer::shore(seed_, xz);
+        if (coast > -12000.0) return outer::sample(seed_, xz, coast, seaFloor(coast, .042));
+    }
     Shared shared;
     shared.xz = xz;
     const auto get = [&](double shore, bool home, double minWidth) {
@@ -332,8 +336,6 @@ Sample Island::sample(glm::dvec2 xz) const {
         }
         return part(home ? homeWeights(shared) : mainWeights(shared), shore, shared, minWidth);
     };
-    // Where the mainland's coast runs inside the island, it rises out of the island's ground
-    // slowly (no cliff along it).
     const double hs = homeShore(xz);
     const Sample h = get(hs, true, 0.0), m = get(mainShore(xz), false, 3000.0 * glm::smoothstep(-400.0, 400.0, hs));
     const auto fuse = [](const Sample& a, const Sample& b) {
