@@ -49,9 +49,11 @@ Compare street-level captures with the [environment inspection views](environmen
 and use the [recorded flyover conditions](performance.md) for streaming comparisons.
 
 - **Shadows.** Shadow cascades extend to 40 m and 320 m. Trees beyond the first
-  cascade cast medium-detail shadows to 270 m. See [shadow passes](../src/renderer_shadows.cpp).
+  cascade cast medium-detail shadows to 270 m. During a cell transition, its
+  dominant mesh casts and the other gets a small receiver bias. See
+  [shadow passes](../src/renderer_shadows.cpp).
 - **Fine patterns.** Distant mullions and paving joints fade with their screen
-  footprint. Subpixel leaf and fence openings use dithering. See
+  footprint. Window shading averages unresolved room lights and reflections. Subpixel leaf and fence openings use dithering. See
   [surface shading](../shaders/pbr.frag) and [windows](../shaders/window.glsl).
 - **Tree crowns.** Near crowns use see-through shells. Far crowns use solid
   cores. Positions stay fixed across levels. See [tree meshes](../src/gen/tree.cpp)
@@ -60,7 +62,9 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   fences, vehicle glass and foliage cut-outs for a separate draw. Fading cells and
   cells rendered with an active interior doorway keep fragment masking.
 - **Sky.** Clouds sit 1.2?2.5 km up, cast ground shadows and freeze in screenshots.
-  See [cloud rendering](../shaders/clouds.frag) and [compositing](../shaders/cloud_up.frag).
+  Close rays use smoothly varying steps and explicit coverage filtering before
+  the half-resolution pass is composited. See [cloud rendering](../shaders/clouds.frag)
+  and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has
   seven minutes of day and two minutes of night with 25 s fades. Use
   `--time S` to reproduce lighting. Play and flyovers default to 1920?1080.

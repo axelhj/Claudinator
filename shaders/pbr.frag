@@ -67,10 +67,8 @@ out vec4 oColor;
 
 // 3x3 taps of bilinear 2x2 compares: a smooth ~4-texel-wide penumbra.
 float sampleCascade(int i, vec3 pos, vec3 n) {
-    // Normal offset scaled by texel size keeps flat and sloped surfaces free of acne. While a
-    // LOD fades (lod_fade.glsl) only the new LOD casts (shading itself rightly), and the old
-    // one's walls and roofs may lie inside its cornices, balconies and roof boxes: the old one
-    // looks up past them (uShadowSlack) so it does not darken.
+    // Bias distant samples by their texel size. During a mesh fade, the less
+    // visible LOD also looks past nearby details of the dominant caster.
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;
@@ -332,6 +330,7 @@ void main() {
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);
         vec2 metres = max(vec2(length(dpdu), length(dpdv)), vec2(1e-4));
+        vec2 uvFootprint = fwidth(vUv);
         vec3 ray = -v;
         vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
         if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
@@ -354,7 +353,7 @@ void main() {
                 span = (vec2(k, k + 1.0) * n - pane) * metres.x;
             }
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
-                                  base, roughness, f0);
+                                  max(uvFootprint.x, uvFootprint.y), base, roughness, f0);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
                 stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
                               base, roughness, metallic, f0, occlusion, n, emissive);
@@ -365,8 +364,8 @@ void main() {
             float cover = paintedWindow(vWindowId, vUv, winId, winUv, winSize);
             vec3 gBase = vec3(0.0), gF0 = vec3(0.04);
             float gRough = 0.05;
-            vec3 gEmit = windowLook(winId, winId, winUv, winSize, dir, vec2(0.0), vec3(1.0), gBase,
-                                    gRough, gF0);
+            vec3 gEmit = windowLook(winId, winId, winUv, winSize, dir, vec2(0.0), vec3(1.0),
+                                    max(uvFootprint.x / winSize.x, uvFootprint.y / winSize.y), gBase, gRough, gF0);
             base = mix(base, gBase, cover);
             roughness = mix(roughness, gRough, cover);
             f0 = mix(f0, gF0, cover);

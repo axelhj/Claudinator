@@ -24,7 +24,14 @@ and `out-world.png` covers the selected region's full bounds.
 The [plan](../src/plan.cpp) ties together [terrain](../src/terrain.cpp),
 [neighbourhoods](../src/neighbourhood.cpp), [road layout](../src/roads.cpp)
 and [building placement](../src/layout.cpp). [Building generation](../src/gen/building.cpp)
-turns seeded parameters into meshes.
+turns seeded parameters into meshes. Cliff shelves have sloped treads. Building
+foundations use finite terrain samples across valid footprints, and offices need a
+building lot at least nine metres across.
+
+Near the megacity core, the smallest far tiles use the same streets and building
+placements as the streamed cells. Remote suburbs use simpler houses, with gable
+roofs on the smaller tiles. Far ground uses darker colours in built-up districts
+and dense forest, including at the ranges with ground geometry only.
 
 ## Roads
 
@@ -37,6 +44,7 @@ See [grading](../src/grade.cpp), [road meshes](../src/gen/road_mesh.cpp),
 [junctions](../src/gen/road_corner.cpp), [viaduct geometry](../src/gen/viaduct.cpp),
 and [bridge layout](../src/highway.cpp). Traffic lanes and pedestrian routes are built
 from the road plan through the [lane graph](../src/traffic/lanes.hpp) and
-[sidewalk graph](../src/crowd/sidewalks.hpp).
+[sidewalk graph](../src/crowd/sidewalks.hpp). Metro office neighbourhoods use
+shorter branch spacing and more secondary streets.
 
 Inspect with `--view graded`, `junctions`, `bulb`, `viaduct-under`, or `bridge`.

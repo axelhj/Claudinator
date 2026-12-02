@@ -91,6 +91,14 @@ void roadRibbon(std::vector<Vertex>& out, const FarSurface& surface, glm::dvec2 
 
 }  // namespace
 
+bool usePlannedSkyline(const town::Plan& plan, glm::dvec2 origin, double size) {
+    if (size != town::kLayoutSize) return false;
+    const auto middle = origin + size * 0.5;
+    const auto* district = plan.metro().tile(town::layoutAt(middle));
+    if (!district || district->use == town::District::Docks || district->use == town::District::Airport) return false;
+    return glm::distance(middle, plan.metro().metros()[district->metro].centre) < 4500.0;
+}
+
 void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin,
                  double size, int quads, bool smallTile) {
     const FarSurface surface{out, quads, size / quads};
@@ -123,6 +131,16 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway);
     }
     if (!smallTile) return;
+    if (usePlannedSkyline(plan, origin, size)) {
+        const auto layout = plan.layout(town::layoutAt(origin));
+        if (layout)
+            for (const auto& road : layout->roads) {
+                if (road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Arterial) continue;
+                for (std::size_t k = 1; k < road.pts.size(); ++k)
+                    roadRibbon(out, surface, road.pts[k - 1] - origin, road.pts[k] - origin, road.width, false);
+            }
+        return;
+    }
     const auto* district = metro.tile(town::layoutAt(origin + size * .5));
     if (!district || district->use == town::District::Docks || district->use == town::District::Airport) return;
     const auto sites = quarters(plan.seed(), district->cell);
@@ -148,7 +166,7 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
 
 void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin, double size) {
     const auto& metro = plan.metro();
-    if (metro.metros().empty()) return;
+    if (metro.metros().empty() || usePlannedSkyline(plan, origin, size)) return;
     const auto lo = town::layoutAt(origin);
     const auto hi = town::layoutAt(origin + size - 0.01);
     MeshBuilder mesh(out);
@@ -188,17 +206,17 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                 Rng rows(rng::hash(plan.seed(), 0x7EA4, x, z));
                 const bool industrial = tile->use == town::District::Industrial;
                 const bool leafy = tile->use == town::District::Suburb || tile->use == town::District::Upscale;
-                const int columns = industrial ? 2 : 4, rowsPerBlock = industrial ? 3 : 4;
+                const int columns = industrial ? 2 : leafy && size == town::kLayoutSize ? 5 : 4, rowsPerBlock = industrial ? 3 : 4;
                 for (int i = 0; i < int(centres.size()); ++i) {
                     const glm::dvec2 c = centres[i];
                     const double a = rows.uniform(0.0f, 6.2831853f);
                     const glm::dvec2 u(std::cos(a), std::sin(a)), v(-u.y, u.x);
                     for (int block = 0; block < columns * rowsPerBlock; ++block) {
-                        const double along = (block % columns - 0.5 * (columns - 1)) * (industrial ? 152.0 : 108.0);
-                        const double across = (block / columns - 0.5 * (rowsPerBlock - 1)) * (leafy ? 92.0 : 80.0);
+                        const double along = (block % columns - 0.5 * (columns - 1)) * (industrial ? 152.0 : leafy ? 68.0 : 108.0);
+                        const double across = (block / columns - 0.5 * (rowsPerBlock - 1)) * (leafy ? 55.0 : 80.0);
                         const auto p = c + u * (along + rows.uniform(-15.0f, 15.0f)) + v * (across + rows.uniform(-13.0f, 13.0f));
-                        const float longHalf = rows.uniform(leafy ? 32.0f : 40.0f, industrial ? 63.0f : 51.0f);
-                        const float shortHalf = rows.uniform(leafy ? 14.0f : 19.0f, industrial ? 31.0f : 25.0f);
+                        const float longHalf = rows.uniform(leafy ? 7.0f : 40.0f, industrial ? 63.0f : leafy ? 20.0f : 51.0f);
+                        const float shortHalf = rows.uniform(leafy ? 5.0f : 19.0f, industrial ? 31.0f : leafy ? 12.0f : 25.0f);
                         const float h = rows.uniform(leafy ? 3.2f : 4.5f, leafy ? 6.8f : 11.0f);
                         const float tone = rows.uniform(.68f, 1.35f);
                         const bool park = rows.chance(leafy ? 0.15f : 0.07f);
@@ -211,7 +229,13 @@ void addMetroSkyline(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
                         mesh.surface = {Material::Concrete, glm::vec3(.48f, .43f, .38f) * tone};
                         mesh.box({0, (base + top) * .5f, 0}, {longHalf, (top - base) * .5f, shortHalf}, kNoBottom & ~kTop);
                         mesh.surface = {Material::Shingles, glm::vec3(.76f, .79f, .83f) * tone};
-                        mesh.box({0, top - .15f, 0}, {longHalf, .15f, shortHalf}, kTop);
+                        if (leafy && size == town::kLayoutSize) {
+                            const Surface wall{Material::Concrete, glm::vec3(.48f, .43f, .38f) * tone};
+                            mesh.gableRoof({-longHalf, -shortHalf}, {longHalf, shortHalf}, top,
+                                           0.35f * shortHalf, true, 0.0f, &wall);
+                        } else {
+                            mesh.box({0, top - .15f, 0}, {longHalf, .15f, shortHalf}, kTop);
+                        }
                         for (std::size_t k = first; k < mesh.size(); ++k) {
                             auto& x = out[k];
                             const glm::vec2 p = at + glm::vec2(u * double(x.pos.x) + v * double(x.pos.z));

@@ -391,7 +391,9 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     Ctx c{island, hoods, hood, Rng(rng::hash(seed, 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
-    const Style st = styleOf(h.zone, h.village, h.dense);
+    const Style st = layoutSalt != 0 && h.zone == grid::Zone::Office
+                   ? Style{12.0, 3.0, 65.0, 110.0, 75.0, 235.0, 0.04, 0.55f, 0.45f}
+                   : styleOf(h.zone, h.village, h.dense);
     const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
     // The collector: both ways from the centre along the frame's u, then stitched.

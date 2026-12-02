@@ -23,25 +23,30 @@ vec3 cloudCoverage(vec2 worldXZ, float seconds) {
 
 // Density in [0, 1] at a world point: solid below the column's top, soft at base and top.
 // `dark` gets the column's darkness; `lumpy` adds the detail (one more fetch).
-float cloudDensity(vec3 p, float seconds, bool lumpy, out float dark) {
+float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float dark) {
     dark = 0.0;
     float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
     if (h < 0.0 || h > 1.0) return 0.0;
-    vec3 c = cloudCoverage(p.xz, seconds);
+    // Ray steps vary per pixel, so use a defined footprint inside the march.
+    float texels = footprint * float(textureSize(uCloudMap, 0).x);
+    float mip = log2(max(1.0, texels / kCloudTile));
+    vec3 c = textureLod(uCloudMap, (p.xz - kCloudWind * seconds) / kCloudTile, mip).rgb;
     dark = c.g;
     if (c.r <= 0.0) return 0.0;
     // In the cloud's own height (hr: 1 at its tallest), the power makes each column a dome with
     // steep sides and a broad top (coverage rises linearly from a cloud's edge); the map again,
     // small and sliding with height, bites lumps out of the sides and top (cauliflower).
     float hr = h / max(c.b, 0.05);
-    float lumps = lumpy ? texture(uCloudMap, p.xz / 1900.0 + vec2(p.y / 1100.0, p.y / 2300.0)).r : 0.3;
+    float detailMip = log2(max(1.0, texels / 1900.0));
+    vec2 detailUv = (p.xz - kCloudWind * seconds) / 1900.0 + vec2(p.y / 1100.0, p.y / 2300.0);
+    float lumps = lumpy ? textureLod(uCloudMap, detailUv, detailMip).r : 0.3;
     float shape = pow(c.r, 0.3) - hr - 0.25 * lumps * (0.2 + hr);
     return smoothstep(0.0, 0.3, shape) * smoothstep(0.0, 0.05, h);
 }
 
-float cloudDensity(vec3 p, float seconds) {  // smooth (the light taps toward the sun)
+float cloudDensity(vec3 p, float seconds, float footprint) {  // smooth (the light taps toward the sun)
     float dark;
-    return cloudDensity(p, seconds, false, dark);
+    return cloudDensity(p, seconds, false, footprint, dark);
 }
 
 float henyeyGreenstein(float cosTheta, float g) {
@@ -89,15 +94,17 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float transmittance = 1.0;
     const float nearCloud = 500.0;
     float t = t0;
-    bool fine = t < nearCloud;
+    bool fine = false;
     int empty = 0;
-    for (int i = 0; i < kCloudSteps + 16 && t < t1 && transmittance > 0.05; ++i) {
-        float dt = min(t1 - t, fine ? min(big, max(kCloudFine, t * 0.025)) : big);
-        float offset = fine ? mix(0.36, 0.64, jitter) : jitter;
+    for (int i = 0; i < kCloudSteps + 24 && t < t1 && transmittance > 0.05; ++i) {
+        float closeStep = mix(min(kCloudFine, big), big, smoothstep(0.0, nearCloud, t));
+        float dt = min(t1 - t, fine ? min(closeStep, max(kCloudFine, t * 0.025)) : closeStep);
+        float offset = mix(0.22, 0.78, jitter);
         vec3 p = origin + dir * (t + offset * dt);
         float dark;
-        float density = cloudDensity(p, seconds, true, dark);
-        if (!fine && density > 0.0) {
+        float footprint = max(2.0, 0.004 * t);
+        float density = cloudDensity(p, seconds, true, footprint, dark);
+        if (!fine && t >= nearCloud && density > 0.0) {
             fine = true, empty = 0;
             t = max(t - 0.5 * big, t0);
             continue;
@@ -112,8 +119,8 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
         float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
         float sigma = extinction * density;
         // Two taps toward the sun: Beer for the light reaching p, powder darkens thin edges.
-        float od = extinction * (cloudDensity(p + kSunDir * 40.0, seconds) * 60.0 +
-                                 cloudDensity(p + kSunDir * 200.0, seconds) * 240.0);
+        float od = extinction * (cloudDensity(p + kSunDir * 40.0, seconds, footprint) * 60.0 +
+                                 cloudDensity(p + kSunDir * 200.0, seconds, footprint) * 240.0);
         float beer = max(exp(-od), 0.3 * exp(-0.25 * od));
         float powder = 1.0 - exp(-2.0 * sigma * 60.0);
         float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);

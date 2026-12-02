@@ -29,10 +29,10 @@ double segmentDistance(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
     return glm::length(p - (a + ab * t));
 }
 
-// Flat steps with short steep risers; continuous (s(0) = 0, s(1) = 1).
+// Rounded shelves with continuous, sloping treads.
 double terrace(double h, double step) {
     const double t = h / step, fl = std::floor(t), f = t - fl;
-    return step * (fl + 0.3 * f + 0.7 * glm::smoothstep(0.65, 0.85, f));
+    return step * (fl + 0.55 * f + 0.45 * glm::smoothstep(0.48, 0.88, f));
 }
 
 // Shore distance in coordinates relative to the island centre.
@@ -297,7 +297,7 @@ double Island::landHeight(const Site& site, Shared& s) const {
                                      90.0 * noise::ridged(rng::hash(seed_, 15), q / 500.0, 4));
     // Terraced cliffs only in a few noisy bands; elsewhere the slopes stay smooth.
     const double bands = glm::smoothstep(0.15, 0.4, noise::fbm(rng::hash(seed_, 16), q / 900.0, 3));
-    return glm::mix(h, terrace(h, 35.0), bands);
+    return glm::mix(h, terrace(h, 24.0), bands);
 }
 Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth) const {
     Sample s;

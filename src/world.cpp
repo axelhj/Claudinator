@@ -87,7 +87,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
                              district == town::District::InnerResidential || district == town::District::Commercial;
         // Predominantly paved districts should not lift roofs into the raised forest layer.
         forest *= compact ? 0.20f : 0.70f;
-        const glm::vec3 buildings(1.09f, .72f, 1.80f);
+        const glm::vec3 buildings(0.65f, .57f, 0.83f);
         tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
     }
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
@@ -98,10 +98,6 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f, 0.0);
     if (out.empty()) return out;
-    if (t.level >= 2) {
-        gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, false);
-        return out;
-    }
     // Tint and canopy on the grid points (skirts share their edge's).
     struct Look {
         glm::vec3 tint;
@@ -113,7 +109,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest) : glm::vec3(1.0f);
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest), forest};
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f, forest};
         }
     for (Vertex& v : out) {
         const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
@@ -121,16 +117,18 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         v.color = l.tint, v.pos.y += l.raise;
     }
     gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
+    if (t.level >= 2) return out;
     // Small tiles: the buildings of the towns in them at the coarsest LOD (blocks with painted
     // windows), so a distant town stands up on the skyline, not just as ground.
     if (t.level == 0) {
         const int n = int(size / grid::kCellSize);
         const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
+        const bool planned = gen::usePlannedSkyline(plan, t.origin(), size);
         std::vector<Vertex> b;
         for (int z = 0; z < n; ++z)
             for (int x = 0; x < n; ++x) {
                 const grid::CellCoord c{c0.x + x, c0.y + z};
-                if (!plan.bounds().contains(c) || plan.plotsIn(c).empty()) continue;
+                if (!plan.bounds().contains(c) || (!planned && plan.plotsIn(c).empty())) continue;
                 b.clear();
                 gen::addCellBuildings(b, plan, c, gen::kLodCount - 1);
                 const glm::vec3 shift(glm::dvec3(grid::cellOrigin(c).x - t.origin().x, 0.0, grid::cellOrigin(c).y - t.origin().y));

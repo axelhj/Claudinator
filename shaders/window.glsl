@@ -130,7 +130,7 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
 // through it from the room. `id` dresses the pane (blinds, coating), `room` the room behind;
 // uv runs 0..1 over the pane, `size` is the pane in metres, `dir` the view ray in room space
 // and `span` the room's x extent for strips (see roomFor).
-vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint,
+vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint, float pixelSpan,
                 inout vec3 base, inout float roughness, inout vec3 f0) {
     uint cls = (id >> 28) & 3u;
     // Offices are let floor by floor: lights and blinds follow the tenant (id bits 20..27,
@@ -142,14 +142,26 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                            : step(windowRand(room, 1u), 0.15);
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
 
+    // Average unresolved panes to retain the façade's reflected light and the
+    // expected room illumination through the transition to painted windows.
+    float resolved = 1.0 - smoothstep(0.15, 0.8, pixelSpan);
+    float litMean = cls == kGlassShop ? 1.0 : commercial ? 0.255 : 0.15;
+    vec3 transmit = cls == kGlassCurtain ? tint * 0.55 : mix(vec3(1.0), tint, 0.5);
+    vec3 mean = transmit * (vec3(0.035) + litMean * lamp * (commercial ? 0.34 : 0.19));
+    vec3 meanF0 = cls == kGlassCurtain ? tint * 0.185 : vec3(cls == kGlassOffice ? 0.07 : 0.045);
+    if (resolved <= 0.0) {
+        base = vec3(commercial ? 0.07 : 0.09);
+        roughness = 0.09;
+        f0 = meanF0;
+        return mean;
+    }
+
     Room r = roomFor(cls, room, size, span);
     vec3 inside = interior(cls, room, r, vec3(uv * size, 0.0), dir, lit, lamp);
     base = vec3(0.0);
     roughness = mix(0.02, 0.08, windowRand(id, 3u));
     f0 = cls == kGlassCurtain ? tint * mix(0.12, 0.25, windowRand(id, 4u))
                               : vec3(cls == kGlassOffice ? 0.07 : 0.045);
-    vec3 transmit = cls == kGlassCurtain ? tint * 0.55 : mix(vec3(1.0), tint, 0.5);
-
     float cover = 0.0;
     vec3 blind = kBlindColors[int(windowRand(id, 5u) * 4.99)];
     if (cls == kGlassHome) {
@@ -170,8 +182,10 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
             cover = step(1.0 - drop, uv.y) * slat;
         }
     }
-    base = blind * cover * 0.6;  // behind the glass, so a little shaded
-    return transmit * (inside * (1.0 - cover) + cover * lit * lamp * 0.12);
+    base = mix(vec3(commercial ? 0.07 : 0.09), blind * cover * 0.6, resolved);
+    roughness = mix(0.09, roughness, resolved);
+    f0 = mix(meanF0, f0, resolved);
+    return mix(mean, transmit * (inside * (1.0 - cover) + cover * lit * lamp * 0.12), resolved);
 }
 
 // LOD2 painted facade (windowId bit 31; layout in src/gen/facade.cpp paintedFacadeId): uv

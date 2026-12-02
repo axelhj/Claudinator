@@ -7,6 +7,8 @@
 
 namespace gen {
 
+bool usePlannedSkyline(const town::Plan& plan, glm::dvec2 origin, double size);
+
 // The terrain's top triangles are already in out, including the raised forest canopy.
 void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin,
                  double size, int quads, bool smallTile);

@@ -33,7 +33,7 @@ struct Mix {
 };
 constexpr std::array<Mix, 5> kMixes{{
     {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.85f, {0.85f, 0.10f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Office
+    {0.93f, {0.97f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Office
     {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Residential
     {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Industrial
     {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
@@ -79,7 +79,10 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
         default: return plot;
     }
     const glm::vec2 size = plot.size();
-    const float w = size.x * fw, d = std::min(size.y * fd, size.y - set);
+    const float minimum = t == BuildingType::Office ? 9.0f : 0.0f;
+    if (t == BuildingType::Office) set = std::min(set, std::max(0.0f, size.y - minimum));
+    const float w = std::min(size.x, std::max(minimum, size.x * fw));
+    const float d = std::min(std::max(minimum, size.y * fd), size.y - set);
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
 }
 
@@ -88,13 +91,16 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
 bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
     const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
-    const glm::ivec2 n(glm::ceil(f.size() / float(grid::kTileSize)));
+    const glm::vec2 span = f.size();
+    if (!(span.x > 0.0f && span.y > 0.0f)) return false;
+    const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / float(grid::kTileSize))));
     float lo = 1e9f, hi = -1e9f;
     for (int j = 0; j <= n.y; ++j)
         for (int i = 0; i <= n.x; ++i) {
             const glm::vec2 q = glm::mix(f.min, f.max, glm::vec2(i, j) / glm::vec2(n));
             const glm::vec2 xz = p.centre + right * q.x + p.forward * q.y;
             const float g = float(island.ground(origin + glm::dvec2(xz)));
+            if (!std::isfinite(g)) return false;
             lo = std::min(lo, g), hi = std::max(hi, g);
         }
     if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
@@ -198,6 +204,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
         p.lot = buildingLot(p.type, {-half, half}, r);
+        if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
         p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
         p.centre = glm::vec2(plot.centre - origin);

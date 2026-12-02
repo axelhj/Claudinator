@@ -57,8 +57,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             glUniform3fv(tintLoc, 1, glm::value_ptr(t));
         }
         glUniform1i(ditherLoc, dither);
-        glUniform1f(slackLoc, dither == 2 ? kFadeSlack : 0.0f);  // the old LOD clears the new one's casters
-        glUniform1f(fadeLoc, m.fadeWeight(now_));
+        const float weight = m.fadeWeight(now_);
+        const bool differentCaster = (dither == 1 && weight < 0.5f) || (dither == 2 && weight >= 0.5f);
+        glUniform1f(slackLoc, differentCaster ? kFadeSlack : 0.0f);
+        glUniform1f(fadeLoc, weight);
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
         glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
@@ -99,8 +101,12 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     }
     if (pass == 0) interiorDoor(program, renderOrigin, true);
     for (const auto& [key, m] : cells_.cells()) {
-        const bool fading = pass == 0 && m.fadeStart >= 0.0;
-        drawOne(m, fading ? 1 : 0, earlyCells && !fading ? m.opaqueCount : 0);
+        const bool fading = m.fadeStart >= 0.0;
+        if (pass > 0 && fading && m.fadeWeight(now_) < 0.5f) {
+            const auto old = cells_.leaving().find(key);
+            if (old != cells_.leaving().end()) { drawOne(old->second); continue; }
+        }
+        drawOne(m, pass == 0 && fading ? 1 : 0, earlyCells && !fading ? m.opaqueCount : 0);
     }
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2);

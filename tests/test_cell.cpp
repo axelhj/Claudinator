@@ -46,7 +46,7 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
             CHECK(p.centre.y <= size);
             CHECK(glm::length(p.forward) == doctest::Approx(1.0f));
             const float small = std::min(p.lot.size().x, p.lot.size().y);
-            CHECK(small >= 7.0f);  // a few offices stand on slivers (ROADMAP known issues)
+            CHECK(small >= (p.type == BuildingType::Office ? 9.0f : 7.0f));
             const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
             CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
             for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap
@@ -421,4 +421,20 @@ TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageway
             CHECK(boxes == here);
         }
     CHECK(benches > 100);
+}
+
+TEST_CASE("narrow megacity plots never produce unbounded foundations") {
+    const town::Plan plan(town::catalogue(43).front());
+    const grid::CellCoord cell{42, 10};
+    const auto placements = planCell(plan, cell);
+    REQUIRE_FALSE(placements.empty());
+    for (const Placement& p : placements) {
+        CHECK(p.base > -10000.0f);
+        CHECK(p.footing < p.base);
+        CHECK(p.base - p.footing <= kMaxPadDrop + 0.6f);
+    }
+    const auto mesh = generateCell(plan, cell, 2);
+    CHECK(std::none_of(mesh.begin(), mesh.end(), [](const Vertex& v) {
+        return !(std::abs(v.pos.y) < 10000.0f);
+    }));
 }
