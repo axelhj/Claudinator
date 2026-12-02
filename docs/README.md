@@ -1,10 +1,18 @@
 # town: a procedural coastal island town
 
-A seeded open world built from scratch, with no engine: a sunny US-coast island town
-(Charleston / Savannah / Galveston feel), streamed in 256 m cells with LOD. On top of it is a
-third-person crime game: walking, driving, traffic, pedestrians and shooting, with missions
-next. The user is new to graphics and Claude writes the code. Sessions are short, so we follow
-YAGNI, aim for early visible results and keep bugs few. The street view matters most.
+A seeded open world built from scratch, with no engine. It depicts a sunny US-coast town
+in the Charleston, Savannah and Galveston mould, streamed in cells with LOD.
+The street view matters most.
+
+## Gameplay
+
+The game is a third-person crime game with a first-person camera option. The player
+explores on foot or by car, aircraft, boat or train, with traffic and pedestrians simulated
+nearby. On foot the player can enter buildings, pick up weapons and fight.
+Each seed has 75 missions in five series, including timed checkpoint runs, deliveries
+and taxi fares. The game tracks completion per seed and awards a trophy at 100%.
+
+## Documentation
 
 | File | What it covers |
 |---|---|
@@ -12,12 +20,15 @@ YAGNI, aim for early visible results and keep bugs few. The street view matters 
 | [environment.md](environment.md) | The look, generation, roads, buildings |
 | [rendering.md](rendering.md) | Renderer, streaming, trees and plants, sky and clouds |
 | [performance.md](performance.md) | Flyby frame times and cell streaming measurements |
-| [follow-ups.md](follow-ups.md) | Possible improvements outside the roadmap |
-| [gameplay.md](gameplay.md) | Player, camera, physics, people, traffic and pedestrians |
 
-Read the articles a task touches. Each is the one place its subject is written down: change
-it in the same commit as the code and keep it short, with no step history. File locations,
-commands and controls are in `CLAUDE.md`.
+Read the articles a task touches and update them in the same commit as the code. Keep them
+short and free of step history. See [source locations](../CLAUDE.md#where-things-are)
+in `CLAUDE.md`, alongside its commands and controls.
+
+## Documentation practice
+Keep goals and durable decisions here, pending work in the roadmap, technical implementation
+details in the appropriate articles.  Use environment.md for visual direction and
+inspection views. Refer to "Where things are" for the geometry and render passes code.
 
 ## Tech choices
 - **Stack:** C++20, OpenGL 4.6 core (glad2), SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
@@ -29,26 +40,29 @@ commands and controls are in `CLAUDE.md`.
 - **Not until needed:** ECS, scene graph, editor, asset pipeline, splines.
 
 ## How we work
+The user is new to graphics and Claude writes the code. Sessions are short, so we follow
+YAGNI, aim for early visible results and keep bugs few.
+
 - **Steps size:** one area of work each; for a large step, suggest a split into substeps
   when planning.
   Questions to the user go as numbered plain text, never the question dialog.
 - **Playtest points:** group the user's loose points by area into numbered steps with
   lettered parts in ROADMAP (quick fixes first).
-- **Token thrift:** grep, read only needed line ranges; skip a shot when the
-  tests confirm the change.
+- **Token thrift:** grep and read only needed line ranges.
 - **Every step:**
   - a release build with zero warnings;
   - the release tests (about 20 s);
-  - **one** `--shot` reviewed;
   - its roadmap entry deleted, its article updated, and a commit.
-- **Renderer or streaming steps, and stage ends:**
-  - a release flyover (≥ 60 fps and p99 < 33 ms on the GTX 1650);
-  - the debug suite (UBSan, about 260 s on every core, so never per step);
-  - a checkpoint shot.
+- **Screenshots:** Review one `--shot` for changes that need a visual check. Tests suffice
+  when they fully verify the change. For renderer or streaming steps and at stage ends,
+  always review a shot and save it under `docs/checkpoints/`.
+- **Renderer or streaming steps, and stage ends also require:**
+  - a Release street-level run using the [performance targets](../CLAUDE.md#how-we-work);
+  - the debug suite (UBSan, about 260 s on every core).
 
 ## What the user wants
 Check new work against this before showing it.
-- **No visible grids:**
+- **Generally no visible grids or grid-like patterns:**
   - Streets curve, branch and end in cul-de-sacs.
   - Only town centres have a grid feel (downtown and the small centres), loose and
     irregular.
@@ -73,20 +87,20 @@ Check new work against this before showing it.
   feel physical (handbrake turns, locking brakes, roll-overs, wrecks that burn).
 - **Trees:**
   - Full crowns of leaf cards round see-through shells, with no opaque balls.
-  - Detailed crowns out to about 100 m, then medium-detail trees to about 270 m.
+  - Keep detailed crowns close to the camera and simplify them with distance. See
+    [tree detail ranges](rendering.md#per-model-detail).
   - Never cutting into buildings.
 - **Play:**
   - A loose follow camera that orbits, swings behind the direction of travel and never
     overtakes the car.
   - Simple collision.
   - Smooth animation; upright people with calm arms.
-  - Arcade cars that stay on four wheels.
-  - Hit cars react, then carry on.
+  - Hit cars react, then carry on, unless they become very upset and hit chase the player..
 - **Missions:**
-  - A crime atmosphere: about 75 runs in 5 colour series, found by driving about.
-  - No titles: a compass and screen markers point the way.
+  - A "crime atmosphere": about 75 runs in 5 colour series, found by driving about.
+  - A compass and screen markers point the way.
   - A cartoonish giver talks at the camera like a TV reporter.
-  - Taxi fares from stolen taxis.
+  - Taxi fares from "borrowed" taxis.
   - One percentage, and a trophy at 100 %.
 - **City extras:** a highway viaduct over a street, in or near the city. A big window.
 - **Working style:**
@@ -104,7 +118,7 @@ Check new work against this before showing it.
 - **World space:**
   - Positions are doubles; meshes are cell-local floats.
   - Rendering is camera-relative with reversed Z.
-  - LOD rings are 250 / 1000 / 5000 m.
+  - See [levels of detail](rendering.md#levels-of-detail) for the distance ranges.
 - **Simulated only near the player:** colliders, traffic and pedestrians live in the cells
   round the player. The rest of the world is drawn, not simulated.
 - **A new game rebuilds everything**, the renderer too, rather than teaching it to forget a

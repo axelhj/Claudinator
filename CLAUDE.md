@@ -2,8 +2,9 @@
 
 Read first: `docs/README.md` (the project, tech choices, how we work, what the user wants,
 decisions, and the index) and `docs/ROADMAP.md` (known issues and next steps, the only step
-list). Then read the articles a task touches: `environment.md`, `rendering.md`, `gameplay.md`.
-Keep each current and short; no step history in the docs.
+list). Use the [docs index](docs/README.md#documentation) to find the articles a task
+touches. For gameplay, see the [overview](docs/README.md#gameplay) and the [source
+index](#where-things-are) below. Keep articles current and short, with no step history.
 
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`): vendored / generated.
@@ -20,6 +21,15 @@ Keep each current and short; no step history in the docs.
 ## How we work
 
 - Use Bash for shell commands. On Windows, use Git Bash.
+- Take the user's requests literally. Treat feedback as feedback unless the user asks for
+  action. Preserve existing wording and rules unless asked to change them. If two plausible
+  readings would lead to different actions, ask one focused question before acting. Keep
+  paused work paused until the user explicitly resumes it.
+- The code is the documentation for specific implementation details. Keep docs focused on
+  behavior, design decisions and pointers to relevant files.
+- Measure Release performance at street level with live traffic, pedestrians, detailed
+  buildings and trees. On the GTX 1650, aim for at least 60 FPS, preferably 100 FPS, with
+  p99 frame time below 28 ms. Use flyovers to check streaming.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```
@@ -43,7 +53,8 @@ ctest --preset debug                                       # doctest (town_tests
 ./build/release/town.exe --view streets --play --act map --shot out.png  # the in-game map
 ./build/release/town.exe --play --mission 34 --shot out.png  # a run under way, 12 m short of its first ring
 ./build/debug/town.exe --view people --lineup --shot out.png  # every person variant (people-close)
-./build/debug/town.exe --seed 42 --map out.png             # the town's plan map (+ out-world.png), no window
+./build/debug/town.exe --seed 42 --map out.png             # writes three plan maps for the selected region, no window
+./build/release/town.exe --seed 42 --street-benchmark --shot out.png  # live downtown benchmark
 ./build/release/town.exe --flyover --shot out.png          # perf: frame + GPU section stats (without --shot it never exits)
 ./build/debug/town.exe --view skyline --off mullions --shot out.png  # a feature off (shadows, mullions, interior, painted)
 ```
@@ -70,7 +81,7 @@ sky, materials and impostors.
   `vehicle_draw.hpp`).
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
   `human_head` + `look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
-- **Plan (pure, one per seed):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
+- **Plan (pure, one per active region):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
   `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `railway` (the loop, its grade, stations) + `terrain_cut` (cuttings), `plan` (ties them together, `--map`).
 - **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
   (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
