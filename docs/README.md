@@ -12,6 +12,7 @@ YAGNI, aim for early visible results and keep bugs few. The street view matters 
 | [environment.md](environment.md) | The look, generation, roads, buildings |
 | [rendering.md](rendering.md) | Renderer, streaming, trees and plants, sky and clouds |
 | [performance.md](performance.md) | Flyby frame times and cell streaming measurements |
+| [follow-ups.md](follow-ups.md) | Possible improvements outside the roadmap |
 | [gameplay.md](gameplay.md) | Player, camera, physics, people, traffic and pedestrians |
 
 Read the articles a task touches. Each is the one place its subject is written down: change

@@ -51,3 +51,17 @@ retest peaked at 36.87 ms and the first pass had a single 658.62 ms stall.
 
 The stage 80 home flyover averaged 62 FPS, 16.14 ms per frame and 25.74 ms at p99.
 The queue peaked at seven cells and resident cell meshes peaked at 208.9 MiB.
+
+## Expanded regions and connected metro
+
+Seed 42 on the same hardware and scripted Release routes after the regional expansion and
+far skyline changes. The close-to-ground ring-road pass above is the latest road reference.
+
+| Pass | Speed | FPS | Frame ms avg / p99 / max | Pending cells peak | Cell meshes peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home town and shoreline | 180 m/s | 61 | 16.33 / 26.21 / 28.54 | 7 | 208.9 MiB |
+| Region 1 metro, hills and coast | 650 m/s | 72 | 13.96 / 20.73 / 93.70 | 43 | 26.3 MiB |
+
+Both passes met the 60 FPS and 33 ms p99 targets. The metro reference above averaged
+79 FPS at 0.93 million triangles per frame. The new pass averaged 1.07 million and had one
+worst frame of 93.70 ms. The queue and peak cell mesh memory stayed close to the reference.
