@@ -116,7 +116,38 @@ void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod
     m.box({tu, 12.2f, tv}, {3.8f, 0.2f, 3.8f});
 }
 
+constexpr glm::dvec2 kBarrackHalf(8.5, 4.8);
+constexpr float kBarrackEave = 6.25f, kBarrackRise = 1.65f;
+
+void barrackMesh(MeshBuilder& m, glm::dvec2 at, int lod) {
+    const glm::vec2 c(at), half(kBarrackHalf);
+    m.surface = {Material::Brick, {.51f, .43f, .32f}};
+    const Surface wall = m.surface;
+    m.box({c.x, kBarrackEave * .5f, c.y}, {half.x, kBarrackEave * .5f, half.y});
+    m.surface = {Material::StandingSeam, {.35f, .39f, .34f}};
+    m.gableRoof(c - half, c + half, kBarrackEave, kBarrackRise, true, .27f, &wall);
+    if (lod >= 2) return;
+    for (float end : {-1.0f, 1.0f}) {
+        m.surface = {Material::Glass, {.34f, .43f, .46f}};
+        for (const float y : {1.8f, 4.7f})
+            for (float x : {-6.0f, -3.0f, 0.0f, 3.0f, 6.0f}) {
+                if (y < 2.0f && x == 0.0f && end < 0.0f) continue;
+                m.box({c.x + x, y, c.y + end * (half.y + .025f)}, {.68f, .74f, .06f});
+            }
+    }
+    m.surface = {Material::TrimPaint, {.21f, .24f, .20f}};
+    m.box({c.x, 1.15f, c.y - half.y - .04f}, {.73f, 1.15f, .07f});
+    if (lod == 0) {
+        m.surface = {Material::Concrete, {.56f, .54f, .49f}};
+        m.box({c.x, .13f, c.y - half.y - .42f}, {1.1f, .13f, .48f});
+    }
+}
+
 }  // namespace
+
+std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a) {
+    return {{{-26.0, a.apronTo() - 10.0}, {-3.0, a.apronTo() - 10.0}}};
+}
 
 Hangar hangarOf(const town::Airfield& a) {
     Hangar h;
@@ -138,10 +169,12 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         const Hangar h = hangarOf(a);
         runway(c, lod);
         apron(c, h, lod);
-        if (!c.owns(h.u, (h.front + h.back) * 0.5)) continue;
         const std::size_t first = out.size();
         MeshBuilder m(out);
-        buildings(m, a, h, lod);
+        if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
+        if (a.military)
+            for (const auto at : barracksOf(a))
+                if (c.owns(at.x, at.y)) barrackMesh(m, at, lod);
         // Into the cell: the frame's x along the runway, z across to the apron; a mirrored
         // frame turns the triangles round so they still face out.
         const bool mirrored = a.along.x * a.side.y - a.along.y * a.side.x < 0.0;
@@ -161,13 +194,19 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
     for (const town::Airfield& a : plan.airfields()) {
         const Hangar h = hangarOf(a);
         const glm::dvec2 mid = a.at(h.u, (h.front + h.back) * 0.5);
-        if (grid::cellAt(mid.x, mid.y) != cell) continue;
         const glm::vec2 forward(a.side);
         // A box in the frame: middle (u, v), y from the pad, half extents (along u, up, along v).
         const auto add = [&](double u, double v, double y0, double y1, double hu, double hv) {
             const glm::dvec2 p = a.at(u, v) - origin;
             out.push_back({{float(p.x), float(a.height + (y0 + y1) * 0.5), float(p.y)}, {float(hu), float((y1 - y0) * 0.5), float(hv)}, forward});
         };
+        if (a.military)
+            for (const auto at : barracksOf(a)) {
+                const auto p = a.at(at.x, at.y);
+                if (grid::cellAt(p.x, p.y) == cell)
+                    add(at.x, at.y, 0.0, kBarrackEave + .4 * kBarrackRise, kBarrackHalf.x, kBarrackHalf.y);
+            }
+        if (grid::cellAt(mid.x, mid.y) != cell) continue;
         const double t = 0.3, depth = (h.back - h.front) * 0.5, mv = (h.front + h.back) * 0.5;
         add(h.u, h.back - t * 0.5, 0.0, h.eave, h.half, t * 0.5);
         for (const double s : {-1.0, 1.0}) add(h.u + s * (h.half - t * 0.5), mv, 0.0, h.eave, t * 0.5, depth);

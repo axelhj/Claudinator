@@ -163,10 +163,12 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
   - Where that route would cross built land or sea, it goes straight from the yard's edge
     instead.
 - **Airfields** (`airfields.cpp`, `gen/airfield.cpp`; views `airstrip`, `airbase`):
-  - An airstrip 4–12 km from the town (a 1,200 × 30 m asphalt runway), an air force base
-    3–9 km from the big city (the mainland's first; 2,400 × 45 m, concrete), and an airstrip
-    2.5–8 km from some other cities (60 %) and towns (30 %), on their own land; airfields
-    8 km apart (tested; seed 42 has none extra, seed 7 three).
+  - Regions aim for three air force bases with 2,400 × 45 m concrete runways, plus
+    about eight additional civilian strips with 1,200 × 30 m asphalt runways.
+    City outskirts and routes through the countryside provide candidate sites.
+    Military bases are spaced at least 8 km apart and the extra civilian strips
+    at least 4.4 km from other fields. Terrain and clearance determine the
+    final count. Seed 42 has three bases and nine civilian strips.
   - The site is the flattest found (sampled every 100 m over the pad, 12 headings), on land,
     clear of the neighbourhoods, the cities and the routes between towns. Its pad is levelled
     into the terrain (`terrain::Pad`, through `Island::ground`), blending back over 80 m. No
@@ -176,8 +178,10 @@ it is pure (no GL), deterministic and unit-tested; `--map out.png` draws the pla
     never crosses the runway.
   - Markings (not at LOD 2): edge lines, centre line dashes, threshold bars, aiming points, a
     yellow taxi line to the hangar. A big barn-style hangar (red with white trim at the
-    airstrip, olive at the base) stands open to the runway; a control tower by the gate.
-    Colliders: its walls, a roof box, the tower. On the map: the runway dark, the apron pale.
+    airstrip, olive at the base) stands open to the runway. A control tower stands
+    beside the gate. Two two-storey barracks sit along the back of each military apron
+    (view `base-barracks`). Hangar, tower and barracks have colliders. On the map,
+    the runway is dark and the apron is pale.
 - **Surface parking:** suitable street parcels near businesses, squares and station approaches
   have drawn bays, kerbs, lamp posts and trees. The entry apron crosses the sidewalk to
   meet the carriageway. Parked cars use the same slots for rendering and physics, while

@@ -3,6 +3,7 @@
 
 #include "flyover.hpp"
 #include "game.hpp"
+#include "gen/airfield.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
 #include "views.hpp"
@@ -67,6 +68,25 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             };
             at.pos = pose(at.pos);
             at.target = pose(at.target);
+        }
+    }
+    if (name == "business-jet" || name == "base-barracks") {
+        for (const auto& a : game.world.plan().airfields()) {
+            if (name == "base-barracks" ? !a.military : !a.businessJet) continue;
+            const auto pose = [&](glm::vec3 local) {
+                const auto p = a.at(local.x, local.z);
+                return glm::vec3(float(p.x), float(a.height + local.y - game.world.island().ground(p)), float(p.y));
+            };
+            if (a.military) {
+                at.pos = pose(at.pos + glm::vec3(0, 0, float(a.apronTo())));
+                at.target = pose(at.target + glm::vec3(0, 0, float(a.apronTo())));
+            } else {
+                const auto h = gen::hangarOf(a);
+                const glm::vec3 plane(float(h.u), 0.0f, float((h.front + h.back) * .5 + 1.0));
+                at.pos = pose({float(h.u + 4.0), 2.15f, float(h.front - 1.8)});
+                at.target = pose(plane + glm::vec3(0, 1.75f, -1.5f));
+            }
+            break;
         }
     }
     if (name == "doorway") {

@@ -175,7 +175,7 @@ void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector
 void nodeCrossings(RoadNet& net, bool startsWithRing = true);
 // The airfields' access roads (see buildRoads), from a country road or an arterial between
 // towns (a highway off its viaducts if none is near), never across the runway.
-void linkAirfields(RoadNet& net, const std::vector<Airfield>& airfields);
+void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& airfields);
 // One neighbourhood's streets (streets.cpp); empty if it has no room for any. A residential or
 // office neighbourhood (not a suburb) also gets its square, if one fits.
 std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,

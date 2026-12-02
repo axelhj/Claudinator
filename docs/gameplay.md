@@ -180,9 +180,11 @@ pure, with Jolt and no GL, and tested.
   the tyre is drawn squashed onto the road ([rendering](rendering.md)).
 
 ### Planes and the helicopter (`aircraft`, `planes`, `gen/aircraft`; views `pilot`, `newsroof`, `--act fly`)
-- **At the airfields** ([environment](environment.md)): a Cessna-size plane or a business
-  jet (by the seed) in the airstrip's hangar, a fighter on the base's apron, both facing the
-  runway. A plane is there while the player is within 1.5 km, gone 4 km away (then the
+- **At the airfields** ([environment](environment.md)): civilian strips have a Cessna-size
+  plane in the hangar, with a business jet at one designated strip. Use the
+  `business-jet` view with `--play` to arrive at its hangar opening. Each military base
+  has a fighter on the apron. The aircraft face the runway. A plane is there while the
+  player is within 1.5 km, gone 4 km away (then the
   airfield has its own back), once the colliders under it are in. E by the door gets in; E
   on the ground gets out. The news helicopter stands on the news station's roof
   ([environment](environment.md)); E by the station's front door takes the player up to the

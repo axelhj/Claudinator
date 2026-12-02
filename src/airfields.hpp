@@ -1,10 +1,5 @@
-// The airfields (pure, doubles, metres): an airstrip a few kilometres out from the home town, an
-// air force base a few kilometres out from the big city (the mainland's first), and an airstrip
-// by some of the other cities (kCityStrip %) and towns (kTownStrip %). Each is a runway with an apron along one side
-// (towards the nearest road between towns, so its access road never crosses the runway), on
-// a pad levelled into the terrain (terrain::Pad): the sites are the flattest found, clear of the
-// neighbourhoods, the cities and the routes between towns. buildRoads gives each an access road
-// to the apron's gate; gen/airfield draws them, a hangar on the apron (planes: 66b).
+// Seeded airfields on levelled terrain, in metres. Major and local routes guide
+// placement; each runway has an apron facing the nearest safe road and separate access.
 #pragma once
 
 #include "neighbourhood.hpp"
@@ -26,6 +21,7 @@ inline constexpr double kPadEnd = 60.0, kPadSide = 25.0, kPadBack = 15.0;
 inline constexpr double kStripLength = 1200.0, kStripWidth = 30.0;  // the airstrip's runway
 inline constexpr double kBaseLength = 2400.0, kBaseWidth = 45.0;    // the air force base's
 inline constexpr double kStripFrom = 4000.0, kStripTo = 12000.0;    // m from the town centre
+inline constexpr int kMilitaryBases = 3, kExtraCivilianStrips = 8;
 inline constexpr double kBaseFrom = 3000.0, kBaseTo = 9000.0;       // m from the big city's centre
 inline constexpr double kNearFrom = 2500.0, kNearTo = 8000.0;       // another town's strip, from it
 inline constexpr unsigned kCityStrip = 60, kTownStrip = 30;         // % of cities, towns with one
@@ -37,6 +33,7 @@ struct Airfield {
     double length = kStripLength, width = kStripWidth;
     double height = 0.0;             // the levelled pad's
     bool military = false;
+    bool businessJet = false;
     int town = 0;                    // the town it serves (towns.hpp: 0 the home town)
 
     glm::dvec2 at(double u, double v) const { return centre + along * u + side * v; }

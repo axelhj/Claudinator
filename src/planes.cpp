@@ -1,7 +1,6 @@
 #include "planes.hpp"
 
 #include "gen/airfield.hpp"
-#include "rng.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -23,7 +22,7 @@ Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan
         s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));  // facing the runway
         const glm::dvec2 at = a.military ? a.at(h.u, h.front - 25.0) : a.at(h.u, (h.front + h.back) * 0.5 + 1.0);
         s.pos = {float(at.x), float(a.height) + 0.025f, float(at.y)};
-        s.craft = a.military ? gen::Craft::Fighter : rng::hash(plan.seed(), 0xC355A) % 2 ? gen::Craft::Jet : gen::Craft::Cessna;
+        s.craft = a.military ? gen::Craft::Fighter : a.businessJet ? gen::Craft::Jet : gen::Craft::Cessna;
         slots_.push_back(s);
     }
     station_ = plan.station();

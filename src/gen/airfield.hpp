@@ -10,6 +10,7 @@
 #include "plan.hpp"
 #include "scene.hpp"
 
+#include <array>
 #include <vector>
 
 namespace gen {
@@ -22,6 +23,7 @@ struct Hangar {
     double doorHalf = 18.0, doorHeight = 8.5;
 };
 Hangar hangarOf(const town::Airfield& a);
+std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a);
 
 void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
 // The hangar's walls and roof and the tower, as collider boxes (cell-local).

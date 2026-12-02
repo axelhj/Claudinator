@@ -36,6 +36,8 @@ constexpr View kViews[] = {
     {"vans", {20.0f, 2.4f, -4.5f}, {13.0f, 0.8f, -14.0f}},  // SUV, van, box van, taxi
     {"car-rear", {-15.2f, 1.0f, -12.6f}, {-12.9f, 0.62f, -14.0f}},  // the sedan's back: lamps, plate
     {"sign", {-158.0f, 1.9f, -213.3f}, {-162.3f, 2.4f, -211.0f}},  // a traffic sign by a street
+    {"business-jet", {0.0f, 1.65f, 0.0f}, {0.0f, 1.9f, 0.0f}},  // positioned by the jet's hangar
+    {"base-barracks", {32.0f, 15.0f, -55.0f}, {-16.0f, 3.5f, -9.0f}},  // relative to apron edge
     {"airstrip", {-10207.0f, 70.0f, 5852.0f}, {-9989.0f, 8.0f, 6077.0f}},  // the airstrip's hangar over the runway (66a)
     {"airbase", {-19595.0f, 90.0f, 34848.0f}, {-19880.0f, 10.0f, 34337.0f}},  // the air force base (66a)
     {"hangar", {-9998.2f, 4.0f, 5972.2f}, {-10055.6f, 2.0f, 5939.2f}},  // into the airstrip's hangar, its plane (66b)

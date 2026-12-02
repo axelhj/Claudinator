@@ -176,7 +176,17 @@ constexpr double kShareLink = 40.0;  // a link this near one already built share
 constexpr double kBranchCos = 0.766;  // and leaves it at 40 degrees or more
 
 void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
-               const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns) {
+               const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns,
+               const std::vector<Airfield>& airfields) {
+    const auto clearsAirfields = [&](glm::dvec2 a, glm::dvec2 b) {
+        const int steps = std::max(1, int(std::ceil(glm::distance(a, b) / 35.0)));
+        for (const Airfield& field : airfields) {
+            if (segmentDistance(field.centre, a, b) > field.length * .5 + 300) continue;
+            for (int j = 0; j <= steps; ++j)
+                if (field.covers(glm::mix(a, b, double(j) / steps), 32.0)) return false;
+        }
+        return true;
+    };
     std::vector<std::vector<glm::dvec2>> at(towns.size());  // each town's street points
     for (std::size_t h = 0; h < hoods.size() && h < verts.size(); ++h)
         if (std::size_t(hoods[h].town) < at.size())
@@ -195,6 +205,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         std::size_t s = 0, e = to.route.size() - 1;
         while (s < e && inTown(to.route[s], from)) ++s;
         while (e > s && inTown(to.route[e], int(t))) --e;
+        const std::size_t leaveTown = s;
         // Where it runs along a link already built (both leave the same town), it branches off
         // that one after the last point they share: the nearest point of it, a vertex there.
         std::size_t onto = 0, seg = 0;
@@ -217,11 +228,16 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
             std::vector<glm::dvec2>& o = net.roads[onto].pts;
             const glm::dvec2 a = o[seg - 1], d = o[seg] - a;
             const glm::dvec2 q = a + d * std::clamp(glm::dot(to.route[s] - a, d) / glm::dot(d, d), 0.0, 1.0);
-            if (glm::length(q - a) > 1.0 && glm::length(q - o[seg]) > 1.0) o.insert(o.begin() + std::ptrdiff_t(seg), q);
-            add(q);
-            // Off it at a fair angle, so the corner between them stays short.
-            while (s + 1 < e && std::abs(glm::dot(glm::normalize(to.route[s] - q), glm::normalize(d))) > kBranchCos) ++s;
-        } else {
+            if (clearsAirfields(q, to.route[s])) {
+                if (glm::length(q - a) > 1.0 && glm::length(q - o[seg]) > 1.0) o.insert(o.begin() + std::ptrdiff_t(seg), q);
+                add(q);
+                // Off it at a fair angle while the chord still clears the airfields.
+                while (s + 1 < e && std::abs(glm::dot(glm::normalize(to.route[s] - q), glm::normalize(d))) > kBranchCos &&
+                       clearsAirfields(q, to.route[s + 1])) ++s;
+            }
+        }
+        if (r.pts.empty()) {
+            s = leaveTown;
             add(nearestPoint(at[std::size_t(from)], to.route[s]));
         }
         for (std::size_t k = s; k <= e; ++k) add(to.route[k]);
@@ -335,9 +351,9 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     linkDowntown(net, island, hoods, verts);
     ringArterials(net, island, hoods, verts, ringed);
     pickHighway(net, island);
-    linkTowns(net, island, hoods, verts, towns);
+    linkTowns(net, island, hoods, verts, towns, airfields);
     bridgeStrait(net, island, towns);
-    linkAirfields(net, airfields);
+    linkAirfields(net, island, airfields);
     if (harbours) linkHarbours(net, island, *harbours);
     nodeCrossings(net);
     joinLooseEnds(net);

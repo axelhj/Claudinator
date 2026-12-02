@@ -1,5 +1,6 @@
 #include "aircraft.hpp"
 #include "gen/aircraft.hpp"
+#include "gen/airfield.hpp"
 #include "mesh_checks.hpp"
 #include "planes.hpp"
 #include "shared_plan.hpp"
@@ -45,8 +46,10 @@ TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only"
 
 TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears top speed, crashes into the ground") {
     const town::Plan& plan = plan42();
-    REQUIRE(plan.airfields().size() == 2);
-    const town::Airfield& base = plan.airfields()[1];
+    const auto baseIt = std::find_if(plan.airfields().begin(), plan.airfields().end(),
+                                     [](const town::Airfield& a) { return a.military; });
+    REQUIRE(baseIt != plan.airfields().end());
+    const town::Airfield& base = *baseIt;
     for (const gen::Craft c : {gen::Craft::Cessna, gen::Craft::Jet, gen::Craft::Fighter}) {
         CAPTURE(int(c));
         phys::World world;
@@ -199,4 +202,35 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     }
     CHECK(h.onGround());
     CHECK_FALSE(h.crashed());
+}
+
+TEST_CASE("home airfields have three bases, extra civilian strips and one jet") {
+    const auto& plan = plan42();
+    int bases = 0, civilian = 0, jets = 0;
+    for (const auto& a : plan.airfields()) {
+        if (a.military) {
+            ++bases;
+            for (const auto at : gen::barracksOf(a)) {
+                const auto world = a.at(at.x, at.y);
+                CHECK(a.paved(world));
+                CHECK(a.apronTo() - at.y < 15.0);
+                CHECK(std::abs(at.x) + 10.0 < town::kApronHalf);
+                const auto cell = grid::cellAt(world.x, world.y);
+                std::vector<gen::ColliderBox> boxes;
+                gen::airfieldBoxes(boxes, plan, cell);
+                const auto local = world - grid::cellOrigin(cell);
+                CHECK(std::any_of(boxes.begin(), boxes.end(), [&](const gen::ColliderBox& box) {
+                    return glm::distance(glm::dvec2(box.centre.x, box.centre.z), local) < .02;
+                }));
+            }
+        } else ++civilian;
+        if (a.businessJet) {
+            ++jets;
+            CHECK_FALSE(a.military);
+        }
+    }
+    MESSAGE(bases << " military airfields and " << civilian << " civilian");
+    CHECK(bases == town::kMilitaryBases);
+    CHECK(civilian >= town::kExtraCivilianStrips + 1);
+    CHECK(jets == 1);
 }

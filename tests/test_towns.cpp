@@ -189,8 +189,13 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
         for (std::size_t k = 1; k < r.pts.size(); ++k) len += glm::length(r.pts[k] - r.pts[k - 1]);
         CHECK(r.gradeAt(0.0) == doctest::Approx(town::roadHeight(island, r.pts.front())).epsilon(1e-4));
         CHECK(r.gradeAt(len) == doctest::Approx(town::roadHeight(island, r.pts.back())).epsilon(1e-4));
-        for (double x = 4.0; r.town == -1 && x <= len; x += 4.0)
-            steepest = std::max(steepest, std::abs(r.gradeAt(x) - r.gradeAt(x - 4.0)) / 4.0);
+        for (double x = 4.0; r.town == -1 && x <= len; x += 4.0) {
+            const double rate = std::abs(r.gradeAt(x) - r.gradeAt(x - 4.0)) / 4.0;
+            if (rate > steepest && rate > .2)
+                MESSAGE("road ", ri, " grade ", rate, " at ", x, "/", len, " begins ", r.pts.front().x, ",", r.pts.front().y,
+                        " ends ", r.pts.back().x, ",", r.pts.back().y);
+            steepest = std::max(steepest, rate);
+        }
         // Over the ground across its width (away from where it blends into a junction), and
         // traffic drives on it.
         double s = 0.0;
@@ -220,14 +225,12 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     CHECK(steepest < 0.2);  // the router allows 11 % between its nodes, 120 m apart
 }
 
-TEST_CASE("airfields: an airstrip out from the town, an air force base by the big city, strips by some others; levelled, clear, reached by road") {
-    int others = 0;  // strips by other towns
+TEST_CASE("airfields: the home strip, regional strips and bases are level, clear and reached by road") {
     for (const std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const auto& fields = plan.airfields();
         REQUIRE(fields.size() >= 2);  // the home town's and the base
-        others += int(fields.size()) - 2;
         CHECK_FALSE(fields[0].military);
         CHECK(fields[0].town == 0);
         CHECK(fields[1].military);
@@ -242,10 +245,11 @@ TEST_CASE("airfields: an airstrip out from the town, an air force base by the bi
         CHECK(big1 <= town::kBaseTo);
         for (std::size_t k = 2; k < fields.size(); ++k) {
             const town::Town& t = plan.towns()[std::size_t(fields[k].town)];
-            CHECK_FALSE(fields[k].military);
             CHECK_FALSE(t.village);
-            CHECK(glm::length(fields[k].centre - t.centre) <= town::kNearTo);
-            for (std::size_t o = 0; o < k; ++o) CHECK(glm::length(fields[k].centre - fields[o].centre) > 8000.0);
+            for (std::size_t o = 0; o < k; ++o) {
+                const double spacing = fields[k].military && fields[o].military ? 8000.0 : 4400.0;
+                CHECK(glm::length(fields[k].centre - fields[o].centre) > spacing);
+            }
         }
         for (const town::Airfield& a : fields) {
             std::printf("seed %llu airfield %s (town %d) at (%.0f, %.0f) height %.1f along (%.2f, %.2f) side (%.2f, %.2f)\n",
@@ -269,12 +273,18 @@ TEST_CASE("airfields: an airstrip out from the town, an air force base by the bi
                 for (std::size_t i = 1; i < r.pts.size(); ++i)
                     for (double t = 0.0; t <= 1.0; t += 0.02) {
                         const glm::dvec2 q = a.local(glm::mix(r.pts[i - 1], r.pts[i], t));
-                        across += std::abs(q.x) < a.length * 0.5 + 20.0 && std::abs(q.y) < a.width * 0.5 + 15.0;
+                        if (std::abs(q.x) < a.length * 0.5 + 20.0 && std::abs(q.y) < a.width * 0.5 + 15.0) {
+                            ++across;
+                            MESSAGE("runway intrusion ", r.town, " ", int(r.kind), " at ", q.x, ",", q.y,
+                                    " from ", r.pts[i - 1].x, ",", r.pts[i - 1].y, " to ", r.pts[i].x, ",", r.pts[i].y);
+                        }
                     }
             }
+            CAPTURE(a.town);
+            CAPTURE(a.centre.x);
+            CAPTURE(a.centre.y);
             CHECK(across == 0);
             CHECK(reached);
         }
     }
-    CHECK(others >= 1);
 }

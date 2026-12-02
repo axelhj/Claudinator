@@ -36,12 +36,18 @@ struct Site {
 
 double routeDistance(const std::vector<Town>& towns, glm::dvec2 p, glm::dvec2* nearest = nullptr) {
     double d = std::numeric_limits<double>::max();
-    for (const Town& t : towns)
+    for (const Town& t : towns) {
+        if (t.bridged) {
+            const double e = segmentDistance(p, t.bridgeA, t.bridgeB);
+            if (e < d && nearest) *nearest = t.bridgeA;
+            d = std::min(d, e);
+        }
         for (std::size_t k = 1; k < t.route.size(); ++k) {
             const double e = segmentDistance(p, t.route[k - 1], t.route[k]);
             if (e < d && nearest) *nearest = t.route[k];
             d = std::min(d, e);
         }
+    }
     return d;
 }
 
@@ -77,10 +83,10 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
                                      const std::vector<Town>& towns) {
     std::vector<Airfield> out;
     // An airfield for towns[town], lo..hi from its centre.
-    const auto place = [&](bool military, int town, double lo, double hi) {
+    const auto place = [&](bool military, int town, double lo, double hi, double customPitch = 0.0, double spacing = kApart) {
         const glm::dvec2 centre = towns[std::size_t(town)].centre;
         const bool far = towns[std::size_t(town)].far;
-        const double pitch = town == 0 ? 800.0 : 550.0;
+        const double pitch = customPitch > 0.0 ? customPitch : town == 0 ? 800.0 : 550.0;
         std::vector<Site> sites;
         const int n = int(std::ceil(hi / pitch));
         for (int j = -n; j <= n; ++j)
@@ -110,10 +116,11 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
             bool clear = true;
             for (const Neighbourhood& h : hoods) clear = clear && glm::length(s.pos - h.centre) > h.reach + reach + 200.0;
             for (const Town& t : towns) clear = clear && (!t.city || glm::length(s.pos - t.centre) > kBaseFrom);
-            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > kApart;
+            for (const Airfield& o : out) clear = clear && glm::length(s.pos - o.centre) > spacing;
+            if (!clear) continue;
             glm::dvec2 road{0.0};
             const double toRoad = routeDistance(towns, s.pos, &road);
-            if (!clear || toRoad > 2500.0 || toRoad < reach * 0.3) continue;
+            if (toRoad > 2500.0 || toRoad < reach * 0.3) continue;
             ++tried;
             const double turn = double(Rng(s.order).below(kHeadings)) * kPi / kHeadings;
             for (int k = 0; k < kHeadings; ++k) {
@@ -136,12 +143,39 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
     };
     place(false, 0, kStripFrom, kStripTo);
     const auto big = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.city && !t.far; });
+    const auto bases = [&] { return std::count_if(out.begin(), out.end(), [](const Airfield& a) { return a.military; }); };
     if (big != towns.end()) place(true, int(big - towns.begin()), kBaseFrom, kBaseTo);
+    for (std::size_t t = 0; t < towns.size() && bases() < kMilitaryBases; ++t) {
+        const Town& o = towns[t];
+        if (!o.city || o.twin || towns.begin() + std::ptrdiff_t(t) == big) continue;
+        place(true, int(t), kBaseFrom, kBaseTo);
+    }
+    // A wide search along mainland routes fills out the network where city sites are limited.
+    for (int attempt = 0; attempt < kMilitaryBases && bases() < kMilitaryBases; ++attempt) {
+        const auto before = bases();
+        place(true, 0, kBaseFrom, 29000.0, 1150.0);
+        if (bases() == before) break;
+    }
     for (std::size_t t = 1; t < towns.size(); ++t) {  // the other cities and towns, some of them
         const Town& o = towns[t];
         if (o.village || o.twin || o.route.empty() || towns.begin() + std::ptrdiff_t(t) == big) continue;
         if (rng::hash(island.seed(), 0xA1C, t) % 100 < (o.city ? kCityStrip : kTownStrip)) place(false, int(t), kNearFrom, kNearTo);
     }
+    const std::size_t extraFrom = out.size();
+    constexpr double kLocalSpacing = 4400.0;
+    for (std::size_t t = 0; t < towns.size() && out.size() < extraFrom + kExtraCivilianStrips; ++t) {
+        if (towns[t].village || towns[t].twin) continue;
+        if (std::any_of(out.begin(), out.end(), [t](const Airfield& a) { return !a.military && std::size_t(a.town) == t; })) continue;
+        place(false, int(t), kNearFrom, 11500.0, 950.0, kLocalSpacing);
+    }
+    while (out.size() < extraFrom + kExtraCivilianStrips) {
+        const auto before = out.size();
+        place(false, 0, kNearFrom, 31000.0, 1000.0, kLocalSpacing);
+        if (out.size() == before) break;
+    }
+    if (out.size() > extraFrom) out[extraFrom].businessJet = true;
+    else if (const auto civilian = std::find_if(out.begin(), out.end(), [](const Airfield& a) { return !a.military; });
+             civilian != out.end()) civilian->businessJet = true;
     return out;
 }
 

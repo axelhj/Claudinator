@@ -369,7 +369,13 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
         std::vector<ColliderBox> boxes;
         airfieldBoxes(boxes, plan, cell);
-        CHECK(boxes.size() == 8);  // back, sides, jambs, lintel, roof, tower
+        std::size_t nearbyBarracks = 0;
+        if (a.military)
+            for (const auto p : barracksOf(a)) {
+                const auto at = a.at(p.x, p.y);
+                nearbyBarracks += grid::cellAt(at.x, at.y) == cell ? 1u : 0u;
+            }
+        CHECK(boxes.size() == 8 + nearbyBarracks);  // hangar, tower and barracks owned by this cell
         // Through the door: the hangar's middle at head height, and the door's, are clear.
         for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
             const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
