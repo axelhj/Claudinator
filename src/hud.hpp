@@ -100,9 +100,9 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
                  float range = 0.0f) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
-    constexpr float kR = 70.0f;
+    constexpr float kR = 76.0f;
     const ImVec2 c(20.0f + kR, size.y - 20.0f - kR - 18.0f);
-    dl->AddCircleFilled(c, kR, IM_COL32(10, 14, 20, 150), 48);
+    dl->AddCircleFilled(c, kR, IM_COL32(17, 26, 34, 240), 48);
     if (under) under(dl, c, kR);
     dl->AddCircle(c, kR, IM_COL32(230, 230, 230, 200), 48, 2.0f);
     // World offset -> compass pixels: up is where the camera looks.
@@ -110,8 +110,10 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     const auto toCompass = [&](glm::vec2 d) { return glm::vec2(glm::dot(d, right), -glm::dot(d, fwd)); };
     const glm::vec2 north = toCompass({0.0f, -1.0f}) * (kR - 11.0f);
     dl->AddText({c.x + north.x - 4.0f, c.y + north.y - 7.0f}, IM_COL32(255, 255, 255, 230), "N");
-    if (under) arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 240));  // the player, facing up
-    else dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
+    if (under) {
+        arrow(dl, c, {0.0f, -1.0f}, 12.0f, IM_COL32(15, 20, 26, 255));
+        arrow(dl, c, {0.0f, -1.0f}, 9.0f, IM_COL32(255, 255, 255, 255));
+    } else dl->AddCircleFilled(c, 3.0f, IM_COL32(255, 255, 255, 230));
 
     for (const missions::Blip& b : blips) {
         const glm::vec2 d(b.at - player);

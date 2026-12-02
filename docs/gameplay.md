@@ -244,7 +244,9 @@ pure, with Jolt and no GL, and tested.
 - The motorboat and sailboat are at the ends of the marina pontoons. E boards the nearby
   boat and steps ashore again near a dock or beach at low speed. Use the `motorboat`
   and `sailboat` views to start on their pontoons. Open the map with M and press H
-  to centre it on the cargo port or marina.
+  to centre it on the cargo port or marina. On the minimap, cyan diamonds mark
+  nearby harbours and lavender diamonds mark airfields. Main roads stand out
+  from local streets. The regional map is generated when opened.
 - W and S control the motor's throttle and reverse. A and D steer, Space slows the
   boat, and S spills the sail. The sail trims itself to a fixed wind and loses drive
   into the wind. The follow camera and keys 5–8 work from either boat.
