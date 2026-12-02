@@ -133,3 +133,5 @@ foreach(file IN LISTS TOWN_TEST_FILES)
   string(REPLACE "test_" "" name ${name})
   add_test(NAME ${name} COMMAND town_tests --source-file=*/${file})
 endforeach()
+# The roads suite times plan construction against a wall-clock budget.
+set_tests_properties(roads PROPERTIES RUN_SERIAL TRUE)

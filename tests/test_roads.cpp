@@ -266,7 +266,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
     }
 }
 
-TEST_CASE("plan: fast to build, though the world is 164 km wide") {
+TEST_CASE("plan: fast to build with the expanded region") {
     const auto t0 = std::chrono::steady_clock::now();
     const town::Plan plan(7);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
