@@ -20,44 +20,37 @@
 #include "renderer.hpp"
 #include "sounds.hpp"
 #include "speaker.hpp"
+#include "street_benchmark.hpp"
 #include "terrain.hpp"
 #include "views.hpp"
 #include "world.hpp"
-
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <future>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
-
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
-
 // Ask Optimus / PowerXpress laptops to run us on the discrete GPU.
 extern "C" {
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 }
-
 namespace {
-
 using views::kViews;
 using views::View;
-
 constexpr std::size_t kUploadBudget = 4u << 20;  // mesh bytes handed over / uploaded per frame
 constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
 constexpr long kShotTimeoutFrames = 3000;
@@ -96,20 +89,30 @@ bool run(const Options& opt) {
 
     std::unique_ptr<Game> game = finishGame(pending); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
-    setUp(*view); const Camera viewCamera = camera;  // --act watch keeps looking from here
-    Speaker speaker(opt.shot.empty() && !opt.flyover && opt.frames < 0);  // no device in automated runs
-    Sounds sounds;
+    setUp(*view);
+    std::optional<StreetBenchmark> street;
+    if (opt.streetBenchmark) {
+        street.emplace(game->world.plan(), glm::dvec2(view->target.x, view->target.z));
+        if (!street->valid()) { std::fprintf(stderr, "no suitable downtown benchmark road\n"); return false; }
+        street->pose(camera);
+    }
+    const Camera viewCamera = camera;
+    Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);  // no device in automated runs
     double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
+    Sounds sounds;
     Menu menu;
     menu.open = opt.menu() && !opt.play;
     menu.inGame = opt.play;
-    menu.setSeed(opt.seed);
-    TicketMenu tickets;
+    menu.setSeed(opt.seed); TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
     bool sceneVisible = showImmediately;
     bool playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
-    else if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
+    else if (street) {
+        float yaw = camera.yaw;
+        const auto at = Play::onSidewalk(game->world.plan(), street->focus(), yaw);
+        game->play.spawn(at, yaw);
+    } else if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
         const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
         const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
@@ -131,7 +134,7 @@ bool run(const Options& opt) {
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     float flown = 0.0f;  // metres
-    FlyoverReport report;
+    FrameTimeReport report;
     const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name));
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
@@ -232,6 +235,8 @@ bool run(const Options& opt) {
         const double now = double(SDL_GetTicks()) / 1000.0;
         play.setWaterTime(float(now));
         if (sceneVisible) stats.add(dt * 1000.0f);
+        if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),
+                                    renderer, world, play);
         if (fly == Fly::Warmup) {
             path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;  // as of the last frame
@@ -239,7 +244,7 @@ bool run(const Options& opt) {
             flown += path.speed * dt;
             report.add(dt * 1000.0f, renderer.stats(), world.stats());
             if (path.pose(camera, flown)) {
-                report.print();
+                report.print("flyover");
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
@@ -283,7 +288,8 @@ bool run(const Options& opt) {
             scriptedInteriorView(opt, play, camera, acted);
             if (opt.act == "train" && !play.riding() && trainHere(play)) play.board(200.0f);
             if (opt.act == "train" && play.riding()) rode += dt;
-            if (opt.act == "watch" || (opt.act == "train" && !play.riding())) camera = viewCamera;
+            if (street) street->pose(camera);
+            else if (opt.act == "watch" || (opt.act == "train" && !play.riding())) camera = viewCamera;
             if (opt.act == "tickets" && play.settled() && play.atTicketMachine()) tickets.show(world.plan());
             populateScene(play, camera, dt);
         } else {
@@ -365,28 +371,27 @@ bool run(const Options& opt) {
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
         if (opt.shot.empty() || kmh) drawFps(stats, kmh, opt.shot.empty());
         ImGui::Render();
-
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDebugOff(opt.debugOff);
-        if (opt.shot.empty()) dayClock += dt;  // shots keep the time they were given
+        if (opt.shot.empty() || street) dayClock += dt;  // shots keep the time they were given
         renderer.setDaylight(dayclock::at(dayClock));
         // Shots freeze the cloud clock, so the sky is the same every run.
-        renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() ? now : 0.0);
+        renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame == shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
-        if (!opt.shot.empty() && (settled == kShotSettleFrames || shotTimeout)) {
-            if (settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
+        const bool streetDone = street && street->done();
+        if (!opt.shot.empty() && (street ? streetDone : settled == kShotSettleFrames || shotTimeout)) {
+            if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr);
             running = false;
         }
         SDL_GL_SwapWindow(window);
+        if (streetDone) { street->print(w, h); break; }
     }
-    return shotOk;  // the renderer, then teardown
+    return shotOk && (!street || street->done());  // the renderer, then teardown
 }
-
 }  // namespace
-
 int main(int argc, char** argv) {
     const std::optional<Options> opt = parseArgs(argc, argv);
     if (!opt) return 1;

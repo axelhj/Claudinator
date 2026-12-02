@@ -1,0 +1,89 @@
+// A moving street-level camera with the normal gameplay simulation running nearby.
+#pragma once
+
+#include "flyover.hpp"
+#include "play.hpp"
+
+#include <utility>
+
+class StreetBenchmark {
+public:
+    StreetBenchmark(const town::Plan& plan, glm::dvec2 anchor) : plan_(plan) {
+        const auto& roads = plan.roads().roads;
+        double best = 140.0;
+        for (std::size_t i = 0; i < roads.size(); ++i) {
+            const auto& road = roads[i];
+            if (road.town != 0 || road.sidewalk < 1.0 || road.pts.size() < 2) continue;
+            traffic::Lane candidate;
+            candidate.pts = road.pts;
+            traffic::measure(candidate);
+            if (candidate.length() < kDistance + kLookAhead) continue;
+            const double arc = town::arcLength(road, anchor);
+            const double location = glm::distance(candidate.point(arc), anchor);
+            if (location >= best) continue;
+            best = location;
+            road_ = int(i);
+            route_ = std::move(candidate);
+            start_ = std::clamp(arc - kDistance * 0.5, kLookAhead, route_.length() - kDistance);
+            if (start_ + kDistance + kLookAhead > route_.length() ||
+                glm::distance(route_.point(start_), grid::kTownCentre) <
+                glm::distance(route_.point(start_ + kDistance), grid::kTownCentre)) {
+                start_ += kDistance;
+                direction_ = -1.0;
+            } else {
+                direction_ = 1.0;
+            }
+        }
+    }
+
+    bool valid() const { return road_ >= 0; }
+    bool done() const { return elapsed_ >= kDuration; }
+    glm::dvec2 focus() const { return route_.point(start_ + direction_ * kDistance * 0.5); }
+
+    void pose(Camera& camera) const {
+        const double arc = start_ + direction_ * kDistance * std::min(elapsed_ / kDuration, 1.0);
+        const auto eye = route_.point(arc), target = route_.point(arc + direction_ * kLookAhead);
+        const auto height = [&](glm::dvec2 p) { return town::surfaceHeight(plan_.island(), plan_.roads(), road_, p); };
+        camera.place({eye.x, height(eye) + 3.2, eye.y});
+        camera.lookAt({float(target.x), float(height(target) + 4.0), float(target.y)});
+    }
+
+    void advance(float dt, bool ready, const Renderer& renderer, const World& world, const Play& play) {
+        if (warmup_ < kWarmup) {
+            if (ready) warmup_ += dt;
+            return;
+        }
+        if (dt > worstDt_) {
+            worstDt_ = dt;
+            worstAt_ = route_.point(start_ + direction_ * kDistance * elapsed_ / kDuration);
+        }
+        elapsed_ += dt;
+        report_.add(dt * 1000.0f, renderer.stats(), world.stats());
+        cars_ += play.traffic().count();
+        pedestrians_ += play.pedestrianCount();
+    }
+
+    void print(int width, int height) {
+        const double frames = double(report_.ms.size());
+        if (frames == 0.0) return;
+        const auto a = route_.point(start_), b = route_.point(start_ + direction_ * kDistance);
+        std::printf("downtown benchmark: %d x %d, %.0f m at %.1f m/s; (%.0f, %.0f) to (%.0f, %.0f)\n"
+                    "                    avg active traffic cars %.1f, pedestrians %.1f\n",
+                    width, height, kDistance, kDistance / kDuration, a.x, a.y, b.x, b.y,
+                    double(cars_) / frames, double(pedestrians_) / frames);
+        std::printf("                    slowest frame %.2f ms at (%.1f, %.1f)\n",
+                    worstDt_ * 1000.0f, worstAt_.x, worstAt_.y);
+        report_.print("street-benchmark");
+    }
+
+private:
+    static constexpr double kDistance = 180.0, kLookAhead = 25.0, kDuration = 20.0, kWarmup = 12.0;
+    const town::Plan& plan_;
+    traffic::Lane route_;
+    int road_ = -1;
+    double start_ = 0.0, direction_ = 1.0, warmup_ = 0.0, elapsed_ = 0.0;
+    float worstDt_ = 0.0f;
+    glm::dvec2 worstAt_{0.0};
+    long long cars_ = 0, pedestrians_ = 0;
+    FrameTimeReport report_;
+};

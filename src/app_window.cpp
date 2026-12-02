@@ -39,7 +39,8 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
 
     SDL_Rect usable{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
-    const glm::ivec2 size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover);
+    const bool benchmark = opt.flyover || opt.streetBenchmark;
+    const glm::ivec2 size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !benchmark);
     SDL_Window* window = teardown.window =
         SDL_CreateWindow("town", size.x, size.y, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!window) return fail("SDL_CreateWindow");
@@ -56,6 +57,6 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     std::printf("OpenGL %d.%d  %s  seed %u\n", GLAD_VERSION_MAJOR(version),
                 GLAD_VERSION_MINOR(version), gl::rendererName(), unsigned(opt.seed));
     std::fflush(stdout);
-    SDL_GL_SetSwapInterval(opt.flyover ? 0 : 1);
+    if (!SDL_GL_SetSwapInterval(benchmark ? 0 : 1) && opt.streetBenchmark) return fail("SDL_GL_SetSwapInterval");
     return window;
 }

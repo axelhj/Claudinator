@@ -45,7 +45,7 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, bool metroView = false) {
             std::min(650.0f, float(glm::distance(a, b) / 20.0)), 3000.0f, float(plan.island().ground(metro.centre))};
 }
 
-struct FlyoverReport {
+struct FrameTimeReport {
     std::vector<float> ms;
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
     long long cells = 0, shadowCells = 0, triangles = 0;
@@ -65,15 +65,15 @@ struct FlyoverReport {
         maxPending = std::max(maxPending, ws.pending);
         peakBytes = std::max(peakBytes, ws.bytes);
     }
-    void print() {
+    void print(const char* label) {
         if (ms.empty()) return;
         const double n = double(ms.size());
         double sum = 0.0;
         for (float v : ms) sum += v;
         std::sort(ms.begin(), ms.end());
-        std::printf("flyover: %zu frames  avg %.2f ms (%.0f fps)  p99 %.2f ms  max %.2f ms\n"
+        std::printf("%s: %zu frames  avg %.2f ms (%.0f fps)  p99 %.2f ms  max %.2f ms\n"
                     "         avg drawn %.0f cells, %.2f Mtri, shadow casters %.0f; max pending %d; peak cell memory %.1f MiB\n",
-                    ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
+                    label, ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
                     double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
                     maxPending, double(peakBytes) / (1 << 20));
         // GPU ms per section: mean and 99th percentile (each sorted on its own).

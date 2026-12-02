@@ -2,8 +2,17 @@
 
 Seed 42, Windows Release, 1920 × 1080, Core i7-11370H and GTX 1650 Max-Q.
 Flyovers disable VSync, warm the scene and time the moving pass with gameplay
-actors disabled. See the [roadmap](ROADMAP.md#outstanding-performance-work) for the
-live street benchmark command. Its baseline is pending verification.
+actors disabled. The live street benchmark runs with VSync off and gameplay
+active. Use `--seed 42 --street-benchmark --shot PATH` for the 180 m downtown
+pass at 9 m/s. It averaged 20 active traffic cars and about 40 pedestrians.
+
+| Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |
+| Baseline repeat | 44 | 22.96 / 28.11 / 29.31 | 22.81 | 13.40 |
+
+Both street runs peaked at two pending cells and 179.5 MiB of resident cell
+meshes. Mesh drawing was the largest GPU cost. Power state was not recorded.
 
 | Pass | Speed | FPS | Frame ms avg / p99 / max | Pending cells peak | Cell meshes peak |
 | --- | ---: | ---: | ---: | ---: | ---: |

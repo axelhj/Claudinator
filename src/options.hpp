@@ -10,6 +10,7 @@
 //   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated)
 //   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
 //                  shoots its last pose
+//   --street-benchmark  uncapped downtown road pass with live traffic and pedestrians
 //   --lineup       every person variant in rows from the view's target on (people.hpp)
 //   --play         start in third person at the view's position (--shot waits for the
 //                  player to stand); --act run / aim / drive keeps the player doing that,
@@ -49,6 +50,7 @@ struct Options {
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
+    bool streetBenchmark = false;
     bool help = false;     // --help: usage printed, nothing to run
     int mission = -1;  // --mission: start this run
     long time = 60;    // --time: seconds into the day at the start (daylight.hpp; night from 420)
@@ -61,7 +63,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --off shadows,mullions,interior,painted\n"
-    "  --flyover  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
 // Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
@@ -105,6 +107,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         }
         if (a == "--lod-tint") o.lodTint = true;
         else if (a == "--flyover") o.flyover = true;
+        else if (a == "--street-benchmark") o.streetBenchmark = true;
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
@@ -137,6 +140,15 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         } else {
             return bad("unknown flag", argv[i]);
         }
+    }
+    if (o.streetBenchmark) {
+        if (o.flyover || o.lineup || !o.map.empty() || !o.act.empty() || o.frames >= 0 ||
+            o.mission >= 0 || o.view != "default" || o.region.value_or(0u) != 0u)
+            return bad("incompatible options for", "--street-benchmark");
+        o.play = true;
+        o.noMenu = true;
+        o.view = "crossing";
+        o.act = "watch";
     }
     return o;
 }
