@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 113a.
+Last implemented step is 114a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -52,7 +52,7 @@ in front of a compact, varied skyline.
 | 111b. Street and block repair | Derive local streets from collectors and buildable plots, with coherent intersections and selected through connections. Leave parks, waterways and fields within the fabric, with short pedestrian links. Verify lane and sidewalk connectivity, driveability and geometry in the issue views. |
 | 112. Shoreline and hillsides | Break long featureless banks into short ledges, rocky shelves, scree, inlets and planted pockets. Extend the same slope-aware cover between homes and along roads. Keep lake and terrain joins continuous at low flight height, and place clear access routes. |
 | 113b. Fields and settlement edges | Fit irregular fields and pasture around the groves, industrial yards and suburban gardens. Keep crop rows readable on foot and cover consistent on approach. Match the layered woodland and clearings in the village reference. |
-| 114. Building forms and skyline | Keep tall towers concentrated in selected clusters, with a seed 42 count of 30-storey buildings checked against the reference composition. Use varied podiums, stepped masses, roofs, materials and heights. Fill the broader city with lower mixed-use blocks, houses and distinct industrial halls. |
+| 114b. Building forms and skyline | Concentrate tall towers in selected clusters. Measure storey counts and landmark spacing on seed 42. Add varied podiums, stepped masses, roofs, materials and heights to the broader mix of low-rise blocks, houses and industrial halls. |
 | 115. Waterfront composition | Build a tree-lined public bank, a small pavilion, park paths and a bridge approach. Balance warm masonry, cool glass and vivid planting with open water and a skyline visible across it. Compare waterline, silhouettes and color with the city reference. |
 | 116. Performance and world verification | Target at least 100 FPS average at 1920 × 1080 on the RTX 3050 Laptop GPU on the live street pass, with p99 at or below 16.7 ms. Measure the issue-view countryside flight, city arrival, foliage and near-cloud passes too. Profile coverage, shadow and geometry cost and planning time, then repeat across seeds and regions. |
 

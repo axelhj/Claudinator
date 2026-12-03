@@ -82,6 +82,12 @@ ripples. The planner leaves established roads and districts clear. Use
 `--seed 42 --view lake-country` to see the lake from its hillside.
 [Upland lake](checkpoints/99b-lake.png)
 
+## City skyline
+
+The normal metro uses different tower proportions in downtown, midtown and
+residential boroughs. Wider stretches of lofts and offices give the taller
+buildings more space in the skyline. [Seed 42 skyline](checkpoints/114a-skyline.png).
+
 ## City algorithm showcase
 
 `--showcase` selects a seeded layout for `--shot`. Oblique views look across

@@ -44,10 +44,12 @@ constexpr std::array<Mix, 5> kMixes{{
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
 // Dense neighbourhoods (town::Neighbourhood::dense): houses, built close.
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
-// Metro housing districts use the existing loft and tower forms for apartments.
-constexpr Mix kMetroCore{1.0f, {0.17f, 0.75f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.08f, 0.0f, 0.0f}};
-constexpr Mix kMetroMidtown{0.97f, {0.36f, 0.47f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.17f, 0.0f, 0.0f}};
-constexpr Mix kMetroHousing{0.93f, {0.0f, 0.82f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.18f, 0.0f, 0.0f}};
+// The metro core mixes towers with lower street blocks. Midtown has broader
+// gaps between towers so the separate centres read in the skyline.
+constexpr Mix kMetroCore{1.0f, {0.32f, 0.39f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.29f, 0.0f, 0.0f}};
+constexpr Mix kMetroMidtown{0.97f, {0.42f, 0.13f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
+// Residential boroughs mix apartments in towers with wider streets of lofts.
+constexpr Mix kMetroHousing{0.93f, {0.0f, 0.56f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.44f, 0.0f, 0.0f}};
 constexpr Mix kMetroSuburb{0.88f, {0.0f, 0.0f, 0.58f, 0.0f, 0.0f, 0.0f, 0.0f, 0.31f, 0.11f, 0.0f}};
 constexpr float kTightPull = 3.4f;  // m a tight plot's house lot reaches past its front: the porch at the pavement
 // Small centres (town::Neighbourhood::centreReach): offices and brick lofts, nothing tall.
