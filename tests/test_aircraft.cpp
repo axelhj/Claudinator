@@ -304,3 +304,27 @@ TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
         CHECK(recovered);
     }
 }
+
+TEST_CASE("releasing either rudder preserves the direction of yaw initially") {
+    const auto& land = plan42().island();
+    for (const float speed : {80.0f, 260.0f}) {
+        for (const float rudder : {-1.0f, 1.0f}) {
+            CAPTURE(speed);
+            CAPTURE(rudder);
+            phys::World world;
+            phys::Aircraft plane(world, gen::Craft::Jet, land, {0, 2000, 0}, 0.0f);
+            for (float v = 10.0f; v <= speed; v += 10.0f) {
+                world.bodies().SetLinearVelocity(plane.id(), JPH::Vec3(0, 0, v));
+                world.step();
+                plane.afterStep();
+                REQUIRE_FALSE(plane.crashed());
+            }
+            REQUIRE(run(world, plane, {.rudder = rudder, .piloted = true}, .5f));
+            const auto prior = plane.forward();
+            const auto angle = [](glm::vec3 f) { return std::atan2(f.x, f.z); };
+            CHECK(angle(prior) * rudder < 0.0f);
+            REQUIRE(run(world, plane, {.piloted = true}, .08f));
+            CHECK((angle(plane.forward()) - angle(prior)) * rudder < 0.0f);
+        }
+    }
+}

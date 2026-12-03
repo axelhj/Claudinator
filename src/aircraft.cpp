@@ -25,7 +25,7 @@ float maxG(gen::Craft c) { return c == gen::Craft::Fighter ? 9.0f : c == gen::Cr
 
 }  // namespace
 
-Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::vec3 pos, float yaw)
+Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::dvec3 pos, float yaw)
     : world_(world), island_(island), craft_(craft), spec_(gen::craftSpec(craft)) {
     JPH::StaticCompoundShapeSettings shape;
     shape.AddShape(toJolt(spec_.hullCentre), JPH::Quat::sIdentity(), new JPH::BoxShape(toJolt(spec_.hullHalf), 0.05f));
@@ -57,24 +57,24 @@ Aircraft::Pose Aircraft::read() const {
     const JPH::BodyInterface& bi = world_.bodies();
     const JPH::RVec3 p = bi.GetPosition(body_);
     const JPH::Quat q = bi.GetRotation(body_);
-    return {{float(p.GetX()), float(p.GetY()), float(p.GetZ())}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
+    return {{p.GetX(), p.GetY(), p.GetZ()}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
 }
 
 glm::vec3 Aircraft::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
 
 glm::mat4 Aircraft::body(float alpha) const {
-    const glm::vec3 p = glm::mix(prev_.pos, cur_.pos, alpha);
+    const glm::vec3 p(precisePosition(alpha));
     const glm::quat q = glm::slerp(prev_.rot, cur_.rot, alpha);
     return glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q);
 }
 
 glm::vec3 Aircraft::door() const {
-    glm::vec3 d = cur_.pos + cur_.rot * spec_.door;
-    d.y = groundAt(d + glm::vec3(0.0f, 2.0f, 0.0f));
-    return d;
+    glm::dvec3 d = cur_.pos + glm::dvec3(cur_.rot * spec_.door);
+    d.y = groundAt(d + glm::dvec3(0.0, 2.0, 0.0));
+    return glm::vec3(d);
 }
 
-float Aircraft::groundAt(glm::vec3 p) const {
+float Aircraft::groundAt(glm::dvec3 p) const {
     const float h = std::max(float(island_.ground({p.x, p.z})), 0.0f);  // the sea's surface too
     return std::max(h, world_.groundBelow(p.x, p.z, p.y + 0.5f, h - 1.0f));
 }
@@ -132,7 +132,7 @@ void Aircraft::gearForces() {
     const float speed = glm::length(velocity());
     const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));  // right: toward -x
     for (const Leg& l : legs) {
-        const glm::vec3 top = cur_.pos + cur_.rot * (l.at + glm::vec3(0.0f, spec_.strut - rest, 0.0f));
+        const glm::dvec3 top = cur_.pos + glm::dvec3(cur_.rot * (l.at + glm::vec3(0.0f, spec_.strut - rest, 0.0f)));
         const float h = groundAt(top), d = top.y - h;
         if (d >= spec_.strut) continue;
         ++wheels_;
@@ -157,7 +157,7 @@ void Aircraft::gearForces() {
 void Aircraft::probes() {
     JPH::BodyInterface& bi = world_.bodies();
     for (std::size_t i = 0; i < spec_.probes.size(); ++i) {
-        const glm::vec3 w = cur_.pos + cur_.rot * spec_.probes[i];
+        const glm::dvec3 w = cur_.pos + glm::dvec3(cur_.rot * spec_.probes[i]);
         const float pen = groundAt(w) - w.y;
         if (pen <= 0.0f) continue;
         glm::vec3 v = velocity();
@@ -204,7 +204,10 @@ void Aircraft::aero() {
         // reach it), the rudder less; the keel weathervanes it into the wind.
         const float rate = maxG(craft_) * kG / speed;
         const float fast = glm::smoothstep(spec_.vTakeoff * 1.7f, spec_.vMax, speed);
-        const float wantSlip = in_.rudder * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(in_.pitch));
+        // The control surface eases toward neutral. The tail and existing yaw
+        // rate then settle the sideslip without an abrupt opposing command.
+        rudder_ += (in_.rudder - rudder_) * (1.0f - std::exp(-2.2f * World::kStep));
+        const float wantSlip = rudder_ * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(in_.pitch));
         const float yaw = std::clamp(2.3f * (beta - wantSlip), -1.03f * rate, 1.03f * rate);
         glm::vec3 target(std::clamp(-in_.pitch * spec_.pitchRate, -1.3f * rate, 1.3f * rate),
                          yaw, in_.roll * spec_.rollRate);
@@ -214,8 +217,11 @@ void Aircraft::aero() {
         if (wheels_ > 0) target.x *= 0.35f;  // rotate gently on the wheels
         glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
         const float k = std::min(1.0f, 5.0f * eff * World::kStep);
-        if (wheels_ == 0) w += (target - w) * k;
-        else {
+        if (wheels_ == 0) {
+            w.x += (target.x - w.x) * k;
+            w.y += (target.y - w.y) * k;
+            w.z += (target.z - w.z) * k;
+        } else {
             w.x += (target.x - w.x) * k;
             const float bank = std::atan2(left.y, up.y);
             w.z += (-4.2f * bank - w.z) * .26f;

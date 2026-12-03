@@ -89,3 +89,5 @@ Aircraft and motorboat engines follow their position and change pitch with power
 Exterior boat cameras show the player seated at the helm.
 
 The driving view clears the steering wheel. [Vehicle and house captures](checkpoints/94-vehicle-and-house.png)
+
+Rudder inputs ease toward neutral in flight. Aerodynamic forces change aircraft heading and course independently of the view.

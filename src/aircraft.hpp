@@ -52,7 +52,7 @@ public:
     static constexpr float kHeliTiltRate = 0.7f;  // rad/s at full stick
     static constexpr float kHeliTilt = 0.5f;     // rad of pitch or bank at full stick
     // At world `pos` (the model origin, on its wheels), turned `yaw` (model +z -> (sin, 0, cos)).
-    Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::vec3 pos, float yaw);
+    Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::dvec3 pos, float yaw);
     ~Aircraft();
     Aircraft(const Aircraft&) = delete;
     Aircraft& operator=(const Aircraft&) = delete;
@@ -62,7 +62,8 @@ public:
     void toggleGear();                          // only off the ground
 
     glm::mat4 body(float alpha) const;          // model space -> world
-    glm::vec3 position() const { return cur_.pos; }
+    glm::vec3 position() const { return glm::vec3(cur_.pos); }
+    glm::dvec3 precisePosition(float alpha = 1.0f) const { return glm::mix(prev_.pos, cur_.pos, double(alpha)); }
     glm::vec3 velocity() const;
     glm::vec3 forward() const { return cur_.rot * glm::vec3(0.0f, 0.0f, 1.0f); }
     float throttle() const { return throttle_; }  // a helicopter: the rotor's spool, 0 .. 1
@@ -80,11 +81,11 @@ public:
 
 private:
     struct Pose {
-        glm::vec3 pos{0.0f};
+        glm::dvec3 pos{0.0};
         glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
     };
     Pose read() const;
-    float groundAt(glm::vec3 p) const;  // the higher of the colliders and the island under p
+    float groundAt(glm::dvec3 p) const;  // the higher of the colliders and the island under p
     void gearForces();
     void aero();
     void rotor();  // a helicopter's aero
@@ -98,7 +99,7 @@ private:
     glm::vec3 lastVel_{0.0f};
     FlightInput in_;
     float throttle_ = 0.0f, gear_ = 1.0f, prop_ = 0.0f, altitude_ = 0.0f;
-    float collective_ = .5f, reverse_ = 0.0f;
+    float collective_ = .5f, reverse_ = 0.0f, rudder_ = 0.0f;
     int wheels_ = 0;
     bool crashed_ = false, gearDown_ = true;
 };
