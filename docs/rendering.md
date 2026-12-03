@@ -53,7 +53,10 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   dominant mesh casts and the other gets a small receiver bias. See
   [shadow passes](../src/renderer_shadows.cpp).
 - **Fine patterns.** Distant mullions and paving joints fade with their screen
-  footprint. Window shading averages unresolved room lights and reflections. Subpixel leaf and fence openings use dithering. See
+  footprint. Painted fa?ades use a procedural texture for warm room lights.
+  Some floors are lit throughout and others have scattered lit windows. The
+  emission fades into haze between 4.5 and 10 km. Subpixel leaf and fence
+  openings use dithering. See
   [surface shading](../shaders/pbr.frag) and [windows](../shaders/window.glsl).
 - **Tree crowns.** Near crowns use see-through shells. Far crowns use solid
   cores. Positions stay fixed across levels. See [tree meshes](../src/gen/tree.cpp)

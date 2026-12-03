@@ -142,7 +142,7 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                            : step(windowRand(room, 1u), 0.15);
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
 
-    // Average unresolved panes to retain the façade's reflected light and the
+    // Average unresolved panes to retain the faÃ§ade's reflected light and the
     // expected room illumination through the transition to painted windows.
     float resolved = 1.0 - smoothstep(0.15, 0.8, pixelSpan);
     float litMean = cls == kGlassShop ? 1.0 : commercial ? 0.255 : 0.15;
@@ -191,8 +191,8 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
 // LOD2 painted facade (windowId bit 31; layout in src/gen/facade.cpp paintedFacadeId): uv
 // repeats a module of the given size with one window in it. Returns the window's coverage of
 // this pixel, box-filtered and fading to the mean when modules shrink below a few pixels (no
-// shimmer on the far skyline), and the window's own id, uv and size (metres) for windowLook().
-float paintedWindow(uint id, vec2 uv, out uint winId, out vec2 winUv, out vec2 winSize) {
+// shimmer on the far skyline), along with the pane ID and how well it is resolved.
+float paintedWindow(uint id, vec2 uv, out uint winId, out float resolved) {
     vec2 module = vec2(float((id >> 22) & 127u), float((id >> 16) & 63u)) * 0.1;
     vec2 size = vec2(float((id >> 11) & 31u), float((id >> 6) & 31u)) / 31.0 * module;
     float sill = float((id >> 2) & 15u) / 15.0 * module.y;
@@ -209,7 +209,17 @@ float paintedWindow(uint id, vec2 uv, out uint winId, out vec2 winUv, out vec2 w
                            ^ (id & 3u) * 83492791u);
     uint tenant = windowHash(uint(int(cell.y) + 4096) ^ (id & 3u) * 83492791u) & 0xFFu;  // per floor
     winId = (seed & 0x000FFFFFu) | 1u | (tenant << 20) | (cls << 28);
-    winUv = clamp((local - lo) / max(size, vec2(1e-3)), 0.0, 1.0);
-    winSize = max(size, vec2(0.1));
+    resolved = 1.0 - far;
     return mix(c.x * c.y, mean, far);
+}
+
+// Painted room lights are a procedural texture in facade UV space. Keep the
+// floor and pane decisions separate so a lit floor can be full or scattered.
+vec3 paintedRoomLight(uint id, float resolved) {
+    uint tenant = (id >> 20) & 255u;
+    float floorUse = windowRand(tenant, 31u);
+    float lit = floorUse < 0.05 ? 1.0
+              : floorUse < 0.35 ? step(windowRand(id, 32u), 0.22) : 0.0;
+    float coverage = mix(0.05 + 0.30 * 0.22, lit, resolved);
+    return vec3(1.0, 0.76, 0.41) * (0.28 * coverage);
 }

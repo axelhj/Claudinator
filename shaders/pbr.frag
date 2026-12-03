@@ -360,12 +360,13 @@ void main() {
         }
         if ((vWindowId >> 31) != 0u && (uDebugOff & 8u) == 0u) {  // LOD2 wall with painted windows: blend in glass
             uint winId;
-            vec2 winUv, winSize;
-            float cover = paintedWindow(vWindowId, vUv, winId, winUv, winSize);
-            vec3 gBase = vec3(0.0), gF0 = vec3(0.04);
-            float gRough = 0.05;
-            vec3 gEmit = windowLook(winId, winId, winUv, winSize, dir, vec2(0.0), vec3(1.0),
-                                    max(uvFootprint.x / winSize.x, uvFootprint.y / winSize.y), gBase, gRough, gF0);
+            float resolved;
+            float cover = paintedWindow(vWindowId, vUv, winId, resolved);
+            float distanceToWindow = length(uCameraPos - vWorldPos);
+            float visibleLight = 1.0 - smoothstep(4500.0, 10000.0, distanceToWindow);
+            vec3 gEmit = paintedRoomLight(winId, resolved) * visibleLight * uDaylight.z;
+            vec3 gBase = vec3(0.07), gF0 = vec3(0.06);
+            float gRough = 0.09;
             base = mix(base, gBase, cover);
             roughness = mix(roughness, gRough, cover);
             f0 = mix(f0, gF0, cover);
