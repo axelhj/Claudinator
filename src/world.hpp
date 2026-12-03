@@ -9,6 +9,7 @@
 #pragma once
 
 #include "gen/cell.hpp"
+#include "gen/far_terrain.hpp"
 #include "gen/plants.hpp"
 #include "grid.hpp"
 #include "terrain.hpp"
@@ -38,29 +39,12 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
 // boundary does not make cells flip every frame.
 int chooseLod(double d, int current, double aboveGround = 0.0);
 
-inline constexpr std::array<double, 4> kFarTile{2048.0, 8192.0, 32768.0, 131072.0};  // m a side: small, big
-inline constexpr std::array<double, 4> kFarRange{20000.0, 60000.0, 230000.0, 1000000.0};
-inline constexpr int kFarQuads = 32;
-struct FarTile {
-    int level = 0, x = 0, z = 0;  // tile (x, z) covers [x, x + 1) * kFarTile[level]
-    glm::dvec2 origin() const { return glm::dvec2(x, z) * kFarTile[std::size_t(level)]; }
-    std::uint64_t key() const { return grid::pack(x + (level + 1) * (1 << 20), z); }  // apart from cells'
-    friend bool operator==(const FarTile&, const FarTile&) = default;
-};
 double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
 std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0,
                               double detailRange = kFarRange[0]);
-// A far tile's terrain and coarse landmarks, standing in for what the cells would
-// draw: tinted by the crop of each farm field, and where forest grows darker and raised by
-// its canopy (gen::kCanopyHeight).
-std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
-// The far ground's tint at p: 1 on grass, crop over grass albedo, forest green; and the
-// forest's density there.
-glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest);
-
 }  // namespace world
 
 struct FarMesh {

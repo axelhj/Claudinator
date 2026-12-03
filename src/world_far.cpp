@@ -1,4 +1,4 @@
-#include "world.hpp"
+#include "gen/far_terrain.hpp"
 
 #include "gen/cell.hpp"
 #include "gen/metro_skyline.hpp"
