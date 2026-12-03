@@ -33,9 +33,8 @@ std::vector<Vertex> billboard(Model m) {
     return v;
 }
 
-// The coarsest tree mesh: its LOD 0 crown's span as one opaque six-sided
-// blob (a cone for pines) of its mean leaf colour on a three-sided trunk, 18 triangles, so the
-// forest out there is drawn tree by tree where the nearer LODs put them.
+// The coarsest tree mesh models the LOD 0 crown's span and mean leaf colour.
+// Broad leaves have rounded shoulders; pines and palms keep a single ring.
 std::vector<Vertex> farthestTree(Model m) {
     const std::vector<Vertex> lod0 = plantMesh(m, 0);
     float y0 = 1e9f, y1 = -1e9f, r = 0.0f, trunk = 0.0f;
@@ -61,7 +60,8 @@ std::vector<Vertex> farthestTree(Model m) {
             v.push_back({p, glm::normalize(p - centre + glm::vec3(0.0f, 0.3f * r, 0.0f)), {p.x + p.z, p.y}, color,
                          std::uint32_t(mat), 0u});
     };
-    const float ring = pine ? y0 : y0 + 0.42f * (y1 - y0);
+    const bool rounded = m <= Model::LiveOakB;
+    const float ring = pine ? y0 : glm::mix(y0, y1, rounded ? 0.31f : 0.42f);
     const glm::vec3 top(0.0f, y1, 0.0f), bottom(0.0f, pine ? y0 + 0.15f * (y1 - y0) : y0, 0.0f);
     const glm::vec3 centre(0.0f, glm::mix(y0, y1, pine ? 0.3f : 0.5f), 0.0f);
     const auto around = [](int k, float radius, float y) {
@@ -70,7 +70,15 @@ std::vector<Vertex> farthestTree(Model m) {
     };
     for (int k = 0; k < 6; ++k) {  // ccw seen from outside
         const glm::vec3 a = around(k, r, ring), b = around(k + 1, r, ring);
-        tri(a, top, b, centre, leaf, Material::Leaves);
+        if (rounded) {
+            const float shoulder = glm::mix(y0, y1, 0.79f);
+            const glm::vec3 c = around(k, r * 0.81f, shoulder), d = around(k + 1, r * 0.81f, shoulder);
+            tri(a, c, b, centre, leaf, Material::Leaves);
+            tri(b, c, d, centre, leaf, Material::Leaves);
+            tri(c, top, d, centre, leaf, Material::Leaves);
+        } else {
+            tri(a, top, b, centre, leaf, Material::Leaves);
+        }
         tri(b, bottom, a, centre, leaf, Material::Leaves);
     }
     trunk = std::max(trunk, 0.15f);

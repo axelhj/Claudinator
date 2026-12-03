@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 106a.
+Last implemented step is 107a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -45,7 +45,7 @@ in front of a compact, varied skyline.
 | 104b. Cloud face artifacts | Compare the remaining bright hooks and grazing bands with the issue views in motion. Check the density erosion and layer shape independently from lighting and the ocean beneath, and measure GPU time. |
 | 105b. Industrial roof audit | Reproduce the reported red roof artifact at a fixed camera and during a cell transition. Check the annexes, skylights, shadow bias and ownership of roofs crossing cell boundaries. |
 | 106b. Continuous terrain through LOD | Align actual paving and canopy coverage across streamed cells and far tiles. Fade canopy relief and reconcile edge heights without exposing skirts or a color ring. Capture the same descent through the warehouse seam and measure memory and uploads. |
-| 107. Tree LOD and waterfront crowns | Choose crown representation by projected size and distance to each stand across terrain levels. Keep the approved dense close trees and dithered transition. Give distant crowns rounded, varied silhouettes and stable tints under a measured foliage budget. |
+| 107b. Tree LOD and waterfront crowns | Choose crown representation by projected size and distance to each stand across terrain levels. Keep the detailed close trees and dithered transition. Check tint and density between streamed trees and the far canopy under a measured foliage budget. |
 | 108. Grass at ground and flight height | Use seeded moisture, soil and wear patches to blend height, color, density and plant types. Prototype two-triangle world-anchored cards with procedural blade silhouettes and depth for the foreground, plus filtered procedural ground detail for distance. Compare overdraw, flicker, coverage and parallax with the current tuft meshes. |
 | 109. Regional land-use plan | Reserve continuous countryside, water catchments, forest, fields, parks and industrial belts before filling districts. Concentrate development along transport and around towns. Verify open country survives a full seed 42 flyover across the metropolitan area. |
 | 110. Contour-aware country roads | Connect settlements with a small hierarchy of routes. Route collectors and lanes along suitable grades and choose actual crossings, junction angles and frontage. Reject duplicated links, acute fans and dead ends without destinations. Drive the lakeside and countryside network. |

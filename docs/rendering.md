@@ -75,8 +75,10 @@ compare window light and shadow continuity. The seed 42 descent recordings show
   emission fades into haze between 4.5 and 10 km. Subpixel leaf and fence
   openings use dithering. See
   [surface shading](../shaders/pbr.frag) and [windows](../shaders/window.glsl).
-- **Tree crowns.** Near crowns use see-through shells. Far crowns use solid
-  cores. Positions stay fixed across levels. See [tree meshes](../src/gen/tree.cpp)
+- **Tree crowns.** Near crowns use see-through shells. The coarsest broadleaf
+  and oak meshes have rounded shoulders and take 30 triangles with their
+  trunks. Positions stay fixed across levels. [Greenbelt capture](checkpoints/107a-forest.png).
+  See [tree meshes](../src/gen/tree.cpp)
   and the [foliage depth pass](../shaders/pbr_depth.frag).
 - Stable, opaque cell geometry uses early depth tests. Packed cell indices group
   fences, vehicle glass and foliage cut-outs for a separate draw. Fading cells and

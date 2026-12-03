@@ -98,7 +98,7 @@ TEST_CASE("far tree meshes: small, opaque, closed, within the crown, on a trunk"
             CHECK(v.empty());
             continue;
         }
-        REQUIRE(v.size() == 18 * 3);
+        REQUIRE(v.size() == (Model(m) <= Model::LiveOakB ? 30u : 18u) * 3);
         const gen::ImpostorFrame f = gen::impostorFrame(gen::plantMesh(Model(m), 0));
         float lo = 1e9f;
         for (const Vertex& x : v) {
