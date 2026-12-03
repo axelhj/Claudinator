@@ -86,8 +86,8 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
 
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
 
-Plan::Plan(const RegionFrame& frame)
-    : frame_(frame),
+Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
+    : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_(frame.terrainSeed, frame.coreBounds(), frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius),
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),

@@ -192,3 +192,31 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
     }
     CHECK(holes == 0);
 }
+
+TEST_CASE("a second city plan controls the same seeded plots and building placements") {
+    struct OpenSpacePlan final : town::CityPlan {
+        float density(town::District, grid::Zone, float) const override { return 0.0f; }
+        BuildingWeights buildings(town::District, grid::Zone, BuildingWeights base) const override { return base; }
+        float adjacency(town::District a, town::District b) const override {
+            return town::defaultCityPlan().adjacency(a, b);
+        }
+    };
+    const auto& base = plan42();
+    town::Plan open(base.frame(), std::make_shared<OpenSpacePlan>());
+    CHECK(town::defaultCityPlan().adjacency(town::District::Rural, town::District::Downtown) == 0.0f);
+    const auto& metro = base.metro().metros().front();
+    const auto tile = town::layoutAt(metro.centre);
+    const auto standard = base.layout(tile), custom = open.layout(tile);
+    REQUIRE(standard);
+    REQUIRE(custom);
+    CHECK(standard->plots.size() == custom->plots.size());
+    const auto cell = grid::cellAt(metro.centre.x, metro.centre.y);
+    int baseline = 0, alternative = 0;
+    for (int z = -2; z <= 2; ++z)
+        for (int x = -2; x <= 2; ++x) {
+            const grid::CellCoord sample{cell.x + x, cell.z + z};
+            baseline += int(gen::planCell(base, sample).size());
+            alternative += int(gen::planCell(open, sample).size());
+        }
+    CHECK(baseline > alternative);
+}

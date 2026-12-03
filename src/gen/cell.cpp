@@ -187,7 +187,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         const town::Neighbourhood& nb = *ref.hood;
         const bool city = plot.zone == grid::Zone::Downtown;
         const auto district = ref.index < -1 ? plan.metro().district(plot.centre) : town::District::Rural;
-        const Mix& mix = district == town::District::Downtown             ? kMetroCore
+        Mix mix = district == town::District::Downtown             ? kMetroCore
                          : district == town::District::Midtown ||
                            district == town::District::Commercial         ? kMetroMidtown
                          : district == town::District::InnerResidential   ? kMetroHousing
@@ -198,7 +198,10 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                          : city && plot.hood != 0                          ? kCentre
                          : city && lowDowntown(plan, plot.centre)          ? kLowDowntown
                                                                            : kMixes[std::size_t(plot.zone)];
-        if (isPark(plot) || !r.chance(mix.build * nb.density / 0.85f)) continue;
+        mix.weight = plan.cityPlan().buildings(district, plot.zone, mix.weight);
+        const float density = plan.cityPlan().density(district, plot.zone, mix.build * nb.density / .85f);
+        if (isPark(plot) || !r.chance(density) ||
+            std::none_of(mix.weight.begin(), mix.weight.end(), [](float w) { return w > 0.0f; })) continue;
         Placement p;
         p.plot = ref.index;
         p.type = pickType(r, mix);

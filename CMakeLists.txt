@@ -96,7 +96,7 @@ endfunction()
 
 # Seeded planning and content generation, with GLM as its only dependency.
 add_library(town_generation STATIC
-    src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/neighbourhood.cpp
+    src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/neighbourhood.cpp
     src/roads.cpp src/road_links.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp

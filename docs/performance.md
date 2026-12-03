@@ -14,9 +14,12 @@ pass at 9 m/s. It averaged 20 active traffic cars and about 40 pedestrians.
 | Early depth, nearest bounds first | 61 | 16.39 / 19.95 / 23.94 | 16.23 | 7.09 |
 | With look and play changes | 61 | 16.43 / 20.04 / 34.37 | 16.29 | 7.31 |
 | Budgeted streaming and depth pre-pass | 62 | 16.20 / 18.83 / 26.82 | 16.06 | 7.21 |
+| Shared near and far building placements | 62 | 16.04 / 18.71 / 28.32 | 15.90 | 7.00 |
 
 The street runs peaked at two pending cells and about 180 MiB of resident cell
-meshes. Mesh drawing was the largest GPU cost. The final run's 34.37 ms frame
+meshes. Mesh drawing was the largest GPU cost. The shared-placement wide
+megacity capture drew 4.39 million triangles at 1280 ? 720.
+The earlier street run's 34.37 ms frame
 occurred at world x/z (-261.0, -145.2). Power state was not recorded.
 
 | Pass | Speed | FPS | Frame ms avg / p99 / max | Pending cells peak | Cell meshes peak |

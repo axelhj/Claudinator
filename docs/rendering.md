@@ -31,22 +31,35 @@ at 120 and 350 m. Each boat keeps its hull profile and waterline.
 Far terrain uses 2 km and 8 km tiles out to 20 km and 60 km. A big tile
 draws itself or its 16 subdivisions. Two larger levels extend coverage
 to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
-Wide road ribbons and simplified roofs and towers preserve the megacity
-layout. Use `megacity-wide` for the footprint, `megacity-skyline` for the
-handoff, and `--lod-tint` to see cell levels.
+Wide road ribbons and simplified roofs use the same sites as the nearby
+city. Far tiles keep a seeded subset where the building count exceeds their
+budget, favouring towers and warehouses. Use
+`megacity-wide` for the footprint, `megacity-skyline` for the handoff,
+and `--lod-tint` to see cell levels.
 
 ### Streaming
 
-The scheduler requests the target detail directly. Existing meshes remain visible
-until the requested replacement has uploaded and the previous fade has completed. Reversed Z
-and camera-relative positions keep distant views precise. See [cell scheduling and
-budgets](../src/world.hpp), [far coverage](../src/far_mask.hpp) and
+The scheduler requests each cell at its target level. The renderer keeps an installed
+mesh until the replacement finishes uploading and the previous transition completes.
+Far terrain covers cells awaiting their first mesh. Reversed Z and camera-relative
+positions keep distant views precise.
+
+`town_generation` provides the plan and mesh data. A [content source](../src/world_content.cpp)
+supplies cells and far tiles to `town_stream`. The app passes loaded data and
+[gameplay draw poses](../src/vehicle_draw.hpp) to `town_render`. The renderer owns uploads,
+GPU residency and passes. See [far coverage](../src/far_mask.hpp) and
 [LOD fades](../shaders/lod_fade.glsl).
 
 ## Reading a capture
 
 Compare street-level captures with the [environment inspection views](environment.md#roads)
 and use the [recorded flyover conditions](performance.md) for streaming comparisons.
+Add `--capture-fades` to a flyover with `--shot` to save a sequence while cell
+meshes are fading. Use the same path with `--time 60` and `--time 480` to
+compare window light and shadow continuity. The seed 42 descent recordings show
+  the warm window pattern at night and the ground and building handoff by day.
+  [Daylight capture](checkpoints/90-fade-day.png) ? [Night capture](checkpoints/90-fade-night.png) ?
+  [Lower pass for shadow comparison](checkpoints/90-fade-shadows.png)
 
 - **Shadows.** Shadow cascades extend to 40 m and 320 m. Trees beyond the first
   cascade cast medium-detail shadows to 270 m. During a cell transition, its
@@ -69,17 +82,6 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   the half-resolution pass is composited. See [cloud rendering](../shaders/clouds.frag)
   and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has
-  seven clock minutes of day and two of night with 25 clock-second fades.
-  The clock runs at one fifth speed at night. Use
-  `--time S` to reproduce lighting. Play and flyovers default to 1920?1080.
+  seven clock minutes of day and two of night, with 25 clock-second fades.
+  The clock runs at one fifth speed at night. Use `--time S` to reproduce lighting. Play and flyovers default to 1920?1080.
   Screenshots default to 1280?720. See [tonemapping](../shaders/tonemap.frag).
-
-Use `--capture-fades` with a flyover and `--shot` to save frames while cell meshes fade.
-
-[Daylight capture](checkpoints/90-fade-day.png) · [Night capture](checkpoints/90-fade-night.png) · [Lower pass for shadow comparison](checkpoints/90-fade-shadows.png)
-
-The `town_generation` library returns seeded plans and mesh data.
-
-The `town_render` library owns GPU resources and consumes loaded content and live poses.
-
-The `town_stream` scheduler uses a content source for generation and owns request priority and residency.

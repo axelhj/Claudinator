@@ -4,6 +4,7 @@
 #pragma once
 
 #include "airfields.hpp"
+#include "city_plan.hpp"
 #include "fields.hpp"
 #include "grid.hpp"
 #include "harbour.hpp"
@@ -30,7 +31,8 @@ namespace town {
 class Plan {
 public:
     explicit Plan(std::uint64_t seed);
-    explicit Plan(const RegionFrame& frame);
+    explicit Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan = {});
+    const CityPlan& cityPlan() const { return cityPlan_ ? *cityPlan_ : defaultCityPlan(); }
 
     const RegionFrame& frame() const { return frame_; }
     const grid::Bounds& bounds() const { return frame_.bounds; }
@@ -89,6 +91,7 @@ public:
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
 
 private:
+    std::shared_ptr<const CityPlan> cityPlan_;
     RegionFrame frame_;
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;

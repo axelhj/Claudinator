@@ -30,14 +30,21 @@ building lot at least nine metres across.
 
 City districts share collector crossings at their borders. The collectors have
 sidewalks, join the neighbourhood streets and carry building lots up to the
-boundary. Sidewalk paving extends into the nearby blocks in dense districts.
-Planted parks and yards provide the city trees. Wild woodland starts
-outside the built-up area.
+boundary. Urban side streets can connect to adjacent collectors. Small villages
+still use turning circles. Outlying industrial districts are served by highway
+spurs and a belt road. Planted parks and yards provide the city trees.
 
-Near the megacity core, small far tiles use the streets and building placements
-from the streamed cells. Farther away, the small tiles keep the same borough
-crossings and use simplified streets and blocks. At the broadest ranges, the
-major roads and land colours carry the city outline.
+Seeded site selection supplies farmsteads, villages and town districts on the
+mainland and outer islands. Terrain and site availability leave stretches of
+wilderness. The home region has a mainland megacity and another near the inland
+edge. The catalogue reserves at most seven megacity sites across the world.
+[Seed 42 settlement map](checkpoints/93-settlements.png)
+The [city plan policy](../src/city_plan.hpp) controls building density, building
+weights and the likelihood of neighbouring district styles.
+
+Far tiles use the streamed building placements and simplify the buildings and
+roads. At the broadest ranges, the major roads and land colours carry the city
+outline.
 
 ## Roads
 
@@ -58,6 +65,8 @@ Inspect borough connections with `--region 1 --view megacity-boundary`,
 `megacity-skyline` or `megacity-wide`. Press C on the in-game map for the
 megacity atlas. Zoom in to see the streets on both sides of a boundary.
 Other road views include `graded`, `junctions`, `bulb`, `viaduct-under` and `bridge`.
+The `player-face`, `player-face-left` and `player-face-right` views with
+`--lineup` show the player model from three angles. [Face capture](checkpoints/92a-player-face.png)
 
 ## Marina
 
@@ -65,29 +74,8 @@ Wider berths give the sailboats and open motorboats clearance around the
 pontoons. Nearby boats have mass and float on the same swell as the water.
 Motorboats have an open cockpit with a wooden floor, windscreen and helm.
 Use E near a berth to board. At sea, catch up to a moving motorboat and match
-its speed and course, then press E to take the helm. E also steps off onto a
-nearby pontoon at low speed.
+its speed and course, then press Shift+E to take the helm. E leaves the boat at
+any speed and uses a nearby pontoon when docking. The motorboat planes bow-up
+at speed and can lift off wave crests.
 
 Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.
-
-The wide skyline view shows the low boroughs and the terrain behind them. [Wide skyline](checkpoints/91-skyline.png)
-
-The home region has a mainland megacity and a second centre near the inland edge.
-
-Inspect the player head from three angles with the `player-face` views. [Face capture](checkpoints/92a-player-face.png)
-
-City side streets connect to neighbouring collectors when the terrain allows. Small villages retain turning circles.
-
-Outlying industrial districts are served by highway spurs and a belt road. [Borough crossing](checkpoints/92c-borough.png)
-
-Seeded site selection extends farmsteads, villages and town districts to the outer islands. [Seed 42 settlement map](checkpoints/93-settlements.png)
-
-The motorboat planes bow-up under acceleration and can lift off wave crests.
-
-Aircraft and motorboat engines follow their position and change pitch with power or speed.
-
-Exterior boat cameras show the player seated at the helm.
-
-The driving view clears the steering wheel. [Vehicle and house captures](checkpoints/94-vehicle-and-house.png)
-
-Rudder inputs ease toward neutral in flight. Aerodynamic forces change aircraft heading and course independently of the view.
