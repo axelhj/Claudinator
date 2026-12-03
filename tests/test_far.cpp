@@ -1,15 +1,44 @@
 // Far ground (world.hpp): which far tiles, their terrain, their streaming.
 #include "rng.hpp"
+#include "gen/distant_building.hpp"
 #include "world.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <thread>
 
 using namespace world;
+
+TEST_CASE("far warehouse roof clears the detailed roof plane across a cell boundary") {
+    gen::Placement box;
+    box.type = gen::BuildingType::Warehouse;
+    box.lot = {{-23.0f, -16.0f}, {23.0f, 16.0f}};
+    box.centre = {255.0f, 128.0f};
+    for (std::uint64_t seed : {1u, 32u, 61u, 91u}) {
+        box.seed = seed;
+        const auto model = gen::randomBuilding(box.type, seed, box.lot, 0);
+        box.footprint = gen::footprintOf(model);
+        REQUIRE(box.centre.x + box.footprint.max.x > float(grid::kCellSize));
+        std::vector<Vertex> far, near;
+        MeshBuilder distant(far), detailed(near);
+        gen::addDistantBuilding(distant, box);
+        gen::generateBuilding(detailed, model, 0);
+        const auto roof = [](const Vertex& v) {
+            return v.material == std::uint32_t(Material::Concrete) && v.normal.y > 0.99f;
+        };
+        CHECK(std::any_of(near.begin(), near.end(), [&](const Vertex& v) {
+            return roof(v) && v.pos.y == doctest::Approx(model.warehouse.height);
+        }));
+        const std::size_t count = std::count_if(far.begin(), far.end(), roof);
+        REQUIRE(count == 6);
+        for (const Vertex& v : far)
+            if (roof(v)) CHECK(v.pos.y <= model.warehouse.height - 0.19f);
+    }
+}
 
 TEST_CASE("far tiles: each spot past the cells once, big ones far, none the cells cover") {
     const glm::dvec2 cam{-1200.0, 700.0};

@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 104a.
+Last implemented step is 105a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -43,7 +43,7 @@ in front of a compact, varied skyline.
 | Major step | Scope and acceptance check |
 | --- | --- |
 | 104b. Cloud face artifacts | Compare the remaining bright hooks and grazing bands with the issue views in motion. Check the density erosion and layer shape independently from lighting and the ocean beneath, and measure GPU time. |
-| 105. Industrial roof audit | Reproduce the red industrial roof artifact at a fixed camera and during a cell transition. Check overlapping roof caps, annexes, skylights, shadow bias and far replicas. Cover the identified fault with a mesh or transition regression check. |
+| 105b. Industrial roof audit | Reproduce the reported red roof artifact at a fixed camera and during a cell transition. Check the annexes, skylights, shadow bias and ownership of roofs crossing cell boundaries. |
 | 106. Continuous terrain through LOD | Use shared land-cover color and intentional atmospheric haze across streamed cells and far tiles. Fade canopy relief and reconcile edge heights without exposing skirts or a color ring. Capture the same descent through the warehouse seam and measure memory and uploads. |
 | 107. Tree LOD and waterfront crowns | Choose crown representation by projected size and distance to each stand across terrain levels. Keep the approved dense close trees and dithered transition. Give distant crowns rounded, varied silhouettes and stable tints under a measured foliage budget. |
 | 108. Grass at ground and flight height | Use seeded moisture, soil and wear patches to blend height, color, density and plant types. Prototype two-triangle world-anchored cards with procedural blade silhouettes and depth for the foreground, plus filtered procedural ground detail for distance. Compare overdraw, flicker, coverage and parallax with the current tuft meshes. |

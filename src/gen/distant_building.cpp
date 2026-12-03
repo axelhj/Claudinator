@@ -61,8 +61,12 @@ void addDistantBuilding(MeshBuilder& m, const Placement& p) {
             h += model.office.parapet;
             break;
         case BuildingType::Warehouse:
-            h = model.warehouse.height;
+            // The detailed hall roof is at height. A far tile can survive
+            // across a cell boundary during a handoff, even where an
+            // individual near roof extends beyond its owning cell.
+            h = model.warehouse.height - 0.20f;
             wall = model.warehouse.cladding;
+            roof = {Material::Concrete, {0.6f, 0.6f, 0.58f}};
             break;
         case BuildingType::Flex:
             h = model.flex.hallHeight;
@@ -74,6 +78,12 @@ void addDistantBuilding(MeshBuilder& m, const Placement& p) {
     }
     const auto centre = p.footprint.centre(), half = p.footprint.size() * .5f;
     m.surface = wall;
+    if (p.type == BuildingType::Warehouse) {
+        m.box({centre.x, h * 0.5f, centre.y}, {half.x, h * 0.5f, half.y}, kNoBottom & ~kTop);
+        m.surface = roof;
+        m.quad({centre.x, h, centre.y}, {0, 0, half.y}, {half.x, 0, 0});
+        return;
+    }
     m.box({centre.x, h * .5f, centre.y}, {half.x, h * .5f, half.y},
           rise > .1f ? kLeft | kRight | kFront | kBack : kNoBottom);
     if (rise > .1f) {

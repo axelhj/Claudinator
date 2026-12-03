@@ -32,7 +32,9 @@ Far terrain uses 2 km and 8 km tiles out to 20 km and 60 km. A big tile
 draws itself or its 16 subdivisions. Two larger levels extend coverage
 to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
 Wide road ribbons and simplified roofs use the same sites as the nearby
-city. Far tiles keep a seeded subset where the building count exceeds their
+city. Far warehouse roofs sit 20 cm below their detailed counterparts so
+the surfaces can overlap a cell boundary without fighting for depth.
+Far tiles keep a seeded subset where the building count exceeds their
 budget, favouring towers and warehouses. Use
 `megacity-wide` for the footprint, `megacity-skyline` for the handoff,
 and `--lod-tint` to see cell levels.
