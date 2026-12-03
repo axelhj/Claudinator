@@ -8,6 +8,8 @@
 
 namespace town {
 
+enum class Showcase { None, Highways, Farms, Industry, Airports, Dirt };
+
 class CityPlan {
 public:
     using BuildingWeights = std::array<float, gen::kBuildingTypes>;

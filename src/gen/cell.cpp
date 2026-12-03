@@ -56,10 +56,10 @@ constexpr Mix kCity{0.95f, {0.4f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.
 // Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 
-BuildingType pickType(Rng& r, const Mix& mix) {
+BuildingType pickType(float sample, const Mix& mix) {
     float total = 0.0f;
     for (float w : mix.weight) total += w;
-    float u = r.uniform() * total;
+    float u = sample * total;
     for (int t = 0; t < kBuildingTypes; ++t) {
         u -= mix.weight[std::size_t(t)];
         if (u < 0.0f) return BuildingType(t);
@@ -205,7 +205,14 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             std::none_of(mix.weight.begin(), mix.weight.end(), [](float w) { return w > 0.0f; })) continue;
         Placement p;
         p.plot = ref.index;
-        p.type = pickType(r, mix);
+        float sample = r.uniform();
+        if (plan.showcase() == town::Showcase::Industry) {
+            // Each pair samples opposite halves of the equal-weight distribution.
+            const auto pair = rng::hash(plan.seed(), 0x97B, ref.index / 2);
+            const int half = (ref.index & 1) ^ int(pair & 1);
+            sample = 0.25f + 0.5f * float(half);
+        }
+        p.type = pickType(sample, mix);
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
         p.lot = buildingLot(p.type, {-half, half}, r);
@@ -222,6 +229,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         if (!fitPad(plan.island(), origin, p)) continue;
         out.push_back(p);
+        if (plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
         // A shed or garage at the back of the yard, clear of the house.
         Placement shed;
@@ -276,7 +284,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     const CityGround city(plan, cell);
     addTerrain(v, plan.island(), cell, lod, &city);
     tintHeath(v, 0, plan, cell);
-    addFields(v, plan, cell, lod);
+    if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod);
     addTracks(v, plan, cell, lod);
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
@@ -288,7 +296,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRailway(v, plan, cell, lod);
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, lod);
-    addCellFences(m, plan, cell, lod);
+    if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod);
     addSigns(m, plan, cell, lod);
     addCellBuildings(v, plan, cell, lod);
     return v;
@@ -311,7 +319,13 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
         if (simplified) addDistantBuilding(m, p);
-        else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
+        else if (plan.showcase() == town::Showcase::Industry) {
+            auto building = randomBuilding(p.type, p.seed, p.lot, 0);
+            if (p.type == BuildingType::Warehouse)
+                building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
+            if (p.type == BuildingType::Loft) building.office.shops = true;
+            generateBuilding(m, building, lod);
+        } else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
         const std::size_t end = v.size();
         addFoundation(v, first, p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;

@@ -1,7 +1,9 @@
 // Building-generator tests: every window kind and building type makes a valid mesh.
+#include "gen/cell.hpp"
 #include "gen/facade.hpp"
 #include "gen/windows.hpp"
 #include "mesh_checks.hpp"
+#include "showcase_land.hpp"
 
 #include <doctest.h>
 
@@ -328,4 +330,65 @@ TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) a
         CHECK(b.back().min.y == doctest::Approx(p.shed.eave));  // the roof over the posts, open under it
     }
     CHECK(carports > 3);
+}
+TEST_CASE("showcase plans realize their road and building mixes") {
+    const town::RegionFrame frame{.id = 1, .worldSeed = 42, .terrainSeed = 42, .bounds = {glm::ivec2(10)}};
+    const auto countBuildings = [&](const town::Plan& plan) {
+        std::array<int, kBuildingTypes> counts{};
+        for (int z = -4; z <= 4; ++z)
+            for (int x = -4; x <= 4; ++x)
+                for (const auto& building : planCell(plan, {x, z}))
+                    ++counts[std::size_t(building.type)];
+        return counts;
+    };
+    const town::Plan highways(frame, town::Showcase::Highways);
+    CHECK(highways.roads().roads.size() >= 3000);
+    for (const auto& road : highways.roads().roads) {
+        CHECK(road.kind == town::RoadKind::Highway);
+        REQUIRE(road.pts.size() > 2);
+        CHECK(town::segmentDistance(road.pts[road.pts.size() / 2], road.pts.front(), road.pts.back()) > 2.5);
+    }
+    CHECK(highways.plots().empty());
+
+    const town::Plan farms(frame, town::Showcase::Farms);
+    const auto farmCounts = countBuildings(farms);
+    CHECK(farmCounts[std::size_t(BuildingType::Barn)] > 0);
+    CHECK(farmCounts[std::size_t(BuildingType::Victorian)] > 0);
+    CHECK(std::size_t(farmCounts[std::size_t(BuildingType::Barn)] +
+                      farmCounts[std::size_t(BuildingType::Victorian)]) == farms.plots().size());
+
+    const town::Plan industry(frame, town::Showcase::Industry);
+    const auto industryCounts = countBuildings(industry);
+    CHECK(std::size_t(industryCounts[std::size_t(BuildingType::Warehouse)]) == industry.plots().size() / 2);
+    CHECK(std::size_t(industryCounts[std::size_t(BuildingType::Loft)]) == industry.plots().size() / 2);
+
+    const town::Plan airports(frame, town::Showcase::Airports);
+    CHECK(airports.plots().empty());
+    CHECK(4 * town::kAirfieldHalfSites * town::kAirfieldHalfSites == 15007876);
+    const auto nearby = airports.showcaseAirfields({-840.0, -840.0}, {839.0, 839.0});
+    CHECK(nearby.size() == 16);
+    const auto distant = airports.showcaseAirfields({700001.0, 600001.0}, {700002.0, 600002.0});
+    REQUIRE(distant.size() == 1);
+    for (const auto& a : nearby) {
+        CHECK(airports.island().ground(a.at(a.length * 0.5, 0.0)) == doctest::Approx(a.height));
+        CHECK(airports.island().ground(a.gate()) == doctest::Approx(a.height));
+    }
+    CHECK(std::abs(airports.island().ground({5500.0, 300.0}) -
+                   airports.island().ground({6200.0, 300.0})) > 5.0);
+
+    const town::Plan dirt(frame, town::Showcase::Dirt);
+    const auto dirtCounts = countBuildings(dirt);
+    int occupied = 0;
+    for (const int count : dirtCounts) {
+        CHECK(count > 0);
+        occupied += count;
+    }
+    CHECK(double(occupied) / double(dirt.plots().size()) == doctest::Approx(0.5).epsilon(0.15));
+    for (const auto& road : dirt.roads().roads) {
+        CHECK(road.dirt);
+        REQUIRE(road.pts.size() > 2);
+        CHECK(std::any_of(road.pts.begin(), road.pts.end(), [&](glm::dvec2 p) {
+            return town::segmentDistance(p, road.pts.front(), road.pts.back()) > 3.0;
+        }));
+    }
 }

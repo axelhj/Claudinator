@@ -32,6 +32,8 @@ class Plan {
 public:
     explicit Plan(std::uint64_t seed);
     explicit Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan = {});
+    Plan(const RegionFrame& frame, Showcase showcase);
+    Showcase showcase() const { return showcase_; }
     const CityPlan& cityPlan() const { return cityPlan_ ? *cityPlan_ : defaultCityPlan(); }
 
     const RegionFrame& frame() const { return frame_; }
@@ -50,6 +52,7 @@ public:
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
     const std::vector<Town>& towns() const { return towns_; }  // the home town first
     const std::vector<Airfield>& airfields() const { return airfields_; }
+    std::vector<Airfield> showcaseAirfields(glm::dvec2 lo, glm::dvec2 hi) const;
     bool onRunway(glm::dvec2 p, double margin = 0.0) const {  // or an apron (Airfield::paved)
         for (const Airfield& a : airfields_)
             if (a.paved(p, margin)) return true;
@@ -92,6 +95,7 @@ public:
 
 private:
     std::shared_ptr<const CityPlan> cityPlan_;
+    Showcase showcase_ = Showcase::None;
     RegionFrame frame_;
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;

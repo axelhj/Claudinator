@@ -314,6 +314,10 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
     c.asphalt = {Material::Asphalt, glm::vec3(0.88f + 0.26f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
+    if (r.dirt) {
+        c.asphalt = {Material::DirtTrack, {1.0f, 0.92f, 0.80f}};
+        lines.clear();
+    }
     const double shift = double((h >> 32) % 4096);
     double at = 0.0;  // arc length at pts[i]
     for (std::size_t i = 0; i < r.pts.size(); ++i) {

@@ -56,6 +56,7 @@ struct Road {
     std::vector<float> grade{};
     std::vector<glm::dvec2> pins{};  // (arc, height over the grade): ends and junctions, ascending
     bool continental = false;  // roads planned beyond the original local network
+    bool dirt = false;
     double gradeAt(double s) const;  // s: arc length
     // Half the road corridor: carriageway + sidewalk each side.
     double halfCorridor() const { return width * 0.5 + sidewalk; }

@@ -97,6 +97,8 @@ public:
     World(const town::RegionFrame& frame, int threads, bool far = true, bool profile = false,
           std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now());
 
+    World(const town::RegionFrame& frame, int threads, town::Showcase showcase);
+
     // Camera = region-local xz. The renderer reports where cell coverage is already complete.
     // Without a callback, uploads are assumed to provide coverage immediately.
     using CellCoverage = std::function<bool(grid::CellCoord)>;

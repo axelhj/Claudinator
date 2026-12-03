@@ -7,6 +7,7 @@
 #include "terrain_outer.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
+#include "showcase_view.hpp"
 #include "views.hpp"
 
 #include <chrono>
@@ -189,6 +190,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         }
     }
     const auto& plan = game.world.plan();
+    if (name == "showcase-shops" && plan.showcase() == town::Showcase::Industry)
+        return showcaseShopView(plan, view);
     if (name == "farm-track") {
         const glm::dvec2 anchor(view.pos.x, view.pos.z);
         double best = 1e18;
@@ -281,9 +284,10 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     views::placeView(camera, regionalView(game, view), island);
 }
 
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup) {
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase) {
     const auto started = std::chrono::steady_clock::now();
-    auto game = std::make_unique<Game>(frame, threads, timeStartup);
+    auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads, timeStartup)
+                                                : std::make_unique<Game>(frame, threads, showcase);
     if (timeStartup)
         std::printf("world and gameplay data ready in %.2f s\n",
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());

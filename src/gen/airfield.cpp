@@ -58,7 +58,9 @@ void runway(const Ctx& c, int lod) {
     // Edge lines, centre line dashes (30 m in every 50), threshold bars and aiming points.
     for (double u = -half; u < half - 1e-6; u += kTile)
         for (const double s : {-1.0, 1.0}) c.paint(u, std::min(u + kTile, half), s * (w - 1.2) - 0.45, s * (w - 1.2) + 0.45);
-    for (double u = -half + 140.0; u + 30.0 <= half - 140.0; u += 50.0) c.paint(u, u + 30.0, -0.45, 0.45);
+    const double threshold = std::min(140.0, half * 0.42);
+    for (double u = -half + threshold; u + 30.0 <= half - threshold; u += 50.0)
+        c.paint(u, u + 30.0, -0.45, 0.45);
     const int bars = a.military ? 6 : 4;  // each side of the centre line
     for (const double e : {-1.0, 1.0}) {
         const double u0 = e * (half - 6.0), u1 = e * (half - 36.0);
@@ -67,7 +69,8 @@ void runway(const Ctx& c, int lod) {
                 const double v = s * (3.0 + (w - 6.0) * (i + 0.5) / bars);
                 c.paint(std::min(u0, u1), std::max(u0, u1), v - 0.9, v + 0.9);
             }
-        const double am = e * (half - (a.military ? 400.0 : 300.0)), al = a.military ? 22.0 : 15.0;
+        const double am = e * (half - std::min(a.military ? 400.0 : 300.0, half * 0.8));
+        const double al = a.military ? 22.0 : 15.0;
         for (const double s : {-1.0, 1.0}) c.paint(am - al, am + al, s * w * 0.32 - w * 0.09, s * w * 0.32 + w * 0.09);
     }
 }
@@ -162,7 +165,9 @@ Hangar hangarOf(const town::Airfield& a) {
 
 void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
-    for (const town::Airfield& a : plan.airfields()) {
+    const auto local = plan.showcaseAirfields(origin - 190.0, origin + grid::kCellSize + 190.0);
+    const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
+    for (const town::Airfield& a : airfields) {
         const double reach = a.length * 0.5 + town::kPadEnd + a.apronTo() + grid::kCellSize;
         if (glm::length(origin + grid::kCellSize * 0.5 - a.centre) > reach) continue;
         const Ctx c{a, cell, origin, out};

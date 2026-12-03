@@ -21,7 +21,6 @@
 #include "sounds.hpp"
 #include "speaker.hpp"
 #include "street_benchmark.hpp"
-#include "terrain.hpp"
 #include "views.hpp"
 #include "world.hpp"
 #include <SDL3/SDL.h>
@@ -63,7 +62,8 @@ bool run(const Options& opt) {
         return false;
     }
     const unsigned regionId = opt.region.value_or(0u);
-    const town::RegionFrame region = town::catalogue(opt.seed)[regionId];
+    const town::RegionFrame region = opt.showcase == town::Showcase::None ? town::catalogue(opt.seed)[regionId]
+        : showcaseFrame(opt.seed, opt.showcase);
     if (!opt.map.empty()) return savePlanMaps(opt, region);
     Teardown teardown;
     SDL_Window* window = openWindow(opt, teardown);
@@ -75,8 +75,8 @@ bool run(const Options& opt) {
     const auto loading = [&] { loadingFrame(window, quitAsked); };
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, showImmediately, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately && opt.frames >= 0](town::RegionFrame frame, const View& pose, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup); });
+    const auto startGame = [threads, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately && opt.frames >= 0](town::RegionFrame frame, const View& pose, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup, showcase); });
     };
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;

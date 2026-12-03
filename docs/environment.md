@@ -46,6 +46,34 @@ Far tiles use the streamed building placements and simplify the buildings and
 roads. At the broadest ranges, the major roads and land colours carry the city
 outline.
 
+## City algorithm showcase
+
+`--showcase` selects a seeded layout for `--shot`. Oblique views look across
+rolling terrain and winding roads. The highway preset joins 4,433 curved links
+on seed 42. Farm lots use small barns and farmhouses. The industrial preset splits
+its lots evenly between brick warehouses and shops. The airport preset has
+15,007,876 short-airstrip sites on 420 m spacing across the large map. Cells
+generate runways and aprons from their local site coordinates. The terrain is
+graded around each runway and apron and blends back into the hills. The dirt
+preset builds on about half the lots, using equal weights for every building
+type and dirt for every road.
+
+Run these commands from the repository root with the Release build. The two
+industrial captures use the same seed and layout.
+
+```bash
+./build/release/town.exe --seed 42 --showcase highways --view showcase-highways --shot docs/checkpoints/97-highways.png
+./build/release/town.exe --seed 42 --showcase farms --view showcase-farms --shot docs/checkpoints/97-farms.png
+./build/release/town.exe --seed 42 --showcase industry --view showcase-industry --shot docs/checkpoints/97-industry.png
+./build/release/town.exe --seed 42 --showcase industry --view showcase-shops --shot docs/checkpoints/97-shops.png
+./build/release/town.exe --seed 42 --showcase airports --view showcase-airports --shot docs/checkpoints/97-airports.png
+./build/release/town.exe --seed 42 --showcase dirt --view showcase-dirt --shot docs/checkpoints/97-dirt.png
+```
+
+[Highways](checkpoints/97-highways.png) · [Farms](checkpoints/97-farms.png) ·
+[Industry](checkpoints/97-industry.png) · [Shop signs](checkpoints/97-shops.png) ·
+[Airports](checkpoints/97-airports.png) · [Dirt roads](checkpoints/97-dirt.png)
+
 ## Roads
 
 Sidewalks and kerbs follow bends and join around intersections and turning circles.

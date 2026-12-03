@@ -14,12 +14,8 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kCoastNoise = 0.27;  // max coast wobble as a fraction of the radius
 constexpr double kShelf = 250.0;      // m offshore where the sea floor steepens
 constexpr double kBlend = 700.0;     // landscape transition width, m
-// Shores further out at sea than this are only bounded, not computed (their sea floor is
-// almost level there, and the other landmass decides the height).
 constexpr double kFarBound = -3000.0;
 
-// Per landscape: shore ramp width (m) and slope over it. Long and gentle on the plain (the
-// beach), short and steep in the mountains (cliffs straight into the sea).
 constexpr std::array<double, kLandscapes> kRampWidth{700.0, 300.0, 80.0};
 constexpr std::array<double, kLandscapes> kRampSlope{0.010, 0.05, 0.4};
 
@@ -181,11 +177,13 @@ double Island::outerShore(glm::dvec2 at) const {
     return connectedWorld_ ? outer::continentalShore(seed_, at, mainCentre_, -beachDir_) : outer::shore(seed_, at);
 }
 double Island::shore(glm::dvec2 xz) const {
+    if (groundProfile_) return 1000.0;
     double t = 0.0;
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
     return std::max(core, outerShore(xz));
 }
 double Island::ground(glm::dvec2 xz) const {
+    if (groundProfile_) return groundProfile_(seed_, xz);
     const double r = glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
     const auto coastGround = [&] {
@@ -321,6 +319,7 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
 }
 
 Sample Island::sample(glm::dvec2 xz) const {
+    if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
     const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))

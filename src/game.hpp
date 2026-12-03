@@ -38,6 +38,10 @@ struct Game {
         const double span = (free || play.flying()) && tile ? world.plan().metro().metros()[tile->metro].radius * 1.9 : 2500.0;
         map.toggle(at, span);
     }
+    Game(const town::RegionFrame& frame, int threads, town::Showcase showcase)
+        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
+          play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
+
     int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
     void arrive(int station, Camera& camera) {
         if (!play.spawnAtStation(station) || play.spawned()) return;

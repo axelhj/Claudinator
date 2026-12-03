@@ -11,8 +11,14 @@
 namespace views {
 
 // Heights are above the ground under each point (see placeView).
-struct View { const char* name; glm::vec3 pos, target; };
+struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 constexpr View kViews[] = {
+    {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},
+    {"showcase-farms", {-800.0f, 105.0f, 850.0f}, {290.0f, 44.0f, -560.0f}, 63.0f},
+    {"showcase-industry", {-435.0f, 115.0f, 710.0f}, {130.0f, 48.0f, -470.0f}, 63.0f},
+    {"showcase-shops", {0.0f, 1.7f, 0.0f}, {0.0f, 3.2f, -14.0f}},
+    {"showcase-airports", {-200.0f, 175.0f, 530.0f}, {440.0f, 65.0f, -2650.0f}, 65.0f},
+    {"showcase-dirt", {-570.0f, 175.0f, 810.0f}, {240.0f, 45.0f, -560.0f}, 65.0f},
     {"garage", {33.0f, 20.0f, 39.0f}, {0.0f, 5.0f, 0.0f}},
     {"garage-deck", {0.0f, 5.15f, 11.5f}, {2.5f, 4.4f, -10.0f}},
     {"parking", {20.0f, 19.0f, 25.0f}, {0.0f, 0.4f, -2.0f}},
@@ -124,6 +130,7 @@ inline void placeView(Camera& cam, const View& v, const terrain::Island& island)
     const auto lift = [&](glm::vec3 p) {
         return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
     };
+    cam.fovY = glm::radians(v.fov);
     cam.pos = lift(v.pos);
     cam.lookAt(lift(v.target));
 }

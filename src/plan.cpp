@@ -129,6 +129,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
 }
 
 Land Plan::land(glm::dvec2 p) const {
+    if (showcase_ != Showcase::None) return {.cultivation = 0.0};
     Land cover = landAt(island_, roads_, p);
     const auto tile = layoutAt(p);
     if (cover.cultivation < .5 && !metro_.tile(tile) && settlementDistrict(*this, tile) == District::Farmstead) {

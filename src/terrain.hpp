@@ -71,6 +71,8 @@ public:
     double farShore(glm::dvec2 xz) const;   // the second island alone
     // The walkable ground: height() with a raised coast, levelled plaza and pads, and railway cuttings.
     double ground(glm::dvec2 xz) const;
+    using GroundProfile = double (*)(std::uint64_t, glm::dvec2);
+    void setGroundProfile(GroundProfile profile) { groundProfile_ = profile; }
     void extendMainland() { connectedWorld_ = true; }
     void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
     void carve(Cut cut) { cut_ = std::move(cut); }        // the railway's cuttings (terrain_cut.hpp)
@@ -120,6 +122,7 @@ private:
 
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
+    GroundProfile groundProfile_ = nullptr;
     bool connectedWorld_ = false;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};

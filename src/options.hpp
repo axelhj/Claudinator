@@ -45,6 +45,7 @@
 struct Options {
     std::uint32_t seed = 42;
     std::optional<unsigned> region;
+    town::Showcase showcase = town::Showcase::None;
     std::string view = "default";
     std::string shot, map;  // empty = interactive / no island map
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
@@ -62,6 +63,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
+    "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --off shadows,mullions,interior,painted\n"
     "  --flyover  --flyover-descent  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
@@ -114,7 +116,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
         else if (a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
-                 a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time") {
+                 a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
             bool ok = true;
@@ -123,6 +125,15 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 unsigned region = 0;
                 ok = number(v, region) && region < town::kRegionCount;
                 if (ok) o.region = region;
+            }
+            else if (a == "--showcase") {
+                const std::string_view name = v;
+                if (name == "highways") o.showcase = town::Showcase::Highways;
+                else if (name == "farms") o.showcase = town::Showcase::Farms;
+                else if (name == "industry") o.showcase = town::Showcase::Industry;
+                else if (name == "airports") o.showcase = town::Showcase::Airports;
+                else if (name == "dirt") o.showcase = town::Showcase::Dirt;
+                else ok = false;
             }
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--mission") ok = number(v, o.mission);
@@ -143,6 +154,10 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             return bad("unknown flag", argv[i]);
         }
     }
+    if (o.showcase != town::Showcase::None &&
+        (o.shot.empty() || !o.map.empty() || o.play || !o.act.empty() || o.flyover || o.lineup ||
+         o.streetBenchmark || o.frames >= 0 || o.region || o.mission >= 0))
+        return bad("requires a standalone --shot", "--showcase");
     if (o.captureFades && (!o.flyover || o.shot.empty()))
         return bad("requires a flyover and --shot", "--capture-fades");
     if (o.streetBenchmark) {
