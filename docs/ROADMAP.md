@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 114a.
+Last implemented step is 116a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -54,7 +54,7 @@ in front of a compact, varied skyline.
 | 113b. Fields and settlement edges | Fit irregular fields and pasture around the groves, industrial yards and suburban gardens. Keep crop rows readable on foot and cover consistent on approach. Match the layered woodland and clearings in the village reference. |
 | 114b. Building forms and skyline | Concentrate tall towers in selected clusters. Measure storey counts and landmark spacing on seed 42. Add varied podiums, stepped masses, roofs, materials and heights to the broader mix of low-rise blocks, houses and industrial halls. |
 | 115. Waterfront composition | Build a tree-lined public bank, a small pavilion, park paths and a bridge approach. Balance warm masonry, cool glass and vivid planting with open water and a skyline visible across it. Compare waterline, silhouettes and color with the city reference. |
-| 116. Performance and world verification | Target at least 100 FPS average at 1920 × 1080 on the RTX 3050 Laptop GPU on the live street pass, with p99 at or below 16.7 ms. Measure the issue-view countryside flight, city arrival, foliage and near-cloud passes too. Profile coverage, shadow and geometry cost and planning time, then repeat across seeds and regions. |
+| 116b. Performance and world verification | Target at least 100 FPS average at 1920 × 1080 on the RTX 3050 Laptop GPU on the live street pass, with p99 at or below 16.7 ms. Reduce the measured mesh and shadow costs. Measure the issue-view countryside flight, foliage and near-cloud passes, then repeat across seeds and regions. |
 
 Run the same street route, seed, resolution and actor settings before and after
 changes. Record the 55 and 47 FPS issue views separately from the benchmark.

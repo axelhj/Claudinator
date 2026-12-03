@@ -11,6 +11,18 @@ On the RTX 3050 Laptop GPU at 1920 × 1080, the seed 42 pass went from
 relief, haze, lake and cumulus changes. Cloud rendering averaged 0.56 ms
 before and 0.54 ms after. These are individual runs on the same laptop.
 
+With the playtest changes, the same RTX 3050 street pass averaged 75 FPS
+at 1920 × 1080 with 20 active traffic cars and 40 pedestrians. Frame time
+averaged 13.28 ms with a 15.27 ms p99 and a 16.03 ms maximum. Opaque meshes
+averaged 5.25 ms and their shadows took 3.76 ms. The clouds averaged
+0.61 ms. The seed 42 world plan built in 4.05 s in Release and 5.65 s
+in Debug in the isolated planning test.
+
+On the same GPU, the 520 m/s mainland descent averaged 115 FPS with a
+20.95 ms p99. Its final kilometre averaged 70 FPS with a 23.08 ms p99.
+Streaming averaged 1.16 MiB of uploads per frame in that last kilometre,
+with a 12.13 MiB peak. [Descent capture](checkpoints/116a-descent.png).
+
 | Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |
