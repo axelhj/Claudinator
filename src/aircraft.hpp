@@ -38,6 +38,7 @@ struct FlightInput {
     float roll = 0.0f;      // -1 left .. 1 right
     float rudder = 0.0f;    // -1 left .. 1 right (and the nose wheel)
     bool brake = false;     // wheel brakes; the airbrake in the air
+    bool aerobatic = false;  // hold Shift for body-axis cyclic rates
     bool piloted = false;   // someone at the controls (a helicopter's rotor spins up)
 };
 

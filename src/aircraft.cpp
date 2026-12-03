@@ -251,14 +251,16 @@ void Aircraft::rotor() {
     f -= vh * (cd * speed + linear + .24f * coasting * m);
     bi.AddForce(body_, toJolt(f));
     if (wheels_ > 0) return;
-    // The stick tilts it (kHeliTiltRate) up to kHeliTilt; let go, it holds the tilt it has.
-    const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f)), bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
-    const auto rate = [&](float stick, float now, float sign) {  // toward stick * tilt, at most kHeliTiltRate
-        if (std::abs(stick) < 0.1f) {
-            const float held = glm::mix(std::clamp(now, -tilt, tilt), 0.0f, coasting);
-            return std::clamp((held - now) * 3.0f * sign, -kHeliTiltRate, kHeliTiltRate);
-        }
-        return std::clamp((stick * tilt - now) * 3.0f, -kHeliTiltRate, kHeliTiltRate) * std::abs(stick) * sign;
+    // Body-axis cyclic rates retain their direction past vertical and inverted.
+    // Close to the ground, keep attitude control for takeoff and landing.
+    const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
+    const float bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
+    const auto rate = [&](float stick, float angle, float sign) {
+        const float held = glm::mix(std::clamp(angle, -tilt, tilt), 0.0f, coasting);
+        const float desired = std::abs(stick) < .1f ? held : stick * tilt;
+        const float lowRate = std::clamp((desired - angle) * 3.0f * sign, -kHeliTiltRate, kHeliTiltRate);
+        if (in_.aerobatic) return sign * stick * 1.45f;
+        return std::abs(stick) < .1f ? lowRate : lowRate * std::abs(stick);
     };
     const glm::vec3 target(rate(in_.pitch, pitch, -1.0f), -in_.rudder * spec_.yawRate, rate(in_.roll, bank, 1.0f));
     glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));

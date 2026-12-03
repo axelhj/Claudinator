@@ -60,6 +60,7 @@ inline phys::FlightInput readFlightInput() {
     in.pitch = float(k[SDL_SCANCODE_DOWN]) - float(k[SDL_SCANCODE_UP]);
     in.roll = float(k[SDL_SCANCODE_RIGHT]) - float(k[SDL_SCANCODE_LEFT]);
     in.rudder = float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
+    in.aerobatic = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
     in.brake = k[SDL_SCANCODE_SPACE];
     return in;
 }

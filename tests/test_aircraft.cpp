@@ -284,3 +284,23 @@ TEST_CASE("a plane taxis upright, brakes at idle and backs up only on its wheels
     CHECK(plane.power() == doctest::Approx(-.1f));
     CHECK(glm::dot(plane.velocity(), plane.forward()) < -.7f);
 }
+
+TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
+    const auto& land = plan42().island();
+    for (bool roll : {false, true}) {
+        phys::World world;
+        phys::Aircraft heli(world, gen::Craft::Heli, land, {0, 1000, 0}, 0.0f);
+        REQUIRE(run(world, heli, {.throttle = .45f, .piloted = true}, 4.0f));
+        const phys::FlightInput input{.pitch = roll ? 0.0f : 1.0f, .roll = roll ? 1.0f : 0.0f,
+                                      .aerobatic = true, .piloted = true};
+        float lowest = 1.0f;
+        bool recovered = false;
+        for (int i = 0; i < 60 && !recovered; ++i) {
+            REQUIRE(run(world, heli, input, .1f));
+            const float up = heli.body(1.0f)[1].y;
+            lowest = std::min(lowest, up);
+            recovered = lowest < -.95f && up > .95f;
+        }
+        CHECK(recovered);
+    }
+}
