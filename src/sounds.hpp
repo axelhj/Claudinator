@@ -27,6 +27,7 @@ public:
 
 private:
     void car(const Play& play, audio::Mixer& m);
+    void pilotEngine(const Play& play, audio::Mixer& m);
     void traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
     void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
     void steps(const Play& play, audio::Mixer& m);
@@ -40,6 +41,7 @@ private:
     int shots_ = 0;
     std::size_t blasts_ = 0;  // explosions heard
     int engine_ = 0, squeal_ = 0;  // the driven car's
+    int pilotEngine_ = 0;
     int train_ = 0;                // the nearest train's
     std::array<int, 4> ambience_{};  // wind, surf, birds, hum
     struct Slot {

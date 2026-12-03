@@ -55,6 +55,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);
+    pilotEngine(play, m);
     std::vector<traffic::Obstacle> cars;
     play.traffic().obstacles(cars);
     traffic(cars, camera.pos, m);
@@ -80,7 +81,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
 }
 
 void Sounds::quiet(audio::Mixer& m) {
-    for (int* id : {&engine_, &squeal_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int* id : {&engine_, &squeal_, &pilotEngine_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -104,6 +105,30 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
     as<audio::Squeal>(m, squeal_)->set(v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f);
+}
+
+void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
+    glm::vec3 at(0.0f);
+    float rpm = 0.0f, load = 0.0f, range = 300.0f;
+    if (const auto* aircraft = play.plane()) {
+        const float throttle = aircraft->throttle();
+        at = aircraft->position();
+        rpm = aircraft->heli() ? 780.0f * throttle : 650.0f + 2150.0f * throttle;
+        load = aircraft->power();
+        range = aircraft->heli() ? 440.0f : 650.0f;
+    } else if (const auto* boat = play.boat(); boat && boat->kind() == gen::BoatKind::Motor) {
+        at = boat->position() - boat->forward() * 2.8f;
+        load = glm::clamp(glm::length(boat->velocity()) / 12.0f, 0.0f, 1.0f);
+        rpm = 700.0f + 3800.0f * load;
+    }
+    if (rpm < 100.0f) {
+        m.stop(pilotEngine_);
+        pilotEngine_ = 0;
+        return;
+    }
+    if (!m.playing(pilotEngine_)) pilotEngine_ = m.play(std::make_unique<audio::Engine>(seed()), at, .76f, range);
+    m.move(pilotEngine_, at);
+    if (auto* engine = as<audio::Engine>(m, pilotEngine_)) engine->set(rpm, load);
 }
 
 void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m) {

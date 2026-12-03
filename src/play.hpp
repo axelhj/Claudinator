@@ -85,6 +85,7 @@ public:
     // Traffic::kJackSpeed: its driver is pulled out), or out of the one driven. False if
     // neither (or while getting in or out).
     bool toggleCar(float reach = Cars::kReach);
+    const phys::Boat* boat() const { return boats_.driven(); }
     bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
     // Getting in or out (the car held on its handbrake); false once seated, or on foot.
     bool boarding() const { return board_ && !board_->seated(); }
