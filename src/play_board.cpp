@@ -138,6 +138,27 @@ boarding::Person Play::boardPose(const glm::mat4& body) const {
     return p;
 }
 
+void Play::boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& skin) const {
+    animator_->skin(0.0f, skin);
+    if (person.act != anim::Act::GetIn && person.act != anim::Act::Sit) return;
+    const auto cabin = gen::carCabin(cars_.drivenModel());
+    const float inside = 1.0f - glm::smoothstep(cabin.hinge.x - .06f, cabin.hinge.x + .28f, person.at.x);
+    if (inside <= 0.0f) return;
+    float crown = 0.0f;
+    const float shoulder = people_->look(0).build.height * .8f;
+    for (const auto& v : people_->close().front()) {
+        if (v.pos.y < shoulder) continue;
+        float y = 0.0f;
+        for (int i = 0; i < 4; ++i)
+            if (v.weights[i] > 0.0f) y += (skin[v.joints[i]] * glm::vec4(v.pos, 1.0f)).y * v.weights[i];
+        crown = std::max(crown, y);
+    }
+    const float clearance = cabin.seat.y + cabin.headroom - person.at.y;
+    const float scale = glm::mix(1.0f, std::clamp(clearance / std::max(crown, .01f), .1f, 1.0f), inside);
+    const auto fit = glm::scale(glm::mat4(1.0f), {1.0f, scale, 1.0f});
+    for (auto& joint : skin) joint = fit * joint;
+}
+
 void Play::inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) {
     feet = glm::dvec3(body * glm::vec4(p.at, 1.0f));
@@ -257,4 +278,45 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
     cars_.draws(world_.alpha(), out);
     if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
     traffic_.draws(world_.alpha(), out);
+}
+
+bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
+    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
+    joints.clear();
+    if (boating()) return boatHelm(feet, joints);
+    if (board_) {
+        if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
+        const auto& car = *cars_.driven();
+        const glm::mat4 frame = car.body(world_.alpha());
+        if (driving() || board_->stage() == boarding::Stage::OpenOut) {
+            atWheel(cars_.drivenModel(), car.steering(), 0, frame, feet, joints);
+        } else {
+            std::vector<glm::mat4> pose;
+            const auto person = boardPose(frame);
+            boardingSkin(person, pose);
+            inCar(frame, person, pose, feet, joints);
+        }
+        return true;
+    }
+    if (doll_) {  // from the parts, relative to the hips
+        std::vector<glm::mat4> nodes;
+        doll_->nodes(nodes);
+        const glm::vec3 o = doll_->hips();
+        const glm::mat4 back = glm::translate(glm::mat4(1.0f), -o);
+        for (const anim::Joint& j : people_->rig(0).joints) joints.push_back(back * nodes[std::size_t(j.node)] * j.inverseBind);
+        joints.push_back(glm::mat4(0.0f));
+        feet = glm::dvec3(o);
+        return true;
+    }
+    feet = player_->drawnPosition(world_.alpha());
+    animator_->skin(player_->yaw(), joints);
+    return true;
+}
+
+glm::vec3 Play::drawnFeet() const {
+    if (board_) {
+        const glm::mat4 body = cars_.driven()->body(world_.alpha());
+        return glm::vec3(body * glm::vec4(boardPose(body).at, 1.0f));
+    }
+    return player_ ? player_->drawnFeet(world_.alpha()) : glm::vec3(0.0f);
 }

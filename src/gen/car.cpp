@@ -150,7 +150,9 @@ CarParts carParts(Model model, bool interior) {
 glm::vec3 carEye(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
-    return {c.seatX, std::min(c.seatTop + 0.62f, s.roof - 0.17f), c.frontBack + 0.1f};
+    const float z = c.frontBack + 0.19f;
+    const float ceiling = sectionAt(s, z).roof - .155f;
+    return {c.seatX, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
 }
 
 CarCabin carCabin(Model model) {

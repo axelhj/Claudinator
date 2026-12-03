@@ -85,9 +85,9 @@ public:
     // Traffic::kJackSpeed: its driver is pulled out), or out of the one driven. False if
     // neither (or while getting in or out).
     bool toggleCar(float reach = Cars::kReach);
-    const phys::Boat* boat() const { return boats_.driven(); }
     bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
     bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
+    const phys::Boat* boat() const { return boats_.driven(); }
     // Getting in or out (the car held on its handbrake); false once seated, or on foot.
     bool boarding() const { return board_ && !board_->seated(); }
     void setDrive(const phys::DriveInput& in) { drive_ = in; }
@@ -234,6 +234,7 @@ private:
     void atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) const;
     boarding::Person boardPose(const glm::mat4& body) const;
+    void boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& skin) const;
     static int driverLook(int car);  // a traffic car's driver's variant
 
     const town::Plan& plan_;

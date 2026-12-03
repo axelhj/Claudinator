@@ -87,3 +87,5 @@ The motorboat planes bow-up under acceleration and can lift off wave crests.
 Aircraft and motorboat engines follow their position and change pitch with power or speed.
 
 Exterior boat cameras show the player seated at the helm.
+
+The driving view clears the steering wheel. [Vehicle and house captures](checkpoints/94-vehicle-and-house.png)
