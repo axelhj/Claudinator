@@ -11,6 +11,7 @@ explores on foot or by car, aircraft, boat or train, with traffic and pedestrian
 nearby. On foot the player can enter buildings, pick up weapons and fight.
 Pedestrians who fall after being shot stay down while the area is active. The player
 respawns after death, and pedestrians can still recover from other knockdowns.
+E exits moving vehicles, including aircraft in flight.
 Each seed has 75 missions in five series, including timed checkpoint runs, deliveries
 and taxi fares. The game tracks completion per seed and awards a trophy at 100%.
 

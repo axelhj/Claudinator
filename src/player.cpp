@@ -46,11 +46,11 @@ bool Player::onGround() const {
     return character_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
 }
 
-void Player::teleport(glm::dvec3 feet) {
+void Player::teleport(glm::dvec3 feet, glm::vec3 velocity) {
     character_->SetPosition(toJoltPos(feet));
-    character_->SetLinearVelocity(JPH::Vec3::sZero());
+    character_->SetLinearVelocity(toJolt(velocity));
     previous_ = feet;
-    wish_ = glm::vec3(0.0f);
+    wish_ = {velocity.x, 0.0f, velocity.z};
 }
 
 void Player::step(const PlayerInput& in, float dt) {

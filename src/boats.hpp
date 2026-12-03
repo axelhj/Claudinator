@@ -17,7 +17,7 @@ public:
 
     bool enter(glm::dvec3 feet, float seconds);
     bool hijack(float seconds);
-    std::optional<glm::vec3> leave();
+    std::optional<glm::dvec3> leave();
     void abandon() { driven_ = nullptr; }
     const phys::Boat* driven() const { return driven_; }
     void stream(glm::dvec2 focus, float seconds);

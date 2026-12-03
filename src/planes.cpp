@@ -74,10 +74,10 @@ bool Planes::enter(glm::vec3 feet) {
 
 std::optional<glm::vec3> Planes::leave() {
     const phys::Aircraft* a = flown();
-    if (!a || (!a->onGround() && !a->crashed())) return std::nullopt;
+    if (!a) return std::nullopt;
     flown_ = -1;
     input_ = {};
-    return a->door();
+    return a->onGround() || a->crashed() ? a->door() : glm::vec3(a->body(1.0f) * glm::vec4(a->spec().door, 1.0f));
 }
 
 void Planes::toggleGear() {

@@ -160,7 +160,8 @@ bool run(const Options& opt) {
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
-                        if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
+                        if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();
+                        else if (play.atTicketMachine()) tickets.show(world.plan()), captured = rightHeld = false;
                         else game->interact();
                     }
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();

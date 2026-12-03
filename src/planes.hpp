@@ -31,7 +31,7 @@ public:
     // By the news station's door or roof hut (within kLift): the feet at the other.
     std::optional<glm::vec3> lift(glm::vec3 feet) const;
     bool enter(glm::vec3 feet);    // into the plane whose door is within kReach
-    std::optional<glm::vec3> leave();  // the feet by the door; none while off the ground
+    std::optional<glm::vec3> leave();  // the feet beside the aircraft at its current altitude
     void abandon() { flown_ = -1, input_ = {}; }  // the player put elsewhere (a respawn)
     bool flying() const { return flown_ >= 0; }
     const phys::Aircraft* flown() const { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }

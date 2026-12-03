@@ -71,22 +71,25 @@ bool Boats::hijack(float seconds) {
     return true;
 }
 
-std::optional<glm::vec3> Boats::leave() {
-    if (!driven_ || glm::length(driven_->velocity()) > 2.1f) return {};
-    const auto p = driven_->position(), f = driven_->forward();
-    const glm::vec3 right(f.z, 0, -f.x);
-    float best = 30.0f;
-    std::optional<glm::vec3> exit;
-    for (float lateral : {-3.6f, -2.0f, 2.0f, 3.6f})
-        for (float longitudinal : {-2.65f, 0.0f, 2.65f}) {
-            auto reach = p + right * lateral + glm::vec3(f.x, 0, f.z) * longitudinal;
-            const float floor = world_.groundBelow(reach.x, reach.z, p.y + 2.6f, 0.15f);
-            if (floor <= 0.15f) continue;
-            reach.y = floor + 0.06f;
-            const float distance = glm::distance(p, reach);
-            if (distance < best) best = distance, exit = reach;
-        }
-    if (exit) driven_ = nullptr;
+std::optional<glm::dvec3> Boats::leave() {
+    if (!driven_) return {};
+    const auto p = driven_->precisePosition();
+    const glm::mat4 body = driven_->body(1.0f);
+    const glm::dvec3 right(body[0]), forward(body[2]);
+    const double side = gen::boatSize(driven_->kind()).beam * 0.5 + 0.8;
+    glm::dvec3 exit = p + right * side + glm::dvec3(0.0, 0.65, 0.0);
+    double best = 30.0;
+    if (glm::length(driven_->velocity()) < 2.1f)
+        for (double lateral : {-3.6, -2.0, 2.0, 3.6})
+            for (double longitudinal : {-2.65, 0.0, 2.65}) {
+                auto reach = p + right * lateral + forward * longitudinal;
+                const float floor = world_.groundBelow(reach.x, reach.z, float(p.y) + 2.6f, 0.15f);
+                if (floor <= 0.15f) continue;
+                reach.y = floor + 0.06f;
+                const double distance = glm::distance(p, reach);
+                if (distance < best) best = distance, exit = reach;
+            }
+    driven_ = nullptr;
     return exit;
 }
 

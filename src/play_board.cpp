@@ -10,16 +10,24 @@
 
 bool Play::toggleCar(float reach) {
     if (!player_ || down() || boarding()) return false;
-    if (riding_ >= 0) {  // off at a stop, onto the platform
-        if (trains_.trains()[std::size_t(riding_)].stopped < 0) return false;
-        player_->teleport(trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f));
+    if (riding_ >= 0) {
+        const auto& train = trains_.trains()[std::size_t(riding_)];
+        glm::vec3 feet = trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f);
+        glm::vec3 velocity(0.0f);
+        if (train.stopped < 0) {
+            const auto pose = trains_.car(train, 0);
+            feet += pose.rot[0] * std::copysign(0.9f, glm::dot(feet - glm::vec3(pose.pos), pose.rot[0]));
+            velocity = pose.rot[2] * float(std::abs(train.speed));
+        }
+        player_->teleport(feet, velocity);
         riding_ = -1;
         return true;
     }
     if (boating()) {
+        const glm::vec3 velocity = boats_.driven()->velocity();
         const auto feet = boats_.leave();
-        if (feet) player_->teleport(*feet);
-        return feet.has_value() || boats_.hijack(waterTime_.value_or(float(time_)));
+        if (feet) player_->teleport(*feet, velocity);
+        return feet.has_value();
     }
     if (!cars_.driving() && !planes_.flying() && boats_.enter(player_->position(), waterTime_.value_or(float(time_)))) {
         aiming_ = false;
@@ -27,8 +35,9 @@ bool Play::toggleCar(float reach) {
     }
     if (!cars_.driving() && !planes_.flying() && board(4.0f)) return true;
     if (planes_.flying()) {
+        const glm::vec3 velocity = planes_.flown()->velocity();
         const auto feet = planes_.leave();
-        if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f));
+        if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f), velocity);
         return feet.has_value();
     }
     if (!cars_.driving() && planes_.enter(player_->feet())) return true;
@@ -37,6 +46,16 @@ bool Play::toggleCar(float reach) {
         return true;
     }
     if (cars_.driving()) {
+        const auto& car = *cars_.driven();
+        const glm::vec3 velocity = car.velocity();
+        if (glm::length(velocity) >= 1.0f) {
+            const glm::mat4 body = car.body(1.0f);
+            const glm::vec3 feet(body * glm::vec4(car.spec().half.x + 0.8f, 0.35f, 0.4f, 1.0f));
+            cars_.leave();
+            clearBoarding();
+            player_->teleport(feet, velocity);
+            return true;
+        }
         boardingStarted_ = false;
         board_ = boarding::Sequence::out(cars_.drivenModel());
         return true;
