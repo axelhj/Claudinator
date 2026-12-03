@@ -2,6 +2,7 @@
 #include "rng.hpp"
 #include "sea.hpp"
 #include "terrain.hpp"
+#include "terrain_relief.hpp"
 
 #include <doctest.h>
 
@@ -186,4 +187,16 @@ TEST_CASE("terrain: the plain rolls into rounded hills away from the town, and s
     CHECK(plain > 1000);
     CHECK(nearHi - nearLo < 12.0);
     CHECK(farHi > 30.0);
+}
+
+TEST_CASE("mainland ridge has a saddle, unequal flanks, and a continuous foothill transition") {
+    const auto h = [](double x, double z) {
+        return terrain::ridgeHeight(42, {x, z}, {0.0, 0.0}, {9500.0, 0.0}, 1200.0, 2.0);
+    };
+    CHECK(h(5300.0, 0.0) > h(3610.0, 0.0) + 150.0);
+    CHECK(h(5300.0, 1450.0) > h(5300.0, -1450.0) + 150.0);
+    CHECK(h(5300.0, 4200.0) < 100.0);
+    for (double z = -4500.0; z < 4500.0; z += 13.0) {
+        CHECK(std::abs(h(5300.0, z) - h(5300.0, z + 0.01)) < 0.08);
+    }
 }

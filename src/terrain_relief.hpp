@@ -1,0 +1,72 @@
+#pragma once
+
+#include "grid.hpp"
+#include "noise.hpp"
+
+#include <glm/glm.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <unordered_set>
+
+namespace terrain {
+
+// Coarse footprints around existing construction. Relief fades out before
+// the protected tiles, so old pads, cuts and grades meet the surrounding land.
+class ReliefMask {
+public:
+    void protect(glm::dvec2 lo, glm::dvec2 hi) {
+        const auto first = glm::ivec2(glm::floor(lo / kPitch)), last = glm::ivec2(glm::floor(hi / kPitch));
+        for (int z = first.y; z <= last.y; ++z)
+            for (int x = first.x; x <= last.x; ++x) protected_.insert(grid::pack(x, z));
+    }
+
+    double weight(glm::dvec2 p) const {
+        if (protected_.empty()) return 0.0;
+        const glm::ivec2 centre(glm::floor(p / kPitch));
+        if (protected_.contains(grid::pack(centre.x, centre.y))) return 0.0;
+        double distance2 = kPitch * kPitch;
+        for (int z = -1; z <= 1; ++z)
+            for (int x = -1; x <= 1; ++x) {
+                if (x == 0 && z == 0) continue;
+                const auto cell = centre + glm::ivec2(x, z);
+                if (!protected_.contains(grid::pack(cell.x, cell.y))) continue;
+                const auto mid = (glm::dvec2(cell) + 0.5) * kPitch;
+                const auto d = glm::max(glm::abs(p - mid) - kPitch * 0.5, 0.0);
+                distance2 = std::min(distance2, glm::dot(d, d));
+            }
+        return glm::smoothstep(0.0, kPitch * kPitch, distance2);
+    }
+
+private:
+    static constexpr double kPitch = 1024.0;
+    std::unordered_set<std::uint64_t> protected_;
+};
+
+// One compact mainland ridge. The curve tapers at both ends. Two broad gaps
+// create saddles, and the wider flank grades into the rolling foothills.
+inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::dvec2 b,
+                          double width, double scale) {
+    const glm::dvec2 axis = b - a;
+    const double length = glm::length(axis);
+    const glm::dvec2 along = axis / length, across(-along.y, along.x);
+    const glm::dvec2 local(glm::dot(p - a, along), glm::dot(p - a, across));
+    const double t = glm::clamp(local.x / length, 0.0, 1.0);
+    const double taper = glm::smoothstep(0.0, 0.26, t) * glm::smoothstep(0.0, 0.26, 1.0 - t);
+    const double foothill = noise::fbm(rng::hash(seed, 0xA552), p / 2450.0, 3);
+    if (taper <= 0.0) return 52.0 + 29.0 * foothill;
+    const double offset = 0.38 * width * taper * std::sin(5.1 * t + a.x / 3900.0);
+    const double slow = noise::fbm(rng::hash(seed, 0xA553), p / 2600.0, 2);
+    const double d = (local.y - offset - 170.0 * slow) / width;
+    const double flank = glm::mix(0.78, 1.45, glm::smoothstep(-0.25, 0.25, d));
+    const double shoulder = d / flank;
+    const double crest = std::exp(-shoulder * shoulder) * taper;
+    if (crest <= 0.002) return 52.0 + 29.0 * foothill;
+    const double aSaddle = (t - 0.38) / 0.075, bSaddle = (t - 0.73) / 0.09;
+    const double saddle = 1.0 - 0.40 * std::exp(-aSaddle * aSaddle) - 0.32 * std::exp(-bSaddle * bSaddle);
+    const double ribs = noise::ridged(rng::hash(seed, 0xA554), glm::dvec2(local.x / 690.0, local.y / 2400.0), 3);
+    const double top = 470.0 + 120.0 * slow + 105.0 * ribs;
+    return 52.0 + 29.0 * foothill + glm::smoothstep(0.002, 0.018, crest) * crest * saddle * scale * top;
+}
+
+}  // namespace terrain

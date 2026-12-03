@@ -446,11 +446,11 @@ void main() {
         color = color * (1.0 - coatF) + coatSpec * kSunColor * kSunIlluminance * NdotL * shadow +
                 occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
     }
-    // Glows are not dimmed at night (daylight.glsl): light from rooms (less gets out at grazing
-    // angles, more on at night) and lamps. Fog is linear in colour, so the fogged glow is the
-    // difference of two fogs.
+    // Glows keep their own brightness at night, attenuated by the same fog as the surface.
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
     if (vMaterial == kLampMaterial) glow += vColor * (kLampGlow * uDaylight.z);
-    vec3 lit = applyFog(color, uCameraPos, vWorldPos);
-    oColor = vec4(nightLight(lit) + applyFog(color + glow, uCameraPos, vWorldPos) - lit, 1.0);
+    vec3 fogRay = vWorldPos - uCameraPos;
+    float fog = fogAmount(uCameraPos, vWorldPos);
+    vec3 lit = mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog);
+    oColor = vec4(nightLight(lit) + (1.0 - fog) * glow, 1.0);
 }

@@ -46,6 +46,20 @@ Far tiles use the streamed building placements and simplify the buildings and
 roads. At the broadest ranges, the major roads and land colours carry the city
 outline.
 
+## Mainland relief and colour
+
+Open mainland ridges taper into lower foothills. Asymmetric slopes, bends and
+saddles vary their width and elevation along the crest. Relief fades around
+existing roads, rail, airfields and settlements so grades and foundations meet
+their surroundings. Ground shading adds broad, irregular changes in grass and
+stone colour. Exposed slopes carry more rock, with grass continuing onto gentler
+high ground. A thin blue haze separates successive landforms above the coastal
+fog layer.
+
+Inspect seed 42 with `--view ridge-country` from the side of a highland basin
+and `--view inland` from the coast towards the mainland.
+[Ridge country](checkpoints/98-ridge-country.png) · [Inland](checkpoints/98-inland.png)
+
 ## City algorithm showcase
 
 `--showcase` selects a seeded layout for `--shot`. Oblique views look across

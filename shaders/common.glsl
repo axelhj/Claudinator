@@ -16,7 +16,7 @@ const float kTurbidity = 3.2;
 const float kSkyScale = 0.055;  // Preetham luminance (kcd/m^2) -> our radiance units
 const vec3 kGroundAlbedo = vec3(0.14, 0.14, 0.11);  // below the horizon in the sky bake
 
-const float kFogDensity = 5.5e-4;  // per metre at y = 0
+const float kFogDensity = 4.7e-4;  // per metre at y = 0
 const float kFogFalloff = 1.0 / 150.0;  // density halves every ~104 m of height
 
 const float kExposure = 0.85;  // a little under: a moodier day (tonemap.frag grades it)
@@ -73,20 +73,22 @@ vec3 groundRadiance() {
     return kGroundAlbedo / PI * irradiance;
 }
 
-// Fraction of light lost to height fog between the camera and a point.
-// Density is kFogDensity * exp(-kFogFalloff * y), integrated along the ray.
+// Integrate denser low air along the view ray and add a broad, thinner layer
+// so successive ridgelines read through haze even well above sea level.
 float fogAmount(vec3 camPos, vec3 worldPos) {
     vec3 d = worldPos - camPos;
     float dist = length(d);
     float dy = abs(d.y) * kFogFalloff;
     // Integrate from the lower endpoint so downward rays cannot overflow the exponential.
     float mean = dy < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
-    float optical = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean * dist;
+    float low = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean;
+    float high = 7.0e-5 * exp(-max(0.5 * (camPos.y + worldPos.y), 0.0) / 1700.0);
+    float optical = (low + high) * dist;
     return 1.0 - exp(-optical);
 }
 
-// Fogged geometry fades into the sky behind it.
-vec3 applyFog(vec3 color, vec3 camPos, vec3 worldPos) {
-    vec3 dir = normalize(worldPos - camPos);
-    return mix(color, skyRadiance(dir), fogAmount(camPos, worldPos));
+vec3 fogRadiance(vec3 dir, float distance) {
+    const vec3 blue = vec3(0.73, 0.94, 1.26);
+    float tint = smoothstep(450.0, 3300.0, distance) * (1.0 - smoothstep(18000.0, 65000.0, distance));
+    return skyRadiance(dir) * mix(vec3(1.0), blue, tint);
 }

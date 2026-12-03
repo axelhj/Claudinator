@@ -15,6 +15,7 @@
 #pragma once
 
 #include "terrain_cut.hpp"
+#include "terrain_relief.hpp"
 #include "grid.hpp"
 
 #include <glm/glm.hpp>
@@ -76,6 +77,7 @@ public:
     void extendMainland() { connectedWorld_ = true; }
     void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
     void carve(Cut cut) { cut_ = std::move(cut); }        // the railway's cuttings (terrain_cut.hpp)
+    void setReliefMask(ReliefMask mask) { reliefMask_ = std::move(mask); }
     double plazaHeight() const { return plaza_; }
 
     std::uint64_t seed() const { return seed_; }
@@ -107,6 +109,7 @@ private:
     // and the hills' heights (NaN until needed).
     struct Shared {
         glm::dvec2 xz{0.0};
+        double relief = -1.0;
         bool warped = false;
         glm::dvec2 warp{0.0};
         double plain = std::numeric_limits<double>::quiet_NaN(), hills = std::numeric_limits<double>::quiet_NaN();
@@ -133,6 +136,7 @@ private:
     std::vector<Site> mainSites_;
     double plaza_ = 0.0;
     std::vector<Pad> pads_;
+    ReliefMask reliefMask_;
     Cut cut_;
 };
 

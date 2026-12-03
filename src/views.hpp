@@ -102,6 +102,7 @@ constexpr View kViews[] = {
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
+    {"ridge-country", {}, {}, 62.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
@@ -124,6 +125,34 @@ constexpr View kViews[] = {
 };
 
 inline bool isMegacity(std::string_view name) { return name == "megacity" || name.starts_with("megacity-"); }
+
+inline View ridgeCountryView(View view, const terrain::Island& land) {
+    glm::dvec2 summit = land.mainCentre();
+    double summitHeight = 0.0;
+    for (int z = -11; z <= 11; ++z)
+        for (int x = -11; x <= 11; ++x) {
+            const auto p = land.mainCentre() + glm::dvec2(x, z) * 2300.0;
+            if (land.mainShore(p) < 2800.0) continue;
+            const double h = land.ground(p);
+            if (h > summitHeight) summit = p, summitHeight = h;
+        }
+    double best = -1e9;
+    for (int i = 0; i < 16; ++i) {
+        const double angle = 0.392699081698724 * i;
+        const auto across = glm::dvec2(std::cos(angle), std::sin(angle)) * 5500.0;
+        const auto eye = summit + across;
+        if (land.mainShore(eye) < 500.0) continue;
+        const double h = land.ground(eye);
+        const double middle = land.ground(summit + across * 0.55);
+        const double score = -std::abs(h - summitHeight * 0.31) + std::max(h - middle, 0.0) * 0.65;
+        if (score <= best) continue;
+        best = score;
+        const auto target = glm::mix(eye, summit, 0.88);
+        view.pos = {float(eye.x), 95.0f, float(eye.y)};
+        view.target = {float(target.x), float((h - land.ground(target)) * 0.45), float(target.y)};
+    }
+    return view;
+}
 
 // A view's heights are above the ground below pos and target, so views survive terrain changes.
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {

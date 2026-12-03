@@ -1,6 +1,5 @@
 #include "terrain.hpp"
 #include "terrain_outer.hpp"
-
 #include "grid.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
@@ -43,7 +42,6 @@ double shoreRelative(std::uint64_t seed, glm::dvec2 q) {
     return kIslandRadius * (1.0 + kCoastNoise * std::clamp(1.8 * wobble, -1.0, 1.0)) - glm::length(q);
 }
 
-// Smooth maximum (k wide) and how much of b is in it.
 double smax(double a, double b, double k, double& t) {
     t = std::clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return glm::mix(a, b, t) + k * t * (1.0 - t);
@@ -284,7 +282,11 @@ double Island::landHeight(const Site& site, Shared& s) const {
             return s.hills;
         case Landscape::Mountains: break;
     }
-    // Ridged noise along a warped ridge line, terraced into cliffs in places.
+    if (&site != &sites_[3] && s.relief < 0.0) s.relief = reliefMask_.weight(xz);
+    const double relief = &site == &sites_[3] ? 0.0 : s.relief;
+    const auto compact = [&] { return ridgeHeight(seed_, xz, glm::mix(site.a, site.b, 0.14),
+        glm::mix(site.b, site.a, 0.14), site.width * 0.58, site.scale); };
+    if (relief >= 1.0) return compact();
     const glm::dvec2 p = xz / 1400.0;
     const glm::dvec2 q = xz + 350.0 * glm::dvec2(noise::fbm(rng::hash(seed_, 12), p, 3),
                                                  noise::fbm(rng::hash(seed_, 13), p, 3));
@@ -293,9 +295,9 @@ double Island::landHeight(const Site& site, Shared& s) const {
     const double h = 60.0 + crest * (380.0 * (0.55 + 0.45 * noise::ridged(rng::hash(seed_, 14),
                                                                             q / 1800.0, 5)) +
                                      90.0 * noise::ridged(rng::hash(seed_, 15), q / 500.0, 4));
-    // Terraced cliffs only in a few noisy bands; elsewhere the slopes stay smooth.
     const double bands = glm::smoothstep(0.15, 0.4, noise::fbm(rng::hash(seed_, 16), q / 900.0, 3));
-    return glm::mix(h, terrace(h, 24.0), bands);
+    const double base = glm::mix(h, terrace(h, 24.0), bands);
+    return relief <= 0.0 ? base : glm::mix(base, compact(), relief);
 }
 Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth) const {
     Sample s;
@@ -317,15 +319,13 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, width, s.shore);
     return s;
 }
-
 Sample Island::sample(glm::dvec2 xz) const {
     if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
     const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
     if (remote && (connectedWorld_ || coast > -12000.0))
         return outer::sample(seed_, xz, coast, seaFloor(coast, .042));
-    Shared shared;
-    shared.xz = xz;
+    Shared shared{.xz = xz};
     const auto get = [&](double shore, bool home, double minWidth) {
         if (shore < kFarSea || (!home && shore < 0.0)) {  // the mainland's sea floor: no landscapes needed
             Sample s;

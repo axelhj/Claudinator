@@ -184,6 +184,6 @@ void main() {
 
     // Height fog over the whole composite.
     float fog = fogAmount(uCameraPos, vWorldPos);
-    oColor = vec4(nightLight(mix(color, skyRadiance(-v), fog)), 1.0);
+    oColor = vec4(nightLight(mix(color, fogRadiance(-v, length(uCameraPos - vWorldPos)), fog)), 1.0);
     oOpacity = vec4(1.0 - (1.0 - fog) * through, 1.0);
 }

@@ -85,7 +85,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     float n4 = terrainNoise(r4 * world / 25.0 + 17.0);
     float threshold = 0.33 + 0.26 * (n4 - 0.5) + 0.12 * wobble;
     float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
-    rock = max(rock, 0.85 * smoothstep(250.0, 320.0, h + 80.0 * wobble));
+    float exposed = smoothstep(480.0, 1050.0, h + 140.0 * (n3 - 0.5));
+    rock = max(rock, 0.62 * exposed * smoothstep(0.035, 0.25, slope));
     // Outcrops end in a crisp, broken edge against the grass (a soft blend read as a stain).
     float edgeN = terrainNoise(r1 * world / 1.3 + 9.0) - 0.5;
     rock = smoothstep(0.38, 0.62, rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, length(dFdx(world)) + length(dFdy(world)))));
@@ -106,7 +107,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     // over: the grass texture again at 7.1 m and 23 m (clumps and tussocks), turned, each as
     // much as the scale below it has faded, and the mottle, stronger the more has faded. Dry
     // patches over tens of metres, and worn bare earth in some.
-    float fp = max(sqrt(length(dFdx(world)) * length(dFdy(world))), 1e-4);
+    vec2 pixelSpan = vec2(length(dFdx(world)), length(dFdy(world)));
+    float fp = max(sqrt(pixelSpan.x * pixelSpan.y), 1e-4);
     float faded = smoothstep(0.01, 0.12, fp), faded7 = smoothstep(0.05, 0.4, fp);
     float n0 = terrainNoise(r2 * world / 0.8 + 31.0), n5 = terrainNoise(r4 * world / 5.3 + 5.0);
     float m = groundMottle(fp, float[5](n0, n2, n5, n1, n4));
@@ -118,6 +120,16 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     grass *= 1.0 + m * (0.08 + 0.1 * faded);
     float dry = smoothstep(0.5, 0.8, 0.55 * n4 + 0.3 * n1 + 0.15 * n5);
     grass = mix(grass, luma(grass) * vec3(1.25, 1.05, 0.6), 0.45 * dry);
+    // Land-cover colour survives after the individual tussocks and tufts fade.
+    float span = max(pixelSpan.x, pixelSpan.y);
+    float belt = terrainNoise(r2 * world / 1100.0 + 15.0);
+    float meadowPatch = terrainNoise(r1 * world / 290.0 + vec2(belt, -belt) * 1.7);
+    belt = mix(belt, 0.5, smoothstep(260.0, 780.0, span));
+    meadowPatch = mix(meadowPatch, 0.5, smoothstep(65.0, 220.0, span));
+    float cover = smoothstep(0.24, 0.78, 0.54 * belt + 0.36 * meadowPatch + 0.10 * n3);
+    float inland = smoothstep(3.0, 27.0, h);
+    vec3 hillGrass = mix(vec3(0.56, 0.83, 0.71), vec3(1.56, 1.23, 0.69), cover);
+    grass *= mix(vec3(1.0), hillGrass, inland * (1.0 - 0.76 * abs(paved)));
     // The vertex tint (heath, far tiles' crops and forest) is the grass's: not the bare earth,
     // sand or rock.
     grass *= tint;
@@ -156,7 +168,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
         // Multiplied (by the second's contrast) rather than averaged, so both keep their cracks.
         float rockMean = max(luma(textureLod(uAlbedo, vec3(0.5, 0.5, float(kRockLayer)), 12.0).rgb), 1e-3);
         a.rgb *= clamp(luma(a2.rgb) / rockMean, 0.4, 1.6);
-        a.rgb *= (0.8 + 0.4 * n4) * vec3(0.8, 0.84, 0.88);  // cool grey, not the grass's warmth
+        a.rgb *= (0.8 + 0.4 * n4) * mix(vec3(0.74, 0.82, 0.91), vec3(1.32, 1.03, 0.72), cover * inland);
         // Faces (steep, seen from the side) show strata a few metres thick, warped, and
         // gullies running down them; steeper is darker. Gentle rock (peaks) is rubble.
         float face = smoothstep(0.3, 0.7, slope);
