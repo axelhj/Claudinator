@@ -52,6 +52,10 @@ The metropolitan fringe reserves stretches of open country before boroughs
 are laid out. These areas follow broad seeded variation and favour land
 around steeper slopes. [Seed 42 metro atlas](checkpoints/109a-atlas.png).
 
+Seeded groves occupy open ground in suburbs and industrial estates. Small
+stands also follow the lower lakeside slopes, with gaps on steep ground and
+clearance from the water. [Upland lake capture](checkpoints/113a-lake.png).
+
 Open mainland ridges taper into lower foothills. Asymmetric slopes, bends and
 saddles vary their width and elevation along the crest. Relief fades around
 existing roads, rail, airfields and settlements so grades and foundations meet

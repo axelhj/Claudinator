@@ -42,6 +42,19 @@ struct Stand {
 };
 constexpr double kStand = 70.0;  // m
 
+double lakeBank(const town::Plan& plan, glm::dvec2 p, double height) {
+    const auto& lake = plan.lake();
+    if (!lake || height < lake->surface + 1.5 || height > lake->surface + 70.0 ||
+        glm::any(glm::lessThan(p, lake->lo - 80.0)) || glm::any(glm::greaterThan(p, lake->hi + 80.0)))
+        return 0.0;
+    double water = 0.0;
+    for (const glm::dvec2 offset : {glm::dvec2(65.0, 0.0), {-65.0, 0.0}, {0.0, 65.0}, {0.0, -65.0}})
+        water = std::max(water, lake->depth(p + offset));
+    const double rise = height - lake->surface;
+    return glm::smoothstep(0.0, 4.0, water) * glm::smoothstep(1.5, 6.0, rise) *
+           (1.0 - glm::smoothstep(23.0, 70.0, rise));
+}
+
 Stand standAt(const town::Plan& plan, glm::dvec2 p) {
     const glm::ivec2 g(glm::floor(p / kStand));
     double best = 1e18;
@@ -62,14 +75,25 @@ Stand standAt(const town::Plan& plan, glm::dvec2 p) {
 }  // namespace
 
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
-    if (plan.metro().district(p) != town::District::Rural) return 0.0f;  // city trees come from the park and lot plan
+    const auto district = plan.metro().district(p);
+    const bool outskirts = district == town::District::Suburb || district == town::District::Upscale ||
+                           district == town::District::Industrial;
+    if (!outskirts && district != town::District::Rural) return 0.0f;
+    // Grove sites in open ground between the lots. Placement checks road
+    // clearance and keeps trunks off lots and tracks.
+    const std::uint64_t gs = rng::hash(plan.seed(), 0x6E0E);
+    const double gapGrove = outskirts ? 0.72 * glm::smoothstep(0.10, 0.40, noise::fbm(gs, p / 165.0, 3)) : 0.0;
+    if (outskirts && gapGrove < 0.03) return 0.0f;
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
-    if (h < 2.5 || h > 280.0 || plan.lakeDepth(p) > 0.0) return 0.0f;
+    if (h < 2.5 || plan.lakeDepth(p) > 0.0) return 0.0f;
+    const double bank = lakeBank(plan, p, h);
+    if (h > 280.0 && bank <= 0.0) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
     if (plan.onAirfield(p, 30.0) || plan.onHarbour(p, 12.0) || plan.nearRail(p, 14.0)) return 0.0f;
+    if (outskirts) return float(gapGrove);
     const town::Land land = r.hood < 0 && !r.green ? plan.land(p) : town::Land{};
     const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green && land.cultivation > 0.5;
     bool pasture = false;  // farmland: only pasture fields (not the farmyard) take trees
@@ -82,7 +106,6 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     // Groves: blobs of a noise field (a finer one ragging their edges), much likelier near a
     // neighbourhood's border, so they gather round it with gaps and spill out in tongues
     // rather than draw its outline. Full where the field is well over its threshold.
-    const std::uint64_t gs = rng::hash(plan.seed(), 0x6E0E);
     const double g = noise::fbm(gs, p / 200.0, 3) + 0.3 * noise::fbm(gs + 1, p / 35.0, 2);
     double near = 1.0 - glm::smoothstep(0.0, kGroveReach, r.edge);
     if (built) near *= 1.0 - glm::smoothstep(0.6 * kGroveInto, kGroveInto, r.edge);
@@ -94,8 +117,9 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const double n = noise::fbm(s, p / 260.0, 3) + 0.35 * noise::fbm(s + 1, p / 60.0, 2);
     const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);
     const double wild = std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85) * (1.0 - glm::smoothstep(0.3, 0.7, land.heath));
+    const double shoreGrove = bank * glm::smoothstep(-0.15, 0.28, n + 0.12) * 0.84;
     // The greenbelt strip itself is grove only (no ring of wild noise round every suburb).
-    return float(std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild));
+    return float(std::max({0.85 * grove, shoreGrove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild}));
 }
 
 void tintHeath(std::vector<Vertex>& v, std::size_t first, const town::Plan& plan, grid::CellCoord cell) {
@@ -181,7 +205,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                 if (!r.chance(k == 0 ? 0.1f + 0.35f * (1.0f - st.age) : 0.35f)) continue;
                 const float a = r.uniform(0.0f, 2.0f * kPi);
                 const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.8f));
-                if (!clear(q) || grid::cellAt(q.x, q.y) != cell) continue;
+                if (!clear(q) || grid::cellAt(q.x, q.y) != cell || plan.lakeDepth(q) > 0.0) continue;
                 if (k == 0)
                     out.push_back({st.lead, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
                                    r.uniform(0.0f, 2.0f * kPi), r.uniform(0.28f, 0.45f), glm::vec3(tone)});
@@ -198,6 +222,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const double h = island.ground(p);
     const town::Region reg = plan.region(p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
+    if (plan.lakeDepth(p) > 0.0) return;
     if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
     const town::Land land = plan.land(p);
     if (land.cultivation > 0.5) {  // farmland: only out on a pasture
