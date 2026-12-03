@@ -24,7 +24,7 @@ inline constexpr double kMetroHighwayGrade = 0.075, kMetroArterialGrade = 0.10;
 inline constexpr double kMetroRoadSample = 40.0;
 
 enum class District : std::uint8_t {
-    Rural, Downtown, Midtown, Commercial, InnerResidential, Suburb, Upscale, Industrial, Docks, Airport, Count
+    Rural, Downtown, Midtown, Commercial, InnerResidential, Suburb, Upscale, Industrial, Docks, Airport, Farmstead, Count
 };
 
 struct Metro {

@@ -73,7 +73,7 @@ public:
     const std::optional<Station>& station() const { return station_; }  // the news station
     const std::vector<Track>& tracks() const { return tracks_; }
     // A farmstead stands where its track could be laid (hasFarmstead, and a track that fits).
-    bool farmstead(const Farm& f) const { return farmsteads_.contains(grid::pack(f.i, f.j)); }
+    bool farmstead(const Farm& f) const;
     // Indices of the plots whose centre lies in the cell.
     const std::vector<std::uint32_t>& plotsIn(grid::CellCoord c) const;
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
@@ -85,7 +85,7 @@ public:
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
         return r.hood < 0 && metro_.district(p) == District::Rural && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !onHarbour(p, 20.0) && !nearRail(p, 15.0);
     }
-    Land land(glm::dvec2 p) const { return landAt(island_, roads_, p); }
+    Land land(glm::dvec2 p) const;
     Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
 
 private:

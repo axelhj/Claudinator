@@ -43,6 +43,12 @@ std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell
     forFarmsNear(plan, cell, [&](const Farm& f) {
         if (grid::cellAt(f.site.x, f.site.y) != cell) return;
         if (!plan.farmstead(f)) return;
+        const auto townCell = town::layoutAt(f.site);
+        if (plan.metro().tile(townCell)) return;
+        for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            const auto* neighbour = plan.metro().tile(townCell + d);
+            if (neighbour && neighbour->use == town::District::Downtown) return;
+        }
         out.push_back({f.site, f.v, f.u, f.seed});
     });
     return out;

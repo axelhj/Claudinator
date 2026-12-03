@@ -128,6 +128,26 @@ Plan::Plan(const RegionFrame& frame)
     }
 }
 
+Land Plan::land(glm::dvec2 p) const {
+    Land cover = landAt(island_, roads_, p);
+    const auto tile = layoutAt(p);
+    if (cover.cultivation < .5 && !metro_.tile(tile) && settlementDistrict(*this, tile) == District::Farmstead) {
+        const auto farm = farmAt(layoutCentre(tile));
+        const double distance = glm::distance(p, farm.site);
+        cover.cultivation = std::max(cover.cultivation, 1.0 - glm::smoothstep(220.0, 430.0, distance));
+        cover.heath *= 1.0 - cover.cultivation;
+    }
+    return cover;
+}
+
+bool Plan::farmstead(const Farm& f) const {
+    if (farmsteads_.contains(grid::pack(f.i, f.j))) return true;
+    const auto tile = layoutAt(f.site);
+    return !metro_.tile(tile) && f == farmAt(layoutCentre(tile)) &&
+           settlementDistrict(*this, tile) == District::Farmstead &&
+           landAt(island_, roads_, f.site).cultivation <= .5;
+}
+
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {
     static const std::vector<std::uint32_t> kNone;
     const auto it = plotIndex_.find(grid::key(c));
@@ -212,8 +232,27 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
             const Region r = hoodAt(plan.island(), plan.hoods(), p);
             if (r.green) blend(x, y, {0.1, 0.3, 0.1}, 0.35);
             else if (r.hood >= 0) blend(x, y, kZone[std::size_t(plan.hoods()[std::size_t(r.hood)].zone)], 0.45);
+            if (const auto* district = plan.metro().tile(layoutAt(p))) {
+                const auto zone = districtZone(district->use);
+                blend(x, y, kZone[std::size_t(zone)], 0.60);
+            }
         }
-    for (const Segment& s : segments(plan.roads())) {
+    const auto lo = layoutAt(glm::dvec2(-half)), hi = layoutAt(glm::dvec2(half));
+    for (int z = lo.y; z <= hi.y; ++z)
+        for (int x = lo.x; x <= hi.x; ++x) {
+            if (plan.metro().tile({x, z})) continue;
+            const auto use = settlementDistrict(plan, {x, z});
+            if (use == District::Rural) continue;
+            const glm::ivec2 pixel((layoutCentre({x, z}) + half) / texel);
+            if (pixel.x < 0 || pixel.y < 0 || pixel.x >= size || pixel.y >= size) continue;
+            blend(pixel.x, pixel.y, use == District::Farmstead ? glm::dvec3(.75, .57, .29) :
+                  kZone[std::size_t(districtZone(use))], .85);
+        }
+    auto roads = segments(plan.roads());
+    for (const auto& road : plan.metro().roads())
+        roads.push_back({road.a, road.b, 0.0,
+                         road.kind == MetroRoadKind::Arterial ? RoadKind::Collector : RoadKind::Highway});
+    for (const Segment& s : roads) {
         const double len = glm::length(s.b - s.a);
         const bool street = s.kind == RoadKind::Street || s.kind == RoadKind::Collector;
         const bool highway = s.kind == RoadKind::Highway;

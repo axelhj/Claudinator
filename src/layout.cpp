@@ -1,6 +1,7 @@
 #include "layout.hpp"
 
 #include "plan.hpp"
+#include "noise.hpp"
 #include "parking_sites.hpp"
 #include "rng.hpp"
 
@@ -91,6 +92,42 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
     return roads;
 }
 
+District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
+    const auto at = layoutCentre(cell);
+    Rng rng(rng::hash(plan.seed(), 0x5E771E, cell.x, cell.y));
+    const float chance = rng.uniform();
+    if (chance > .085f) return District::Rural;
+    const auto& land = plan.island();
+    const double trade = noise::fbm(rng::hash(plan.seed(), 0x7ADE), at / 23500.0, 3);
+    if (chance > .025f + .06f * std::clamp(trade + .5, 0.0, 1.0) ||
+        !plan.bounds().contains(grid::cellAt(at.x, at.y)) || land.shore(at) < 550.0 ||
+        slopeAt(land, at) > .10 || hoodAt(land, plan.hoods(), at).hood >= 0 ||
+        plan.onAirfield(at, 560.0) || plan.onHarbour(at, 440.0) || plan.nearRail(at, 440.0))
+        return District::Rural;
+    constexpr std::array types{District::Farmstead, District::Suburb, District::Upscale,
+                               District::Industrial, District::Commercial};
+    std::array weights{.48f, .33f, .08f, .07f, .04f};
+    float total = 0.0f;
+    for (std::size_t i = 0; i < types.size(); ++i) {
+        for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            const auto* neighbour = plan.metro().tile(cell + d);
+            const auto other = neighbour ? neighbour->use : District::Rural;
+            const auto use = types[i];
+            const bool farmTower = use == District::Farmstead && other == District::Downtown;
+            const bool incompatible = (use == District::Industrial && other == District::Upscale) ||
+                                      (use == District::Upscale && other == District::Industrial);
+            weights[i] *= farmTower ? 0.0f : incompatible ? .08f : use == other ? 1.0f : .75f;
+        }
+        total += weights[i];
+    }
+    float pick = rng.uniform() * total;
+    for (std::size_t i = 0; i < types.size(); ++i) {
+        pick -= weights[i];
+        if (pick < 0.0f) return types[i];
+    }
+    return District::Rural;
+}
+
 namespace {
 
 LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
@@ -99,6 +136,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     const glm::dvec2 lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
     const auto& metro = plan.metro();
     const auto* district = metro.tile(cell);
+    const District use = district ? district->use : settlementDistrict(plan, cell);
     RoadNet net;
     for (const std::size_t id : metro.roadsIn(cell)) {
         const MetroRoad& route = metro.roads()[id];
@@ -111,21 +149,27 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         for (int k = 1; k < steps; ++k) net.roads.back().pts.push_back(glm::mix(a, b, double(k) / steps));
         net.roads.back().pts.push_back(b);
     }
-    if (district && district->use != District::Docks && district->use != District::Airport) {
+    if (use == District::Farmstead) {
+        const auto farm = plan.farmAt(layoutCentre(cell));
+        const auto a = farm.site + farm.v * 44.0, b = a + farm.v * 135.0;
+        if (layoutAt(a) == cell && layoutAt(b) == cell && plan.island().shore(b) > 160.0 &&
+            slopeAt(plan.island(), a) < .10 && slopeAt(plan.island(), b) < .10)
+            net.roads.push_back({RoadKind::Collector, 5.2, 0.0, -1, false, {a, b}, 0, 0});
+    } else if (use != District::Rural && use != District::Docks && use != District::Airport) {
         const std::size_t seamBegin = net.roads.size();
         auto seams = metroSeams(plan, cell);
         for (auto& road : seams) net.roads.push_back(std::move(road));
         const std::size_t seamEnd = net.roads.size();
         const auto& land = plan.island();
-        const int town = metro.metros()[district->metro].town;
-        const bool tallDistrict = district->use == District::InnerResidential || district->use == District::Midtown;
-        const auto zone = tallDistrict ? grid::Zone::Downtown : districtZone(district->use);
+        const int town = district ? metro.metros()[district->metro].town : 0;
+        const bool tallDistrict = use == District::InnerResidential || use == District::Midtown;
+        const auto zone = tallDistrict ? grid::Zone::Downtown : districtZone(use);
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;
         hoods.push_back(plan.hoods().front());
         // Loose neighbourhoods. Their streets use the same generator as home.
-        const int count = 4;
+        const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
         const double pitch = kLayoutSize / count;
         for (int z = 0; z < count; ++z)
             for (int x = 0; x < count; ++x) {
@@ -137,11 +181,12 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.centre = p;
                 hood.town = town;
                 hood.angle = double(r.below(12)) * std::numbers::pi / 12.0;
-                hood.reach = pitch * r.uniform(0.59f, 0.70f);
+                hood.reach = district || count > 1 ? pitch * r.uniform(0.59f, 0.70f) : r.uniform(150.0f, 375.0f);
                 hood.zone = zone;
-                hood.density = district->use == District::Upscale ? 0.55f : district->use == District::Industrial ? 1.0f : 0.9f;
-                hood.dense = district->use == District::InnerResidential;
-                hood.suburb = zone == grid::Zone::Residential && !hood.dense;
+                hood.density = use == District::Upscale ? 0.55f : use == District::Industrial ? 1.0f : 0.9f;
+                hood.dense = use == District::InnerResidential;
+                hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
+                hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }
@@ -159,7 +204,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             const std::size_t end = net.roads.size();
             if (first < end) connectStreet(net, plan, first, 0, first, town);
             for (std::size_t j = first; j < end; ++j) {
-                if (!net.roads[j].deadEnd) continue;
+                if (!district || !net.roads[j].deadEnd) continue;
                 net.roads[j].deadEnd = false;
                 connectStreet(net, plan, j, 0, first, town);
             }
@@ -179,7 +224,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
             return false;
         });
-        if (district->use != District::InnerResidential) reserveParking(out.plots, land);
+        if (use != District::InnerResidential) reserveParking(out.plots, land);
         for (std::uint32_t i = 0; i < out.plots.size(); ++i) {
             const auto& p = out.plots[i].centre;
             out.byCell[grid::key(grid::cellAt(p.x, p.y))].push_back(i);
@@ -203,7 +248,7 @@ grid::Zone districtZone(District district) {
 
 std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 cell) const {
     const auto& metro = plan.metro();
-    if (!metro.tile(cell) && metro.roadsIn(cell).empty()) return {};
+    if (!metro.tile(cell) && metro.roadsIn(cell).empty() && settlementDistrict(plan, cell) == District::Rural) return {};
     const std::uint64_t key = grid::pack(cell.x, cell.y);
     Shard& shard = shards_[rng::hash(plan.seed(), cell.x, cell.y) % shards_.size()];
     std::lock_guard lock(shard.mutex);

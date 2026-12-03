@@ -50,7 +50,7 @@ void roadRibbon(std::vector<Vertex>& out, const FarSurface& surface, glm::dvec2 
 bool hasLayoutBuildings(const town::Plan& plan, glm::ivec2 cell) {
     if (const auto* district = plan.metro().tile(cell))
         return district->use != town::District::Docks && district->use != town::District::Airport;
-    return false;
+    return town::settlementDistrict(plan, cell) != town::District::Rural;
 }
 
 void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin,

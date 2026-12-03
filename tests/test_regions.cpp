@@ -139,7 +139,7 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     for (const auto& entry : metro.districts())
         if (entry.second.metro == 0) ++uses[std::size_t(entry.second.use)];
     checkMetroFootprint(plan);
-    for (int i = 1; i < int(town::District::Count); ++i) CHECK(uses[std::size_t(i)] > 0);
+    for (int i = 1; i < int(town::District::Farmstead); ++i) CHECK(uses[std::size_t(i)] > 0);
     std::array<int, 3> roads{};
     double highwayGrade = 0.0, arterialGrade = 0.0, shoulderRise = 0.0;
     for (const auto& road : metro.roads())
@@ -311,6 +311,17 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         REQUIRE(metro.size() == 2);
         CHECK(metro.front().population == 12000000);
         CHECK(glm::distance(metro[0].centre, metro[1].centre) > 30000.0);
+        const auto catalogue = town::catalogue(seed);
+        struct Site { glm::dvec2 centre; double radius; };
+        std::vector<Site> megacities{{metro[0].centre, 0.0}, {metro[1].centre, 0.0}};
+        for (const auto& frame : catalogue)
+            if (!frame.home() && frame.population >= 3000000)
+                megacities.push_back({frame.origin, glm::length(frame.bounds.half())});
+        CHECK(megacities.size() <= 7);
+        for (std::size_t i = 0; i < megacities.size(); ++i)
+            for (std::size_t j = 0; j < i; ++j)
+                CHECK(glm::distance(megacities[i].centre, megacities[j].centre) -
+                      megacities[i].radius - megacities[j].radius > 30000.0);
         const auto downtown = plan.layout(town::layoutAt(metro.front().centre));
         REQUIRE(downtown);
         CHECK(downtown->plots.size() > 40);
@@ -367,4 +378,26 @@ TEST_CASE("expanded travel regions have outer land and centimetre-scale camera a
     CHECK(player.position().x - start.x < 3.7);
     CHECK(player.onGround());
     world.remove(ids);
+}
+
+TEST_CASE("settlement policy applies on outer islands as well as the mainland") {
+    for (const unsigned seed : {42u, 73u}) {
+        town::Plan plan(town::catalogue(seed)[2]);
+        const auto outer = terrain::outer::centre(plan.seed(), {2, 1});
+        const auto tile = town::layoutAt(outer);
+        int settled = 0, empty = 0;
+        for (int z = -12; z <= 12; ++z)
+            for (int x = -12; x <= 12; ++x) {
+                const auto cell = tile + glm::ivec2(x, z);
+                const auto use = town::settlementDistrict(plan, cell);
+                CHECK(use == town::settlementDistrict(plan, cell));
+                if (use == town::District::Rural) ++empty;
+                else if (use == town::District::Farmstead) {
+                    const auto farm = plan.farmAt(town::layoutCentre(cell));
+                    settled += plan.farmstead(farm);
+                } else if (const auto layout = plan.layout(cell); layout && !layout->plots.empty()) ++settled;
+            }
+        CHECK(settled > 4);
+        CHECK(empty > 500);
+    }
 }

@@ -79,3 +79,5 @@ Inspect the player head from three angles with the `player-face` views. [Face ca
 City side streets connect to neighbouring collectors when the terrain allows. Small villages retain turning circles.
 
 Outlying industrial districts are served by highway spurs and a belt road. [Borough crossing](checkpoints/92c-borough.png)
+
+Seeded site selection extends farmsteads, villages and town districts to the outer islands. [Seed 42 settlement map](checkpoints/93-settlements.png)

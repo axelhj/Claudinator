@@ -28,7 +28,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     constexpr std::array<glm::dvec3, std::size_t(District::Count)> districts{{
         {0.0, 0.0, 0.0}, {0.78, 0.42, 0.54}, {0.64, 0.46, 0.58}, {0.89, 0.62, 0.29},
         {0.90, 0.77, 0.51}, {0.69, 0.70, 0.51}, {0.38, 0.64, 0.48}, {0.56, 0.56, 0.64},
-        {0.35, 0.61, 0.69}, {0.66, 0.68, 0.78}
+        {0.35, 0.61, 0.69}, {0.66, 0.68, 0.78}, {0.64, 0.55, 0.32}
     }};
     for (const auto& entry : plan.metro().districts()) {
         const DistrictTile& tile = entry.second;

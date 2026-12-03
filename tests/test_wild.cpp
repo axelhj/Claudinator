@@ -30,7 +30,11 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
                 plan.metro().district(p) != town::District::Rural) continue;
             ++land;
             const town::Land l = plan.land(p);
-            CHECK(l.cultivation <= 0.5);
+            if (l.cultivation > 0.5) {
+                const auto cell = town::layoutAt(p);
+                CHECK(town::settlementDistrict(plan, cell) == town::District::Farmstead);
+                CHECK(plan.farmstead(plan.farmAt(town::layoutCentre(cell))));
+            }
             wild += l.cultivation <= 0.5;
             heath += l.heath > 0.5;
             forest += gen::forestDensity(plan, p) > 0.5f;
@@ -38,8 +42,8 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
         }
     MESSAGE(land, " points: ", heath, " heath, ", forest, " forest");
     REQUIRE(land > 400);
-    CHECK(wild == land);
-    CHECK(farmed == 0);
+    CHECK(wild > land * .98);
+    CHECK(farmed < land * .02);
     CHECK(heath > land / 10);
     CHECK(heath < land * 7 / 10);
     CHECK(forest > land / 6);
