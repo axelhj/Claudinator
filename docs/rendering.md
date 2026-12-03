@@ -72,3 +72,5 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   seven minutes of day and two minutes of night with 25 s fades. Use
   `--time S` to reproduce lighting. Play and flyovers default to 1920?1080.
   Screenshots default to 1280?720. See [tonemapping](../shaders/tonemap.frag).
+
+Use `--capture-fades` with a flyover and `--shot` to save frames while cell meshes fade.

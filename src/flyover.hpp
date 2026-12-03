@@ -118,3 +118,34 @@ struct FlyoverReport {
         finalKm.print("descent final kilometre");
     }
 };
+
+// Compress after the run so image writes cannot skip part of a transition.
+class FadeCapture {
+public:
+    void sample(double now, int width, int height, const Renderer& renderer) {
+        if (!renderer.fadingCells() || frames_.size() >= 8 || now < next_) return;
+        frames_.push_back({width, height, gl::readScreenshot(width, height)});
+        next_ = now + .13;
+    }
+
+    bool save(const std::string& output) const {
+        const auto base = output.substr(0, output.find_last_of('.'));
+        bool ok = true;
+        for (std::size_t i = 0; i < frames_.size(); ++i) {
+            const auto& frame = frames_[i];
+            const auto path = base + "-fade-" + std::to_string(i + 1) + ".png";
+            const bool saved = gl::writePng(path, frame.width, frame.height, frame.pixels.data());
+            std::printf(saved ? "saved %s\n" : "FAILED to save %s\n", path.c_str());
+            ok = ok && saved;
+        }
+        return ok;
+    }
+
+private:
+    struct Image {
+        int width, height;
+        std::vector<unsigned char> pixels;
+    };
+    std::vector<Image> frames_;
+    double next_ = 0.0;
+};

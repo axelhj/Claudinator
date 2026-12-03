@@ -128,6 +128,7 @@ bool run(const Options& opt) {
     long shotFrom = 0;  // first frame the shot may be taken in
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
+    FadeCapture fadeCapture;
     const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
     for (long frame = 0; running && frame != opt.frames; ++frame) {
         World& world = game->world;
@@ -366,13 +367,16 @@ bool run(const Options& opt) {
         renderer.setDaylight(dayclock::at(dayClock));
         // Shots freeze the cloud clock, so the sky is the same every run.
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
+        if (opt.captureFades && fly == Fly::Flying && report.flown > .70f * path.length())
+            fadeCapture.sample(now, w, h, renderer);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
         const bool streetDone = street && street->done();
         const bool mapReady = opt.act != "map" || game->map.captureReady();
         if (!opt.shot.empty() && mapReady && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout)) {
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
-            shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr);
+            shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr)
+                     && (!opt.captureFades || fadeCapture.save(opt.shot));
             running = false;
         }
         SDL_GL_SwapWindow(window);

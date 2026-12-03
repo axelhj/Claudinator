@@ -70,6 +70,7 @@ public:
         now_ = seconds;
         cells_.stream(budget, plants_, now_);
     }
+    bool fadingCells() const { return cells_.fading(); }
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
     // item), `joints` matrices per person.
     // Each variant's body and its detailed one (drawn within kCloseRange of the eye), with `extra`.

@@ -4,6 +4,8 @@
 
 #include <stb_image_write.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -120,15 +122,22 @@ Program compileProgram(const std::string& dir, const std::string& vertFile,
     return program;
 }
 
-bool saveScreenshot(const std::string& path, int width, int height) {
-    std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 3);
+std::vector<unsigned char> readScreenshot(int width, int height) {
+    const std::ptrdiff_t stride = std::ptrdiff_t(width) * 3;
+    std::vector<unsigned char> pixels(std::size_t(stride) * height);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadBuffer(GL_BACK);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
-    stbi_flip_vertically_on_write(1);  // GL rows start at the bottom
-    const bool ok = stbi_write_png(path.c_str(), width, height, 3, pixels.data(), width * 3);
-    stbi_flip_vertically_on_write(0);
-    return ok;
+    for (int row = 0; row < height / 2; ++row) {
+        auto first = pixels.begin() + row * stride;
+        std::swap_ranges(first, first + stride, pixels.begin() + (height - 1 - row) * stride);
+    }
+    return pixels;
+}
+
+bool saveScreenshot(const std::string& path, int width, int height) {
+    const auto pixels = readScreenshot(width, height);
+    return writePng(path, width, height, pixels.data());
 }
 
 bool writePng(const std::string& path, int width, int height, const unsigned char* rgb) {
