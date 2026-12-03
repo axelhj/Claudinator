@@ -11,7 +11,7 @@ own, each at least about 11 min of work.
 
 # Next
 
-Last completed step is 88b.
+Last completed step is 88c.
 
 ### 2. Look and layout
 

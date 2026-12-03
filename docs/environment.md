@@ -69,3 +69,5 @@ its speed and course, then press E to take the helm. E also steps off onto a
 nearby pontoon at low speed.
 
 Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.
+
+The wide skyline view shows the low boroughs and the terrain behind them. [Wide skyline](checkpoints/91-skyline.png)
