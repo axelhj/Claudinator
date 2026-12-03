@@ -60,6 +60,13 @@ Inspect seed 42 with `--view ridge-country` from the side of a highland basin
 and `--view inland` from the coast towards the mainland.
 [Ridge country](checkpoints/98-ridge-country.png) · [Inland](checkpoints/98-inland.png)
 
+## Mainland drainage
+
+`--seed 42 --map drainage.png --watersheds` draws a mainland drainage preview.
+Narrow blue lines show accumulated runoff. Blue patches mark candidates for
+inland lakes, grouped by spill elevation and filtered by size and depth. The
+map is generated from a regional grid on demand. [Seed 42 preview](checkpoints/99a-watersheds.png)
+
 ## City algorithm showcase
 
 `--showcase` selects a seeded layout for `--shot`. Oblique views look across

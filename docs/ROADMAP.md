@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 98.
+Last implemented step is 99a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -33,14 +33,6 @@ foot. Use aerial views and fast flyovers to check composition and streaming.
 | [City](example/city1.jpg) | An inhabited riverfront with a bridge, tree-lined banks and a skyline of varied heights, silhouettes and materials behind it. |
 
 ## 99. Watersheds, inland water and crossings
-
-### 99a. Drainage graph and inspection map
-
-- Plan catchments over a coarse regional heightfield. Resolve depressions with
-  priority flood, identify potential lake basins with defined spill levels, and
-  accumulate flow through the downhill graph. Verify outlet reachability and
-  runoff conservation. Inspect the mainland's drainage and potential basins in
-  a reproducible map.
 
 ### 99b. Streamed rivers and lakes
 

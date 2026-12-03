@@ -1,10 +1,33 @@
 #include "gen/forest.hpp"
+#include "drainage.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
 
 #include <cmath>
+
+TEST_CASE("drainage fills an enclosed basin to its lowest spill and conserves runoff") {
+    constexpr std::array<float, 25> height{
+        9, 9, 9, 9, 9,
+        9, 7, 7, 7, 9,
+        9, 7, 1, 3, 2,
+        9, 7, 7, 7, 9,
+        9, 9, 9, 9, 9,
+    };
+    const auto basin = town::drainHeightfield({5, 5}, height);
+    CHECK(basin.spill[12] == 3.0f);
+    CHECK(basin.downstream[12] == 13);
+    CHECK(basin.downstream[13] == 14);
+    std::size_t discharged = 0;
+    for (std::size_t i = 0; i < height.size(); ++i) {
+        const auto receiver = basin.downstream[i];
+        if (receiver == town::Drainage::kOutlet) discharged += basin.catchment[i];
+        else CHECK(basin.spill[receiver] <= basin.spill[i]);
+    }
+    CHECK(discharged == height.size());
+    CHECK(town::drainHeightfield({2, 3}, height).spill.empty());
+}
 
 TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
     const town::Plan& plan = plan42();

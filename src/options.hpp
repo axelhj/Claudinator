@@ -51,7 +51,7 @@ struct Options {
     std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
     long frames = -1;  // -1 = run until closed
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
-    bool streetBenchmark = false, descent = false, captureFades = false;
+    bool streetBenchmark = false, descent = false, captureFades = false, watersheds = false;
     bool help = false;     // --help: usage printed, nothing to run
     int mission = -1;  // --mission: start this run
     long time = 60;    // --time: seconds into the day at the start (daylight.hpp; night from 420)
@@ -64,6 +64,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
+    "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,mullions,interior,painted\n"
     "  --flyover  --flyover-descent  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
@@ -110,6 +111,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         if (a == "--lod-tint") o.lodTint = true;
         else if (a == "--flyover") o.flyover = true;
         else if (a == "--capture-fades") o.captureFades = true;
+        else if (a == "--watersheds") o.watersheds = true;
         else if (a == "--flyover-descent") o.flyover = o.descent = true;
         else if (a == "--street-benchmark") o.streetBenchmark = true;
         else if (a == "--play") o.play = true;
@@ -158,6 +160,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         (o.shot.empty() || !o.map.empty() || o.play || !o.act.empty() || o.flyover || o.lineup ||
          o.streetBenchmark || o.frames >= 0 || o.region || o.mission >= 0))
         return bad("requires a standalone --shot", "--showcase");
+    if (o.watersheds && o.map.empty()) return bad("requires --map", "--watersheds");
     if (o.captureFades && (!o.flyover || o.shot.empty()))
         return bad("requires a flyover and --shot", "--capture-fades");
     if (o.streetBenchmark) {

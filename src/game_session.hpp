@@ -7,15 +7,16 @@
 #include "terrain_outer.hpp"
 #include "missions/generate.hpp"
 #include "options.hpp"
+#include "landscape_map.hpp"
 #include "showcase_view.hpp"
 #include "views.hpp"
-
 #include <chrono>
 #include <future>
-
 inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     constexpr double kTownMapHalf = 8192.0;
     const town::Plan plan(frame);
+    if (opt.watersheds)
+        return gl::writePng(opt.map, 1024, 1024, town::watershedMap(plan.island(), 1024).data());
     std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
     missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
     const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
