@@ -15,6 +15,7 @@
 #include "daylight.hpp"
 #include "far_mask.hpp"
 #include "fence_draw.hpp"
+#include "gen/far_terrain.hpp"
 #include "gen/plants.hpp"
 #include "gl.hpp"
 #include "gpu_timer.hpp"
@@ -44,6 +45,8 @@
 #include <utility>
 #include <vector>
 
+namespace town { class Plan; }
+
 class Renderer {
 public:
     static constexpr int kMsaaSamples = 4;
@@ -54,6 +57,7 @@ public:
     // Recompiles shaders and re-bakes sky + materials (F5). Keeps the previous program or bake
     // if a new one fails.
     void reloadShaders();
+    void setLandscape(const town::Plan& plan);
     // Queues one streamed cell's mesh (cell-local) and plants to replace its current ones /
     // frees them. stream() uploads up to `budget` bytes of the queue; `seconds` = fade clock.
     void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
@@ -66,15 +70,13 @@ public:
     }
     // A far tile's ground (World::Changes::farUploads; vertices relative to `origin`), uploaded
     // at once; drawn in the camera pass only, where the cells do not draw (uFarClip).
-    void uploadFar(std::uint64_t key, glm::dvec2 origin, const pack::Mesh& mesh) {
-        far_[key] = makeGpuMesh(mesh, {origin.x, 0.0, origin.y}, 2, true);
-    }
-    void evictFar(std::uint64_t key) { far_.erase(key); }
+    void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh);
+    void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, const CellMeshes::TargetLod& target) {
         now_ = seconds;
         cells_.stream(budget, plants_, now_, target);
     }
-    bool fadingCells() const { return cells_.fading(); }
+    bool fadingCells() const { return cells_.fading() || farFading_; }
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
     // item), `joints` matrices per person.
     // Each variant's body and its detailed one (drawn within kCloseRange of the eye), with `extra`.
@@ -185,8 +187,22 @@ private:
     dayclock::Light daylight_;
     gl::Buffer daylightBlock_;  // its uniform block, binding 7
     CellMeshes cells_;
-    std::unordered_map<std::uint64_t, GpuMesh> far_;
+    struct FarVisual {
+        world::FarTile tile;
+        GpuMesh mesh;
+        double changedAt;
+        float initial;
+        bool leaving = false, overlapping = false;
+        float weight(double now) const;
+    };
+    std::unordered_map<std::uint64_t, FarVisual> far_;
+    gl::Texture farHierarchy_;
+    bool farCoverageChanged_ = false, farFading_ = false;
+    std::array<glm::ivec2, world::kFarTile.size()> prepareFarCoverage();
     FarMask farMask_;  // where the cells cut the far ground away (unit 12)
+    gl::Texture parkAtlas_;
+    gl::Buffer parkAtlasBounds_;
+    int parkAtlasLayers_ = 0;
     double now_ = 0.0;  // fade clock (s), from stream()
     double envRefreshed_ = -1e9;  // draw() seconds of the last cloud refresh of the cubemap
     static constexpr double kEnvRefreshSeconds = 0.5;

@@ -148,6 +148,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& p : rail_.pts) protect(p, 160.0);
     island_.setReliefMask(std::move(relief));
     if (frame.home()) lake_ = buildLake(island_);
+    planMetroParks();
 }
 
 Land Plan::land(glm::dvec2 p) const {

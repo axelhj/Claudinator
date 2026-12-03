@@ -1,0 +1,63 @@
+# Landscape overhaul learnings
+
+## What survives a change of scale
+
+The old far mesh decides paving from the borough type at terrain vertices.
+Small parks are plot flags, so a borough can turn almost entirely grey the
+moment that mesh takes over. The 32-quads-per-side grid on a 32 km tile can
+also step straight over a park. Extending the draw distance of tree meshes
+would leave both problems in place.
+
+Park sites now originate in the regional plan. Local development, woodland
+and distant colour can all read that footprint. A filtered land-cover map
+can keep its shape even when the terrain below it is represented by very
+large triangles. The criterion is a recognisable green opening in the same
+place throughout an approach to the city.
+
+## Terrain availability and terrain ownership are separate
+
+The streamer already waits for replacement meshes before evicting an
+outgoing far tile. While it waits, both levels can draw at the same place.
+Their relative heights then determine what appears, and eviction exposes a
+different surface in one frame. A coverage mask can choose one of the
+available levels before the depth test, and the same mask must apply in the
+depth and colour passes. During refinement, the coarser tile fills the
+fraction of pixels that its loaded children have yet to claim.
+The ownership masks use integer texels and nearest sampling. The park and
+hardscape image uses filtered sampling because its coverage should average
+over the area each pixel sees.
+
+## Repeatable views have to use world distance
+
+Cell LOD is chosen using distance to a cell and camera altitude. Neither
+identifies where a park actually sits in a screenshot. The inspection
+cameras aim at one procedural park from known slant ranges. The 100 km
+view needs both terrain coverage at that range and a representation of the
+urban area around the park. A green spot alone could also be ordinary
+countryside.
+
+## What the three park views reveal
+
+At 1 km the park reads as a wooded meadow with development around its edge.
+At 10 km the opening still separates the surrounding blocks. At 100 km
+the cover image retains the green opening, while the city has mostly
+flattened into hardscape and roads. The long-range city needs its own
+height and occupancy representation. Increasing the saturation of the
+park alone cannot establish that context.
+
+## What a coverage fade can fix
+
+The moving descent still exposes a large difference between detailed streets
+and coarse building silhouettes. Choosing one tile per pixel removes the
+competition between overlapping far tiles. A screen-door pattern during a
+fade remains visible when the two surfaces have very different colours or
+heights. Matching silhouettes, pavement coverage and the ground surface
+before the handoff will reduce the amount of visible blending.
+
+## What repeating the street run measures
+
+The 60.76 ms frame from the first run did not recur on the same route.
+Record both runs before attributing one spike to a streaming change.
+Steady street performance is still below the 100 FPS target. The last
+kilometre of the descent has a separate cost spike as more detailed
+city meshes enter view and uploads rise.

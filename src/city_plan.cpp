@@ -3,7 +3,116 @@
 #include "rng.hpp"
 #include "showcase_land.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 namespace town {
+
+float MetroPark::coverage(glm::dvec2 p) const {
+    const glm::dvec2 offset = p - centre, across(-along.y, along.x);
+    const glm::dvec2 q(glm::dot(offset, along) / radius.x, glm::dot(offset, across) / radius.y);
+    // Let the two ends of the park spread unevenly, with a tighter waist.
+    const double waist = 0.90 + 0.15 * q.x * q.x + 0.09 * q.x;
+    return float(1.0 - glm::smoothstep(0.82, 1.0, glm::length(glm::dvec2(q.x, q.y / waist))));
+}
+
+const MetroPark* Plan::metroPark(glm::ivec2 borough) const {
+    const auto it = parksByBorough_.find(grid::pack(borough.x, borough.y));
+    return it == parksByBorough_.end() ? nullptr : &parks_[it->second];
+}
+
+float Plan::parkCoverage(glm::dvec2 p) const {
+    if (parks_.empty()) return 0.0f;
+    const auto* park = metroPark(layoutAt(p));
+    return park ? park->coverage(p) : 0.0f;
+}
+
+ParkAtlas Plan::parkAtlas() const {
+    ParkAtlas atlas;
+    if (parks_.empty()) return atlas;
+    constexpr int n = ParkAtlas::kSide;
+    const auto& cities = metro_.metros();
+    atlas.coverage.resize(cities.size() * n * n * 2);
+    for (const Metro& city : cities) {
+        const double half = city.radius + kLayoutSize;
+        const glm::dvec2 origin = city.centre - half;
+        atlas.bounds.emplace_back(float(origin.x), float(origin.y), float(0.5 / half), 0.0f);
+    }
+    for (const auto& [key, district] : metro_.districts()) {
+        const glm::vec4 map = atlas.bounds[district.metro];
+        const glm::dvec2 origin(map.x, map.y);
+        const double pixelsPerMetre = double(map.z) * n;
+        const glm::dvec2 first = glm::dvec2(district.cell) * kLayoutSize;
+        const auto boundary = [&](glm::dvec2 p) {
+            return glm::ivec2(glm::clamp(glm::ceil((p - origin) * pixelsPerMetre - 0.5), glm::dvec2(0), glm::dvec2(n)));
+        };
+        const glm::ivec2 lo = boundary(first), hi = boundary(first + kLayoutSize);
+        const std::uint8_t urban = district.use == District::Downtown ? 166 :
+            district.use == District::Midtown || district.use == District::Commercial ? 137 :
+            district.use == District::InnerResidential ? 122 :
+            district.use == District::Industrial || district.use == District::Docks ? 83 : 32;
+        for (int y = lo.y; y < hi.y; ++y)
+            for (int x = lo.x; x < hi.x; ++x)
+                atlas.coverage[2 * ((district.metro * n + std::size_t(y)) * n + std::size_t(x)) + 1] = urban;
+    }
+    for (const MetroPark& park : parks_) {
+        const glm::vec4 map = atlas.bounds[park.metro];
+        const glm::dvec2 origin(map.x, map.y);
+        const double pitch = 1.0 / (double(map.z) * n);
+        const double reach = std::max(park.radius.x, park.radius.y);
+        const glm::ivec2 lo(glm::clamp(glm::floor((park.centre - reach - origin) / pitch), glm::dvec2(0), glm::dvec2(n - 1)));
+        const glm::ivec2 hi(glm::clamp(glm::ceil((park.centre + reach - origin) / pitch), glm::dvec2(0), glm::dvec2(n - 1)));
+        for (int y = lo.y; y <= hi.y; ++y)
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const glm::dvec2 p = origin + (glm::dvec2(x, y) + 0.5) * pitch;
+                auto& texel = atlas.coverage[2 * ((park.metro * n + std::size_t(y)) * n + std::size_t(x))];
+                texel = std::max(texel, std::uint8_t(std::lround(255.0f * park.coverage(p))));
+            }
+    }
+    return atlas;
+}
+
+void Plan::planMetroParks() {
+    for (std::size_t i = 0; i < metro_.metros().size(); ++i) {
+        const Metro& city = metro_.metros()[i];
+        using Candidate = std::pair<std::uint64_t, std::uint64_t>;
+        std::vector<Candidate> candidates;
+        for (const auto& [key, tile] : metro_.districts()) {
+            if (tile.metro != i || (tile.use != District::InnerResidential &&
+                                   tile.use != District::Midtown && tile.use != District::Suburb)) continue;
+            const double distance = glm::distance(layoutCentre(tile.cell), city.centre);
+            if (distance < 1500.0 || distance > city.radius * 0.78) continue;
+            candidates.emplace_back(rng::hash(seed(), 0x9A4B5, key), key);
+        }
+        std::sort(candidates.begin(), candidates.end());
+        const std::size_t first = parks_.size();
+        const int wanted = std::clamp(city.population / 900000 + 2, 3, 14);
+        for (const auto& [rank, key] : candidates) {
+            if (parks_.size() - first >= std::size_t(wanted)) break;
+            const auto& tile = metro_.districts().at(key);
+            Rng r(rank);
+            const glm::dvec2 p = layoutCentre(tile.cell) + glm::dvec2(r.uniform(-96, 96), r.uniform(-96, 96));
+            const double spacing = std::clamp(city.radius * 0.17, 2200.0, 6200.0);
+            if (std::any_of(parks_.begin() + std::ptrdiff_t(first), parks_.end(),
+                            [&](const MetroPark& park) { return glm::distance(park.centre, p) < spacing; })) continue;
+            const double spin = r.uniform(0.0f, float(2.0 * std::numbers::pi));
+            const glm::dvec2 along(std::cos(spin), std::sin(spin)), across(-along.y, along.x);
+            const glm::dvec2 radius(r.uniform(680, 890), r.uniform(380, 640));
+            bool usable = true;
+            for (const auto offset : {glm::dvec2(0), along * radius.x, -along * radius.x,
+                                      across * radius.y, -across * radius.y}) {
+                const auto q = p + offset;
+                usable = usable && island_.shore(q) > 160.0 && slopeAt(island_, q) < 0.21 &&
+                         lakeDepth(q) == 0.0 && !onAirfield(q, 45.0) && !onHarbour(q, 35.0) && !nearRail(q, 15.0);
+            }
+            if (!usable) continue;
+            parksByBorough_.emplace(key, parks_.size());
+            parks_.push_back({p, along, radius, i});
+        }
+    }
+}
+
 namespace {
 
 class DefaultCityPlan final : public CityPlan {

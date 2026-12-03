@@ -27,6 +27,7 @@ and taxi fares. The game tracks completion per seed and awards a trophy at 100%.
 | [environment.md](environment.md) | The look, generation, roads, buildings |
 | [rendering.md](rendering.md) | Renderer, streaming, trees and plants, sky and clouds |
 | [performance.md](performance.md) | Flyby frame times and cell streaming measurements |
+| [learnings.md](learnings.md) | Findings from the landscape and LOD overhaul |
 
 Read the articles a task touches and update them in the same commit as the code. Keep them
 short and free of step history. See [source locations](../CLAUDE.md#where-things-are)

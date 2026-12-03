@@ -37,8 +37,8 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     World::Changes changes = world.update(at, budget, warming, aboveGround,
         [&renderer](grid::CellCoord cell) { return renderer.cellCoverageComplete(cell); });
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
+    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile, m.mesh);
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
-    for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
     for (CellMesh& m : changes.uploads)
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0,
@@ -212,6 +212,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
                 best = distance;
             }
     }
+    if (const auto parkView = views::metroParkView(at, plan)) return *parkView;
     const auto& metros = plan.metro().metros();
     if (views::isMegacity(name) && !metros.empty()) {
         const auto centre = metros.front().centre;
@@ -278,7 +279,7 @@ inline void reportFarCoverage(const World& world, bool& logged, std::chrono::ste
 inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const views::View& view,
                         const std::function<void()>& loading) {
     const terrain::Island& island = game.world.island();
-    renderer.setPlazaHeight(island.plazaHeight());
+    renderer.setLandscape(game.world.plan());
     const People& people = game.people;
     renderer.initCharacters(people.rigs(), people.close(), {}, people.joints(), loading);
     camera = Camera{};

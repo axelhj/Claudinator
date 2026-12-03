@@ -3,10 +3,12 @@
 
 #include "camera.hpp"
 #include "lakes.hpp"
+#include "plan.hpp"
 #include "terrain.hpp"
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
 #include <string_view>
 
 namespace views {
@@ -32,6 +34,9 @@ constexpr View kViews[] = {
     {"continent", {0.0f, 74000.0f, 0.0f}, {0.0f, 0.0f, -100000.0f}},
     {"outer-coast", {38000.0f, 3500.0f, 4000.0f}, {0.0f, 800.0f, 0.0f}},
     {"megacity-wide", {7000.0f, 1050.0f, -11000.0f}, {0.0f, 30.0f, 0.0f}},
+    {"megacity-parks-1km", {}, {}, 62.0f},
+    {"megacity-parks-10km", {}, {}, 42.0f},
+    {"megacity-parks-100km", {}, {}, 19.0f},
     {"megacity-boundary", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the megacity suburbs
@@ -127,6 +132,24 @@ constexpr View kViews[] = {
 };
 
 inline bool isMegacity(std::string_view name) { return name == "megacity" || name.starts_with("megacity-"); }
+
+inline std::optional<View> metroParkView(View view, const town::Plan& plan) {
+    const std::string_view name(view.name);
+    if (!name.starts_with("megacity-parks-")) return std::nullopt;
+    const auto& metros = plan.metro().metros();
+    const glm::dvec2 centre = metros.empty() ? grid::kTownCentre : metros.front().centre;
+    const auto closest = std::min_element(plan.parks().begin(), plan.parks().end(),
+        [&](const auto& a, const auto& b) { return glm::distance(a.centre, centre) < glm::distance(b.centre, centre); });
+    const glm::dvec2 target = closest == plan.parks().end() ? centre : closest->centre;
+    const double distance = name == "megacity-parks-100km" ? 100000.0 :
+                            name == "megacity-parks-10km" ? 10000.0 : 1000.0;
+    constexpr double angle = 0.29;
+    const auto eye = target + plan.island().beachDir() * (distance * std::cos(angle));
+    const double y = plan.island().ground(target) + distance * std::sin(angle) - plan.island().ground(eye);
+    view.pos = {float(eye.x), float(y), float(eye.y)};
+    view.target = {float(target.x), 0.0f, float(target.y)};
+    return view;
+}
 
 inline View ridgeCountryView(View view, const terrain::Island& land) {
     glm::dvec2 summit = land.mainCentre();

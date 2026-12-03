@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 116a.
+Last implemented step is 117a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -60,6 +60,29 @@ Run the same street route, seed, resolution and actor settings before and after
 changes. Record the 55 and 47 FPS issue views separately from the benchmark.
 Use low oblique and on-foot images for visual acceptance. Use map and flyover
 views to verify continuity, road networks and land-use proportions.
+
+## World LOD rebuild
+
+Judge the result in motion, from the arrival of the first distant silhouette
+to the street. Use the existing metro radii and population targets as the
+baseline. Put more of the city’s layout into persistent regional data so
+parks, water, built frontage and open land lead the composition at every
+distance. The 256 m cell grid remains useful for jobs and simulation. The
+rendered view can choose different partitions for the terrain, buildings,
+vegetation and roads.
+
+| Major step | Working outcome and acceptance check |
+| --- | --- |
+| 117b. Regional land cover | Extend the filtered park and hardscape map to neighbourhood parks, fields, waterways and wetlands. Hold their footprints and palette from 100 km through an approach on foot. |
+| 118. Far tile replacement | Exercise the tile coverage handoff forwards and backwards while moving, hovering and turning quickly. Test partial uploads and camera reversals. Measure visual discontinuities and count the memory used by outgoing tiles while they overlap their replacements. |
+| 119. City at long range | Represent the mass of each neighbourhood beyond the individual-building range. Use planned occupancy and roof heights to retain the skyline around planted or unbuilt areas. Verify the city reads on approach without suddenly gaining a wall of towers. |
+| 120. Building LOD from shared silhouettes | Carry the same footprint and upper silhouette through block, building and facade detail. Phase in secondary buildings and materials by projected size. Keep ownership stable for warehouses and roofs crossing cell boundaries. |
+| 121. Terrain transitions | Select resolution from projected terrain error and slope, with different thresholds on approach and departure. Stitch or morph adjacent boundaries and preserve ground cover and water elevation through the handoff. Retest the warehouse-side seam from the issue capture. |
+| 122. Vegetation coverage | Preserve the outline and darkness of a grove from canopy colour through clusters and individual crowns. Choose tree detail by projected crown size. Compare a broadleaved waterfront, dense hillside and the grass at eye level. |
+| 123. Continuous roads and water | Share the same road, park path and river geometry between the regional and local representations. Preserve their courses while changing width and surface detail. Drive and fly the same junctions and crossings, with the road network repairs in steps 110 and 111. |
+| 124. Streaming under fast camera motion | Prioritise visible improvements by screen coverage and time until arrival. Use bounded lookahead and split uploads, with automatic fallback during rapid reversals, climbs and descents. Verify that a new region or slow worker cannot leave exposed ground. |
+| 125. Temporal regression checks | Capture the same seed and camera path with repeated runs at fixed time of day. Track unmatched silhouettes, colour jumps, dropped coverage and the largest per-frame uploads. Include 10 km and 100 km stills as landmarks in the route. |
+| 126. Appearance and performance | Compare the lake, village and waterfront with their references after the underlying LOD changes. Time a low countryside pass, approach at altitude and street route. Target 100 FPS on the RTX 3050 street benchmark and report the last kilometre of the descent separately. |
 
 ## 99. Watersheds, inland water and crossings
 

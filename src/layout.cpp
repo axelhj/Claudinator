@@ -172,6 +172,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         const auto salt = rng::hash(plan.seed(), 0xD157, cell.x, cell.y);
         Rng r(salt);
         auto& hoods = out.hoods;
+        const auto* park = plan.metroPark(cell);
         hoods.push_back(plan.hoods().front());
         // Loose neighbourhoods. Their streets use the same generator as home.
         const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
@@ -180,6 +181,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             for (int x = 0; x < count; ++x) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
+                if (park && park->coverage(p) > 0.35f) continue;
                 if (land.shore(p) < 180.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
                     plan.nearRail(p, 180) || hoodAt(land, plan.hoods(), p).hood >= 0) continue;
                 Neighbourhood hood;
@@ -216,9 +218,11 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net, true);
         std::erase_if(out.plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic) return true;
+            if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
                 if (q.x < lo.x || q.x >= hi.x || q.y < lo.y || q.y >= hi.y ||
+                    (park && park->coverage(q) > 0.46f) ||
                     plan.onAirfield(q, 4) || plan.onHarbour(q, 8) || plan.nearRail(q, 10) || hoodAt(land, plan.hoods(), q).hood >= 0) return true;
             }
             return false;

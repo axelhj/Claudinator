@@ -240,30 +240,6 @@ void Renderer::reloadShaders() {
     std::fflush(stdout);
 }
 
-void Renderer::resizeTarget(glm::ivec2 size) {
-    if (size == targetSize_) return;
-    targetSize_ = size;
-
-    GLuint id = 0;
-    glCreateTextures(GL_TEXTURE_2D_MULTISAMPLE, 1, &id);
-    hdrColor_ = gl::Texture(id);
-    glTextureStorage2DMultisample(id, kMsaaSamples, GL_RGBA16F, size.x, size.y, GL_TRUE);
-
-    glCreateTextures(GL_TEXTURE_2D_MULTISAMPLE, 1, &id);
-    hdrDepth_ = gl::Texture(id);
-    glTextureStorage2DMultisample(id, kMsaaSamples, GL_DEPTH_COMPONENT32F, size.x, size.y,
-                                  GL_TRUE);
-
-    glCreateFramebuffers(1, &id);
-    hdrFbo_ = gl::Framebuffer(id);
-    glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, hdrColor_.get(), 0);
-    glNamedFramebufferTexture(id, GL_DEPTH_ATTACHMENT, hdrDepth_.get(), 0);
-    if (glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        std::fprintf(stderr, "HDR framebuffer incomplete (%dx%d)\n", size.x, size.y);
-        std::abort();
-    }
-}
-
 void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm::mat4& viewProj,
                            const std::array<glm::mat4, shadow::kCascades>& shadowMatrix, float cloudTime,
                            glm::vec2 origin) {
@@ -275,6 +251,7 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
     glUniform1ui(glGetUniformLocation(p.get(), "uDebugOff"), debugOff_);
     glUniform1f(glGetUniformLocation(p.get(), "uCloudTime"), cloudTime);
     glUniform2f(glGetUniformLocation(p.get(), "uRenderOrigin"), origin.x, origin.y);
+    glUniform1i(glGetUniformLocation(p.get(), "uParkAtlasLayers"), parkAtlasLayers_);
     glUniformMatrix4fv(glGetUniformLocation(p.get(), "uShadowMatrix"), shadow::kCascades, GL_FALSE,
                        glm::value_ptr(shadowMatrix[0]));
     setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
@@ -301,6 +278,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     const glm::vec4 day(daylight_.light, daylight_.night, daylight_.glow, 0.0f);
     glNamedBufferSubData(daylightBlock_.get(), 0, sizeof(day), &day);
     glBindBufferBase(GL_UNIFORM_BUFFER, 7, daylightBlock_.get());
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, parkAtlasBounds_.get());
+    glBindTextureUnit(13, parkAtlas_.get());
 
     // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
     // Snapping to cells keeps the shadow texel snap stable except when crossing a cell.

@@ -23,6 +23,15 @@ On the same GPU, the 520 m/s mainland descent averaged 115 FPS with a
 Streaming averaged 1.16 MiB of uploads per frame in that last kilometre,
 with a 12.13 MiB peak. [Descent capture](checkpoints/116a-descent.png).
 
+With the metro land-cover map and far-tile fades, the RTX 3050 street pass
+measured 73 FPS at 1920 × 1080 with a 17.04 ms p99 and a single 60.76 ms
+maximum. A repeat measured 74 FPS with a 15.54 ms p99 and a 16.35 ms
+maximum. The final run measured 74 FPS with a 15.60 ms p99 and a
+16.50 ms maximum. The final mainland descent run averaged 110 FPS with a
+20.07 ms p99. The last kilometre averaged 68 FPS with a 24.09 ms p99.
+Its largest upload was 12.13 MiB. The isolated plan test took 4.06 s
+in Release and 5.41 s in Debug.
+
 | Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |

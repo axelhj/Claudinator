@@ -24,6 +24,8 @@ public:
             GLuint id = 0;
             glCreateTextures(GL_TEXTURE_2D, 1, &id);
             glTextureStorage2D(id, 1, GL_R8UI, kSize, kSize);
+            glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             texture_ = gl::Texture(id);
         }
         const grid::CellCoord c = grid::cellAt(camera.x, camera.y);

@@ -84,6 +84,40 @@ TEST_CASE("high altitude tiles cover distant points without overlapping nearer t
     }
 }
 
+TEST_CASE("aerial terrain reaches a landmark 100 kilometres away at ordinary flight altitude") {
+    const glm::dvec2 camera{35400.0, -18400.0}, landmark = camera + glm::dvec2(97000.0, 0.0);
+    const auto tiles = world::farTiles(camera, {glm::ivec2(6400)}, true, 7100.0);
+    const auto hits = std::count_if(tiles.begin(), tiles.end(), [&](const FarTile& t) {
+        const auto o = t.origin();
+        return glm::all(glm::greaterThanEqual(landmark, o)) &&
+               glm::all(glm::lessThan(landmark, o + world::kFarTile[std::size_t(t.level)]));
+    });
+    CHECK(hits == 1);
+}
+
+TEST_CASE("metro parks are unbuilt in the local plan and retained in aerial land cover") {
+    const auto& plan = plan42();
+    const auto atlas = plan.parkAtlas();
+    REQUIRE(plan.parks().size() >= 4);
+    REQUIRE(atlas.bounds.size() == plan.metro().metros().size());
+    constexpr int n = town::ParkAtlas::kSide;
+    REQUIRE(atlas.coverage.size() == atlas.bounds.size() * n * n * 2);
+    for (const auto& park : plan.parks()) {
+        const glm::ivec2 borough = town::layoutAt(park.centre);
+        CHECK(plan.parkCoverage(park.centre) == 1.0f);
+        const auto layout = plan.layout(borough);
+        REQUIRE(layout);
+        for (const auto& plot : layout->plots) CHECK(park.coverage(plot.centre) <= 0.30f);
+        const glm::vec4 bounds = atlas.bounds[park.metro];
+        const glm::ivec2 at(glm::floor((park.centre - glm::dvec2(bounds.x, bounds.y)) * (double(bounds.z) * n)));
+        REQUIRE(glm::all(glm::greaterThanEqual(at, glm::ivec2(0))));
+        REQUIRE(glm::all(glm::lessThan(at, glm::ivec2(n))));
+        const auto texel = 2 * ((park.metro * n + std::size_t(at.y)) * n + std::size_t(at.x));
+        CHECK(atlas.coverage[texel] > 230);
+        CHECK(atlas.coverage[texel + 1] > 0);
+    }
+}
+
 TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
     const town::Plan& plan = plan42();
     const world::FarTile land{0, -3, 2};  // inland, farmland and woods

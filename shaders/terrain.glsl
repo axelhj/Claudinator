@@ -7,6 +7,20 @@
 const uint kGroundMaterial = 0u, kConcreteLayer = 2u, kSandLayer = 11u, kRockLayer = 12u;  // src/material_id.hpp
 
 uniform vec2 uRenderOrigin;  // world xz of the render-space origin (noise must not move)
+layout(binding = 13) uniform sampler2DArray uParkAtlas;
+layout(std430, binding = 2) readonly buffer ParkAtlasBounds { vec4 uParkAtlasBounds[]; };
+uniform int uParkAtlasLayers;
+
+vec3 metroCover(vec2 world, vec2 dx, vec2 dy) {
+    vec3 cover = vec3(0.0);
+    for (int layer = 0; layer < uParkAtlasLayers; ++layer) {
+        vec4 bounds = uParkAtlasBounds[layer];
+        vec2 uv = (world - bounds.xy) * bounds.z;
+        if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0))))
+            cover = max(cover, vec3(textureGrad(uParkAtlas, vec3(uv, float(layer)), dx * bounds.z, dy * bounds.z).rg, 1.0));
+    }
+    return cover;
+}
 
 struct TerrainSurface {
     vec3 albedo;
@@ -60,7 +74,7 @@ vec3 tangentNormal(vec4 detail) {
 
 // fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp);
 // paved: positive for concrete slabs, negative for distant urban ground coverage.
-TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved, vec3 tint) {
+TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved, vec3 tint, bool farTile) {
     vec2 world = pos.xz + uRenderOrigin;
     // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
     // borders drawn along them (rock, sand) would wind in axis-aligned loops.
@@ -107,7 +121,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     // over: the grass texture again at 7.1 m and 23 m (clumps and tussocks), turned, each as
     // much as the scale below it has faded, and the mottle, stronger the more has faded. Dry
     // patches over tens of metres, and worn bare earth in some.
-    vec2 pixelSpan = vec2(length(dFdx(world)), length(dFdy(world)));
+    vec2 dx = dFdx(world), dy = dFdy(world);
+    vec2 pixelSpan = vec2(length(dx), length(dy));
+    vec3 metro = uParkAtlasLayers > 0 ? metroCover(world, dx, dy) : vec3(0.0);
+    float park = metro.x;
+    if (farTile && metro.z > 0.0)
+        paved = -metro.y * smoothstep(2.0, 12.0, h) * smoothstep(0.93, 0.99, geomN.y);
     float fp = max(sqrt(pixelSpan.x * pixelSpan.y), 1e-4);
     float faded = smoothstep(0.01, 0.12, fp), faded7 = smoothstep(0.05, 0.4, fp);
     float n0 = terrainNoise(r2 * world / 0.8 + 31.0), n5 = terrainNoise(r4 * world / 5.3 + 5.0);
@@ -139,6 +158,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     // The vertex tint (heath, far tiles' crops and forest) is the grass's: not the bare earth,
     // sand or rock.
     grass *= tint;
+    // Greens and darker woodland masses remain readable after individual
+    // trees have fallen below the pixel footprint.
+    vec3 parkTone = mix(vec3(0.58, 1.23, 0.60), vec3(0.36, 0.71, 0.43), meadowPatch);
+    grass *= mix(vec3(1.0), parkTone, park);
+    // At aerial scale the canopy absorbs light and keeps the park legible
+    // against neighbourhood hardscape even after the ground texture filters out.
+    vec3 aerialPark = mix(vec3(0.046, 0.117, 0.033), vec3(0.024, 0.065, 0.028), meadowPatch);
+    grass = mix(grass, aerialPark, park * smoothstep(5.0, 40.0, span));
     float bare = smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
     grass = mix(grass, earth, bare);
@@ -200,7 +227,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     }
     if (paved < 0.0) {
         // At borough scale the ground blends roofs, paving and planted spaces into one tone.
-        float urban = min(-paved, 1.0) * (1.0 - sand) * (1.0 - rock);
+        float urban = min(-paved, 1.0) * (1.0 - park) * (1.0 - sand) * (1.0 - rock);
         vec3 concreteUV = vec3(uv, float(kConcreteLayer));
         vec4 concrete = texture(uAlbedo, concreteUV);
         vec4 detail = texture(uDetail, concreteUV);

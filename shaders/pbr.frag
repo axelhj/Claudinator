@@ -237,7 +237,7 @@ void main() {
         return;
     }
 #endif
-    if (!lodFadeKeep(vFade)) discard;
+    if (!lodFadeKeep(vFade) || !farTileKeep(vWorldPos.xz + uRenderOrigin)) discard;
     if (uFarMask.z != 0) {
         ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
         if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {
@@ -312,7 +312,7 @@ void main() {
         n = normalize(mix(n, geomN, cover));
     }
     if (vMaterial == kGroundMaterial) {
-        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vUv.y, vColor);
+        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vUv.y, vColor, uFarMask.z != 0);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;

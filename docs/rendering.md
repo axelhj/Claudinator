@@ -35,8 +35,13 @@ Ground shading carries green and dry patches past the tuft draw distance.
 Far terrain uses 2 km and 8 km tiles out to 20 km and 60 km. A big tile
 draws itself or its 16 subdivisions. Two larger levels extend coverage
 to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
-Distant ground uses the same district eligibility as streamed paving, so
-suburb and industrial ground can retain its grass colour on approach.
+Each metro has a filtered land-cover image in world coordinates. It stores
+regional park footprints and estimated hardscape coverage. The same parks
+reserve land in the local layout and supply the woodland generator. This
+keeps their outlines independent of the terrain grid. Inspect the same park
+using `--seed 42 --region 1 --view megacity-parks-1km`, `megacity-parks-10km`
+or `megacity-parks-100km`. The last view uses a narrower field of view to
+make the openings easy to inspect.
 Wide road ribbons and simplified roofs use the same sites as the nearby
 city. Far warehouse roofs sit 20 cm below their detailed counterparts so
 the surfaces can overlap a cell boundary without fighting for depth.
@@ -50,6 +55,9 @@ and `--lod-tint` to see cell levels.
 The scheduler requests each cell at its target level. The renderer keeps an installed
 mesh until the replacement finishes uploading and the previous transition completes.
 Far terrain covers cells until their first mesh finishes uploading and fading in.
+Overlapping far tiles use a shared screen-space mask in the depth and colour
+passes. Finer coverage grows over 650 ms while coarser terrain fills the
+remaining pixels. An outgoing fine tile fades back into its replacement.
 Reversed Z and camera-relative positions keep distant views precise.
 
 `town_generation` provides the plan and mesh data. A [content source](../src/world_content.cpp)

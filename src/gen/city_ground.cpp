@@ -36,6 +36,8 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
 }
 
 float CityGround::paved(glm::dvec2 p) const {
+    const float park = plan_.parkCoverage(p);
+    if (park > 0.99f) return 0.0f;
     for (const auto* lot : parking_) {
         const auto d = p - lot->centre, h = town::parkingHalf(*lot);
         const double x = std::abs(glm::dot(d, lot->right())), z = glm::dot(d, lot->front);
@@ -53,7 +55,7 @@ float CityGround::paved(glm::dvec2 p) const {
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)
             d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
-    return float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
+    return (1.0f - park) * float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
 }
 
 }  // namespace gen

@@ -44,7 +44,8 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
         const glm::dvec2 far = glm::max(glm::abs(camera - mn), glm::abs(camera - mx));
         return glm::length(far) < kLodRange.back() - grid::kCellSize;
     };
-    const double range = std::clamp(aboveGround * 12.0, kFarRange[1], kFarRange.back());
+    const double skyRange = glm::mix(kFarRange[1], 125000.0, glm::smoothstep(2300.0, 7000.0, aboveGround));
+    const double range = std::clamp(aboveGround * 12.0, skyRange, kFarRange.back());
     const int outer = range <= kFarRange[1] ? 1 : range <= kFarRange[2] ? 2 : 3;
     const int inner = aboveGround > 30000.0 ? 2 : aboveGround > 6000.0 ? 1 : 0;
     const auto visit = [&](const auto& self, FarTile tile) -> void {

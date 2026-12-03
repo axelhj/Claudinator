@@ -76,14 +76,15 @@ Stand standAt(const town::Plan& plan, glm::dvec2 p) {
 
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const auto district = plan.metro().district(p);
+    const float park = plan.parkCoverage(p);
     const bool outskirts = district == town::District::Suburb || district == town::District::Upscale ||
                            district == town::District::Industrial;
-    if (!outskirts && district != town::District::Rural) return 0.0f;
+    if (park <= 0.0f && !outskirts && district != town::District::Rural) return 0.0f;
     // Grove sites in open ground between the lots. Placement checks road
     // clearance and keeps trunks off lots and tracks.
     const std::uint64_t gs = rng::hash(plan.seed(), 0x6E0E);
     const double gapGrove = outskirts ? 0.72 * glm::smoothstep(0.10, 0.40, noise::fbm(gs, p / 165.0, 3)) : 0.0;
-    if (outskirts && gapGrove < 0.03) return 0.0f;
+    if (outskirts && park <= 0.0f && gapGrove < 0.03) return 0.0f;
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
     if (h < 2.5 || plan.lakeDepth(p) > 0.0) return 0.0f;
@@ -93,7 +94,10 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
     if (plan.onAirfield(p, 30.0) || plan.onHarbour(p, 12.0) || plan.nearRail(p, 14.0)) return 0.0f;
-    if (outskirts) return float(gapGrove);
+    if (park > 0.0f || outskirts) {
+        const double woodland = park > 0.0f ? glm::smoothstep(-0.15, 0.45, noise::fbm(gs, p / 155.0, 3)) : 0.0;
+        return float(std::max(gapGrove, 0.78 * park * woodland));
+    }
     const town::Land land = r.hood < 0 && !r.green ? plan.land(p) : town::Land{};
     const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green && land.cultivation > 0.5;
     bool pasture = false;  // farmland: only pasture fields (not the farmyard) take trees

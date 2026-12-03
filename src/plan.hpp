@@ -29,6 +29,22 @@
 
 namespace town {
 
+// A public landscape reservation entirely within a borough. The same
+// footprint feeds the plots, vegetation and the filtered aerial map.
+struct MetroPark {
+    glm::dvec2 centre;
+    glm::dvec2 along;
+    glm::dvec2 radius;
+    std::size_t metro;
+    float coverage(glm::dvec2 p) const;
+};
+
+struct ParkAtlas {
+    static constexpr int kSide = 1024;
+    std::vector<glm::vec4> bounds;  // lower world xz, inverse side in metres
+    std::vector<std::uint8_t> coverage;  // park and hardscape coverage, interleaved by texel
+};
+
 class Plan {
 public:
     explicit Plan(std::uint64_t seed);
@@ -40,6 +56,10 @@ public:
     const RegionFrame& frame() const { return frame_; }
     const grid::Bounds& bounds() const { return frame_.bounds; }
     const MetroLayout& metro() const { return metro_; }
+    const auto& parks() const { return parks_; }
+    const MetroPark* metroPark(glm::ivec2 borough) const;
+    float parkCoverage(glm::dvec2 p) const;
+    ParkAtlas parkAtlas() const;
     std::shared_ptr<const LayoutTile> layout(glm::ivec2 tile) const { return layouts_.get(*this, tile); }
     PlotView plotsAt(grid::CellCoord cell) const;
     RoadView roadsNear(glm::dvec2 lo, glm::dvec2 hi) const;
@@ -107,6 +127,9 @@ private:
     std::vector<Town> towns_;
     std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
     MetroLayout metro_;
+    std::vector<MetroPark> parks_;
+    std::unordered_map<std::uint64_t, std::size_t> parksByBorough_;
+    void planMetroParks();
     LayoutCache layouts_;
     std::vector<Harbour> harbours_;
     RoadNet roads_;
