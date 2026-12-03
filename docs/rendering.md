@@ -74,3 +74,5 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   Screenshots default to 1280?720. See [tonemapping](../shaders/tonemap.frag).
 
 Use `--capture-fades` with a flyover and `--shot` to save frames while cell meshes fade.
+
+[Daylight capture](checkpoints/90-fade-day.png) · [Night capture](checkpoints/90-fade-night.png) · [Lower pass for shadow comparison](checkpoints/90-fade-shadows.png)

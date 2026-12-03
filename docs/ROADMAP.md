@@ -11,12 +11,10 @@ own, each at least about 11 min of work.
 
 # Next
 
-Last completed step is 89.
+Last completed step is 90.
 
 ### 2. Look and layout
 
-- Capture daytime and nighttime building LOD fades in motion and compare window
-  brightness and shadow continuity across the switch.
 - Compare wide and close views beyond the megacity core. Keep representative
   low-rise coverage within the far mesh budget and inspect the remaining small
   dark marks on the mountains in seed 42's city view.
