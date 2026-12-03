@@ -7,14 +7,6 @@
 #include <cmath>
 
 namespace gen {
-namespace {
-
-bool pavedDistrict(town::District district) {
-    return district == town::District::Downtown || district == town::District::Midtown ||
-           district == town::District::InnerResidential || district == town::District::Commercial;
-}
-
-}  // namespace
 
 bool isPark(const town::Plot& plot) {
     if (plot.parking != town::ParkingUse::None) return false;

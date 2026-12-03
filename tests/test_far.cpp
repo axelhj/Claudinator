@@ -105,6 +105,26 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
     CHECK(world::farTerrain(plan, {1, 6, -6}).empty());  // 50 km out to sea
 }
 
+TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving") {
+    const town::Plan& plan = plan42();
+    for (const auto use : {town::District::Industrial, town::District::Suburb}) {
+        const auto& districts = plan.metro().districts();
+        const auto tile = std::find_if(districts.begin(), districts.end(),
+            [&](const auto& entry) { return entry.second.use == use; });
+        REQUIRE(tile != districts.end());
+        const auto c = tile->second.cell;
+        const auto mesh = world::farTerrain(plan, {0, c.x, c.y});
+        int samples = 0;
+        for (const Vertex& v : mesh) {
+            if (v.material != std::uint32_t(Material::Ground) || v.pos.x <= 0.0f || v.pos.z <= 0.0f ||
+                v.pos.x >= world::kFarTile[0] || v.pos.z >= world::kFarTile[0]) continue;
+            ++samples;
+            CHECK(v.uv.y == 0.0f);
+        }
+        CHECK(samples > 100);
+    }
+}
+
 TEST_CASE("far tiles stream in round the camera and leave with it") {
     World w(42, 4);
     std::map<std::uint64_t, int> far;  // key -> level, as the renderer holds them

@@ -1,6 +1,7 @@
 #include "gen/far_terrain.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/city_ground.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/metro_skyline.hpp"
 
@@ -26,14 +27,9 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
         if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
     }
     const auto district = plan.metro().district(p);
-    if (district != town::District::Rural && district != town::District::Airport && district != town::District::Docks) {
-        const bool compact = district == town::District::Downtown || district == town::District::Midtown ||
-                             district == town::District::InnerResidential || district == town::District::Commercial;
-        // Predominantly paved districts should not lift roofs into the raised forest layer.
-        forest *= compact ? 0.20f : 0.70f;
-        const glm::vec3 buildings(1.02f, .91f, .87f);  // neutral ground among distant buildings
-        tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
-    }
+    // Keep the canopy layer below roofs in built-up areas.
+    if (district != town::District::Rural && district != town::District::Airport && district != town::District::Docks)
+        forest *= gen::pavedDistrict(district) ? 0.20f : 0.70f;
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
 }
 
@@ -53,10 +49,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest) : glm::vec3(1.0f);
-            const auto district = plan.metro().district(p);
-            const bool leafy = district == town::District::Suburb || district == town::District::Upscale;
-            const bool urban = district != town::District::Rural && district != town::District::Airport && district != town::District::Docks;
-            const float pave = urban ? (leafy ? .52f : .93f) + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
+            const bool paved = gen::pavedDistrict(plan.metro().district(p));
+            const float pave = paved ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
             const float raise = t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f;
             looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, forest, pave};
         }

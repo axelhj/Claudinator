@@ -15,6 +15,11 @@ namespace gen {
 inline constexpr float kParkShare = 0.07f;  // of downtown plots
 inline constexpr double kPaveReach = 40.0;  // m from a street's corridor
 
+inline constexpr bool pavedDistrict(town::District district) {
+    return district == town::District::Downtown || district == town::District::Midtown ||
+           district == town::District::InnerResidential || district == town::District::Commercial;
+}
+
 bool isPark(const town::Plot& plot);
 
 // Where a cell's ground is paved (the parks of it and its neighbours gathered once).

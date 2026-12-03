@@ -31,6 +31,8 @@ at 120 and 350 m. Each boat keeps its hull profile and waterline.
 Far terrain uses 2 km and 8 km tiles out to 20 km and 60 km. A big tile
 draws itself or its 16 subdivisions. Two larger levels extend coverage
 to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
+Distant ground uses the same district eligibility as streamed paving, so
+suburb and industrial ground can retain its grass colour on approach.
 Wide road ribbons and simplified roofs use the same sites as the nearby
 city. Far warehouse roofs sit 20 cm below their detailed counterparts so
 the surfaces can overlap a cell boundary without fighting for depth.
