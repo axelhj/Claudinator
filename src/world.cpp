@@ -1,11 +1,7 @@
 #include "world.hpp"
 
-#include "gen/vegetation.hpp"
-
 #include <algorithm>
 #include <cmath>
-#include <chrono>
-#include <cstdio>
 
 namespace world {
 
@@ -83,11 +79,8 @@ glm::dvec2 cellCentre(grid::CellCoord c) {
 
 }  // namespace
 
-World::World(const town::RegionFrame& frame, int threads, bool far, bool profile, std::chrono::steady_clock::time_point started)
-    : plan_(frame), far_(far), workers_(threads) {
-    if (profile) std::printf("world plan ready in %.2f s\n",
-                             std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
-}
+World::World(std::shared_ptr<const WorldContent> source, int threads, bool far)
+    : source_(std::move(source)), far_(far), workers_(threads) {}
 
 int World::residentLod(grid::CellCoord c) const {
     const auto it = cells_.find(key(c));
@@ -104,8 +97,7 @@ void World::request(State& s, int lod) {
     s.requested = lod;
     const grid::CellCoord c = s.cell;
     workers_.submit(key(c), cellCentre(c), [this, c, lod] {
-        CellMesh m{c, lod, pack::indexedCell(gen::generateCell(plan_, c, lod)),
-                    gen::plantCell(plan_, c, lod)};
+        CellMesh m = source_->makeCell(c, lod);
         std::lock_guard lock(doneMutex_);
         done_.push_back(std::move(m));
     });
@@ -114,7 +106,7 @@ void World::request(State& s, int lod) {
 World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool warming, double aboveGround) {
     const double height = far_ ? aboveGround : 0.0;
     const double scale = world::flightRangeScale(height);
-    const bool metro = plan_.metro().tile(town::layoutAt(camera)) != nullptr;
+    const bool metro = source_->urban(camera);
     const bool stage = warming && far_ && metro;
     const bool coarseFirst = far_ && (metro || scale < 1.0);
     workers_.setFocus(camera);
@@ -130,7 +122,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     for (int z = cc.z - reach; z <= cc.z + reach; ++z)
         for (int x = cc.x - reach; x <= cc.x + reach; ++x) {
             const grid::CellCoord c{x, z};
-            if (!plan_.bounds().contains(c)) continue;
+            if (!source_->bounds().contains(c)) continue;
             const auto it = cells_.find(key(c));
             // Hysteresis also applies to a LOD still being generated, so it is not resubmitted.
             int current = kNone;
@@ -271,7 +263,7 @@ bool World::farNeeded(const world::FarTile& t) const {
 
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage, std::size_t budget) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera, plan_.bounds(), fillNear, height, stage ? 5000.0 : world::kFarRange[0]) : std::vector<world::FarTile>{}) {
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height, stage ? 5000.0 : world::kFarRange[0]) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }
@@ -309,7 +301,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             const world::FarTile t = s.tile;
             const double half = world::kFarTile[std::size_t(t.level)] * 0.5;
             workers_.submit(t.key(), t.origin() + glm::dvec2(half), [this, t] {
-                FarMesh m{t, pack::indexed(world::farTerrain(plan_, t))};
+                FarMesh m = source_->makeFar(t);
                 std::lock_guard lock(doneMutex_);
                 farDone_.push_back(std::move(m));
             });

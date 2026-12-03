@@ -61,6 +61,18 @@ struct CellMesh {
     std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
+// Jobs request immutable content from a source. The scheduler owns only the
+// requests, priorities and residency of the returned meshes.
+class WorldContent {
+public:
+    virtual ~WorldContent() = default;
+    virtual const town::Plan& plan() const = 0;
+    virtual grid::Bounds bounds() const = 0;
+    virtual bool urban(glm::dvec2 at) const = 0;
+    virtual CellMesh makeCell(grid::CellCoord cell, int lod) const = 0;
+    virtual FarMesh makeFar(const world::FarTile& tile) const = 0;
+};
+
 class World {
 public:
     struct Changes {
@@ -78,7 +90,8 @@ public:
     };
 
     // far: also the far ground (tests of the cells alone leave it out).
-    World(std::uint64_t seed, int threads, bool far = true) : plan_(seed), far_(far), workers_(threads) {}
+    World(std::uint64_t seed, int threads, bool far = true);
+    World(std::shared_ptr<const WorldContent> source, int threads, bool far = true);
 
     World(const town::RegionFrame& frame, int threads, bool far = true, bool profile = false,
           std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now());
@@ -92,8 +105,8 @@ public:
     int residentLod(grid::CellCoord c) const;
     int targetLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
-    const town::Plan& plan() const { return plan_; }
-    const terrain::Island& island() const { return plan_.island(); }
+    const town::Plan& plan() const { return source_->plan(); }
+    const terrain::Island& island() const { return plan().island(); }
 
 private:
     struct State {
@@ -111,7 +124,7 @@ private:
         bool resident = false, requested = false;
     };
 
-    const town::Plan plan_;  // read by the workers
+    const std::shared_ptr<const WorldContent> source_;
     std::unordered_map<std::uint64_t, State> cells_;
     std::mutex doneMutex_;
     std::vector<CellMesh> done_;   // written by workers under doneMutex_

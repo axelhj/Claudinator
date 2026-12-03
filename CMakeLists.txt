@@ -116,8 +116,11 @@ target_include_directories(town_generation PUBLIC src)
 target_link_libraries(town_generation PUBLIC glm::glm)
 town_options(town_generation)
 
+add_library(town_stream STATIC src/world.cpp src/world_content.cpp src/vertex_pack.cpp)
+target_link_libraries(town_stream PUBLIC town_generation)
+town_options(town_stream)
+
 add_library(townlib STATIC
-    src/world.cpp src/vertex_pack.cpp
     src/shader_src.cpp src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
@@ -129,7 +132,7 @@ add_library(townlib STATIC
     src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp src/people.cpp
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp
     src/missions/givers.cpp src/audio/babble.cpp src/audio/mixer.cpp src/audio/effects.cpp src/audio/ambience.cpp)
-target_link_libraries(townlib PUBLIC town_generation Jolt)
+target_link_libraries(townlib PUBLIC town_stream Jolt)
 town_options(townlib)
 
 add_library(town_render STATIC

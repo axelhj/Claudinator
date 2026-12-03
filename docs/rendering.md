@@ -81,3 +81,5 @@ Use `--capture-fades` with a flyover and `--shot` to save frames while cell mesh
 The `town_generation` library returns seeded plans and mesh data.
 
 The `town_render` library owns GPU resources and consumes loaded content and live poses.
+
+The `town_stream` scheduler uses a content source for generation and owns request priority and residency.
