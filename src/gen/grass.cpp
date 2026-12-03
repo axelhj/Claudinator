@@ -67,7 +67,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     else if (d < reach + 0.3) m |= 2;
                 }
             if (m != 0 && (city.paved(p) > 0.5f || plan.onRunway(p, reach) || plan.onHarbour(p, reach) || plan.nearRail(p, reach + 6.0))) m = 0;
-            if (m == 0) continue;
+            if (m == 0 || plan.lakeDepth(p) > 0.0) { m = 0; continue; }
             if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
                     return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + kGrassPitch * 0.6;
                 })) m |= 4;

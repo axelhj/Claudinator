@@ -67,6 +67,13 @@ Narrow blue lines show accumulated runoff. Blue patches mark candidates for
 inland lakes, grouped by spill elevation and filtered by size and depth. The
 map is generated from a regional grid on demand. [Seed 42 preview](checkpoints/99a-watersheds.png)
 
+The home region selects an upland lake below its basin's spill level. Near and
+far terrain tiles clip the same water surface at 32 m samples. Shore colour
+responds to water depth, and the surface reflects the sky with fine wind
+ripples. The planner leaves established roads and districts clear. Use
+`--seed 42 --view lake-country` to see the lake from its hillside.
+[Upland lake](checkpoints/99b-lake.png)
+
 ## City algorithm showcase
 
 `--showcase` selects a seeded layout for `--shot`. Oblique views look across

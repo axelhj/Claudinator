@@ -263,6 +263,22 @@ void main() {
     // Foliage normals point out of the crown (plant_parts.hpp) on both sides of a card.
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
+    if (vMaterial == 33u) {  // Material::LakeWater
+        vec2 p = vWorldPos.xz + uRenderOrigin;
+        float fp = max(length(dFdx(p)), length(dFdy(p)));
+        float ripples = 1.0 - smoothstep(0.25, 2.2, fp);
+        float a = sin(dot(p, vec2(0.63, 1.84)) - uCloudTime * 1.7);
+        float b = sin(dot(p, vec2(-1.16, 0.38)) + uCloudTime * 1.3);
+        vec3 n = normalize(vec3(0.034 * a * ripples, 1.0, 0.047 * b * ripples));
+        float fresnel = 0.023 + 0.977 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        vec3 shallow = vec3(0.085, 0.23, 0.19), deep = vec3(0.019, 0.078, 0.105);
+        vec3 body = mix(shallow, deep, smoothstep(0.0, 12.0, vUv.x));
+        vec3 reflected = textureLod(uEnvMap, reflect(-v, n), mix(1.5, 0.6, ripples)).rgb;
+        vec3 water = mix(body, reflected, fresnel);
+        float fog = fogAmount(uCameraPos, vWorldPos);
+        oColor = vec4(nightLight(mix(water, fogRadiance(-v, length(uCameraPos - vWorldPos)), fog)), 1.0);
+        return;
+    }
 
     vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
     vec4 albedoRough = texture(uAlbedo, tc);

@@ -1,5 +1,6 @@
 #include "gen/forest.hpp"
 #include "drainage.hpp"
+#include "gen/lake_surface.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
 
@@ -27,6 +28,29 @@ TEST_CASE("drainage fills an enclosed basin to its lowest spill and conserves ru
     }
     CHECK(discharged == height.size());
     CHECK(town::drainHeightfield({2, 3}, height).spill.empty());
+}
+
+TEST_CASE("seed 42 has a natural upland lake with matching surface and depth queries") {
+    const auto& plan = plan42();
+    REQUIRE(plan.lake());
+    const auto& lake = *plan.lake();
+    const auto deepest = std::max_element(lake.depths.begin(), lake.depths.end());
+    const auto i = std::size_t(deepest - lake.depths.begin());
+    const auto p = lake.origin + glm::dvec2(i % town::Lake::kSide, i / town::Lake::kSide) * town::Lake::kPitch;
+    CHECK(plan.lakeDepth(p) == doctest::Approx(*deepest));
+    CHECK(*deepest > 4.0f);
+    CHECK_FALSE(plan.farmland(p));
+    CHECK(gen::forestDensity(plan, p) == 0.0f);
+    CHECK(plan.lakeDepth(lake.hi + 1.0) == 0.0);
+    const auto cell = grid::cellAt(p.x, p.y);
+    const auto origin = grid::cellOrigin(cell);
+    std::vector<Vertex> vertices;
+    gen::addLakeSurface(vertices, plan, origin, grid::kCellSize);
+    REQUIRE_FALSE(vertices.empty());
+    for (const auto& v : vertices) {
+        CHECK(v.pos.y == lake.surface);
+        CHECK(v.uv.x >= 0.0f);
+    }
 }
 
 TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {

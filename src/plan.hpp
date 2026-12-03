@@ -8,6 +8,7 @@
 #include "fields.hpp"
 #include "grid.hpp"
 #include "harbour.hpp"
+#include "lakes.hpp"
 #include "layout.hpp"
 #include "metro.hpp"
 #include "neighbourhood.hpp"
@@ -48,6 +49,8 @@ public:
     }
 
     const terrain::Island& island() const { return island_; }
+    const std::optional<Lake>& lake() const { return lake_; }
+    double lakeDepth(glm::dvec2 p) const { return lake_ ? lake_->depth(p) : 0.0; }
     std::uint64_t seed() const { return island_.seed(); }
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
     const std::vector<Town>& towns() const { return towns_; }  // the home town first
@@ -87,6 +90,7 @@ public:
     // Countryside off the greenbelt, and farmed (wild.hpp); `steep` also rules out steep
     // ground (3 more samples).
     bool farmland(glm::dvec2 p, bool steep = true) const {
+        if (lakeDepth(p) > 0.0) return false;
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
         return r.hood < 0 && metro_.district(p) == District::Rural && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !onHarbour(p, 20.0) && !nearRail(p, 15.0);
     }
@@ -98,6 +102,7 @@ private:
     Showcase showcase_ = Showcase::None;
     RegionFrame frame_;
     terrain::Island island_;
+    std::optional<Lake> lake_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
     std::vector<Airfield> airfields_;  // levelled into island_ as they are placed

@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 99a.
+Last implemented step is 99b.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -34,19 +34,19 @@ foot. Use aerial views and fast flyovers to check composition and streaming.
 
 ## 99. Watersheds, inland water and crossings
 
-### 99b. Streamed rivers and lakes
+### 99c. Streamed river networks and wetlands
 
 - Select stable outlets and share boundary samples so adjacent regions agree at
   their joins. Refine channels and banks locally from the coarse drainage graph.
 - Build one river from headwaters through a valley to a lowland outlet, an
-  enclosed upland lake, and smaller wetland pockets. Use stable segment IDs and
+  outlet for the upland lake, and smaller wetland pockets. Use stable segment IDs and
   spatial indexing. Carve continuous beds into the same height query used by
   terrain and collision. Generate the channel surface with a downstream grade,
   width from catchment flow, and controlled bends. Reuse depth and reflectance
   cues from the ocean for water where appropriate. Give still lakes, flowing
   rivers and the coast distinct colour and movement.
 
-### 99c. Crossings, floodplains and gameplay
+### 99d. Crossings, floodplains and gameplay
 
 - Expose water and floodplain reservations before road, rail, airfield and plot
   placement. Select short, near-perpendicular bridge crossings with dry

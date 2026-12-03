@@ -1,6 +1,7 @@
 #include "gen/far_terrain.hpp"
 
 #include "gen/cell.hpp"
+#include "gen/lake_surface.hpp"
 #include "gen/metro_skyline.hpp"
 
 #include "gen/forest.hpp"
@@ -65,6 +66,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         v.color = l.tint, v.pos.y += l.raise;
         v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
+    gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
     if (t.level >= 2) return out;
     // Both tile scales reuse the placement used by the streamed cells. At the

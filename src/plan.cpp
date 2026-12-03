@@ -129,21 +129,25 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     // Keep established crossings, lots and grades on the terrain they were planned for.
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
+    const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
+        const int count = std::max(1, int(std::ceil(glm::distance(a, b) / 400.0)));
+        for (int j = 0; j <= count; ++j) protect(glm::mix(a, b, double(j) / count), radius);
+    };
     const auto protectPath = [&](const std::vector<glm::dvec2>& points, double radius) {
         for (std::size_t i = 1; i < points.size(); ++i) {
-            const auto a = points[i - 1], b = points[i];
-            const int count = std::max(1, int(std::ceil(glm::distance(a, b) / 400.0)));
-            for (int j = 0; j < count; ++j) protect(glm::mix(a, b, double(j) / count), radius);
+            protectSegment(points[i - 1], points[i], radius);
         }
-        if (!points.empty()) protect(points.back(), radius);
     };
     for (const auto& hood : hoods_) protect(hood.centre, hood.reach + 180.0);
-    for (const auto& metro : metro_.metros()) protect(metro.centre, metro.radius * 1.15);
+    for (const auto& [key, district] : metro_.districts())
+        if (district.use != District::Rural) protect(layoutCentre(district.cell), kLayoutSize * 0.5 - 0.01);
+    for (const auto& road : metro_.roads()) protectSegment(road.a, road.b, 120.0);
     for (const auto& road : roads_.roads) protectPath(road.pts, road.halfCorridor() + 120.0);
     for (const auto& track : tracks_) protectPath(track.pts, 120.0);
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
     island_.setReliefMask(std::move(relief));
+    if (frame.home()) lake_ = buildLake(island_);
 }
 
 Land Plan::land(glm::dvec2 p) const {

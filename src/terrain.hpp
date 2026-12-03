@@ -78,6 +78,7 @@ public:
     void level(const Pad& pad) { pads_.push_back(pad); }  // before anything reads ground()
     void carve(Cut cut) { cut_ = std::move(cut); }        // the railway's cuttings (terrain_cut.hpp)
     void setReliefMask(ReliefMask mask) { reliefMask_ = std::move(mask); }
+    double reliefWeight(glm::dvec2 p) const { return reliefMask_.weight(p); }
     double plazaHeight() const { return plaza_; }
 
     std::uint64_t seed() const { return seed_; }

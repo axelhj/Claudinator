@@ -65,7 +65,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (plan.metro().district(p) != town::District::Rural) return 0.0f;  // city trees come from the park and lot plan
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
-    if (h < 2.5 || h > 280.0) return 0.0f;  // beach, sea, bare peaks
+    if (h < 2.5 || h > 280.0 || plan.lakeDepth(p) > 0.0) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;

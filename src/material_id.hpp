@@ -39,6 +39,7 @@ enum class Material : std::uint32_t {
     DirtTrack, // compacted earth and embedded gravel on farm tracks
     FloorBoards, // hardwood planks with staggered ends
     FloorTile,   // grouted ceramic tiles
+    LakeWater,   // inland water, shaded directly rather than sampling a baked material
     Count
 };
 

@@ -100,7 +100,7 @@ add_library(town_generation STATIC
     src/roads.cpp src/road_links.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
-    src/plan.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
+    src/plan.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
     src/harbour.cpp src/gen/interior.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp

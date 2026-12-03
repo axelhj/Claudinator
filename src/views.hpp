@@ -2,6 +2,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "lakes.hpp"
 #include "terrain.hpp"
 
 #include <glm/glm.hpp>
@@ -103,6 +104,7 @@ constexpr View kViews[] = {
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
     {"ridge-country", {}, {}, 62.0f},
+    {"lake-country", {}, {}, 58.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
@@ -150,6 +152,25 @@ inline View ridgeCountryView(View view, const terrain::Island& land) {
         const auto target = glm::mix(eye, summit, 0.88);
         view.pos = {float(eye.x), 95.0f, float(eye.y)};
         view.target = {float(target.x), float((h - land.ground(target)) * 0.45), float(target.y)};
+    }
+    return view;
+}
+
+inline View lakeCountryView(View view, const terrain::Island& land, const std::optional<town::Lake>& lake) {
+    if (!lake) return ridgeCountryView(view, land);
+    const auto centre = (lake->lo + lake->hi) * 0.5;
+    const double radius = glm::length(lake->hi - lake->lo) * 0.45;
+    double best = -1e9;
+    for (int i = 0; i < 16; ++i) {
+        const double angle = 0.392699081698724 * i;
+        const auto eye = centre + glm::dvec2(std::cos(angle), std::sin(angle)) * (radius + 360.0);
+        const double h = land.ground(eye);
+        const double nearBank = land.ground(glm::mix(eye, centre, 0.6));
+        const double score = -std::abs(h - lake->surface - 62.0) - std::max(nearBank - h, 0.0) * 2.0;
+        if (score <= best) continue;
+        best = score;
+        view.pos = {float(eye.x), 38.0f, float(eye.y)};
+        view.target = {float(centre.x), lake->surface - float(land.ground(centre)) + 18.0f, float(centre.y)};
     }
     return view;
 }

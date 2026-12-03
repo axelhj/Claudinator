@@ -94,6 +94,9 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
 
 District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     const auto at = layoutCentre(cell);
+    if (const auto& lake = plan.lake();
+        lake && glm::all(glm::lessThan(at - kLayoutSize * 0.5, lake->hi)) &&
+                glm::all(glm::greaterThan(at + kLayoutSize * 0.5, lake->lo))) return District::Rural;
     Rng rng(rng::hash(plan.seed(), 0x5E771E, cell.x, cell.y));
     const float chance = rng.uniform();
     if (chance > .085f) return District::Rural;
