@@ -15,7 +15,7 @@
 namespace audio {
 
 struct Listener {
-    glm::vec3 pos{0.0f};
+    glm::dvec3 pos{0.0};
     glm::vec3 right{1.0f, 0.0f, 0.0f};  // unit, horizontal
 };
 
@@ -29,8 +29,8 @@ public:
     // In the head (no position): both channels at `gain`.
     int play(std::unique_ptr<Source> s, float gain = 1.0f);
     // At a world position.
-    int play(std::unique_ptr<Source> s, glm::vec3 pos, float gain = 1.0f, float reach = 150.0f);
-    void move(int id, glm::vec3 pos);
+    int play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain = 1.0f, float reach = 150.0f);
+    void move(int id, glm::dvec3 pos);
     void setGain(int id, float gain);
     void stop(int id);
     void stopAll() { voices_.clear(); }
@@ -48,7 +48,7 @@ private:
         int id = 0;
         std::unique_ptr<Source> src;
         bool positioned = false;
-        glm::vec3 pos{0.0f};
+        glm::dvec3 pos{0.0};
         float gain = 1.0f, reach = 150.0f;
         float l = 0.0f, r = 0.0f;  // the channel gains the last block ended on
         bool fresh = true;         // no last block: start at the target

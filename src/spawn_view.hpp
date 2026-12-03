@@ -7,8 +7,7 @@
 class SpawnView {
 public:
     SpawnView(const Camera& camera, float aspect)
-        : eye_(camera.pos), view_(cull::frustum(camera.proj(aspect) *
-              glm::lookAt(glm::vec3(0.0f), camera.forward(), glm::vec3(0.0f, 1.0f, 0.0f)))) {}
+        : eye_(camera.pos), view_(cull::frustum(camera.proj(aspect) * camera.viewRotation())) {}
 
     bool hidden(glm::vec3 feet, float radius) const {
         const glm::vec3 p = feet - eye_;

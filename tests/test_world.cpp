@@ -4,6 +4,7 @@
 
 #include <doctest.h>
 
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <thread>
@@ -166,10 +167,14 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
         for (const FarMesh& m : ch.farUploads) far[m.tile.key()] = m.tile;
     };
     glm::dvec2 camera{100.0, -50.0};
-    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {
-        apply(w.update(camera, 1 << 22));
-        std::this_thread::yield();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
+    while (!w.idle() && std::chrono::steady_clock::now() < deadline) {
+        auto changes = w.update(camera, 1 << 22);
+        apply(changes);
+        if (changes.uploads.empty() && changes.farUploads.empty())
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
+    CAPTURE(w.stats().pending);
     REQUIRE(w.idle());
     // 300 m a frame (18 km/s at 60 fps) west, then back east: far quicker than the workers.
     int holes = 0;
@@ -193,16 +198,56 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
     CHECK(holes == 0);
 }
 
+TEST_CASE("descent keeps far ground until the replacement cells finish uploading and fading") {
+    struct SmallWorld final : WorldContent {
+        const town::Plan& plan() const override { return plan42(); }
+        grid::Bounds bounds() const override { return {glm::ivec2(8)}; }
+        bool urban(glm::dvec2) const override { return false; }
+        CellMesh makeCell(grid::CellCoord c, int lod) const override { return {c, lod, {}, {}}; }
+        FarMesh makeFar(const FarTile& t) const override { return {t, {}}; }
+    };
+    World world(std::make_shared<SmallWorld>(), 2);
+    const FarTile centre{0, 0, 0};
+    bool farCover = false, uploadsComplete = false;
+    const auto frame = [&](double height) {
+        const auto changes = world.update({128, 128}, 1 << 20, false, height,
+                                         [&](grid::CellCoord) { return uploadsComplete; });
+        for (const FarMesh& mesh : changes.farUploads)
+            if (mesh.tile.key() == centre.key()) farCover = true;
+        for (const FarTile& tile : changes.farEvictions)
+            if (tile.key() == centre.key()) farCover = false;
+        std::this_thread::yield();
+    };
+    for (int i = 0; i < 20000 && !world.idle(); ++i) frame(5000.0);
+    REQUIRE(world.idle());
+    REQUIRE(farCover);
+
+    for (int i = 0; i < 20000 && world.stats().resident[0] + world.stats().resident[1] + world.stats().resident[2] < 256; ++i)
+        frame(0.0);
+    REQUIRE(world.stats().resident[0] + world.stats().resident[1] + world.stats().resident[2] == 256);
+    CHECK(farCover);
+    CHECK_FALSE(world.idle());
+
+    uploadsComplete = true;
+    frame(0.0);
+    CHECK_FALSE(farCover);
+}
+
 TEST_CASE("a second city plan controls the same seeded plots and building placements") {
     struct OpenSpacePlan final : town::CityPlan {
-        float density(town::District, grid::Zone, float) const override { return 0.0f; }
+        mutable bool sawSuburb = false;
+        float density(town::District district, grid::Zone, float) const override {
+            if (district == town::District::Suburb) sawSuburb = true;
+            return 0.0f;
+        }
         BuildingWeights buildings(town::District, grid::Zone, BuildingWeights base) const override { return base; }
         float adjacency(town::District a, town::District b) const override {
             return town::defaultCityPlan().adjacency(a, b);
         }
     };
     const auto& base = plan42();
-    town::Plan open(base.frame(), std::make_shared<OpenSpacePlan>());
+    const auto policy = std::make_shared<OpenSpacePlan>();
+    town::Plan open(base.frame(), policy);
     CHECK(town::defaultCityPlan().adjacency(town::District::Rural, town::District::Downtown) == 0.0f);
     const auto& metro = base.metro().metros().front();
     const auto tile = town::layoutAt(metro.centre);
@@ -219,4 +264,19 @@ TEST_CASE("a second city plan controls the same seeded plots and building placem
             alternative += int(gen::planCell(open, sample).size());
         }
     CHECK(baseline > alternative);
+
+    policy->sawSuburb = false;
+    const auto mainland = town::layoutAt(base.island().mainCentre());
+    for (int z = -32; z <= 32 && !policy->sawSuburb; ++z)
+        for (int x = -32; x <= 32 && !policy->sawSuburb; ++x) {
+            const auto tile = mainland + glm::ivec2(x, z);
+            if (open.metro().tile(tile) || town::settlementDistrict(open, tile) != town::District::Suburb) continue;
+            const auto layout = open.layout(tile);
+            REQUIRE(layout != nullptr);
+            for (const auto& plot : layout->plots) {
+                gen::planCell(open, grid::cellAt(plot.centre.x, plot.centre.y));
+                if (policy->sawSuburb) break;
+            }
+        }
+    CHECK(policy->sawSuburb);
 }

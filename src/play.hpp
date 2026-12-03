@@ -155,7 +155,7 @@ public:
     static constexpr float kBlastReach = 9.0f;  // m: a car blowing up knocks the player over
     static constexpr glm::vec2 kWind{1.6f, 0.7f};  // m/s: smoke drifts with it
     // Cars blown up so far (sounds), and how many the player was in.
-    const std::vector<glm::vec3>& blasts() const { return blasts_; }
+    const std::vector<glm::dvec3>& blasts() const { return blasts_; }
     int blownUp() const { return blownUp_; }
     // Bushes pushed aside (Renderer::setBends), nearest first.
     std::vector<phys::BushBend> bends() const {
@@ -254,7 +254,7 @@ private:
     phys::Fences fences_{world_};
     phys::Bushes bushes_;
     fx::Particles particles_;
-    std::vector<glm::vec3> blasts_;
+    std::vector<glm::dvec3> blasts_;
     int blownUp_ = 0;
     glm::vec3 focus_{0.0f};  // the player or the car driven
     traffic::Traffic traffic_;

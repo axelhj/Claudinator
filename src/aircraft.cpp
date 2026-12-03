@@ -68,10 +68,10 @@ glm::mat4 Aircraft::body(float alpha) const {
     return glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q);
 }
 
-glm::vec3 Aircraft::door() const {
-    glm::dvec3 d = cur_.pos + glm::dvec3(cur_.rot * spec_.door);
+glm::dvec3 Aircraft::door() const {
+    glm::dvec3 d = worldPoint(spec_.door);
     d.y = groundAt(d + glm::dvec3(0.0, 2.0, 0.0));
-    return glm::vec3(d);
+    return d;
 }
 
 float Aircraft::groundAt(glm::dvec3 p) const {

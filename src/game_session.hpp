@@ -32,7 +32,8 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     const glm::dvec3 eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));
-    World::Changes changes = world.update(at, budget, warming, aboveGround);
+    World::Changes changes = world.update(at, budget, warming, aboveGround,
+        [&renderer](grid::CellCoord cell) { return renderer.cellCoverageComplete(cell); });
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);

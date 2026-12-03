@@ -27,11 +27,11 @@ public:
     Planes(phys::World& world, const town::Plan& plan);
 
     // Spawns and drops planes round the player; ready: the colliders at a place are in.
-    void update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& ready);
+    void update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready);
     // By the news station's door or roof hut (within kLift): the feet at the other.
     std::optional<glm::vec3> lift(glm::vec3 feet) const;
-    bool enter(glm::vec3 feet);    // into the plane whose door is within kReach
-    std::optional<glm::vec3> leave();  // the feet beside the aircraft at its current altitude
+    bool enter(glm::dvec3 feet);    // into the plane whose door is within kReach
+    std::optional<glm::dvec3> leave();  // the feet beside the aircraft at its current altitude
     void abandon() { flown_ = -1, input_ = {}; }  // the player put elsewhere (a respawn)
     bool flying() const { return flown_ >= 0; }
     const phys::Aircraft* flown() const { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }
@@ -40,7 +40,7 @@ public:
     void fly(float dt);  // before the steps of a frame
     void afterStep();
     // Where the flown plane crashed and its velocity, once (it is no longer flown).
-    std::optional<std::pair<glm::vec3, glm::vec3>> takeCrash();
+    std::optional<std::pair<glm::dvec3, glm::vec3>> takeCrash();
     void fires(std::vector<fx::Source>& out) const;  // the wrecks burn
     void draws(float alpha, std::vector<AircraftDraw>& out) const;
     void camera(float alpha, glm::vec2 look, float dt, Camera& camera);

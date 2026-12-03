@@ -21,6 +21,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -96,8 +97,11 @@ public:
     World(const town::RegionFrame& frame, int threads, bool far = true, bool profile = false,
           std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now());
 
-    // camera = region-local xz. At least one mesh is uploaded per call even if it exceeds the budget.
-    Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0);
+    // Camera = region-local xz. The renderer reports where cell coverage is already complete.
+    // Without a callback, uploads are assumed to provide coverage immediately.
+    using CellCoverage = std::function<bool(grid::CellCoord)>;
+    Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0,
+                   const CellCoverage& covered = {});
     bool farReady() const { return farReady_; }
     bool startupReady() const { return startupReady_; }
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
@@ -116,9 +120,9 @@ private:
     };
     void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
-                   std::size_t budget);
+                   std::size_t budget, const CellCoverage& covered);
     bool farCovers(grid::CellCoord c) const;
-    bool farNeeded(const world::FarTile& t) const;
+    bool farNeeded(const world::FarTile& t, const CellCoverage& covered) const;
     struct FarState {
         world::FarTile tile;
         bool resident = false, requested = false;

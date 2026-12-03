@@ -258,6 +258,44 @@ TEST_CASE("home airfields have three bases, extra civilian strips and one jet") 
     CHECK(jets == 1);
 }
 
+TEST_CASE("low-speed aircraft chase camera keeps its heading and precise position near a regional edge") {
+    const auto& plan = plan42();
+    REQUIRE(plan.station().has_value());
+    const auto& station = *plan.station();
+    const auto pad = station.pad();
+    phys::World world;
+    Planes planes(world, plan);
+    planes.update({pad.x, station.roof(), pad.y}, [](glm::dvec2) { return true; });
+    const auto door = plan.island().ground(pad);
+    REQUIRE(planes.enter({pad.x, std::max(door, 0.0), pad.y}));
+    const auto* aircraft = planes.flown();
+    REQUIRE(aircraft != nullptr);
+
+    const double edge = town::catalogue(42)[1].bounds.half().x;
+    const auto place = [&](double x, float pitch) {
+        world.bodies().SetPositionAndRotation(aircraft->id(), JPH::RVec3(x, 500.0, -0.02),
+            JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch), JPH::EActivation::Activate);
+        world.bodies().SetLinearVelocity(aircraft->id(), JPH::Vec3(1.2f, 0, 0));
+        planes.afterStep();
+    };
+    Camera camera;
+    place(edge - 0.02, -1.56f);
+    planes.camera(1.0f, {}, 1.0f / 60.0f, camera);
+    const auto before = camera.precisePosition();
+    const float yaw = camera.yaw;
+    place(edge + 0.02, -1.58f);
+    planes.camera(1.0f, {}, 1.0f / 60.0f, camera);
+    CHECK(std::abs(camera.yaw - yaw) < 0.01f);
+    CHECK(camera.precisePosition().x - before.x == doctest::Approx(0.04).epsilon(0.0001));
+    CHECK(glm::distance(camera.precisePosition(), before) < 0.05);
+
+    const glm::dvec3 localDoor(glm::mat3(aircraft->body(1.0f)) * aircraft->spec().door);
+    const auto expected = aircraft->precisePosition() + localDoor;
+    const auto doorPosition = planes.leave();
+    REQUIRE(doorPosition.has_value());
+    CHECK(glm::distance(*doorPosition, expected) < 0.001);
+}
+
 TEST_CASE("a plane taxis upright, brakes at idle and backs up only on its wheels") {
     const auto& plan = plan42();
     const auto& a = *std::find_if(plan.airfields().begin(), plan.airfields().end(),

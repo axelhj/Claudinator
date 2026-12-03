@@ -65,7 +65,8 @@ void Play::stepPlayer(const phys::PlayerInput& input) {
     const bool grounded = player_->onGround();
     const float fall = -player_->velocity().y;
     const auto at = player_->position();
-    if (at.y < -2.0 && plan_.island().shore({at.x, at.z}) < 0.0) hurtPlayer(1.0f);
+    if (at.y < -2.0 && (!plan_.bounds().contains(grid::cellAt(at.x, at.z)) ||
+                        plan_.island().shore({at.x, at.z}) < 0.0)) hurtPlayer(1.0f);
     player_->step(input, phys::World::kStep);
     if (!grounded && player_->onGround()) hurtPlayer(std::max(0.0f, (fall - 8.5f) * .075f));
 }

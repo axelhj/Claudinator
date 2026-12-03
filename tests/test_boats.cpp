@@ -29,6 +29,12 @@ TEST_CASE("a motorboat floats, reaches cruising speed and turns under thrust") {
     const auto heading = boat.forward();
     simulate(world, boat, {.throttle = 1.0f, .steer = 0.8f}, seconds, 240);
     CHECK(glm::dot(boat.forward(), heading) < 0.80f);
+    CHECK(boat.motorThrottle() == 1.0f);
+    simulate(world, boat, {}, seconds, 1);
+    CHECK(glm::length(boat.velocity()) > 5.0f);
+    CHECK(boat.motorThrottle() == 0.0f);
+    simulate(world, boat, {.throttle = -1.0f}, seconds, 1);
+    CHECK(boat.motorThrottle() == -0.32f);
 }
 
 TEST_CASE("a moored sailboat follows waves with precise positions far from origin") {

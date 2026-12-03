@@ -60,6 +60,10 @@ public:
         cells_.upload(cell, lod, std::move(mesh), std::move(plants), replacesFar);
     }
     void evictCell(grid::CellCoord cell) { cells_.evict(cell, plants_); }
+    bool cellCoverageComplete(grid::CellCoord cell) const {
+        const auto it = cells_.cells().find(grid::key(cell));
+        return it != cells_.cells().end() && it->second.farMask(now_) == 255;
+    }
     // A far tile's ground (World::Changes::farUploads; vertices relative to `origin`), uploaded
     // at once; drawn in the camera pass only, where the cells do not draw (uFarClip).
     void uploadFar(std::uint64_t key, glm::dvec2 origin, const pack::Mesh& mesh) {

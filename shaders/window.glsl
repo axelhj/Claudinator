@@ -142,7 +142,7 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                            : step(windowRand(room, 1u), 0.15);
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
 
-    // Average unresolved panes to retain the faÃ§ade's reflected light and the
+    // Average unresolved panes to retain the façade's reflected light and the
     // expected room illumination through the transition to painted windows.
     float resolved = 1.0 - smoothstep(0.15, 0.8, pixelSpan);
     float litMean = cls == kGlassShop ? 1.0 : commercial ? 0.255 : 0.15;

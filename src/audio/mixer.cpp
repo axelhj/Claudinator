@@ -20,7 +20,7 @@ int Mixer::play(std::unique_ptr<Source> s, float gain) {
     return voices_.back().id;
 }
 
-int Mixer::play(std::unique_ptr<Source> s, glm::vec3 pos, float gain, float reach) {
+int Mixer::play(std::unique_ptr<Source> s, glm::dvec3 pos, float gain, float reach) {
     const int id = play(std::move(s), gain);
     Voice& v = voices_.back();
     v.positioned = true, v.pos = pos, v.reach = reach;
@@ -33,7 +33,7 @@ Mixer::Voice* Mixer::find(int id) const {
     return nullptr;
 }
 
-void Mixer::move(int id, glm::vec3 pos) {
+void Mixer::move(int id, glm::dvec3 pos) {
     if (Voice* v = find(id)) v->pos = pos;
 }
 
@@ -55,7 +55,7 @@ void Mixer::targets(const Voice& v, float& l, float& r) const {
         l = r = v.gain;
         return;
     }
-    const glm::vec3 to = v.pos - listener_.pos;
+    const glm::vec3 to(v.pos - listener_.pos);
     const float d = glm::length(to);
     const float g = v.gain * distanceGain(d, v.reach);
     // Pan by the side it lies on; near the head, centred. Equal power, the centre at g.
@@ -66,6 +66,7 @@ void Mixer::targets(const Voice& v, float& l, float& r) const {
 }
 
 void Mixer::render(float* stereo, int frames) {
+    if (frames <= 0) return;
     std::fill(stereo, stereo + 2 * frames, 0.0f);
     scratch_.resize(std::size_t(frames));
     for (Voice& v : voices_) {

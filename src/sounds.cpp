@@ -24,7 +24,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
         shots_ = game.play.shotsFired();
         blasts_ = game.play.blasts().size();
     }
-    m.setListener({camera.pos, camera.right()});
+    m.setListener({camera.precisePosition(), camera.right()});
     std::vector<glm::vec3> knocks = game.play.takeKnocks();
     const auto hostileShots = game.play.takeHostileShots();
 
@@ -51,7 +51,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     for (const auto& shot : hostileShots)
         m.play(std::make_unique<audio::Gunshot>(seed(), weapons::spec(shot.id).soundPitch), shot.at, .9f, 600.0f);
     for (; blasts_ < play.blasts().size(); ++blasts_)
-        m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::vec3(0.0f, 1.0f, 0.0f), 1.0f, 1200.0f);
+        m.play(std::make_unique<audio::Blast>(seed()), play.blasts()[blasts_] + glm::dvec3(0.0, 1.0, 0.0), 1.0f, 1200.0f);
     for (const glm::vec3 at : knocks) m.play(std::make_unique<audio::Knock>(seed()), at, 1.0f, 120.0f);
 
     car(play, m);
@@ -108,18 +108,21 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
 }
 
 void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
-    glm::vec3 at(0.0f);
+    glm::dvec3 at(0.0);
     float rpm = 0.0f, load = 0.0f, range = 300.0f;
     if (const auto* aircraft = play.plane()) {
         const float throttle = aircraft->throttle();
-        at = aircraft->position();
+        const auto& spec = aircraft->spec();
+        const glm::vec3 source = aircraft->heli() ? spec.prop : spec.hullCentre;
+        at = aircraft->worldPoint(source);
         rpm = aircraft->heli() ? 780.0f * throttle : 650.0f + 2150.0f * throttle;
-        load = aircraft->power();
+        load = std::abs(aircraft->power()) * (aircraft->heli() ? throttle : 1.0f);
         range = aircraft->heli() ? 440.0f : 650.0f;
     } else if (const auto* boat = play.boat(); boat && boat->kind() == gen::BoatKind::Motor) {
-        at = boat->position() - boat->forward() * 2.8f;
-        load = glm::clamp(glm::length(boat->velocity()) / 12.0f, 0.0f, 1.0f);
-        rpm = 700.0f + 3800.0f * load;
+        at = boat->precisePosition() - glm::dvec3(boat->forward()) * 2.8;
+        load = std::abs(boat->motorThrottle());
+        const float speed = std::abs(glm::dot(boat->velocity(), boat->forward()));
+        rpm = 700.0f + load * (2800.0f + 1000.0f * std::min(speed / 12.0f, 1.0f));
     }
     if (rpm < 100.0f) {
         m.stop(pilotEngine_);

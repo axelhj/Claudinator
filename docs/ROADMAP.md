@@ -8,9 +8,9 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Possible follow-up improvements
 
-- Playtest low-speed aircraft cameras near the edges of the enlarged regions.
-- Listen to aircraft and motorboat engines from the pilot's seat or helm and
-  from an exterior camera.
+- Listen to the character of the aircraft and motorboat engines from the pilot's
+  seat or helm and from an exterior camera. Recorded stereo output covers
+  engine levels and distance falloff.
 
 # Next
 

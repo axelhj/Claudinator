@@ -131,7 +131,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     const glm::dvec2 lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
     const auto& metro = plan.metro();
     const auto* district = metro.tile(cell);
-    const District use = district ? district->use : settlementDistrict(plan, cell);
+    const District use = out.use = district ? district->use : settlementDistrict(plan, cell);
     RoadNet net;
     for (const std::size_t id : metro.roadsIn(cell)) {
         const MetroRoad& route = metro.roads()[id];

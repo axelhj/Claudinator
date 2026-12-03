@@ -41,8 +41,8 @@ and `--lod-tint` to see cell levels.
 
 The scheduler requests each cell at its target level. The renderer keeps an installed
 mesh until the replacement finishes uploading and the previous transition completes.
-Far terrain covers cells awaiting their first mesh. Reversed Z and camera-relative
-positions keep distant views precise.
+Far terrain covers cells until their first mesh finishes uploading and fading in.
+Reversed Z and camera-relative positions keep distant views precise.
 
 `town_generation` provides the plan and mesh data. A [content source](../src/world_content.cpp)
 supplies cells and far tiles to `town_stream`. The app passes loaded data and

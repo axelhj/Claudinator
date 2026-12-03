@@ -34,6 +34,7 @@ struct LayoutPlacements {
 
 struct LayoutTile {
     glm::ivec2 cell;
+    District use = District::Rural;
     std::vector<Road> roads;
     std::vector<Plot> plots;
     std::vector<Neighbourhood> hoods;

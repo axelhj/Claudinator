@@ -91,6 +91,8 @@ void Boat::step(const DriveInput& input, float seconds) {
     const float rest = std::min(size.draft * 0.65f, 0.48f);
     const float spring = weight / (4.0f * rest);
     const float damper = mass(kind_) * 1.65f;
+    const float brake = input.brake || input.handbrake ? 1.4f : 0.0f;
+    motorThrottle_ = kind_ == gen::BoatKind::Motor && brake == 0.0f ? std::clamp(input.throttle, -0.32f, 1.0f) : 0.0f;
 
     // Four waterplane samples create lift and resist pitch and heel. Only immersed
     // samples provide lift. Their force acts at the hull point, leaving Jolt to resolve contact.
@@ -113,7 +115,7 @@ void Boat::step(const DriveInput& input, float seconds) {
     const glm::vec3 across = glm::vec3(along.z, 0.0f, -along.x);
     const float speed = glm::dot(v, along), sideslip = glm::dot(v, across);
 
-    float thrust = std::clamp(input.throttle, -0.32f, 1.0f) * 4.2f;
+    float thrust = motorThrottle_ * 4.2f;
     if (kind_ == gen::BoatKind::Sail) {
         constexpr glm::vec3 wind(5.5f, 0.0f, 3.2f);
         const glm::vec3 windDir = glm::normalize(wind), apparent = wind - glm::vec3(v.x, 0.0f, v.z);
@@ -122,7 +124,6 @@ void Boat::step(const DriveInput& input, float seconds) {
         sailAngle_ = std::clamp(std::atan2(-glm::dot(apparent, across), std::abs(glm::dot(apparent, along)) + 0.8f),
                                 -1.08f, 1.08f);
     }
-    const float brake = input.brake || input.handbrake ? 1.4f : 0.0f;
     if (brake > 0.0f) thrust = 0.0f;
     const float drag = (0.20f + 0.013f * std::abs(speed) + brake) * speed;
     bi.AddForce(body_, toJolt((along * (thrust - drag) - across * (2.1f * sideslip)) * (wet * mass(kind_))));

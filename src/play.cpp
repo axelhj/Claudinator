@@ -130,14 +130,14 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     time_ += dt; updateHealth(dt); updateWeapons(dt); updateInterior(in);
     trains_.update(time_);
     if (riding_ >= 0 && player_) player_->teleport(trains_.door(riding_));  // carried along (hidden)
-    const glm::vec3 focus = boat ? boat->position() : plane ? plane->position() : car ? car->position() : player_ ? player_->feet() : glm::vec3(0.0f);
-    // A spawn (Tab back from flying) loads the colliders where the player is going. High up in
-    // a plane none are needed (its gear finds the island's ground anyway).
-    const glm::dvec3 position = boat ? boat->precisePosition() : plane ? plane->precisePosition() : player_ && !car ? player_->position() : glm::dvec3(focus);
+    glm::dvec3 position = boat ? boat->precisePosition() : plane ? plane->precisePosition()
+                        : car ? glm::dvec3(car->position()) : player_ ? player_->position() : glm::dvec3(0.0);
+    // A spawn loads colliders at its destination even when the aircraft is flying high.
+    // Otherwise an aircraft at altitude can use the island's ground without them.
     const glm::dvec2 at = player_ && !spawnPending_ ? glm::dvec2(position.x, position.z) : spawnAt_;
     const float water = waterTime_.value_or(float(time_));
     boats_.stream(at, water);
-    streamColliders(at, !plane || plane->altitude() < 150.0f);
+    streamColliders(at, spawnPending_ || !plane || plane->altitude() < 150.0f);
     if (spawnPending_ && loaded(spawnAt_)) {
         // Drop onto whatever is highest there (ground, road or roof).
         const double x = spawnAt_.x, z = spawnAt_.y;
@@ -158,6 +158,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         if (player_) player_->teleport(feet);
         else player_ = std::make_unique<phys::Player>(world_, feet);
         player_->face(spawnYaw_);
+        position = feet;
         follow_ = FollowCamera{};
         followOrigin_ = {x, 0.0, z};
         follow_.snap(glm::vec3(feet - followOrigin_), spawnYaw_);
@@ -168,11 +169,13 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     }
     if (!player_) return;
 
-    // Hold the player still while the ground under it is not in yet (not a plane: it may outrun
-    // the colliders).
-    planes_.update(focus, [&](glm::dvec2 p) { return loaded(p); });
-    if (loaded(at) || plane) {
-        if (loaded(at)) updateGraphs(at);
+    // Wait for ground colliders within the region. Aircraft and open water beyond the
+    // boundary can keep stepping without terrain colliders.
+    glm::vec3 focus(position);
+    planes_.update(position, [&](glm::dvec2 p) { return loaded(p); });
+    const bool groundReady = loaded(at);
+    if (groundReady || plane || !plan_.bounds().contains(grid::cellAt(at.x, at.y))) {
+        if (groundReady) updateGraphs(at);
         std::vector<traffic::Obstacle> others;
         cars_.obstacles(others);
         if (!car && !plane && !boat) others.push_back({{focus.x, focus.z}, {0.0f, 1.0f}, glm::vec2(0.0f), 0.4f, 0.4f, focus.y});
@@ -210,7 +213,9 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             settledSteps_ = car || plane || boat || riding_ >= 0 || player_->onGround() ? settledSteps_ + 1 : 0;
         }
         if (const auto crash = planes_.takeCrash()) {  // the pilot thrown clear, the wreck burning
-            player_->teleport(crash->first + glm::vec3(0.0f, 2.0f, 0.0f));
+            plane = nullptr;
+            player_->teleport(crash->first + glm::dvec3(0.0, 2.0, 0.0));
+            focus = player_->feet();
             knockPlayer(crash->second * 0.25f + glm::vec3(0.0f, 4.0f, 0.0f));
             blasts_.push_back(crash->first);
         }

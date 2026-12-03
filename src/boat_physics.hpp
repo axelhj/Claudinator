@@ -25,6 +25,7 @@ public:
     glm::vec3 forward() const { return current_.rot * glm::vec3(0, 0, 1); }
     glm::mat4 body(float alpha) const;
     float heading() const;
+    float motorThrottle() const { return motorThrottle_; }
     float sailAngle() const { return sailAngle_; }
     gen::BoatKind kind() const { return kind_; }
     JPH::BodyID id() const { return body_; }
@@ -37,7 +38,7 @@ private:
     gen::BoatKind kind_;
     JPH::BodyID body_;
     Pose previous_, current_;
-    float sailAngle_ = 0.0f;
+    float sailAngle_ = 0.0f, motorThrottle_ = 0.0f;
 };
 
 }  // namespace phys

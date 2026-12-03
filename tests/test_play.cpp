@@ -242,6 +242,47 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     CHECK(glm::length(glm::vec2(play.drawnFeet().x, play.drawnFeet().z)) < 100.0f);
 }
 
+TEST_CASE("play: a pending spawn loads its destination while an aircraft is at altitude") {
+    const auto& plan = plan42();
+    REQUIRE(plan.station().has_value());
+    Play play(plan, nullptr);
+    Camera camera;
+    const auto settle = [&] {
+        for (int i = 0; i < 6000 && !play.settled(); ++i) {
+            play.update({}, {}, 1.0f / 60.0f, camera);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return play.settled();
+    };
+    play.spawn(plan.station()->pad(), 0.0f);
+    REQUIRE(settle());
+    REQUIRE(play.toggleCar());
+    const auto* aircraft = play.plane();
+    REQUIRE(aircraft != nullptr);
+
+    const auto pad = plan.station()->pad();
+    auto& bodies = play.world().bodies();
+    bodies.SetPosition(aircraft->id(), JPH::RVec3(pad.x, 1000.0, pad.y), JPH::EActivation::Activate);
+    play.update({}, {}, 1.0f / 30.0f, camera);
+    REQUIRE(aircraft->altitude() > 150.0f);
+
+    SUBCASE("a new spawn loads its colliders and releases the aircraft") {
+        const glm::dvec2 destination(-1612.02, -823.04);
+        play.spawn(destination, 0.0f);
+        REQUIRE(settle());
+        CHECK_FALSE(play.flying());
+        CHECK(glm::distance(glm::dvec2(play.drawnFeet().x, play.drawnFeet().z), destination) < 0.02);
+    }
+    SUBCASE("bailing out over water outside the region still simulates the fall") {
+        const double edge = plan.bounds().half().x;
+        bodies.SetPosition(aircraft->id(), JPH::RVec3(edge + 100.0, 20.0, 0.0), JPH::EActivation::Activate);
+        play.update({}, {}, 1.0f / 30.0f, camera);
+        REQUIRE(play.toggleCar());
+        for (int i = 0; i < 300 && play.health() > 0.0f; ++i) play.update({}, {}, 1.0f / 60.0f, camera);
+        CHECK(play.deaths() == 1);
+    }
+}
+
 TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every carriageway") {
     const town::Plan& plan = plan42();
     for (const glm::dvec2 from : {glm::dvec2(0.0), glm::dvec2(-800.0, -530.0)}) {

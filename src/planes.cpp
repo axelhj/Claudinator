@@ -41,10 +41,10 @@ std::optional<glm::vec3> Planes::lift(glm::vec3 feet) const {
     return std::nullopt;
 }
 
-void Planes::update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& ready) {
+void Planes::update(glm::dvec3 focus, const std::function<bool(glm::dvec2)>& ready) {
     for (std::size_t i = 0; i < planes_.size();) {
         Plane& p = planes_[i];
-        if (int(i) != flown_ && glm::length(p.craft->position() - focus) > kFar) {
+        if (int(i) != flown_ && glm::length(p.craft->precisePosition() - focus) > kFar) {
             planes_.erase(planes_.begin() + std::ptrdiff_t(i));
             if (flown_ > int(i)) --flown_;
         } else {
@@ -53,7 +53,7 @@ void Planes::update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& read
     }
     for (std::size_t s = 0; s < slots_.size(); ++s) {
         const bool there = std::any_of(planes_.begin(), planes_.end(), [&](const Plane& p) { return p.slot == int(s); });
-        if (there || glm::length(slots_[s].pos - glm::dvec3(focus)) > kNear || !ready({slots_[s].pos.x, slots_[s].pos.z})) continue;
+        if (there || glm::length(slots_[s].pos - focus) > kNear || !ready({slots_[s].pos.x, slots_[s].pos.z})) continue;
         Plane p;
         p.craft = std::make_unique<phys::Aircraft>(world_, slots_[s].craft, plan_.island(), slots_[s].pos, slots_[s].yaw);
         p.slot = int(s);
@@ -61,23 +61,24 @@ void Planes::update(glm::vec3 focus, const std::function<bool(glm::dvec2)>& read
     }
 }
 
-bool Planes::enter(glm::vec3 feet) {
+bool Planes::enter(glm::dvec3 feet) {
     for (std::size_t i = 0; i < planes_.size(); ++i) {
         const phys::Aircraft& a = *planes_[i].craft;
         if (a.crashed() || glm::length(a.door() - feet) > kReach) continue;
         flown_ = int(i);
         camSnap_ = true;
+        lookYaw_ = lookPitch_ = 0.0f;
         return true;
     }
     return false;
 }
 
-std::optional<glm::vec3> Planes::leave() {
+std::optional<glm::dvec3> Planes::leave() {
     const phys::Aircraft* a = flown();
     if (!a) return std::nullopt;
     flown_ = -1;
     input_ = {};
-    return a->onGround() || a->crashed() ? a->door() : glm::vec3(a->body(1.0f) * glm::vec4(a->spec().door, 1.0f));
+    return a->onGround() || a->crashed() ? a->door() : a->worldPoint(a->spec().door);
 }
 
 void Planes::toggleGear() {
@@ -94,14 +95,14 @@ void Planes::afterStep() {
     for (Plane& p : planes_) p.craft->afterStep();
 }
 
-std::optional<std::pair<glm::vec3, glm::vec3>> Planes::takeCrash() {
+std::optional<std::pair<glm::dvec3, glm::vec3>> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
     if (!p.craft->crashed() || p.reported) return std::nullopt;
     p.reported = true;
     flown_ = -1;
     input_ = {};
-    return std::pair{p.craft->position(), p.craft->velocity()};
+    return std::pair{p.craft->precisePosition(), p.craft->velocity()};
 }
 
 void Planes::fires(std::vector<fx::Source>& out) const {
@@ -109,7 +110,7 @@ void Planes::fires(std::vector<fx::Source>& out) const {
         if (!p.craft->crashed()) continue;
         const gen::CraftSpec& s = p.craft->spec();
         fx::Source f;
-        f.at = glm::dvec3(p.craft->body(1.0f) * glm::vec4(s.hullCentre, 1.0f));
+        f.at = p.craft->worldPoint(s.hullCentre);
         f.vel = p.craft->velocity();
         f.smoke = 1.0f, f.fire = 1.0f;
         out.push_back(f);
@@ -143,9 +144,15 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     if (!a) return;
     const glm::mat4 b = a->body(alpha);
     const glm::vec3 fwd = glm::normalize(glm::vec3(b[2]));
-    const float yaw = std::atan2(fwd.x, -fwd.z), pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
+    const float flat = glm::length(glm::vec2(fwd.x, fwd.z));
+    const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
     const float ease = camSnap_ ? 1.0f : std::min(1.0f, 4.0f * dt);
-    camYaw_ += wrap(yaw - camYaw_) * ease;
+    // The projected nose changes direction abruptly at vertical.
+    if (camSnap_ && flat < 0.1f) camYaw_ = std::atan2(b[0].z, b[0].x) + kPi;
+    else if (flat > 0.1f) {
+        const float yaw = std::atan2(fwd.x, -fwd.z);
+        camYaw_ += wrap(yaw - camYaw_) * ease * (camSnap_ ? 1.0f : glm::smoothstep(0.1f, 0.35f, flat));
+    }
     camPitch_ += (0.8f * pitch - camPitch_) * ease;
     camSnap_ = false;
     lookYaw_ = wrap(lookYaw_ + look.x * Camera::kMouseSensitivity);

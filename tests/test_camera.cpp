@@ -20,6 +20,19 @@ TEST_CASE("lookAt points forward at the target") {
     CHECK(near(c.forward(), glm::normalize(target - c.pos)));
 }
 
+TEST_CASE("the camera view stays finite even when the aircraft points straight up or down") {
+    Camera camera;
+    camera.place({236.0, 90.0, 238.0});
+    camera.yaw = 0.8f;
+    for (float pitch : {-glm::half_pi<float>(), glm::half_pi<float>()}) {
+        camera.pitch = pitch;
+        const auto view = camera.view();
+        CHECK(near(glm::vec3(view * glm::vec4(camera.pos, 1.0f)), glm::vec3(0.0f)));
+        CHECK(near(glm::vec3(view * glm::vec4(camera.forward(), 0.0f)), {0, 0, -1}));
+        CHECK(near(glm::vec3(view * glm::vec4(camera.right(), 0.0f)), {1, 0, 0}));
+    }
+}
+
 TEST_CASE("walk mode stays at eye height and ignores pitch") {
     Camera c;
     c.walk = true;
@@ -64,6 +77,7 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
 
 #include "car_camera.hpp"
 #include "follow_camera.hpp"
+#include "grid.hpp"
 #include "spawn_view.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -104,6 +118,31 @@ TEST_CASE("car cameras: first person inside, side beside, roadside waits then mo
     c.select(CarCamera::View::Roadside);
     c.update(body(0.0f), half, vel, {}, 0.016f, [](glm::vec3, glm::vec3, float) { return 5.0f; });
     CHECK(glm::distance(c.pos, glm::vec3(0.0f, CarCamera::kHeight, 0.0f)) < 5.0f);
+}
+
+TEST_CASE("roadside camera keeps a planted point through low-speed drift and cell rebasing") {
+    const double boundary = 15000.0 * grid::kCellSize;
+    const auto origin = [](double x) { return grid::cellOrigin(grid::cellAt(x, 0.0)).x; };
+    const auto body = [&](double x, float z) {
+        return glm::translate(glm::mat4(1.0f), {float(x - origin(x)), 50.0f, z});
+    };
+    CarCamera c;
+    c.select(CarCamera::View::Roadside);
+    const glm::vec3 half(1.5f, 2.0f, 5.0f);
+    const double x0 = boundary - 0.02, x1 = boundary + 0.02;
+    c.update(body(x0, 0.0f), half, {0, 0, 1.99f}, {}, 0.016f, {});
+    const glm::dvec3 planted = glm::dvec3(c.pos) + glm::dvec3(origin(x0), 0.0, 0.0);
+    c.roadside->x += float(origin(x0) - origin(x1));
+    c.update(body(x1, -25.0f), half, {0, 0, -2.01f}, {}, 0.016f, {});
+    CHECK(glm::distance(planted, glm::dvec3(c.pos) + glm::dvec3(origin(x1), 0.0, 0.0)) < 0.001);
+
+    for (const auto view : {CarCamera::View::FirstPerson, CarCamera::View::Side}) {
+        c.select(view);
+        c.update(body(x0, 0.0f), half, {}, {}, 0.016f, {});
+        const double before = origin(x0) + double(c.pos.x);
+        c.update(body(x1, 0.0f), half, {}, {}, 0.016f, {});
+        CHECK(origin(x1) + double(c.pos.x) - before == doctest::Approx(0.04).epsilon(0.001));
+    }
 }
 
 TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), turned with the body") {

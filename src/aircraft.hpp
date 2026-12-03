@@ -74,7 +74,8 @@ public:
     float altitude() const { return altitude_; }  // m from the ground under it
     bool heli() const { return craft_ == gen::Craft::Heli; }
     float propAngle() const { return prop_; }
-    glm::vec3 door() const;                     // where the pilot steps out (world, on the ground)
+    glm::dvec3 worldPoint(glm::vec3 local) const { return cur_.pos + glm::dvec3(cur_.rot * local); }
+    glm::dvec3 door() const;                     // where the pilot steps out (world, on the ground)
     gen::Craft craft() const { return craft_; }
     const gen::CraftSpec& spec() const { return spec_; }
     JPH::BodyID id() const { return body_; }

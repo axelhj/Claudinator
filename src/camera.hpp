@@ -50,12 +50,19 @@ struct Camera {
     glm::vec3 right() const { return {std::cos(yaw), 0.0f, std::sin(yaw)}; }
 
     void lookAt(glm::dvec3 target) {
-        const glm::vec3 d(glm::normalize(target - precisePosition()));
+        const auto offset = target - precisePosition();
+        if (glm::dot(offset, offset) < 1e-12) return;
+        const glm::vec3 d(glm::normalize(offset));
         pitch = std::asin(std::clamp(d.y, -1.0f, 1.0f));
         yaw = std::atan2(d.x, -d.z);
     }
 
-    glm::mat4 view() const { return glm::lookAt(pos, pos + forward(), {0.0f, 1.0f, 0.0f}); }
+    glm::mat4 viewRotation() const {
+        const auto f = forward(), r = right(), u = glm::cross(r, f);
+        return {{r.x, u.x, -f.x, 0}, {r.y, u.y, -f.y, 0}, {r.z, u.z, -f.z, 0}, {0, 0, 0, 1}};
+    }
+
+    glm::mat4 view() const { return glm::translate(viewRotation(), -pos); }
     // Reversed Z for float depth (near -> 1, far -> 0): the renderer draws the camera pass with
     // glClipControl(ZERO_TO_ONE) and GL_GREATER, which keeps far depths precise.
     glm::mat4 proj(float aspect) const {

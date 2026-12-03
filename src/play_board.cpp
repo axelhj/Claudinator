@@ -37,10 +37,10 @@ bool Play::toggleCar(float reach) {
     if (planes_.flying()) {
         const glm::vec3 velocity = planes_.flown()->velocity();
         const auto feet = planes_.leave();
-        if (feet) player_->teleport(*feet + glm::vec3(0.0f, 0.05f, 0.0f), velocity);
+        if (feet) player_->teleport(*feet + glm::dvec3(0.0, 0.05, 0.0), velocity);
         return feet.has_value();
     }
-    if (!cars_.driving() && planes_.enter(player_->feet())) return true;
+    if (!cars_.driving() && planes_.enter(player_->position())) return true;
     if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {  // up to the roof, or down
         player_->teleport(*to + glm::vec3(0.0f, 0.05f, 0.0f));
         return true;

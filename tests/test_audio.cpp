@@ -140,6 +140,28 @@ TEST_CASE("mixer: silence, panning by the listener's right, quieter with distanc
     CHECK(audio::distanceGain(150.0f, 150.0f) == 0.0f);
 }
 
+TEST_CASE("mixer: a vehicle engine keeps its relative position at the edge of a large region") {
+    const auto engineRms = [](const glm::dvec3& origin, const glm::dvec3& offset) {
+        audio::Mixer mixer;
+        mixer.setListener({origin, {1, 0, 0}});
+        auto engine = std::make_unique<audio::Engine>(42);
+        engine->set(2500.0f, 0.8f);
+        mixer.play(std::move(engine), origin + offset, 0.76f, 650.0f);
+        rms(mixer);
+        return rms(mixer);
+    };
+    const glm::dvec3 seat(0.51, 0, 0);
+    const glm::dvec3 exterior(0, 0, -20.0);
+    const glm::dvec3 edge(4700000.009, 500, -4800000.0);
+    const auto cabin = engineRms({}, seat);
+    CHECK(cabin.y > 4.0f * cabin.x);
+    CHECK(engineRms(edge, seat) == cabin);
+    const auto chase = engineRms(edge, exterior);
+    CHECK(chase.x == chase.y);
+    CHECK(chase.x > 0.01f);
+    CHECK(chase.x < cabin.y * 0.25f);
+}
+
 TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter holds") {
     audio::Mixer m;
     m.play(std::make_unique<Tone>(300.0f, 1000));

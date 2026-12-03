@@ -76,6 +76,14 @@ Motorboats have an open cockpit with a wooden floor, windscreen and helm.
 Use E near a berth to board. At sea, catch up to a moving motorboat and match
 its speed and course, then press Shift+E to take the helm. E leaves the boat at
 any speed and uses a nearby pontoon when docking. The motorboat planes bow-up
-at speed and can lift off wave crests.
+at speed and can lift off wave crests. Its engine revs with the throttle
+and settles to idle when coasting.
 
 Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.
+
+## Vehicle cameras and sound
+
+A roadside camera stays at its planted point as a slow aircraft drifts nearby.
+Cockpit, side and chase views use precise positions near the region edges.
+Aircraft and motorboat engines follow their position in stereo and get quieter
+as the camera moves away.

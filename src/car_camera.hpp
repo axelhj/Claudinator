@@ -36,7 +36,7 @@ struct CarCamera {
     void select(View v) {
         view = v;
         roadside.reset();
-        lookYaw = lookPitch = 0.0f;
+        lookYaw = lookPitch = sinceLook = 0.0f;
     }
 
     // body: the vehicle's model -> world (+x the driver's side, on the left; +y up; +z ahead);
@@ -68,12 +68,18 @@ struct CarCamera {
                 aim(ahead - right * 0.1f - up * 0.06f);
                 return;
             case View::Roadside: {
-                glm::vec3 way(velocity.x, 0.0f, velocity.z);
-                const float speed = glm::length(way);
-                way = speed > 2.0f ? way / speed : glm::normalize(glm::vec3(ahead.x, 0.0f, ahead.z) + glm::vec3(1e-6f, 0.0f, 0.0f));
-                const bool past = roadside && glm::dot(at - *roadside, way) > kPast;
+                const bool past = roadside && glm::dot(at - *roadside, roadsideHeading_) > kPast;
                 if (!roadside || past || glm::distance(*roadside, at) > kLost) {
-                    const glm::vec3 side = glm::normalize(glm::cross(way, glm::vec3(0.0f, 1.0f, 0.0f)));
+                    glm::vec3 way(velocity.x, 0.0f, velocity.z);
+                    const float speed = glm::length(way);
+                    const glm::vec3 vertical(0.0f, 1.0f, 0.0f);
+                    if (speed <= 2.0f) {
+                        way = glm::vec3(ahead.x, 0.0f, ahead.z);
+                        if (glm::dot(way, way) < 0.01f) way = glm::cross(right, vertical);
+                    }
+                    way = glm::normalize(way);
+                    roadsideHeading_ = way;
+                    const glm::vec3 side = glm::cross(way, vertical);
                     const glm::vec3 from = at + glm::vec3(0.0f, kHeight, 0.0f);
                     const glm::vec3 want = from + way * (kAhead + kAheadPerSpeed * speed) + side * kAside;
                     const float len = glm::length(want - from);
@@ -89,7 +95,10 @@ struct CarCamera {
     }
 
 private:
+    glm::vec3 roadsideHeading_{0.0f};
+
     void aim(glm::vec3 dir) {
+        if (glm::dot(dir, dir) < 1e-8f) return;
         dir = glm::normalize(dir);
         yaw = std::atan2(dir.x, -dir.z);
         pitch = std::asin(std::clamp(dir.y, -1.0f, 1.0f));
