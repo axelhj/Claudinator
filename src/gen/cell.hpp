@@ -37,6 +37,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod);
 // The cell's buildings alone (planCell), on their pads with their foundations, cell-local;
 // the far ground draws distant towns with them (world::farTerrain).
-void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
+                      bool simplified = false, bool skylineOnly = false);
 
 }  // namespace gen

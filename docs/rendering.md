@@ -37,8 +37,8 @@ handoff, and `--lod-tint` to see cell levels.
 
 ### Streaming
 
-In the megacity, coarse cells appear first and fill in with finer detail. Far terrain stays
-visible until replacement cells cover it, then the two fade across the handoff. Reversed Z
+The scheduler requests the target detail directly. Existing meshes remain visible
+until the requested replacement has uploaded and the previous fade has completed. Reversed Z
 and camera-relative positions keep distant views precise. See [cell scheduling and
 budgets](../src/world.hpp), [far coverage](../src/far_mask.hpp) and
 [LOD fades](../shaders/lod_fade.glsl).

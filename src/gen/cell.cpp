@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/distant_building.hpp"
 #include "gen/harbour.hpp"
 #include "gen/parking_lots.hpp"
 
@@ -289,11 +290,24 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     return v;
 }
 
-void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
+                      bool simplified, bool skylineOnly) {
     MeshBuilder m(v);
-    for (const Placement& p : planCell(plan, cell)) {
+    auto placements = planCell(plan, cell);
+    const std::size_t limit = skylineOnly ? 5 : 16;
+    if (simplified && placements.size() > limit) {
+        const auto rank = [](const Placement& p) {
+            const bool landmark = p.type == BuildingType::HighRise || p.type == BuildingType::Warehouse;
+            return std::pair(!landmark, rng::hash(p.seed, 0xD1574));
+        };
+        std::partial_sort(placements.begin(), placements.begin() + std::ptrdiff_t(limit), placements.end(),
+                          [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });
+        placements.resize(limit);
+    }
+    for (const Placement& p : placements) {
         const std::size_t first = v.size();
-        generateBuilding(m, p.type, p.seed, p.lot, 0, lod);  // on y = 0, street at +z
+        if (simplified) addDistantBuilding(m, p);
+        else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
         const std::size_t end = v.size();
         addFoundation(v, first, p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;

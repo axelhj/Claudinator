@@ -1,5 +1,6 @@
 #include "world.hpp"
 
+#include "gen/cell.hpp"
 #include "gen/metro_skyline.hpp"
 
 #include "gen/forest.hpp"
@@ -29,7 +30,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest) {
                              district == town::District::InnerResidential || district == town::District::Commercial;
         // Predominantly paved districts should not lift roofs into the raised forest layer.
         forest *= compact ? 0.20f : 0.70f;
-        const glm::vec3 buildings(.86f, .64f, 1.55f);  // neutral ground among distant buildings
+        const glm::vec3 buildings(1.02f, .91f, .87f);  // neutral ground among distant buildings
         tint = glm::mix(tint, buildings, (compact ? .90f : .70f) * (1.0f - .50f * forest));
     }
     return glm::mix(tint, kForest, glm::smoothstep(0.3f, 0.8f, forest));
@@ -54,7 +55,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const auto district = plan.metro().district(p);
             const bool leafy = district == town::District::Suburb || district == town::District::Upscale;
             const bool urban = district != town::District::Rural && district != town::District::Airport && district != town::District::Docks;
-            const float pave = urban ? (leafy ? .59f : .78f) + .17f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
+            const float pave = urban ? (leafy ? .52f : .93f) + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
             const float raise = t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f;
             looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, forest, pave};
         }
@@ -62,28 +63,34 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
         const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
         v.color = l.tint, v.pos.y += l.raise;
-        v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.97f, .997f, v.normal.y);
+        v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
     if (t.level >= 2) return out;
-    // Small tiles: the buildings of the towns in them at the coarsest LOD (blocks with painted
-    // windows), so a distant town stands up on the skyline, not just as ground.
-    if (t.level == 0) {
-        const int n = int(size / grid::kCellSize);
-        const glm::ivec2 c0 = glm::ivec2(glm::floor(t.origin() / grid::kCellSize));
-        const bool planned = gen::usePlannedSkyline(plan, t.origin(), size);
-        std::vector<Vertex> b;
-        for (int z = 0; z < n; ++z)
-            for (int x = 0; x < n; ++x) {
-                const grid::CellCoord c{c0.x + x, c0.y + z};
-                if (!plan.bounds().contains(c) || (!planned && plan.plotsIn(c).empty())) continue;
-                b.clear();
-                gen::addCellBuildings(b, plan, c, gen::kLodCount - 1);
-                const glm::vec3 shift(glm::dvec3(grid::cellOrigin(c).x - t.origin().x, 0.0, grid::cellOrigin(c).y - t.origin().y));
-                for (Vertex& v : b) v.pos += shift;
-                out.insert(out.end(), b.begin(), b.end());
-            }
-    }
+    // Both tile scales reuse the placement used by the streamed cells. At the
+    // broader scale a seeded subset retains the outline without dense blocks.
+    const int blocks = int(size / town::kLayoutSize);
+    const auto first = town::layoutAt(t.origin());
+    std::vector<Vertex> buildings;
+    for (int z = 0; z < blocks; ++z)
+        for (int x = 0; x < blocks; ++x) {
+            const glm::ivec2 block = first + glm::ivec2(x, z);
+            const bool urban = gen::hasLayoutBuildings(plan, block);
+            constexpr int side = town::kCellsPerLayoutSide;
+            for (int cz = 0; cz < side; ++cz)
+                for (int cx = 0; cx < side; ++cx) {
+                    const grid::CellCoord cell{block.x * side + cx, block.y * side + cz};
+                    const auto origin = grid::cellOrigin(cell);
+                    if (!plan.bounds().contains(cell) || (!urban && plan.plotsIn(cell).empty() &&
+                        (t.level != 0 || !plan.farmland(origin + grid::kCellSize * .5)))) continue;
+                    buildings.clear();
+                    gen::addCellBuildings(buildings, plan, cell, gen::kLodCount - 1, urban || t.level > 0, t.level > 0);
+                    const auto delta = origin - t.origin();
+                    const glm::vec3 shift(float(delta.x), 0.0f, float(delta.y));
+                    for (Vertex& v : buildings) v.pos += shift;
+                    out.insert(out.end(), buildings.begin(), buildings.end());
+                }
+        }
     if (t.level == 0 && !plan.metro().metros().empty()) {
         // A few low-poly crowns break up the canopy when seen from above.
         MeshBuilder crowns(out);
@@ -104,7 +111,6 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
                 }
             }
     }
-    gen::addMetroSkyline(out, plan, t.origin(), size);
     return out;
 }
 

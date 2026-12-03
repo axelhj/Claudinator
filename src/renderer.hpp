@@ -66,9 +66,9 @@ public:
         far_[key] = makeGpuMesh(mesh, {origin.x, 0.0, origin.y}, 2, true);
     }
     void evictFar(std::uint64_t key) { far_.erase(key); }
-    void stream(std::size_t budget, double seconds) {
+    void stream(std::size_t budget, double seconds, const CellMeshes::TargetLod& target) {
         now_ = seconds;
-        cells_.stream(budget, plants_, now_);
+        cells_.stream(budget, plants_, now_, target);
     }
     bool fadingCells() const { return cells_.fading(); }
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the

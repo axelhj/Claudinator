@@ -94,6 +94,11 @@ int World::residentLod(grid::CellCoord c) const {
     return it == cells_.end() ? kNone : it->second.resident;
 }
 
+int World::targetLod(grid::CellCoord c) const {
+    const auto it = cells_.find(key(c));
+    return it == cells_.end() ? kNone : it->second.target;
+}
+
 void World::request(State& s, int lod) {
     if (s.requested != kNone) workers_.cancel(key(s.cell));
     s.requested = lod;
@@ -164,7 +169,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             continue;
         }
         // The loading screen conceals the first near meshes, so build their target LOD directly.
-        const int next = coarseFirst && !stage && s.resident == kNone ? gen::kLodCount - 1 : s.target;
+        const int next = s.target;
         if (s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;

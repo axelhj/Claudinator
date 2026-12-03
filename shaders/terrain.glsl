@@ -183,8 +183,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     if (paved < 0.0) {
         // At borough scale the ground blends roofs, paving and planted spaces into one tone.
         float urban = min(-paved, 1.0) * (1.0 - sand) * (1.0 - rock);
-        vec3 city = vec3(.123, .117, .109) * mix(.79, 1.15, n3);
+        vec3 concreteUV = vec3(uv, float(kConcreteLayer));
+        vec4 concrete = texture(uAlbedo, concreteUV);
+        vec4 detail = texture(uDetail, concreteUV);
+        vec3 city = concrete.rgb * (0.72 * mix(.9, 1.08, n3));
         t.albedo = mix(t.albedo, city, urban);
+        t.roughness = mix(t.roughness, concrete.a, urban);
+        t.occlusion = mix(t.occlusion, detail.b, urban);
+        t.n = normalize(mix(t.n, frame * tangentNormal(detail), urban));
     } else if (paved > 0.0) {  // 4 m concrete slabs, each its own tone, darker joints
         float p = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
         vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));

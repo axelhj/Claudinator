@@ -66,7 +66,7 @@ TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
     CHECK(chooseLod(2000.0, kNone, 2.0) == 2);
 }
 
-TEST_CASE("metro streaming builds near detail directly while the loading screen is visible") {
+TEST_CASE("metro streaming requests near detail directly during warmup and play") {
     for (const bool warming : {false, true}) {
         CAPTURE(warming);
         World w(town::catalogue(42)[1], 4);
@@ -79,7 +79,7 @@ TEST_CASE("metro streaming builds near detail directly while the loading screen 
                 if (m.cell == here) lods.push_back(m.lod);
             if (ch.uploads.empty()) std::this_thread::yield();
         }
-        const std::vector<int> expected = warming ? std::vector<int>{0} : std::vector<int>{2, 0};
+        const std::vector<int> expected{0};
         CHECK(lods == expected);
     }
 }

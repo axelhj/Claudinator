@@ -12,6 +12,8 @@
 #include "instancing.hpp"
 #include "vertex_pack.hpp"
 
+#include <functional>
+
 #include <glm/glm.hpp>
 
 #include <cstdint>
@@ -40,7 +42,8 @@ public:
     void evict(grid::CellCoord cell, Instancing& plants);
     // Uploads up to `budget` bytes of queued meshes in order. Complete meshes replace
     // the old ones once the initial fade from far coverage finishes. `now` is the fade clock.
-    void stream(std::size_t budget, Instancing& plants, double now);
+    using TargetLod = std::function<int(grid::CellCoord)>;
+    void stream(std::size_t budget, Instancing& plants, double now, const TargetLod& target);
     bool fading() const { return fading_; }
     bool busy() const { return !queue_.empty() || fading_; }  // shots wait for this
     int queued() const { return int(queue_.size()); }

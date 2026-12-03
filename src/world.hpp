@@ -106,6 +106,7 @@ public:
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }
     int residentLod(grid::CellCoord c) const;
+    int targetLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
     const town::Plan& plan() const { return plan_; }
     const terrain::Island& island() const { return plan_.island(); }

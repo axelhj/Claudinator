@@ -38,7 +38,8 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     for (const FarMesh& m : changes.farUploads) renderer.uploadFar(m.tile.key(), m.tile.origin(), m.mesh);
     for (CellMesh& m : changes.uploads)
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar);
-    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0);
+    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0,
+                    [&world](grid::CellCoord cell) { return world.targetLod(cell); });
 }
 
 struct MetroCrossing { glm::dvec2 at, into; };

@@ -49,9 +49,12 @@ GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fil
 }
 
 void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
-    // When the coarse cover is still uploading, briefly keep it ahead of its refinement.
-    const bool first = !cells_.contains(grid::key(cell));
-    std::erase_if(queue_, [=](const Queued& q) { return q.cell == cell && !(first && q.mesh.lod > lod); });
+    // A replacement still in the upload queue may already be obsolete.
+    std::erase_if(queue_, [&](const Queued& q) {
+        if (q.cell != cell) return false;
+        replacesFar = replacesFar || q.mesh.replacesFar;
+        return true;
+    });
     const glm::dvec2 o = grid::cellOrigin(cell);
     GpuMesh g = makeGpuMesh(mesh, {o.x, 0.0, o.y}, lod, false);
     g.replacesFar = replacesFar;
@@ -84,8 +87,9 @@ void CellMeshes::install(Queued& q, Instancing& plants, double now) {
     plants.uploadCell(q.cell, lod, q.plants, now, fade);
 }
 
-void CellMeshes::stream(std::size_t budget, Instancing& plants, double now) {
+void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, const TargetLod& target) {
     std::erase_if(queue_, [&](Queued& q) {
+        if (target(q.cell) != q.mesh.lod) return false;
         const std::size_t total = q.data.bytes();
         if (q.done < total) {
             if (budget == 0) return false;
@@ -96,8 +100,8 @@ void CellMeshes::stream(std::size_t budget, Instancing& plants, double now) {
             if (q.done < total) return false;
         }
         const auto old = cells_.find(grid::key(q.cell));
-        // Let coarse cover finish fading in before starting its next transition.
-        if (old != cells_.end() && old->second.replacesFar && old->second.fadeStart >= 0.0 &&
+        // Finish the active transition so its outgoing mesh stays in the fade.
+        if (old != cells_.end() && old->second.fadeStart >= 0.0 &&
             now - old->second.fadeStart < kLodFadeSeconds) return false;
         install(q, plants, now);
         return true;
