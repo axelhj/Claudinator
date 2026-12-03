@@ -156,7 +156,13 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }
-            if (first < net.roads.size()) connectStreet(net, plan, first, 0, first, town);
+            const std::size_t end = net.roads.size();
+            if (first < end) connectStreet(net, plan, first, 0, first, town);
+            for (std::size_t j = first; j < end; ++j) {
+                if (!net.roads[j].deadEnd) continue;
+                net.roads[j].deadEnd = false;
+                connectStreet(net, plan, j, 0, first, town);
+            }
             if (square) net.squares.push_back(*square);
         }
         const std::size_t localEnd = net.roads.size();

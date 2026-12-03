@@ -114,10 +114,11 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
 TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
     const town::Plan& plan = plan42();
     const auto& roads = plan.roads().roads;
-    int bulbs = 0;
+    int bulbs = 0, urbanBulbs = 0;
     for (const town::Road& r : roads) {
         if (!r.deadEnd) continue;
         ++bulbs;
+        if (r.hood >= 0 && !plan.hoods()[std::size_t(r.hood)].village) ++urbanBulbs;
         const glm::dvec2 e = r.pts.back();
         for (const town::Road& o : roads) {
             bool over = false;  // the highway up on its viaduct passes over it
@@ -127,7 +128,8 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
                 CHECK(town::segmentDistance(e, o.pts[k - 1], o.pts[k]) - o.halfCorridor() >= r.width * 0.5 + 3.5 + r.sidewalk);
         }
     }
-    CHECK(bulbs > 100);
+    CHECK(bulbs > 5);
+    CHECK(urbanBulbs * 20 < int(roads.size()));
 }
 
 TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear of crop fields") {

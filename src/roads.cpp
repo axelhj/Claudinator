@@ -358,6 +358,13 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     nodeCrossings(net);
     joinLooseEnds(net);
     settleDeadEnds(net);
+    for (Road& road : net.roads) {
+        if (!road.deadEnd || road.hood < 0 || hoods[std::size_t(road.hood)].village) continue;
+        const auto end = road.pts.back();
+        const auto cell = grid::tileAt(end.x, end.y);
+        road.deadEnd = slopeAt(island, end) > .09 &&
+                       rng::hash(island.seed(), 0xC01DE, cell.x, cell.z) % 12 == 0;
+    }
     finishHighway(net);
     gradeRoads(net, island);
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
@@ -372,7 +379,6 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
             RoadNet::Box& b = net.towns[std::size_t(r.town)];
             b.lo = glm::min(b.lo, p), b.hi = glm::max(b.hi, p);
         }
-    // Layers: greedy, each road the lowest one its kind's neighbours at its vertices lack.
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> at;
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
     for (std::size_t i = 0; i < net.roads.size(); ++i)
@@ -387,24 +393,6 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         net.roads[i].layer = l;
     }
     return net;
-}
-
-std::vector<Segment> segments(const RoadNet& net) {
-    std::vector<Segment> out;
-    for (const Road& r : net.roads)
-        for (std::size_t i = 1; i < r.pts.size(); ++i)
-            out.push_back({r.pts[i - 1], r.pts[i], r.width, r.kind});
-    return out;
-}
-
-double distanceToMainRoad(const RoadNet& net, glm::dvec2 p) {
-    double d = std::numeric_limits<double>::max();
-    for (std::size_t k = 0; k < net.roads.size(); ++k) {
-        const Road& r = net.roads[k];
-        if (r.hood >= 0 || (d < 1e17 && !net.near(k, p, d))) continue;
-        for (std::size_t i = 1; i < r.pts.size(); ++i) d = std::min(d, segmentDistance(p, r.pts[i - 1], r.pts[i]));
-    }
-    return d;
 }
 
 }  // namespace town

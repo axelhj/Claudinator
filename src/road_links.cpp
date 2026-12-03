@@ -198,4 +198,22 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
     }
 }
 
+std::vector<Segment> segments(const RoadNet& net) {
+    std::vector<Segment> out;
+    for (const Road& r : net.roads)
+        for (std::size_t i = 1; i < r.pts.size(); ++i)
+            out.push_back({r.pts[i - 1], r.pts[i], r.width, r.kind});
+    return out;
+}
+
+double distanceToMainRoad(const RoadNet& net, glm::dvec2 p) {
+    double d = std::numeric_limits<double>::max();
+    for (std::size_t k = 0; k < net.roads.size(); ++k) {
+        const Road& r = net.roads[k];
+        if (r.hood >= 0 || (d < 1e17 && !net.near(k, p, d))) continue;
+        for (std::size_t i = 1; i < r.pts.size(); ++i) d = std::min(d, segmentDistance(p, r.pts[i - 1], r.pts[i]));
+    }
+    return d;
+}
+
 }  // namespace town
