@@ -2,7 +2,7 @@
 // Bakes the cloud coverage map (src/sky.cpp): one tile of kCloudTile metres (clouds.glsl) that
 // repeats seamlessly. r = coverage in [0, 1]: 0 is clear sky, higher is a thicker, taller cloud;
 // g = darkness in [0, 1] (grey, denser clouds); b = height in [0, 1] of the layer the clouds here
-// reach at full coverage.
+// reach at full coverage. Alpha stores an independent detail texture for eroding the cloud edge.
 #include "noise.glsl"
 
 in vec2 vNdc;
@@ -24,13 +24,13 @@ void main() {
     // Cumulus: small puffs of a few hundred metres in some regions, big towering clouds of a
     // kilometre or two in others; sparser or denser by region.
     float region = fbm(uv, 3, 10, 2);
-    float big = smoothstep(0.32, 0.6, fbm(uv, 4, 40, 2));
-    float n = mix(fbm(uv, 16, 20, 5), fbm(uv, 5, 30, 5), big);  // (larger, wider clouds)
-    float threshold = mix(0.6, 0.46, smoothstep(0.35, 0.65, region));
-    float coverage = clamp((n - threshold) / mix(0.2, 0.26, big), 0.0, 1.0);
-    // Small puffs stay low, big clouds tower.
-    float height = mix(0.4, 1.0, big);
-    // Darker where a slow field says so, and in the big clouds.
-    float dark = smoothstep(0.45, 0.75, fbm(uv, 5, 50, 3)) * mix(0.35, 1.0, big);
-    oCoverage = vec4(coverage, dark, height, 1.0);
+    float big = smoothstep(0.36, 0.67, fbm(uv, 5, 40, 2));
+    float n = mix(fbm(uv, 22, 20, 4), fbm(uv, 9, 30, 4), big);
+    float open = smoothstep(0.30, 0.66, region);
+    float threshold = mix(0.68, 0.45, open);
+    float coverage = clamp((n - threshold) / mix(0.20, 0.26, big), 0.0, 1.0);
+    float height = mix(0.29, 1.0, big) * mix(0.78, 1.0, open);
+    float dark = smoothstep(0.44, 0.72, fbm(uv, 8, 50, 3)) * mix(0.24, 0.85, big);
+    float detail = fbm(uv, 5, 70, 5);
+    oCoverage = vec4(coverage, dark, height, detail);
 }

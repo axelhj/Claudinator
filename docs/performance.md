@@ -6,6 +6,11 @@ actors disabled. The live street benchmark runs with VSync off and gameplay
 active. Use `--seed 42 --street-benchmark --shot PATH` for the 180 m downtown
 pass at 9 m/s. It averaged 20 active traffic cars and about 40 pedestrians.
 
+On the RTX 3050 Laptop GPU at 1920 × 1080, the seed 42 pass went from
+75 FPS with a 16.08 ms p99 to 76 FPS with a 15.64 ms p99 after the
+relief, haze, lake and cumulus changes. Cloud rendering averaged 0.56 ms
+before and 0.54 ms after. These are individual runs on the same laptop.
+
 | Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |

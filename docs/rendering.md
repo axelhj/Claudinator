@@ -77,9 +77,14 @@ compare window light and shadow continuity. The seed 42 descent recordings show
 - Stable, opaque cell geometry uses early depth tests. Packed cell indices group
   fences, vehicle glass and foliage cut-outs for a separate draw. Fading cells and
   cells rendered with an active interior doorway keep fragment masking.
-- **Sky.** Clouds sit 1.2?2.5 km up, cast ground shadows and freeze in screenshots.
-  Close rays use smoothly varying steps and explicit coverage filtering before
-  the half-resolution pass is composited. See [cloud rendering](../shaders/clouds.frag)
+- **Sky.** The cumulus field spans 1.2 to 3.1 km in elevation, with low puffs,
+  taller groups, and open areas between them. The coverage bake carries an
+  independent detail channel for breaking up the bases and sharpening the
+  edges. The march samples the same number of textures. The clouds cast ground
+  shadows and freeze in screenshots. Close rays use smoothly varying steps and
+  explicit coverage filtering before the half-resolution pass is composited.
+  [Coastal sky](checkpoints/101a-clouds.png) · [Sky above the lake](checkpoints/101a-lake-sky.png).
+  See [cloud rendering](../shaders/clouds.frag)
   and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has
   seven clock minutes of day and two of night, with 25 clock-second fades.

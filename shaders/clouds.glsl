@@ -4,8 +4,8 @@
 // march clips its ray to the layer, so the camera can be below, inside or above it.
 
 const float kCloudBase = 1200.0;   // metres
-const float kCloudTop = 2500.0;    // the tallest clouds reach this
-const float kCloudTile = 16000.0;  // metres per repeat of the coverage map
+const float kCloudTop = 3100.0;    // the tallest clouds reach this
+const float kCloudTile = 24000.0;  // metres per repeat of the coverage map
 const vec2 kCloudWind = vec2(7.0, 2.5);  // m/s
 const float kCloudExtinction = 0.012;    // per metre at full density
 const float kCloudMarch = 5000.0;        // longest stretch of a ray marched inside the layer
@@ -36,12 +36,14 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     // In the cloud's own height (hr: 1 at its tallest), the power makes each column a dome with
     // steep sides and a broad top (coverage rises linearly from a cloud's edge); the map again,
     // small and sliding with height, bites lumps out of the sides and top (cauliflower).
-    float hr = h / max(c.b, 0.05);
-    float detailMip = log2(max(1.0, texels / 1900.0));
-    vec2 detailUv = (p.xz - kCloudWind * seconds) / 1900.0 + vec2(p.y / 1100.0, p.y / 2300.0);
-    float lumps = lumpy ? textureLod(uCloudMap, detailUv, detailMip).r : 0.3;
-    float shape = pow(c.r, 0.3) - hr - 0.25 * lumps * (0.2 + hr);
-    return smoothstep(0.0, 0.3, shape) * smoothstep(0.0, 0.05, h);
+    float detailMip = log2(max(1.0, texels / 3100.0));
+    vec2 detailUv = (p.xz - kCloudWind * seconds) / 3100.0 + vec2(p.y / 1900.0, -p.y / 2700.0);
+    float lumps = lumpy ? textureLod(uCloudMap, detailUv, detailMip).a : 0.5;
+    float base = 0.065 * (1.0 - c.r) + 0.10 * (lumps - 0.25);
+    float hr = (h - base) / max(c.b - base, 0.05);
+    float dome = pow(c.r, 0.38) - hr - 0.08;
+    float erosion = (lumps - 0.5) * mix(0.30, 0.75, clamp(hr, 0.0, 1.0));
+    return smoothstep(0.0, 0.15, dome - erosion) * smoothstep(0.0, 0.045, h - base);
 }
 
 float cloudDensity(vec3 p, float seconds, float footprint) {  // smooth (the light taps toward the sun)
@@ -59,7 +61,7 @@ float henyeyGreenstein(float cosTheta, float g) {
 float cloudShadow(vec3 p, float seconds) {
     float t = max(kCloudBase + 300.0 - p.y, 0.0) / kSunDir.y;
     vec3 c = cloudCoverage(p.xz + kSunDir.xz * t, seconds);
-    return mix(1.0, mix(0.4, 0.25, c.g), smoothstep(0.05, 0.35, c.r));
+    return mix(1.0, mix(0.43, 0.26, c.g), smoothstep(0.12, 0.54, c.r));
 }
 
 // Clouds seen from `origin` (world) along `dir` up to `maxT` metres (what lies behind): rgb =

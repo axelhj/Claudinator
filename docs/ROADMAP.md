@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 99b.
+Last implemented step is 101a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -77,17 +77,18 @@ foot. Use aerial views and fast flyovers to check composition and streaming.
 
 ## 101. Valley fog, cloud families and time of day
 
+### 101b. Regional weather and valley fog
+
 - Layer cool aerial haze with low fog that pools near water and in sheltered
   valleys, dissolves into clear air above the tops, and varies over the day.
   Derive fog depth and extent from the landscape and weather. Keep roads and
   silhouettes readable in normal play and retain a reproducible inspection time.
 - Drive the cloud renderer, sky reflections and ground shadows from shared
-  weather. Give tall cumulus separated towers, softer distant banks and clear
-  windows. Blend towards low overcast for quiet village views and sparse high
-  streaks or broken clouds for warm field views. Grow fine edge detail where
-  it resolves on screen. Use bounded sampling and the existing depth-aware
-  half-resolution compositing. Tune shadow contrast so cloud breaks read across
-  large meadows and the water and sky agree about the light.
+  weather. Blend the cumulus towards low overcast for quiet village views and
+  sparse high streaks or broken clouds for warm field views. Use bounded
+  sampling and the existing depth-aware half-resolution compositing. Tune
+  shadow contrast across large meadows and keep water and sky reflections
+  consistent with the lighting.
 - Check from below, through and above cloud. Inspect sunrise/sunset fields,
   a clear noon waterfront, and a misty forest from ridge height and inside it.
 
