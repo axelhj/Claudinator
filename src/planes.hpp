@@ -48,7 +48,7 @@ public:
 
 private:
     struct Slot {
-        glm::vec3 pos{0.0f};
+        glm::dvec3 pos{0.0};
         float yaw = 0.0f;
         gen::Craft craft = gen::Craft::Cessna;
     };

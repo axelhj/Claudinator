@@ -49,8 +49,8 @@ struct Camera {
     }
     glm::vec3 right() const { return {std::cos(yaw), 0.0f, std::sin(yaw)}; }
 
-    void lookAt(glm::vec3 target) {
-        const glm::vec3 d = glm::normalize(target - pos);
+    void lookAt(glm::dvec3 target) {
+        const glm::vec3 d(glm::normalize(target - precisePosition()));
         pitch = std::asin(std::clamp(d.y, -1.0f, 1.0f));
         yaw = std::atan2(d.x, -d.z);
     }

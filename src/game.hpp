@@ -44,7 +44,7 @@ struct Game {
         const auto& rail = world.plan().railway();
         const auto& stop = rail.stations[std::size_t(station)];
         const auto platform = rail.platform(stop, stop.side);
-        camera.pos = glm::vec3(platform.arrival) + glm::vec3(0, 1.65f, 0);
+        camera.place(platform.arrival + glm::dvec3(0, 1.65, 0));
         const glm::dvec2 along = rail.dir(stop.s);
         camera.yaw = float(std::atan2(along.x, -along.y));
     }
