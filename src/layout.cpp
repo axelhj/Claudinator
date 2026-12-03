@@ -139,7 +139,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.angle = double(r.below(12)) * std::numbers::pi / 12.0;
                 hood.reach = pitch * r.uniform(0.59f, 0.70f);
                 hood.zone = zone;
-                hood.density = district->use == District::Upscale ? 0.55f : 0.9f;
+                hood.density = district->use == District::Upscale ? 0.55f : district->use == District::Industrial ? 1.0f : 0.9f;
                 hood.dense = district->use == District::InnerResidential;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense;
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;

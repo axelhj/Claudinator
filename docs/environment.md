@@ -77,3 +77,5 @@ The home region has a mainland megacity and a second centre near the inland edge
 Inspect the player head from three angles with the `player-face` views. [Face capture](checkpoints/92a-player-face.png)
 
 City side streets connect to neighbouring collectors when the terrain allows. Small villages retain turning circles.
+
+Outlying industrial districts are served by highway spurs and a belt road. [Borough crossing](checkpoints/92c-borough.png)

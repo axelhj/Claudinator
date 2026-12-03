@@ -23,7 +23,7 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 constexpr int kSectors = 24;
-constexpr std::array<double, 3> kRings{0.24, 0.45, 0.65};
+constexpr std::array<double, 4> kRings{0.24, 0.45, 0.65, 0.82};
 glm::dvec2 direction(double angle) { return {std::cos(angle), std::sin(angle)}; }
 
 glm::dvec2 ringPoint(const Metro& metro, double r, int sector) {
@@ -47,7 +47,7 @@ District landUse(glm::dvec2 offset, double radius, double shore, double steep, d
     if (r < 0.15) return District::Downtown;
     if (r < 0.52 && std::abs(std::sin(3.0 * a)) < 0.21) return District::Midtown;
     if (r < 0.57) return District::InnerResidential;
-    if (shore < 2600.0 || (r < 0.72 && std::cos(2.0 * a) > 0.91 && steep < 0.06))
+    if (shore < 2600.0 || (r < 0.9 && std::cos(2.0 * a) > 0.86 && steep < 0.06))
         return District::Industrial;
     if ((r < 0.7 && steep > 0.055 && std::sin(a) < -0.35) || (shore < 4300.0 && std::cos(a) < -0.5))
         return District::Upscale;
@@ -324,7 +324,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         using Ring = std::array<std::optional<glm::dvec2>, kSectors>;
         std::array<Ring, kRings.size()> active{};
         const bool multiple = metro.radius > 9000.0;
-        for (std::size_t k = multiple ? 0 : kRings.size() - 1; k < kRings.size(); ++k) {
+        for (std::size_t k = multiple ? 0 : 2; k < (multiple ? kRings.size() : 3); ++k) {
             Ring anchors;
             for (int s = 0; s < kSectors; ++s) anchors[s] = ringAnchor(land, metro, kRings[k], s);
             for (int s = 0; s < kSectors; ++s) {

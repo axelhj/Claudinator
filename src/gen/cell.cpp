@@ -46,7 +46,7 @@ constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.
 // Metro housing districts use the existing loft and tower forms for apartments.
 constexpr Mix kMetroCore{1.0f, {0.17f, 0.75f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.08f, 0.0f, 0.0f}};
 constexpr Mix kMetroMidtown{0.97f, {0.36f, 0.47f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.17f, 0.0f, 0.0f}};
-constexpr Mix kMetroHousing{0.95f, {0.0f, 0.82f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.18f, 0.0f, 0.0f}};
+constexpr Mix kMetroHousing{0.93f, {0.0f, 0.82f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.18f, 0.0f, 0.0f}};
 constexpr Mix kMetroSuburb{0.88f, {0.0f, 0.0f, 0.58f, 0.0f, 0.0f, 0.0f, 0.0f, 0.31f, 0.11f, 0.0f}};
 constexpr float kTightPull = 3.4f;  // m a tight plot's house lot reaches past its front: the porch at the pavement
 // Small centres (town::Neighbourhood::centreReach): offices and brick lofts, nothing tall.
