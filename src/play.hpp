@@ -111,7 +111,7 @@ public:
     void setCarView(CarCamera::View v) { carCam_.select(v); }  // keys 5-8 (car_camera.hpp), any vehicle
     // On foot with key 6's view (and not knocked down): the camera at the eyes, the body hidden.
     bool firstPerson() const {
-        return carCam_.view == CarCamera::View::FirstPerson && player_ && !down() && !cars_.driving() && !planes_.flying() && !boating() && riding_ < 0;
+        return (carCam_.view == CarCamera::View::FirstPerson || insideBuilding()) && player_ && !down() && !cars_.driving() && !planes_.flying() && !boating() && riding_ < 0;
     }
     static constexpr float kEyeHeight = 1.62f;  // m over the feet
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }

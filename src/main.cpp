@@ -250,7 +250,7 @@ bool run(const Options& opt) {
             }
         } else if (playing) {
             phys::PlayerInput in = game->lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw);
-            scriptedWalk(opt, play, camera, in, acted);
+            scriptedWalk(opt, camera, in, acted);
             if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
             play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
             updateTrigger(play, camera, captured);

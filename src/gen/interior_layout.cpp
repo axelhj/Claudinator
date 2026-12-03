@@ -32,8 +32,9 @@ glm::vec3 InteriorPlan::liftAt(int floor) const {
 void planInteriorCore(InteriorPlan& p) {
     const auto& core = p.floors.back().bounds;
     if (p.floors.size() > 1 && core.size().x > 4.0f && core.size().y > 5.0f) {
-        const glm::vec2 at = core.min + glm::vec2(.75f, 1.1f);
-        const float run = std::min(6.7f, core.size().y - 2.4f);
+        const float landing = p.use == InteriorUse::House ? 1.65f : 1.1f;
+        const glm::vec2 at = core.min + glm::vec2(.75f, landing);
+        const float run = std::min(6.7f, core.size().y - landing - 1.3f);
         p.stairs = Footprint{at, at + glm::vec2(1.45f, run)};
     }
     const auto& lobby = p.floors.front().bounds;
@@ -85,6 +86,16 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
         if (index == 0 && std::abs(spot.centre().x - p.door.x) < 1.0f && spot.max.y > b.max.y - 2.35f) return;
         out.parts.push_back({lo, hi, surface, solid});
     };
+    const auto doorway = [&](float x, float z) {
+        constexpr float opening = .52f, trim = .065f;
+        const float top = std::min(y + 2.05f, f.top - .29f);
+        add({x - .06f, top, z - opening}, {x + .06f, f.top - .16f, z + opening}, plaster);
+        for (const float side : {-1.0f, 1.0f}) {
+            const float edge = z + side * opening;
+            add({x - .085f, y, edge - trim * .5f}, {x + .085f, top, edge + trim * .5f}, wood, false);
+        }
+        add({x - .085f, top - trim, z - opening - trim}, {x + .085f, top, z + opening + trim}, wood, false);
+    };
     Rng r(rng::hash(p.seed, index, 0x720D));
     const auto furnish = [&](RoomUse use, Footprint room) {
         if (glm::any(glm::lessThan(room.size(), glm::vec2(1.35f)))) return;
@@ -135,13 +146,17 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
             add({edge - .06f, y, b.min.y}, {edge + .06f, f.top - .16f, rearDoor - .52f}, plaster);
             add({edge - .06f, y, rearDoor + .52f}, {edge + .06f, f.top - .16f, frontDoor - .52f}, plaster);
             add({edge - .06f, y, frontDoor + .52f}, {edge + .06f, f.top - .16f, b.max.y}, plaster);
+            doorway(edge, rearDoor);
+            doorway(edge, frontDoor);
         }
         const float mid = glm::mix(b.min.y, b.max.y, .5f);
         add({b.min.x, y, mid - .06f}, {x - .82f, f.top - .16f, mid + .06f}, plaster);
         furnish(RoomUse::Hall, {{x - .7f, b.min.y}, {x + .7f, b.max.y}});
         furnish(index == 0 ? RoomUse::Kitchen : RoomUse::Bedroom, {b.min, {x - .84f, mid - .1f}});
         furnish(RoomUse::Bedroom, {{b.min.x, mid + .1f}, {x - .84f, b.max.y}});
-        furnish(index == 0 ? RoomUse::Living : RoomUse::Bedroom, {{x + .84f, mid}, b.max});
+        add({x + .82f, y, mid - .06f}, {b.max.x, f.top - .16f, mid + .06f}, plaster);
+        furnish(index == 0 ? RoomUse::Living : RoomUse::Bedroom, {{x + .84f, mid + .1f}, b.max});
+        furnish(index == 0 ? RoomUse::Kitchen : RoomUse::Bedroom, {{x + .84f, b.min.y}, {b.max.x, mid - .1f}});
     } else if (p.use == InteriorUse::Shop) {
         const float z = glm::mix(b.min.y, b.max.y, .32f), x = b.centre().x;
         add({b.min.x, y, z - .07f}, {x - .56f, f.top - .16f, z + .07f}, plaster);

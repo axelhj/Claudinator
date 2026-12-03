@@ -161,17 +161,21 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         at.pos = {float(from.x), 1200.0f, float(from.y)};
         at.target = {float(to.x), 180.0f, float(to.y)};
     }
-    if (name == "doorway") {
+    if (name == "doorway" || name == "house-doorway") {
         std::optional<gen::InteriorPlan> nearest;
         double best = 1e9;
-        for (const int z : {-1, 0})
-            for (const int x : {-1, 0}) {
-                const grid::CellCoord cell{x, z};
+        const glm::dvec2 anchor(view.pos.x, view.pos.z);
+        const auto centre = grid::cellAt(anchor.x, anchor.y);
+        for (int z = -1; z <= 1; ++z)
+            for (int x = -1; x <= 1; ++x) {
+                const grid::CellCoord cell{centre.x + x, centre.z + z};
                 for (const auto& building : gen::planCell(game.world.plan(), cell)) {
-                    if (building.type != gen::BuildingType::Office && building.type != gen::BuildingType::Loft) continue;
+                    const bool house = building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa;
+                    const bool office = building.type == gen::BuildingType::Office || building.type == gen::BuildingType::Loft;
+                    if (!(name == "house-doorway" ? house : office)) continue;
                     auto p = gen::interiorPlan(building, grid::cellOrigin(cell));
                     if (!p) continue;
-                    const double d = glm::length(glm::dvec2(p->origin.x, p->origin.z));
+                    const double d = glm::distance(anchor, glm::dvec2(p->origin.x, p->origin.z));
                     if (d < best) nearest = std::move(p), best = d;
                 }
             }
@@ -342,8 +346,7 @@ inline void playerNumberKey(Play& play, SDL_Keycode key) {
     else if (key >= SDLK_5 && key <= SDLK_8) play.setCarView(CarCamera::View(int(key - SDLK_5)));
 }
 
-inline void scriptedWalk(const Options& opt, Play& play, Camera& camera, phys::PlayerInput& input, float acted) {
-    if (opt.act == "enter") play.setCarView(CarCamera::View::FirstPerson);
+inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& input, float acted) {
     if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f))
         input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
@@ -361,7 +364,6 @@ inline void demoCarHit(Play& play, float yaw) {
     play.hurtPlayer(.73f);
     play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});
 }
-
 inline void updateTrigger(Play& play, const Camera& camera, bool captured) {
     const bool held = captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK);
     play.trigger(held);

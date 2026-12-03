@@ -12,7 +12,7 @@ void Play::closeInterior() {
 bool Play::insideBuilding() const {
     if (!interior_ || !player_) return false;
     const auto& p = interior_->plan;
-    const glm::vec3 at = p.local(glm::dvec3(player_->feet()));
+    const glm::vec3 at = p.local(player_->position());
     for (const auto& f : p.floors)
         if (at.y >= f.base - .3f && at.y < f.top && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
             at.z >= f.bounds.min.y && at.z <= f.bounds.max.y) return true;
@@ -21,7 +21,7 @@ bool Play::insideBuilding() const {
 
 bool Play::openInterior(glm::vec2 input) {
     if (!onFoot() || interior_) return false;
-    const glm::dvec3 feet(player_->feet());
+    const auto feet = player_->position();
     const bool walking = glm::dot(input, input) > .01f;
     const auto xz = glm::dvec2(feet.x, feet.z);
     const auto playerCell = grid::cellAt(xz.x, xz.y);
@@ -68,13 +68,13 @@ bool Play::toggleInterior() {
 bool Play::atLift() const {
     if (!onFoot() || !insideBuilding() || interior_->plan.use != gen::InteriorUse::Tower) return false;
     const auto& p = interior_->plan;
-    const glm::vec3 at = p.local(glm::dvec3(player_->feet()));
+    const glm::vec3 at = p.local(player_->position());
     return glm::distance(at, p.liftAt(p.floorAt(at.y))) < 1.45f;
 }
 
 bool Play::takeLift(int floor) {
     if (!atLift() || floor < 0 || floor >= int(interior_->plan.floors.size())) return false;
-    player_->teleport(glm::vec3(interior_->plan.world(interior_->plan.liftAt(floor))));
+    player_->teleport(interior_->plan.world(interior_->plan.liftAt(floor)));
     follow_.snap(glm::vec3(player_->position() - followOrigin_), player_->yaw());
     return true;
 }
@@ -82,11 +82,11 @@ bool Play::takeLift(int floor) {
 void Play::updateInterior(const phys::PlayerInput& input) {
     if (interior_) {
         if (spawnPending_ || !player_ || (!insideBuilding() &&
-            glm::distance(glm::dvec3(player_->feet()), interior_->plan.world(interior_->plan.door)) > 2.8))
+            glm::distance(player_->position(), interior_->plan.world(interior_->plan.door)) > 2.8))
             closeInterior();
         else if (insideBuilding()) {
             auto& in = *interior_;
-            const int floor = in.plan.floorAt(in.plan.local(glm::dvec3(player_->feet())).y);
+            const int floor = in.plan.floorAt(in.plan.local(player_->position()).y);
             if (floor != in.floor) {
                 auto geometry = gen::interiorShell(in.plan, floor);
                 auto bodies = world_.addStatic(geometry.collision);
@@ -102,7 +102,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
 
 bool Play::atTicketMachine() const {
     if (!player_ || spawnPending_ || cars_.driving() || down() || flying() || riding() || boating()) return false;
-    const glm::dvec3 feet(player_->feet());
+    const auto feet = player_->position();
     const town::Railway& rail = plan_.railway();
     for (const auto& stop : rail.stations)
         for (const int side : {-1, 1}) {
