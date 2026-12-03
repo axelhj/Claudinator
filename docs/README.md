@@ -12,7 +12,8 @@ nearby. On foot the player can enter buildings, pick up weapons and fight.
 Pedestrians who fall after being shot stay down while the area is active. The player
 respawns after death, and pedestrians can still recover from other knockdowns.
 E exits moving vehicles, including aircraft in flight. Hold Shift with the
-helicopter cyclic to fly loops and rolls. Indoors, the camera moves to first
+helicopter cyclic to fly loops and rolls. I skips night to morning after
+checking if the current car needs to be flipped. Indoors, the camera moves to first
 person and restores the selected view on leaving.
 Each seed has 75 missions in five series, including timed checkpoint runs, deliveries
 and taxi fares. The game tracks completion per seed and awards a trophy at 100%.

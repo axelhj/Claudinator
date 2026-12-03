@@ -192,3 +192,8 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     r.setFences(panels, holes);
     r.setMarkers(playing ? g.missions.markers(g.at(), g.play.inTaxi()) : std::vector<missions::Marker>{});
 }
+
+inline double skipNightOrFlip(Play& play, bool playing, double clock) {
+    if (playing && play.flipCar()) return clock;
+    return dayclock::isNight(clock) ? dayclock::morning(clock) : clock;
+}

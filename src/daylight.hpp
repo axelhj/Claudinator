@@ -11,6 +11,29 @@ namespace dayclock {
 
 inline constexpr double kDay = 420.0, kNight = 120.0, kFade = 25.0;  // s
 inline constexpr double kCycle = kDay + kNight;
+
+inline double morning(double seconds) {
+    return (std::floor(seconds / kCycle) + 1.0) * kCycle;
+}
+
+inline bool isNight(double seconds) {
+    return seconds - (morning(seconds) - kCycle) >= kDay;
+}
+
+inline double advance(double seconds, double dt) {
+    constexpr double kNightRate = 0.20;
+    while (dt > 0.0) {
+        const double nextMorning = morning(seconds);
+        const bool night = isNight(seconds);
+        const double boundary = night ? nextMorning : nextMorning - kNight;
+        const double rate = night ? kNightRate : 1.0;
+        const double untilBoundary = (boundary - seconds) / rate;
+        if (dt < untilBoundary) return seconds + dt * rate;
+        seconds = boundary;
+        dt -= untilBoundary;
+    }
+    return seconds;
+}
 inline constexpr float kNightLight = 0.08f;  // the light at night, of the day's
 
 struct Light {

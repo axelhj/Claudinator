@@ -69,7 +69,8 @@ and use the [recorded flyover conditions](performance.md) for streaming comparis
   the half-resolution pass is composited. See [cloud rendering](../shaders/clouds.frag)
   and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has
-  seven minutes of day and two minutes of night with 25 s fades. Use
+  seven clock minutes of day and two of night with 25 clock-second fades.
+  The clock runs at one fifth speed at night. Use
   `--time S` to reproduce lighting. Play and flyovers default to 1920?1080.
   Screenshots default to 1280?720. See [tonemapping](../shaders/tonemap.frag).
 

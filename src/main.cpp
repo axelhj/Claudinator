@@ -165,7 +165,8 @@ bool run(const Options& opt) {
                         else game->interact();
                     }
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
-                    if (event.key.key == SDLK_I && playing) play.flipCar();
+                    if (event.key.key == SDLK_I && !event.key.repeat)
+                        dayClock = skipNightOrFlip(play, playing, dayClock);
                     if (event.key.key == SDLK_Q && playing) play.toggleGear();
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
@@ -222,7 +223,6 @@ bool run(const Options& opt) {
         const bool looking = captured || rightHeld;
         if (looking != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, looking);
-
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
@@ -323,7 +323,6 @@ bool run(const Options& opt) {
                           (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
                           ((opt.act != "drive" && opt.act != "side" && opt.act != "roadside" && opt.act != "cockpit") || play.driving())
                       ? settled + 1 : 0;
-
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
         else if (fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);  // flying
@@ -365,9 +364,8 @@ bool run(const Options& opt) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDebugOff(opt.debugOff);
-        if (opt.shot.empty() || street) dayClock += dt;  // shots keep the time they were given
+        if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);  // shots keep the time they were given
         renderer.setDaylight(dayclock::at(dayClock));
-        // Shots freeze the cloud clock, so the sky is the same every run.
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         if (opt.captureFades && fly == Fly::Flying && report.flown > .70f * path.length())
             fadeCapture.sample(now, w, h, renderer);

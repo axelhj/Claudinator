@@ -78,3 +78,11 @@ TEST_CASE("the day clock: 7 min of day, 2 of night, faded at dusk and dawn, wrap
     }
     CHECK(at(kCycle - 0.01).light == doctest::Approx(1.0f).epsilon(0.01));  // dawn is done by the next day
 }
+
+TEST_CASE("the clock slows at dusk and skips to the next morning") {
+    CHECK(dayclock::advance(419.0, 6.0) == doctest::Approx(421.0));
+    CHECK(dayclock::advance(539.0, 6.0) == doctest::Approx(541.0));
+    CHECK(dayclock::isNight(480.0));
+    CHECK_FALSE(dayclock::isNight(dayclock::morning(480.0)));
+    CHECK(dayclock::morning(480.0) == dayclock::kCycle);
+}
