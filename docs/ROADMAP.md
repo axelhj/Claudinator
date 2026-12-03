@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 108a.
+Last implemented step is 109a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -47,7 +47,7 @@ in front of a compact, varied skyline.
 | 106b. Continuous terrain through LOD | Align actual paving and canopy coverage across streamed cells and far tiles. Fade canopy relief and reconcile edge heights without exposing skirts or a color ring. Capture the same descent through the warehouse seam and measure memory and uploads. |
 | 107b. Tree LOD and waterfront crowns | Choose crown representation by projected size and distance to each stand across terrain levels. Keep the detailed close trees and dithered transition. Check tint and density between streamed trees and the far canopy under a measured foliage budget. |
 | 108b. Grass coverage at ground and flight height | Add more grassland plant types, wear and wet margins. Match the meadow floor to the tuft palette and coverage through the 45 m fade. Check flicker, view angle, overdraw and parallax while walking and flying. |
-| 109. Regional land-use plan | Reserve continuous countryside, water catchments, forest, fields, parks and industrial belts before filling districts. Concentrate development along transport and around towns. Verify open country survives a full seed 42 flyover across the metropolitan area. |
+| 109b. Regional land-use plan | Connect the suburban-fringe reserves to river and forest corridors, fields, parks and industrial belts. Concentrate development along transport and around towns. Verify the amount and continuity of open country through a full seed 42 metro flyover. |
 | 110. Contour-aware country roads | Connect settlements with a small hierarchy of routes. Route collectors and lanes along suitable grades and choose actual crossings, junction angles and frontage. Reject duplicated links, acute fans and dead ends without destinations. Drive the lakeside and countryside network. |
 | 111b. Street and block repair | Derive local streets from collectors and buildable plots, with coherent intersections and selected through connections. Leave parks, waterways and fields within the fabric, with short pedestrian links. Verify lane and sidewalk connectivity, driveability and geometry in the issue views. |
 | 112. Shoreline and hillsides | Break long featureless banks into short ledges, rocky shelves, scree, inlets and planted pockets. Extend the same slope-aware cover between homes and along roads. Keep lake and terrain joins continuous at low flight height, and place clear access routes. |

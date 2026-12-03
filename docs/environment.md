@@ -48,6 +48,10 @@ outline.
 
 ## Mainland relief and colour
 
+The metropolitan fringe reserves stretches of open country before boroughs
+are laid out. These areas follow broad seeded variation and favour land
+around steeper slopes. [Seed 42 metro atlas](checkpoints/109a-atlas.png).
+
 Open mainland ridges taper into lower foothills. Asymmetric slopes, bends and
 saddles vary their width and elevation along the crest. Relief fades around
 existing roads, rail, airfields and settlements so grades and foundations meet

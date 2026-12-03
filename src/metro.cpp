@@ -2,6 +2,7 @@
 
 #include "airfields.hpp"
 #include "neighbourhood.hpp"
+#include "noise.hpp"
 
 #include "rng.hpp"
 #include "roads.hpp"
@@ -198,6 +199,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         const auto core = layoutAt(metro.centre);
         Rng r(rng::hash(land.seed(), 0x4E7A01, metro.town));
         const double phase = r.uniform(0.0f, float(2.0 * kPi));
+        const auto openSeed = rng::hash(land.seed(), 0x6E1B31, metro.town);
         for (int z = min.y; z <= max.y; ++z)
             for (int x = min.x; x <= max.x; ++x) {
                 const glm::ivec2 cell(x, z);
@@ -211,10 +213,15 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 if (existing && !downtown &&
                     (existing->use == District::Downtown || glm::distance(out.metros_[existing->metro].centre, p) < distance)) continue;
                 const double steep = slope(land, p);
-                // A steep point in a 2 km district can coexist with buildable land. The
-                // neighbourhood generator and each road still check their own sites.
-                out.districts_.insert_or_assign(grid::pack(x, z),
-                    DistrictTile{cell, i, downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase)});
+                const auto use = downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase);
+                // At the fringe, leave connected swaths of countryside around
+                // the flatter developed areas. The noise varies along the land
+                // in kilometre-scale bands instead of flipping individual tiles.
+                if (use == District::Suburb && distance > metro.radius * 0.6) {
+                    const double open = noise::fbm(openSeed, p / 6800.0, 2);
+                    if (open + 1.4 * steep > 0.24) continue;
+                }
+                out.districts_.insert_or_assign(grid::pack(x, z), DistrictTile{cell, i, use});
             }
     }
 
