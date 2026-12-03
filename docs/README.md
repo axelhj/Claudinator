@@ -56,10 +56,10 @@ YAGNI, aim for early visible results and keep bugs few.
 - **Playtest points:** group the user's loose points by area into numbered steps with
   lettered parts in ROADMAP (quick fixes first).
 - **Token thrift:** grep and read only needed line ranges.
-- **Every step:**
+- **Every numbered step or lettered substep:**
   - a release build with zero warnings;
   - the release tests (about 20 s);
-  - its roadmap entry deleted, its article updated, and a commit.
+  - one commit containing the change, its article update and the removal of its roadmap entry.
 - **Screenshots:** Review one `--shot` for changes that need a visual check. Tests suffice
   when they fully verify the change. For renderer or streaming steps and at stage ends,
   always review a shot and save it under `docs/checkpoints/`.

@@ -15,7 +15,8 @@ index](#where-things-are) below. Keep articles current and short, with no step h
 - Give a full summary before handing the turn back whenever work wraps up or stops.
   Cover completed changes, verification, and anything outstanding. An interruption is
   an exception. When resuming after an interruption, briefly say where work left off.
-- Commit after each step; tag `stage-N` at stage end. For Codex-assisted commits, add
+- Make exactly one commit per completed numbered step or lettered substep.
+  Tag `stage-N` at stage end. For Codex-assisted commits, add
   the Git trailer `Co-authored-by: Codex <codex@openai.com>`.
 
 ## How we work
