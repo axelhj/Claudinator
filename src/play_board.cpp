@@ -145,6 +145,22 @@ void Play::inCar(const glm::mat4& body, const boarding::Person& p, const std::ve
     for (const glm::mat4& joint : pose) out.push_back(turn * joint);
 }
 
+bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
+    if (carCam_.view == CarCamera::View::FirstPerson) return false;
+    const auto& boat = *boats_.driven();
+    const float alpha = world_.alpha();
+    glm::mat4 body = boat.body(alpha);
+    body[3] = {0, 0, 0, 1};
+    const bool motor = boat.kind() == gen::BoatKind::Motor;
+    const glm::vec3 at = motor ? glm::vec3(0, .985f, -.68f) : glm::vec3(0, .87f, -1.68f);
+    std::vector<glm::mat4> skin;
+    anim::skinMatrices(people_->rig(0), sitting(0).nodes, glm::mat4(1.0f), skin);
+    skin.push_back(glm::mat4(0.0f));
+    inCar(body, {at, 3.14159265f, anim::Act::Sit}, skin, feet, joints);
+    feet += boat.precisePosition(alpha);
+    return true;
+}
+
 int Play::driverLook(int car) {
     return 1 + car % (People::kVariants - 1);
 }

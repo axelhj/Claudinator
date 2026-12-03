@@ -362,8 +362,9 @@ bool Play::settled() const {
 }
 
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
-    if (!player_ || !animator_ || planes_.flying() || boating() || riding_ >= 0 || firstPerson()) return false;
+    if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
+    if (boating()) return boatHelm(feet, joints);
     if (board_) {
         if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
         const auto& car = *cars_.driven();

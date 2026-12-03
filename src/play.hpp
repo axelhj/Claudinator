@@ -86,6 +86,7 @@ public:
     // neither (or while getting in or out).
     bool toggleCar(float reach = Cars::kReach);
     const phys::Boat* boat() const { return boats_.driven(); }
+    bool boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const;
     bool hijackBoat() { return boats_.hijack(waterTime_.value_or(float(time_))); }
     // Getting in or out (the car held on its handbrake); false once seated, or on foot.
     bool boarding() const { return board_ && !board_->seated(); }
