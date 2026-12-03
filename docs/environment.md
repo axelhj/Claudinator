@@ -114,7 +114,10 @@ See [grading](../src/grade.cpp), [road meshes](../src/gen/road_mesh.cpp),
 and [bridge layout](../src/highway.cpp). Traffic lanes and pedestrian routes are built
 from the road plan through the [lane graph](../src/traffic/lanes.hpp) and
 [sidewalk graph](../src/crowd/sidewalks.hpp). Metro office neighbourhoods use
-shorter branch spacing and more secondary streets. Traffic sign posts use the
+shorter branch spacing and more secondary streets. Each borough neighbourhood
+can connect its collector to the wider network and retain local cul-de-sacs.
+New connectors check their approach and junction angles and stay out of lake water.
+Traffic sign posts use the
 same placement and dimensions for rendering and collision.
 
 Inspect borough connections with `--region 1 --view megacity-boundary`,

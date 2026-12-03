@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 107a.
+Last implemented step is 111a.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region
@@ -49,7 +49,7 @@ in front of a compact, varied skyline.
 | 108. Grass at ground and flight height | Use seeded moisture, soil and wear patches to blend height, color, density and plant types. Prototype two-triangle world-anchored cards with procedural blade silhouettes and depth for the foreground, plus filtered procedural ground detail for distance. Compare overdraw, flicker, coverage and parallax with the current tuft meshes. |
 | 109. Regional land-use plan | Reserve continuous countryside, water catchments, forest, fields, parks and industrial belts before filling districts. Concentrate development along transport and around towns. Verify open country survives a full seed 42 flyover across the metropolitan area. |
 | 110. Contour-aware country roads | Connect settlements with a small hierarchy of routes. Route collectors and lanes along suitable grades and choose actual crossings, junction angles and frontage. Reject duplicated links, acute fans and dead ends without destinations. Drive the lakeside and countryside network. |
-| 111. Street and block repair | Derive local streets from collectors and buildable plots, with coherent intersections and few redundant connections. Leave parks, waterways and fields within the fabric, with short pedestrian connections. Verify lane and sidewalk connectivity, driveability and geometry at junctions. |
+| 111b. Street and block repair | Derive local streets from collectors and buildable plots, with coherent intersections and selected through connections. Leave parks, waterways and fields within the fabric, with short pedestrian links. Verify lane and sidewalk connectivity, driveability and geometry in the issue views. |
 | 112. Shoreline and hillsides | Break long featureless banks into short ledges, rocky shelves, scree, inlets and planted pockets. Extend the same slope-aware cover between homes and along roads. Keep lake and terrain joins continuous at low flight height, and place clear access routes. |
 | 113. Fields, groves and settlement edges | Blend irregular field parcels, groups of trees, pasture, industrial yards and suburban gardens. Keep crop rows readable on foot and cover consistent on approach. Match the layered woodland and clearings in the village reference. |
 | 114. Building forms and skyline | Keep tall towers concentrated in selected clusters, with a seed 42 count of 30-storey buildings checked against the reference composition. Use varied podiums, stepped masses, roofs, materials and heights. Fill the broader city with lower mixed-use blocks, houses and distinct industrial halls. |

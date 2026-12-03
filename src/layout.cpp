@@ -19,8 +19,10 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
     glm::dvec2 a, b;
     double best = 660.0;
     std::size_t target = net.roads.size(), segment = 0;
-    const std::array ends{road.pts.front(), road.pts.back()};
-    for (const glm::dvec2 from : std::span(ends).subspan(seam ? 1 : 0))
+    for (const bool back : {false, true}) {
+        if (seam && !back) continue;  // leave the shared borough boundary in place
+        const auto from = back ? road.pts.back() : road.pts.front();
+        const auto along = glm::normalize(from - (back ? road.pts[road.pts.size() - 2] : road.pts[1]));
         for (std::size_t j = targetBegin; j < targetEnd; ++j) {
             const Road& next = net.roads[j];
             if (next.kind == RoadKind::Highway || (!seam && next.kind == RoadKind::Street)) continue;
@@ -31,13 +33,18 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
                 if (len2 < 1e-6) continue;
                 const glm::dvec2 q = p + d * std::clamp(glm::dot(from - p, d) / len2, 0.0, 1.0);
                 const double gap = glm::distance(from, q);
-                if (gap > 8.0 && gap < best) a = from, b = q, best = gap, target = j, segment = k;
+                if (gap <= 8.0 || gap >= best) continue;
+                const auto link = (q - from) / gap;
+                if (glm::dot(along, link) < 0.26) continue;
+                if (std::abs(glm::dot(glm::normalize(d), link)) > 0.91) continue;
+                a = from, b = q, best = gap, target = j, segment = k;
             }
         }
+    }
     if (target == net.roads.size()) return;
     for (int i = 0; i <= 8; ++i) {
         const glm::dvec2 p = glm::mix(a, b, i / 8.0);
-        if (land.shore(p) < 70.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
+        if (land.shore(p) < 70.0 || plan.lakeDepth(p) > 0.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
             plan.onHarbour(p, 20.0) || plan.nearRail(p, 25.0)) return;
     }
     auto& points = net.roads[target].pts;
@@ -199,13 +206,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }
-            const std::size_t end = net.roads.size();
-            if (first < end) connectStreet(net, plan, first, 0, first, town);
-            for (std::size_t j = first; j < end; ++j) {
-                if (!district || !net.roads[j].deadEnd) continue;
-                net.roads[j].deadEnd = false;
-                connectStreet(net, plan, j, 0, first, town);
-            }
+            if (first < net.roads.size()) connectStreet(net, plan, first, 0, first, town);
             if (square) net.squares.push_back(*square);
         }
         const std::size_t localEnd = net.roads.size();
