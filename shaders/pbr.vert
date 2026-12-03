@@ -65,10 +65,12 @@ void main() {
             }
         }
         float yaw = iPosYaw.w;
-        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {  // Material::Impostor, side view
+        bool grassCard = aMaterial == 16u && (aWindowId & 64u) != 0u;
+        if (grassCard || (aMaterial == 18u && (aWindowId & 1u) == 0u)) {
             vec2 d = normalize((uEye - iPosYaw.xyz - uOffset).xz + vec2(1e-6, 0.0));
             yaw = atan(d.x, d.y);
         }
+        if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         float c = cos(yaw), s = sin(yaw);
         mat2 turn = mat2(c, -s, s, c);  // +x towards -z for positive yaw (about +y)
         float scale = iTintScale.w;

@@ -100,21 +100,23 @@ std::vector<Vertex> palmetto(std::uint64_t seed, int lod) {
 }
 
 std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
-    if (lod > 0) return {};
+    if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-    const float a0 = r.uniform(0.0f, kPi);
-    for (int k = 0; k < 3; ++k) {
-        const float a = a0 + float(k) * kPi / 3.0f, w = r.uniform(0.45f, 0.55f), h = r.uniform(0.3f, 0.42f);
-        const glm::vec3 side(std::cos(a) * w, 0.0f, std::sin(a) * w);
-        const glm::vec3 out = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)));
-        // Lit like the ground it stands on, a little towards each face.
-        const glm::vec3 n = glm::normalize(glm::vec3(0, 1, 0) + 0.3f * out);
-        const Brush b{Material::Leaves, {1.55f, 1.35f, 1.45f}, kBlades | (std::uint32_t(r.below(1u << 20)) << 8)};
-        const glm::vec3 lo(0, -0.05f, 0), hi(0, h, 0);
-        const glm::vec3 q[4] = {lo - side, lo + side, hi + side, hi - side};
-        const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
+    // Close card planes cross to give the blades depth. Farther away an
+    // upright card faces the eye in pbr.vert with the same rooted silhouette.
+    constexpr std::uint32_t kFaceEye = 64u;
+    const bool billboard = lod == 1;
+    const float h = r.uniform(0.34f, 0.5f), w = billboard ? 0.66f : 0.46f;
+    const glm::vec3 root(0, -0.05f, 0), tip(0, h, 0);
+    const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int k = 0; k < (billboard ? 1 : 3); ++k) {
+        const float angle = float(k) * kPi / 3.0f;
+        const glm::vec3 side(w * std::cos(angle), 0.0f, w * std::sin(angle));
+        const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
+                          kBlades | (billboard ? kFaceEye : 0u) | (r.below(1u << 20) << 8)};
+        const glm::vec3 q[4] = {root - side, root + side, tip + side, tip - side};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], {0, 1, 0}, t[i], brush);
     }
     return v;
 }

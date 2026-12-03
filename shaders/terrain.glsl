@@ -118,8 +118,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
     float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0, 0.0)).rgb) / mean;
     grass *= pow(c7, 3.0 * faded) * pow(c23, 3.0 * faded7);  // the texture's own contrast is low
     grass *= 1.0 + m * (0.08 + 0.1 * faded);
-    float dry = smoothstep(0.5, 0.8, 0.55 * n4 + 0.3 * n1 + 0.15 * n5);
-    grass = mix(grass, luma(grass) * vec3(1.25, 1.05, 0.6), 0.45 * dry);
+    // Grass in warm worn patches and greener hollows. The small-scale noise
+    // moves the boundaries, then filters out as its footprint runs subpixel.
+    float tussock = mix(n5, 0.5, smoothstep(0.8, 2.4, fp));
+    float moisture = 0.53 * n4 + 0.28 * n1 + 0.19 * tussock;
+    float dry = smoothstep(0.45, 0.74, moisture);
+    float lush = 1.0 - smoothstep(0.29, 0.55, moisture);
+    grass *= mix(vec3(1.0), vec3(0.83, 1.16, 0.85), lush);
+    grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.63 * dry);
     // Land-cover colour survives after the individual tussocks and tufts fade.
     float span = max(pixelSpan.x, pixelSpan.y);
     float belt = terrainNoise(r2 * world / 1100.0 + 15.0);

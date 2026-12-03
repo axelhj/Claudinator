@@ -160,7 +160,6 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
     if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;  // no shadows past 1 km
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
-    const float band = shadowPass ? gen::kShadowFade : gen::kPlantFade;
     for (const gen::InstanceGroup& g : s.instances.groups) {
         if (shadowPass && !gen::castsShadow(g.model)) continue;
         // Nearest and farthest instance position the group can hold (xz).
@@ -170,8 +169,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
         const bool tree = gen::hasImpostor(g.model);
+        const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
         if (shadowPass && tree && d > gen::kTreeFar) continue;
-        const float nearMesh = tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
+        const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : gen::kPlantFade;
+        const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
         const bool thinTrees = tree && !shadowPass && s.lod < 2;
         // Cell fades use a single mesh. Between fades, instance distances dither across
         // either tree boundary. A 64 m group cannot overlap both tree boundaries.

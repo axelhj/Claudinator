@@ -25,6 +25,10 @@ Trees switch near 100 and 270 m. Parked cars and vegetation are culled in
 64 m groups. The coarsest cells retain distant trees and omit parked cars
 and bushes. Moored boats follow cell levels, while moving boats switch
 at 120 and 350 m. Each boat keeps its hull profile and waterline.
+Grass tufts use crossed cards close to the camera. Around 10 m they dither to
+a two-triangle card with the same rooted placement and procedural blades.
+Ground shading carries green and dry patches past the tuft draw distance.
+[Meadow capture](checkpoints/108a-meadow.png) · [On foot](checkpoints/108a-ground.png).
 
 ### Far terrain and skyline
 
@@ -86,7 +90,7 @@ compare window light and shadow continuity. The seed 42 descent recordings show
 - **Sky.** The cumulus field spans 1.2 to 3.1 km in elevation, with low puffs,
   taller groups, and open areas between them. The coverage bake carries an
   independent detail channel for breaking up the bases and sharpening the
-  edges. The march samples the same number of textures. The clouds cast ground
+  edges. The clouds cast ground
   shadows and freeze in screenshots. Close rays use smoothly varying steps and
   explicit coverage filtering before the half-resolution pass is composited.
   At a cloud entry the ray refines its current interval before accumulating

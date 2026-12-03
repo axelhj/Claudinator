@@ -50,6 +50,7 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         CHECK(lo > -1.0f);   // sunk a little at most
         CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : 0.3f));  // a cabbage is low
         CHECK(v.size() % 3 == 0);
+        if (Model(m) == Model::GrassA || Model(m) == Model::GrassB) CHECK(gen::plantMesh(Model(m), 1).size() == 6);
     }
 }
 

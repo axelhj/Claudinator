@@ -114,10 +114,11 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
             }
             if (inside) continue;
-            const float dry = r.uniform(0.0f, 1.0f) * float(0.5 + 0.5 * patch);
+            const float dry = std::clamp(float(0.5 - 1.1 * patch) + r.uniform(-0.2f, 0.2f), 0.0f, 1.0f);
             out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.7f, 1.3f),
-                           glm::vec3(1.0f + 0.25f * dry, 1.0f + 0.1f * dry, 0.9f) * r.uniform(0.9f, 1.1f)});
+                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.82f, 1.4f) * (1.10f - 0.35f * dry),
+                           glm::mix(glm::vec3(0.83f, 1.05f, 0.73f), glm::vec3(1.27f, 1.08f, 0.76f), dry) *
+                               r.uniform(0.9f, 1.1f)});
         }
 }
 
