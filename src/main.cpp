@@ -297,7 +297,8 @@ bool run(const Options& opt) {
             if (playing) play.walkers(variants, feetOf, joints), game->givers.draws(variants, feetOf, joints);
             if (opt.lineup)  // every variant in rows from the view's target on
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
-                       viewCamera.yaw, opt.shot.empty() ? float(SDL_GetTicks()) / 1000.0f : 0.0f, variants, feetOf, joints);
+                       viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
+                       opt.view.starts_with("player-face"));
             renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
             feedRenderer(renderer, *game, playing, camera, float(now));
         }

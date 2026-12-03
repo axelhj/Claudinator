@@ -73,3 +73,5 @@ Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.
 The wide skyline view shows the low boroughs and the terrain behind them. [Wide skyline](checkpoints/91-skyline.png)
 
 The home region has a mainland megacity and a second centre near the inland edge.
+
+Inspect the player head from three angles with the `player-face` views. [Face capture](checkpoints/92a-player-face.png)

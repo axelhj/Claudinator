@@ -45,11 +45,11 @@ People::People(std::uint64_t seed) {
 }
 
 void lineup(const People& people, glm::dvec3 centre, float yaw, float time, std::vector<int>& variants,
-            std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) {
+            std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, bool playerOnly) {
     const glm::dvec3 right(std::cos(yaw), 0.0, std::sin(yaw)), ahead(std::sin(yaw), 0.0, -std::cos(yaw));
-    const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), -yaw - 3.14159265f, glm::vec3(0, 1, 0));  // facing back
+    const glm::mat4 turn = playerOnly ? glm::mat4(1.0f) : glm::rotate(glm::mat4(1.0f), -yaw - 3.14159265f, glm::vec3(0, 1, 0));  // facing back
     std::vector<glm::mat4> skin;
-    for (int v = 0; v < People::kVariants; ++v) {
+    for (int v = 0; v < (playerOnly ? 1 : People::kVariants); ++v) {
         const anim::Rig& rig = people.rig(v);
         anim::Pose pose = anim::restPose(rig);
         const int clip = rig.clip(v % 2 ? "Walking" : "Idle");
@@ -58,7 +58,7 @@ void lineup(const People& people, glm::dvec3 centre, float yaw, float time, std:
         skin.push_back(glm::mat4(0.0f));  // no item
         joints.insert(joints.end(), skin.begin(), skin.end());
         constexpr int kRow = People::kVariants / 2;  // two rows, the second 3 m further
-        feet.push_back(centre + right * (0.8 * (double(v % kRow) - 0.5 * (kRow - 1)) + 0.4 * (v / kRow)) +
+        feet.push_back(playerOnly ? centre : centre + right * (0.8 * (double(v % kRow) - 0.5 * (kRow - 1)) + 0.4 * (v / kRow)) +
                        ahead * (3.0 * (v / kRow)));
         variants.push_back(v);
     }

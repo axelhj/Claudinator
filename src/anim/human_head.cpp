@@ -62,11 +62,11 @@ private:
     // The face sculpted up close: m out from the plain head at (theta, phi).
     float relief(float th, float ph) const {
         th = std::remainder(th, 2.0f * kPi);  // patches run theta 0 .. 2 pi: the face's left half is near 2 pi
-        if (!fine_ || std::abs(th) > 1.4f) return 0.0f;
+        if (std::abs(th) > 1.4f) return 0.0f;
+        if (!fine_) return .021f * s_ * lump(th, 0.0f, .22f) * lump(ph, -.11f, .14f);
         const float a = std::abs(th), along = std::clamp((0.08f - ph) / 0.2f, 0.0f, 1.0f);
-        const float bridge = ph > 0.08f ? 0.004f * lump(ph, 0.08f, 0.05f) : ph > -0.12f ? 0.004f + 0.022f * along * along
-                                                                                         : 0.026f * lump(ph, -0.12f, 0.028f);
-        float r = bridge * lump(th, 0.0f, 0.03f + 0.05f * along);               // the nose (narrow at the bridge)
+        const float bridge = 0.009f * lump(ph, -.015f, .14f) + 0.015f * lump(ph, -.13f, .073f);
+        float r = bridge * lump(th, 0.0f, .064f + .065f * along);                 // smooth bridge and rounded tip
         r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);       // its wings
         r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);           // the brow ridge
         r -= 0.006f * lump(a, 0.38f, 0.14f) * lump(ph, 0.07f, 0.09f);         // eye sockets
@@ -103,34 +103,8 @@ private:
         patch(0.0f, 2.0f * kPi, [](float) { return -0.5f * kPi; }, 0.5f * kPi, 0.0f, skin(), fine_ ? 24 : 18, fine_ ? 18 : 14);
     }
 
-    // A small flat triangle facing away from the head's centre.
-    void facet(glm::vec3 a, glm::vec3 b, glm::vec3 c, const Paint& p) {
-        glm::vec3 n = glm::normalize(glm::cross(b - a, c - a));
-        if (glm::dot(n, (a + b + c) / 3.0f - c_) < 0.0f) n = -n;
-        SkinVertex v;
-        v.normal = n;
-        v.color = p.color;
-        v.material = p.material;
-        v.joints = head().joints;
-        v.weights = head().weights;
-        SkinVertex va = v, vb = v, vc = v;
-        va.pos = a, vb.pos = b, vc.pos = c;
-        b_.tri(va, vb, vc);
-    }
-
     void face() {
         const float s = s_ * (female_ ? 0.88f : 1.0f);
-        // Nose: a wedge from the brow line to a tip ahead of the face.
-        const glm::vec3 top = at(0.0f, 0.06f), base = at(0.0f, -0.14f);
-        const glm::vec3 tip = base + glm::vec3(0.0f, -0.004f, -0.026f) * s;
-        const glm::vec3 l = at(-0.2f, -0.2f), r = at(0.2f, -0.2f), under = base + glm::vec3(0.0f, -0.012f, -0.008f) * s;
-        const Paint nose{look_.skin * glm::vec3(1.0f, 0.93f, 0.9f), Material::Skin};
-        if (!fine_) {  // up close the nose is sculpted (relief)
-            facet(top, l, tip, nose);
-            facet(top, tip, r, nose);
-            facet(l, under, tip, nose);
-            facet(tip, under, r, nose);
-        }
         const int e = fine_ ? 2 : 1;  // sides and rings of the eyes and ears
         for (float x : {-1.0f, 1.0f}) {
             if (fine_) {
@@ -167,7 +141,7 @@ private:
         v.material = Material::Skin;
         const auto corner = [&](glm::vec3 c, float x, int bone) {
             SkinVertex w = v;
-            w.pos = c + glm::vec3(x * 0.017f * s, 0.0f, -0.0015f * s);
+            w.pos = c + glm::vec3(x * 0.017f * s, 0.0f, (0.0015f + 0.0015f * std::abs(x)) * s);
             w.joints = bind(bone).joints, w.weights = bind(bone).weights;
             return w;
         };

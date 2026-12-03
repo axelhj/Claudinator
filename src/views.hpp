@@ -56,6 +56,9 @@ constexpr View kViews[] = {
     {"station", {-1993.0f, 4.0f, 1946.0f}, {-1950.0f, 1.0f, 1946.0f}},  // the home town's platforms (--act train)
     {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
     {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
+    {"player-face", {0.0f, 1.66f, 45.0f}, {0.0f, 1.66f, 46.0f}},
+    {"player-face-left", {-0.9f, 1.66f, 45.6f}, {0.0f, 1.66f, 46.0f}},
+    {"player-face-right", {0.9f, 1.66f, 45.6f}, {0.0f, 1.66f, 46.0f}},
     {"people-face", {-1.2f, 1.66f, 45.0f}, {-1.2f, 1.6f, 46.0f}},  // ... one face (detailed bodies)
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2

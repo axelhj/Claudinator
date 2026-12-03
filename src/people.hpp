@@ -35,4 +35,4 @@ private:
 // Debug view: every variant in two rows from `centre` on, seen from `yaw`, idle and walking in turns
 // at `time` seconds. Appends to the draw lists (Renderer::setCharacters).
 void lineup(const People& people, glm::dvec3 centre, float yaw, float time, std::vector<int>& variants,
-            std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints);
+            std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, bool playerOnly = false);
