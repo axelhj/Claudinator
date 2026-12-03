@@ -132,9 +132,15 @@ add_library(townlib STATIC
 target_link_libraries(townlib PUBLIC town_generation Jolt)
 town_options(townlib)
 
-add_executable(town src/main.cpp src/app_window.cpp src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_actors.cpp src/renderer_shadows.cpp src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp
-                    src/skinned.cpp src/speaker.cpp src/sounds.cpp)
-target_link_libraries(town PRIVATE townlib SDL3::SDL3-static glad imgui stb)
+add_library(town_render STATIC
+    src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
+    src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp
+    src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp src/skinned.cpp)
+target_link_libraries(town_render PUBLIC town_generation glad stb)
+town_options(town_render)
+
+add_executable(town src/main.cpp src/app_window.cpp src/speaker.cpp src/sounds.cpp)
+target_link_libraries(town PRIVATE townlib town_render SDL3::SDL3-static imgui)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
 target_link_options(town PRIVATE -static)
 town_options(town)

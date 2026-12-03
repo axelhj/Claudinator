@@ -79,3 +79,5 @@ Use `--capture-fades` with a flyover and `--shot` to save frames while cell mesh
 [Daylight capture](checkpoints/90-fade-day.png) · [Night capture](checkpoints/90-fade-night.png) · [Lower pass for shadow comparison](checkpoints/90-fade-shadows.png)
 
 The `town_generation` library returns seeded plans and mesh data.
+
+The `town_render` library owns GPU resources and consumes loaded content and live poses.
