@@ -81,3 +81,5 @@ City side streets connect to neighbouring collectors when the terrain allows. Sm
 Outlying industrial districts are served by highway spurs and a belt road. [Borough crossing](checkpoints/92c-borough.png)
 
 Seeded site selection extends farmsteads, villages and town districts to the outer islands. [Seed 42 settlement map](checkpoints/93-settlements.png)
+
+The motorboat planes bow-up under acceleration and can lift off wave crests.

@@ -117,7 +117,7 @@ void main() {
 
     float lost;
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
-    vec2 s = waveSlope(world, dx, dy, footprint, lost) + swellSlope(world, toCam.xz);
+    vec2 s = waveSlope(world, dx, dy, footprint, lost) + swellSlope(vWorldPos.xz, toCam.xz);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     float roughness = clamp(0.06 + 0.6 * lost, 0.06, 0.45);
 

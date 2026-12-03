@@ -65,6 +65,10 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     glUniform1f(glGetUniformLocation(p, "uTime"), seconds);
     const auto& waves = sea::swellTerms();
     glUniform4fv(glGetUniformLocation(p, "uSwell[0]"), GLsizei(waves.size()), glm::value_ptr(waves.front()));
+    std::array<float, sea::kSwellCount> phase{};
+    for (int i = 0; i < sea::kSwellCount; ++i)
+        phase[i] = float(std::remainder(sea::wavePhase(waves[i], renderOrigin, seconds, i), 2.0 * std::numbers::pi));
+    glUniform1fv(glGetUniformLocation(p, "uSwellPhase[0]"), GLsizei(phase.size()), phase.data());
     const auto& chop = chopTerms();
     glUniform4fv(glGetUniformLocation(p, "uChop[0]"), GLsizei(chop.size()), glm::value_ptr(chop.front()));
     static const float totalChop = [&] {

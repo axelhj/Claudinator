@@ -127,8 +127,22 @@ void Boat::step(const DriveInput& input, float seconds) {
     const float drag = (0.20f + 0.013f * std::abs(speed) + brake) * speed;
     bi.AddForce(body_, toJolt((along * (thrust - drag) - across * (2.1f * sideslip)) * (wet * mass(kind_))));
     const float steer = std::clamp(input.steer, -1.0f, 1.0f);
-    const float turn = steer * std::clamp(0.12f + std::abs(speed) * 0.085f, 0.12f, 0.65f);
-    bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * wet * mass(kind_) * 3.0f, 0.0f));
+    const float flow = speed + thrust * 0.35f;
+    const float turn = -steer * std::clamp(flow * 0.11f, -0.65f, 0.65f);
+    const float rudderWet = kind_ == gen::BoatKind::Motor ? 1.0f - std::exp(-4.0f * wet) : wet;
+    bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * rudderWet * mass(kind_) * 3.0f, 0.0f));
+    if (kind_ == gen::BoatKind::Motor && speed > 0.0f) {
+        const glm::dvec2 centre(current_.pos.x, current_.pos.z), heading(along.x, along.z);
+        const auto liftAt = [&](float force, float at) {
+            const auto point = centre + heading * double(size.length * at);
+            bi.AddForce(body_, JPH::Vec3(0.0f, force, 0.0f), JPH::RVec3(point.x, current_.pos.y, point.y));
+        };
+        // Pressure on the planing surface rises with speed and works even with
+        // shallow immersion. Both forces disappear while the hull is clear.
+        const float planing = glm::smoothstep(4.0f, 11.0f, speed) * (1.0f - std::exp(-10.0f * wet));
+        liftAt(weight * 1.35f * planing, .035f);
+        liftAt(weight * wet * .22f * std::max(thrust, 0.0f) / 4.2f, .35f);
+    }
 }
 
 }  // namespace phys

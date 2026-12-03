@@ -12,7 +12,7 @@ out vec3 vWorldPos;  // render space
 float elevation(vec2 local) {
     float fade = swellFade(local);
     if (fade <= 0.0) return 0.0;
-    return fade * swellHeight(uRenderOrigin + (uCameraPos.xz + local));
+    return fade * swellHeight(uCameraPos.xz + local);
 }
 
 void main() {

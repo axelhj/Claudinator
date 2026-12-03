@@ -76,3 +76,39 @@ TEST_CASE("the sailboat gains speed with the wind and stalls into it") {
     simulate(world, upwind, {}, seconds, 650);
     CHECK(glm::length(upwind.velocity()) < 0.5f);
 }
+
+TEST_CASE("right steering turns the bow to starboard going forward and to port backing up") {
+    for (const float speed : {-4.0f, 8.0f}) {
+        phys::World world;
+        float seconds = 0.0f;
+        phys::Boat boat(world, gen::BoatKind::Motor, {0, 0, 0}, 0.0f, {0, 0, speed});
+        simulate(world, boat, {.throttle = speed > 0.0f ? 1.0f : -1.0f, .steer = 0.8f}, seconds, 32);
+        CHECK(boat.forward().x * speed < 0.0f);
+    }
+}
+
+TEST_CASE("a fast boat can clear a wave crest and make contact again") {
+    phys::World world;
+    float seconds = 0.0f;
+    const auto size = gen::boatSize(gen::BoatKind::Motor);
+    phys::Boat boat(world, gen::BoatKind::Motor, {0, 0, 0}, 0.0f, {0, 0, 11});
+    bool airborne = false, landed = false;
+    float highest = -1.0f;
+    for (int step = 0; step < 1800 && !landed; ++step) {
+        simulate(world, boat, {.throttle = 1.0f}, seconds, 1);
+        const auto rotation = glm::mat3(boat.body(1.0f));
+        float clearance = 1.0f;
+        for (const float x : {-.33f, .33f})
+            for (const float z : {-.35f, .35f}) {
+                const auto arm = rotation * glm::vec3(x * size.beam, -size.draft * .65f, z * size.length);
+                const auto p = boat.precisePosition() + glm::dvec3(arm);
+                clearance = std::min(clearance, float(p.y) - sea::height({p.x, p.z}, seconds));
+            }
+        highest = std::max(highest, clearance);
+        airborne = airborne || clearance > .02f;
+        landed = airborne && clearance < -.03f;
+    }
+    CAPTURE(highest);
+    CHECK(airborne);
+    CHECK(landed);
+}
