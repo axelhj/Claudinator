@@ -11,10 +11,4 @@ own, each at least about 11 min of work.
 
 # Next
 
-Last completed step is 90.
-
-### 2. Look and layout
-
-- Compare wide and close views beyond the megacity core. Keep representative
-  low-rise coverage within the far mesh budget and inspect the remaining small
-  dark marks on the mountains in seed 42's city view.
+Last completed step is 91.

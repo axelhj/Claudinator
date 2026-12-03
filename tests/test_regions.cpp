@@ -57,13 +57,14 @@ void checkMetroFootprint(const town::Plan& plan) {
             const auto p = town::layoutCentre({x, z});
             landTiles += (extended && land.farShore(p) < 0.0 ? land.shore(p) : land.mainShore(p)) > 0.0;
         }
-    std::size_t suburbs = 0, tall = 0;
+    std::size_t suburbs = 0, tall = 0, urban = 0;
     for (const auto& [key, tile] : metro.districts()) {
+        if (tile.metro != 0) continue;
+        ++urban;
         suburbs += tile.use == town::District::Suburb || tile.use == town::District::Upscale;
         tall += tile.use == town::District::Downtown || tile.use == town::District::Midtown ||
                 tile.use == town::District::InnerResidential || tile.use == town::District::Commercial;
     }
-    const auto urban = metro.districts().size();
     REQUIRE(landTiles > 0);
     MESSAGE(urban << " metro districts of " << landTiles << " mainland tiles; "
             << tall << " high-density districts, " << suburbs << " suburban districts");
@@ -307,8 +308,9 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         const town::Plan plan(town::catalogue(seed).front());
         const auto& land = plan.island();
         const auto& metro = plan.metro().metros();
-        REQUIRE(metro.size() == 1);
+        REQUIRE(metro.size() == 2);
         CHECK(metro.front().population == 12000000);
+        CHECK(glm::distance(metro[0].centre, metro[1].centre) > 30000.0);
         const auto downtown = plan.layout(town::layoutAt(metro.front().centre));
         REQUIRE(downtown);
         CHECK(downtown->plots.size() > 40);

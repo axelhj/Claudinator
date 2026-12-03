@@ -146,15 +146,16 @@ District MetroLayout::district(glm::dvec2 p) const {
 }
 
 MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds,
-                         std::span<const Airfield> fields, int population) {
+                         std::span<const Airfield> fields, int population, std::optional<glm::dvec2> centreHint) {
     MetroLayout out;
     if (towns.empty()) return out;
     const Town& city = towns.front();
     if (population == 0) population = city.population;
-    const double radius = std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 3500.0, 39500.0);
-    glm::dvec2 centre = radius >= 16000.0
+    const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
+    const double radius = std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 3500.0, 39500.0) * footprint;
+    glm::dvec2 centre = centreHint.value_or(radius >= 16000.0
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
-        : city.centre;
+        : city.centre);
     const auto coreSite = [&](glm::dvec2 p) {
         const auto dry = layoutCentre(layoutAt(p));
         if (!bounds.contains(grid::cellAt(p.x, p.y)) || land.shore(dry) < 650.0 ||
@@ -184,6 +185,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 const double score = distance + 3.0 * land.height(p);
                 if (score < best) best = score, fit = p;
             }
+        if (centreHint && best >= 1e18) return out;
         centre = fit;
     }
     out.metros_.push_back({0, population, centre, radius, {centre}});

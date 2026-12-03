@@ -215,4 +215,23 @@ std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 
     return tile;
 }
 
+void MetroLayout::append(MetroLayout other) {
+    for (const auto& [key, district] : other.districts_)
+        if (districts_.contains(key)) return;
+    const auto metroOffset = metros_.size(), roadOffset = roads_.size();
+    for (auto& metro : other.metros_) metros_.push_back(std::move(metro));
+    for (auto& [key, district] : other.districts_) {
+        district.metro += metroOffset;
+        districts_.emplace(key, district);
+    }
+    for (auto& road : other.roads_) {
+        road.metro += metroOffset;
+        roads_.push_back(road);
+    }
+    for (auto& [key, ids] : other.roadIndex_) {
+        auto& existing = roadIndex_[key];
+        for (const auto id : ids) existing.push_back(roadOffset + id);
+    }
+}
+
 }  // namespace town

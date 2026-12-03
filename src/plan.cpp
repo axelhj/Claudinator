@@ -123,6 +123,8 @@ Plan::Plan(const RegionFrame& frame)
         airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
         addContinentalRoads(roads_, island_, airfields_, rail_);
         metro_ = buildMetros(island_, towns_, frame.bounds, airfields_, 12000000);
+        const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
+        metro_.append(buildMetros(island_, towns_, frame.bounds, airfields_, 3600000, inlandEdge));
     }
 }
 
