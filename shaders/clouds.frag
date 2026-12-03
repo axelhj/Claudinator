@@ -26,13 +26,9 @@ uint pixelHash(uvec2 p) {
 }
 
 float stepOffset(uvec2 p) {
-    // Every 2x2 group covers all four quarters of a ray step. A permuted order and an
-    // independent offset within each quarter break up stripes without temporal flicker.
-    uint block = pixelHash(p >> 1u);
-    uint sampleId = (p.x & 1u) | ((p.y & 1u) << 1u);
-    uint quarter = (sampleId * (1u + 2u * ((block >> 2u) & 1u)) + block) & 3u;
-    float within = float(pixelHash(p + uvec2(71u, 137u)) >> 8u) * (1.0 / 16777216.0);
-    return 0.25 * (float(quarter) + within);
+    // Independent ray offsets break up the sampling bands without a repeating
+    // 2x2 pattern on nearby cloud faces. The composite filters them in space.
+    return float(pixelHash(p + uvec2(71u, 137u)) >> 8u) * (1.0 / 16777216.0);
 }
 
 void main() {

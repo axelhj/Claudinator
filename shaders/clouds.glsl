@@ -94,36 +94,49 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     vec3 sky = PI * skyRadiance(vec3(0.0, 1.0, 0.0));
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
-    const float nearCloud = 500.0;
     float t = t0;
     bool fine = false;
     int empty = 0;
-    for (int i = 0; i < kCloudSteps + 24 && t < t1 && transmittance > 0.05; ++i) {
-        float closeStep = mix(min(kCloudFine, big), big, smoothstep(0.0, nearCloud, t));
-        float dt = min(t1 - t, fine ? min(closeStep, max(kCloudFine, t * 0.025)) : closeStep);
-        float offset = mix(0.22, 0.78, jitter);
+    const int budget = kCloudSteps + 24;
+    float offset = mix(0.22, 0.78, jitter);
+    for (int i = 0; i < budget && t < t1 && transmittance > 0.05; ++i) {
+        float remaining = t1 - t;
+        float fineStep = min(big, mix(kCloudFine, 57.0, smoothstep(500.0, 5000.0, t)));
+        float samplesLeft = float(budget - i);
+        float budgetStep = remaining / samplesLeft * (1.0 - smoothstep(4.0, 18.0, samplesLeft));
+        float dt = min(remaining, max(budgetStep, fine ? fineStep : big));
         vec3 p = origin + dir * (t + offset * dt);
         float dark;
         float footprint = max(2.0, 0.004 * t);
         float density = cloudDensity(p, seconds, true, footprint, dark);
-        if (!fine && t >= nearCloud && density > 0.0) {
+        if (!fine && density > 0.0) {
             fine = true, empty = 0;
-            t = max(t - 0.5 * big, t0);
-            continue;
+            // Refine from the start of this unintegrated interval. Rewinding
+            // a previously sampled interval gives the front extra extinction
+            // and light, with discontinuities where neighbouring rays switch.
+            float refined = min(remaining, max(budgetStep, fineStep));
+            if (refined < dt) {
+                dt = refined;
+                p = origin + dir * (t + offset * dt);
+                density = cloudDensity(p, seconds, true, footprint, dark);
+            }
         }
         t += dt;
         if (density <= 0.0) {
-            if (fine && t >= nearCloud && ++empty > 4) fine = false;
+            if (fine && ++empty > 4) fine = false;
             continue;
         }
         empty = 0;
         // Dark clouds are denser and let less light in (rain clouds); light ones are puffs.
         float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
         float sigma = extinction * density;
-        // Two taps toward the sun: Beer for the light reaching p, powder darkens thin edges.
-        float od = extinction * (cloudDensity(p + kSunDir * 40.0, seconds, footprint) * 60.0 +
-                                 cloudDensity(p + kSunDir * 200.0, seconds, footprint) * 240.0);
-        float beer = max(exp(-od), 0.3 * exp(-0.25 * od));
+        // The near light tap sees the same cloud surface as the view ray. The
+        // broad tap filters out the small lobes that the sun lights through.
+        float lightDark;
+        float nearDensity = cloudDensity(p + kSunDir * 55.0, seconds, true, max(footprint, 14.0), lightDark);
+        float farDensity = cloudDensity(p + kSunDir * 170.0, seconds, max(footprint, 45.0));
+        float od = extinction * (density * 32.0 + nearDensity * 90.0 + farDensity * 138.0);
+        float beer = mix(exp(-od), exp(-0.25 * od), 0.33);
         float powder = 1.0 - exp(-2.0 * sigma * 60.0);
         float h = (p.y - kCloudBase) / (kCloudTop - kCloudBase);
         vec3 ambient = sky * mix(0.08, 0.3, sqrt(h)) * (1.0 - 0.7 * dark);  // sky-lit tops, darker bases

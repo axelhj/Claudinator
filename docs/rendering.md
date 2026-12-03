@@ -83,7 +83,11 @@ compare window light and shadow continuity. The seed 42 descent recordings show
   edges. The march samples the same number of textures. The clouds cast ground
   shadows and freeze in screenshots. Close rays use smoothly varying steps and
   explicit coverage filtering before the half-resolution pass is composited.
+  At a cloud entry the ray refines its current interval before accumulating
+  light and extinction. The nearer sun tap uses the same eroded density as the
+  view ray.
   [Coastal sky](checkpoints/101a-clouds.png) · [Sky above the lake](checkpoints/101a-lake-sky.png).
+  [From below](checkpoints/104a-cloud-entry.png) · [Inside the layer](checkpoints/104a-cloud-flight.png).
   See [cloud rendering](../shaders/clouds.frag)
   and [compositing](../shaders/cloud_up.frag).
 - **Time and resolution.** Play starts a minute into the day. The cycle has
