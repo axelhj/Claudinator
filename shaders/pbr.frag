@@ -249,10 +249,13 @@ void main() {
     if (vMaterial == kFenceMaterial && (!fenceKeep(vWindowId, vUv) || fenceHole(vWindowId, vWorldPos))) discard;
     bool impostor = vMaterial == kImpostorMaterial;
     vec4 impostorAlbedo = vec4(0.0);
-    if (impostor && (!impostorKeep(vWindowId, vUv, impostorAlbedo) ||
-                     !impostorFacing(vWindowId, normalize(uCameraPos - vWorldPos), foliageDither())))
-        discard;
-    bool leaf = vMaterial == kLeavesMaterial || impostor;  // lit like leaves
+    if (impostor) {
+        vec3 ray = uCameraPos - vWorldPos;
+        if (treeCanopyBlend(length(ray)) > lodFadeNoise(gl_FragCoord.xy + vec2(23.0, 41.0)) ||
+            !impostorFacing(vWindowId, normalize(ray), foliageDither()) ||
+            !impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
+    }
+    bool leaf = vMaterial == kLeavesMaterial;
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
 #ifdef DEPTH_ONLY
@@ -263,6 +266,23 @@ void main() {
     // Foliage normals point out of the crown (plant_parts.hpp) on both sides of a card.
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
+    if (impostor) {
+        vec3 dpdu, dpdv;
+        uvTangents(vWorldPos, vUv, dpdu, dpdv);
+        vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
+        if (dot(o, v) < 0.0) o = -o;
+        vec4 packedNormal = texture(uImpostorNormal, vec3(vUv, float(vWindowId)));
+        vec3 nb = packedNormal.xyz / max(packedNormal.a, 1e-3) * 2.0 - 1.0;
+        vec3 n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
+        float direct = max((dot(n, kSunDir) + 0.5) / 1.5, 0.0);
+        float shadow = (uDebugOff & 1u) == 0u ? sunShadow(vWorldPos, geomN) : 1.0;
+        shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
+        vec3 colour = vColor * impostorAlbedo.rgb * (skyIrradiance(n) + kSunColor * (kSunIlluminance * direct * shadow / PI));
+        float distanceToCamera = length(uCameraPos - vWorldPos);
+        float fog = fogAmount(uCameraPos, vWorldPos);
+        oColor = vec4(nightLight(mix(colour, fogRadiance(-v, distanceToCamera), fog)), 1.0);
+        return;
+    }
     if (vMaterial == 33u) {  // Material::LakeWater
         vec2 p = vWorldPos.xz + uRenderOrigin;
         float fp = max(length(dFdx(p)), length(dFdy(p)));
@@ -312,7 +332,7 @@ void main() {
         n = normalize(mix(n, geomN, cover));
     }
     if (vMaterial == kGroundMaterial) {
-        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv.x, vUv.y, vColor, uFarMask.z != 0);
+        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z != 0);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;
@@ -322,20 +342,6 @@ void main() {
     else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
-    if (impostor) {
-        // The baked view-space normal, in the frame of this quad's uv (facing the viewer).
-        vec3 dpdu, dpdv;
-        uvTangents(vWorldPos, vUv, dpdu, dpdv);
-        vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
-        if (dot(o, v) < 0.0) o = -o;
-        vec4 packedNormal = texture(uImpostorNormal, vec3(vUv, float(vWindowId)));
-        vec3 nb = packedNormal.xyz / max(packedNormal.a, 1e-3) * 2.0 - 1.0;
-        n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
-        base = vColor * impostorAlbedo.rgb;
-        roughness = 0.85;
-        metallic = 0.0;
-        occlusion = 1.0;
-    }
     // Car paint (Material::CarPaint): a satin base coat with a little metal flake, under a
     // smooth clear coat (below).
     bool paint = vMaterial == kCarPaintMaterial;

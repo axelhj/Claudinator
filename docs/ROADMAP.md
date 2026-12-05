@@ -14,7 +14,11 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 134.
+Last implemented step is 135.
+
+| Follow-up | Acceptance check |
+| --- | --- |
+| 136. Helicopter chase camera | Verify that a steep pitch change at low speed preserves the camera's smooth motion at the regional edge. |
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region

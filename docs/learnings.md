@@ -123,3 +123,12 @@ The shot event now plays a short hiss whose tail blends into the next
 pulse. A direct hit makes the target flee, and burning accumulates damage
 until the target falls. The minigun and flamethrower use distinct silhouettes
 at the table and in the hand.
+
+## Canopy coverage needs to reach rock and grass
+
+The earlier forest tint coloured grass. Rock shading could erase forest
+colour on densely wooded slopes at long range. The canopy now blends
+over the complete ground surface. Cell terrain starts that blend as
+the smallest tree impostors fade, with a shared coverage query for
+the far tiles. This keeps tree placement and forest colour in agreement
+while reducing both draw calls and full material shading in dense views.

@@ -16,19 +16,13 @@ namespace world {
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
     constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f}, kForest{0.28f, 0.42f, 0.30f};
-    const auto coverage = [&](glm::dvec2 q) {
-        const auto district = plan.metro().district(q);
-        const float amount = gen::forestDensity(plan, q);
-        if (district == town::District::Rural) return amount;
-        return amount * (gen::pavedDistrict(district) ? 0.20f : 0.70f);
-    };
-    forest = coverage(p);
+    forest = gen::canopyCoverage(plan, p);
     if (pitch > 64.0) {
         // Filter area coverage before shading. A single sample can fall in a
         // glade, making an entire kilometre of woodland read as grass.
         forest *= 2.0f;
         for (const glm::dvec2 offset : {glm::dvec2(-1, -1), {-1, 1}, {1, -1}, {1, 1}})
-            forest += coverage(p + offset * (pitch * 0.32));
+            forest += gen::canopyCoverage(plan, p + offset * (pitch * 0.32));
         forest /= 6.0f;
     }
     glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
@@ -48,7 +42,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     // Tint and canopy on the grid points (skirts share their edge's).
     struct Look {
         glm::vec3 tint;
-        float raise, paved;
+        float raise, paved, forest;
     };
     std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
     for (int j = 0; j <= kFarQuads; ++j)
@@ -59,12 +53,13 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const bool paved = gen::pavedDistrict(plan.metro().district(p));
             const float pave = paved ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
             const float raise = t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f;
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, pave};
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, pave, forest};
         }
     for (Vertex& v : out) {
         const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
         const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
         v.color = l.tint, v.pos.y += l.raise;
+        v.uv.x = l.forest;
         v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);

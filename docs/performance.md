@@ -39,6 +39,13 @@ plan test took 4.03 s in Release and 5.63 s in Debug. The mainland descent
 averaged 109 FPS with a 21.93 ms p99. Its last kilometre averaged 67 FPS
 with a 24.18 ms p99 and a 12.13 MiB peak upload.
 
+At the same seed 42 lake camera and 1280 × 720, the GPU plant pass measured
+5.14 ms before the canopy handoff and 2.24–2.59 ms after. Drawn plant
+instances dropped from 43,139 to 9,349. These are capture-frame timings.
+Some far terrain was still streaming in the after captures. The 300 km
+view used terrain canopy shading with zero plant instances. The 1080p live
+street pass averaged 75 FPS with a 15.78 ms p99.
+
 | Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |

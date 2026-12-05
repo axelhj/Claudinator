@@ -171,6 +171,8 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const bool tree = gen::hasImpostor(g.model);
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
         if (shadowPass && tree && d > gen::kTreeFar) continue;
+        if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
+            continue;
         const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : gen::kPlantFade;
         const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
         const bool thinTrees = tree && !shadowPass && s.lod < 2;

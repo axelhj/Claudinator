@@ -1,5 +1,6 @@
 #include "gen/forest.hpp"
 
+#include "gen/city_ground.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
 
@@ -128,21 +129,44 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
         std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild)));
 }
 
-void tintHeath(std::vector<Vertex>& v, std::size_t first, const town::Plan& plan, grid::CellCoord cell) {
+float canopyCoverage(const town::Plan& plan, glm::dvec2 p) {
+    const auto district = plan.metro().district(p);
+    const float density = forestDensity(plan, p);
+    if (district == town::District::Rural) return density;
+    return density * (pavedDistrict(district) ? 0.20f : 0.70f);
+}
+
+void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
-    // Most of the world is farmed or none of a cell is heath: test its corners and middle first.
-    bool any = false;
+    bool heath = false;
     for (const glm::dvec2 f : {glm::dvec2(0.0), glm::dvec2(1.0, 0.0), glm::dvec2(0.0, 1.0), glm::dvec2(1.0), glm::dvec2(0.5)})
-        any = any || plan.land(origin + f * grid::kCellSize).cultivation < 1.0;
-    if (!any) return;
-    std::unordered_map<std::uint64_t, float> seen;  // per grid point (vertices repeat)
-    for (std::size_t i = first; i < v.size(); ++i) {
-        if (v[i].material != std::uint32_t(Material::Ground)) continue;
-        const glm::dvec2 p = origin + glm::dvec2(v[i].pos.x, v[i].pos.z);
-        const std::uint64_t key = grid::pack(int(std::lround(p.x * 2.0)), int(std::lround(p.y * 2.0)));
-        auto it = seen.find(key);
-        if (it == seen.end()) it = seen.emplace(key, float(plan.land(p).heath)).first;
-        v[i].color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second);
+        heath = heath || plan.land(origin + f * grid::kCellSize).cultivation < 1.0;
+    constexpr int quads = 8, side = quads + 1;
+    constexpr double pitch = grid::kCellSize / quads;
+    std::array<float, side * side> cover;
+    cover.fill(-1.0f);
+    const auto sample = [&](int x, int z) {
+        float& c = cover[std::size_t(z * side + x)];
+        if (c < 0.0f) c = canopyCoverage(plan, origin + glm::dvec2(x, z) * pitch);
+        return c;
+    };
+    std::unordered_map<std::uint64_t, float> seen;
+    for (Vertex& v : vertices) {
+        if (v.material != std::uint32_t(Material::Ground)) continue;
+        const glm::dvec2 local(v.pos.x, v.pos.z), p = origin + local;
+        if (heath) {
+            const std::uint64_t key = grid::pack(int(std::lround(p.x * 2.0)), int(std::lround(p.y * 2.0)));
+            auto it = seen.find(key);
+            if (it == seen.end()) it = seen.emplace(key, float(plan.land(p).heath)).first;
+            v.color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second);
+        }
+        if (v.uv.y > 0.0f || v.pos.y < 2.5f) continue;
+        const glm::vec2 onGrid = glm::clamp(glm::vec2(local / pitch), glm::vec2(0.0f), glm::vec2(quads));
+        const glm::ivec2 lo = glm::min(glm::ivec2(onGrid), glm::ivec2(quads - 1));
+        const glm::vec2 f = onGrid - glm::vec2(lo);
+        const float a = glm::mix(sample(lo.x, lo.y), sample(lo.x + 1, lo.y), f.x);
+        const float b = glm::mix(sample(lo.x, lo.y + 1), sample(lo.x + 1, lo.y + 1), f.x);
+        v.uv.y = -glm::mix(a, b, f.y);
     }
 }
 

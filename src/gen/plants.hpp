@@ -40,6 +40,7 @@ inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chu
 // Split points for instance meshes, subject to the finest mesh allowed by the cell.
 inline constexpr float kPlantNear = 120.0f;  // cars and other props
 inline constexpr float kTreeNear = 102.0f, kTreeFar = 270.0f;
+inline constexpr float kTreeCanopyEnd = 2200.0f;  // terrain.glsl's treeCanopyBlend
 // In the shadow passes trees switch to their medium mesh this far from the camera.
 inline constexpr float kShadowNear = 40.0f;
 // Each switch is a dither fade over ± this distance (per instance, lod_fade.glsl).

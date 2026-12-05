@@ -141,7 +141,7 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
         REQUIRE_FALSE(mesh.empty());
         int canopy = 0;
         for (const Vertex& x : mesh)
-            if (x.material == std::uint32_t(Material::Ground) && x.color.y > x.color.r && x.color.y < .65f)
+            if (x.material == std::uint32_t(Material::Ground) && x.uv.x > .25f && x.color.y > x.color.r && x.color.y < .65f)
                 ++canopy;
         CAPTURE(level);
         CHECK(canopy > 10);

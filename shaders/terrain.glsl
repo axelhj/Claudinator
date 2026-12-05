@@ -72,9 +72,16 @@ vec3 tangentNormal(vec4 detail) {
     return t;
 }
 
-// fineSlope: 1 - normal.y measured 4 m across (from the mesh, see src/gen/terrain_mesh.hpp);
-// paved: positive for concrete slabs, negative for distant urban ground coverage.
-TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved, vec3 tint, bool farTile) {
+float treeCanopyBlend(float distanceToCamera) {
+    return smoothstep(1250.0, 2200.0, distanceToCamera);  // gen::kTreeCanopyEnd
+}
+
+// Cell terrain: uv.x measures fine-scale slope; uv.y is positive paving or negative canopy.
+// Far terrain: uv.x is filtered canopy cover; uv.y is negative hardscape cover.
+TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool farTile) {
+    float fineSlope = farTile ? 0.0 : ground.x;
+    float paved = farTile ? ground.y : max(ground.y, 0.0);
+    float forest = farTile ? ground.x : max(-ground.y, 0.0);
     vec2 world = pos.xz + uRenderOrigin;
     // Each noise is turned to its own angle: value-noise contours hug the lattice axes, and
     // borders drawn along them (rock, sand) would wind in axis-aligned loops.
@@ -248,6 +255,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, float fineSlope, float paved
         t.roughness = mix(t.roughness, cA.a, p);
         t.occlusion = mix(t.occlusion, cD.b, p);
         t.n = normalize(mix(t.n, frame * tangentNormal(cD), p));
+    }
+    // Apply canopy above the rock and grass surfaces. Its fine variation filters
+    // into the broad woodland coverage as the projected crowns get smaller.
+    if (forest > 0.08 && sand < 1.0) {
+        float weight = smoothstep(0.08, 0.62, forest) * (1.0 - sand);
+        float handoff = farTile ? 1.0 : treeCanopyBlend(length(uCameraPos - pos));
+        float crowns = mix(0.60 * n1 + 0.40 * n4, meadowPatch, smoothstep(2.0, 14.0, span));
+        vec3 canopy = mix(vec3(0.009, 0.024, 0.013), vec3(0.030, 0.058, 0.027), crowns);
+        t.albedo = mix(t.albedo, canopy, weight * handoff);
     }
     return t;
 }

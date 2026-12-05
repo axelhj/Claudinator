@@ -38,6 +38,7 @@ constexpr View kViews[] = {
     {"megacity-parks-1km", {}, {}, 62.0f},
     {"megacity-parks-10km", {}, {}, 42.0f},
     {"megacity-parks-100km", {}, {}, 19.0f},
+    {"megacity-parks-300km", {}, {}, 7.0f},
     {"megacity-parks-1000km", {}, {}, 2.5f},
     {"megacity-boundary", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
@@ -145,6 +146,7 @@ inline std::optional<View> metroParkView(View view, const town::Plan& plan) {
         [&](const auto& a, const auto& b) { return glm::distance(a.centre, centre) < glm::distance(b.centre, centre); });
     const glm::dvec2 target = closest == plan.parks().end() ? centre : closest->centre;
     const double distance = name == "megacity-parks-1000km" ? 1000000.0 :
+                            name == "megacity-parks-300km" ? 300000.0 :
                             name == "megacity-parks-100km" ? 100000.0 : name == "megacity-parks-10km" ? 10000.0 : 1000.0;
     constexpr double angle = 0.29;
     const auto eye = target + plan.island().beachDir() * (distance * std::cos(angle));

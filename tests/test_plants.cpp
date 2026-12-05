@@ -117,6 +117,28 @@ TEST_CASE("mid-distance trees retain the baked side and overhead silhouettes") {
     }
 }
 
+TEST_CASE("streamed and distant forest terrain share the edge samples of canopy coverage") {
+    const auto& plan = plan42();
+    const grid::CellCoord cell{-24, 16}, east{cell.x + 1, cell.z};
+    const auto sample = [&](grid::CellCoord c, float x) {
+        std::vector<Vertex> ground;
+        const auto origin = grid::cellOrigin(c);
+        for (int z = 0; z <= int(grid::kCellSize); z += 32) {
+            const auto p = origin + glm::dvec2(x, z);
+            ground.push_back({{x, float(plan.island().ground(p)), float(z)}, {0, 1, 0},
+                              {0, 0}, glm::vec3(1), std::uint32_t(Material::Ground), 0});
+        }
+        gen::tintGroundCover(ground, plan, c);
+        return ground;
+    };
+    const auto west = sample(cell, float(grid::kCellSize)), next = sample(east, 0.0f);
+    for (std::size_t i = 0; i < west.size(); ++i) {
+        const auto p = grid::cellOrigin(east) + glm::dvec2(0, next[i].pos.z);
+        CHECK(-west[i].uv.y == doctest::Approx(gen::canopyCoverage(plan, p)));
+        CHECK(west[i].uv.y == next[i].uv.y);
+    }
+}
+
 TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
     const town::Plan& plan = plan42();
     int trees = 0, small = 0;
