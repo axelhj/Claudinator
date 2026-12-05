@@ -11,22 +11,27 @@ bool Play::spawnStarter() {
     if (!starter_) {
         starter_ = weapons::starter(plan_);
         if (!starter_) return false;
-        weapons::addStarterPickups(pickups_, *starter_);
+        weapons::addStarterPickups(supplies_.pickups, *starter_);
         for (const auto& table : starter_->tables) {
-            gen::CellColliders colliders;
-            colliders.cell = grid::cellAt(table.base.x, table.base.z);
-            const glm::dvec2 origin = grid::cellOrigin(colliders.cell);
-            const glm::vec3 base(table.base.x - origin.x, table.base.y, table.base.z - origin.y);
-            const glm::vec3 forward(std::sin(table.yaw), 0.0f, std::cos(table.yaw));
-            const glm::vec3 right(forward.z, 0.0f, -forward.x);
-            for (const auto& part : weapons::kTableParts)
-                colliders.boxes.push_back({base + right * part.centre.x + glm::vec3(0, part.centre.y, 0) +
-                                           forward * part.centre.z, part.half, {forward.x, forward.z}});
-            world_.addStatic(colliders);
+            addWeaponTableCollider(table);
+            supplies_.tables.push_back(table);
         }
     }
     spawn(starter_->spawn, starter_->yaw);
     return true;
+}
+
+void Play::addWeaponTableCollider(const weapons::Table& table) {
+    gen::CellColliders colliders;
+    colliders.cell = grid::cellAt(table.base.x, table.base.z);
+    const glm::dvec2 origin = grid::cellOrigin(colliders.cell);
+    const glm::vec3 base(table.base.x - origin.x, table.base.y, table.base.z - origin.y);
+    const glm::vec3 forward(std::sin(table.yaw), 0.0f, std::cos(table.yaw));
+    const glm::vec3 right(forward.z, 0.0f, -forward.x);
+    for (const auto& part : weapons::kTableParts)
+        colliders.boxes.push_back({base + right * part.centre.x + glm::vec3(0, part.centre.y, 0) +
+                                   forward * part.centre.z, part.half, {forward.x, forward.z}});
+    world_.addStatic(colliders);
 }
 
 bool Play::shoot(const Camera& camera, bool held) {
@@ -138,7 +143,7 @@ void Play::updateWeapons(float dt) {
     inventory_.update(dt, trigger_ && onFoot() && aiming_);
     barrelAngle_ = std::fmod(barrelAngle_ + dt * inventory_.spin() * 45.0f, 6.2831853f);
     if (onFoot())
-        for (auto& p : pickups_)
+        for (auto& p : supplies_.pickups)
             if (!p.taken && glm::distance(glm::dvec3(player_->feet()), p.at) < (p.tableYaw ? 1.35 : 1.15)) {
                 p.taken = true;
                 inventory_.receive(p.id);
@@ -160,11 +165,11 @@ void Play::updateWeapons(float dt) {
     std::erase_if(rockets_, [](const Rocket& r) { return r.remaining <= 0.0f; });
 }
 
-void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const {
-    const auto eye = glm::dvec3(camera.pos);
-    if (crowd_) crowd_->weaponsDraws(out);
-    for (const auto& p : pickups_) {
-        if (p.taken || glm::distance(eye, p.at) >= 100.0) continue;
+void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const {
+    const auto eye = camera.precisePosition();
+    if (playing && crowd_) crowd_->weaponsDraws(out);
+    for (const auto& p : supplies_.pickups) {
+        if (p.taken || (!playing && !p.tableYaw) || glm::distance(eye, p.at) >= 100.0) continue;
         if (p.tableYaw) {
             const auto pose = glm::rotate(glm::mat4(1), *p.tableYaw, glm::vec3(0, 1, 0));
             out.push_back({p.id, p.at, glm::rotate(pose, 1.5707963f, glm::vec3(0, 0, 1))});
@@ -172,6 +177,7 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) co
             out.push_back({p.id, p.at + glm::dvec3(0, .1 * std::sin(time_ * 3.0), 0),
                            glm::rotate(glm::mat4(1.0f), float(time_), glm::vec3(0, 1, 0))});
     }
+    if (!playing) return;
     for (const Rocket& r : rockets_) {
         const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
                                                        glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));

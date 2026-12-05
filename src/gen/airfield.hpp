@@ -15,6 +15,8 @@
 
 namespace gen {
 
+inline constexpr float kApronLift = 0.025f;
+
 // The hangar on an airfield's apron, in its frame (u along the runway, v across, y up from the pad).
 struct Hangar {
     double u = 0.0, front = 0.0, back = 0.0;  // its middle along u; the door's v and the back wall's

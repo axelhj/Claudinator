@@ -1,5 +1,6 @@
 #include "weapons.hpp"
 
+#include "gen/airfield.hpp"
 #include "gen/road_mesh.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
@@ -23,6 +24,17 @@ constexpr std::array<Spec, kCount> kSpecs{{
     {"Flamethrower",    5, 120, .08f, .10f, .02f,  10.0f,  .0f, 3, true,  true,   .5f},
     {"Minigun",         5, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f},
 }};
+
+void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, int end) {
+    const glm::dvec3 right(std::cos(table.yaw), 0.0, -std::sin(table.yaw));
+    for (int i = first; i < end; ++i) {
+        const double x = (double(i - first) - (end - first - 1) * 0.5) * 0.82;
+        const Id id = Id(i);
+        const float thickness = id == Id::Knife ? .018f : id == Id::Rotary ? .067f :
+            id == Id::Flame ? .09f : id == Id::Rocket ? .08f : spec(id).heavy ? .051f : .024f;
+        out.push_back({id, table.base + right * x + glm::dvec3(0, kTableTop + thickness, 0), false, table.yaw + .55f});
+    }
+}
 
 }  // namespace
 
@@ -89,10 +101,10 @@ bool Inventory::fire(bool held) {
     return true;
 }
 
-std::vector<Pickup> pickups(const town::Plan& plan) {
-    std::vector<Pickup> out;
+Supply supplies(const town::Plan& plan) {
+    Supply out;
     const auto place = [&](Id id, glm::dvec2 at, float lift) {
-        out.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}, false, std::nullopt});
+        out.pickups.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}, false, std::nullopt});
     };
     const glm::dvec2 centre = grid::kTownCentre;
     for (int i = int(Id::HeavyPistol); i <= int(Id::Auto); ++i) {
@@ -106,8 +118,11 @@ std::vector<Pickup> pickups(const town::Plan& plan) {
     }
     for (const town::Airfield& a : plan.airfields()) {
         if (!a.military) continue;
-        for (int i = int(Id::Rocket); i <= int(Id::Rotary); ++i)
-            place(Id(i), a.at(town::kGateU - 22.0 + 5.0 * (i - int(Id::Rocket)), a.apronTo() - 13.0), .4f);
+        const glm::dvec2 at = a.at(town::kGateU - 17.0, a.apronTo() - 13.0);
+        const float yaw = float(std::atan2(a.side.x, a.side.y));
+        const Table table{{at.x, a.height + gen::kApronLift, at.y}, yaw};
+        out.tables.push_back(table);
+        addTablePickups(out.pickups, table, int(Id::Rocket), kCount);
     }
     return out;
 }
@@ -126,7 +141,7 @@ std::optional<Starter> starter(const town::Plan& plan) {
     site.yaw = float(std::atan2(-front.x, front.y));
     const float tableYaw = float(std::atan2(front.x, front.y));
     for (std::size_t i = 0; i < site.tables.size(); ++i) {
-        const glm::dvec2 at = centre + right * ((double(i) - 1.0) * 4.1);
+        const glm::dvec2 at = centre + right * ((double(i) - 0.5) * 4.1);
         const double floor = square ? gen::roadHeight(plan.island(), at) + gen::kKerbHeight + 0.01 :
                                       plan.island().ground(at);
         site.tables[i] = {{at.x, floor, at.y}, tableYaw};
@@ -135,18 +150,8 @@ std::optional<Starter> starter(const town::Plan& plan) {
 }
 
 void addStarterPickups(std::vector<Pickup>& out, const Starter& site) {
-    for (int i = 0; i < kCount; ++i) {
-        const std::size_t table = std::size_t(i / 4);
-        const Table& t = site.tables[table];
-        const int count = std::min(kCount - int(table) * 4, 4);
-        const double x = (double(i % 4) - (count - 1) * 0.5) * 0.82;
-        const glm::dvec3 right(std::cos(t.yaw), 0.0, -std::sin(t.yaw));
-        const Id id = Id(i);
-        const float thickness = id == Id::Knife ? .018f : id == Id::Rotary ? .067f :
-            id == Id::Flame ? .09f : id == Id::Rocket ? .08f : spec(id).heavy ? .051f : .024f;
-        out.push_back({id, t.base + right * x + glm::dvec3(0, kTableTop + thickness, 0),
-                       false, t.yaw + .55f});
-    }
+    addTablePickups(out, site.tables[0], int(Id::Knife), int(Id::Machine));
+    addTablePickups(out, site.tables[1], int(Id::Machine), int(Id::Rocket));
 }
 
 }  // namespace weapons

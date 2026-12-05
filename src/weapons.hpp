@@ -68,10 +68,14 @@ inline constexpr std::array<TablePart, 5> kTableParts{{
 struct Starter {
     glm::dvec2 spawn;
     float yaw;
-    std::array<Table, 3> tables;
+    std::array<Table, 2> tables;
+};
+struct Supply {
+    std::vector<Pickup> pickups;
+    std::vector<Table> tables;
 };
 std::optional<Starter> starter(const town::Plan& plan);
 void addStarterPickups(std::vector<Pickup>& out, const Starter& site);
-std::vector<Pickup> pickups(const town::Plan& plan);
+Supply supplies(const town::Plan& plan);
 
 }  // namespace weapons

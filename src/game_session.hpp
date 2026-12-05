@@ -92,6 +92,8 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 inline views::View regionalView(const Game& game, const views::View& view) {
     auto at = view;
     const std::string_view name = view.name;
+    if (name == "base-equipment" && !game.play.weaponTables().empty())
+        return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     const bool dock = name == "docks" || name == "ships";

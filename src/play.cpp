@@ -11,6 +11,7 @@ Play::Play(const town::Plan& plan, const People* people)
     : plan_(plan),
       people_(people),
       traffic_(world_, plan.seed()) {
+    for (const auto& table : supplies_.tables) addWeaponTableCollider(table);
     if (plan.metro().metros().empty()) {
         lanes_ = std::async(std::launch::async, [&plan] { return traffic::buildLanes(plan); });
         if (people) walks_ = std::async(std::launch::async, [&plan] { return crowd::buildSidewalks(plan); });

@@ -9,7 +9,7 @@ namespace gen {
 
 namespace {
 
-constexpr float kRunwayLift = 0.03f, kApronLift = 0.025f, kPaintLift = 0.045f;
+constexpr float kRunwayLift = 0.03f, kPaintLift = 0.045f;
 constexpr double kTile = 50.0;          // m: runway and apron pieces
 constexpr double kJunctionUv = 1000.0;  // asphalt.glsl: no lanes, patches or resurfacing
 const Surface kWhitePaint{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};

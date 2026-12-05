@@ -191,8 +191,8 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     std::vector<BoatDraw> boats;
     g.play.boats(camera.precisePosition(), seconds, boats);
     std::vector<weapons::Draw> weapons;
-    if (playing) g.play.weaponDraws(camera, weapons);
-    r.setVehicles(cars, planes, trains, boats, weapons, g.play.starter() ? &*g.play.starter() : nullptr);
+    g.play.weaponDraws(camera, weapons, playing);
+    r.setVehicles(cars, planes, trains, boats, weapons, g.play.weaponTables());
     r.setBoatWake(g.play.wake());
     r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);

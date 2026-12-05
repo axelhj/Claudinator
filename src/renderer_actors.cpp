@@ -48,7 +48,7 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
 
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
                            const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats,
-                           const std::vector<weapons::Draw>& items, const weapons::Starter* starter) {
+                           const std::vector<weapons::Draw>& items, const std::vector<weapons::Table>& tables) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -175,7 +175,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             b.joints.push_back(d.rotation * glm::translate(trim, -mast));
         }
     }
-    if (starter && glm::distance(starter->spawn, glm::dvec2(worldEye_.x, worldEye_.z)) < 250.0) {
+    for (const auto& table : tables) {
+        if (glm::distance(table.base, worldEye_) >= 250.0) continue;
         constexpr std::uint64_t key = 5ull << 48;
         auto& skin = vehicles_[key];
         if (!skin.ready()) {
@@ -197,10 +198,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             skin.init(vertices, 1);
         }
         Batch& batch = batches[key];
-        for (const auto& table : starter->tables) {
-            batch.origins.push_back(table.base);
-            batch.joints.push_back(glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
-        }
+        batch.origins.push_back(table.base);
+        batch.joints.push_back(glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
     }
     for (const auto& d : items) {
         const auto key = 4ull << 48 | std::uint64_t(d.id);

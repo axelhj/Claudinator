@@ -90,7 +90,7 @@ public:
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
                      const std::vector<TrainDraw>& trains = {}, const std::vector<BoatDraw>& boats = {},
                      const std::vector<weapons::Draw>& items = {},
-                     const weapons::Starter* starter = nullptr);
+                     const std::vector<weapons::Table>& tables = {});
     // Knocked fence panels (skinned, one joint each) and the holes they leave in the fences.
     void setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes);
     static constexpr std::size_t kFenceHoles = 48;  // = kFenceHoles in pbr.frag

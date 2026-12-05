@@ -45,35 +45,52 @@ TEST_CASE("minigun spins up before firing and winds down when released") {
     CHECK_FALSE(inv.fire(true));
 }
 
-TEST_CASE("seeded pickups offer all weapons with special weapons on military aprons") {
+TEST_CASE("military aprons have one table with the three special weapons") {
     const auto& plan = plan42();
-    const auto a = weapons::pickups(plan), b = weapons::pickups(plan);
-    REQUIRE(a.size() == b.size());
-    REQUIRE(a.size() >= 6);
-    CHECK(glm::length(glm::dvec2(a.front().at.x, a.front().at.z) - grid::kTownCentre) == doctest::Approx(18.0));
-    std::array<bool, weapons::kCount> found{};
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        CHECK(a[i].id == b[i].id);
-        CHECK(a[i].at == b[i].at);
-        found[std::size_t(a[i].id)] = true;
-        if (weapons::spec(a[i].id).group < 5) continue;
-        const glm::dvec2 at(a[i].at.x, a[i].at.z);
-        CHECK(std::any_of(plan.airfields().begin(), plan.airfields().end(),
-                          [&](const auto& field) { return field.military && field.paved(at); }));
+    const auto supply = weapons::supplies(plan), repeat = weapons::supplies(plan);
+    const auto& pickups = supply.pickups;
+    REQUIRE(pickups.size() == repeat.pickups.size());
+    REQUIRE_FALSE(pickups.empty());
+    CHECK(glm::length(glm::dvec2(pickups.front().at.x, pickups.front().at.z) - grid::kTownCentre) == doctest::Approx(18.0));
+    for (std::size_t i = 0; i < pickups.size(); ++i) {
+        CHECK(pickups[i].id == repeat.pickups[i].id);
+        CHECK(pickups[i].at == repeat.pickups[i].at);
+        CHECK(pickups[i].tableYaw.has_value() == (pickups[i].id >= Id::Rocket));
     }
-    for (int i = int(Id::HeavyPistol); i < weapons::kCount; ++i) CHECK(found[std::size_t(i)]);
+    std::size_t tableIndex = 0;
+    for (const auto& field : plan.airfields()) {
+        if (!field.military) continue;
+        REQUIRE(tableIndex < supply.tables.size());
+        const auto& table = supply.tables[tableIndex++];
+        const glm::dvec2 centre(table.base.x, table.base.z);
+        CHECK(field.paved(centre));
+        CHECK(glm::distance(centre, field.gate()) < 25.0);
+        std::vector<Id> onTable;
+        for (const auto& pickup : pickups) {
+            const auto local = pickup.at - table.base;
+            if (glm::length(glm::dvec2(local.x, local.z)) >= 1.65) continue;
+            REQUIRE(pickup.tableYaw);
+            CHECK(local.y >= weapons::kTableTop);
+            onTable.push_back(pickup.id);
+        }
+        const std::vector<Id> expected{Id::Rocket, Id::Flame, Id::Rotary};
+        CHECK(onTable == expected);
+    }
+    CHECK(tableIndex == supply.tables.size());
+    CHECK(tableIndex > 0);
 }
 
-TEST_CASE("starter tables have a reachable place for every collectible weapon") {
+TEST_CASE("starter tables have a reachable place for each of the seven town weapons") {
     const auto site = weapons::starter(plan42());
     REQUIRE(site);
     std::vector<weapons::Pickup> pickups;
     weapons::addStarterPickups(pickups, *site);
-    REQUIRE(pickups.size() == weapons::kCount);
-    std::array<bool, weapons::kCount> seen{};
+    REQUIRE(pickups.size() == std::size_t(Id::Rocket));
+    std::array<bool, std::size_t(Id::Rocket)> seen{};
     for (std::size_t i = 0; i < pickups.size(); ++i) {
         const auto& pickup = pickups[i];
         REQUIRE(pickup.tableYaw);
+        REQUIRE(pickup.id < Id::Rocket);
         auto& got = seen[std::size_t(pickup.id)];
         CHECK_FALSE(got);
         got = true;

@@ -65,7 +65,7 @@ public:
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
     void spawn(glm::dvec2 xz, float yaw);
     bool spawnStarter();
-    const std::optional<weapons::Starter>& starter() const { return starter_; }
+    const std::vector<weapons::Table>& weaponTables() const { return supplies_.tables; }
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
     bool toggleInterior();
@@ -127,7 +127,7 @@ public:
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
     const weapons::Inventory& inventory() const { return inventory_; }
     void inheritInventory(const Play& from) { inventory_ = from.inventory_; }
-    void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const;
+    void weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bool playing) const;
     weapons::Id lastWeapon() const { return lastWeapon_; }
     // Fires from the chest at the nearest standing pedestrian within 40 m (--act shoot).
     bool shootNearest();
@@ -210,6 +210,7 @@ private:
     void streamColliders(glm::dvec2 at, bool submit = true);  // submit: ask for missing cells
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
+    void addWeaponTableCollider(const weapons::Table& table);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
@@ -289,7 +290,7 @@ private:
     int shots_ = 0;
     weapons::Id lastWeapon_ = weapons::Id::Pistol;
     weapons::Inventory inventory_;
-    std::vector<weapons::Pickup> pickups_ = weapons::pickups(plan_);
+    weapons::Supply supplies_ = weapons::supplies(plan_);
     std::optional<weapons::Starter> starter_;
     struct Rocket { glm::vec3 at, dir; float remaining; };
     std::vector<Rocket> rockets_;

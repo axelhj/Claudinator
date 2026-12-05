@@ -109,3 +109,10 @@ the open outbuildings as garages from the side.
 The gate points drivers and pedestrians to a usable approach. The
 minimap shows the nearest military gate using the mission marker
 range, while the full map labels the military airport sites.
+
+## Tables can belong to a location independently of the spawn
+
+The starter tables are created when a new game spawns the player.
+Military tables come from the airfield plan, so they are available on
+any route into the base. Both use the same tabletop dimensions, pickup
+reach and collision shape.
