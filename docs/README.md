@@ -12,10 +12,17 @@ nearby. On foot the player can enter buildings, pick up weapons and fight.
 Pedestrians who fall after being shot stay down while the area is active. The player
 respawns after death and the camera snaps to the respawn point. Pedestrians
 can still recover from other knockdowns.
+New games start facing three equipment tables at the town square. Every
+collectible weapon is displayed there. Walk up to a weapon to pick it up.
+At 100 km/h, tapping a steering key makes a small correction. Holding it
+for about half a second gives the car the steering range for a swerve.
+Use S to brake while moving forward and Space for the rear handbrake.
 E exits moving vehicles, including aircraft in flight. Hold Shift with the
 helicopter cyclic to fly loops and rolls. I skips night to morning after
 checking if the current car needs to be flipped. Indoors, the camera moves
 to first person and restores the selected view on leaving.
+Gunfire can deflate exposed aircraft tyres. A blue triangle on the minimap
+points to the nearest military airport gate.
 Each seed has 75 missions in five series, including timed checkpoint runs, deliveries
 and taxi fares. The game tracks completion per seed and awards a trophy at 100%.
 

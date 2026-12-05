@@ -120,6 +120,15 @@ struct Game {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
         std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
+        const town::Airfield* base = nullptr;
+        double baseDistance = 1e30;
+        for (const auto& field : world.plan().airfields()) {
+            if (!field.military) continue;
+            const auto delta = field.gate() - here;
+            const double distance = glm::dot(delta, delta);
+            if (distance < baseDistance) base = &field, baseDistance = distance;
+        }
+        if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlue, false, true});
         if (!free)
             if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, miniRange_);

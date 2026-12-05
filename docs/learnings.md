@@ -103,3 +103,9 @@ The furniture setback left a gap wherever a partition stopped at the
 same limit. The partition now reaches the interior face of the shell
 and respects the reserved stair opening. Pitch and bracing identify
 the open outbuildings as garages from the side.
+
+## Airport markers work best at the entrance
+
+The gate points drivers and pedestrians to a usable approach. The
+minimap shows the nearest military gate using the mission marker
+range, while the full map labels the military airport sites.

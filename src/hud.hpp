@@ -20,6 +20,8 @@
 
 namespace hud {
 
+inline constexpr glm::vec3 kAirbaseBlue{0.25f, 0.64f, 1.0f};
+
 inline ImU32 colourOf(glm::vec3 c, float a = 1.0f) {
     return ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, a});
 }
@@ -129,8 +131,11 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
             dl->AddText({c.x - ImGui::CalcTextSize(text).x * 0.5f, c.y + 14.0f}, IM_COL32(255, 255, 255, 230), text);
         } else {
             const glm::vec2 q = dir * (range > 0.0f ? std::min(kR - 6.0f, dist * kR / range) : (kR - 6.0f) * std::min(1.0f, 0.25f + dist / 1200.0f));
-            dl->AddCircleFilled({c.x + q.x, c.y + q.y}, 5.5f, colourOf(b.colour));
-            dl->AddCircle({c.x + q.x, c.y + q.y}, 5.5f, IM_COL32(0, 0, 0, 200), 12, 1.5f);
+            if (b.airbase) arrow(dl, {c.x + q.x, c.y + q.y}, {0.0f, -1.0f}, 8.0f, colourOf(b.colour));
+            else {
+                dl->AddCircleFilled({c.x + q.x, c.y + q.y}, 5.5f, colourOf(b.colour));
+                dl->AddCircle({c.x + q.x, c.y + q.y}, 5.5f, IM_COL32(0, 0, 0, 200), 12, 1.5f);
+            }
         }
     }
     char pct[32];

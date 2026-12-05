@@ -140,6 +140,7 @@ public:
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         }
         for (const missions::Blip& b : blips) {
+            if (b.airbase) continue;
             const ImVec2 p = screen(b.at);
             if (b.objective) {
                 dl->AddCircle(p, 11.0f, IM_COL32(0, 0, 0, 220), 0, 6.0f);
@@ -149,9 +150,10 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
-        const auto labelLandmark = [&](ImVec2 p, const char* label, ImU32 colour) {
+        const auto labelLandmark = [&](ImVec2 p, const char* label, ImU32 colour, bool triangle = false) {
             if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) return;
-            landmark(dl, p, colour);
+            if (triangle) hud::arrow(dl, p, {0.0f, -1.0f}, 8.5f, colour);
+            else landmark(dl, p, colour);
             const ImVec2 extent = ImGui::CalcTextSize(label);
             const float x = p.x + 12.0f + extent.x + 4.0f <= size.x ? p.x + 12.0f : p.x - extent.x - 12.0f;
             const ImVec2 text(x, std::clamp(p.y - extent.y * 0.5f, 0.0f, std::max(0.0f, size.y - extent.y)));
@@ -161,8 +163,11 @@ public:
         };
         for (const town::Harbour& harbour : harbours)
             labelLandmark(screen(harbour.gate()), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
-        for (const auto& field : airfields)
-            if (!field.military) airportMarker(dl, screen(field.gate()));
+        for (const auto& field : airfields) {
+            const ImVec2 p = screen(field.gate());
+            if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlue), true);
+            else airportMarker(dl, p);
+        }
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
         // A scale bar and the keys.

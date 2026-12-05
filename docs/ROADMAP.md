@@ -14,13 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 131.
-
-## Driving, flight and landscape playtest
-
-| Step | Scope and acceptance check |
-| --- | --- |
-| 132. Military airport marker | Mark the nearest military gate with a blue triangle on the compass and identify the military airfields on the full map. |
+Last implemented step is 132.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region

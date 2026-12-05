@@ -29,6 +29,7 @@ struct Blip {
     glm::dvec2 at{0.0};  // world xz
     glm::vec3 colour{1.0f};
     bool objective = false;  // the active run's next point (the edge arrow points to it)
+    bool airbase = false;
 };
 
 // How the last run ended.
