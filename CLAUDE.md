@@ -21,16 +21,16 @@ index](#where-things-are) below. Keep articles current and short, with no step h
 
 ## How we work
 
-- Use Bash for shell commands. On Windows, use Git Bash.
-- Take the user's requests literally. Treat feedback as feedback unless the user asks for
+- Use Bash for shell commands, prefer MSYS2.
+- Treat feedback as feedback unless the user asks for
   action. Preserve existing wording and rules unless asked to change them. If two plausible
   readings would lead to different actions, ask one focused question before acting. Keep
   paused work paused until the user explicitly resumes it.
 - The code is the documentation for specific implementation details. Keep docs focused on
   behavior, design decisions and pointers to relevant files.
 - Measure Release performance at street level with live traffic, pedestrians, detailed
-  buildings and trees. On the GTX 1650, aim for at least 60 FPS, preferably 100 FPS, with
-  p99 frame time below 28 ms. Use flyovers to check streaming.
+  buildings and trees. Aim for at least 100 FPS, with p99 frame time very close to the average.
+  Use flyovers to check streaming.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```

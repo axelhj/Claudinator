@@ -35,12 +35,6 @@ foot. Use aerial views and fast flyovers to check composition and streaming.
 
 ## Playtest overhaul
 
-Use the low flight and ground perspectives in [issue 1](issues/issue1.png)
-and [issue 2](issues/issue2.png) as regression views. Seed 42 should have
-interconnected places and recognizable countryside between them. The city
-reference puts parkland, rounded trees, a small pavilion, water and a bridge
-in front of a compact, varied skyline.
-
 | Major step | Scope and acceptance check |
 | --- | --- |
 | 104b. Cloud face artifacts | Compare the remaining bright hooks and grazing bands with the issue views in motion. Check the density erosion and layer shape independently from lighting and the ocean beneath, and measure GPU time. |
@@ -55,7 +49,7 @@ in front of a compact, varied skyline.
 | 113b. Fields and settlement edges | Fit irregular fields and pasture around the groves, industrial yards and suburban gardens. Keep crop rows readable on foot and cover consistent on approach. Match the layered woodland and clearings in the village reference. |
 | 114b. Building forms and skyline | Concentrate tall towers in selected clusters. Measure storey counts and landmark spacing on seed 42. Add varied podiums, stepped masses, roofs, materials and heights to the broader mix of low-rise blocks, houses and industrial halls. |
 | 115. Waterfront composition | Build a tree-lined public bank, a small pavilion, park paths and a bridge approach. Balance warm masonry, cool glass and vivid planting with open water and a skyline visible across it. Compare waterline, silhouettes and color with the city reference. |
-| 116b. Performance and world verification | Target at least 100 FPS average at 1920 × 1080 on the RTX 3050 Laptop GPU on the live street pass, with p99 at or below 16.7 ms. Reduce the measured mesh and shadow costs. Measure the issue-view countryside flight, foliage and near-cloud passes, then repeat across seeds and regions. |
+| 116b. Performance and world verification | Target at least 100 FPS average at 1920 × 1080 on the RTX 3050 Laptop GPU on the live street pass~~, with p99 at or below 16.7 ms~~. Reduce the measured mesh and shadow costs. Measure the issue-view countryside flight, foliage and near-cloud passes, then repeat across seeds and regions. |
 
 Run the same street route, seed, resolution and actor settings before and after
 changes. Record the 55 and 47 FPS issue views separately from the benchmark.
@@ -75,11 +69,11 @@ vegetation and roads.
 | Major step | Working outcome and acceptance check |
 | --- | --- |
 | 117b. Regional land cover | Extend the filtered park and hardscape map to neighbourhood parks, fields, waterways and wetlands. Hold their footprints and palette from 100 km through an approach on foot. |
-| 118. Far tile replacement | Exercise the tile coverage handoff forwards and backwards while moving, hovering and turning quickly. Test partial uploads and camera reversals. Measure visual discontinuities and count the memory used by outgoing tiles while they overlap their replacements. |
+| 118. Far tile replacement | Verify the existing tile handoff in both directions while moving, hovering and turning quickly. Exercise partial uploads and camera reversals. Measure visible discontinuities and peak memory used by outgoing tiles while they overlap their replacements. |
 | 119. City at long range | Represent the mass of each neighbourhood beyond the individual-building range. Use planned occupancy and roof heights to retain the skyline around planted or unbuilt areas. Verify the city reads on approach without suddenly gaining a wall of towers. |
 | 120. Building LOD from shared silhouettes | Carry the same footprint and upper silhouette through block, building and facade detail. Phase in secondary buildings and materials by projected size. Keep ownership stable for warehouses and roofs crossing cell boundaries. |
-| 121. Terrain transitions | Select resolution from projected terrain error and slope, with different thresholds on approach and departure. Stitch or morph adjacent boundaries and preserve ground cover and water elevation through the handoff. Retest the warehouse-side seam from the issue capture. |
-| 122. Vegetation coverage | Preserve the outline and darkness of a grove from canopy colour through clusters and individual crowns. Choose tree detail by projected crown size. Compare a broadleaved waterfront, dense hillside and the grass at eye level. |
+| 121. Terrain transitions | Select terrain resolution from projected terrain error and slope, with different thresholds on approach and departure. Verify that the existing boundary stitching preserves ground cover and water elevation through the handoff. Retest the warehouse-side seam from the issue capture. |
+| 122. Vegetation coverage | Choose tree detail by projected crown size. Verify that the existing canopy handoff preserves grove outlines and darkness at a broadleaved waterfront and on a dense hillside. Check coverage and tint at grass height. |
 | 123. Continuous roads and water | Share the same road, park path and river geometry between the regional and local representations. Preserve their courses while changing width and surface detail. Drive and fly the same junctions and crossings, with the road network repairs in steps 110 and 111. |
 | 124. Streaming under fast camera motion | Prioritise visible improvements by screen coverage and time until arrival. Use bounded lookahead and split uploads, with automatic fallback during rapid reversals, climbs and descents. Verify that a new region or slow worker cannot leave exposed ground. |
 | 125. Temporal regression checks | Capture the same seed and camera path with repeated runs at fixed time of day. Track unmatched silhouettes, colour jumps, dropped coverage and the largest per-frame uploads. Include 10 km and 100 km stills as landmarks in the route. |
@@ -170,9 +164,9 @@ vegetation and roads.
 - Measure planning and streaming time, pending cells, upload and mesh memory,
   and GPU timings for terrain, foliage, water and clouds. Use the existing
   street and flyover benchmarks, plus a low pass from a valley into the forest.
-  Keep the existing GTX 1650 floor and use the RTX 3050 live street target
-  in step 116. Keep availability and p99 on the low flight close to its measured
-  baseline. Resolve regressions at the scale that caused them.
+  ~~Keep the existing GTX 1650 floor and~~ Use the RTX 3050 live street target
+  in step 116b. ~~Keep availability and p99 on the low flight close to its measured
+  baseline.~~ Resolve regressions at the scale that caused them.
 - Keep regional sampling bounded and deterministic. Cache expensive watershed
   and land-cover data once per region or tile; use coarse approximations beyond
   the detailed cells. Refine terrain where geometric error is visible and
