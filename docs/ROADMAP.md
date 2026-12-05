@@ -14,13 +14,12 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 127.
+Last implemented step is 128.
 
 ## Driving, flight and landscape playtest
 
 | Step | Scope and acceptance check |
 | --- | --- |
-| 128. Highway steering and brakes | At 100 km/h measure a short steering tap, a sustained half-second input and a braking stop. Keep progressive understeer and verify all car classes on asphalt. |
 | 129. Aircraft wheel damage and roll | Make exposed landing tyres respond to bullet hits and show deflation. Check taxiing, retracted gear and rotation closer to the wing root. |
 | 130. Starter equipment | Display every collectible weapon on accessible tables at the default spawn. Check the equipped knife silhouette and swing in both foot cameras. |
 | 131. House partitions and carports | Join the partitions to the outer walls and give open garages a recognisable roof and supports. Inspect bedroom windows and the carport at street distance. |

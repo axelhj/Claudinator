@@ -38,6 +38,14 @@ constexpr float kLanded = 0.3f;      // s after touching down when a jolt is a l
 constexpr float kFrontGrip = 1.45f, kRearGrip = 1.6f;
 constexpr std::pair<float, float> kSlipCurve[] = {{0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}};
 
+void longitudinalGrip(JPH::WheelSettingsWV& w, bool braking) {
+    w.mLongitudinalFriction.Clear();
+    w.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
+    w.mLongitudinalFriction.AddPoint(0.08f, braking ? 2.45f : 1.8f);
+    w.mLongitudinalFriction.AddPoint(0.25f, braking ? 2.05f : 1.4f);
+    w.mLongitudinalFriction.AddPoint(1.0f, braking ? 1.8f : 1.0f);
+}
+
 }  // namespace
 
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float yaw)
@@ -77,11 +85,9 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
         w->mRadius = spec.wheelR;
         w->mWidth = 2.0f * spec.wheelHalfWidth;
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
+        w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * 0.55f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
-        // Along: about 1.2 at the peak, 0.9 spinning or locked. Side grip: setGrip.
-        w->mLongitudinalFriction.Clear();
-        for (const auto [slip, mu] : {std::pair{0.0f, 0.0f}, {0.08f, 1.8f}, {0.25f, 1.4f}, {1.0f, 1.0f}})
-            w->mLongitudinalFriction.AddPoint(slip, mu);
+        longitudinalGrip(*w, false);
         vehicle.mWheels.push_back(w);
         grip_[std::size_t(i)] = 0.0f;
         setGrip(i, 1.0f);
@@ -142,17 +148,19 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;  // reversing: brake first
-    // Steering eases toward the stick and narrows a little with speed; from the keys more at
-    // first, then the full lock once held (keyLimit).
+    if (serviceBrake_ != (brake > 0.0f)) {
+        serviceBrake_ = brake > 0.0f;
+        for (std::size_t i = 0; i < wheelSettings_.size(); ++i)
+            if (!flat_[i]) longitudinalGrip(*wheelSettings_[i], serviceBrake_);
+    }
+    // At speed a tap stays small, while a held turn and its countersteer can
+    // reach the tyres' useful slip angles.
     float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
     float want = std::clamp(in.steer, -1.0f, 1.0f);
     if (in.keys) {  // light at highway speed till the key has been held (keyGain)
         const float side = want > 0.0f ? 1.0f : want < 0.0f ? -1.0f : 0.0f;
         if (side != 0.0f && side == heldSide_) held_ += dt;
-        else if (side != 0.0f)  // a new press: full if it counters the last within kLightHold s
-            held_ = side == -lastSide_ && released_ <= kLightHold ? kLightHold : 0.0f;
-        if (side != 0.0f) lastSide_ = side, released_ = 0.0f;
-        else released_ += dt;
+        else held_ = side != 0.0f && side * steer_ < -0.10f ? kLightHold : 0.0f;
         heldSide_ = side;
         want *= keyGain(speed, held_);
         limit = keyLimit(speed, side != 0.0f ? held_ : 0.0f);
@@ -169,7 +177,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     };
     const float lock = smooth((braking_ - kLockAfter) / 1.5f), fast = smooth((std::abs(speed) - 38.0f) / 7.0f);
     // The front saturates first as speed rises (understeer); power through a turn lightens the rear.
-    const float push = 1.0f - 0.35f * smooth((std::abs(speed) - 12.0f) / 25.0f);
+    const float push = 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
     const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
     for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear);

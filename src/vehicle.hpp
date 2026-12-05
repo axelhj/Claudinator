@@ -26,29 +26,26 @@ struct DriveInput {
     bool brake = false;     // hold all four brakes while boarding
 };
 
-// Keyboard steering at highway speed (fading in from 70 km/h to kLightFrom): a key steers
-// slightly at first (kLightSteer: about 0.5 g at 25 m/s, a quarter would already saturate the
-// front tyres), from kLightStart s turns in faster and faster, and is full once held
-// kLightHold s, so taps make small corrections. Never at town speeds. Vehicle::drive starts a
-// key pressed the other way within kLightHold s of the last at full (counter-steering).
-inline constexpr float kLightFrom = 23.0f, kLightSteer = 0.08f, kLightStart = 0.1f, kLightHold = 0.5f;
+// Full tap precision at 100 km/h. A continuous press reaches the swerve angle in
+// half a second, while a brief press stays within the small correction range.
+inline constexpr float kLightFrom = 100.0f / 3.6f, kLightSteer = 0.035f, kLightStart = 0.10f, kLightHold = 0.50f;
 inline float keyGain(float speed, float held) {
     const auto clamp01 = [](float t) { return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t; };
     const float l = clamp01((std::abs(speed) - 19.5f) / (kLightFrom - 19.5f));
     const float light = l * l * (3.0f - 2.0f * l);  // 70 km/h: none, kLightFrom: all
     const float t = clamp01((held - kLightStart) / (kLightHold - kLightStart));
-    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - t * t);  // accelerating to full
+    const float sweep = t * (0.22f + 0.78f * t);
+    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - sweep);
 }
 
-// Keyboard steering's lock (of kMaxSteer): narrowed with speed so a quick turn keeps the front
-// near its peak slip (5 deg; about 18 deg at 40 km/h, 12 at 58, 6.6 at 90), until the key has
-// been held kLightHold s; then it opens to the full lock within kOpenTime s more, easing in.
-inline constexpr float kOpenTime = 0.25f;
+// Open the steering range during a deliberate press so the tyres can build useful
+// lateral force before the driver has held the key for a full half-second.
 inline float keyLimit(float speed, float held) {
     const float v = std::abs(speed);
     const float narrow = 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f));
-    const float t = std::min(std::max((held - kLightHold) / kOpenTime, 0.0f), 1.0f);
-    return narrow + (1.0f - narrow) * t * t * (3.0f - 2.0f * t);
+    const float swerve = 1.0f / (1.0f + v * v / 625.0f);
+    const float t = std::clamp((held - 0.16f) / (kLightHold - 0.16f), 0.0f, 1.0f);
+    return glm::mix(narrow, swerve, t * t * (3.0f - 2.0f * t));
 }
 
 class Vehicle {
@@ -117,8 +114,8 @@ private:
     float tripped_ = 0.0f;  // s before another trip
     int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
+    bool serviceBrake_ = false;
     float held_ = 0.0f, heldSide_ = 0.0f;  // how long the steering key has been held, which way
-    float lastSide_ = 0.0f, released_ = 1e9f;  // the last key's way, s since it was let go
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
     // Our wheels' settings (kept alive by constraint_), changed when a tyre is punctured.

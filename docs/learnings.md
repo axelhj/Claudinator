@@ -70,3 +70,12 @@ individual trees recognisable, and filtering local woodland coverage into
 the coarse terrain tint keeps slopes dark as individual trees disappear.
 Unpremultiplying the baked normals by coverage preserves the same leaf
 lighting at the edges of the silhouette.
+
+## A steering tap and a swerve need separate measurements
+
+At about 100 km/h an 83 ms tap moved the sedan 1.2 cm sideways in one
+second. A 650 ms hold moved it 2.2 m in the same interval. The service
+brakes stopped the five body types in 35.7–38.2 m. An early grip increase
+also changed acceleration into a bump and made the coupe jump too far.
+Applying the stronger longitudinal grip only during service braking
+preserved the existing bump behaviour.
