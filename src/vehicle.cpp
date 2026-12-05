@@ -157,15 +157,23 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     // reach the tyres' useful slip angles.
     float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
     float want = std::clamp(in.steer, -1.0f, 1.0f);
-    if (in.keys) {  // light at highway speed till the key has been held (keyGain)
+    float response = std::min(dt * 9.2f, 1.0f);
+    if (in.keys) {
         const float side = want > 0.0f ? 1.0f : want < 0.0f ? -1.0f : 0.0f;
-        if (side != 0.0f && side == heldSide_) held_ += dt;
-        else held_ = side != 0.0f && side * steer_ < -0.10f ? kLightHold : 0.0f;
+        const bool sameSide = side == heldSide_;
+        const float previousHold = sameSide ? held_ : 0.0f;
+        const bool countersteering = !sameSide && side * steer_ < -0.10f;
+        held_ = side == 0.0f ? 0.0f : countersteering ? kLightHold : previousHold + dt;
         heldSide_ = side;
-        want *= keyGain(speed, held_);
-        limit = keyLimit(speed, side != 0.0f ? held_ : 0.0f);
+        const bool held = held_ >= kLightHold;
+        if (held && previousHold < kLightHold && !countersteering)
+            response = glm::mix(response, 1.0f, keyPrecision(speed));
+        want *= keyGain(speed, held);
+        limit = keyLimit(speed, held);
+    } else {
+        held_ = heldSide_ = 0.0f;
     }
-    steer_ += (want * limit - steer_) * std::min(dt * 9.2f, 1.0f);
+    steer_ += (want * limit - steer_) * response;
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
     // Jolt steers right toward the car's -x (it faces +z); our input's right is the driver's.
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);

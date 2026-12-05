@@ -26,26 +26,18 @@ struct DriveInput {
     bool brake = false;     // hold all four brakes while boarding
 };
 
-// Full tap precision at 100 km/h. A continuous press reaches the swerve angle in
-// half a second, while a brief press stays within the small correction range.
-inline constexpr float kLightFrom = 100.0f / 3.6f, kLightSteer = 0.035f, kLightStart = 0.10f, kLightHold = 0.50f;
-inline float keyGain(float speed, float held) {
-    const auto clamp01 = [](float t) { return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t; };
-    const float l = clamp01((std::abs(speed) - 19.5f) / (kLightFrom - 19.5f));
-    const float light = l * l * (3.0f - 2.0f * l);  // 70 km/h: none, kLightFrom: all
-    const float t = clamp01((held - kLightStart) / (kLightHold - kLightStart));
-    const float sweep = t * (0.22f + 0.78f * t);
-    return 1.0f - light * (1.0f - kLightSteer) * (1.0f - sweep);
+// Below 100 ms a key makes a small correction. At 100 ms it asks for the swerve angle.
+inline constexpr float kLightFrom = 100.0f / 3.6f, kLightSteer = 0.035f, kLightHold = 0.10f;
+inline float keyPrecision(float speed) {
+    return glm::smoothstep(19.5f, kLightFrom, std::abs(speed));
 }
-
-// Open the steering range during a deliberate press so the tyres can build useful
-// lateral force before the driver has held the key for a full half-second.
-inline float keyLimit(float speed, float held) {
+inline float keyGain(float speed, bool held) {
+    return held ? 1.0f : glm::mix(1.0f, kLightSteer, keyPrecision(speed));
+}
+inline float keyLimit(float speed, bool held) {
     const float v = std::abs(speed);
-    const float narrow = 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f));
-    const float swerve = 1.0f / (1.0f + v * v / 625.0f);
-    const float t = std::clamp((held - 0.16f) / (kLightHold - 0.16f), 0.0f, 1.0f);
-    return glm::mix(narrow, swerve, t * t * (3.0f - 2.0f * t));
+    return held ? 1.0f / (1.0f + v * v / 625.0f)
+                : 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f));
 }
 
 class Vehicle {

@@ -124,6 +124,7 @@ target_link_libraries(town_stream PUBLIC town_generation)
 town_options(town_stream)
 
 add_library(town_shader_source STATIC src/shader_src.cpp)
+target_include_directories(town_shader_source PUBLIC src)
 town_options(town_shader_source)
 
 add_library(townlib STATIC
