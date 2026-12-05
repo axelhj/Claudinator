@@ -91,7 +91,7 @@ TEST_CASE("far trees: a LOD 2 cell holds its LOD 1 trees where they stand, and n
     CHECK(trees > 100);
 }
 
-TEST_CASE("far tree meshes: small, opaque, closed, within the crown, on a trunk") {
+TEST_CASE("mid-distance trees retain the baked side and overhead silhouettes") {
     for (int m = 0; m < gen::kModelCount; ++m) {
         CAPTURE(m);
         const std::vector<Vertex> v = gen::plantMesh(Model(m), 2);
@@ -99,16 +99,17 @@ TEST_CASE("far tree meshes: small, opaque, closed, within the crown, on a trunk"
             CHECK(v.empty());
             continue;
         }
-        REQUIRE(v.size() == (Model(m) <= Model::LiveOakB ? 30u : 18u) * 3);
+        REQUIRE(v.size() == 12);
         const gen::ImpostorFrame f = gen::impostorFrame(gen::plantMesh(Model(m), 0));
         float lo = 1e9f;
         for (const Vertex& x : v) {
-            CHECK_FALSE(gen::isCutout(x));
-            CHECK(glm::length(glm::vec2(x.pos.x, x.pos.z)) <= f.radius + 0.01f);
+            CHECK(gen::isCutout(x));
+            CHECK(x.material == std::uint32_t(Material::Impostor));
+            CHECK(std::max(std::abs(x.pos.x), std::abs(x.pos.z)) <= f.radius + 0.01f);
             CHECK(x.pos.y <= f.top + 0.01f);
             lo = std::min(lo, x.pos.y);
         }
-        CHECK(lo < 0.0f);  // the trunk reaches into the ground
+        CHECK(lo == f.bottom);
         for (std::size_t t = 0; t < v.size(); t += 3) {  // faces turned outward, like their normals
             const glm::vec3 n = glm::cross(v[t + 1].pos - v[t].pos, v[t + 2].pos - v[t].pos);
             CHECK(glm::dot(n, v[t].normal + v[t + 1].normal + v[t + 2].normal) > 0.0f);

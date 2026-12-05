@@ -89,7 +89,8 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const double h = island.ground(p);
     if (h < 2.5 || plan.lakeDepth(p) > 0.0) return 0.0f;
     const double bank = lakeBank(plan, p, h);
-    if (h > 280.0 && bank <= 0.0) return 0.0f;
+    const double treeline = 1.0 - glm::smoothstep(440.0, 670.0, h);
+    if (treeline <= 0.0 && bank <= 0.0) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
@@ -123,7 +124,8 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const double wild = std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85) * (1.0 - glm::smoothstep(0.3, 0.7, land.heath));
     const double shoreGrove = bank * glm::smoothstep(-0.15, 0.28, n + 0.12) * 0.84;
     // The greenbelt strip itself is grove only (no ring of wild noise round every suburb).
-    return float(std::max({0.85 * grove, shoreGrove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild}));
+    return float(std::max(shoreGrove, treeline *
+        std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild)));
 }
 
 void tintHeath(std::vector<Vertex>& v, std::size_t first, const town::Plan& plan, grid::CellCoord cell) {

@@ -25,6 +25,6 @@ struct FarTile {
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
 // The far ground's tint at p: 1 on grass, crop over grass albedo, forest green; and the
 // forest's density there.
-glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest);
+glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch = 0.0);
 
 }  // namespace world

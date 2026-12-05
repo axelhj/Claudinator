@@ -61,3 +61,12 @@ Record both runs before attributing one spike to a streaming change.
 Steady street performance is still below the 100 FPS target. The last
 kilometre of the descent has a separate cost spike as more detailed
 city meshes enter view and uploads rise.
+
+## Forest silhouette and land cover need the same handoff
+
+The streamed cells and far tiles used separate polygon crowns. Both were
+visible on an approach. Baked side and overhead silhouettes keep the
+individual trees recognisable, and filtering local woodland coverage into
+the coarse terrain tint keeps slopes dark as individual trees disappear.
+Unpremultiplying the baked normals by coverage preserves the same leaf
+lighting at the edges of the silhouette.

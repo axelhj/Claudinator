@@ -19,6 +19,6 @@ bool impostorKeep(uint layer, vec2 uv, out vec4 albedo) {
 // sliver: fade each out (dithered) by how steeply `view` (towards the eye) looks down. The top
 // view never shows from below.
 bool impostorFacing(uint layer, vec3 view, float dither) {
-    return (layer & 1u) == 0u ? smoothstep(0.75, 0.95, abs(view.y)) <= dither
-                              : smoothstep(0.35, 0.6, view.y) > dither;
+    float overhead = smoothstep(0.50, 0.82, view.y);
+    return (layer & 1u) == 0u ? overhead <= dither : overhead > dither;
 }

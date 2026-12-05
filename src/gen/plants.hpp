@@ -45,13 +45,9 @@ inline constexpr float kShadowNear = 40.0f;
 // Each switch is a dither fade over ± this distance (per instance, lod_fade.glsl).
 inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 
-// The model's mesh at `lod` (0 near .. kPlantLods - 1); empty = not drawn at that LOD. LOD 2
-// has trees alone, with an opaque crown and trunk (18 to 30 triangles, no shadows).
-// A palm's LOD 1 is a billboard (Material::Impostor): a vertical quad
-// showing its side impostor, which
-// pbr.vert turns to face the camera (shadow.vert: the sun), and a level quad at
-// kImpostorTopAt of its height showing its top impostor. (Crossed quads showed the crown twice,
-// side by side, from most angles.)
+// The model's mesh at `lod` (0 near .. kPlantLods - 1). LOD 2 draws trees alone,
+// using the same two textured quads as the medium palm. The side quad faces the
+// camera and the overhead quad lies at kImpostorTopAt of the tree's height.
 std::vector<Vertex> plantMesh(Model m, int lod);
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
 // What an impostor image covers (from the LOD 0 mesh): the side view x in [-radius, radius]

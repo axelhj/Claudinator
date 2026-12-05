@@ -32,6 +32,13 @@ maximum. The final run measured 74 FPS with a 15.60 ms p99 and a
 Its largest upload was 12.13 MiB. The isolated plan test took 4.06 s
 in Release and 5.41 s in Debug.
 
+With the baked tree silhouettes and filtered canopy colour, the seed 42
+RTX 3050 street pass averaged 74 FPS at 1920 × 1080 with a 15.89 ms p99
+and 17.12 ms maximum. The GPU plant pass averaged 1.90 ms. The isolated
+plan test took 4.03 s in Release and 5.63 s in Debug. The mainland descent
+averaged 109 FPS with a 21.93 ms p99. Its last kilometre averaged 67 FPS
+with a 24.18 ms p99 and a 12.13 MiB peak upload.
+
 | Street run | FPS | Frame ms avg / p99 / max | GPU ms avg | Mesh pass ms avg |
 | --- | ---: | ---: | ---: | ---: |
 | Baseline with capture | 45 | 21.98 / 25.88 / 33.38 | 21.81 | 12.74 |

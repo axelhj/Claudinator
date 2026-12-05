@@ -67,11 +67,11 @@ bool Impostors::bake(const std::string& shaderDir, const Instancing& plants, GLu
                 std::fprintf(stderr, "impostor framebuffer incomplete\n");
                 std::abort();
             }
-            // Empty texels are 0 (albedo is premultiplied by coverage; impostor.glsl divides).
-            const float albedo[4] = {0.0f, 0.0f, 0.0f, 0.0f}, normal[4] = {0.5f, 0.5f, 1.0f, 0.0f};
+            // Mip filtering premultiplies both textures by coverage.
+            constexpr float empty[4] = {0.0f, 0.0f, 0.0f, 0.0f};
             const float depth = 1.0f;
-            glClearNamedFramebufferfv(fbo_.get(), GL_COLOR, 0, albedo);
-            glClearNamedFramebufferfv(fbo_.get(), GL_COLOR, 1, normal);
+            glClearNamedFramebufferfv(fbo_.get(), GL_COLOR, 0, empty);
+            glClearNamedFramebufferfv(fbo_.get(), GL_COLOR, 1, empty);
             glClearNamedFramebufferfv(fbo_.get(), GL_DEPTH, 0, &depth);
             glm::mat4 viewProj;
             if (view == 0)

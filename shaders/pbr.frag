@@ -328,9 +328,10 @@ void main() {
         uvTangents(vWorldPos, vUv, dpdu, dpdv);
         vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
         if (dot(o, v) < 0.0) o = -o;
-        vec3 nb = texture(uImpostorNormal, vec3(vUv, float(vWindowId))).xyz * 2.0 - 1.0;
+        vec4 packedNormal = texture(uImpostorNormal, vec3(vUv, float(vWindowId)));
+        vec3 nb = packedNormal.xyz / max(packedNormal.a, 1e-3) * 2.0 - 1.0;
         n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
-        base = impostorAlbedo.rgb;
+        base = vColor * impostorAlbedo.rgb;
         roughness = 0.85;
         metallic = 0.0;
         occlusion = 1.0;

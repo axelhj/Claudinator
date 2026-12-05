@@ -136,6 +136,16 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
     CHECK(crops > int(v.size()) / 50);
     CHECK(woods > int(v.size()) / 50);
     CHECK(exact > ground / 3);
+    for (const int level : {2, 3}) {
+        const auto mesh = world::farTerrain(plan, {level, -1, 0});
+        REQUIRE_FALSE(mesh.empty());
+        int canopy = 0;
+        for (const Vertex& x : mesh)
+            if (x.material == std::uint32_t(Material::Ground) && x.color.y > x.color.r && x.color.y < .65f)
+                ++canopy;
+        CAPTURE(level);
+        CHECK(canopy > 10);
+    }
     CHECK(world::farTerrain(plan, {1, 6, -6}).empty());  // 50 km out to sea
 }
 

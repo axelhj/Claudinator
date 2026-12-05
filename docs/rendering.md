@@ -35,6 +35,10 @@ Ground shading carries green and dry patches past the tuft draw distance.
 Far terrain uses 2 km and 8 km tiles out to 20 km and 60 km. A big tile
 draws itself or its 16 subdivisions. Two larger levels extend coverage
 to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
+The coarser tile levels average the local woodland density over each vertex
+footprint. Forested slopes keep their dark canopy colour when the height mesh
+is too coarse to show individual trees. Use `megacity-parks-1000km` for the
+outermost terrain level.
 Each metro has a filtered land-cover image in world coordinates. It stores
 regional park footprints and estimated hardscape coverage. The same parks
 reserve land in the local layout and supply the woodland generator. This
@@ -87,10 +91,11 @@ compare window light and shadow continuity. The seed 42 descent recordings show
   emission fades into haze between 4.5 and 10 km. Subpixel leaf and fence
   openings use dithering. See
   [surface shading](../shaders/pbr.frag) and [windows](../shaders/window.glsl).
-- **Tree crowns.** Near crowns use see-through shells. The coarsest broadleaf
-  and oak meshes have rounded shoulders and take 30 triangles with their
-  trunks. Positions stay fixed across levels. [Greenbelt capture](checkpoints/107a-forest.png).
-  See [tree meshes](../src/gen/tree.cpp)
+- **Tree crowns.** Near crowns use see-through shells. In the middle distance,
+  the side and overhead silhouettes switch with viewing angle. The four
+  triangles per tree use the same positions, scales and tints as the near mesh.
+  Woodland becomes a tinted canopy beyond the streamed cells. See
+  [tree meshes](../src/gen/tree.cpp)
   and the [foliage depth pass](../shaders/pbr_depth.frag).
 - Stable, opaque cell geometry uses early depth tests. Packed cell indices group
   fences, vehicle glass and foliage cut-outs for a separate draw. Fading cells and
