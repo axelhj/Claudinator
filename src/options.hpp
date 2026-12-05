@@ -19,6 +19,7 @@
 //                  --act talk stands 2 s (a mission giver close by starts talking),
 //                  --act fly boards the plane at hand, full throttle, up, shot at 30 s
 //                  (fly-cockpit: from the pilot's seat), --act eyes stands in first person,
+//                  --act knife or knife-third displays the held knife from either foot camera,
 //                  --act train keeps the view's camera until a train stands at the platforms,
 //                  boards it and shoots 25 s into the ride,
 //                  the camera kept at the view
@@ -66,7 +67,7 @@ inline constexpr const char* kUsage =
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,mullions,interior,painted\n"
-    "  --flyover  --flyover-descent  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|tickets|travel  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --flyover-descent  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
 // Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
@@ -148,7 +149,8 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
                      o.act == "knock" || o.act == "enter" || o.act == "watch" || o.act == "talk" || o.act == "map" ||
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||  // drive, seen from cameras 5, 6, 8
-                     o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel";  // first person on foot, flying
+                     o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel" ||
+                     o.act == "knife" || o.act == "knife-third";
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;
             else ok = false;
             if (!ok) return bad("bad value for", argv[i - 1]);

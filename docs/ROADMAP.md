@@ -14,13 +14,12 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 129.
+Last implemented step is 130.
 
 ## Driving, flight and landscape playtest
 
 | Step | Scope and acceptance check |
 | --- | --- |
-| 130. Starter equipment | Display every collectible weapon on accessible tables at the default spawn. Check the equipped knife silhouette and swing in both foot cameras. |
 | 131. House partitions and carports | Join the partitions to the outer walls and give open garages a recognisable roof and supports. Inspect bedroom windows and the carport at street distance. |
 | 132. Military airport marker | Mark the nearest military gate with a blue triangle on the compass and identify the military airfields on the full map. |
 

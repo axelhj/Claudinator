@@ -48,7 +48,7 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
 
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
                            const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats,
-                           const std::vector<weapons::Draw>& items) {
+                           const std::vector<weapons::Draw>& items, const weapons::Starter* starter) {
     struct Batch {
         std::vector<glm::dvec3> origins;
         std::vector<glm::mat4> joints;
@@ -175,6 +175,33 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             b.joints.push_back(d.rotation * glm::translate(trim, -mast));
         }
     }
+    if (starter && glm::distance(starter->spawn, glm::dvec2(worldEye_.x, worldEye_.z)) < 250.0) {
+        constexpr std::uint64_t key = 5ull << 48;
+        auto& skin = vehicles_[key];
+        if (!skin.ready()) {
+            std::vector<Vertex> source;
+            MeshBuilder mesh(source);
+            for (std::size_t i = 0; i < weapons::kTableParts.size(); ++i) {
+                const auto& part = weapons::kTableParts[i];
+                mesh.surface = i == 0 ? Surface{Material::Bark, {0.72f, 0.53f, 0.35f}} :
+                                        Surface{Material::TrimPaint, {0.19f, 0.24f, 0.20f}};
+                mesh.box(part.centre, part.half);
+            }
+            std::vector<anim::SkinVertex> vertices;
+            for (const Vertex& x : source) {
+                anim::SkinVertex v;
+                v.pos = x.pos, v.normal = x.normal, v.uv = x.uv, v.color = x.color;
+                v.material = Material(x.material);
+                vertices.push_back(v);
+            }
+            skin.init(vertices, 1);
+        }
+        Batch& batch = batches[key];
+        for (const auto& table : starter->tables) {
+            batch.origins.push_back(table.base);
+            batch.joints.push_back(glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
+        }
+    }
     for (const auto& d : items) {
         const auto key = 4ull << 48 | std::uint64_t(d.id);
         auto& skin = vehicles_[key];
@@ -185,7 +212,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             MeshBuilder mesh(source);
             const auto& spec = weapons::spec(d.id);
             mesh.surface = {Material::Rubber, glm::vec3(.18f)};
-            mesh.box({0, -.052f, .01f}, {.024f, .063f, .029f});
+            if (d.id == Id::Knife) mesh.box({0, 0, .012f}, {.018f, .023f, .087f});
+            else mesh.box({0, -.052f, .01f}, {.024f, .063f, .029f});
             if (spec.heavy) {
                 mesh.box({0, -.043f, .13f}, {.046f, .056f, .15f});
                 mesh.box({0, -.04f, -.19f}, {.039f, .05f, .06f});
@@ -193,8 +221,14 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             const float length = d.id == Id::Rocket ? .42f : spec.heavy ? .32f : spec.group == 3 ? .2f : .115f;
             const float width = d.id == Id::Rocket ? .08f : spec.heavy ? .051f : .022f;
             mesh.surface = {Material::Aluminum, glm::vec3(d.id == Id::Knife ? .8f : .31f)};
-            if (d.id == Id::Knife) mesh.box({0, 0, -.12f}, {.011f, .024f, .13f});
-            else mesh.box({0, .027f, -length * .7f}, {width, .035f, length});
+            if (d.id == Id::Knife) {
+                mesh.box({0, 0, -.084f}, {.017f, .038f, .012f});
+                mesh.box({0, .008f, -.182f}, {.008f, .032f, .086f}, kNoBack);
+                const glm::vec3 corners[] = {{-.008f, -.024f, -.268f}, {.008f, -.024f, -.268f},
+                                             {.008f, .040f, -.268f}, {-.008f, .040f, -.268f}};
+                for (int i = 0; i < 4; ++i)
+                    mesh.tri(corners[(i + 1) % 4], corners[i], {0, .027f, -.34f}, {0, 0}, {1, 0}, {.5f, 1});
+            } else mesh.box({0, .027f, -length * .7f}, {width, .035f, length});
             if (d.id == Id::Flame) {
                 mesh.surface = {Material::TrimPaint, {.55f, .24f, .08f}};
                 mesh.box({0, -.09f, -.16f}, {.09f, .06f, .19f});

@@ -111,8 +111,8 @@ bool run(const Options& opt) {
         const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
         game->play.spawn({at.x, at.y}, camera.yaw);
-    } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission))) {
-        // The start (no --view): on the sidewalk nearest the camera.
+    } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission)) &&
+               !(opt.view == "default" && game->play.spawnStarter())) {
         const glm::dvec2 at(camera.pos.x, camera.pos.z);
         float yaw = camera.yaw;
         game->play.spawn(opt.view == "default" || std::string_view(view->name) == "megacity" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
@@ -266,7 +266,8 @@ bool run(const Options& opt) {
             }
             play.setDrive(drive);
             phys::FlightInput flight = readFlightInput();
-            if (opt.act == "eyes" || opt.act == "fly-cockpit") play.setCarView(CarCamera::View::FirstPerson);
+            if (opt.act == "eyes" || opt.act == "fly-cockpit" || opt.act == "knife") play.setCarView(CarCamera::View::FirstPerson);
+            if (opt.act.starts_with("knife")) play.selectWeapon(1);
             if (opt.act == "fly" || opt.act == "fly-cockpit") {  // into the airfield's plane, full throttle, then up
                 if (!play.flying() && play.settled()) play.toggleCar();
                 flight.throttle = 1.0f;
@@ -345,7 +346,7 @@ bool run(const Options& opt) {
                     running = !quitAsked;
                 }
                 playing = true;
-                {
+                if (!game->play.spawnStarter()) {
                     float yaw = camera.yaw;
                     const glm::dvec2 at = Play::onSidewalk(game->world.plan(), {camera.pos.x, camera.pos.z}, yaw);
                     game->play.spawn(at, yaw);

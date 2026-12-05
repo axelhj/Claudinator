@@ -1,5 +1,6 @@
 #include "weapons.hpp"
 
+#include "gen/road_mesh.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
 
@@ -91,7 +92,7 @@ bool Inventory::fire(bool held) {
 std::vector<Pickup> pickups(const town::Plan& plan) {
     std::vector<Pickup> out;
     const auto place = [&](Id id, glm::dvec2 at, float lift) {
-        out.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}});
+        out.push_back({id, {at.x, plan.island().ground(at) + lift, at.y}, false, std::nullopt});
     };
     const glm::dvec2 centre = grid::kTownCentre;
     for (int i = int(Id::HeavyPistol); i <= int(Id::Auto); ++i) {
@@ -109,6 +110,43 @@ std::vector<Pickup> pickups(const town::Plan& plan) {
             place(Id(i), a.at(town::kGateU - 22.0 + 5.0 * (i - int(Id::Rocket)), a.apronTo() - 13.0), .4f);
     }
     return out;
+}
+
+std::optional<Starter> starter(const town::Plan& plan) {
+    if (plan.showcase() != town::Showcase::None) return std::nullopt;
+    const town::Plot* square = nullptr;
+    for (const town::Plot& p : plan.plots())
+        if (p.square && (!square || glm::length(p.centre - grid::kTownCentre) <
+                                   glm::length(square->centre - grid::kTownCentre))) square = &p;
+    const glm::dvec2 centre = square ? square->centre : grid::kTownCentre;
+    const glm::dvec2 front = square ? square->front : glm::dvec2(0, 1);
+    const glm::dvec2 right(front.y, -front.x);
+    Starter site{};
+    site.spawn = centre + front * 4.0;
+    site.yaw = float(std::atan2(-front.x, front.y));
+    const float tableYaw = float(std::atan2(front.x, front.y));
+    for (std::size_t i = 0; i < site.tables.size(); ++i) {
+        const glm::dvec2 at = centre + right * ((double(i) - 1.0) * 4.1);
+        const double floor = square ? gen::roadHeight(plan.island(), at) + gen::kKerbHeight + 0.01 :
+                                      plan.island().ground(at);
+        site.tables[i] = {{at.x, floor, at.y}, tableYaw};
+    }
+    return site;
+}
+
+void addStarterPickups(std::vector<Pickup>& out, const Starter& site) {
+    for (int i = 0; i < kCount; ++i) {
+        const std::size_t table = std::size_t(i / 4);
+        const Table& t = site.tables[table];
+        const int count = std::min(kCount - int(table) * 4, 4);
+        const double x = (double(i % 4) - (count - 1) * 0.5) * 0.82;
+        const glm::dvec3 right(std::cos(t.yaw), 0.0, -std::sin(t.yaw));
+        const Id id = Id(i);
+        const float thickness = id == Id::Knife ? .018f : id == Id::Rotary ? .067f :
+            id == Id::Flame ? .09f : id == Id::Rocket ? .08f : spec(id).heavy ? .051f : .024f;
+        out.push_back({id, t.base + right * x + glm::dvec3(0, kTableTop + thickness, 0),
+                       false, t.yaw + .55f});
+    }
 }
 
 }  // namespace weapons

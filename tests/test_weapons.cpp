@@ -63,3 +63,23 @@ TEST_CASE("seeded pickups offer all weapons with special weapons on military apr
     }
     for (int i = int(Id::HeavyPistol); i < weapons::kCount; ++i) CHECK(found[std::size_t(i)]);
 }
+
+TEST_CASE("starter tables have a reachable place for every collectible weapon") {
+    const auto site = weapons::starter(plan42());
+    REQUIRE(site);
+    std::vector<weapons::Pickup> pickups;
+    weapons::addStarterPickups(pickups, *site);
+    REQUIRE(pickups.size() == weapons::kCount);
+    std::array<bool, weapons::kCount> seen{};
+    for (std::size_t i = 0; i < pickups.size(); ++i) {
+        const auto& pickup = pickups[i];
+        REQUIRE(pickup.tableYaw);
+        auto& got = seen[std::size_t(pickup.id)];
+        CHECK_FALSE(got);
+        got = true;
+        const auto local = pickup.at - site->tables[i / 4].base;
+        CHECK(local.y >= weapons::kTableTop);
+        CHECK(glm::length(glm::dvec2(local.x, local.z)) < 1.4);
+        CHECK(glm::distance(site->spawn, glm::dvec2(pickup.at.x, pickup.at.z)) < 7.0);
+    }
+}

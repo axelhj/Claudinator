@@ -88,3 +88,11 @@ the same posed wheel geometry, then compare the hit with the first
 solid obstacle. Each tyre has its own pose for deflation. The chase
 camera follows the roll centre at wing height so banks read around
 the airframe.
+
+## Starter equipment needs a physical display and a readable pose
+
+The display and table colliders share the same dimensions, and the
+pickup distance lets a standing player reach across the tabletop.
+Weapons remain accessible when each table is approached from the front.
+The held knife needs a pose that exposes the broad side of the blade in
+the eye camera and extends it beyond the hand from the chase camera.

@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace town { class Plan; }
@@ -50,7 +51,27 @@ private:
 
 struct Fired { Id id; glm::vec3 at, dir; };
 struct Draw { Id id; glm::dvec3 at; glm::mat4 pose; float barrel = 0.0f; };
-struct Pickup { Id id; glm::dvec3 at; bool taken = false; };
+struct Pickup { Id id; glm::dvec3 at; bool taken = false; std::optional<float> tableYaw; };
+struct Table {
+    glm::dvec3 base;
+    float yaw;
+};
+inline constexpr float kTableTop = 0.90f;
+struct TablePart { glm::vec3 centre, half; };
+inline constexpr std::array<TablePart, 5> kTableParts{{
+    {{0, kTableTop - .055f, 0}, {1.65f, .055f, .58f}},
+    {{-1.42f, .395f, -.43f}, {.055f, .395f, .055f}},
+    {{-1.42f, .395f, .43f}, {.055f, .395f, .055f}},
+    {{1.42f, .395f, -.43f}, {.055f, .395f, .055f}},
+    {{1.42f, .395f, .43f}, {.055f, .395f, .055f}},
+}};
+struct Starter {
+    glm::dvec2 spawn;
+    float yaw;
+    std::array<Table, 3> tables;
+};
+std::optional<Starter> starter(const town::Plan& plan);
+void addStarterPickups(std::vector<Pickup>& out, const Starter& site);
 std::vector<Pickup> pickups(const town::Plan& plan);
 
 }  // namespace weapons

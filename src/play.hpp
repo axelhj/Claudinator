@@ -64,6 +64,8 @@ public:
 
     // Puts the player on the ground at world xz facing `yaw` once its colliders are in.
     void spawn(glm::dvec2 xz, float yaw);
+    bool spawnStarter();
+    const std::optional<weapons::Starter>& starter() const { return starter_; }
     bool spawnAtStation(int station);
     bool atTicketMachine() const;
     bool toggleInterior();
@@ -288,6 +290,7 @@ private:
     weapons::Id lastWeapon_ = weapons::Id::Pistol;
     weapons::Inventory inventory_;
     std::vector<weapons::Pickup> pickups_ = weapons::pickups(plan_);
+    std::optional<weapons::Starter> starter_;
     struct Rocket { glm::vec3 at, dir; float remaining; };
     std::vector<Rocket> rockets_;
     std::vector<weapons::Fired> hostileShots_;

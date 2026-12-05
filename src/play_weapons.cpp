@@ -7,6 +7,28 @@
 #include <algorithm>
 #include <cmath>
 
+bool Play::spawnStarter() {
+    if (!starter_) {
+        starter_ = weapons::starter(plan_);
+        if (!starter_) return false;
+        weapons::addStarterPickups(pickups_, *starter_);
+        for (const auto& table : starter_->tables) {
+            gen::CellColliders colliders;
+            colliders.cell = grid::cellAt(table.base.x, table.base.z);
+            const glm::dvec2 origin = grid::cellOrigin(colliders.cell);
+            const glm::vec3 base(table.base.x - origin.x, table.base.y, table.base.z - origin.y);
+            const glm::vec3 forward(std::sin(table.yaw), 0.0f, std::cos(table.yaw));
+            const glm::vec3 right(forward.z, 0.0f, -forward.x);
+            for (const auto& part : weapons::kTableParts)
+                colliders.boxes.push_back({base + right * part.centre.x + glm::vec3(0, part.centre.y, 0) +
+                                           forward * part.centre.z, part.half, {forward.x, forward.z}});
+            world_.addStatic(colliders);
+        }
+    }
+    spawn(starter_->spawn, starter_->yaw);
+    return true;
+}
+
 bool Play::shoot(const Camera& camera, bool held) {
     if (!onFoot() || (!aiming_ && !(equipped_ && inventory_.selected() == weapons::Id::Knife))) return false;
     const glm::vec3 dir = camera.forward();
@@ -52,6 +74,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     const float range = any ? glm::distance(from, point) : spec.range;
     if (flame) particles_.stream(glm::dvec3(from), dir, range);
     if (!flame && spec.group > 1) {
+        const auto tyre = planes_.wheelOnRay(from, dir, range);
         std::vector<phys::Vehicle*> vs;
         cars_.vehicles(vs);
         traffic_.vehicles(vs);
@@ -60,6 +83,11 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
                 v->puncture(w);
                 return;
             }
+        if (tyre) {
+            tyre->aircraft->puncture(tyre->wheel);
+            particles_.impact(glm::dvec3(from + dir * tyre->distance), dir);
+            return;
+        }
     }
     if (!any) return;
     const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
@@ -74,7 +102,6 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         if (flame) {
             cars_.ignite(id);
             traffic_.ignite(id);
-        const auto tyre = planes_.wheelOnRay(from, dir, range);
         } else if (spec.group > 1) {
             JPH::BodyInterface& bi = world_.bodies();
             bi.AddImpulse(id, phys::toJolt(dir * (kShotImpulse * 20.0f * spec.oomph)), JPH::RVec3(point.x, point.y, point.z));
@@ -83,11 +110,6 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     }
 }
 
-        if (tyre) {
-            tyre->aircraft->puncture(tyre->wheel);
-            particles_.impact(glm::dvec3(from + dir * tyre->distance), dir);
-            return;
-        }
 void Play::rocketBurst(glm::vec3 at) {
     particles_.burst(glm::dvec3(at));
     blasts_.push_back(at);
@@ -117,7 +139,7 @@ void Play::updateWeapons(float dt) {
     barrelAngle_ = std::fmod(barrelAngle_ + dt * inventory_.spin() * 45.0f, 6.2831853f);
     if (onFoot())
         for (auto& p : pickups_)
-            if (!p.taken && glm::distance(glm::dvec3(player_->feet()), p.at) < 1.15) {
+            if (!p.taken && glm::distance(glm::dvec3(player_->feet()), p.at) < (p.tableYaw ? 1.35 : 1.15)) {
                 p.taken = true;
                 inventory_.receive(p.id);
                 equipped_ = true;
@@ -141,26 +163,42 @@ void Play::updateWeapons(float dt) {
 void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out) const {
     const auto eye = glm::dvec3(camera.pos);
     if (crowd_) crowd_->weaponsDraws(out);
-    for (const auto& p : pickups_)
-        if (!p.taken && glm::distance(eye, p.at) < 100.0)
+    for (const auto& p : pickups_) {
+        if (p.taken || glm::distance(eye, p.at) >= 100.0) continue;
+        if (p.tableYaw) {
+            const auto pose = glm::rotate(glm::mat4(1), *p.tableYaw, glm::vec3(0, 1, 0));
+            out.push_back({p.id, p.at, glm::rotate(pose, 1.5707963f, glm::vec3(0, 0, 1))});
+        } else
             out.push_back({p.id, p.at + glm::dvec3(0, .1 * std::sin(time_ * 3.0), 0),
                            glm::rotate(glm::mat4(1.0f), float(time_), glm::vec3(0, 1, 0))});
+    }
     for (const Rocket& r : rockets_) {
         const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), r.dir, std::abs(r.dir.y) < .99f ?
                                                        glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));
         out.push_back({weapons::Id::Rocket, glm::dvec3(r.at), glm::scale(pose, glm::vec3(.23f))});
     }
-    if (!animator_ || !onFoot() || (!aiming_ && !equipped_)) return;
+    if (!onFoot() || (!aiming_ && !equipped_)) return;
+    const bool knife = inventory_.selected() == weapons::Id::Knife;
     if (firstPerson()) {
         const glm::vec3 f = camera.forward();
         const glm::vec3 up = glm::cross(camera.right(), f);
-        const glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
-        out.push_back({inventory_.selected(), eye + glm::dvec3(f * .42f + camera.right() * .22f - up * .21f),
-                       pose, barrelAngle_});
+        glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
+        if (knife) {
+            const float swing = std::sin(3.14159265f * inventory_.slash());
+            pose = glm::rotate(pose, .60f - swing, glm::vec3(0, 1, 0));
+            pose = glm::rotate(pose, .97f - .46f * swing, glm::vec3(1, 0, 0));
+        }
+        const glm::vec3 heldAt = knife ? f * .53f + camera.right() * .24f - up * .25f :
+                                        f * .42f + camera.right() * .22f - up * .21f;
+        out.push_back({inventory_.selected(), eye + glm::dvec3(heldAt), pose, barrelAngle_});
     } else {
         std::vector<glm::mat4> joints;
         glm::dvec3 feet;
-        if (body(feet, joints)) out.push_back({inventory_.selected(), feet, joints.back(), barrelAngle_});
+        if (body(feet, joints)) {
+            glm::mat4 pose = joints.back();
+            if (knife) pose = glm::rotate(pose, -.92f, glm::vec3(0, 1, 0));
+            out.push_back({inventory_.selected(), feet, pose, barrelAngle_});
+        }
     }
 }
 
