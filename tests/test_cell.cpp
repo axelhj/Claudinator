@@ -3,6 +3,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/square.hpp"
+#include "gen/terrain_mesh.hpp"
 
 #include "mesh_checks.hpp"
 #include "shared_plan.hpp"
@@ -151,11 +152,13 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
     const glm::dvec2 mid = (t.pts[t.pts.size() / 2 - 1] + t.pts[t.pts.size() / 2]) * 0.5;
     const grid::CellCoord cell = grid::cellAt(mid.x, mid.y);
     const glm::dvec2 o = grid::cellOrigin(cell);
-    std::vector<Vertex> v;
-    gen::addTracks(v, plan, cell, 0);
+    std::vector<Vertex> terrain, v;
+    gen::TerrainSurface surface(terrain, gen::terrainQuads(0), grid::kCellSize);
+    gen::addTerrain(terrain, plan.island(), cell, 0, nullptr, &surface);
+    gen::addTracks(v, plan, cell, 0, surface);
     CHECK(!v.empty());
     std::vector<Vertex> fields;
-    gen::addFields(fields, plan, cell, 0);
+    gen::addFields(fields, plan, cell, 0, surface);
     for (const Vertex& p : fields)
         CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
 }

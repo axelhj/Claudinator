@@ -27,8 +27,6 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p);
 float canopyCoverage(const town::Plan& plan, glm::dvec2 p);
 // The cell's forest trees (and understorey bushes at LOD 0).
 void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
-// Past the cells (far tiles, world.hpp) the forest is the ground raised this much, tinted.
-inline constexpr float kCanopyHeight = 11.0f;
 // Heath (wild.hpp) on the ground: heather's brown-purple over the grass, as a vertex tint.
 inline constexpr glm::vec3 kHeathTint{0.8f, 0.6f, 0.68f};  // dull purple-brown: never pink
 // Ground carries heath tint and a sampled woodland coverage in the unpaved range of uv.y.

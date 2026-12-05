@@ -8,22 +8,7 @@
 namespace gen {
 namespace {
 
-struct FarSurface {
-    const std::vector<Vertex>& vertices;
-    int n;
-    double step;
-
-    const Vertex& point(int x, int z) const {
-        const int i = std::min(x, n - 1), j = std::min(z, n - 1);
-        // Top triangles of the quad are a,d,b and b,d,c (see addTerrainPatch).
-        const int corner = x == i ? (z == j ? 0 : 1) : (z == j ? 2 : 5);
-        return vertices[std::size_t(6 * (j * n + i) + corner)];
-    }
-    double H(int x, int z) const { return point(x, z).pos.y; }
-    glm::vec3 normal(int x, int z) const { return point(x, z).normal; }
-};
-
-void roadRibbon(std::vector<Vertex>& out, const FarSurface& surface, glm::dvec2 a, glm::dvec2 b,
+void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
                 double width, bool highway) {
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
@@ -54,8 +39,7 @@ bool hasLayoutBuildings(const town::Plan& plan, glm::ivec2 cell) {
 }
 
 void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin,
-                 double size, int quads, bool smallTile) {
-    const FarSurface surface{out, quads, size / quads};
+                 double size, const TerrainSurface& surface, bool smallTile) {
     const auto& net = plan.roads();
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const town::Road& road = net.roads[i];

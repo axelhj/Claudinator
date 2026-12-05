@@ -41,8 +41,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (CellMesh& m : changes.uploads)
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar);
-    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0,
-                    [&world](grid::CellCoord cell) { return world.targetLod(cell); });
+    renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at);
 }
 
 struct MetroCrossing { glm::dvec2 at, into; };
@@ -292,11 +291,11 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
 
 inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase) {
     const auto started = std::chrono::steady_clock::now();
-    auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads, timeStartup)
-                                                : std::make_unique<Game>(frame, threads, showcase);
-    if (timeStartup)
-        std::printf("world and gameplay data ready in %.2f s\n",
-                    std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+    const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
+    auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
+        std::async(std::launch::async, buildPeople), timeStartup) : std::make_unique<Game>(frame, threads, showcase);
+    if (timeStartup) std::printf("world and gameplay data ready in %.2f s\n",
+                                std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     glm::dvec2 at;
     double height = 0.0;
     if (flyover) {
@@ -313,16 +312,14 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
         at = {p.x, p.z};
         height = warm ? 0.0 : p.y;
     }
-    game->world.update(at, 0, warm, height);  // first request only, before a mesh can be ready
+    game->world.update(at, 0, warm, height);  // queue initial work without handing over finished meshes
     return game;
 }
 
-inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending,
-                                         const std::function<void()>& loading) {
+inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
     while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
     return pending.get();
 }
-
 inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
     const auto& metros = game.world.plan().metro().metros();

@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -45,7 +46,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p);
 // it comes within kFarRange[0], its 16 small ones instead; inside the world, and not those
 // the cells cover all of (within kLodRange.back()).
 std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0,
-                              double detailRange = kFarRange[0]);
+                              double detailRange = kFarRange[0], bool overview = false);
 }  // namespace world
 
 struct FarMesh {
@@ -109,7 +110,6 @@ public:
     // True once every wanted cell is resident at its target LOD and nothing is in flight.
     bool idle() const { return idle_; }
     int residentLod(grid::CellCoord c) const;
-    int targetLod(grid::CellCoord c) const;
     const Stats& stats() const { return stats_; }
     const town::Plan& plan() const { return source_->plan(); }
     const terrain::Island& island() const { return plan().island(); }
@@ -138,6 +138,7 @@ private:
     bool far_;
     std::unordered_map<std::uint64_t, FarState> farTiles_;
     std::vector<FarMesh> farDone_;  // written by workers under doneMutex_
+    std::optional<glm::dvec2> previousCamera_;
     bool idle_ = false, startupReady_ = false, farReady_ = false;
     Stats stats_;
     Workers workers_;  // last: its threads stop before the members they write are freed

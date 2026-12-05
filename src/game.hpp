@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <vector>
 
 struct Game {
@@ -29,8 +30,8 @@ struct Game {
     missions::Givers givers{people};
     MapView map;
     LiftPanel lift;
-    Game(const town::RegionFrame& frame, int threads, bool profile = false)
-        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(seed), play(world.plan(), &people), missions(world.plan(), progressFile()),
+    Game(const town::RegionFrame& frame, int threads, std::future<People> characters, bool profile)
+        : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, true, profile), people(characters.get()), play(world.plan(), &people), missions(world.plan(), progressFile()),
           map(world.plan()) {}
 
     void toggleMap(glm::dvec2 at, bool free) {

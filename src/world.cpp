@@ -32,7 +32,8 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround, double detailRange) {
+std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround,
+                              double detailRange, bool overview) {
     std::vector<FarTile> out;
     const glm::dvec2 half = bounds.half();
     const auto inWorld = [half](const FarTile& t) {
@@ -46,13 +47,13 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     };
     const double skyRange = glm::mix(kFarRange[1], 125000.0, glm::smoothstep(2300.0, 7000.0, aboveGround));
     const double range = std::clamp(aboveGround * 12.0, skyRange, kFarRange.back());
-    const int outer = range <= kFarRange[1] ? 1 : range <= kFarRange[2] ? 2 : 3;
+    const int outer = range <= kFarRange[1] && !overview ? 1 : range <= kFarRange[2] ? 2 : 3;
     const int inner = aboveGround > 30000.0 ? 2 : aboveGround > 6000.0 ? 1 : 0;
     const auto visit = [&](const auto& self, FarTile tile) -> void {
         const double d = tileDistance(tile, camera);
         if (!inWorld(tile) || d > range) return;
         const double split = tile.level <= 1 ? detailRange : kFarRange[std::size_t(tile.level - 1)];
-        if (tile.level > inner && d < split) {
+        if (!overview && tile.level > inner && d < split) {
             for (int z = 0; z < 4; ++z)
                 for (int x = 0; x < 4; ++x)
                     self(self, {tile.level - 1, tile.x * 4 + x, tile.z * 4 + z});
@@ -63,6 +64,16 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     const int reach = int(std::ceil(range / size));
     for (int z = c.y - reach; z <= c.y + reach; ++z)
         for (int x = c.x - reach; x <= c.x + reach; ++x) visit(visit, {outer, x, z});
+    if (overview) {
+        const double localSize = kFarTile[0];
+        const glm::ivec2 lo(glm::floor((camera - detailRange) / localSize));
+        const glm::ivec2 hi(glm::floor((camera + detailRange) / localSize));
+        for (int z = lo.y; z <= hi.y; ++z)
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const FarTile t{0, x, z};
+                if (inWorld(t) && tileDistance(t, camera) <= detailRange) out.push_back(t);
+            }
+    }
     return out;
 }
 
@@ -88,11 +99,6 @@ int World::residentLod(grid::CellCoord c) const {
     return it == cells_.end() ? kNone : it->second.resident;
 }
 
-int World::targetLod(grid::CellCoord c) const {
-    const auto it = cells_.find(key(c));
-    return it == cells_.end() ? kNone : it->second.target;
-}
-
 void World::request(State& s, int lod) {
     if (s.requested != kNone) workers_.cancel(key(s.cell));
     s.requested = lod;
@@ -109,8 +115,13 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     const double height = far_ ? aboveGround : 0.0;
     const double scale = world::flightRangeScale(height);
     const bool metro = source_->urban(camera);
-    const bool stage = warming && far_ && metro;
-    const bool coarseFirst = far_ && (metro || scale < 1.0);
+    const bool stage = warming && far_;
+    const bool fastTravel = previousCamera_ && glm::distance(*previousCamera_, camera) >= grid::kCellSize * 0.25;
+    previousCamera_ = camera;
+    const bool coarseFirst = far_ && (stage || fastTravel || metro || scale < 1.0);
+    const auto neededAtStartup = [&](const State& s) {
+        return s.target == 0 && world::cellDistance(s.cell, camera) <= grid::kCellSize * 0.5;
+    };
     workers_.setFocus(camera);
     // Read before done_: once no job is busy, every finished job has already pushed its mesh.
     const bool workersBusy = workers_.busy() > 0;
@@ -167,7 +178,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         if (s.target == s.resident && s.requested != kNone) {
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
-        } else if ((!stage || s.target == 0) && s.target != s.resident && next != s.requested) {
+        } else if ((!stage || neededAtStartup(s)) && s.target != s.resident && next != s.requested) {
             if (coarseFirst && next == 2 && s.target == 2 && farCovers(s.cell))
                 outer.emplace_back(world::cellDistance(s.cell, camera), &s);
             else request(s, next);
@@ -193,7 +204,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         return world::cellDistance(a.cell, camera) < world::cellDistance(b.cell, camera);
     });
     std::size_t bytes = 0, n = 0;
-    for (; n < ready_.size(); ++n) {
+    for (; uploadBudget != 0 && n < ready_.size(); ++n) {
         CellMesh& m = ready_[n];
         State& s = cells_.at(key(m.cell));
         if (s.requested != m.lod) continue;  // duplicate completion after a cancelled request
@@ -224,7 +235,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         }
         if (s.requested != kNone) ++stats_.pending;
         settled = settled && s.resident == s.target && s.requested == kNone;
-        if (s.target == 0) startupReady_ = startupReady_ && s.resident == s.target;
+        if (stage && neededAtStartup(s)) startupReady_ = startupReady_ && s.resident == s.target;
     }
     idle_ = settled;
     if (!stage) startupReady_ = idle_;
@@ -268,7 +279,9 @@ bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) cons
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage,
                       std::size_t budget, const CellCoverage& covered) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
-    for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height, stage ? 5000.0 : world::kFarRange[0]) : std::vector<world::FarTile>{}) {
+    constexpr double kStartupDetail = 1500.0;
+    for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height,
+            stage ? kStartupDetail : world::kFarRange[0], stage) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }
@@ -279,7 +292,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             const auto it = farTiles_.find(m.tile.key());
             if (it == farTiles_.end() || it->second.tile.level < 0 || it->second.resident) return true;
             const std::size_t size = m.mesh.bytes();
-            if (bytes > 0 && bytes + size > budget) return false;
+            if (budget == 0 || (bytes > 0 && bytes + size > budget)) return false;
             bytes += size;
             it->second.resident = true, it->second.requested = false;
             out.farUploads.push_back(std::move(m));
@@ -316,5 +329,10 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
         ++it;
     }
     for (auto& [k, s] : farTiles_)  // the unwanted ones kept: unmarked for the next frame
-        if (s.tile.level < 0) s.tile.level = -1 - s.tile.level, settled = false;
+        if (s.tile.level < 0) {
+            s.tile.level = -1 - s.tile.level;
+            // Startup only waits for current coverage. Older coverage may depend
+            // on detail that will enter the queue after the first scene frame.
+            if (!stage) settled = false;
+        }
 }

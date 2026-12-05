@@ -72,9 +72,9 @@ public:
     // at once; drawn in the camera pass only, where the cells do not draw (uFarClip).
     void uploadFar(const world::FarTile& tile, const pack::Mesh& mesh);
     void evictFar(std::uint64_t key);
-    void stream(std::size_t budget, double seconds, const CellMeshes::TargetLod& target) {
+    void stream(std::size_t budget, double seconds, glm::dvec2 camera) {
         now_ = seconds;
-        cells_.stream(budget, plants_, now_, target);
+        cells_.stream(budget, plants_, now_, camera);
     }
     bool fadingCells() const { return cells_.fading() || farFading_; }
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the

@@ -87,9 +87,18 @@ void CellMeshes::install(Queued& q, Instancing& plants, double now) {
     plants.uploadCell(q.cell, lod, q.plants, now, fade);
 }
 
-void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, const TargetLod& target) {
+void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera) {
+    // The world has handed these meshes over as resident coverage. Keep uploading
+    // them until evicted or replaced, even if a camera jump changed the target LOD.
+    const auto distance = [&](grid::CellCoord c) {
+        const glm::dvec2 lo = grid::cellOrigin(c);
+        const glm::dvec2 delta = glm::clamp(camera, lo, lo + grid::kCellSize) - camera;
+        return glm::dot(delta, delta);
+    };
+    std::stable_sort(queue_.begin(), queue_.end(), [&](const Queued& a, const Queued& b) {
+        return distance(a.cell) < distance(b.cell);
+    });
     std::erase_if(queue_, [&](Queued& q) {
-        if (target(q.cell) != q.mesh.lod) return false;
         const std::size_t total = q.data.bytes();
         if (q.done < total) {
             if (budget == 0) return false;

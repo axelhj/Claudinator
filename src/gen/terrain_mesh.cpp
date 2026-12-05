@@ -27,15 +27,16 @@ int terrainQuads(int lod) { return kQuads[std::size_t(std::clamp(lod, 0, 2))]; }
 float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
-                int lod, const CityGround* city) {
+                int lod, const CityGround* city, TerrainSurface* surface) {
     // Coarse grids smooth cliffs away, so uv.x carries the slope 4 m across (as 1 - normal.y)
     // for the shader's rock; LOD0's own normals are fine enough.
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, terrainQuads(lod), skirtDepth(lod),
-                    lod > 0 ? 4.0 : 0.0, city);
+                    lod > 0 ? 4.0 : 0.0, city, true, surface);
 }
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
-                     int n, float skirtDown, double fineStep, const CityGround* city) {
+                     int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
+                     TerrainSurface* surface) {
     const int m = n + 3;  // one ring outside the square for normals
     const double step = size / n;
     std::vector<double> h(std::size_t(m) * m);
@@ -74,24 +75,91 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         return verts[std::size_t(j) * (n + 1) + std::size_t(i)];
     };
 
+    // Sample only the added points on cell edges. The interior retains its coarse
+    // triangulation and the two quads either side of an edge reuse its samples.
+    const int parts = stitchCells ? int(step / kTerrainEdgePitch) : 1;
+    const int stride = stitchCells ? int(grid::kCellSize / step) : n;
+    const int samples = n * parts + 1;
+    std::array<std::vector<float>, 2> edgeHeights;
+    if (parts > 1)
+        for (int axis = 0; axis < 2; ++axis) {
+            auto& heights = edgeHeights[std::size_t(axis)];
+            heights.resize(std::size_t(n / stride + 1) * samples);
+            for (int line = 0; line <= n / stride; ++line)
+                for (int k = 1; k < samples; ++k) {
+                    if (k % parts == 0) continue;
+                    const double along = k * kTerrainEdgePitch, across = line * grid::kCellSize;
+                    const glm::dvec2 p = origin + (axis == 0 ? glm::dvec2(across, along) : glm::dvec2(along, across));
+                    heights[std::size_t(line * samples + k)] = float(island.ground(p));
+                }
+        }
+    const auto mixVertex = [](const Vertex& a, const Vertex& b, float t) {
+        Vertex v = a;
+        v.pos = glm::mix(a.pos, b.pos, t);
+        v.normal = glm::normalize(glm::mix(a.normal, b.normal, t));
+        v.uv = glm::mix(a.uv, b.uv, t);
+        return v;
+    };
+    const auto edgePoint = [&](const Vertex& a, const Vertex& b, int k, int count) {
+        if (k == count) return b;
+        Vertex v = mixVertex(a, b, float(k) / float(count));
+        const int axis = a.pos.x == b.pos.x ? 0 : 1;
+        const int line = int((axis == 0 ? v.pos.x : v.pos.z) / grid::kCellSize);
+        const int along = int(v.pos[axis == 0 ? 2 : 0] / kTerrainEdgePitch);
+        v.pos.y = edgeHeights[std::size_t(axis)][std::size_t(line * samples + along)];
+        return v;
+    };
+    const auto stitched = [&](const std::array<Vertex, 3>& corners, const std::array<int, 3>& spans) {
+        int split = -1, splitCount = 0;
+        for (int k = 0; k < 3; ++k)
+            if (spans[k] > 1) split = k, ++splitCount;
+        if (splitCount == 0) {
+            out.insert(out.end(), corners.begin(), corners.end());
+            return;
+        }
+        const Vertex centre = splitCount == 1 ? corners[(split + 2) % 3] :
+            mixVertex(mixVertex(corners[0], corners[1], .5f), corners[2], 1.0f / 3.0f);
+        for (int k = 0; k < 3; ++k) {
+            if (splitCount == 1 && k != split) continue;
+            const Vertex& a = corners[k];
+            const Vertex& b = corners[(k + 1) % 3];
+            Vertex prev = a;
+            for (int j = 1; j <= spans[k]; ++j) {
+                const Vertex next = edgePoint(a, b, j, spans[k]);
+                out.insert(out.end(), {centre, prev, next});
+                prev = next;
+            }
+        }
+    };
     out.reserve(out.size() + std::size_t(n) * n * 6 + std::size_t(n) * 24);
+    if (surface) surface->quadOffsets.reserve(std::size_t(n) * n + 1);
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {  // counter-clockwise seen from above
+            if (surface) surface->quadOffsets.push_back(out.size());
             const Vertex &a = at(i, j), &b = at(i + 1, j), &c = at(i + 1, j + 1), &d = at(i, j + 1);
-            out.insert(out.end(), {a, d, b, b, d, c});
+            if (parts == 1) out.insert(out.end(), {a, d, b, b, d, c});
+            else {
+                stitched({a, d, b}, {i % stride == 0 ? parts : 1, 1, j % stride == 0 ? parts : 1});
+                stitched({b, d, c}, {1, (j + 1) % stride == 0 ? parts : 1, (i + 1) % stride == 0 ? parts : 1});
+            }
         }
+    if (surface) surface->quadOffsets.push_back(out.size());
 
     // Skirts: a vertical strip under each edge, facing out of the cell, shaded like the
     // terrain above it.
     const float depth = skirtDown;
     const auto skirt = [&](auto edge, glm::vec3 outward) {
         for (int k = 0; k < n; ++k) {
-            const Vertex &p = edge(k), &q = edge(k + 1);
-            Vertex pd = p, qd = q;
-            pd.pos.y -= depth;
-            qd.pos.y -= depth;
-            tri(out, p, q, qd, outward);
-            tri(out, p, qd, pd, outward);
+            Vertex p = edge(k);
+            for (int j = 1; j <= parts; ++j) {
+                const Vertex q = edgePoint(edge(k), edge(k + 1), j, parts);
+                Vertex pd = p, qd = q;
+                pd.pos.y -= depth;
+                qd.pos.y -= depth;
+                tri(out, p, q, qd, outward);
+                tri(out, p, qd, pd, outward);
+                p = q;
+            }
         }
     };
     skirt([&](int k) -> const Vertex& { return at(k, 0); }, {0, 0, -1});

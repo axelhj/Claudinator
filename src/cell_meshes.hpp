@@ -12,8 +12,6 @@
 #include "instancing.hpp"
 #include "vertex_pack.hpp"
 
-#include <functional>
-
 #include <glm/glm.hpp>
 
 #include <cstdint>
@@ -40,10 +38,9 @@ class CellMeshes {
 public:
     void upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar);
     void evict(grid::CellCoord cell, Instancing& plants);
-    // Uploads up to `budget` bytes of queued meshes in order. Complete meshes replace
+    // Uploads up to `budget` bytes of queued meshes, nearest first. Complete meshes replace
     // the old ones once the initial fade from far coverage finishes. `now` is the fade clock.
-    using TargetLod = std::function<int(grid::CellCoord)>;
-    void stream(std::size_t budget, Instancing& plants, double now, const TargetLod& target);
+    void stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera);
     bool fading() const { return fading_; }
     bool busy() const { return !queue_.empty() || fading_; }  // shots wait for this
     int queued() const { return int(queue_.size()); }

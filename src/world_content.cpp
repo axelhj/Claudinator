@@ -28,7 +28,7 @@ public:
             std::vector<Vertex> ground;
             const double size = world::kFarTile[std::size_t(tile.level)];
             gen::addTerrainPatch(ground, plan_.island(), tile.origin(), size, world::kFarQuads,
-                                 tile.level ? 200.0f : 60.0f, 0.0);
+                                 tile.level ? 200.0f : 60.0f, 0.0, nullptr, tile.level == 0);
             if (tile.level == 0 && plan_.showcase() == town::Showcase::Airports) {
                 MeshBuilder mesh(ground);
                 mesh.surface = {Material::Asphalt, {0.64f, 0.64f, 0.64f}};

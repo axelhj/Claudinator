@@ -18,7 +18,7 @@ using drape::P2;
 using drape::clip;
 using drape::cross;
 
-// The cell's terrain grid at the LOD, as addTerrain builds it (heights and vertex normals).
+// The LOD0 height grid under the crop plants.
 struct TerrainGrid {
     int n;
     double step;
@@ -37,10 +37,6 @@ struct TerrainGrid {
         const double fx = p.x / step - i, fy = p.y / step - j;
         const double a = H(i, j), b = H(i + 1, j), c = H(i + 1, j + 1), d = H(i, j + 1);
         return fx + fy <= 1.0 ? a + (b - a) * fx + (d - a) * fy : c + (d - c) * (1.0 - fx) + (b - c) * (1.0 - fy);
-    }
-    glm::vec3 normal(int i, int j) const {
-        return glm::normalize(glm::vec3(float(H(i - 1, j) - H(i + 1, j)), float(2.0 * step),
-                                        float(H(i, j - 1) - H(i, j + 1))));
     }
 };
 
@@ -113,16 +109,15 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
         }
 }
 
-void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+               const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell);
     const double lift = lod == 0 ? 0.04 : lod == 1 ? 0.1 : 0.3;
-    std::optional<TerrainGrid> tg;
     forEachField(plan, cell, [&](const CropField& fl) {
-        if (!tg) tg.emplace(plan.island(), o, lod);
         const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
         std::vector<P2> local;
         for (const P2 p : fl.poly) local.push_back(p - o);
-        drape::polygon(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
+        drape::polygon(out, surface, local, lift, [&](P2 p, double y, glm::vec3 n) {
             const P2 w = p + o - fl.site;
             return Vertex{{float(p.x), float(y), float(p.y)}, n, {float(glm::dot(w, fl.across)), float(glm::dot(w, fl.along))},
                           tint, std::uint32_t(Material::Crop), 0};
@@ -191,10 +186,10 @@ void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCo
     });
 }
 
-void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+               const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
     const double lift = lod == 0 ? 0.05 : lod == 1 ? 0.12 : 0.32;  // just over the crop fields
-    std::optional<TerrainGrid> tg;
     constexpr double half = town::kTrackHalf;
     const auto normal = [](P2 d) {
         const double len = glm::length(d);
@@ -227,8 +222,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                                              std::pair{P2(1, 1), P2(1, 0)}, std::pair{P2(1, 0), P2(0, 0)}})
                     if (local.size() >= 3) local = clip(local, e0 * grid::kCellSize, e1 * grid::kCellSize, -1.0);
                 if (local.size() < 3) return;
-                if (!tg) tg.emplace(plan.island(), o, lod);
-                drape::polygon(out, *tg, local, lift, [&](P2 p, double y, glm::vec3 n) {
+                drape::polygon(out, surface, local, lift, [&](P2 p, double y, glm::vec3 n) {
                     const P2 w = p + o;
                     const float tint = 0.88f + 0.25f * float(noise::gradient(seed, w / 22.0));
                     return Vertex{{float(p.x), float(y), float(p.y)}, n, glm::vec2(w), glm::vec3(tint),

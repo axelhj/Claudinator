@@ -285,11 +285,12 @@ std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int l
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
-    addTerrain(v, plan.island(), cell, lod, &city);
+    TerrainSurface surface(v, terrainQuads(lod), grid::kCellSize);
+    addTerrain(v, plan.island(), cell, lod, &city, &surface);
     tintGroundCover(v, plan, cell);
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);
-    if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod);
-    addTracks(v, plan, cell, lod);
+    if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
+    addTracks(v, plan, cell, lod, surface);
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);

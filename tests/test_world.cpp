@@ -85,6 +85,34 @@ TEST_CASE("metro streaming requests near detail directly during warmup and play"
     }
 }
 
+TEST_CASE("startup prefetch keeps queued meshes and can present while older coverage lingers") {
+    struct QuickWorld final : WorldContent {
+        const town::Plan& plan() const override { return plan42(); }
+        grid::Bounds bounds() const override { return {glm::ivec2(24)}; }
+        bool urban(glm::dvec2) const override { return false; }
+        CellMesh makeCell(grid::CellCoord c, int lod) const override { return {c, lod, {}, {}}; }
+        FarMesh makeFar(const FarTile& t) const override { return {t, {}}; }
+    };
+    World w(std::make_shared<QuickWorld>(), 2);
+    const glm::dvec2 first(-128.0, 128.0), second(2800.0, 128.0);
+    for (int i = 0; i < 10; ++i) {
+        const auto ch = w.update(first, 0, true);
+        CHECK(ch.uploads.empty());
+        CHECK(ch.farUploads.empty());
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_FALSE(w.startupReady());
+    for (const glm::dvec2 at : {first, second}) {
+        for (int i = 0; i < 200 && (i == 0 || !w.startupReady()); ++i) {
+            w.update(at, 1 << 20, true);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK(w.startupReady());
+        CHECK_FALSE(w.idle());
+        CHECK(w.residentLod(grid::cellAt(at.x, at.y)) == 0);
+    }
+}
+
 TEST_CASE("cell distance is to the nearest point of the cell") {
     CHECK(cellDistance({0, 0}, {100.0, 100.0}) == 0.0);
     CHECK(cellDistance({1, 0}, {0.0, 100.0}) == doctest::Approx(256.0));

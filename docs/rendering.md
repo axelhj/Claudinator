@@ -38,7 +38,7 @@ to 1,000 km at altitude. Terrain vertices carry forest and crop colours.
 The coarser tile levels average woodland density over each vertex footprint.
 The canopy colour shades forested rock as well as grass. Use
 `megacity-parks-300km` and `megacity-parks-1000km` to inspect that colour from
-the camera at those ranges.
+the camera at those ranges. [300 km forest capture](checkpoints/137-forest.png).
 Each metro has a filtered land-cover image in world coordinates. It stores
 regional park footprints and estimated hardscape coverage. The same parks
 reserve land in the local layout and supply the woodland generator. This
@@ -59,10 +59,20 @@ and `--lod-tint` to see cell levels.
 The scheduler requests each cell at its target level. The renderer keeps an installed
 mesh until the replacement finishes uploading and the previous transition completes.
 Far terrain covers cells until their first mesh finishes uploading and fading in.
+The nearest fallback tiles and all cell terrain levels share 8 m height samples
+along the cell boundaries. Coarse meshes add triangles around those boundaries
+and keep their original grid spacing in the interior. Forest coverage shades
+the fallback terrain at its actual elevation. Far roads, crop surfaces and
+farm tracks follow the triangles of the terrain they cover.
 Overlapping far tiles use a shared screen-space mask in the depth and colour
 passes. Finer coverage grows over 650 ms while coarser terrain fills the
 remaining pixels. An outgoing fine tile fades back into its replacement.
 Reversed Z and camera-relative positions keep distant views precise.
+
+Startup waits for nearby walkable cells and a coarse view to the horizon.
+The rest of the terrain and city detail streams during play. During fast
+travel, the streamer requests fallback coverage inside the cell rings and
+gives uploads near the current camera priority.
 
 `town_generation` provides the plan and mesh data. A [content source](../src/world_content.cpp)
 supplies cells and far tiles to `town_stream`. The app passes loaded data and
@@ -75,7 +85,8 @@ GPU residency and passes. See [far coverage](../src/far_mask.hpp) and
 Compare street-level captures with the [environment inspection views](environment.md#roads)
 and use the [recorded flyover conditions](performance.md) for streaming comparisons.
 Add `--capture-fades` to a flyover with `--shot` to save a sequence while cell
-meshes are fading. Use the same path with `--time 60` and `--time 480` to
+meshes are fading. `--flyover-fast` runs the descent at 8 km/s to test coverage
+when the camera outruns detailed generation. Use `--time 60` and `--time 480` to
 compare window light and shadow continuity. The seed 42 descent recordings show
   the warm window pattern at night and the ground and building handoff by day.
   [Daylight capture](checkpoints/90-fade-day.png) ? [Night capture](checkpoints/90-fade-night.png) ?

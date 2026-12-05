@@ -1,7 +1,7 @@
 // Clip and drape convex polygons on the same triangles as addTerrainPatch.
 #pragma once
 
-#include "scene.hpp"
+#include "gen/terrain_mesh.hpp"
 
 #include <algorithm>
 #include <array>
@@ -26,15 +26,11 @@ inline std::vector<P2> clip(const std::vector<P2>& poly, P2 a, P2 b, double sign
     return out;
 }
 
-struct Corner {
-    P2 p;
-    int i, j;
-};
-
 // Convex polygon `local` (cell-local, either winding) draped on the grid's triangles, `lift`
 // above; vertex(p, y, n) makes each vertex.
-template <typename Grid, typename F>
-void polygon(std::vector<Vertex>& out, const Grid& g, const std::vector<P2>& local, double lift, F&& vertexAt) {
+template <typename F>
+void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vector<P2>& local, double lift, F&& vertexAt) {
+    if (g.quadOffsets.empty()) return;
     P2 pl(1e9), ph(-1e9);
     for (const P2 p : local) pl = glm::min(pl, p), ph = glm::max(ph, p);
     const bool flip = cross(local[1] - local[0], local[2] - local[0]) > 0.0;
@@ -42,27 +38,27 @@ void polygon(std::vector<Vertex>& out, const Grid& g, const std::vector<P2>& loc
     const int qj0 = std::max(0, int(std::floor(pl.y / g.step))), qj1 = std::min(g.n - 1, int(std::floor(ph.y / g.step)));
     for (int j = qj0; j <= qj1; ++j)
         for (int i = qi0; i <= qi1; ++i) {
-            // The terrain's two triangles of this quad (see addTerrain).
-            const Corner A{P2(i, j) * g.step, i, j}, B{P2(i + 1, j) * g.step, i + 1, j};
-            const Corner C{P2(i + 1, j + 1) * g.step, i + 1, j + 1}, D{P2(i, j + 1) * g.step, i, j + 1};
-            for (const auto& t : {std::array<Corner, 3>{A, D, B}, std::array<Corner, 3>{B, D, C}}) {
-                const double s = cross(t[1].p - t[0].p, t[2].p - t[0].p);
+            const auto quad = std::size_t(j * g.n + i);
+            for (auto k = g.quadOffsets[quad]; k < g.quadOffsets[quad + 1]; k += 3) {
+                const std::array<Vertex, 3> t{g.vertices[k], g.vertices[k + 1], g.vertices[k + 2]};
+                const auto xz = [](const Vertex& v) { return P2(v.pos.x, v.pos.z); };
+                const std::array<P2, 3> x{xz(t[0]), xz(t[1]), xz(t[2])};
+                const double s = cross(x[1] - x[0], x[2] - x[0]);
                 std::vector<P2> piece = local;
                 for (int e = 0; e < 3 && piece.size() >= 3; ++e)
-                    piece = clip(piece, t[std::size_t(e)].p, t[std::size_t((e + 1) % 3)].p, s);
+                    piece = clip(piece, x[std::size_t(e)], x[std::size_t((e + 1) % 3)], s);
                 if (piece.size() < 3) continue;
                 const auto vertex = [&](P2 p) {
-                    const double w1 = cross(p - t[0].p, t[2].p - t[0].p) / s;
-                    const double w2 = cross(t[1].p - t[0].p, p - t[0].p) / s, w0 = 1.0 - w1 - w2;
-                    const double y = w0 * g.H(t[0].i, t[0].j) + w1 * g.H(t[1].i, t[1].j) + w2 * g.H(t[2].i, t[2].j) + lift;
-                    const glm::vec3 n = glm::normalize(float(w0) * g.normal(t[0].i, t[0].j) +
-                                                       float(w1) * g.normal(t[1].i, t[1].j) +
-                                                       float(w2) * g.normal(t[2].i, t[2].j));
+                    const double w1 = cross(p - x[0], x[2] - x[0]) / s;
+                    const double w2 = cross(x[1] - x[0], p - x[0]) / s, w0 = 1.0 - w1 - w2;
+                    const double y = w0 * t[0].pos.y + w1 * t[1].pos.y + w2 * t[2].pos.y + lift;
+                    const glm::vec3 n = glm::normalize(float(w0) * t[0].normal +
+                                                       float(w1) * t[1].normal + float(w2) * t[2].normal);
                     return vertexAt(p, y, n);
                 };
                 const Vertex v0 = vertex(piece[0]);
-                for (std::size_t k = 1; k + 1 < piece.size(); ++k) {
-                    const Vertex v1 = vertex(piece[k]), v2 = vertex(piece[k + 1]);
+                for (std::size_t p = 1; p + 1 < piece.size(); ++p) {
+                    const Vertex v1 = vertex(piece[p]), v2 = vertex(piece[p + 1]);
                     if (flip) out.insert(out.end(), {v0, v2, v1});
                     else out.insert(out.end(), {v0, v1, v2});
                 }

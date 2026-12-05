@@ -30,9 +30,12 @@ struct CropField {
 // Every crop field reaching into the cell (not pasture).
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn);
 
-void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+struct TerrainSurface;
+void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+               const TerrainSurface& surface);
 // The farm tracks (town::Track) through the cell, draped the same way: dirt wheel ruts.
-void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+               const TerrainSurface& surface);
 // The crop plants on the rows (LOD 0 only, drawn within kGrassFar like grass): greens a head
 // every 0.55 m on each row, wheat and hay clumps of stalks (hay shorter) over two rows.
 // None on the roads through the cell (`roads`).

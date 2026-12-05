@@ -1,6 +1,7 @@
 // Far ground (world.hpp): which far tiles, their terrain, their streaming.
 #include "rng.hpp"
 #include "gen/distant_building.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "world.hpp"
 #include "shared_plan.hpp"
 
@@ -166,6 +167,36 @@ TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving"
             CHECK(v.uv.y == 0.0f);
         }
         CHECK(samples > 100);
+    }
+}
+
+TEST_CASE("near fallback terrain shares the detailed height profile at internal cell edges") {
+    const auto& plan = plan42();
+    const world::FarTile tile{0, -3, 2};
+    const auto coarse = world::farTerrain(plan, tile);
+    REQUIRE_FALSE(coarse.empty());
+    const auto corner = tile.origin() + glm::dvec2(grid::kCellSize);
+    const auto cell = grid::cellAt(corner.x, corner.y);
+    std::map<float, float> boundary;
+    for (const Vertex& v : coarse) {
+        if (v.material != std::uint32_t(Material::Ground) || v.pos.x != grid::kCellSize ||
+            v.pos.z < grid::kCellSize || v.pos.z > 2.0 * grid::kCellSize) continue;
+        const auto z = v.pos.z - float(grid::kCellSize);
+        const auto [it, fresh] = boundary.try_emplace(z, v.pos.y);
+        if (!fresh) it->second = std::max(it->second, v.pos.y);
+    }
+    REQUIRE(boundary.size() == 33);
+    for (int lod = 0; lod < gen::kLodCount; ++lod) {
+        std::vector<Vertex> fine;
+        gen::addTerrain(fine, plan.island(), cell, lod);
+        REQUIRE_FALSE(fine.empty());
+        int samples = 0;
+        for (const Vertex& v : fine)
+            if (v.pos.x == 0.0f && std::abs(v.pos.y - plan.island().ground(corner + glm::dvec2(0, v.pos.z))) < .01f) {
+                CHECK(boundary.at(v.pos.z) == v.pos.y);
+                ++samples;
+            }
+        CHECK(samples >= 33);
     }
 }
 

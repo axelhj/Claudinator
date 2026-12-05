@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "shared_plan.hpp"
 
@@ -24,6 +25,29 @@ std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
 }
 
 }  // namespace
+
+TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitched quad") {
+    const terrain::Island island(42);
+    std::vector<Vertex> v;
+    TerrainSurface surface(v, terrainQuads(2), grid::kCellSize);
+    addTerrain(v, island, {-3, 2}, 2, nullptr, &surface);
+    REQUIRE_FALSE(v.empty());
+    REQUIRE(surface.quadOffsets[1] > 6);
+    const std::size_t start = v.size();
+    const float lift = .3f;
+    drape::polygon(v, surface, {{0, 0}, {0, 32}, {32, 32}, {32, 0}}, lift,
+                   [](glm::dvec2 p, double y, glm::vec3 normal) {
+                       return Vertex{{float(p.x), float(y), float(p.y)}, normal, {}, {}, 0, 0};
+                   });
+    // Cover the whole quad and look for each piece just above its terrain triangle.
+    for (std::size_t k = 0; k < surface.quadOffsets[1]; ++k) {
+        const auto p = v[k].pos;
+        const auto matched = [&](const Vertex& q) {
+            return q.pos.x == p.x && q.pos.z == p.z && std::abs(q.pos.y - p.y - lift) < .001f;
+        };
+        CHECK(std::any_of(v.begin() + std::ptrdiff_t(start), v.end(), matched));
+    }
+}
 
 TEST_CASE("ground: the plaza is level and joins the terrain smoothly") {
     const terrain::Island island(42);
@@ -52,7 +76,7 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
             addTerrain(a, island, c, lod);
             addTerrain(b, island, {c.x + 1, c.z}, lod);
             const int n = terrainQuads(lod);
-            CHECK(a.size() == std::size_t(n * n * 6 + 4 * n * 6));
+            CHECK(a.size() >= std::size_t(n * n * 6 + 4 * 32 * 6));
             for (const Vertex& v : a) {
                 CHECK(std::isfinite(v.pos.y));
                 CHECK(v.pos.x >= 0.0f);
@@ -61,8 +85,11 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
                 CHECK(v.material == std::uint32_t(Material::Ground));
             }
             const auto east = edgeHeights(a, size), west = edgeHeights(b, 0.0f);
-            CHECK(east.size() == std::size_t(n + 1));
+            CHECK(east.size() == 33);
             CHECK(east == west);
+            std::vector<Vertex> mixed;
+            addTerrain(mixed, island, {c.x + 1, c.z}, (lod + 1) % kLodCount);
+            CHECK(east == edgeHeights(mixed, 0.0f));
         }
     }
     // Ground triangles face up.
@@ -82,7 +109,7 @@ TEST_CASE("terrain mesh: the deep sea is empty, coarser LODs are smaller") {
     std::vector<Vertex> l0, l2;
     addTerrain(l0, island, {0, 0}, 0);
     addTerrain(l2, island, {0, 0}, 2);
-    CHECK(l2.size() * 10 < l0.size());
+    CHECK(l2.size() * 4 < l0.size());
 }
 
 TEST_CASE("buildings stand on level pads on dry, gentle ground") {

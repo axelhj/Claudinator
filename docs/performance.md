@@ -95,6 +95,18 @@ is 5.5 s. A repeat with the finished borough layout reached the first presented
 frame in 8.09 s, with the plan ready in 3.03 s and far coverage ready 2.07 s into
 initial streaming.
 
+On the RTX 3050 Laptop GPU, the next seed 42 comparison timed the first
+presented gameplay frame with `--play --frames 1`. The default town went from
+24.92 s to 7.01 s and the mainland megacity from 24.94 s to 4.96 s with
+`--region 1 --view megacity`. Initial streaming and presentation took 1.07 s
+and 1.03 s respectively. The regional plans took 4.96 s and 2.93 s.
+
+At 8 km/s, the mainland descent averaged 157 FPS at 1920 × 1080 with a
+14.67 ms p99. The camera reaches the city while the detailed cells are still
+loading. [Frame during the handoff](checkpoints/137-fast-fade-1.png).
+The live street pass at the same resolution averaged 75 FPS with a 16.03 ms
+p99. [Street capture](checkpoints/137-street.png).
+
 Run `--seed 42 --flyover --shot PATH` and add `--view megacity` for the
 megacity. The road run used a temporary camera along 1 km from arc length
 120 m. Pending cells include queued work, generation and meshes awaiting

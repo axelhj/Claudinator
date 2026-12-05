@@ -138,3 +138,21 @@ while reducing both draw calls and full material shading in dense views.
 The bank pivot used by fixed-wing aircraft also rotated the helicopter's
 camera anchor. Keeping its chase offset upright passes the low-speed
 regional-edge position check across a near-vertical pitch change.
+
+## First-frame coverage and full streaming need separate checks
+
+The first frame needs walkable ground nearby and a coarse view to the horizon.
+Waiting for every visible tile at its target level added about 18 to 20 seconds
+to the measured seed 42 starts. An outgoing tile can also be waiting for cells
+whose requests start after the first frame. Startup now checks its own coverage
+and lets ordinary streaming finish those transitions. Zero-budget prefetch
+keeps finished jobs queued until the renderer is ready to receive them.
+
+## Terrain fades need matching geometry at cell edges
+
+The masks can partition pixels during the handoff, but a height difference
+still exposes a step. Shared edge samples line up the nearest fallback and
+each cell level. The interiors keep their wider grid spacing.
+Road ribbons, fields and tracks need the same triangles to stay on the ground.
+Dark canopy cover works at the underlying terrain height. Uploading the nearest
+still-valid meshes first makes the same fallback useful when the camera reverses.

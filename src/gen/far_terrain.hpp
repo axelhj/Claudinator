@@ -20,8 +20,7 @@ struct FarTile {
     friend bool operator==(const FarTile&, const FarTile&) = default;
 };
 // A far tile's terrain and coarse landmarks, standing in for what the cells would
-// draw: tinted by the crop of each farm field, and where forest grows darker and raised by
-// its canopy (gen::kCanopyHeight).
+// draw, with crop colours and forest cover. Near tiles match detailed terrain at cell edges.
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
 // The far ground's tint at p: 1 on grass, crop over grass albedo, forest green; and the
 // forest's density there.

@@ -1,13 +1,11 @@
 // town: window, GL 4.6 core context, input, ImGui overlay, main loop. Flags: options.hpp.
 // Controls (CLAUDE.md): click to capture the mouse (Esc frees it, menu.hpp) or hold the right
-// button to look; fly with WASD, Q/E, Shift, wheel = speed; Tab: third person (play.hpp) and
-// back; M the map (map_view.hpp); F5 reloads shaders.
+// button to look; fly with WASD, Q/E, Shift, wheel = speed; Tab toggles third person, M the map, F5 shaders.
 #include "app_window.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "game_session.hpp"
 #include "ticket_menu.hpp"
-#include "gl.hpp"
 #include "hud.hpp"
 #include "input.hpp"
 #include "loading.hpp"
@@ -129,8 +127,9 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FadeCapture fadeCapture;
-    const auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
-    for (long frame = 0; running && frame != opt.frames; ++frame) {
+    auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
+    if (opt.fastFlyover) path.speed = 8000.0f;
+    for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
         World& world = game->world;
         Play& play = game->play;
         glm::vec2 mouseDelta{0.0f};

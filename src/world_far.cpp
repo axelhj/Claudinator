@@ -37,12 +37,14 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
-    gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f, 0.0);
+    gen::TerrainSurface surface(out, kFarQuads, size);
+    gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f,
+                         0.0, nullptr, t.level == 0, &surface);
     if (out.empty()) return out;
     // Tint and canopy on the grid points (skirts share their edge's).
     struct Look {
         glm::vec3 tint;
-        float raise, paved, forest;
+        float paved, forest;
     };
     std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
     for (int j = 0; j <= kFarQuads; ++j)
@@ -52,18 +54,24 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest, step) : glm::vec3(1.0f);
             const bool paved = gen::pavedDistrict(plan.metro().district(p));
             const float pave = paved ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
-            const float raise = t.level < 2 ? gen::kCanopyHeight * glm::smoothstep(0.5f, 0.9f, forest) : 0.0f;
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, raise, pave, forest};
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, pave, forest};
         }
+    const auto mixLook = [](const Look& a, const Look& b, float t) {
+        return Look{glm::mix(a.tint, b.tint, t), glm::mix(a.paved, b.paved, t), glm::mix(a.forest, b.forest, t)};
+    };
+    const auto look = [&](int x, int z) -> const Look& { return looks[std::size_t(z * (kFarQuads + 1) + x)]; };
     for (Vertex& v : out) {
-        const int i = std::clamp(int(std::lround(v.pos.x / step)), 0, kFarQuads), j = std::clamp(int(std::lround(v.pos.z / step)), 0, kFarQuads);
-        const Look& l = looks[std::size_t(j * (kFarQuads + 1) + i)];
-        v.color = l.tint, v.pos.y += l.raise;
+        const glm::vec2 at = glm::clamp(glm::vec2(v.pos.x, v.pos.z) / float(step), glm::vec2(0), glm::vec2(kFarQuads));
+        const glm::ivec2 lo = glm::min(glm::ivec2(at), glm::ivec2(kFarQuads - 1));
+        const glm::vec2 f = at - glm::vec2(lo);
+        const Look l = mixLook(mixLook(look(lo.x, lo.y), look(lo.x + 1, lo.y), f.x),
+                               mixLook(look(lo.x, lo.y + 1), look(lo.x + 1, lo.y + 1), f.x), f.y);
+        v.color = l.tint;
         v.uv.x = l.forest;
         v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);
-    gen::addFarRoads(out, plan, t.origin(), size, kFarQuads, t.level == 0);
+    gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     if (t.level >= 2) return out;
     // Both tile scales reuse the placement used by the streamed cells. At the
     // broader scale a seeded subset retains the outline without dense blocks.
