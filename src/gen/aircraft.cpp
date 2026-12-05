@@ -170,14 +170,24 @@ std::vector<Vertex> craftGear(Craft c) {
         return out;
     }
     const float top = c == Craft::Cessna ? 0.85f : c == Craft::Jet ? 0.9f : 1.15f;
-    const float noseR = s.wheelR * 0.8f;
-    rod(out, {0.0f, top, s.nose.z}, {0.0f, noseR, s.nose.z}, 0.05f, kMetal);
-    wheel(out, {0.0f, noseR, s.nose.z}, noseR, 0.08f);
-    for (const float side : {1.0f, -1.0f}) {
-        const glm::vec3 w(side * s.mainL.x, s.wheelR, s.mainL.z);
-        rod(out, {side * 0.5f, top, s.mainL.z}, w, 0.05f, kMetal);
-        wheel(out, w, s.wheelR, 0.1f);
+    for (int i = 0; i < kCraftWheels; ++i) {
+        const glm::vec3 axle = craftWheel(s, i).axle();
+        const float inboard = i == 0 ? 0.0f : i == 1 ? 0.5f : -0.5f;
+        rod(out, {inboard, top, axle.z}, axle, 0.05f, kMetal);
     }
+    return out;
+}
+
+CraftWheel craftWheel(const CraftSpec& s, int index) {
+    if (index == 0) return {s.nose, s.wheelR * 0.8f, 0.08f};
+    glm::vec3 contact = s.mainL;
+    if (index == 2) contact.x = -contact.x;
+    return {contact, s.wheelR, 0.10f};
+}
+
+std::vector<Vertex> craftTyre(const CraftWheel& tyre) {
+    Out out;
+    wheel(out, tyre.axle(), tyre.radius, tyre.halfWidth);
     return out;
 }
 

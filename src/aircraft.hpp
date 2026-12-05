@@ -24,6 +24,7 @@
 #include "terrain.hpp"
 
 #include <glm/glm.hpp>
+#include <array>
 #include <glm/gtc/quaternion.hpp>
 
 namespace phys {
@@ -78,7 +79,12 @@ public:
     glm::dvec3 door() const;                     // where the pilot steps out (world, on the ground)
     gen::Craft craft() const { return craft_; }
     const gen::CraftSpec& spec() const { return spec_; }
+    glm::vec3 rollCentre() const;              // model-space centre of mass
     JPH::BodyID id() const { return body_; }
+    static constexpr float kFlatRadius = 0.55f;
+    int wheelOnRay(glm::vec3 from, glm::vec3 dir, float& distance) const;
+    void puncture(int wheel);
+    bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
 
 private:
     struct Pose {
@@ -103,6 +109,7 @@ private:
     float collective_ = .5f, reverse_ = 0.0f, rudder_ = 0.0f;
     int wheels_ = 0;
     bool crashed_ = false, gearDown_ = true;
+    std::array<bool, gen::kCraftWheels> flat_{};
 };
 
 }  // namespace phys

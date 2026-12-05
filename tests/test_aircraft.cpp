@@ -28,11 +28,17 @@ bool run(phys::World& w, phys::Aircraft& a, const phys::FlightInput& in, float s
 TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only") {
     for (const gen::Craft c : {gen::Craft::Cessna, gen::Craft::Jet, gen::Craft::Fighter, gen::Craft::Heli}) {
         CAPTURE(int(c));
-        const auto body = gen::craftBody(c), gear = gen::craftGear(c), prop = gen::craftProp(c);
+        const auto body = gen::craftBody(c), prop = gen::craftProp(c);
+        auto gear = gen::craftGear(c);
+        if (c != gen::Craft::Heli)
+            for (int i = 0; i < gen::kCraftWheels; ++i) {
+                const auto tyre = gen::craftTyre(gen::craftWheel(gen::craftSpec(c), i));
+                gear.insert(gear.end(), tyre.begin(), tyre.end());
+            }
         CHECK(body.size() > 100);
         CHECK(gear.size() > 30);
         CHECK(prop.empty() == (c != gen::Craft::Cessna && c != gen::Craft::Heli));
-        for (const auto* m : {&body, &gear, &prop}) {
+        for (const auto* m : std::array<const std::vector<Vertex>*, 3>{&body, &gear, &prop}) {
             if (m->empty()) continue;
             CHECK(m->size() % 3 == 0);
             mesh_checks::checkValid(*m, 0.3f);
@@ -42,6 +48,33 @@ TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only"
         for (const Vertex& v : gear) lowest = std::min(lowest, v.pos.y);
         CHECK(lowest == doctest::Approx(0.0f).epsilon(0.02));
     }
+}
+
+TEST_CASE("aircraft: an exposed tyre can deflate and retracted tyres are out of the way") {
+    phys::World world;
+    const auto& island = plan42().island();
+    phys::Aircraft a(world, gen::Craft::Cessna, island, {0.0, 1300.0, 0.0}, 0.0f);
+    const auto tyre = gen::craftWheel(a.spec(), 1);
+    const auto axle = glm::vec3(a.worldPoint(tyre.axle()));
+    const glm::vec3 from = axle + glm::vec3(3.0f, tyre.radius * .8f, 0);
+    constexpr glm::vec3 left(-1.0f, 0, 0);
+    float reach = 2.5f;
+    CHECK(a.wheelOnRay(from, left, reach) == -1);
+    reach = 4.0f;
+    REQUIRE(a.wheelOnRay(from, left, reach) == 1);
+    CHECK(reach == doctest::Approx(3.0f - tyre.halfWidth));
+    a.puncture(1);
+    CHECK(a.flat(1));
+    CHECK_FALSE(a.flat(0));
+    CHECK_FALSE(a.flat(2));
+    reach = 4.0f;
+    CHECK(a.wheelOnRay(from, left, reach) == -1);
+    const auto com = world.bodies().GetCenterOfMassPosition(a.id());
+    CHECK(com.GetY() - a.precisePosition().y == doctest::Approx(a.spec().wingCentre.y));
+    a.toggleGear();
+    a.fly({}, 2.0f);
+    reach = 4.0f;
+    CHECK(a.wheelOnRay(axle + glm::vec3(3, 0, 0), left, reach) == -1);
 }
 
 TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears top speed, crashes into the ground") {

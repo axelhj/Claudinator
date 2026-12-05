@@ -39,6 +39,12 @@ public:
     void toggleGear();
     void fly(float dt);  // before the steps of a frame
     void afterStep();
+    struct WheelHit {
+        phys::Aircraft* aircraft;
+        int wheel;
+        float distance;
+    };
+    std::optional<WheelHit> wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const;
     // Where the flown plane crashed and its velocity, once (it is no longer flown).
     std::optional<std::pair<glm::dvec3, glm::vec3>> takeCrash();
     void fires(std::vector<fx::Source>& out) const;  // the wrecks burn

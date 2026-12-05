@@ -13,8 +13,13 @@ bool Play::shoot(const Camera& camera, bool held) {
     const glm::vec3 from = player_->feet() + glm::vec3(0, 1.4f, 0) + dir * 0.35f;
     JPH::BodyID body;
     glm::vec3 target;
-    if (!world_.castRay(camera.pos, dir, weapons::spec(inventory_.selected()).range, body, target))
-        target = camera.pos + dir * weapons::spec(inventory_.selected()).range;
+    const weapons::Id weapon = inventory_.selected();
+    const auto& spec = weapons::spec(weapon);
+    if (!world_.castRay(camera.pos, dir, spec.range, body, target))
+        target = camera.pos + dir * spec.range;
+    if (spec.group > 1 && weapon != weapons::Id::Flame && weapon != weapons::Id::Rocket)
+        if (const auto wheel = planes_.wheelOnRay(camera.pos, dir, glm::distance(camera.pos, target)))
+            target = camera.pos + dir * (wheel->distance + 0.04f);
     return fire(from, glm::dot(target - from, dir) > 0.2f ? glm::normalize(target - from) : dir, held);
 }
 
@@ -51,7 +56,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         cars_.vehicles(vs);
         traffic_.vehicles(vs);
         for (phys::Vehicle* v : vs)
-            if (const int w = v->wheelOnRay(from, dir, range); w >= 0) {
+            if (const int w = v->wheelOnRay(from, dir, tyre ? tyre->distance : range); w >= 0) {
                 v->puncture(w);
                 return;
             }
@@ -69,6 +74,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
         if (flame) {
             cars_.ignite(id);
             traffic_.ignite(id);
+        const auto tyre = planes_.wheelOnRay(from, dir, range);
         } else if (spec.group > 1) {
             JPH::BodyInterface& bi = world_.bodies();
             bi.AddImpulse(id, phys::toJolt(dir * (kShotImpulse * 20.0f * spec.oomph)), JPH::RVec3(point.x, point.y, point.z));
@@ -77,6 +83,11 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     }
 }
 
+        if (tyre) {
+            tyre->aircraft->puncture(tyre->wheel);
+            particles_.impact(glm::dvec3(from + dir * tyre->distance), dir);
+            return;
+        }
 void Play::rocketBurst(glm::vec3 at) {
     particles_.burst(glm::dvec3(at));
     blasts_.push_back(at);

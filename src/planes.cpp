@@ -95,6 +95,14 @@ void Planes::afterStep() {
     for (Plane& p : planes_) p.craft->afterStep();
 }
 
+std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const {
+    std::optional<WheelHit> hit;
+    for (const Plane& p : planes_)
+        if (const int wheel = p.craft->wheelOnRay(from, dir, distance); wheel >= 0)
+            hit = WheelHit{p.craft.get(), wheel, distance};
+    return hit;
+}
+
 std::optional<std::pair<glm::dvec3, glm::vec3>> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
@@ -132,9 +140,17 @@ void Planes::draws(float alpha, std::vector<AircraftDraw>& out) const {
         const glm::vec3 axis = a.heli() ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);  // a rotor turns about y
         d.joints[1] = body * glm::translate(glm::mat4(1.0f), s.prop) * glm::rotate(glm::mat4(1.0f), a.propAngle(), axis) *
                       glm::translate(glm::mat4(1.0f), -s.prop);
-        const glm::vec3 pivot(0.0f, s.hullCentre.y, s.mainL.z);  // the gear folds up into the belly
+        const glm::vec3 pivot = s.gearPivot();
         d.joints[2] = body * glm::translate(glm::mat4(1.0f), pivot) * glm::scale(glm::mat4(1.0f), glm::vec3(a.gear())) *
                       glm::translate(glm::mat4(1.0f), -pivot);
+        for (int i = 0; i < gen::kCraftWheels; ++i) {
+            glm::mat4& joint = d.joints[std::size_t(3 + i)];
+            joint = d.joints[2];
+            if (!a.flat(i)) continue;
+            const glm::vec3 axle = gen::craftWheel(s, i).axle();
+            joint = glm::translate(glm::scale(glm::translate(joint, axle),
+                {1.0f, phys::Aircraft::kFlatRadius, phys::Aircraft::kFlatRadius}), -axle);
+        }
         out.push_back(d);
     }
 }
@@ -161,7 +177,8 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
     const float size = a->craft() == gen::Craft::Cessna || a->heli() ? 1.0f : 1.6f;
-    camera.place(a->precisePosition(alpha) + glm::dvec3(-dir * (15.0f * size) + glm::vec3(0.0f, 3.5f * size, 0.0f)));
+    const glm::vec3 pivot = glm::mat3(b) * a->rollCentre();
+    camera.place(a->precisePosition(alpha) + glm::dvec3(pivot - dir * (15.0f * size) + glm::vec3(0.0f, 2.3f * size, 0.0f)));
     camera.yaw = y;
     camera.pitch = p;
 }

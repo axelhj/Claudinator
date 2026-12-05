@@ -1,5 +1,6 @@
 #include "follow_camera.hpp"
 #include "gen/building.hpp"
+#include "gen/airfield.hpp"
 #include "gen/cell.hpp"
 #include "physics.hpp"
 #include "plan.hpp"
@@ -281,6 +282,41 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
         for (int i = 0; i < 300 && play.health() > 0.0f; ++i) play.update({}, {}, 1.0f / 60.0f, camera);
         CHECK(play.deaths() == 1);
     }
+}
+
+TEST_CASE("play: shooting a fighter tyre from the apron deflates that wheel") {
+    const auto& plan = plan42();
+    const auto base = std::find_if(plan.airfields().begin(), plan.airfields().end(),
+                                   [](const town::Airfield& field) { return field.military; });
+    REQUIRE(base != plan.airfields().end());
+    const auto hangar = gen::hangarOf(*base);
+    const auto centre = base->at(hangar.u, hangar.front - 25.0);
+    const glm::dvec2 right(-base->side.y, base->side.x);
+    const auto at = centre + right * 6.0 + base->side;
+    Play play(plan, nullptr);
+    Camera camera;
+    play.spawn(at, 0.0f);
+    for (int i = 0; i < 2500 && !play.settled(); ++i) {
+        play.update({}, {}, phys::World::kStep, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.settled());
+    std::vector<AircraftDraw> planes;
+    play.planes(planes);
+    REQUIRE_FALSE(planes.empty());
+    const auto& plane = planes.front();
+    REQUIRE(plane.craft == gen::Craft::Fighter);
+    const auto wheel = gen::craftWheel(gen::craftSpec(plane.craft), 1);
+    const auto axle = plane.origin + glm::dvec3(plane.joints[3 + 1] * glm::vec4(wheel.axle(), 1));
+    camera.place(glm::dvec3(play.drawnFeet()) + glm::dvec3(0, 1.4, 0));
+    camera.lookAt(glm::vec3(axle));
+    play.setAiming(true);
+    REQUIRE(play.shoot(camera));
+    planes.clear();
+    play.planes(planes);
+    REQUIRE_FALSE(planes.empty());
+    CHECK(glm::length(glm::vec3(planes.front().joints[4][1])) == doctest::Approx(phys::Aircraft::kFlatRadius));
+    CHECK(glm::length(glm::vec3(planes.front().joints[5][1])) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every carriageway") {

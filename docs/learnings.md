@@ -79,3 +79,12 @@ brakes stopped the five body types in 35.7–38.2 m. An early grip increase
 also changed acceleration into a bump and made the coupe jump too far.
 Applying the stronger longitudinal grip only during service braking
 preserved the existing bump behaviour.
+
+## Landing gear rays need to work from both camera and muzzle
+
+The aircraft uses simulated spring contacts for its tyres, so its
+physics body ray cannot hit them. The bullet and the camera aim query
+the same posed wheel geometry, then compare the hit with the first
+solid obstacle. Each tyre has its own pose for deflation. The chase
+camera follows the roll centre at wing height so banks read around
+the airframe.

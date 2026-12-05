@@ -43,12 +43,12 @@ inline glm::mat4 movedJoint(glm::mat4 m, glm::vec3 t) {
 }
 
 // An aircraft (gen/aircraft.hpp) drawn the same way: joints relative to origin, the body, the
-// propeller and the landing gear (shrunk to nothing when raised).
+// propeller, gear struts and tyres.
 struct AircraftDraw {
     gen::Craft craft = gen::Craft::Cessna;
     bool burnt = false;
     glm::dvec3 origin{0.0};
-    std::array<glm::mat4, 3> joints{};
+    std::array<glm::mat4, 3 + gen::kCraftWheels> joints{};
 };
 
 // A train (trains.hpp): its cars, the leading one first (the last is a head car turned round).

@@ -2,8 +2,7 @@
 // two engines at the tail, a T-tail), a fighter (delta wing, one fin, a bubble canopy) and the
 // news helicopter (a rounded cabin, a tail boom, skids, a two-blade rotor spun about y).
 // Model space as the cars': +z forward, +y up, +x the left wing; standing on its wheels on
-// y = 0. Three meshes each, drawn as joints (Renderer::setAircraft): the body, the propeller
-// (spun about the hub, none on jets) and the landing gear (scaled away when retracted).
+// y = 0. The body, propeller, gear struts and tyres have separate draw joints.
 // The spec carries what the flight model needs (phys::Aircraft).
 #pragma once
 
@@ -31,9 +30,18 @@ struct CraftSpec {
     glm::vec3 door{0.0f};                 // the player gets in and out here (beside it, on the ground)
     glm::vec3 eye{0.0f};                  // the pilot's eye (first person, car_camera.hpp)
     std::vector<glm::vec3> probes;        // nose, tail, wing tips, belly: what hits the ground
+    glm::vec3 gearPivot() const { return {0.0f, hullCentre.y, mainL.z}; }
 };
 CraftSpec craftSpec(Craft c);
 
+inline constexpr int kCraftWheels = 3;
+struct CraftWheel {
+    glm::vec3 contact;
+    float radius, halfWidth;
+    glm::vec3 axle() const { return contact + glm::vec3(0, radius, 0); }
+};
+CraftWheel craftWheel(const CraftSpec& spec, int index);
+std::vector<Vertex> craftTyre(const CraftWheel& wheel);
 std::vector<Vertex> craftBody(Craft c);
 std::vector<Vertex> craftProp(Craft c);  // empty if none
 std::vector<Vertex> craftGear(Craft c);

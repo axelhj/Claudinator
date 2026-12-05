@@ -113,7 +113,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             add(gen::craftBody(d.craft), 0);
             add(gen::craftProp(d.craft), 1);
             add(gen::craftGear(d.craft), 2);
-            s.init(v, 3);
+            if (d.craft != gen::Craft::Heli) {
+                const auto spec = gen::craftSpec(d.craft);
+                for (int i = 0; i < gen::kCraftWheels; ++i) add(gen::craftTyre(gen::craftWheel(spec, i)), 3 + i);
+            }
+            s.init(v, int(d.joints.size()));
         }
         Batch& b = batches[key];
         b.origins.push_back(d.origin);

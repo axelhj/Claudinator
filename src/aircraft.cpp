@@ -30,11 +30,11 @@ Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island
     JPH::StaticCompoundShapeSettings shape;
     shape.AddShape(toJolt(spec_.hullCentre), JPH::Quat::sIdentity(), new JPH::BoxShape(toJolt(spec_.hullHalf), 0.05f));
     shape.AddShape(toJolt(spec_.wingCentre), JPH::Quat::sIdentity(), new JPH::BoxShape(toJolt(spec_.wingHalf), 0.05f));
-    // The centre of mass between the wheels, so the nose wheel carries kNoseShare of the weight.
+    // Keep the longitudinal balance on the undercarriage and bank around the fuselage
+    // near the wing root.
     const JPH::RefConst<JPH::Shape> boxes = shape.Create().Get();
-    const glm::vec3 com(0.0f, spec_.hullCentre.y, spec_.mainL.z + kNoseShare * (spec_.nose.z - spec_.mainL.z));
     const JPH::RefConst<JPH::Shape> placed =
-        JPH::OffsetCenterOfMassShapeSettings(toJolt(com) - boxes->GetCenterOfMass(), boxes).Create().Get();
+        JPH::OffsetCenterOfMassShapeSettings(toJolt(rollCentre()) - boxes->GetCenterOfMass(), boxes).Create().Get();
     JPH::BodyCreationSettings body(placed, JPH::RVec3(pos.x, pos.y + 0.02f, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw), JPH::EMotionType::Dynamic, layers::kMoving);
     body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
@@ -51,6 +51,11 @@ Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island
 Aircraft::~Aircraft() {
     world_.bodies().RemoveBody(body_);
     world_.bodies().DestroyBody(body_);
+}
+
+glm::vec3 Aircraft::rollCentre() const {
+    const float y = heli() ? spec_.hullCentre.y : spec_.wingCentre.y;
+    return {0.0f, y, glm::mix(spec_.mainL.z, spec_.nose.z, kNoseShare)};
 }
 
 Aircraft::Pose Aircraft::read() const {
@@ -131,8 +136,10 @@ void Aircraft::gearForces() {
     fwd = glm::normalize(fwd);
     const float speed = glm::length(velocity());
     const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));  // right: toward -x
-    for (const Leg& l : legs) {
-        const glm::dvec3 top = cur_.pos + glm::dvec3(cur_.rot * (l.at + glm::vec3(0.0f, spec_.strut - rest, 0.0f)));
+    for (int i = 0; i < gen::kCraftWheels; ++i) {
+        const Leg& l = legs[i];
+        const float sag = flat(i) ? gen::craftWheel(spec_, i).radius * (1.0f - kFlatRadius) : 0.0f;
+        const glm::dvec3 top = cur_.pos + glm::dvec3(cur_.rot * (l.at + glm::vec3(0.0f, spec_.strut - rest + sag, 0.0f)));
         const float h = groundAt(top), d = top.y - h;
         if (d >= spec_.strut) continue;
         ++wheels_;
@@ -144,14 +151,53 @@ void Aircraft::gearForces() {
         const glm::vec3 fw = l.nose ? glm::vec3(fwd.x * std::cos(steer) + fwd.z * std::sin(steer), 0.0f, fwd.z * std::cos(steer) - fwd.x * std::sin(steer)) : fwd;
         const glm::vec3 lw(fw.z, 0.0f, -fw.x);
         const float grip = l.share * m / dt * 0.5f;
-        const float sideGrip = n * (heli() ? .85f : .63f);
+        const float sideGrip = n * (flat(i) ? .22f : heli() ? .85f : .63f);
         const float lat = std::clamp(-glm::dot(vp, lw) * grip, -sideGrip, sideGrip);
         const float braking = in_.brake ? .74f : reverse_ == 0.0f && throttle_ < .015f ? .46f : .023f;
-        const float roll = heli() ? .6f : l.nose ? .023f : braking;
+        const float roll = flat(i) ? .16f : heli() ? .6f : l.nose ? .023f : braking;
         const float lon = std::clamp(-glm::dot(vp, fw) * grip, -roll * n, roll * n);
         const glm::vec3 f = glm::vec3(0.0f, n, 0.0f) + lw * lat + fw * lon;
         bi.AddForce(body_, toJolt(f), JPH::RVec3(top.x, h, top.z));
     }
+}
+
+int Aircraft::wheelOnRay(glm::vec3 from, glm::vec3 dir, float& distance) const {
+    if (heli() || gear_ < 0.05f) return -1;
+    const glm::quat inverse = glm::conjugate(cur_.rot);
+    const glm::vec3 pivot = spec_.gearPivot();
+    const glm::vec3 local = pivot + (inverse * glm::vec3(glm::dvec3(from) - cur_.pos) - pivot) / gear_;
+    const glm::vec3 ray = inverse * dir / gear_;
+    const glm::vec2 along(ray.y, ray.z);
+    const float a = glm::dot(along, along);
+    int hit = -1;
+    for (int i = 0; i < gen::kCraftWheels; ++i) {
+        const gen::CraftWheel wheel = gen::craftWheel(spec_, i);
+        const glm::vec3 offset = local - wheel.axle();
+        const float radius = wheel.radius * (flat(i) ? kFlatRadius : 1.0f);
+        float near = 0.0f, far = distance;
+        if (std::abs(ray.x) > 1e-6f) {
+            const float p = (-wheel.halfWidth - offset.x) / ray.x, q = (wheel.halfWidth - offset.x) / ray.x;
+            near = std::max(near, std::min(p, q));
+            far = std::min(far, std::max(p, q));
+        } else if (std::abs(offset.x) > wheel.halfWidth) continue;
+        const glm::vec2 across(offset.y, offset.z);
+        const float c = glm::dot(across, across) - radius * radius;
+        if (a > 1e-8f) {
+            const float b = glm::dot(across, along), disc = b * b - a * c;
+            if (disc < 0.0f) continue;
+            const float root = std::sqrt(disc);
+            near = std::max(near, (-b - root) / a);
+            far = std::min(far, (-b + root) / a);
+        } else if (c > 0.0f) continue;
+        if (near <= far) hit = i, distance = near;
+    }
+    return hit;
+}
+
+void Aircraft::puncture(int wheel) {
+    if (heli() || wheel < 0 || wheel >= gen::kCraftWheels || flat(wheel)) return;
+    flat_[std::size_t(wheel)] = true;
+    world_.bodies().ActivateBody(body_);
 }
 
 void Aircraft::probes() {
