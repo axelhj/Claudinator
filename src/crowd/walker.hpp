@@ -47,6 +47,7 @@ public:
 
     Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t seed);
     void update(const Threats& t, float dt);
+    void fleeFrom(glm::vec2 threat);
     // Out of any car's box (after update; see above).
     void keepOutOfCars(const Threats& t);
     // Knocked over now, thrown with `vel` (a shot, a shove from a sprinting player).

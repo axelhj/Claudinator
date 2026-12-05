@@ -116,3 +116,10 @@ The starter tables are created when a new game spawns the player.
 Military tables come from the airfield plan, so they are available on
 any route into the base. Both use the same tabletop dimensions, pickup
 reach and collision shape.
+
+## Flame needs its own sound and a reaction over time
+
+The shot event now plays a short hiss whose tail blends into the next
+pulse. A direct hit makes the target flee, and burning accumulates damage
+until the target falls. The minigun and flamethrower use distinct silhouettes
+at the table and in the hand.

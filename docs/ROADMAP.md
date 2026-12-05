@@ -14,7 +14,7 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 133.
+Last implemented step is 134.
 
 The world overhaul uses the seven photographs in `docs/example/` as art
 references. Seed 42 is the composition and performance reference. Every region

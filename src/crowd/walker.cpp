@@ -246,9 +246,7 @@ void Walker::update(const Threats& t, float dt) {
     }
     if (glm::length(t.alarm - pos_) < 10.0f) threat = t.alarm;
     if (threat.x < 1e8f) {
-        away_ = pos_ - threat;
-        if (glm::length(away_) < 1e-3f) away_ = rightOf(glm::vec2(std::sin(yaw_), -std::cos(yaw_)));
-        enter(WalkerState::Flee);
+        fleeFrom(threat);
         return;
     }
 
@@ -280,6 +278,13 @@ void Walker::update(const Threats& t, float dt) {
         dodge_ = std::max(dodge_ - 0.8f * dt, 0.0f);
     }
     if (state_ == WalkerState::Wait || state_ == WalkerState::Walk || state_ == WalkerState::Dodge) walk(t, dt);
+}
+
+void Walker::fleeFrom(glm::vec2 threat) {
+    if (down()) return;
+    away_ = pos_ - threat;
+    if (glm::length(away_) < 1e-3f) away_ = rightOf(glm::vec2(std::sin(yaw_), -std::cos(yaw_)));
+    enter(WalkerState::Flee);
 }
 
 anim::MotionInput Walker::motion() const {

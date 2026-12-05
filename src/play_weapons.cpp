@@ -67,7 +67,7 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     Rng spread(rng::hash(plan_.seed(), shots_, int(lastWeapon_)));
     for (int i = 0; i < spec.rays; ++i) {
         const glm::vec3 ray = glm::normalize(dir + spec.spread * (right * spread.uniform(-1, 1) + up * spread.uniform(-1, 1)));
-        strike(from, ray, spec, flame);
+        strike(from, flame && i == 0 ? dir : ray, spec, flame);
     }
     return true;
 }
@@ -77,7 +77,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     glm::vec3 point;
     const bool any = world_.castRay(from, dir, spec.range, id, point);
     const float range = any ? glm::distance(from, point) : spec.range;
-    if (flame) particles_.stream(glm::dvec3(from), dir, range);
+    if (flame && range > 0.6f) particles_.stream(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
     if (!flame && spec.group > 1) {
         const auto tyre = planes_.wheelOnRay(from, dir, range);
         std::vector<phys::Vehicle*> vs;
@@ -97,7 +97,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     if (!any) return;
     const std::uint64_t kind = world_.userData(id) & phys::tag::kKind;
     if ((kind == phys::tag::kPerson || kind == phys::tag::kLimb) && crowd_) {
-        if (flame) crowd_->ignite(id);
+        if (flame) crowd_->ignite(id, from);
         else {
             const bool bullet = lastWeapon_ != weapons::Id::Knife;
             if (crowd_->hit(id, point, dir * (kShotImpulse * spec.oomph), bullet) && bullet)

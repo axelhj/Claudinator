@@ -85,7 +85,17 @@ void Crowd::update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const s
         if (p.walker.knockedThisFrame()) t.alarm = p.walker.pos();
     JPH::BodyInterface& bi = world_.bodies();
     for (Person& p : people_) {
-        p.burning = std::max(0.0f, p.burning - dt);
+        if (p.burning > 0.0f) {
+            p.burnDamage += 0.40f * std::min(p.burning, dt);
+            p.burning = std::max(0.0f, p.burning - dt);
+            if (p.burnDamage >= 1.0f && !p.incapacitated) {
+                p.incapacitated = true;
+                if (!p.doll) {
+                    p.walker.knock(p.walker.velocity() * 0.45f);
+                    fall(p);
+                }
+            }
+        }
         if (p.doll) {  // the ragdoll has the body until it lies still
             const glm::vec3 h = p.doll->hips();
             p.walker.lie({h.x, h.z});
@@ -159,10 +169,13 @@ void Crowd::rise(Person& p) {
     bi.AddBody(p.body, JPH::EActivation::DontActivate);
 }
 
-void Crowd::ignite(JPH::BodyID id) {
+void Crowd::ignite(JPH::BodyID id, glm::vec3 source) {
     for (Person& p : people_)
-        if (p.body == id) {
+        if (p.body == id || (p.doll && p.doll->part(id) >= 0)) {
             p.burning = 4.0f;
+            p.burnDamage += 0.085f;
+            p.hostility = 0.0f;
+            p.walker.fleeFrom({source.x, source.z});
             return;
         }
 }
@@ -177,7 +190,8 @@ void Crowd::blast(glm::vec3 at, float radius) {
 void Crowd::fires(std::vector<fx::Source>& out) const {
     for (const Person& p : people_)
         if (p.burning > 0.0f)
-            out.push_back({{p.walker.pos().x, p.y + .7f, p.walker.pos().y}, {}, .35f, .9f});
+            out.push_back({p.doll ? glm::dvec3(p.doll->hips()) : glm::dvec3(p.walker.pos().x, p.y + .7f, p.walker.pos().y),
+                           {}, .35f, .9f});
 }
 
 bool Crowd::hit(JPH::BodyID id, glm::vec3 point, glm::vec3 impulse, bool bullet) {

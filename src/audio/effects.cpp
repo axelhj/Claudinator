@@ -33,6 +33,16 @@ float Gunshot::sample(float t) {
     return std::clamp(crack + boom + thud + tail, -1.0f, 1.0f);
 }
 
+FlameJet::FlameJet(std::uint64_t seed) : OneShot(seed, 0.145f) {}
+
+float FlameJet::sample(float t) {
+    const float noiseSample = noise();
+    const float air = upper_(noiseSample, 2850.0f) - lower_(noiseSample, 190.0f);
+    const float pulse = 0.85f + 2.4f * flutter_(noiseSample, 45.0f);
+    const float envelope = std::clamp(t / 0.027f, 0.0f, 1.0f) * std::clamp((0.145f - t) / 0.065f, 0.0f, 1.0f);
+    return air * envelope * pulse;
+}
+
 Thump::Thump(std::uint64_t seed, float strength) : OneShot(seed, 0.9f), strength_(std::clamp(strength, 0.0f, 1.0f)) {
     Rng r(rng::hash(seed, 0x7409));
     ring_[0] = r.uniform(380.0f, 520.0f);

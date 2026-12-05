@@ -191,6 +191,29 @@ TEST_CASE("walker: walks the loop, keeping right") {
     CHECK(minZ < 1.5f);
 }
 
+TEST_CASE("crowd: flame makes a pedestrian flee, collapse and stay down") {
+    static const People variants(42);
+    phys::World world;
+    JPH::BodyCreationSettings floor(new JPH::BoxShape(JPH::Vec3(50, 1, 50)), JPH::RVec3(0, -1, 0),
+                                    JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(floor, JPH::EActivation::DontActivate);
+    crowd::Crowd people(variants, world, 42);
+    people.setWalks(std::make_shared<traffic::Lanes>(loop()));
+    people.stepOut({10, 0, 0}, 0, 0);
+    JPH::BodyID body;
+    glm::vec3 hit;
+    REQUIRE(world.castRay({10, 1.2f, -3}, {0, 0, 1}, 5, body, hit));
+    people.ignite(body, {10, 1.2f, -3});
+    CHECK(people.walker(0).state() == WalkerState::Flee);
+    for (int i = 0; i < 720; ++i) {
+        people.update({10, 0, -3}, {}, {}, [](glm::dvec2) { return true; }, {}, phys::World::kStep, true);
+        world.step();
+        if (i == 179) CHECK(people.ragdolls() == 1);
+    }
+    CHECK(people.walker(0).down());
+    CHECK(people.ragdolls() == 1);
+}
+
 TEST_CASE("walker: waits at a crossing for a car, then goes") {
     Walker w(loop(), 0, 55.0, 2);
     std::vector<traffic::Obstacle> cars = {car({20, 4.5f}, {0, 0})};

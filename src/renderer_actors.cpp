@@ -4,6 +4,7 @@
 #include "gen/car.hpp"
 #include "mesh.hpp"
 #include "gen/fence.hpp"
+#include "gen/shapes.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -213,7 +214,12 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             mesh.surface = {Material::Rubber, glm::vec3(.18f)};
             if (d.id == Id::Knife) mesh.box({0, 0, .012f}, {.018f, .023f, .087f});
             else mesh.box({0, -.052f, .01f}, {.024f, .063f, .029f});
-            if (spec.heavy) {
+            if (rotary) {
+                mesh.box({0, -.02f, .066f}, {.13f, .105f, .232f});
+                const Surface steel{Material::Aluminum, {.27f, .30f, .29f}};
+                gen::tube(source, {{-.43f, 0, .114f, .114f}, {-.12f, 0, .114f, .114f}}, steel, 10);
+                mesh.box({0.096f, -.08f, .09f}, {.031f, .14f, .13f});
+            } else if (spec.heavy) {
                 mesh.box({0, -.043f, .13f}, {.046f, .056f, .15f});
                 mesh.box({0, -.04f, -.19f}, {.039f, .05f, .06f});
             }
@@ -227,17 +233,26 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                                              {.008f, .040f, -.268f}, {-.008f, .040f, -.268f}};
                 for (int i = 0; i < 4; ++i)
                     mesh.tri(corners[(i + 1) % 4], corners[i], {0, .027f, -.34f}, {0, 0}, {1, 0}, {.5f, 1});
-            } else mesh.box({0, .027f, -length * .7f}, {width, .035f, length});
+            } else if (!rotary && d.id != Id::Flame) mesh.box({0, .027f, -length * .7f}, {width, .035f, length});
             if (d.id == Id::Flame) {
-                mesh.surface = {Material::TrimPaint, {.55f, .24f, .08f}};
-                mesh.box({0, -.09f, -.16f}, {.09f, .06f, .19f});
+                const Surface steel{Material::Aluminum, {.30f, .27f, .23f}};
+                gen::tube(source, {{-1.10f, .025f, .052f, .052f}, {-.98f, .025f, .052f, .052f},
+                                   {-.92f, .025f, .033f, .033f}, {-.14f, .025f, .033f, .033f}}, steel, 10);
+                const Surface tank{Material::TrimPaint, {.57f, .25f, .07f}};
+                gen::tube(source, {{-.73f, -.09f, .054f, .040f}, {-.68f, -.09f, .095f, .074f},
+                                   {-.11f, -.09f, .095f, .074f}, {-.06f, -.09f, .054f, .040f}}, tank, 10);
             }
             const std::size_t bodyVertices = source.size();
-            if (rotary)
+            if (rotary) {
+                const Surface barrel{Material::Aluminum, {.38f, .41f, .40f}};
+                gen::tube(source, {{-1.05f, 0, .115f, .115f}, {-.98f, 0, .115f, .115f}}, barrel, 12);
+                gen::tube(source, {{-.51f, 0, .10f, .10f}, {-.46f, 0, .10f, .10f}}, barrel, 12);
                 for (int i = 0; i < 6; ++i) {
                     const float a = float(i) * 1.04719755f;
-                    mesh.box({.055f * std::cos(a), .055f * std::sin(a), -.52f}, {.012f, .012f, .21f});
+                    const float x = .085f * std::cos(a), y = .085f * std::sin(a);
+                    gen::tube(source, {{-1.17f, y, .024f, .024f, x}, {-.41f, y, .024f, .024f, x}}, barrel, 8);
                 }
+            }
             std::vector<anim::SkinVertex> vertices;
             for (std::size_t i = 0; i < source.size(); ++i) {
                 const Vertex& x = source[i];

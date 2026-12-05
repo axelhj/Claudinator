@@ -66,7 +66,7 @@ public:
     std::vector<weapons::Fired> takeShots() { return std::exchange(shots_, {}); }
     void weaponsDraws(std::vector<weapons::Draw>& out) const;
     int hostiles() const;
-    void ignite(JPH::BodyID id);
+    void ignite(JPH::BodyID id, glm::vec3 source);
     void blast(glm::vec3 at, float radius);
     void fires(std::vector<fx::Source>& out) const;
     // A driver out of a taken car: a new person at `feet` who walks off to the walkways.
@@ -92,7 +92,7 @@ private:
         std::uint64_t id;
         JPH::BodyID body;
         std::unique_ptr<phys::Ragdoll> doll;
-        float lying = 0.0f, burning = 0.0f;
+        float lying = 0.0f, burning = 0.0f, burnDamage = 0.0f;
         weapons::Id weapon = weapons::Id::Count;
         float hostility = 0.0f, nextShot = 0.0f, recoil = 0.0f;
         bool tookCar = false, incapacitated = false;

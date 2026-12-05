@@ -11,14 +11,15 @@ glm::vec3 feet(const Walker& w, float y) {
 
 void Crowd::provoke(glm::vec3 at) {
     for (Person& p : people_)
-        if (p.weapon != weapons::Id::Count && glm::distance(feet(p.walker, p.y), at) < 22.0f)
+        if (p.burning <= 0.0f && !p.incapacitated && p.weapon != weapons::Id::Count &&
+            glm::distance(feet(p.walker, p.y), at) < 22.0f)
             p.hostility = 8.0f;
 }
 
 void Crowd::updateHostility(Person& p, Threats& t, glm::vec3 player, float dt, traffic::Traffic* chase) {
     t.pursuit = glm::vec2(1e9f);
     t.pursuitStop = 0.0f;
-    if (p.weapon == weapons::Id::Count) return;
+    if (p.burning > 0.0f || p.weapon == weapons::Id::Count) return;
     const glm::vec2 to = p.walker.pos() - t.player;
     const float d = glm::length(to);
     const bool aimed = d > .1f && d < 24.0f && glm::dot(to / d, t.aim) > .985f;

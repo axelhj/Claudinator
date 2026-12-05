@@ -15,6 +15,8 @@ can still recover from other knockdowns.
 New games start facing two equipment tables at the town square with seven
 weapons. Each military base has a table by its gate with the rocket launcher,
 flamethrower and minigun. Walk up to a weapon to pick it up.
+The flamethrower reaches 18 m. People hit by the flames flee and eventually
+collapse from the burns.
 At 100 km/h, tapping a steering key makes a small correction. Holding it
 for about half a second gives the car the steering range for a swerve.
 Use S to brake while moving forward and Space for the rear handbrake.

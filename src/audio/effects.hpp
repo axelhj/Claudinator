@@ -52,6 +52,14 @@ private:
     double phase_ = 0.0;
 };
 
+class FlameJet : public OneShot {
+public:
+    explicit FlameJet(std::uint64_t seed);
+private:
+    float sample(float t) override;
+    LowPass upper_, lower_, flutter_;
+};
+
 class Thump : public OneShot {
 public:
     Thump(std::uint64_t seed, float strength);  // strength 0..1

@@ -56,6 +56,20 @@ TEST_CASE("babble: a deterministic, bounded voice in phrases, with the jaw in st
     CHECK(shut == 0.0f);
 }
 
+TEST_CASE("flame jet builds a sustained hiss with a soft tail") {
+    audio::FlameJet jet(42), repeat(42);
+    std::vector<float> samples(audio::kRate / 5), identical(samples.size());
+    jet.render(samples.data(), int(samples.size()));
+    repeat.render(identical.data(), int(identical.size()));
+    CHECK(samples == identical);
+    const auto at = [](float seconds) { return std::size_t(seconds * audio::kRate); };
+    const double steady = rms(samples, at(.035f), at(.04f));
+    CHECK(steady > .08);
+    CHECK(rms(samples, 0, at(.006f)) < .35 * steady);
+    CHECK(rms(samples, at(.155f), at(.04f)) == 0.0);
+    CHECK(jet.done());
+}
+
 TEST_CASE("babble: a higher pitch crosses zero more often") {
     const auto crossings = [](const std::vector<float>& s) {
         int n = 0;

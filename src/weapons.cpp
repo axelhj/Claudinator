@@ -21,7 +21,7 @@ constexpr std::array<Spec, kCount> kSpecs{{
     {"Pump shotgun",    4,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f},
     {"Auto shotgun",    4,  30, .30f, .12f, .12f,  42.0f,  .5f, 6, true,  true,   .76f},
     {"Rocket launcher", 5,   8, .96f, .02f, .14f, 180.0f, 1.0f, 1, false, true,   .6f},
-    {"Flamethrower",    5, 120, .08f, .10f, .02f,  10.0f,  .0f, 3, true,  true,   .5f},
+    {"Flamethrower",    5, 120, .08f, .07f, .02f,  18.0f,  .0f, 3, true,  true,   .5f},
     {"Minigun",         5, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f},
 }};
 
@@ -30,9 +30,10 @@ void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, in
     for (int i = first; i < end; ++i) {
         const double x = (double(i - first) - (end - first - 1) * 0.5) * 0.82;
         const Id id = Id(i);
-        const float thickness = id == Id::Knife ? .018f : id == Id::Rotary ? .067f :
-            id == Id::Flame ? .09f : id == Id::Rocket ? .08f : spec(id).heavy ? .051f : .024f;
-        out.push_back({id, table.base + right * x + glm::dvec3(0, kTableTop + thickness, 0), false, table.yaw + .55f});
+        const float thickness = id == Id::Knife ? .018f : id == Id::Rotary ? .13f :
+            id == Id::Flame ? .095f : id == Id::Rocket ? .08f : spec(id).heavy ? .051f : .024f;
+        const float angle = id == Id::Rotary || id == Id::Flame ? .95f : .55f;
+        out.push_back({id, table.base + right * x + glm::dvec3(0, kTableTop + thickness, 0), false, table.yaw + angle});
     }
 }
 
