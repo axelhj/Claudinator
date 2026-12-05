@@ -219,7 +219,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
                 const auto lo = side.frame.at(a, bottom - f.base, -.05f);
-                const auto hi = side.frame.at(b, top - f.base, -.23f);
+                const auto hi = side.frame.at(b, top - f.base, -kInteriorWallDepth);
                 block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
             };
             const float edge = std::min(f.facade.corner, side.width * .25f);

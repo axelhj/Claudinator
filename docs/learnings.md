@@ -96,3 +96,10 @@ pickup distance lets a standing player reach across the tabletop.
 Weapons remain accessible when each table is approached from the front.
 The held knife needs a pose that exposes the broad side of the blade in
 the eye camera and extends it beyond the hand from the chase camera.
+
+## Partitions and furniture need different wall clearances
+
+The furniture setback left a gap wherever a partition stopped at the
+same limit. The partition now reaches the interior face of the shell
+and respects the reserved stair opening. Pitch and bracing identify
+the open outbuildings as garages from the side.

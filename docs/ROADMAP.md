@@ -14,13 +14,12 @@ removed. Each step or lettered substep is sized for about 11 minutes or more.
 
 # Next
 
-Last implemented step is 130.
+Last implemented step is 131.
 
 ## Driving, flight and landscape playtest
 
 | Step | Scope and acceptance check |
 | --- | --- |
-| 131. House partitions and carports | Join the partitions to the outer walls and give open garages a recognisable roof and supports. Inspect bedroom windows and the carport at street distance. |
 | 132. Military airport marker | Mark the nearest military gate with a blue triangle on the compass and identify the military airfields on the full map. |
 
 The world overhaul uses the seven photographs in `docs/example/` as art

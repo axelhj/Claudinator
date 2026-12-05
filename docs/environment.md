@@ -114,6 +114,12 @@ industrial captures use the same seed and layout.
 
 [Highways](checkpoints/97-highways.png) · [Farms](checkpoints/97-farms.png) ·
 [Industry](checkpoints/97-industry.png) · [Shop signs](checkpoints/97-shops.png) ·
+## Houses and outbuildings
+
+House partitions meet the inside face of the exterior walls and leave
+clearance for the stairs. Open garages use pitched standing-seam roofs
+and braced posts.
+
 [Airports](checkpoints/97-airports.png) · [Dirt roads](checkpoints/97-dirt.png)
 
 ## Roads

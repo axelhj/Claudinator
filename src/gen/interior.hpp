@@ -53,5 +53,6 @@ InteriorLayout interiorLayout(const InteriorPlan& plan, int floor);
 std::vector<InteriorPart> interiorStairs(const InteriorPlan& plan, int from);
 InteriorGeometry interiorShell(const InteriorPlan& plan, int detail = 0);
 inline constexpr std::uint32_t kIndoorSurface = 0x7FFFE130u;
+inline constexpr float kInteriorWallDepth = .23f;
 
 }  // namespace gen

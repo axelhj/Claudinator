@@ -328,6 +328,13 @@ TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) a
         const std::vector<LocalBox> b = carportBoxes(p.shed);
         REQUIRE(b.size() == 5);
         CHECK(b.back().min.y == doctest::Approx(p.shed.eave));  // the roof over the posts, open under it
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        generateShed(m, p.shed, 2);
+        CHECK(std::any_of(mesh.begin(), mesh.end(), [&](const Vertex& v) {
+            return v.material == std::uint32_t(Material::StandingSeam) &&
+                   v.pos.y > b.back().max.y && v.normal.y > 0.6f && v.normal.y < 0.999f;
+        }));
     }
     CHECK(carports > 3);
 }

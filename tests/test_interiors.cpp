@@ -67,6 +67,23 @@ TEST_CASE("room layouts stay inside the floor and stairs reach its next storey")
     }
 }
 
+TEST_CASE("bedroom partitions meet the interior face of both outside walls") {
+    auto plan = sample(gen::BuildingType::Victorian, 42);
+    plan.stairs.reset();  // expose the partition along the side normally reserved for the stairwell
+    REQUIRE(plan.floors.size() > 1);
+    const auto& floor = plan.floors[1];
+    const auto shell = floor.bounds.inset(gen::kInteriorWallDepth);
+    const auto layout = gen::interiorLayout(plan, 1);
+    bool left = false, right = false;
+    for (const auto& part : layout.parts) {
+        if (!part.solid || part.hi.y - part.lo.y < 2.0f) continue;
+        left |= part.lo.x == shell.min.x;
+        right |= part.hi.x == shell.max.x;
+    }
+    CHECK(left);
+    CHECK(right);
+}
+
 TEST_CASE("a player climbs the stairs into the next storey") {
     const auto plan = sample(gen::BuildingType::Office, 42);
     REQUIRE(plan.stairs);

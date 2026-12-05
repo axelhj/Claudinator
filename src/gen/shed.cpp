@@ -52,26 +52,33 @@ std::vector<LocalBox> carportBoxes(const ShedParams& p) {
 
 void generateShed(MeshBuilder& m, const ShedParams& p, int lod) {
     const glm::vec2 c = p.box.centre(), h = p.box.size() * 0.5f;
-    if (p.carport) {  // four posts, a flat roof falling to the back, a fascia board
+    const bool ridgeX = p.front == 1 || p.front == 3;
+    if (p.carport) {
         m.surface = {Material::TrimPaint, p.wall.tint};
-        for (const LocalBox& b : carportBoxes(p)) {
-            if (b.min.y > 0.0f) break;  // the posts first
-            m.box((b.min + b.max) * 0.5f, (b.max - b.min) * 0.5f, kNoBottom);
+        const auto boxes = carportBoxes(p);
+        for (std::size_t i = 0; i + 1 < boxes.size(); ++i) {
+            const auto& b = boxes[i];
+            const glm::vec3 post = (b.min + b.max) * 0.5f;
+            m.box(post, (b.max - b.min) * 0.5f, kNoBottom);
+            const glm::vec3 axis = ridgeX ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
+            const float sign = glm::dot(post - glm::vec3(c.x, 0, c.y), axis) < 0.0f ? 1.0f : -1.0f;
+            const glm::vec3 joint(post.x, p.eave - 0.48f, post.z);
+            m.beam(joint, joint + axis * (sign * 0.54f) + glm::vec3(0, .48f, 0),
+                   {0.06f, 0, 0.06f}, {0, 0.09f, 0});
         }
-        m.surface = Surface{Material::StandingSeam, {0.36f, 0.37f, 0.39f}};
-        m.box({c.x, p.eave + 0.1f, c.y}, {h.x + 0.2f, 0.1f, h.y + 0.2f});
-        if (lod < 2) {
-            m.surface = {Material::TrimPaint, p.wall.tint};
-            m.trimBand(p.box.min - 0.2f, p.box.max + 0.2f, p.eave - 0.05f, p.eave + 0.22f, 0.03f);
-        }
+        const auto& roof = boxes.back();
+        m.box((roof.min + roof.max) * 0.5f, (roof.max - roof.min) * 0.5f, kAllFaces & ~kTop);
+        m.surface = {Material::StandingSeam, p.roof.tint * 0.76f};
+        const glm::vec2 along = ridgeX ? glm::vec2(0.20f, 0) : glm::vec2(0, 0.20f);
+        m.gableRoof(p.box.min - along, p.box.max + along, roof.max.y, .52f * p.rise,
+                    ridgeX, .20f, &p.wall);
         return;
     }
     m.surface = p.wall;
     m.box({c.x, p.eave * 0.5f, c.y}, {h.x, p.eave * 0.5f, h.y}, kNoBottom);
-    const bool alongX = p.front == 0 || p.front == 2;  // ridge runs front to back
     m.surface = p.roof;
     if (lod == 0) m.roofTrim = Surface{Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
-    m.gableRoof(p.box.min, p.box.max, p.eave, p.rise * (alongX ? h.x : h.y), !alongX, 0.2f, &p.wall);
+    m.gableRoof(p.box.min, p.box.max, p.eave, p.rise * (ridgeX ? h.y : h.x), ridgeX, 0.2f, &p.wall);
     m.roofTrim.reset();
     if (lod == 2) return;
     const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
