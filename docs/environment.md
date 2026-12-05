@@ -162,6 +162,7 @@ Inspect with `--view marina`, `--view motorboat`, or `--view sailboat`.
 
 ## Vehicle cameras and sound
 
+The helicopter chase camera keeps a level offset through steep pitch changes.
 A roadside camera stays at its planted point as a slow aircraft drifts nearby.
 Cockpit, side and chase views use precise positions near the region edges.
 Aircraft and motorboat engines follow their position in stereo and get quieter

@@ -132,3 +132,9 @@ over the complete ground surface. Cell terrain starts that blend as
 the smallest tree impostors fade, with a shared coverage query for
 the far tiles. This keeps tree placement and forest colour in agreement
 while reducing both draw calls and full material shading in dense views.
+
+## The helicopter chase offset stays level during a pitch change
+
+The bank pivot used by fixed-wing aircraft also rotated the helicopter's
+camera anchor. Keeping its chase offset upright passes the low-speed
+regional-edge position check across a near-vertical pitch change.

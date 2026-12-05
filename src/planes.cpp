@@ -177,7 +177,7 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     const float y = camYaw_ + lookYaw_, p = std::clamp(camPitch_ + lookPitch_ - 0.12f, -1.4f, 1.4f);
     const glm::vec3 dir(std::sin(y) * std::cos(p), std::sin(p), -std::cos(y) * std::cos(p));
     const float size = a->craft() == gen::Craft::Cessna || a->heli() ? 1.0f : 1.6f;
-    const glm::vec3 pivot = glm::mat3(b) * a->rollCentre();
+    const glm::vec3 pivot = a->heli() ? glm::vec3(0.0f, 1.2f, 0.0f) : glm::mat3(b) * a->rollCentre();
     camera.place(a->precisePosition(alpha) + glm::dvec3(pivot - dir * (15.0f * size) + glm::vec3(0.0f, 2.3f * size, 0.0f)));
     camera.yaw = y;
     camera.pitch = p;
