@@ -88,6 +88,9 @@ function(town_options target)
     $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
     "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
   target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+  if(target STREQUAL "town_shader_source")
+    return()
+  endif()
   target_precompile_headers(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>")
   if(NOT target STREQUAL "town_generation" AND NOT target STREQUAL "town_render" AND NOT target STREQUAL "town_stream")
     target_compile_definitions(${target} PRIVATE TOWN_PHYSICS_PCH)
@@ -120,8 +123,11 @@ add_library(town_stream STATIC src/world.cpp src/world_content.cpp src/vertex_pa
 target_link_libraries(town_stream PUBLIC town_generation)
 town_options(town_stream)
 
+add_library(town_shader_source STATIC src/shader_src.cpp)
+town_options(town_shader_source)
+
 add_library(townlib STATIC
-    src/shader_src.cpp src/shipping.cpp src/boats.cpp
+    src/shipping.cpp src/boats.cpp
     src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
@@ -139,7 +145,7 @@ add_library(town_render STATIC
     src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
     src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp
     src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp src/skinned.cpp)
-target_link_libraries(town_render PUBLIC town_generation glad stb)
+target_link_libraries(town_render PUBLIC town_generation glad stb PRIVATE town_shader_source)
 town_options(town_render)
 
 add_executable(town src/main.cpp src/app_window.cpp src/speaker.cpp src/sounds.cpp)
@@ -160,7 +166,7 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_steering.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
-target_link_libraries(town_tests PRIVATE townlib)
+target_link_libraries(town_tests PRIVATE townlib town_shader_source)
 target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
 # One ctest test per file (doctest's --source-file filter), so `ctest -j` runs files side by
