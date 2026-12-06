@@ -2,7 +2,5 @@
 /.cache/
 /bash.exe.stackdump
 /.tmp/
-/docs/cards/*
-!/docs/cards/.gitkeep
-/docs/example/
-/docs/issues/
+/docs/**/*
+/docs/*

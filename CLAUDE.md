@@ -31,6 +31,11 @@ index](#where-things-are) below. Keep articles current and short, with no step h
 - Measure Release performance at street level with live traffic, pedestrians, detailed
   buildings and trees. Aim for at least 100 FPS, with p99 frame time very close to the average.
   Use flyovers to check streaming.
+- Documentation and plans are handled in an external tool. The current documentation and plan
+  steps are located in docs. Read the INDEX.md to get a listing. Read individual markdown files
+  initially using subagent build context for the main agent. Interview the user about next steps,
+  how the plan steps can be grouped, suggest refinements if relevant and then build + verify using
+  tests and by taking shots.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```
