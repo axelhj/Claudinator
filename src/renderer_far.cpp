@@ -69,6 +69,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
         }
     const auto o = tile.origin();
     far_.emplace(tile.key(), FarVisual{tile, makeGpuMesh(mesh, {o.x, 0.0, o.y}, tile.level, true), now_, coverage});
+    farUploads_ += mesh.bytes();
     farCoverageChanged_ = true;
 }
 
@@ -181,7 +182,10 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         const GLint slack = glGetUniformLocation(program, "uShadowSlack");
         for (const auto& [dither, mesh] : fading) {
             const float weight = mesh->fadeWeight(now_);
-            const bool otherCaster = dither == 1 ? weight < .5f : weight >= .5f;
+            const auto key = grid::key(grid::cellAt(mesh->origin.x, mesh->origin.z));
+            const auto old = cells_.leaving().find(key);
+            const bool otherCaster = old != cells_.leaving().end() &&
+                mesh->lod > std::min(old->second.lod, cells_.cells().at(key).lod);
             const glm::vec3 colour = lodTint ? kLodTints[mesh->lod] : glm::vec3(1);
             glUniform3fv(tint, 1, glm::value_ptr(colour));
             glUniform1f(fade, weight);
@@ -226,9 +230,9 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint farLevel = glGetUniformLocation(program, "uFarTileLevel");
         glUniform2iv(glGetUniformLocation(program, "uFarTileOrigins"), GLsizei(farOrigins.size()), glm::value_ptr(farOrigins[0]));
-        glUniform3i(farMask, mask.x, mask.y, 1);
         for (const auto& [distance, visual] : visible) {
             const auto& mesh = visual->mesh;
+            glUniform3i(farMask, mask.x, mask.y, visual->tile.level + 1);
             glUniform1i(farLevel, visual->overlapping ? visual->tile.level : -1);
             glUniform3fv(offset, 1, glm::value_ptr(glm::vec3(mesh.origin - origin)));
             glVertexArrayVertexBuffer(vao_.get(), 0, mesh.buffer.get(), 0, sizeof(PackedVertex));

@@ -87,7 +87,8 @@ void CellMeshes::install(Queued& q, Instancing& plants, double now) {
     plants.uploadCell(q.cell, lod, q.plants, now, fade);
 }
 
-void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera) {
+std::size_t CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera) {
+    std::size_t uploaded = 0;
     // The world has handed these meshes over as resident coverage. Keep uploading
     // them until evicted or replaced, even if a camera jump changed the target LOD.
     const auto distance = [&](grid::CellCoord c) {
@@ -105,6 +106,7 @@ void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm:
             const std::size_t to = q.done + std::min(budget, total - q.done);
             uploadRange(q.mesh, q.data, q.done, to);
             budget -= to - q.done;
+            uploaded += to - q.done;
             q.done = to;
             if (q.done < total) return false;
         }
@@ -112,6 +114,7 @@ void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm:
         // Finish the active transition so its outgoing mesh stays in the fade.
         if (old != cells_.end() && old->second.fadeStart >= 0.0 &&
             now - old->second.fadeStart < kLodFadeSeconds) return false;
+        uploaded += q.plants.bytes();
         install(q, plants, now);
         return true;
     });
@@ -123,4 +126,5 @@ void CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm:
         fading_ = fading_ || m.fadeStart >= 0.0;
     }
     fading_ = plants.updateFades(now) || fading_;
+    return uploaded;
 }

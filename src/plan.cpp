@@ -1,5 +1,6 @@
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "regional_cities.hpp"
 
 #include "rng.hpp"
 
@@ -15,12 +16,13 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
     for (const Road& road : net.roads)
         if (road.hood < 0 && road.kind == RoadKind::Arterial && !road.pts.empty() && glm::length(road.pts.front()) < 80000.0)
             junctions.push_back(road.pts.front());
-    const auto append = [&](std::vector<glm::dvec2> path) {
+    const auto append = [&](std::vector<glm::dvec2> path, bool highway = false) {
         RoadNet::Box bounds{path.front(), path.front()};
         for (const auto p : path) bounds.lo = glm::min(bounds.lo, p), bounds.hi = glm::max(bounds.hi, p);
         net.lo = glm::min(net.lo, bounds.lo), net.hi = glm::max(net.hi, bounds.hi);
         net.bounds.push_back(bounds);
-        net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)});
+        net.roads.push_back({highway ? RoadKind::Highway : RoadKind::Arterial,
+                             highway ? kHighwayWidth : kCountryWidth, 0.0, -1, false, std::move(path)});
         net.roads.back().town = -1;
         net.roads.back().continental = true;
     };
@@ -72,7 +74,7 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
                     }
                 }
                 if (crossing) continue;
-                append(std::move(path));
+                append(std::move(path), true);
                 joined = true;
                 break;
             }
@@ -104,7 +106,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
     // Railway and frontage use the same uncarved terrain and can be planned independently.
-    const auto policy = frame.population >= 3000000 ? std::launch::async : std::launch::deferred;
+    const auto policy = std::launch::async;
     addRiverBridges(roads_, island_);
     auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
     auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
@@ -131,10 +133,11 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         const auto outerFields = placeContinentalAirfields(island_, frame.bounds);
         airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
         addContinentalRoads(roads_, island_, airfields_, rail_);
-        metro_ = buildMetros(island_, towns_, frame.bounds, airfields_, 12000000);
+        metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 650000, island_.mainCentre());
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
-        metro_.append(buildMetros(island_, towns_, frame.bounds, airfields_, 3600000, inlandEdge));
+        metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
     }
+    addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addRiverBridges(roads_, island_);
     // Keep established crossings, lots and grades on the terrain they were planned for.
     terrain::ReliefMask relief;

@@ -96,7 +96,7 @@ float frondCard(vec2 uv, float pixel) {
     if (s > reach) return 0.0;
     if (s < 0.05) return 0.8;  // rib
     float n = 34.0, along = uv.x * n + s * 3.0;
-    if (pixel * n > 0.9) return foliageDither() < 0.6 ? 1.0 : 0.0;
+    if (pixel * n > 0.9) return 0.8;
     float f = fract(along);
     float leaflet = 0.6 * (1.0 - 0.5 * s);  // leaflets narrow towards their tips
     return f < leaflet ? 0.8 + 0.4 * foliageRand(uint(floor(along)) + 7u, 5u) : 0.0;
@@ -111,7 +111,7 @@ float mossCard(uint seed, vec2 uv, float pixel) {
     float sway = 0.25 * sin(uv.y * 9.0 + foliageRand(h, 2u) * 6.0);
     float x = abs(fract(uv.x * n + sway) - 0.5);
     if (1.0 - uv.y > len) return 0.0;
-    if (pixel * n > 0.7) return foliageDither() < 0.45 ? 1.0 : 0.0;
+    if (pixel * n > 0.7) return 0.8;
     return x < 0.22 ? 0.8 + 0.4 * foliageRand(h, 3u) : 0.0;
 }
 
@@ -135,7 +135,7 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
     const float n = 24.0;
     float edge = abs(uv.x * 2.0 - 1.0);
     float dome = 1.0 - 0.6 * edge * edge;
-    if (pixel * n > 1.5) return foliageDither() < 0.4 * (1.0 - uv.y / dome) ? 0.8 : 0.0;
+    if (pixel * n > 1.5) return foliageDither() < 0.68 * (1.0 - uv.y / dome) ? 0.8 : 0.0;
     float col = floor(uv.x * n), best = 0.0;
     for (int k = -1; k <= 1; ++k) {
         float c = col + float(k);
@@ -153,10 +153,9 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
 // A baked pattern at `t` in `layer`: where leaves get smaller than a pixel or two (`far`, as in
 // leafCard) a dither of its coverage `cover` (inside the card's disc: `disc`).
 float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
-    if (far >= 1.0) return foliageDither() < cover * disc ? 1.0 : 0.0;
     vec2 s = texture(uLeaves, vec3(t, float(layer))).rg;
-    if (far > 0.0 && foliageDither() < far) return foliageDither() < cover * disc ? 1.0 : 0.0;
-    return s.g > 0.5 ? 1.5 * s.r / s.g : 0.0;
+    float threshold = mix(0.5, max(0.08, cover * 0.4), far);
+    return s.g * disc > threshold ? 1.5 * s.r / max(s.g, 1e-3) : 0.0;
 }
 
 // A card of a baked kind (0 broadleaf, 1 needles, 2 small leaves, 3 blossoms).

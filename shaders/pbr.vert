@@ -59,7 +59,7 @@ void main() {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
-            if ((uDither == 1 && vFade <= 0.0) || (uDither == 2 && vFade >= 1.0)) {
+            if (((uDither == 1 || uDither == 3) && vFade <= 0.0) || ((uDither == 2 || uDither == 4) && vFade >= 1.0)) {
                 gl_Position = vec4(0.0);
                 return;
             }

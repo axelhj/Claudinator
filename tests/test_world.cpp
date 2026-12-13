@@ -57,6 +57,14 @@ TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
 }
 
+TEST_CASE("projected terrain error refines a steep cell and retains it through a reversal") {
+    CHECK(world::chooseLod(285.0, world::kNone, 0.0) == 1);
+    CHECK(world::chooseLod(285.0, world::kNone, 0.0, 1.0) == 0);
+    CHECK(world::chooseLod(318.0, 0, 0.0, 0.5) == 0);
+    CHECK(world::chooseLod(318.0, 1, 0.0, 0.5) == 1);
+    CHECK(world::chooseLod(340.0, 0, 0.0, 1.0) == 1);
+}
+
 TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
     CHECK(chooseLod(0.0, kNone, 125.0) == 0);
     CHECK(chooseLod(1250.0, kNone, 125.0) == 2);
@@ -236,10 +244,15 @@ TEST_CASE("descent keeps far ground until the replacement cells finish uploading
     };
     World world(std::make_shared<SmallWorld>(), 2);
     const FarTile centre{0, 0, 0};
-    bool farCover = false, uploadsComplete = false;
-    const auto frame = [&](double height) {
-        const auto changes = world.update({128, 128}, 1 << 20, false, height,
+    const grid::CellCoord underCamera{0, 0};
+    bool farCover = false, cellCover = false, uploadsComplete = false;
+    const auto frame = [&](double height, std::size_t budget = 1 << 20) {
+        const auto changes = world.update({128, 128}, budget, false, height,
                                          [&](grid::CellCoord) { return uploadsComplete; });
+        for (const CellMesh& mesh : changes.uploads)
+            if (mesh.cell == underCamera) cellCover = true;
+        for (const auto cell : changes.evictions)
+            if (cell == underCamera) cellCover = false;
         for (const FarMesh& mesh : changes.farUploads)
             if (mesh.tile.key() == centre.key()) farCover = true;
         for (const FarTile& tile : changes.farEvictions)
@@ -258,6 +271,16 @@ TEST_CASE("descent keeps far ground until the replacement cells finish uploading
 
     uploadsComplete = true;
     frame(0.0);
+    CHECK_FALSE(farCover);
+    REQUIRE(cellCover);
+
+    // Climb while uploads are stalled and reverse before the pending far tile takes over.
+    for (int i = 0; i < 80; ++i) {
+        frame(5000.0, 0);
+        CHECK((cellCover || farCover) == true);
+    }
+    frame(0.0, 0);
+    CHECK(cellCover);
     CHECK_FALSE(farCover);
 }
 

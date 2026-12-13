@@ -181,6 +181,7 @@ public:
     bool onGround() const { return player_ && player_->onGround(); }
     // Spawned, standing, and no colliders on the way (shots wait for it).
     bool settled() const;
+    bool controllable() const;
     glm::vec3 drawnFeet() const;
     glm::vec3 focus() const { return focus_; }  // the player, or the car they drive
     float yaw() const { return player_ ? player_->yaw() : 0.0f; }

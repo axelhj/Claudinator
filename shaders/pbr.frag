@@ -9,7 +9,6 @@
 #include "impostor.glsl"
 #include "lod_fade.glsl"
 #include "sign.glsl"
-
 const uint kCarPaintMaterial = 19u;  // Material::CarPaint in src/material_id.hpp
 const uint kCorrugatedMaterial = 7u;  // Material::CorrugatedSteel
 const uint kLampMaterial = 28u;       // Material::Lamp: glows at night
@@ -23,7 +22,6 @@ const uint kClothMaterial = 22u, kPlaidMaterial = 24u;  // Cloth, Denim, Plaid: 
 const uint kHairStrand = 1u << 30;  // Cloth with this in windowId: a hair ribbon (anim/human_hair.hpp)
 const float kLampGlow = 2.5;  // kept low: brighter, the tonemap turns red tail lights pink
 #include "clouds.glsl"
-
 in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUv;
@@ -31,7 +29,6 @@ in vec3 vColor;
 flat in uint vMaterial;
 flat in uint vWindowId;
 flat in float vFade;
-
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
 #ifndef EARLY_DEPTH
@@ -48,14 +45,12 @@ uniform float uCloudTime;  // seconds on the cloud clock (clouds.glsl)
 uniform ivec3 uFarMask = ivec3(0);
 layout(binding = 12) uniform usampler2D uFarCells;
 uniform float uShadowSlack = 0.0;  // m more normal offset: a cell mesh fading (renderer.cpp)
-
 // Sky light baked by src/sky.cpp, materials by src/materials.cpp.
 layout(binding = 2) uniform samplerCube uEnvMap;     // radiance; mip = blur
 layout(binding = 3) uniform sampler2DArray uAlbedo;  // rgb albedo (sRGB), a roughness
 layout(binding = 4) uniform sampler2DArray uDetail;  // rg normal xy, b occlusion, a metallic
 uniform vec3 uSkySH[9];  // irradiance / pi in SH, see src/sh.hpp
 const float kEnvMaxLod = 6.0;  // mip for roughness 1 (2 x 2 texels per face)
-
 // Sun shadows: 2 cascades in one depth array with hardware depth compare.
 const int kCascades = 2;
 layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
@@ -94,44 +89,7 @@ float sunShadow(vec3 pos, vec3 n) {
     return 1.0;
 }
 
-float distributionGGX(float NdotH, float a) {
-    float a2 = a * a;
-    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
-    return a2 / (PI * d * d);
-}
-
-// Height-correlated Smith visibility, V = G / (4 NdotL NdotV).
-float visibilitySmith(float NdotL, float NdotV, float a) {
-    float a2 = a * a;
-    float sv = NdotL * sqrt(NdotV * NdotV * (1.0 - a2) + a2);
-    float sl = NdotV * sqrt(NdotL * NdotL * (1.0 - a2) + a2);
-    return 0.5 / max(sv + sl, 1e-5);
-}
-
-vec3 fresnelSchlick(float cosTheta, vec3 f0) {
-    return f0 + (1.0 - f0) * pow(1.0 - cosTheta, 5.0);
-}
-
-// Split-sum environment BRDF, analytic fit (Karis, "Physically Based Shading on Mobile").
-vec3 envBRDF(vec3 f0, float roughness, float NdotV) {
-    const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
-    const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
-    vec4 r = roughness * c0 + c1;
-    float a004 = min(r.x * r.x, exp2(-9.28 * NdotV)) * r.x + r.y;
-    vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
-    return f0 * ab.x + ab.y;
-}
-
-// Sky irradiance / pi for a surface facing n. Basis order and constants = sh::basis.
-vec3 skyIrradiance(vec3 n) {
-    vec3 e = uSkySH[0] * 0.282095
-           + 0.488603 * (uSkySH[1] * n.y + uSkySH[2] * n.z + uSkySH[3] * n.x)
-           + 1.092548 * (uSkySH[4] * n.x * n.y + uSkySH[5] * n.y * n.z + uSkySH[7] * n.x * n.z)
-           + 0.315392 * uSkySH[6] * (3.0 * n.z * n.z - 1.0)
-           + 0.546274 * uSkySH[8] * (n.x * n.x - n.y * n.y);
-    return max(e, vec3(0.0));
-}
-
+#include "lighting.glsl"
 // Tangent frame from screen-space derivatives (Schuler, "Followup: Normal Mapping Without
 // Precomputed Tangents"): T follows +u, B follows +v, so no tangents in the vertex data.
 mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
@@ -222,6 +180,8 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 }
 
 #include "indoor.glsl"
+#include "bark.glsl"
+#include "window_shading.glsl"
 void main() {
 #ifndef EARLY_DEPTH
     gl_SampleMask[0] = vMaterial == kCarGlassMaterial ? 0x5 : -1;
@@ -277,7 +237,7 @@ void main() {
         float direct = max((dot(n, kSunDir) + 0.5) / 1.5, 0.0);
         float shadow = (uDebugOff & 1u) == 0u ? sunShadow(vWorldPos, geomN) : 1.0;
         shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
-        vec3 colour = vColor * impostorAlbedo.rgb * (skyIrradiance(n) + kSunColor * (kSunIlluminance * direct * shadow / PI));
+        vec3 colour = vColor * impostorAlbedo.rgb * vec3(1.18, 1.16, 1.12) * (skyIrradiance(n) + kSunColor * (kSunIlluminance * direct * shadow / PI));
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(mix(colour, fogRadiance(-v, distanceToCamera), fog)), 1.0);
@@ -316,6 +276,7 @@ void main() {
     float occlusion = detail.b;
 
     vec3 base = vColor * albedoRough.rgb * leafShade;
+    if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);
     if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;  // blossoms: own colour
     if (vMaterial == kCropMaterial) {
         // The bake is soil (0.42, 0.36, 0.3) to plant (1); only the plants take the crop's colour.
@@ -338,7 +299,7 @@ void main() {
         n = normalize(mix(n, geomN, cover));
     }
     if (vMaterial == kGroundMaterial) {
-        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z != 0);
+        TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;
@@ -354,57 +315,7 @@ void main() {
     if (paint) roughness = 0.42, metallic = 0.12;
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
-    if (vWindowId != 0u && vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
-        // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
-        vec3 dpdu, dpdv;
-        uvTangents(vWorldPos, vUv, dpdu, dpdv);
-        vec2 metres = max(vec2(length(dpdu), length(dpdv)), vec2(1e-4));
-        vec2 uvFootprint = fwidth(vUv);
-        vec3 ray = -v;
-        vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
-        if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
-            // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id
-            // itself); bits 20..27 (the "tenant" of that floor) stay shared. Rooms span a few
-            // panes, or the whole floor when open plan.
-            float pane = max(floor(vUv.x - 1e-3), 0.0);
-            uint id = vWindowId & ~kWindowStrip;
-            uint room = id;
-            vec2 span = vec2(0.0);
-            if ((vWindowId & kWindowStrip) != 0u) {
-                if (pane > 0.0)
-                    id = (id & 0xFFF00000u) | ((id ^ windowHash(uint(pane))) & 0x000FFFFFu) | 1u;
-                uint tenant = (id >> 20) & 0xFFu;
-                float n = windowRand(tenant, 20u) < 0.35
-                              ? 64.0
-                              : max(round(mix(3.5, 7.0, windowRand(tenant, 21u)) / metres.x), 1.0);
-                float k = floor(vUv.x / n);
-                room = windowHash(vWindowId ^ uint(k + 1.0));
-                span = (vec2(k, k + 1.0) * n - pane) * metres.x;
-            }
-            emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
-                                  max(uvFootprint.x, uvFootprint.y), base, roughness, f0);
-            if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
-                stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
-                              base, roughness, metallic, f0, occlusion, n, emissive);
-        }
-        if ((vWindowId >> 31) != 0u && (uDebugOff & 8u) == 0u) {  // LOD2 wall with painted windows: blend in glass
-            uint winId;
-            float resolved;
-            float cover = paintedWindow(vWindowId, vUv, winId, resolved);
-            float distanceToWindow = length(uCameraPos - vWorldPos);
-            float visibleLight = 1.0 - smoothstep(4500.0, 10000.0, distanceToWindow);
-            vec3 gEmit = paintedRoomLight(winId, resolved) * visibleLight * uDaylight.z;
-            vec3 gBase = vec3(0.07), gF0 = vec3(0.06);
-            float gRough = 0.09;
-            base = mix(base, gBase, cover);
-            roughness = mix(roughness, gRough, cover);
-            f0 = mix(f0, gF0, cover);
-            metallic *= 1.0 - cover;
-            occlusion = mix(occlusion, 1.0, cover);
-            n = normalize(mix(n, geomN, cover));
-            emissive = gEmit * cover;
-        }
-    }
+    shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
     bool skin = vMaterial == kSkinMaterial;
     bool fabric = vMaterial >= kClothMaterial && vMaterial <= kPlaidMaterial;
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;

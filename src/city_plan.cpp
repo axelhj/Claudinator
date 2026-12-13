@@ -30,7 +30,7 @@ float Plan::parkCoverage(glm::dvec2 p) const {
 
 ParkAtlas Plan::parkAtlas() const {
     ParkAtlas atlas;
-    if (parks_.empty()) return atlas;
+    if (metro_.metros().empty()) return atlas;
     constexpr int n = ParkAtlas::kSide;
     const auto& cities = metro_.metros();
     atlas.coverage.resize(cities.size() * n * n * 2);
@@ -54,7 +54,7 @@ ParkAtlas Plan::parkAtlas() const {
             district.use == District::Industrial || district.use == District::Docks ? 83 : 32;
         for (int y = lo.y; y < hi.y; ++y)
             for (int x = lo.x; x < hi.x; ++x)
-                atlas.coverage[2 * ((district.metro * n + std::size_t(y)) * n + std::size_t(x)) + 1] = urban;
+                atlas.coverage[2 * ((district.metro * n + std::size_t(y)) * n + std::size_t(x)) + 1] = std::uint8_t(urban * metro_.builtCoverage(origin + (glm::dvec2(x, y) + .5) / pixelsPerMetre));
     }
     for (const MetroPark& park : parks_) {
         const glm::vec4 map = atlas.bounds[park.metro];
@@ -293,9 +293,29 @@ const CityPlan& defaultCityPlan() {
     return plan;
 }
 
+float MetroLayout::builtCoverage(glm::dvec2 p) const {
+    const auto* district = tile(layoutAt(p));
+    if (!district) return 0;
+    float cover = urbanCoverage(seed_, metros_[district->metro].areas, p);
+    if (cover <= 0) return 0;
+    const auto cell = layoutAt(p);
+    for (int z = -1; z <= 1; ++z) for (int x = -1; x <= 1; ++x) {
+        const auto neighbour = cell + glm::ivec2(x, z);
+        const auto* owner = tile(neighbour);
+        if (owner && owner->metro == district->metro) continue;
+        Rng random(rng::hash(seed_, 0xCA2FE, neighbour.x, neighbour.y));
+        const glm::dvec2 offset(random.uniform(-.05f, .05f), random.uniform(-.05f, .05f));
+        const auto centre = layoutCentre(neighbour) + offset * kLayoutSize;
+        const double edge = glm::distance(p, centre) - kLayoutSize * random.uniform(.85f, .95f);
+        cover *= float(glm::smoothstep(0.0, 180.0, edge));
+    }
+    return cover;
+}
+
 void MetroLayout::append(MetroLayout other) {
     for (const auto& [key, district] : other.districts_)
         if (districts_.contains(key) || reserves_.contains(key)) return;
+    if (metros_.empty()) seed_ = other.seed_;
     const auto metroOffset = metros_.size(), roadOffset = roads_.size();
     for (auto& metro : other.metros_) metros_.push_back(std::move(metro));
     for (auto& [key, district] : other.districts_) {

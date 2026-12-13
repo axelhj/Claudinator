@@ -169,19 +169,20 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
         if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
         const bool tree = gen::hasImpostor(g.model);
+        const int cellDither = dither;
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
         if (shadowPass && tree && d > gen::kTreeFar) continue;
         if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
             continue;
-        const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : gen::kPlantFade;
+        const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : tree ? 35.0f : gen::kPlantFade;
         const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
-        const bool thinTrees = tree && !shadowPass && s.lod < 2;
+        const bool thinTrees = tree && !shadowPass;
         // Cell fades use a single mesh. Between fades, instance distances dither across
         // either tree boundary. A 64 m group cannot overlap both tree boundaries.
-        const bool wantNear = dither == 0 && s.lod == 0 && d < nearMesh + band;
-        const bool wantCoarse = s.lod >= 2 || (thinTrees && (dither ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
-        const bool wantMid = s.lod < 2 && (dither != 0 || s.lod > 0 || far > nearMesh - band) &&
-                             (!thinTrees || (dither ? !wantCoarse : d < gen::kTreeFar + band));
+        const bool wantNear = cellDither == 0 && s.lod == 0 && d < nearMesh + band;
+        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && (cellDither ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
+        const bool wantMid = (tree || s.lod < 2) && (cellDither != 0 || s.lod > 0 || far > nearMesh - band) &&
+                             (!thinTrees || (cellDither ? !wantCoarse : d < gen::kTreeFar + band));
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;  // each LOD: opaque part, cut-outs, car glass
@@ -200,7 +201,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const int mode = dither != 0 ? dither : crossNear ? 1 + lod : crossFar ? lod : 0;
+            const int mode = cellDither != 0 ? cellDither : crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
             if (part == 2 && shadowPass) continue;  // the sun shines through car glass
             const bool glass = part == 2;
@@ -209,7 +210,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             glUniform1i(loc.dither, mode);
             glUniform1f(loc.fade, weight);
             const float edge = crossFar ? gen::kTreeFar : nearMesh;
-            glUniform2f(loc.fadeRange, edge - band, (dither != 0 || mode == 0) ? 0.0f : edge + band);
+            glUniform2f(loc.fadeRange, edge - band, (cellDither != 0 || mode == 0) ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
             glDrawElementsInstancedBaseInstance(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,

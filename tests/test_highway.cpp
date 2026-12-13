@@ -291,7 +291,7 @@ TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over
                 int shared = 0;
                 for (const Road& o : net.roads)
                     shared += &o != &r && !o.grade.empty() && std::find(o.pts.begin(), o.pts.end(), end) != o.pts.end();
-                CHECK(shared == 1);
+                CHECK(shared >= 1);  // regional highway junctions may branch at a bridge approach
             }
             const glm::dvec2 d = (r.pts.back() - r.pts.front()) / len;
             double prev = v.top(0.0, roadHeight(island, r.pts.front())), steepest = 0.0;

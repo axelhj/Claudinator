@@ -242,7 +242,7 @@ private:
         struct L {
             float y, ra, rb, z;
         };
-        const L kLeg[] = {{0.56f, 0.1f * thigh, 0.1f, 0.0f},       {0.5f, 0.09f * thigh, 0.095f, 0.0f},
+        const L kLeg[] = {{0.56f, 0.035f * thigh, 0.05f, 0.0f},    {0.5f, 0.072f * thigh, 0.085f, 0.0f},
                           {0.44f, 0.083f * thigh, 0.087f, 0.0f},    {0.38f, 0.072f * thigh, 0.075f, 0.0f},
                           {0.31f, 0.058f, 0.062f, 0.0f},            {knee, 0.052f, 0.056f, 0.0f},
                           {0.25f, 0.053f * calf, 0.058f * calf, 0.008f}, {0.2f, 0.055f * calf, 0.06f * calf, 0.01f},
@@ -252,7 +252,7 @@ private:
         std::vector<SkinBuilder::Station> st;
         for (const L& a : kLeg) {
             Bind bb;
-            if (a.y > 0.5f) bb = bind(bone::Hips, up, 0.6f + 0.4f * (0.56f - a.y) / 0.06f);
+            if (a.y > 0.5f) bb = bind(bone::Hips, up, (0.56f - a.y) / 0.06f);
             else if (a.y > knee + 0.03f) bb = bind(up);
             else if (a.y >= knee - 0.03f) bb = bind(up, lo, std::clamp(0.5f + (knee - a.y) / 0.06f, 0.0f, 1.0f));
             else if (a.y > ankle + 0.02f) bb = bind(lo);

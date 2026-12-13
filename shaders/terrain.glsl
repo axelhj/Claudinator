@@ -73,12 +73,13 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 float treeCanopyBlend(float distanceToCamera) {
-    return smoothstep(1250.0, 2200.0, distanceToCamera);  // gen::kTreeCanopyEnd
+    return smoothstep(3250.0, 4200.0, distanceToCamera);  // gen::kTreeCanopyEnd
 }
 
 // Cell terrain: uv.x measures fine-scale slope; uv.y is positive paving or negative canopy.
-// Far terrain: uv.x is filtered canopy cover; uv.y is negative hardscape cover.
-TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool farTile) {
+// Far terrain: uv.x is filtered canopy cover; uv.y is local paving or negative regional hardscape.
+TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int farLayer) {
+    bool farTile = farLayer > 0;
     float fineSlope = farTile ? 0.0 : ground.x;
     float paved = farTile ? ground.y : max(ground.y, 0.0);
     float forest = farTile ? ground.x : max(-ground.y, 0.0);
@@ -134,7 +135,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool
     vec2 pixelSpan = vec2(length(dx), length(dy));
     vec3 metro = uParkAtlasLayers > 0 ? metroCover(world, dx, dy) : vec3(0.0);
     float park = metro.x;
-    if (farTile && metro.z > 0.0)
+    if (farLayer > 1 && metro.z > 0.0)
         paved = -metro.y * smoothstep(2.0, 12.0, h) * smoothstep(0.93, 0.99, geomN.y);
     float fp = max(sqrt(pixelSpan.x * pixelSpan.y), 1e-4);
     float faded = smoothstep(0.01, 0.12, fp), faded7 = smoothstep(0.05, 0.4, fp);
@@ -164,7 +165,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool
     float inland = smoothstep(3.0, 27.0, h);
     vec3 hillGrass = mix(vec3(0.56, 0.83, 0.71), vec3(1.56, 1.23, 0.69), cover);
     grass *= mix(vec3(1.0), hillGrass, inland * (1.0 - 0.76 * abs(paved)));
-    // The vertex tint (heath, far tiles' crops and forest) is the grass's: not the bare earth,
+    // The vertex tint for heath, crop colour and bank sediment is the grass's: not the bare earth,
     // sand or rock.
     grass *= tint;
     // Greens and darker woodland masses remain readable after individual

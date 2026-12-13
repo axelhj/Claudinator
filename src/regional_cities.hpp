@@ -1,0 +1,116 @@
+// Compact regional cities grow along the persistent intercity highway network.
+#pragma once
+#include "metro.hpp"
+#include "roads.hpp"
+#include "route.hpp"
+#include "rng.hpp"
+#include "towns.hpp"
+#include <algorithm>
+
+namespace town {
+inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
+                                  const std::vector<Town>& towns, grid::Bounds bounds,
+                                  const std::vector<Airfield>& fields, int population, glm::dvec2 preferred) {
+    std::vector<glm::dvec2> sites;
+    for (const auto& road : net.roads)
+        if (road.kind == RoadKind::Highway)
+            sites.insert(sites.end(), road.pts.begin(), road.pts.end());
+    std::stable_sort(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+        return glm::distance(a, preferred) < glm::distance(b, preferred);
+    });
+    std::vector<glm::dvec2> tried;
+    for (const auto anchor : sites) {
+        if (tried.size() >= 24) break;
+        if (std::any_of(tried.begin(), tried.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 2000.0; })) continue;
+        tried.push_back(anchor);
+        auto city = buildMetros(land, towns, bounds, fields, population, anchor);
+        if (city.metros().empty()) continue;
+        const auto centre = city.metros().front().centre;
+        if (glm::distance(anchor, centre) > 8500.0) continue;
+        if (glm::distance(anchor, centre) < 100.0) return city;
+        auto path = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
+                                 kMetroHighwayGrade, kHighwayWind);
+        if (path.empty()) continue;
+        RoadNet::Box box{path.front(), path.front()};
+        for (const auto p : path) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
+        net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
+        net.bounds.push_back(box);
+        net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(path)});
+        net.roads.back().town = -1;
+        net.roads.back().continental = true;
+        return city;
+    }
+    return {};
+}
+
+inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,
+                              const std::vector<Town>& towns, grid::Bounds bounds,
+                              const std::vector<Airfield>& fields) {
+    // Connect the primary compact cities to the same persistent road network.
+    for (const auto& city : layout.metros()) {
+        std::vector<glm::dvec2> junctions;
+        for (const auto& road : net.roads)
+            if (road.kind == RoadKind::Highway || (road.kind == RoadKind::Arterial && road.hood < 0))
+                junctions.insert(junctions.end(), road.pts.begin(), road.pts.end());
+        std::stable_sort(junctions.begin(), junctions.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+            return glm::distance(a, city.centre) < glm::distance(b, city.centre);
+        });
+        if (junctions.empty() || glm::distance(junctions.front(), city.centre) < 100.0) continue;
+        for (std::size_t j = 0; j < std::min(junctions.size(), std::size_t(8)); ++j) {
+            if (glm::distance(junctions[j], city.centre) > 60000.0) break;
+            auto path = routeOverLand(land, junctions[j], city.centre,
+                                     [](glm::dvec2) { return 0.0; }, kMetroHighwayGrade, kHighwayWind);
+            if (path.empty()) continue;
+            RoadNet::Box box{path.front(), path.front()};
+            for (const auto p : path) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
+            net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
+            net.bounds.push_back(box);
+            net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(path)});
+            net.roads.back().town = -1;
+            net.roads.back().continental = true;
+            break;
+        }
+    }
+    std::vector<glm::dvec2> candidates;
+    for (const auto& road : net.roads) {
+        if (road.kind != RoadKind::Highway || road.pts.size() < 2) continue;
+        double walked = 20000.0;
+        for (std::size_t i = 1; i < road.pts.size(); ++i) {
+            walked += glm::distance(road.pts[i - 1], road.pts[i]);
+            if (walked < 24000.0) continue;
+            candidates.push_back(road.pts[i]);
+            walked = 0.0;
+        }
+    }
+    for (const auto anchor : candidates) {
+        if (layout.metros().size() >= 26) break;
+        bool apart = true;
+        for (const auto& city : layout.metros())
+            apart = apart && glm::distance(anchor, city.centre) > 18000.0;
+        if (!apart) continue;
+        const auto cell = grid::cellAt(anchor.x, anchor.y);
+        Rng random(rng::hash(land.seed(), 0xC171E5, cell.x, cell.z));
+        const int people = random.range(8, 42) * 10000;
+        auto city = buildMetros(land, towns, bounds, fields, people, anchor);
+        if (city.metros().empty()) continue;
+        const auto centre = city.metros().front().centre;
+        if (glm::distance(anchor, centre) > 8500.0) continue;
+        std::vector<glm::dvec2> spur;
+        if (glm::distance(anchor, centre) > 100.0) {
+            spur = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
+                                 kMetroHighwayGrade, kHighwayWind);
+            if (spur.empty()) continue;
+        }
+        const auto before = layout.metros().size();
+        layout.append(std::move(city));
+        if (layout.metros().size() == before || spur.empty()) continue;
+        RoadNet::Box box{spur.front(), spur.front()};
+        for (const auto p : spur) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
+        net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
+        net.bounds.push_back(box);
+        net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(spur)});
+        net.roads.back().town = -1;
+        net.roads.back().continental = true;
+    }
+}
+}  // namespace town

@@ -15,7 +15,7 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr int kTiles = grid::kCellTiles;  // LOD 0 terrain quads per side
 constexpr int kBlocks = 64;              // 4 m mask blocks per side
-static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 200);
+static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
 }  // namespace
 
 void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
@@ -78,7 +78,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         }
 
     const std::uint64_t seed = plan.seed();
-    const int n = 200;
+    const int n = 320;
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -95,7 +95,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             const float meadow = float(noise::fbm(seed + 0x6B, p / 88.0, 2));
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
-            if (r.uniform() > std::clamp(float(0.72 + 0.42 * patch) + 0.25f * meadow - worn, 0.0f, 0.90f)) continue;
+            if (r.uniform() > std::clamp(float(0.91 + 0.20 * patch) + 0.10f * meadow - worn, 0.65f, 0.98f)) continue;
             if ((m & 2) != 0) {
                 bool clear = true;
                 for (const town::Road* road : roads)

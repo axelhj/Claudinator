@@ -195,3 +195,17 @@ TEST_CASE("animator: a jump is a lunge, its pose following the vertical speed") 
     CHECK(foot("Foot.L").y < topL.y - 0.1f);
     CHECK(foot("Foot.R").z - foot("Foot.L").z > 0.4f);
 }
+
+TEST_CASE("equipped knife points forward and upward instead of sideways") {
+    anim::Animator animator(person());
+    anim::MotionInput input;
+    input.arms = anim::Arms::Equipped;
+    input.weaponKnife = true;
+    run(animator, input, 1.0f);
+    std::vector<glm::mat4> joints;
+    animator.skin(0, joints);
+    const auto blade = glm::normalize(glm::vec3(joints.back() * glm::vec4(0, 0, -1, 0)));
+    CHECK(std::abs(blade.x) < .001f);
+    CHECK(blade.y > .3f);
+    CHECK(blade.z < -.5f);
+}

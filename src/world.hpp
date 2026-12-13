@@ -39,7 +39,7 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
 // The LOD a cell at distance d should have, given the one it has now (or kNone). Refining
 // happens at the ring; coarsening (and eviction) only kHysteresis past it, so a camera on a
 // boundary does not make cells flip every frame.
-int chooseLod(double d, int current, double aboveGround = 0.0);
+int chooseLod(double d, int current, double aboveGround = 0.0, double terrainError = 0.0);
 
 double tileDistance(const FarTile& t, glm::dvec2 p);
 // The far tiles round the camera, covering each spot once: every big tile in range, or, where
@@ -60,6 +60,7 @@ struct CellMesh {
     pack::Mesh mesh;               // cell-local, see gen::generateCell
     gen::Instances plants;         // see gen::plantCell
     bool replacesFar = false;
+    float terrainError = 0.0f;
     std::size_t bytes() const { return mesh.bytes() + plants.bytes(); }
 };
 
@@ -88,7 +89,8 @@ public:
         int pending = 0;            // generating or waiting for upload budget
         std::size_t bytes = 0;      // vertex + instance bytes resident
         std::size_t uploaded = 0;   // cell and far mesh bytes handed to the renderer this frame
-        int far = 0;                // far tiles resident
+        int far = 0;                // far tiles resident, including fallback
+        std::size_t farBytes = 0;
     };
 
     // far: also the far ground (tests of the cells alone leave it out).
@@ -119,6 +121,7 @@ private:
         grid::CellCoord cell;
         int resident = world::kNone, target = world::kNone, requested = world::kNone;
         std::size_t bytes = 0;
+        float terrainError = 0.0f;
     };
     void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
@@ -128,6 +131,7 @@ private:
     struct FarState {
         world::FarTile tile;
         bool resident = false, requested = false;
+        std::size_t bytes = 0;
     };
 
     const std::shared_ptr<const WorldContent> source_;

@@ -12,8 +12,9 @@ float lodFadeNoise(vec2 pixel) {
 
 bool lodFadeKeep(float weight) {
     if (uDither == 0) return true;
-    bool first = lodFadeNoise(floor(gl_FragCoord.xy)) < weight;
-    return uDither == 1 ? first : !first;
+    // Tree modes 3/4 choose one complete representation without screen noise.
+    bool first = uDither >= 3 ? weight >= 0.5 : lodFadeNoise(floor(gl_FragCoord.xy)) < weight;
+    return (uDither == 1 || uDither == 3) ? first : !first;
 }
 
 // For overlapping far tiles, choose exactly one terrain level at this

@@ -1,6 +1,7 @@
 #include "gen/tree.hpp"
 
 #include "gen/plant_parts.hpp"
+#include "gen/tree_stem.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -56,9 +57,8 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
     const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 17, 1.05f, 0.55f, 0};
     if (lod > 0) return farTree(seed, top, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
     std::vector<Vertex> v;
-    const int sides = 8;
-    tube(v, {0, -0.4f, 0}, {0, 0.5f, 0}, trunkR * 1.4f, trunkR, sides, bark);
-    tube(v, {0, 0.5f, 0}, top, trunkR, trunkR * 0.75f, sides, bark, 0.9f);
+    const int sides = 16;
+    detailedStem(v, {0, -0.4f, 0}, top, trunkR, trunkR * 0.75f, bark);
     const glm::vec3 leaderEnd = crownC + lean * 0.5f;
     tube(v, top, leaderEnd, trunkR * 0.75f, trunkR * 0.3f, sides - 2, bark);
     if (lod == 0) {
@@ -87,9 +87,8 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
     std::vector<Cluster> clusters{{{0.0f, height - 2.2f, 0.0f}, {spread * 0.5f, 1.8f, spread * 0.5f}}};
     const Brush bark{Material::Bark, {0.85f, 0.85f, 0.8f}, 0};
     std::vector<Vertex> v;
-    const int sides = 9;
-    tube(v, {0, -0.4f, 0}, {0, 0.6f, 0}, trunkR * 1.5f, trunkR, sides, bark);
-    tube(v, {0, 0.6f, 0}, top, trunkR, trunkR * 0.85f, sides, bark, 1.0f);
+    const int sides = 16;
+    detailedStem(v, {0, -0.4f, 0}, top, trunkR, trunkR * 0.85f, bark);
     knot(v, top, trunkR * 0.9f, bark);  // closes the trunk's top
 
     // Great limbs reaching out low and wide, each bending once; leaf clusters along them.
@@ -140,7 +139,7 @@ std::vector<Vertex> palmTree(std::uint64_t seed, int lod) {
     const glm::vec3 lean = horizontal(r.uniform(0.0f, 2.0f * kPi)) * r.uniform(0.4f, 1.8f);
     std::vector<Vertex> v;
     const Brush bark{Material::Bark, {1.5f, 1.35f, 1.15f}, 0};
-    const int segs = 4, sides = lod == 0 ? 6 : 5;
+    const int segs = lod == 0 ? 14 : 4, sides = lod == 0 ? 20 : 5;
     auto at = [&](float t) { return glm::vec3(0, (height + 0.4f) * t - 0.4f, 0) + lean * t * t; };
     for (int i = 0; i < segs; ++i) {
         const float t0 = float(i) / segs, t1 = float(i + 1) / segs;
@@ -205,7 +204,7 @@ std::vector<Vertex> pineTree(std::uint64_t seed, int lod) {
         }
         return v;
     }
-    tube(v, {0, -0.4f, 0}, {0, height * 0.97f, 0}, trunkR * 1.2f, 0.04f, 8, bark);
+    detailedStem(v, {0, -0.4f, 0}, {0, height * 0.82f, 0}, trunkR, 0.012f, bark);
     // Tiers of needle masses, narrowing to the tip.
     const int tiers = r.range(10, 13);
     Rng c(rng::hash(seed, 6));

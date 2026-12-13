@@ -12,7 +12,7 @@
 
 namespace gen {
 
-inline constexpr double kGrassPitch = 1.28;  // m; 200 per cell side
+inline constexpr double kGrassPitch = 0.8;  // m; 320 per cell side, overlapping rooted tufts
 
 void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
               const std::vector<const town::Road*>& roads, const std::vector<Placement>& buildings);

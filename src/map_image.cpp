@@ -36,7 +36,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         const glm::ivec2 lo(glm::clamp(glm::ceil(mapPixel(start, size) - 0.5), 0.0, double(size)));
         const glm::ivec2 hi(glm::clamp(glm::ceil(mapPixel(start + kLayoutSize, size) - 0.5), 0.0, double(size)));
         for (int y = lo.y; y < hi.y; ++y)
-            for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65);
+            for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65 * plan.metro().builtCoverage(mapWorld({x + .5, y + .5}, size)));
     }
     // Plots: light blocks (a square paler still).
     for (const Plot& p : plan.plots()) {

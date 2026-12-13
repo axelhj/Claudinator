@@ -133,17 +133,17 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
                 glm::all(glm::greaterThan(at + kLayoutSize * 0.5, lake->lo))) return District::Rural;
     Rng rng(rng::hash(plan.seed(), 0x5E771E, cell.x, cell.y));
     const float chance = rng.uniform();
-    if (chance > .085f) return District::Rural;
+    if (chance > .14f) return District::Rural;
     const auto& land = plan.island();
     const double trade = noise::fbm(rng::hash(plan.seed(), 0x7ADE), at / 23500.0, 3);
-    if (chance > .025f + .06f * std::clamp(trade + .5, 0.0, 1.0) ||
+    if (chance > .045f + .095f * std::clamp(trade + .5, 0.0, 1.0) ||
         !plan.bounds().contains(grid::cellAt(at.x, at.y)) || land.shore(at) < 550.0 ||
         slopeAt(land, at) > .10 || hoodAt(land, plan.hoods(), at).hood >= 0 ||
         plan.onAirfield(at, 560.0) || plan.onHarbour(at, 440.0) || plan.nearRail(at, 440.0))
         return District::Rural;
     constexpr std::array types{District::Farmstead, District::Suburb, District::Upscale,
                                District::Industrial, District::Commercial};
-    std::array weights{.48f, .33f, .08f, .07f, .04f};
+    std::array weights{.42f, .40f, .12f, .04f, .02f};
     float total = 0.0f;
     for (std::size_t i = 0; i < types.size(); ++i) {
         for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -208,7 +208,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             for (int x = 0; x < count; ++x) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
-                if (park && park->coverage(p) > 0.35f) continue;
+                if ((park && park->coverage(p) > 0.35f) || (district && metro.builtCoverage(p) < .15f)) continue;
                 if (land.shore(p) < 180.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
                     plan.nearRail(p, 180) || hoodAt(land, plan.hoods(), p).hood >= 0) continue;
                 Neighbourhood hood;
@@ -245,7 +245,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net, true);
         const auto spans = bridgeReservations(plan, lo, hi);
         std::erase_if(out.plots, [&](const Plot& p) {
-            if (p.hood == 0 || p.square || p.civic) return true;
+            if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);

@@ -12,6 +12,7 @@
 #include "views.hpp"
 #include <chrono>
 #include <future>
+
 inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     constexpr double kTownMapHalf = 8192.0;
     const town::Plan plan(frame);
@@ -28,7 +29,6 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(named("-region"), 1024, 1024, region.data()) &&
            gl::writePng(named("-world"), 1024, 1024, world.data());
 }
-
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
     const std::size_t budget = (warming ? 16u : 4u) << 20;  // mesh bytes per frame
     const glm::dvec3 eye = camera.precisePosition();
@@ -62,7 +62,6 @@ inline std::optional<MetroCrossing> metroCrossing(const town::Plan& plan, glm::d
             }
     return crossing;
 }
-
 inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 centre, float height) {
     const glm::dvec2 outward = glm::normalize(seam - centre);
     const double focusY = plan.island().ground(seam) + 40.0;
@@ -87,9 +86,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
     }
     return result;
 }
-
 inline views::View regionalView(const Game& game, const views::View& view) {
-    auto at = view;
     const std::string_view name = view.name;
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
@@ -98,6 +95,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
     if (name.starts_with("river-")) return views::riverView(view, game.world.plan());
     if (name == "crop-rows") return views::cropRowsView(view, game.world.plan());
+    if (name == "warehouse-seam") return views::warehouseView(view, game.world.plan());
+    auto at = view;
     const bool dock = name == "docks" || name == "ships";
     if (dock || name == "marina" || name == "motorboat" || name == "sailboat") {
         for (const town::Harbour& h : game.world.plan().harbours()) {
@@ -289,7 +288,6 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     camera.travelHalf = game.world.plan().bounds().half();
     views::placeView(camera, regionalView(game, view), island);
 }
-
 inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase) {
     const auto started = std::chrono::steady_clock::now();
     const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
@@ -316,7 +314,6 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
     game->world.update(at, 0, warm, height);  // queue initial work without handing over finished meshes
     return game;
 }
-
 inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
     while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
     return pending.get();
@@ -348,17 +345,14 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
     if (play && play->insideBuilding()) std::printf("inside building\n");
     return shotOk;
 }
-
 inline void playerNumberKey(Play& play, SDL_Keycode key) {
     if (key >= SDLK_1 && key <= SDLK_5 && play.onFoot()) play.selectWeapon(int(key - SDLK_1) + 1);
     else if (key >= SDLK_5 && key <= SDLK_8) play.setCarView(CarCamera::View(int(key - SDLK_5)));
 }
-
 inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& input, float acted) {
     if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f))
         input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
-
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
     if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
     const auto& p = *play.interior();
@@ -367,7 +361,6 @@ inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& c
                                glm::mix(b.min.y, b.max.y, .24f)}));
     camera.lookAt(at);
 }
-
 inline void demoCarHit(Play& play, float yaw) {
     play.hurtPlayer(.73f);
     play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});
@@ -377,12 +370,10 @@ inline void updateTrigger(Play& play, const Camera& camera, bool captured) {
     play.trigger(held);
     if (held) play.shoot(camera, true);
 }
-
 inline void playerWheel(Play& play, Camera& camera, bool playing, float y) {
     if (playing && play.onFoot()) play.cycleWeapon(y > 0.0f ? 1 : y < 0.0f ? -1 : 0);
     else camera.scaleSpeed(y);
 }
-
 inline void populateScene(Play& play, const Camera& camera, float dt) {
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt);

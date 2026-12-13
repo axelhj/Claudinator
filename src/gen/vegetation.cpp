@@ -88,11 +88,11 @@ Model townTree(Rng& r, double shore, bool garden) {
     const float u = r.uniform();
     if (shore < 300.0) {
         return u < 0.45f ? Model(int(Model::PalmA) + int(r.below(3)))
-               : u < 0.75f ? Model(int(Model::LiveOakA) + int(r.below(2)))
+               : u < 0.48f ? Model(int(Model::LiveOakA) + int(r.below(2)))
                            : Model(int(Model::BroadleafA) + int(r.below(3)));
     }
     if (garden && u < 0.1f) return Model(int(Model::PineA) + int(r.below(3)));
-    return u < 0.65f ? Model(int(Model::BroadleafA) + int(r.below(3)))
+    return u < 0.96f ? Model(int(Model::BroadleafA) + int(r.below(3)))
                      : Model(int(Model::LiveOakA) + int(r.below(2)));
 }
 

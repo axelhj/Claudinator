@@ -1,3 +1,7 @@
+#include "gen/tree.hpp"
+#include "gen/tree_stem.hpp"
+#include <map>
+#include <array>
 #include "gen/plants.hpp"
 #include "gen/cell.hpp"
 #include "gen/forest.hpp"
@@ -298,15 +302,65 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
     }
 }
 
-TEST_CASE("trees: cut-out leaves over an opaque trunk near, round dark cores far") {
+TEST_CASE("trees: detailed trunks near and sparse textured crowns at middle distance") {
     for (const Model m : {Model::BroadleafA, Model::LiveOakA, Model::PineA})
         for (int lod : {0, 1}) {
             int cards = 0, solid = 0;
             for (const Vertex& v : gen::plantMesh(m, lod)) (gen::isCutout(v) ? cards : solid) += 1;
             CHECK(cards > 0);
-            CHECK(solid > 0);
+            if (lod == 0) CHECK(solid > 0);
+            else { CHECK(solid > 0); CHECK(cards > 12); }
         }
     for (int m = int(Model::Sedan); m < gen::kModelCount; ++m)
         for (const Vertex& v : gen::plantMesh(Model(m), 0)) CHECK_FALSE(gen::isCutout(v));
-    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < 3 * 250);  // a far tree is cheap
+    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < gen::plantMesh(Model::BroadleafA, 0).size());  // a far tree is cheap
+}
+
+TEST_CASE("tree middle LOD stays lighter while close stems have more geometry") {
+    for (int i = 0; i < gen::kFirstBush; ++i) {
+        const auto near = gen::plantMesh(Model(i), 0), mid = gen::plantMesh(Model(i), 1);
+        CHECK(mid.size() < near.size());
+        CHECK(gen::plantMesh(Model(i), 2).size() == 12);
+        const auto bark = [](const auto& mesh) { return std::count_if(mesh.begin(), mesh.end(),
+            [](const Vertex& v) { return v.material == std::uint32_t(Material::Bark); }); };
+        CHECK(bark(near) > 2 * bark(mid));
+        for (const auto& v : mid) CHECK(glm::length(v.normal) == doctest::Approx(1.0f).epsilon(0.01));
+    }
+}
+
+TEST_CASE("curved stems share every interior ring edge") {
+    std::vector<Vertex> mesh;
+    gen::plant::detailedStem(mesh, {0, -.4f, 0}, {.4f, 5, .3f}, .4f, .08f,
+                            {Material::Bark, {1, 1, 1}, 0});
+    using Point = std::array<int, 3>;
+    std::map<std::pair<Point, Point>, int> edges;
+    const auto key = [](glm::vec3 p) { return Point{int(std::round(p.x * 100000)),
+        int(std::round(p.y * 100000)), int(std::round(p.z * 100000))}; };
+    for (std::size_t i = 0; i < 1200; i += 3)
+        for (int j = 0; j < 3; ++j) {
+            auto a = key(mesh[i + j].pos), b = key(mesh[i + (j + 1) % 3].pos);
+            if (b < a) std::swap(a, b);
+            ++edges[{a, b}];
+        }
+    int boundary = 0;
+    for (const auto& [edge, count] : edges) { CHECK(count <= 2); boundary += count == 1; }
+    CHECK(boundary == 40);  // only the two end rings; no open interior slices
+}
+TEST_CASE("pine bark stays inside its terminal foliage") {
+    for (auto model : {Model::PineA, Model::PineB, Model::PineC}) {
+        float bark = -1e9f, leaves = -1e9f;
+        for (const auto& v : gen::plantMesh(model, 0))
+            (v.material == std::uint32_t(Material::Bark) ? bark : leaves) =
+                std::max(v.pos.y, v.material == std::uint32_t(Material::Bark) ? bark : leaves);
+        CHECK(bark < leaves - .2f);
+    }
+}
+
+TEST_CASE("live oak crowns have half their original horizontal radius") {
+    for (const int seed : {21, 22}) {
+        const auto original = gen::impostorFrame(gen::liveOak(seed, 0));
+        const auto narrowed = gen::impostorFrame(gen::plantMesh(seed == 21 ? Model::LiveOakA : Model::LiveOakB, 0));
+        CHECK(narrowed.radius == doctest::Approx(original.radius * .5f));
+        CHECK(narrowed.top == doctest::Approx(original.top));
+    }
 }

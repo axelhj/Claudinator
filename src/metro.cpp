@@ -129,18 +129,19 @@ const std::vector<std::size_t>& MetroLayout::roadsIn(glm::ivec2 cell) const {
 
 District MetroLayout::district(glm::dvec2 p) const {
     const auto* t = tile(layoutAt(p));
-    return t ? t->use : District::Rural;
+    return t && builtCoverage(p) > .05f ? t->use : District::Rural;
 }
 
 MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds,
                          std::span<const Airfield> fields, int population, std::optional<glm::dvec2> centreHint) {
     MetroLayout out;
+    out.seed_ = land.seed();
     if (towns.empty()) return out;
     const Town& city = towns.front();
     if (population == 0) population = city.population;
     const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
-    const double radius = std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 3500.0, 39500.0) * footprint;
-    glm::dvec2 centre = centreHint.value_or(radius >= 16000.0
+    const double radius = std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
+    glm::dvec2 centre = centreHint.value_or(population >= 300000
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
         : city.centre);
     const auto coreSite = [&](glm::dvec2 p) {
@@ -176,7 +177,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         if (centreHint && best >= 1e18) return out;
         centre = fit;
     }
-    out.metros_.push_back({0, population, centre, radius, {centre}});
+    out.metros_.push_back({0, population, centre, radius, {centre}, urbanAreas(land.seed(), centre, radius)});
 
     // The regional footprint grows around one connected urban area.
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
@@ -195,7 +196,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 const double fringe = 0.98 + 0.10 * std::sin(5.0 * std::atan2(d.y, d.x) + phase);
                 if (land.massif().reserves(p, kLayoutSize * 0.71)) continue;
                 const double shore = land.shore(p);
-                if (shore < 600.0 || (population > city.population && glm::length(p) < 9500.0) || distance > metro.radius * fringe || !bounds.contains(grid::cellAt(p.x, p.y))) continue;
+                if (shore < 600.0 || (cell != core && population > city.population && glm::length(p) < 9500.0) || distance > metro.radius * fringe + kLayoutSize * .71 || !bounds.contains(grid::cellAt(p.x, p.y))) continue;
                 const auto* existing = out.tile(cell);
                 const bool downtown = cell == core;
                 if (existing && !downtown &&
@@ -232,7 +233,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> queue;
     queue.emplace(0.0, primary.x, primary.y);
     std::unordered_set<std::uint64_t> seen{tileKey(primary)}, connected;
-    const std::size_t budget = urbanBudget(land, bounds, population > city.population);
+    const std::size_t budget = std::min(out.districts_.size(), std::size_t(48));
     while (!queue.empty() && connected.size() < budget) {
         const auto [score, x, z] = queue.top();
         queue.pop();
@@ -256,7 +257,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         const double a = startAngle + 2.399963229728653 * attempt;
         const double distance = radius * shape.uniform(.23f, radius < 7000.0 ? .70f : .52f);
         const auto p = layoutCentre(layoutAt(centre + direction(a) * distance));
-        if (!out.tile(layoutAt(p)) || !roadSite(land, p) ||
+        if (!out.tile(layoutAt(p)) || out.builtCoverage(p) < .75f || !roadSite(land, p) ||
             std::any_of(metro.centres.begin(), metro.centres.end(), [&](glm::dvec2 c) { return glm::distance(c, p) < spacing; }))
             continue;
         auto starts = metro.centres;

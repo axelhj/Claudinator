@@ -102,7 +102,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         town.village = village;
         town.city = city;
         Rng people(rng::hash(island.seed(), 0x7059A, towns.size()));
-        town.population = village ? people.range(200, 1900) : city ? people.range(10, regional ? 75 : 28) * 10000
+        town.population = village ? people.range(200, 1900) : city ? people.range(5, regional ? 24 : 18) * 10000
                                                                     : people.range(3, 28) * 1000;
         town.twin = twin;
         town.linkedTo = linked;

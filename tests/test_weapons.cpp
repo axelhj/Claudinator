@@ -1,3 +1,4 @@
+#include "anim/knife_pose.hpp"
 #include "shared_plan.hpp"
 #include "weapons.hpp"
 
@@ -99,4 +100,13 @@ TEST_CASE("starter tables have a reachable place for each of the seven town weap
         CHECK(glm::length(glm::dvec2(local.x, local.z)) < 1.4);
         CHECK(glm::distance(site->spawn, glm::dvec2(pickup.at.x, pickup.at.z)) < 7.0);
     }
+}
+
+TEST_CASE("knife cut travels diagonally between wind-up and follow-through") {
+    const auto start = anim::knifePose(.2f), mid = anim::knifePose(.375f), end = anim::knifePose(.55f);
+    CHECK(end.offset.x < start.offset.x);
+    CHECK(end.offset.y < start.offset.y);
+    CHECK(glm::length(mid.offset - (start.offset + end.offset) * .5f) < .00001f);
+    CHECK(glm::length(anim::knifePose(0).offset) < .00001f);
+    CHECK(glm::length(anim::knifePose(1).offset) < .00001f);
 }

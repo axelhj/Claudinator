@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "anim/knife_pose.hpp"
 
 #include "rng.hpp"
 
@@ -190,11 +191,12 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         const glm::vec3 up = glm::cross(camera.right(), f);
         glm::mat4 pose = glm::inverse(glm::lookAt(glm::vec3(0), f, up));
         if (knife) {
-            const float swing = std::sin(3.14159265f * inventory_.slash());
-            pose = glm::rotate(pose, .60f - swing, glm::vec3(0, 1, 0));
-            pose = glm::rotate(pose, .97f - .46f * swing, glm::vec3(1, 0, 0));
+            const auto cut = anim::knifePose(inventory_.slash());
+            pose = glm::rotate(pose, .65f + cut.pitch, glm::vec3(1, 0, 0));
+            pose = glm::rotate(pose, cut.roll, glm::vec3(0, 0, 1));
         }
-        const glm::vec3 heldAt = knife ? f * .53f + camera.right() * .24f - up * .25f :
+        const auto cut = anim::knifePose(inventory_.slash());
+        const glm::vec3 heldAt = knife ? f * (.53f - cut.offset.z) + camera.right() * (.24f + cut.offset.x) + up * (-.25f + cut.offset.y) :
                                         f * .42f + camera.right() * .22f - up * .21f;
         out.push_back({inventory_.selected(), eye + glm::dvec3(heldAt), pose, barrelAngle_});
     } else {
@@ -202,7 +204,6 @@ void Play::weaponDraws(const Camera& camera, std::vector<weapons::Draw>& out, bo
         glm::dvec3 feet;
         if (body(feet, joints)) {
             glm::mat4 pose = joints.back();
-            if (knife) pose = glm::rotate(pose, -.92f, glm::vec3(0, 1, 0));
             out.push_back({inventory_.selected(), feet, pose, barrelAngle_});
         }
     }

@@ -12,11 +12,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace world {
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
-    constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f}, kForest{0.28f, 0.42f, 0.30f};
+    constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f};
     forest = gen::canopyCoverage(plan, p);
     if (pitch > 64.0) {
         // Filter area coverage before shading. A single sample can fall in a
@@ -34,7 +35,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     }
     if (plan.island().nearRiver(p, 48.0))
         tint *= gen::riverbankTint(plan.island().watershed(), p, plan.island().ground(p));
-    return glm::mix(tint, kForest, glm::smoothstep(0.08f, 0.65f, forest));
+    return tint;
 }
 
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
@@ -49,15 +50,28 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         glm::vec3 tint;
         float paved, forest;
     };
+    std::unordered_map<std::uint64_t, gen::CityGround> groundByCell;
+    const auto paving = [&](glm::dvec2 p) {
+        const bool district = gen::pavedDistrict(plan.metro().district(p));
+        if (t.level != 0)
+            return district && !plan.waterReserved(p, step * 0.3)
+                ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
+        const auto cell = grid::cellAt(p.x, p.y);
+        if (!district && !town::cityAt(plan.hoods(), plan.region(p), p) && plan.plotsIn(cell).empty())
+            return 0.0f;
+        const auto& ground = groundByCell.try_emplace(grid::key(cell), plan, cell).first->second;
+        return ground.paved(p);
+    };
     std::vector<Look> looks(std::size_t(kFarQuads + 1) * (kFarQuads + 1));
     for (int j = 0; j <= kFarQuads; ++j)
         for (int i = 0; i <= kFarQuads; ++i) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest, step) : glm::vec3(1.0f);
-            const bool paved = !plan.waterReserved(p, step * 0.3) && gen::pavedDistrict(plan.metro().district(p));
-            const float pave = paved ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
-            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, pave, forest};
+            const double elevation = plan.island().ground(p);
+            if (elevation < 2.5) forest = 0.0f;
+            const float pave = elevation > 1.8 ? paving(p) : 0.0f;
+            looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, pave, forest * (1.0f - pave)};
         }
     const auto mixLook = [](const Look& a, const Look& b, float t) {
         return Look{glm::mix(a.tint, b.tint, t), glm::mix(a.paved, b.paved, t), glm::mix(a.forest, b.forest, t)};
@@ -71,7 +85,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
                                mixLook(look(lo.x, lo.y + 1), look(lo.x + 1, lo.y + 1), f.x), f.y);
         v.color = l.tint;
         v.uv.x = l.forest;
-        v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
+        v.uv.y = t.level == 0 ? l.paved :
+            -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);

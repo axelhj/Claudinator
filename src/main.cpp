@@ -6,14 +6,10 @@
 #include "flyover.hpp"
 #include "game_session.hpp"
 #include "ticket_menu.hpp"
-#include "hud.hpp"
 #include "input.hpp"
-#include "loading.hpp"
-#include "menu.hpp"
+#include "boot_menu.hpp"
 #include "options.hpp"
 #include "overlay.hpp"
-#include "people.hpp"
-#include "plan.hpp"
 #include "play.hpp"
 #include "renderer.hpp"
 #include "sounds.hpp"
@@ -31,11 +27,9 @@
 #include <cmath>
 #include <cstdio>
 #include <future>
-#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
@@ -70,10 +64,13 @@ bool run(const Options& opt) {
     teardown.imgui = true;
     // The town builds on a worker (Game is pure) while the renderer compiles and bakes.
     bool quitAsked = false;
-    const auto loading = [&] { loadingFrame(window, quitAsked); };
+    BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
+    Menu& menu = boot.menu;
+    const auto loading = [&] { boot.present(window, quitAsked, false, launched); };
+    if (menu.open) loading();
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately && opt.frames >= 0](town::RegionFrame frame, const View& pose, bool station = false) {
+    const auto startGame = [threads, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately](town::RegionFrame frame, const View& pose, bool station = false) {
         return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup, showcase); });
     };
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
@@ -94,8 +91,6 @@ bool run(const Options& opt) {
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);  // no device in automated runs
     double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
     Sounds sounds;
-    Menu menu; menu.open = opt.menu() && !opt.play;
-    menu.inGame = opt.play; menu.setSeed(opt.seed);
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
     bool sceneVisible = showImmediately, playing = opt.play, travelled = false;
@@ -303,14 +298,17 @@ bool run(const Options& opt) {
             renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
             feedRenderer(renderer, *game, playing, camera, float(now));
         }
-        const bool loadingInitialFrame = !sceneVisible && opt.frames >= 0;
+        const bool loadingInitialFrame = !sceneVisible;
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
-            sceneVisible = world.startupReady() && !renderer.busy() && (!playing || menu.open || play.settled());
+            const auto eye = camera.precisePosition();
+            const auto cell = grid::cellAt(eye.x, eye.z);
+            const bool groundReady = world.residentLod(cell) == 0 ? renderer.cellCoverageComplete(cell) : world.farReady();
+            sceneVisible = world.startupReady() && groundReady && (!playing || menu.open || play.controllable());
             if (!sceneVisible) {
                 ImGui::EndFrame();
-                loadingFrame(window, quitAsked, true);
+                boot.present(window, quitAsked, true, launched);
                 running = running && !quitAsked;
                 continue;
             }
@@ -331,7 +329,7 @@ bool run(const Options& opt) {
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
         speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
-        switch (menu.draw(SDL_GetPerformanceCounter())) {
+        switch (boot.action()) {
             case MenuAction::NewGame: {
                 ImGui::EndFrame();
                 if (menu.inGame || menu.seed() != game->seed || regionId != world.plan().frame().id) {
@@ -367,8 +365,10 @@ bool run(const Options& opt) {
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);  // shots keep the time they were given
         renderer.setDaylight(dayclock::at(dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
-        if (opt.captureFades && fly == Fly::Flying && report.flown > .70f * path.length())
-            fadeCapture.sample(now, w, h, renderer);
+        if (opt.captureFades && fly == Fly::Flying) {
+            if (opt.view == "warehouse-seam") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
+            else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
+        }
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
         const bool streetDone = street && street->done();
@@ -380,12 +380,8 @@ bool run(const Options& opt) {
             running = false;
         }
         SDL_GL_SwapWindow(window);
-        if (loadingInitialFrame) {
-            const auto nowReady = std::chrono::steady_clock::now();
-            std::printf("first scene frame in %.2f s (%.2f s of initial streaming and frame presentation)\n",
-                        std::chrono::duration<double>(nowReady - launched).count(),
-                        std::chrono::duration<double>(nowReady - initialStreaming).count());
-        }
+        if (loadingInitialFrame) boot.scenePresented(playing && !menu.open, launched, initialStreaming);
+        if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
     }
     return shotOk && (!street || street->done());  // the renderer, then teardown

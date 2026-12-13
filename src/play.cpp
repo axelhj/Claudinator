@@ -275,6 +275,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         m.turnRate = dt > 0.0f ? FollowCamera::wrap(player_->yaw() - lastYaw_) / dt : 0.0f;
         m.weaponKick = inventory_.kick(), m.weaponSlash = inventory_.slash();
         m.weaponHeavy = weapons::spec(inventory_.selected()).heavy;
+        m.weaponKnife = inventory_.selected() == weapons::Id::Knife;
         m.arms = aiming_ ? anim::Arms::Aiming : equipped_ ? anim::Arms::Equipped : anim::Arms::Holstered;
         if (getUp_ > 0.0f) m.act = upFront_ ? anim::Act::GetUpFront : anim::Act::GetUp, m.speed = 0.0f;
         getUp_ = std::max(getUp_ - dt, 0.0f);
@@ -356,6 +357,16 @@ float Play::speed() const {
     if (const phys::Boat* boat = boats_.driven()) return glm::length(boat->velocity());
     if (riding_ >= 0) return float(std::abs(trains_.trains()[std::size_t(riding_)].speed));
     return player_ ? glm::length(player_->velocity()) : 0.0f;
+}
+
+bool Play::controllable() const {
+    if (!player_ || spawnPending_ || !player_->onGround()) return false;
+    const auto feet = player_->position();
+    const glm::dvec2 p(feet.x, feet.z);
+    for (double z : {-12.0, 12.0})
+        for (double x : {-12.0, 12.0})
+            if (!loaded(p + glm::dvec2(x, z))) return false;
+    return loaded(p);
 }
 
 bool Play::settled() const {

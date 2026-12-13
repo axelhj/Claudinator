@@ -42,7 +42,7 @@ struct FlyoverPath {
     bool pose(Camera& cam, float metres) const {
         if (!waypoints.empty()) {
             cam.pos = at(std::min(metres, length()));
-            cam.lookAt(at(std::min(metres, length()) + ahead) - glm::vec3(0, 68.0f, 0));
+            cam.lookAt(fixedTarget.value_or(at(std::min(metres, length()) + ahead) - glm::vec3(0, 68.0f, 0)));
             return metres >= length();
         }
         const float t = std::min(metres / length(), 1.0f);
@@ -54,6 +54,16 @@ struct FlyoverPath {
 
 inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bool descent) {
     const auto& land = plan.island();
+    if (view == "warehouse-seam") {
+        const auto near = views::warehouseView(views::kWarehouseSeam, plan);
+        const glm::dvec2 focus(near.target.x, near.target.z), eye(near.pos.x, near.pos.z);
+        const auto outside = focus + glm::normalize(eye - focus) * 2250.0;
+        const glm::vec3 aim(near.target.x, float(land.ground(focus)) + near.target.y, near.target.z);
+        const glm::vec3 from(float(outside.x), float(land.ground(outside)) + 650.0f, float(outside.y));
+        const glm::vec3 to(near.pos.x, float(land.ground(eye)) + near.pos.y, near.pos.z);
+        const float distance = glm::distance(from, to);
+        return {from, from, 205.0f, 0.0f, 0.0f, aim, {{0.0f, from}, {distance, to}, {2.0f * distance, from}}};
+    }
     if (view.starts_with("mountain-") && land.massif().placed) {
         Camera a, b;
         views::placeView(a, views::mountainView({"mountain-approach", {}, {}}, land), land);
@@ -105,7 +115,7 @@ struct FrameTimeReport {
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
-    std::size_t peakBytes = 0, uploaded = 0, peakUpload = 0;
+    std::size_t peakBytes = 0, peakFar = 0, uploaded = 0, peakUpload = 0, peakGpuUpload = 0;
     void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
         ms.push_back(frameMs);
         float total = 0.0f;
@@ -119,8 +129,10 @@ struct FrameTimeReport {
         triangles += rs.triangles[0];
         maxPending = std::max(maxPending, ws.pending);
         peakBytes = std::max(peakBytes, ws.bytes);
+        peakFar = std::max(peakFar, ws.farBytes);
         uploaded += ws.uploaded;
         peakUpload = std::max(peakUpload, ws.uploaded);
+        peakGpuUpload = std::max(peakGpuUpload, rs.streamedBytes);
     }
     void print(const char* label) {
         if (ms.empty()) return;
@@ -133,8 +145,10 @@ struct FrameTimeReport {
                     label, ms.size(), sum / n, 1000.0 * n / sum, ms[std::size_t(n * 0.99)], ms.back(),
                     double(cells) / n, double(triangles) / n * 1e-6, double(shadowCells) / n,
                     maxPending, double(peakBytes) / (1 << 20));
-        std::printf("         uploads %.2f MiB/frame avg, %.2f MiB peak\n",
+        std::printf("         peak far terrain memory %.1f MiB (resident tiles and fallback)\n", double(peakFar) / (1 << 20));
+        std::printf("         mesh handoff %.2f MiB/frame avg, %.2f MiB peak\n",
                     double(uploaded) / (n * (1 << 20)), double(peakUpload) / (1 << 20));
+        std::printf("         GPU streaming upload %.2f MiB peak\n", double(peakGpuUpload) / (1 << 20));
         // GPU ms per section: mean and 99th percentile (each sorted on its own).
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];
@@ -173,6 +187,15 @@ public:
         if (!renderer.fadingCells() || frames_.size() >= 8 || now < next_) return;
         frames_.push_back({width, height, gl::readScreenshot(width, height)});
         next_ = now + .13;
+    }
+
+    void sampleRoute(float progress, int width, int height, const Camera& camera) {
+        constexpr std::array<float, 8> checkpoints{0.12f, 0.30f, 0.44f, 0.50f, 0.56f, 0.70f, 0.88f, 0.98f};
+        if (frames_.size() == checkpoints.size() || progress < checkpoints[frames_.size()]) return;
+        const auto eye = camera.precisePosition();
+        std::printf("motion sample %zu at %.4f, eye %.2f %.2f %.2f, yaw %.4f, pitch %.4f\n",
+                    frames_.size() + 1, progress, eye.x, eye.y, eye.z, camera.yaw, camera.pitch);
+        frames_.push_back({width, height, gl::readScreenshot(width, height)});
     }
 
     bool save(const std::string& output) const {

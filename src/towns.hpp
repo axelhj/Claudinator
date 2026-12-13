@@ -22,8 +22,8 @@
 
 namespace town {
 
-inline constexpr int kCities = 2, kTowns = 5, kVillages = 45;  // on the mainland
-inline constexpr int kIslandCities = 2, kIslandVillages = 10;  // on the second island
+inline constexpr int kCities = 6, kTowns = 10, kVillages = 80;  // on the mainland
+inline constexpr int kIslandCities = 3, kIslandVillages = 18;  // on the second island
 inline constexpr double kCityMin = 15000.0, kCitySpacing = 6000.0;
 inline constexpr double kCityReach = 340.0, kCityCore = 290.0;  // its downtown, and the grid in it
 // A metropolis: in kTwinChance % of seeds the mainland's first city gets a twin kTwinSpacing

@@ -1,4 +1,5 @@
 #include "anim/animator.hpp"
+#include "anim/knife_pose.hpp"
 
 #include "mesh.hpp"
 
@@ -106,6 +107,7 @@ void Animator::update(const MotionInput& in, float dt) {
     arms_ = in.arms;
     kick_ = in.weaponKick;
     slash_ = in.weaponSlash;
+    knife_ = in.weaponKnife;
     heavy_ = in.weaponHeavy ? 1.0f : 0.0f;
     aim_ += ((arms_ == Arms::Aiming ? 1.0f : 0.0f) - aim_) * (1.0f - std::exp(-12.0f * dt));
     const float lean = std::clamp(in.turnRate * in.speed * 0.04f, -0.25f, 0.25f);
@@ -172,9 +174,9 @@ Pose Animator::evaluate() const {
     const auto turn = [&](int node, float angle, glm::vec3 axis) {
         if (node >= 0 && angle != 0.0f) p[std::size_t(node)].r = glm::angleAxis(angle, axis) * p[std::size_t(node)].r;
     };
-    const float slash = std::sin(3.14159265f * slash_);
+    const float slash = knife_ ? knifePose(slash_).pitch : 0.0f;
     turn(armNodes_[2], kick_ + .75f * slash - .28f * heavy_ * aim_, {1, 0, 0});
-    turn(armNodes_[2], (1.3f - 2.6f * slash_) * slash, {0, 1, 0});
+    turn(armNodes_[2], knife_ ? knifePose(slash_).roll : 0.0f, {0, 0, 1});
     turn(armNodes_[0], 1.1f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[1], .7f * heavy_ * aim_, {1, 0, 0});
     turn(jawNode_, -0.32f * talk_.jaw, {1, 0, 0});
@@ -207,8 +209,8 @@ void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
                glm::rotate(glm::mat4(1.0f), -1.5708f, glm::vec3(1, 0, 0));
     else
         item = glm::translate(model, hand) *
-               glm::rotate(glm::mat4(1.0f), kick_ - 0.6f * (1.0f - aim_) - .16f * heavy_ * aim_, glm::vec3(1, 0, 0)) *
-               glm::rotate(glm::mat4(1.0f), (1.3f - 2.6f * slash_) * std::sin(3.14159265f * slash_), glm::vec3(0, 1, 0));
+               glm::rotate(glm::mat4(1.0f), knife_ ? .65f + knifePose(slash_).pitch : kick_ - 0.6f * (1.0f - aim_) - .16f * heavy_ * aim_, glm::vec3(1, 0, 0)) *
+               glm::rotate(glm::mat4(1.0f), knife_ ? knifePose(slash_).roll : 0.0f, glm::vec3(0, 0, 1));
     out.push_back(item);
 }
 

@@ -236,7 +236,10 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             if (!clear(p)) continue;
             const double h = plan.island().ground(p);
             const Stand st = standAt(plan, p);
-            const Model m = r.chance(0.8f) ? st.lead : forestTree(plan, p, h, r);
+            Model m = r.chance(0.8f) ? st.lead : forestTree(plan, p, h, r);
+            if ((m == Model::LiveOakA || m == Model::LiveOakB) &&
+                (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural) && r.chance(.90f))
+                m = pick(r, Model::BroadleafA, 3);
             const float tone = r.uniform(0.85f, 1.1f);
             const float yaw = r.uniform(0.0f, 2.0f * kPi), scale = glm::mix(0.6f, 1.35f, st.age) * r.uniform(0.85f, 1.15f);
             const glm::vec3 tint(tone * r.uniform(0.9f, 1.05f), tone, tone * r.uniform(0.85f, 1.0f));

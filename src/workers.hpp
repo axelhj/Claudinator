@@ -27,9 +27,10 @@ public:
     Workers(const Workers&) = delete;
     Workers& operator=(const Workers&) = delete;
 
-    void setFocus(glm::dvec2 focus) {
+    void setFocus(glm::dvec2 focus, glm::dvec2 lookAhead = glm::dvec2(0.0)) {
         std::lock_guard lock(mutex_);
         focus_ = focus;
+        lookAhead_ = focus + lookAhead;
     }
     // `key` identifies the job for cancel(); `at` is where it is (priority = distance to focus).
     void submit(std::uint64_t key, glm::dvec2 at, std::function<void()> run) {
@@ -66,8 +67,12 @@ private:
             // Linear scan: the queue holds at most a few thousand cells.
             auto best = std::min_element(queue_.begin(), queue_.end(),
                                          [this](const Job& a, const Job& b) {
-                                             const glm::dvec2 da = a.at - focus_, db = b.at - focus_;
-                                             return glm::dot(da, da) < glm::dot(db, db);
+                                             const auto score = [this](glm::dvec2 at) {
+                                                 const auto now = at - focus_, next = at - lookAhead_;
+                                                 return std::min(glm::dot(now, now), 1.22 * glm::dot(next, next));
+                                             };
+                                             const double before = score(a.at), after = score(b.at);
+                                             return before == after ? a.key < b.key : before < after;
                                          });
             Job job = std::move(*best);
             queue_.erase(best);
@@ -83,6 +88,6 @@ private:
     std::condition_variable_any wake_;
     std::vector<Job> queue_;
     std::size_t running_ = 0;
-    glm::dvec2 focus_{0.0};
+    glm::dvec2 focus_{0.0}, lookAhead_{0.0};
     std::vector<std::jthread> threads_;  // last: stopped and joined before the rest is freed
 };

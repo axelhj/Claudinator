@@ -2,6 +2,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "gen/cell.hpp"
 #include "gen/field_mesh.hpp"
 #include "lakes.hpp"
 #include "plan.hpp"
@@ -12,11 +13,13 @@
 
 #include <algorithm>
 #include <string_view>
+#include <vector>
 
 namespace views {
 
 // Heights are above the ground under each point (see placeView).
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
+inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
     {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},
     {"showcase-farms", {-800.0f, 105.0f, 850.0f}, {290.0f, 44.0f, -560.0f}, 63.0f},
@@ -85,6 +88,7 @@ constexpr View kViews[] = {
     {"suburb", {-1690.0f, 40.0f, -890.0f}, {-1600.0f, 0.0f, -790.0f}},
     {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},  // a neighbourhood square, eye level
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
+    kWarehouseSeam,
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
@@ -95,6 +99,7 @@ constexpr View kViews[] = {
     {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
     {"lane", {-29697.0f, 240.0f, 3916.0f}, {-29697.0f, 11.0f, 4136.0f}},  // a winding country road from above
     {"twin-cities", {-27000.0f, 900.0f, 26900.0f}, {-27900.0f, 30.0f, 28400.0f}},  // the twin cities grown into one
+    {"trunk-detail", {-14160.0f, 1.7f, -8665.0f}, {-14156.0f, 2.4f, -8661.0f}},
     {"ancient", {-14200.0f, 20.0f, -8700.0f}, {-14156.0f, 26.0f, -8661.0f}},  // an ancient tree (seed 42)
     {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},  // a park bench by the hedge's gap
     {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
@@ -112,6 +117,7 @@ constexpr View kViews[] = {
     {"crop-rows", {-1470.0f, 1.7f, -450.0f}, {-1380.0f, 0.7f, -310.0f}, 62.0f},
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
+    {"grass-dense", {-700.0f, 1.72f, -560.0f}, {-680.0f, 0.4f, -580.0f}},
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
     {"ridge-country", {}, {}, 62.0f},
@@ -210,6 +216,44 @@ inline View cropRowsView(View view, const town::Plan& plan) {
                 view.pos = {float(eye.x), 1.72f, float(eye.y)};
                 view.target = {float(aim.x), 0.75f, float(aim.y)};
             });
+    return view;
+}
+
+inline View warehouseView(View view, const town::Plan& plan) {
+    const glm::dvec2 anchor(view.target.x, view.target.z);
+    std::vector<glm::dvec2> sites;
+    for (const auto& hood : plan.hoods())
+        if (hood.zone == grid::Zone::Industrial) sites.push_back(hood.centre);
+    std::stable_sort(sites.begin(), sites.end(), [anchor](const auto a, const auto b) {
+        return glm::distance(a, anchor) < glm::distance(b, anchor);
+    });
+    if (sites.size() > 4) sites.resize(4);
+    double best = 1e9;
+    for (const auto site : sites) {
+        const auto sample = grid::cellAt(site.x, site.y);
+        for (int z = -2; z <= 2; ++z)
+            for (int x = -2; x <= 2; ++x) {
+                const grid::CellCoord cell{sample.x + x, sample.z + z};
+                for (const auto& building : gen::planCell(plan, cell)) {
+                    if (building.type != gen::BuildingType::Warehouse) continue;
+                    const glm::dvec2 at = grid::cellOrigin(cell) + glm::dvec2(building.centre);
+                    const glm::dvec2 front(building.forward), side(front.y, -front.x);
+                    const glm::dvec2 lo(building.footprint.min), hi(building.footprint.max);
+                    bool crosses = false;
+                    for (double width : {lo.x, hi.x})
+                        for (double depth : {lo.y, hi.y}) {
+                            const auto corner = at + side * width + front * depth;
+                            crosses = crosses || grid::cellAt(corner.x, corner.y) != cell;
+                        }
+                    const double score = glm::distance(at, anchor) + (crosses ? 0.0 : 4000.0);
+                    if (score >= best) continue;
+                    best = score;
+                    const auto eye = at + front * 96.0 + side * 58.0;
+                    view.pos = {float(eye.x), 58.0f, float(eye.y)};
+                    view.target = {float(at.x), 6.0f, float(at.y)};
+                }
+            }
+    }
     return view;
 }
 

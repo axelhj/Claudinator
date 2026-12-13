@@ -74,7 +74,8 @@ public:
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera) {
         now_ = seconds;
-        cells_.stream(budget, plants_, now_, camera);
+        stats_.streamedBytes = farUploads_ + cells_.stream(budget, plants_, now_, camera);
+        farUploads_ = 0;
     }
     bool fadingCells() const { return cells_.fading() || farFading_; }
     // Skinned people (skinned.hpp): one mesh per variant (its rig's mesh plus `extra`, the
@@ -127,6 +128,7 @@ public:
         std::array<long long, kPasses> triangles{};  // meshes + instanced plants
         std::array<long long, kPasses> plants{};     // instances drawn
         int total = 0;                              // non-empty meshes resident
+        std::size_t streamedBytes = 0;              // actual geometry/instance uploads this frame
         std::array<float, kGpuSections> gpuMs{};  // GPU time per GpuSection, a few frames late
     };
     const Stats& stats() const { return stats_; }
@@ -188,6 +190,7 @@ private:
     dayclock::Light daylight_;
     gl::Buffer daylightBlock_;  // its uniform block, binding 7
     CellMeshes cells_;
+    std::size_t farUploads_ = 0;
     struct FarVisual {
         world::FarTile tile;
         GpuMesh mesh;

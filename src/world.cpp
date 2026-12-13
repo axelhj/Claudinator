@@ -16,11 +16,19 @@ static double flightRangeScale(double aboveGround) {
     return 1.0 - 0.68 * glm::smoothstep(175.0, 550.0, aboveGround);
 }
 
-int chooseLod(double d, int current, double aboveGround) {
+int chooseLod(double d, int current, double aboveGround, double terrainError) {
     if (aboveGround > 175.0) d = std::hypot(d, aboveGround - 175.0);
     const double scale = flightRangeScale(aboveGround);
     int lod = 0;
     while (lod < gen::kLodCount && d > kLodRange[lod] * scale) ++lod;
+    if (lod > 0 && lod < gen::kLodCount) {
+        const double pixels = terrainError * 935.0 / std::max(1.0, d);
+        const bool retaining = current != kNone && current < lod;
+        // Limit refinement to one level near a ring. The wider departure
+        // threshold avoids repeatedly rebuilding a face at a grazing angle.
+        const double extent = (retaining ? 1.31 : 1.23) * kLodRange[lod - 1] * scale;
+        if (d < extent && pixels > (retaining ? 0.9 : 1.4)) --lod;
+    }
     if (lod == gen::kLodCount) lod = kNone;
     const bool coarser = current != kNone && (lod == kNone || lod > current);
     if (coarser && d <= kLodRange[current] * scale + kHysteresis) return current;
@@ -116,13 +124,21 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     const double scale = world::flightRangeScale(height);
     const bool metro = source_->urban(camera);
     const bool stage = warming && far_;
-    const bool fastTravel = previousCamera_ && glm::distance(*previousCamera_, camera) >= grid::kCellSize * 0.25;
+    const auto motion = previousCamera_ ? camera - *previousCamera_ : glm::dvec2(0.0);
+    const double moved = glm::length(motion);
+    const bool fastTravel = moved >= grid::kCellSize * 0.25;
+    const auto lookAhead = moved > 1.5 ? motion * std::min(9.0, 384.0 / moved) : glm::dvec2(0.0);
     previousCamera_ = camera;
     const bool coarseFirst = far_ && (stage || fastTravel || metro || scale < 1.0);
     const auto neededAtStartup = [&](const State& s) {
-        return s.target == 0 && world::cellDistance(s.cell, camera) <= grid::kCellSize * 0.5;
+        return s.target == 0 && s.cell == grid::cellAt(camera.x, camera.y);
     };
-    workers_.setFocus(camera);
+    workers_.setFocus(camera, stage ? glm::dvec2(0.0) : lookAhead);
+    const auto priority = [&](grid::CellCoord cell) {
+        const double current = world::cellDistance(cell, camera);
+        if (stage) return current;
+        return std::min(current, 1.10 * world::cellDistance(cell, camera + lookAhead));
+    };
     // Read before done_: once no job is busy, every finished job has already pushed its mesh.
     const bool workersBusy = workers_.busy() > 0;
     Changes out;
@@ -142,7 +158,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             if (it != cells_.end())
                 current = it->second.resident != kNone ? it->second.resident
                                                        : it->second.requested;
-            const int target = world::chooseLod(world::cellDistance(c, camera), current, height);
+            const float terrainError = it == cells_.end() ? 0.0f : it->second.terrainError;
+            const int target = world::chooseLod(world::cellDistance(c, camera), current, height, terrainError);
             if (target == kNone) continue;
             State& s = it != cells_.end() ? it->second : cells_[key(c)];
             s.cell = c;
@@ -179,8 +196,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             workers_.cancel(key(s.cell));  // a running job's result is dropped
             s.requested = kNone;
         } else if ((!stage || neededAtStartup(s)) && s.target != s.resident && next != s.requested) {
-            if (coarseFirst && next == 2 && s.target == 2 && farCovers(s.cell))
-                outer.emplace_back(world::cellDistance(s.cell, camera), &s);
+            if (coarseFirst && next == 2 && s.target == 2)
+                outer.emplace_back(priority(s.cell), &s);
             else request(s, next);
         }
         outerPending += s.target == 2 && s.requested == 2;
@@ -201,7 +218,8 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         return it == cells_.end() || it->second.requested != m.lod || it->second.resident == m.lod;
     });
     std::sort(ready_.begin(), ready_.end(), [&](const CellMesh& a, const CellMesh& b) {
-        return world::cellDistance(a.cell, camera) < world::cellDistance(b.cell, camera);
+        const auto before = priority(a.cell), after = priority(b.cell);
+        return before == after ? key(a.cell) < key(b.cell) : before < after;
     });
     std::size_t bytes = 0, n = 0;
     for (; uploadBudget != 0 && n < ready_.size(); ++n) {
@@ -215,6 +233,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         s.resident = m.lod;
         s.requested = kNone;
         s.bytes = b;
+        s.terrainError = m.terrainError;
         out.uploads.push_back(std::move(m));
     }
     ready_.erase(ready_.begin(), ready_.begin() + std::ptrdiff_t(n));
@@ -227,7 +246,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     updateFar(camera, out, farReady, coarseFirst, height, stage, uploadBudget / 2, covered);
     farReady_ = farReady;
     settled = settled && farReady;
-    startupReady_ = farReady;
+    startupReady_ = farCovers(cc);
     for (const auto& [k, s] : cells_) {
         if (s.resident != kNone) {
             ++stats_.resident[std::size_t(s.resident)];
@@ -295,6 +314,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             if (budget == 0 || (bytes > 0 && bytes + size > budget)) return false;
             bytes += size;
             it->second.resident = true, it->second.requested = false;
+            it->second.bytes = size;
             out.farUploads.push_back(std::move(m));
             return true;
         });
@@ -324,9 +344,12 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
                 farDone_.push_back(std::move(m));
             });
         }
-        stats_.far += s.resident;
         settled = settled && s.resident;
         ++it;
+    }
+    for (auto& [k, s] : farTiles_) {
+        stats_.far += s.resident;
+        stats_.farBytes += s.bytes;
     }
     for (auto& [k, s] : farTiles_)  // the unwanted ones kept: unmarked for the next frame
         if (s.tile.level < 0) {

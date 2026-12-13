@@ -3,6 +3,7 @@
 #include "gen/vegetation.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "mesh.hpp"
+#include "terrain_lod.hpp"
 
 #include <cstdio>
 
@@ -20,6 +21,7 @@ public:
         CellMesh mesh{cell, lod, pack::indexedCell(gen::generateCell(plan_, cell, lod)), {}};
         if (plan_.showcase() == town::Showcase::None || plan_.showcase() == town::Showcase::Farms ||
             plan_.showcase() == town::Showcase::Dirt) mesh.plants = gen::plantCell(plan_, cell, lod);
+        mesh.terrainError = terrain::projectedErrorOfCell(plan_.island(), cell);
         return mesh;
     }
 

@@ -1,6 +1,7 @@
 #include "roads.hpp"
 
 #include "airfields.hpp"
+#include "street_layouts.hpp"
 
 #include "grid.hpp"
 #include "rng.hpp"
@@ -46,7 +47,6 @@ Road ringRoad(const terrain::Island& island, const std::vector<Neighbourhood>& h
 }
 
 constexpr double kRingJoin = 140.0;  // m a street end may run on to meet the ring
-
 // Runs the street end `end` (coming from `prev`) straight on to the ring if it meets it within
 // kRingJoin at a fair angle without crossing another street; the meeting point becomes a ring
 // vertex. Returns it, or nothing.
@@ -260,14 +260,15 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     net.roads.push_back(ringRoad(island, hoods));
     // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());
+    std::vector<std::optional<SquareSite>> squares;
+    auto streets = buildStreetLayouts(island, hoods, squares);
     for (int h = 0; h < int(hoods.size()); ++h) {
-        std::optional<SquareSite> square;
-        for (Road& r : buildStreets(island, hoods, h, square)) {
+        for (Road& r : streets[std::size_t(h)]) {
             verts[std::size_t(h)].insert(verts[std::size_t(h)].end(), r.pts.begin(), r.pts.end());
             r.town = hoods[std::size_t(h)].town;
             net.roads.push_back(std::move(r));
         }
-        if (square) net.squares.push_back(*square);
+        if (squares[std::size_t(h)]) net.squares.push_back(*squares[std::size_t(h)]);
     }
     if (verts[0].empty()) return net;  // no downtown streets: nothing to join
 

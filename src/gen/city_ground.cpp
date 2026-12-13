@@ -55,7 +55,7 @@ float CityGround::paved(glm::dvec2 p) const {
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)
             d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
-    return (1.0f - park) * float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
+    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
 }
 
 }  // namespace gen

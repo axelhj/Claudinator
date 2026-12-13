@@ -205,7 +205,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         const auto use = ref.index < -1 ? plots.tile->use : district;
         mix.weight = plan.cityPlan().buildings(use, plot.zone, mix.weight);
         const float density = plan.cityPlan().density(use, plot.zone, mix.build * nb.density / .85f);
-        if (isPark(plot) || !r.chance(density) ||
+        const float envelope = ref.index < -1 && plots.tile->use != town::District::Farmstead &&
+            plan.metro().tile(town::layoutAt(plot.centre)) ? plan.metro().builtCoverage(plot.centre) : 1.0f;
+        if (isPark(plot) || !r.chance(density * envelope) ||
             std::none_of(mix.weight.begin(), mix.weight.end(), [](float w) { return w > 0.0f; })) continue;
         Placement p;
         p.plot = ref.index;

@@ -40,7 +40,7 @@ public:
     void evict(grid::CellCoord cell, Instancing& plants);
     // Uploads up to `budget` bytes of queued meshes, nearest first. Complete meshes replace
     // the old ones once the initial fade from far coverage finishes. `now` is the fade clock.
-    void stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera);
+    std::size_t stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera);
     bool fading() const { return fading_; }
     bool busy() const { return !queue_.empty() || fading_; }  // shots wait for this
     int queued() const { return int(queue_.size()); }

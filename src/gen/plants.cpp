@@ -54,10 +54,42 @@ ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
     return f;
 }
 
+std::vector<Vertex> treeFinish(std::vector<Vertex> mesh, Model model) {
+    const bool oak = model == Model::LiveOakA || model == Model::LiveOakB;
+    for (auto& v : mesh) {
+        if (oak) { v.pos.x *= .5f; v.pos.z *= .5f; v.normal = glm::normalize(v.normal * glm::vec3(2, 1, 2)); }
+        if (v.material == std::uint32_t(Material::Bark))
+            v.windowId = model >= Model::PineA ? 1u : model >= Model::PalmA ? 2u : 0u;
+    }
+    return mesh;
+}
 std::vector<Vertex> plantMesh(Model m, int lod) {
     if (lod == 2) return hasImpostor(m) ? billboard(m) : std::vector<Vertex>{};
-    // At the middle level palms already use their baked fronds.
-    if (lod > 0 && (m == Model::PalmA || m == Model::PalmB || m == Model::PalmC)) return billboard(m);
+    // Middle-distance trees retain sparse 3D leaf cards; far trees use the shared atlas.
+    if (lod == 1 && hasImpostor(m)) {
+        const auto detailed = plantMesh(m, 0);
+        std::vector<std::size_t> cards;
+        glm::vec3 top(0);
+        for (const auto& v : detailed)
+            if (v.material == std::uint32_t(Material::Bark) && v.pos.y > top.y) top = v.pos;
+        for (std::size_t i = 0; i + 5 < detailed.size(); i += 6) {
+            const auto& v = detailed[i];
+            const auto pattern = v.windowId & 15u;
+            if (v.material == std::uint32_t(Material::Leaves) &&
+                (pattern == plant::kBroadleaf || pattern == plant::kSmallLeaves ||
+                 pattern == plant::kNeedles || pattern == plant::kFrond)) cards.push_back(i);
+        }
+        std::vector<Vertex> medium;
+        const plant::Brush bark{Material::Bark, {1, 1, 1}, m >= Model::PineA ? 1u : m >= Model::PalmA ? 2u : 0u};
+        const float radius = m == Model::LiveOakA || m == Model::LiveOakB ? 0.25f : 0.23f;
+        plant::tube(medium, {0, -0.4f, 0}, top, radius, radius * 0.2f, 8, bark);
+        const std::size_t count = std::min(cards.size(), std::size_t(48));
+        for (std::size_t k = 0; k < count; ++k) {
+            const auto i = cards[k * cards.size() / count];
+            medium.insert(medium.end(), detailed.begin() + i, detailed.begin() + i + 6);
+        }
+        return medium;
+    }
     if (isCar(m)) return carMesh(m, lod);
     if (m == Model::Bench) {  // facing +z
         std::vector<Vertex> out;
@@ -66,17 +98,17 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         return out;
     }
     switch (m) {
-        case Model::BroadleafA: return broadleafTree(11, lod);
-        case Model::BroadleafB: return broadleafTree(12, lod);
-        case Model::BroadleafC: return broadleafTree(13, lod);
-        case Model::LiveOakA: return liveOak(21, lod);
-        case Model::LiveOakB: return liveOak(22, lod);
-        case Model::PalmA: return palmTree(31, lod);
-        case Model::PalmB: return palmTree(32, lod);
-        case Model::PalmC: return palmTree(33, lod);
-        case Model::PineA: return pineTree(41, lod);
-        case Model::PineB: return pineTree(42, lod);
-        case Model::PineC: return pineTree(43, lod);
+        case Model::BroadleafA: return treeFinish(broadleafTree(11, lod), m);
+        case Model::BroadleafB: return treeFinish(broadleafTree(12, lod), m);
+        case Model::BroadleafC: return treeFinish(broadleafTree(13, lod), m);
+        case Model::LiveOakA: return treeFinish(liveOak(21, lod), m);
+        case Model::LiveOakB: return treeFinish(liveOak(22, lod), m);
+        case Model::PalmA: return treeFinish(palmTree(31, lod), m);
+        case Model::PalmB: return treeFinish(palmTree(32, lod), m);
+        case Model::PalmC: return treeFinish(palmTree(33, lod), m);
+        case Model::PineA: return treeFinish(pineTree(41, lod), m);
+        case Model::PineB: return treeFinish(pineTree(42, lod), m);
+        case Model::PineC: return treeFinish(pineTree(43, lod), m);
         case Model::BushA: return roundBush(51, lod);
         case Model::BushB: return roundBush(52, lod);
         case Model::BushC: return roundBush(53, lod);

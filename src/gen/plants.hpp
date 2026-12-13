@@ -39,15 +39,15 @@ inline constexpr int kPlantLods = 3;  // plant meshes for cell LODs 0, 1 and 2 (
 inline constexpr double kPlantChunk = 64.0;  // m; instances are grouped per chunk for culling
 // Split points for instance meshes, subject to the finest mesh allowed by the cell.
 inline constexpr float kPlantNear = 120.0f;  // cars and other props
-inline constexpr float kTreeNear = 102.0f, kTreeFar = 270.0f;
-inline constexpr float kTreeCanopyEnd = 2200.0f;  // terrain.glsl's treeCanopyBlend
+inline constexpr float kTreeNear = 102.0f, kTreeFar = 1000.0f;
+inline constexpr float kTreeCanopyEnd = 4200.0f;  // terrain.glsl's treeCanopyBlend
 // In the shadow passes trees switch to their medium mesh this far from the camera.
 inline constexpr float kShadowNear = 40.0f;
 // Each switch is a dither fade over ± this distance (per instance, lod_fade.glsl).
 inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 
 // The model's mesh at `lod` (0 near .. kPlantLods - 1). LOD 2 draws trees alone,
-// using the same two textured quads as the medium palm. The side quad faces the
+// using two shared textured quads beyond the sparse 3D middle level. The side quad faces the
 // camera and the overhead quad lies at kImpostorTopAt of the tree's height.
 std::vector<Vertex> plantMesh(Model m, int lod);
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }

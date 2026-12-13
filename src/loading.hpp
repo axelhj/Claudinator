@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <functional>
 
 // The UI font: Segoe UI (Windows) at 20 px times the display's scale, else ImGui's own font
 // scaled to it. Before the first frame.
@@ -36,7 +37,8 @@ inline void startUi(SDL_Window* window, SDL_GLContext context) {
 }
 
 // One frame; quit is set if the window was asked to close.
-inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false) {
+inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false,
+                         const std::function<void()>& overlay = {}) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         ImGui_ImplSDL3_ProcessEvent(&event);
@@ -54,9 +56,12 @@ inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false)
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    const char* text = streaming ? "Preparing the town .." : "Preparing the town..";
-    const ImVec2 size = ImGui::GetIO().DisplaySize, t = ImGui::CalcTextSize("Preparing the town ..");
-    ImGui::GetForegroundDrawList()->AddText(ImVec2((size.x - t.x) * 0.5f, (size.y - t.y) * 0.5f), IM_COL32(220, 220, 220, 255), text);
+    if (overlay) overlay();
+    else {
+        const char* text = streaming ? "Preparing the town .." : "Preparing the town..";
+        const ImVec2 size = ImGui::GetIO().DisplaySize, t = ImGui::CalcTextSize(text);
+        ImGui::GetForegroundDrawList()->AddText(ImVec2((size.x - t.x) * 0.5f, (size.y - t.y) * 0.5f), IM_COL32(220, 220, 220, 255), text);
+    }
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     SDL_GL_SwapWindow(window);

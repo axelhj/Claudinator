@@ -2,6 +2,7 @@
 #pragma once
 
 #include "grid.hpp"
+#include "urban_area.hpp"
 
 #include <glm/glm.hpp>
 
@@ -35,6 +36,7 @@ struct Metro {
     glm::dvec2 centre;
     double radius;
     std::vector<glm::dvec2> centres;
+    std::vector<UrbanCircle> areas{};
 };
 
 struct DistrictTile {
@@ -58,6 +60,7 @@ class MetroLayout {
 public:
     const DistrictTile* tile(glm::ivec2 cell) const;
     District district(glm::dvec2 p) const;
+    float builtCoverage(glm::dvec2 p) const;
     const auto& metros() const { return metros_; }
     const auto& districts() const { return districts_; }
     const auto& reserves() const { return reserves_; }
@@ -71,6 +74,7 @@ public:
 
 private:
     friend MetroLayout buildMetros(const terrain::Island&, const std::vector<Town>&, grid::Bounds, std::span<const Airfield>, int, std::optional<glm::dvec2>);
+    std::uint64_t seed_ = 0;
     std::vector<Metro> metros_;
     std::unordered_map<std::uint64_t, DistrictTile> districts_;
     std::unordered_map<std::uint64_t, ReserveUse> reserves_;
