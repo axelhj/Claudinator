@@ -19,6 +19,7 @@ uint foliageHash(uint x) {
     return x;
 }
 float foliageRand(uint h, uint salt) { return float(foliageHash(h ^ (salt * 0x9e3779b9u))) / 4294967296.0; }
+uniform bool uMidTree = false;
 float foliageAlpha = 1.0;
 float leafCoverage(float opacity) { foliageAlpha *= clamp(opacity, 0.0, 1.0); return 1.0; }
 
@@ -152,9 +153,12 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
                                                                                                 
                                                                                
 float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
-    vec2 s = texture(uLeaves, vec3(t, float(layer))).rg;
+    // A modest mip bias retains leaf clusters on the sparse middle-distance cards.
+    vec2 s = texture(uLeaves, vec3(t, float(layer)), uMidTree ? -0.65 : 0.0).rg;
     float threshold = mix(0.5, max(0.08, cover * 0.4), far);
-    foliageAlpha *= mix(s.g * disc > threshold ? 1.0 : 0.0, s.g * disc, far);
+    float coverage = s.g * disc;
+    float distant = uMidTree ? smoothstep(0.10, 0.62, coverage) : coverage;
+    foliageAlpha *= mix(coverage > threshold ? 1.0 : 0.0, distant, far);
     return 1.5 * s.r / max(s.g, 1e-3);
 }
 

@@ -76,7 +76,7 @@ private:
     };
     void applyHidden(Set& s) const;
     struct Locations {
-        GLint offset, fadeMode, fade, fadeRange, visibility;
+        GLint offset, fadeMode, fade, fadeRange, visibility, midTree;
     };
     struct ModelMesh {
         gl::Buffer buffer;                                                

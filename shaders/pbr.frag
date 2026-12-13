@@ -189,6 +189,10 @@ void shadeMain() {
     if (leafShade <= 0.0) discard;
     fragmentAlpha *= foliageAlpha;
     alphaPartition();
+    if (leaf && uMidTree) {
+        // Sparse cards lack the detailed canopy's self-shadowing. Keep cluster contrast.
+        leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4) * 0.78;
+    }
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
 #ifdef DEPTH_ONLY
     oColor = vec4(0.0);
