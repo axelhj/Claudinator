@@ -1,6 +1,7 @@
 #include "metro.hpp"
 
 #include "airfields.hpp"
+#include "metro_land.hpp"
 #include "neighbourhood.hpp"
 #include "noise.hpp"
 
@@ -54,21 +55,6 @@ District landUse(glm::dvec2 offset, double radius, double shore, double steep, d
         return District::Upscale;
     if (r < 0.76 && std::abs(std::sin(3.0 * a)) < 0.32) return District::Commercial;
     return District::Suburb;
-}
-
-std::size_t urbanBudget(const terrain::Island& land, grid::Bounds bounds, bool extended) {
-    const double extent = extended ? 68000.0 : 1.28 * land.mainlandRadius() + 2600.0;
-    const auto lo = layoutAt(land.mainCentre() - extent), hi = layoutAt(land.mainCentre() + extent);
-    std::size_t landTiles = 0;
-    for (int z = lo.y; z <= hi.y; ++z)
-        for (int x = lo.x; x <= hi.x; ++x) {
-            const auto p = layoutCentre({x, z});
-            // Only count safely inland mainland tiles. Leave room for the base towns,
-            // airport pads and roads in the other five percent of the built-land allowance.
-            const double coast = extended && land.farShore(p) < 0.0 ? land.shore(p) : land.mainShore(p);
-            if (bounds.contains(grid::cellAt(p.x, p.y)) && coast > kLayoutSize * 0.75) ++landTiles;
-        }
-    return std::max(std::size_t(1), landTiles * 45 / 100);
 }
 
 bool roadSite(const terrain::Island& land, glm::dvec2 p) {
@@ -215,6 +201,13 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 if (existing && !downtown &&
                     (existing->use == District::Downtown || glm::distance(out.metros_[existing->metro].centre, p) < distance)) continue;
                 const double steep = slope(land, p);
+                if (!downtown && distance > metro.radius * 0.19) {
+                    const auto reserve = reserveUse(land, metro, p, steep, phase);
+                    if (reserve != ReserveUse::None) {
+                        out.reserves_.try_emplace(grid::pack(x, z), reserve);
+                        continue;
+                    }
+                }
                 const auto use = downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase);
                 // At the fringe, leave connected swaths of countryside around
                 // the flatter developed areas. The noise varies along the land

@@ -162,7 +162,7 @@ std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<
         for (int j = lo.y; j <= hi.y; ++j)
             for (int i = lo.x; i <= hi.x; ++i) {
                 if (!seen.insert({i, j}).second) continue;
-                const Farm f = farm(island.seed(), i, j);
+                const Farm f = farm(island, i, j);
                 if (island.shore(f.site) < 0.0 || !hasFarmstead(island, hoods, roads, f)) continue;
                 const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
                 bool done = false;

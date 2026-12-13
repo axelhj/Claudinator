@@ -107,10 +107,12 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     for (const auto i : reachesNear(point)) {
         const auto hit = sampleReach(reaches_[i], point);
         if (!hit) continue;
-        const double bank = hit->signedBankDistance;
-        const double reach = std::min(kMaxBankReach, 26.0 + 1.6 * hit->halfWidth);
+        // Leave a shallow gravel shelf beside the visible channel. It gives
+        // the terrain lattice room to sample below the water along both banks.
+        const double bank = hit->signedBankDistance - 6.0;
+        const double reach = std::min(kMaxBankReach - 6.0, 26.0 + 1.6 * hit->halfWidth);
         const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
-        const double profile = hit->surface - hit->depth + 0.19 * std::max(bank, 0.0);
+        const double profile = hit->surface - std::max(0.48, hit->depth) + 0.19 * std::max(bank, 0.0);
         if (bank <= 0.0) wetBed = std::min(wetBed, profile);
         const double weight = blend * blend / (2.0 + std::max(bank, 0.0));
         weightedBank += weight * profile;

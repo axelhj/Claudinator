@@ -33,7 +33,7 @@ void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
     const int i0 = int(std::floor(o.x / town::kFarmPitch)) - 1, i1 = int(std::floor(mx.x / town::kFarmPitch)) + 1;
     const int j0 = int(std::floor(o.y / town::kFarmPitch)) - 1, j1 = int(std::floor(mx.y / town::kFarmPitch)) + 1;
     for (int j = j0; j <= j1; ++j)
-        for (int i = i0; i <= i1; ++i) f(town::farm(plan.seed(), i, j));
+        for (int i = i0; i <= i1; ++i) f(town::farm(plan.island(), i, j));
 }
 
 }  // namespace
@@ -77,7 +77,9 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                 const glm::dvec2 start = p + side * (s * (road.width * 0.5 + kRoadFence));
                 const auto owned = [&](int k) {
                     const glm::dvec2 c = start + a * ((k + 0.5) * kPiece);
-                    return grid::cellAt(c.x, c.y) == cell && plan.farmland(c, false) &&
+                    if (grid::cellAt(c.x, c.y) != cell || !plan.farmland(c, false)) return false;
+                    const auto f = plan.farmAt(c);
+                    return town::cropOf(f, f.fieldOf(c)) == town::Crop::Pasture &&
                            town::trackDistance(plan.tracks(), c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;
                 };
                 for (int k = 1; k < pieces - 1; ++k) {  // not right at the ends (junctions)

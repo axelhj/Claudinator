@@ -126,7 +126,8 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
 
 District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     const auto at = layoutCentre(cell);
-    if (plan.island().massif().reserves(at, kLayoutSize * 0.71)) return District::Rural;
+    if (plan.island().massif().reserves(at, kLayoutSize * 0.71) ||
+        plan.metro().reserveAt(cell) != ReserveUse::None) return District::Rural;
     if (const auto& lake = plan.lake();
         lake && glm::all(glm::lessThan(at - kLayoutSize * 0.5, lake->hi)) &&
                 glm::all(glm::greaterThan(at + kLayoutSize * 0.5, lake->lo))) return District::Rural;

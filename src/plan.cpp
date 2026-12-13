@@ -164,6 +164,15 @@ Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};
     Land cover = landAt(island_, roads_, p);
     const auto tile = layoutAt(p);
+    const auto reserve = metro_.reserveAt(tile);
+    if (reserve != ReserveUse::None && cover.cultivation < 1.0) {
+        if (reserve == ReserveUse::Fields) {
+            cover.cultivation = std::max(cover.cultivation, 1.0 - glm::smoothstep(85.0, 170.0, island_.height(p)));
+        } else {
+            cover.cultivation *= 0.20;
+        }
+        cover.heath *= 0.42;
+    }
     if (cover.cultivation < .5 && !metro_.tile(tile) && settlementDistrict(*this, tile) == District::Farmstead) {
         const auto farm = farmAt(layoutCentre(tile));
         const double distance = glm::distance(p, farm.site);
@@ -265,7 +274,14 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
             const Region r = hoodAt(plan.island(), plan.hoods(), p);
             if (r.green) blend(x, y, {0.1, 0.3, 0.1}, 0.35);
             else if (r.hood >= 0) blend(x, y, kZone[std::size_t(plan.hoods()[std::size_t(r.hood)].zone)], 0.45);
-            if (const auto* district = plan.metro().tile(layoutAt(p))) {
+            const auto tile = layoutAt(p);
+            switch (plan.metro().reserveAt(tile)) {
+                case ReserveUse::Fields: blend(x, y, {0.72, 0.60, 0.20}, 0.42); break;
+                case ReserveUse::Woodland: blend(x, y, {0.13, 0.39, 0.18}, 0.42); break;
+                case ReserveUse::River: blend(x, y, {0.10, 0.45, 0.42}, 0.50); break;
+                case ReserveUse::None: break;
+            }
+            if (const auto* district = plan.metro().tile(tile)) {
                 const auto zone = districtZone(district->use);
                 blend(x, y, kZone[std::size_t(zone)], 0.60);
             }

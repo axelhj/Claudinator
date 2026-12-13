@@ -331,7 +331,9 @@ void main() {
         float dist = length(uCameraPos - vWorldPos);
         cover *= smoothstep(15.0, 40.0, dist);  // nearer, the plants themselves stand on the rows
         cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));  // rows merge in the distance
-        base = mix(base, vColor * mix(0.75, 0.95, smoothstep(0.0, 1.0, dot(geomN, kSunDir))), cover);
+        float growth = terrainNoise((vWorldPos.xz + uRenderOrigin) / 11.0);
+        float tone = mix(0.73, 1.02, growth) * mix(0.85, 1.0, max(dot(geomN, kSunDir), 0.0));
+        base = mix(base, vColor * tone, cover);
         occlusion = mix(occlusion, 0.85, cover);
         n = normalize(mix(n, geomN, cover));
     }

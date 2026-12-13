@@ -118,7 +118,7 @@ public:
         return r.hood < 0 && metro_.district(p) == District::Rural && !r.green && land(p).cultivation > 0.5 && !onAirfield(p, 20.0) && !onHarbour(p, 20.0) && !nearRail(p, 15.0);
     }
     Land land(glm::dvec2 p) const;
-    Farm farmAt(glm::dvec2 p) const { return town::farmAt(seed(), p); }
+    Farm farmAt(glm::dvec2 p) const { return town::farmAt(island_, p); }
 
 private:
     std::shared_ptr<const CityPlan> cityPlan_;

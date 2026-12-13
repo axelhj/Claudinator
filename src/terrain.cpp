@@ -3,7 +3,7 @@
 #include "grid.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
-
+#include "shore_detail.hpp"
 #include <algorithm>
 #include <cmath>
 namespace terrain {
@@ -184,7 +184,7 @@ double Island::ground(glm::dvec2 xz) const {
     const double r = glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
     const auto coastGround = [&] {
-        const double h = height(xz);
+        const double h = shore_detail::ground(seed_, xz, sample(xz), inlandLake());
         if (h <= 0.0 || h >= kCoastalClearance) return h;
         return glm::mix(h, kCoastalClearance, glm::smoothstep(0.0, kWetFringe, h));
     };

@@ -93,7 +93,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
             // Patches: lush meadow to thin lawn.
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
-            if (r.uniform() > float(0.8 + 0.5 * patch)) continue;
+            const float meadow = float(noise::fbm(seed + 0x6B, p / 88.0, 2));
+            const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
+            if (r.uniform() > std::clamp(float(0.72 + 0.42 * patch) + 0.25f * meadow - worn, 0.0f, 0.90f)) continue;
             if ((m & 2) != 0) {
                 bool clear = true;
                 for (const town::Road* road : roads)
@@ -122,9 +124,11 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
                 continue;
             }
-            const float dry = std::clamp(float(0.5 - 1.1 * patch) + r.uniform(-0.2f, 0.2f), 0.0f, 1.0f);
+            const float damp = riverMoisture(water, p, y);
+            const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
+                                         0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.82f, 1.4f) * (1.10f - 0.35f * dry),
+                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.72f, 1.4f) * (1.15f - 0.38f * dry - worn),
                            glm::mix(glm::vec3(0.83f, 1.05f, 0.73f), glm::vec3(1.27f, 1.08f, 0.76f), dry) *
                                r.uniform(0.9f, 1.1f)});
         }

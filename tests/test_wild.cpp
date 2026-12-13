@@ -7,6 +7,7 @@
 #include <doctest.h>
 
 #include <cmath>
+#include <unordered_set>
 
 TEST_CASE("drainage fills an enclosed basin to its lowest spill and conserves runoff") {
     constexpr std::array<float, 25> height{
@@ -74,7 +75,8 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
             for (const town::RoadNet::Box& b : roads.towns)
                 out = std::min(out, glm::length(glm::max(glm::max(b.lo - p, p - b.hi), glm::dvec2(0.0))));
             if (out < 2.0 * town::kFarmBelt || plan.island().shore(p) < 50.0 ||
-                plan.metro().district(p) != town::District::Rural) continue;
+                plan.metro().district(p) != town::District::Rural ||
+                plan.metro().reserveAt(town::layoutAt(p)) != town::ReserveUse::None) continue;
             ++land;
             const town::Land l = plan.land(p);
             if (l.cultivation > 0.5) {
@@ -125,4 +127,48 @@ TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open 
         }
     MESSAGE(found << " ancient trees in " << cells << " cells tried");
     CHECK(found >= 6);
+}
+
+TEST_CASE("fields follow the contour using one invertible parcel grid") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 45.0 + 0.1 * p.x; });
+    const auto fixed = town::farm(land, 1, -2);
+    const auto nearest = town::farmAt(land, fixed.site);
+    REQUIRE(fixed.contour);
+    CHECK(std::abs(fixed.u.x) < 0.001);
+    CHECK(fixed.u == nearest.u);
+    CHECK(fixed.curvature == nearest.curvature);
+    for (const glm::dvec2 q : {glm::dvec2(0.5), {-1.0, 3.2}, {2.1, -4.7}}) {
+        const auto local = fixed.local(fixed.pos(q.x, q.y));
+        CHECK(local.x == doctest::Approx(q.x));
+        CHECK(local.y == doctest::Approx(q.y));
+    }
+}
+
+TEST_CASE("regional land reserves stay open and connect across tiles") {
+    const auto& metro = plan42().metro();
+    REQUIRE(metro.reserves().size() > 25);
+    std::unordered_set<std::uint64_t> seen;
+    std::size_t largest = 0, fields = 0, woodland = 0, banks = 0;
+    for (const auto& [key, use] : metro.reserves()) {
+        CHECK_FALSE(metro.districts().contains(key));
+        fields += use == town::ReserveUse::Fields;
+        woodland += use == town::ReserveUse::Woodland;
+        banks += use == town::ReserveUse::River;
+        if (!seen.insert(key).second) continue;
+        std::vector<glm::ivec2> queue{{std::int32_t(key >> 32), std::int32_t(key)}};
+        for (std::size_t i = 0; i < queue.size(); ++i)
+            for (const glm::ivec2 delta : {glm::ivec2(1, 0), {-1, 0}, {0, 1}, {0, -1}}) {
+                const auto p = queue[i] + delta;
+                if (metro.reserveAt(p) != town::ReserveUse::None && seen.insert(grid::pack(p.x, p.y)).second)
+                    queue.push_back(p);
+            }
+        largest = std::max(largest, queue.size());
+    }
+    MESSAGE(fields, " field, ", woodland, " woodland and ", banks, " riparian tiles; ",
+            largest, " tiles in the largest connected reserve");
+    CHECK(fields > 0);
+    CHECK(woodland > 0);
+    CHECK(banks > 0);
+    CHECK(largest >= 12);
 }

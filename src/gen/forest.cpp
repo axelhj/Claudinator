@@ -27,10 +27,15 @@ Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
                                                                 : pick(r, Model::BroadleafA, 3);
     }
     const double mountain = island.sample(p).weight[std::size_t(terrain::Landscape::Mountains)];
-    if (height > 90.0 || mountain > 0.5) return r.chance(0.85f) ? pick(r, Model::PineA, 3) : pick(r, Model::BroadleafA, 3);
+    const float damp = riverMoisture(island.watershed(), p, height);
+    if (height > 90.0 || mountain > 0.5) {
+        const float conifers = 0.50f + 0.38f * glm::smoothstep(100.0f, 600.0f, float(height)) - 0.44f * damp;
+        return r.chance(conifers) ? pick(r, Model::PineA, 3) : pick(r, Model::BroadleafA, 3);
+    }
     // Patches a few hundred metres across lean to pine, to broadleaf or to live oak.
     const double n = noise::fbm(rng::hash(plan.seed(), 0xF0E5), p / 350.0, 2);
-    const float pine = float(std::clamp(0.2 + n, 0.05, 0.7)), oak = float(std::clamp(0.15 - n, 0.05, 0.4));
+    const float pine = float(std::clamp(0.2 + n - 0.36 * damp, 0.05, 0.7));
+    const float oak = float(std::clamp(0.15 - n + 0.20 * damp, 0.05, 0.4));
     const float u = r.uniform();
     return u < pine ? pick(r, Model::PineA, 3) : u < pine + oak ? pick(r, Model::LiveOakA, 2)
                                                                 : pick(r, Model::BroadleafA, 3);
@@ -124,7 +129,13 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const std::uint64_t s = rng::hash(plan.seed(), 0xF0E);
     const double n = noise::fbm(s, p / 260.0, 3) + 0.35 * noise::fbm(s + 1, p / 60.0, 2);
     const double mountain = 0.35 * glm::smoothstep(40.0, 120.0, h);
-    const double wild = std::clamp((n + 0.25 + mountain) * 1.6, 0.0, 0.85) * (1.0 - glm::smoothstep(0.3, 0.7, land.heath));
+    const auto reserve = plan.metro().reserveAt(town::layoutAt(p));
+    const auto bend = 180.0 * noise::fbm(s + 2, p / 650.0, 2);
+    const double clearings = noise::fbm(s + 3, (p + glm::dvec2(bend, -bend)) / 760.0, 3);
+    const double gap = glm::smoothstep(0.16, 0.38, clearings);
+    const double corridor = reserve == town::ReserveUse::Woodland || reserve == town::ReserveUse::River ? 0.20 : 0.0;
+    const double wild = std::clamp((n + 0.25 + mountain + corridor) * 1.6, 0.0, 0.88) *
+        (1.0 - glm::smoothstep(0.3, 0.7, land.heath)) * (1.0 - 0.86 * gap * (1.0 - bank));
     const double shoreGrove = bank * glm::smoothstep(-0.15, 0.28, n + 0.12) * 0.84;
     // The greenbelt strip itself is grove only (no ring of wild noise round every suburb).
     return float(std::max(shoreGrove, treeline *

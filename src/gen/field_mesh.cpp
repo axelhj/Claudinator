@@ -77,14 +77,14 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
     const int j0 = int(std::floor(o.y / town::kFarmPitch)) - 1, j1 = int(std::floor(mx.y / town::kFarmPitch)) + 1;
     for (int fj = j0; fj <= j1; ++fj)
         for (int fi = i0; fi <= i1; ++fi) {
-            const town::Farm f = town::farm(plan.seed(), fi, fj);
+            const town::Farm f = town::farm(plan.island(), fi, fj);
             P2 lo(1e9), hi(-1e9);
             for (int k = 0; k < 4; ++k) {
                 const P2 l = f.local(o + P2(k & 1, k >> 1) * grid::kCellSize);
                 lo = glm::min(lo, l), hi = glm::max(hi, l);
             }
             for (int b = int(std::floor(lo.y)); b <= int(std::floor(hi.y)); ++b)
-                for (int a = int(std::floor(lo.x)); a <= int(std::floor(hi.x)); ++a) {
+                for (int a = int(std::floor(lo.x - 0.12)); a <= int(std::floor(hi.x + 0.12)); ++a) {
                     const town::Crop crop = town::cropOf(f, {a, b});
                     if (crop == town::Crop::Pasture) continue;
                     const P2 m = kFieldMargin / f.field;
@@ -103,7 +103,7 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     }
                     if (!ok || nearTrack(plan.tracks(), poly, town::kTrackHalf + 0.3)) continue;
                     Rng r(rng::hash(f.seed, a, b, 7));
-                    const P2 along = r.chance(0.5f) ? f.u : f.v;
+                    const P2 along = f.contour || r.chance(0.5f) ? f.u : f.v;
                     fn(CropField{poly, along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9)});
                 }
         }

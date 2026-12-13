@@ -97,6 +97,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
     if (name.starts_with("river-")) return views::riverView(view, game.world.plan());
+    if (name == "crop-rows") return views::cropRowsView(view, game.world.plan());
     const bool dock = name == "docks" || name == "ships";
     if (dock || name == "marina" || name == "motorboat" || name == "sailboat") {
         for (const town::Harbour& h : game.world.plan().harbours()) {
@@ -326,7 +327,6 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     if (metros.empty() || opt.view == "megacity-boundary") game.map.toggle(game.at());
     else game.map.toggle(metros.front().centre, metros.front().radius * 2.45);
 }
-
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,
                          const Renderer& renderer, const Play* play) {
     const bool shotOk = gl::saveScreenshot(path, w, h);

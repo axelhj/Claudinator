@@ -2,6 +2,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "gen/field_mesh.hpp"
 #include "lakes.hpp"
 #include "plan.hpp"
 #include "terrain.hpp"
@@ -108,6 +109,7 @@ constexpr View kViews[] = {
     {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
     {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},  // a cul-de-sac on a slope
     {"farm-track", {-1470.0f, 1.8f, -450.0f}, {-1380.0f, 0.4f, -310.0f}},
+    {"crop-rows", {-1470.0f, 1.7f, -450.0f}, {-1380.0f, 0.7f, -310.0f}, 62.0f},
     {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
     {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
@@ -188,6 +190,26 @@ inline View ridgeCountryView(View view, const terrain::Island& land) {
         view.pos = {float(eye.x), 95.0f, float(eye.y)};
         view.target = {float(target.x), float((h - land.ground(target)) * 0.45), float(target.y)};
     }
+    return view;
+}
+
+inline View cropRowsView(View view, const town::Plan& plan) {
+    const glm::dvec2 origin(view.pos.x, view.pos.z);
+    const auto home = grid::cellAt(origin.x, origin.y);
+    double best = 1e9;
+    for (int z = -2; z <= 2; ++z)
+        for (int x = -2; x <= 2; ++x)
+            gen::forEachField(plan, {home.x + x, home.z + z}, [&](const gen::CropField& field) {
+                if (field.crop == town::Crop::Ploughed || field.poly.empty()) return;
+                glm::dvec2 centre(0.0);
+                for (const auto p : field.poly) centre += p / double(field.poly.size());
+                const double distance = glm::distance(centre, origin);
+                if (distance >= best) return;
+                best = distance;
+                const auto eye = centre - field.along * 14.0, aim = centre + field.along * 24.0;
+                view.pos = {float(eye.x), 1.72f, float(eye.y)};
+                view.target = {float(aim.x), 0.75f, float(aim.y)};
+            });
     return view;
 }
 

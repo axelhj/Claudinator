@@ -295,13 +295,15 @@ const CityPlan& defaultCityPlan() {
 
 void MetroLayout::append(MetroLayout other) {
     for (const auto& [key, district] : other.districts_)
-        if (districts_.contains(key)) return;
+        if (districts_.contains(key) || reserves_.contains(key)) return;
     const auto metroOffset = metros_.size(), roadOffset = roads_.size();
     for (auto& metro : other.metros_) metros_.push_back(std::move(metro));
     for (auto& [key, district] : other.districts_) {
         district.metro += metroOffset;
         districts_.emplace(key, district);
     }
+    for (const auto& [key, reserve] : other.reserves_)
+        if (!districts_.contains(key)) reserves_.try_emplace(key, reserve);
     for (auto& road : other.roads_) {
         road.metro += metroOffset;
         roads_.push_back(road);
