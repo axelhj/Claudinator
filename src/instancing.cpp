@@ -172,7 +172,7 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int fadeMode,
-                         float weight, Only only, Counts& counts) const {
+                         float weight, Only only, int phase, Counts& counts) const {
     if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
@@ -216,12 +216,28 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
                                  g.hi + glm::vec3(r, mm.bounds.max.y * g.maxScale, r)};
             if (!cull::visible(f, box.offset(offset))) continue;
+            const int mode = crossNear ? 1 + lod : crossFar ? lod : 0;
+            if (phase >= 0 && (tree || grassTuft)) {
+                // Binary leaf masks resolve in the opaque pass. Only fading representations
+                // contribute to these layers. Impostors also crossfade side and top views.
+                const bool atlas = tree && lod == 2;
+                const int first = mode == 2 || (mode == 0 && fadeMode == 2) ? 1 : 0;
+                if (atlas && mode == 0 && cellOpacity >= .999f) {
+                    const auto bounds = box.offset(offset);
+                    const float rise = std::max(eye.y - bounds.min.y, 0.0f);
+                    const float run = std::max(d - 1.42f * r, 0.0f);
+                    const auto extent = glm::max(glm::abs(eye - bounds.min), glm::abs(eye - bounds.max));
+                    // Below the side/top blend and before the canopy fade, the atlas is opaque.
+                    if (3.0f * rise * rise <= run * run && glm::dot(extent, extent) < 3250.f * 3250.f) continue;
+                }
+                if (phase < first || phase > first + int(atlas) ||
+                    (!atlas && mode == 0 && cellOpacity >= .999f)) continue;
+            }
             if (!bound) {
                 glUniform3fv(loc.offset, 1, glm::value_ptr(offset));
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const int mode = crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
             if (part == 2 && shadowPass) continue;                                     
             const bool glass = part == 2;
@@ -247,7 +263,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
 
 Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4& viewProj,
                                     glm::dvec3 renderOrigin, glm::vec3 eye, bool shadowPass,
-                                    double now, Only only) const {
+                                    double now, Only only, int phase) const {
     Counts counts;
     const cull::Frustum f = cull::frustum(viewProj);
     const GLuint p = program.get();
@@ -271,10 +287,10 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     };
     for (const auto& [key, s] : cells_) {
         const bool fading = s.fadeStart >= 0.0;
-        drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, only, counts);
+        drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, only, phase, counts);
     }
     for (const auto& [key, s] : leaving_)
-        drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
+        drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, phase, counts);
     glUniform1i(instancedLoc, 0);
     glUniform1i(bendCount, 0);
     glUniform1i(loc.fadeMode, 0);

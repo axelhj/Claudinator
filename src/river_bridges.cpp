@@ -98,8 +98,7 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
         bridge.h1 = s.floor1;
         bridge.ramp = s.bank0 - s.foot0;
         bridge.rise = s.rise;
-        road.grade.clear();
-        road.pins.clear();
+        road.grade.reset();
         net.viaducts.push_back(std::move(bridge));
     }
 }

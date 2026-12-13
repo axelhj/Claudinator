@@ -239,7 +239,7 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         glUniform1i(groundOnlyLoc, 0);
         glUniform1f(slack, 0.0f);
     };
-    if (alphaPass_) { draw(pbr_.get()); return; }
+    if (alphaPhase_ >= 0) { draw(pbr_.get()); return; }
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     draw(pbrDepth_.get());
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -253,7 +253,7 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
 void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                        bool lodTint, int& drawn, long long& triangles) {
     const auto farOrigins = prepareFarCoverage();
-    if (alphaPass_) {
+    if (alphaPhase_ >= 0) {
         glUseProgram(pbr_.get());
         const glm::vec3 tint = lodTint ? kLodTints[2] : glm::vec3(1);
         glUniform3fv(glGetUniformLocation(pbr_.get(), "uTint"), 1, glm::value_ptr(tint));
@@ -300,7 +300,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         glUniform1f(morph, -1.0f);
     };
                                                                                            
-    if (alphaPass_) { draw(pbr_.get()); return; }
+    if (alphaPhase_ >= 0) { draw(pbr_.get()); return; }
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     draw(pbrDepth_.get());
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

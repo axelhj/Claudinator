@@ -184,8 +184,8 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
         bool viaduct = false;
         for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || v.road == ri;
         if (r.continental) continue;                                                         
-        CHECK(r.grade.empty() == (!main || viaduct));
-        if (r.grade.empty()) continue;
+        CHECK(!r.grade == (!main || viaduct));
+        if (!r.grade) continue;
         ++graded;
                                                                          
         double len = 0.0;
@@ -209,9 +209,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
                 const glm::dvec2 p = a + d * t;
                 const double g = r.gradeAt(s + t);
                                                                      
-                const double x = std::min((s + t) / town::kGradeStep, double(r.grade.size() - 1));
-                const std::size_t i0 = std::size_t(x), i1 = std::min(i0 + 1, r.grade.size() - 1);
-                if (std::abs(g - (r.grade[i0] + (r.grade[i1] - r.grade[i0]) * (x - double(i0)))) > 0.01) continue;
+                if (std::abs(g - r.profile().baseHeight(s + t)) > 0.01) continue;
                 ++checked;
                 for (double o = -r.width * 0.5; o <= r.width * 0.5; o += r.width / 4.0) {
                     CHECK(g >= island.ground(p + n * o) - 0.05);

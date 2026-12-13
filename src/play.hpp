@@ -269,7 +269,6 @@ private:
     };
     std::future<GraphWindow> graphPending_;
     std::optional<glm::ivec2> graphAt_;
-    std::future<traffic::Lanes> lanes_, walks_;                                            
     std::optional<crowd::Crowd> crowd_;                             
     phys::DriveInput drive_;
     FollowCamera follow_;

@@ -183,7 +183,7 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     const double sharedX = (double(core.x) + 1.0) * town::kLayoutSize;
     std::vector<double> westEnds, eastEnds;
     const auto exits = [&](const town::LayoutTile& tile, std::vector<double>& into) {
-        for (const auto& road : tile.roads) {
+        for (const auto& road : tile.streets.roads) {
             if (road.kind != town::RoadKind::Collector || road.hood >= 0) continue;
             for (const auto& end : {road.pts.front(), road.pts.back()})
                 if (std::abs(end.x - sharedX) < 1e-5) into.push_back(end.y);

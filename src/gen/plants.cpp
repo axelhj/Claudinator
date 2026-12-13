@@ -14,8 +14,9 @@
 namespace gen {
 namespace {
 
-glm::ivec2 chunkOf(glm::vec3 p) {
-    return {int(std::floor(p.x / kPlantChunk)), int(std::floor(p.z / kPlantChunk))};
+glm::ivec2 chunkOf(glm::vec3 p, Model model) {
+    const double side = model == Model::GrassA || model == Model::GrassB ? 16.0 : kPlantChunk;
+    return {int(std::floor(p.x / side)), int(std::floor(p.z / side))};
 }
 
 std::vector<Vertex> billboard(Model m) {
@@ -142,7 +143,7 @@ bool castsShadow(Model m) { return !isGrass(m); }
 
 Instances packPlants(std::vector<Plant> plants) {
     const auto key = [](const Plant& p) {
-        const glm::ivec2 c = chunkOf(p.pos);
+        const glm::ivec2 c = chunkOf(p.pos, p.model);
         return std::tuple(int(p.model), c.y, c.x, p.pos.z, p.pos.x);
     };
     std::sort(plants.begin(), plants.end(),
@@ -150,9 +151,9 @@ Instances packPlants(std::vector<Plant> plants) {
     Instances out;
     out.data.reserve(plants.size());
     for (const Plant& p : plants) {
-        const glm::ivec2 c = chunkOf(p.pos);
+        const glm::ivec2 c = chunkOf(p.pos, p.model);
         InstanceGroup* g = out.groups.empty() ? nullptr : &out.groups.back();
-        if (!g || g->model != p.model || chunkOf(out.data[g->first].pos) != c) {
+        if (!g || g->model != p.model || chunkOf(out.data[g->first].pos, p.model) != c) {
             out.groups.push_back({p.model, std::uint32_t(out.data.size()), 0, p.pos, p.pos, 0.0f});
             g = &out.groups.back();
         }

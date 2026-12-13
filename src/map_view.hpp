@@ -140,7 +140,7 @@ public:
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         }
         for (const missions::Blip& b : blips) {
-            if (b.airbase) continue;
+            if (b.airbase || (!b.objective && glm::distance(b.at, player) > kLandmarkRange)) continue;
             const ImVec2 p = screen(b.at);
             if (b.objective) {
                 dl->AddCircle(p, 11.0f, IM_COL32(0, 0, 0, 220), 0, 6.0f);
@@ -150,7 +150,9 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
-        const auto labelLandmark = [&](ImVec2 p, const char* label, ImU32 colour, bool triangle = false) {
+        const auto labelLandmark = [&](glm::dvec2 at, const char* label, ImU32 colour, bool triangle = false) {
+            if (glm::distance(at, player) > kLandmarkRange) return;
+            const ImVec2 p = screen(at);
             if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) return;
             if (triangle) hud::arrow(dl, p, {0.0f, -1.0f}, 8.5f, colour);
             else landmark(dl, p, colour);
@@ -162,11 +164,11 @@ public:
             dl->AddText(text, colour, label);
         };
         for (const town::Harbour& harbour : harbours)
-            labelLandmark(screen(harbour.gate()), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
+            labelLandmark(harbour.gate(), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
         for (const auto& field : airfields) {
-            const ImVec2 p = screen(field.gate());
+            const auto p = field.gate();
             if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlue), true);
-            else airportMarker(dl, p);
+            else if (glm::distance(p, player) <= kLandmarkRange) airportMarker(dl, screen(p));
         }
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
@@ -271,6 +273,7 @@ private:
     }
     const glm::dvec2 planHalf_;
 
+    static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;
     static void airportMarker(ImDrawList* dl, ImVec2 p) {
@@ -327,7 +330,7 @@ private:
 
     void request(int i) {
         Layer& layer = layers_[i];
-        const int size = i == 2 ? 1024 : kSize;
+        const int size = i == 0 ? 512 : 1024;
         if (!layer.tex && !layer.pending.valid())
             layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i], origin = origins_[i], size] {
                 return town::mapImage(*plan, size, half, origin);

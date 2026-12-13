@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <memory>
 #include <vector>
 
 namespace town {
@@ -40,6 +41,13 @@ inline constexpr double kHighwayLanes[2] = {3.25, 6.75};
 inline constexpr double kPlazaClear = 75.0;                                            
 inline constexpr double kParkingWidth = 8.0;                                                               
 
+struct LazyGrade;
+struct RoadProfile {
+    std::vector<float> grade;
+    std::vector<glm::dvec2> pins;
+    double baseHeight(double s) const;
+};
+
 struct Road {
     RoadKind kind = RoadKind::Arterial;
     double width = kArterialWidth;                
@@ -53,8 +61,8 @@ struct Road {
     int town = 0;                                                                      
                                                                                               
                                
-    std::vector<float> grade{};
-    std::vector<glm::dvec2> pins{};                                                                
+    std::shared_ptr<LazyGrade> grade{};
+    const RoadProfile& profile() const;
     bool continental = false;                                                    
     bool dirt = false;
     double gradeAt(double s) const;                  

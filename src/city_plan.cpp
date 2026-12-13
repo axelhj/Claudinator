@@ -93,6 +93,7 @@ void Plan::planMetroParks() {
             const auto& tile = metro_.districts().at(key);
             Rng r(rank);
             const glm::dvec2 p = layoutCentre(tile.cell) + glm::dvec2(r.uniform(-96, 96), r.uniform(-96, 96));
+            if (metro_.builtCoverage(p) < .25f) continue;
             const double spacing = std::clamp(city.radius * 0.17, 2200.0, 6200.0);
             if (std::any_of(parks_.begin() + std::ptrdiff_t(first), parks_.end(),
                             [&](const MetroPark& park) { return glm::distance(park.centre, p) < spacing; })) continue;

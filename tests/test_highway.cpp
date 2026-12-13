@@ -290,7 +290,7 @@ TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over
             for (const glm::dvec2 end : {r.pts.front(), r.pts.back()}) {
                 int shared = 0;
                 for (const Road& o : net.roads)
-                    shared += &o != &r && !o.grade.empty() && std::find(o.pts.begin(), o.pts.end(), end) != o.pts.end();
+                    shared += &o != &r && o.grade && std::find(o.pts.begin(), o.pts.end(), end) != o.pts.end();
                 CHECK(shared >= 1);                                                               
             }
             const glm::dvec2 d = (r.pts.back() - r.pts.front()) / len;

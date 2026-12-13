@@ -52,9 +52,10 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         for (const Vertex& x : v) lo = std::min(lo, x.pos.y), hi = std::max(hi, x.pos.y);
         CHECK(lo < 0.05f);                        
         CHECK(lo > -1.0f);                           
-        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : 0.3f));                     
+        const bool tuft = Model(m) == Model::GrassA || Model(m) == Model::GrassB;
+        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : tuft ? 0.22f : 0.3f));
         CHECK(v.size() % 3 == 0);
-        if (Model(m) == Model::GrassA || Model(m) == Model::GrassB) CHECK(gen::plantMesh(Model(m), 1).size() == 6);
+        if (tuft) CHECK(gen::plantMesh(Model(m), 1).size() == 6);
     }
 }
 
@@ -284,7 +285,8 @@ TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further
     };
     CHECK(grass(gen::plantCell(plan, cell, 1)) == 0);
     std::vector<const town::Road*> roads;
-    for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
+    const auto nearby = plan.roadsNear(cell, 32.0);
+    for (const auto& ref : nearby.roads) roads.push_back(ref.road);
     std::vector<gen::Plant> out;
     gen::addGrass(out, plan, cell, roads, gen::planCell(plan, cell));
     CHECK(out.size() > 5000);

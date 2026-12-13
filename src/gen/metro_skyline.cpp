@@ -69,7 +69,7 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
     }
     if (!smallTile) return;
     if (hasLayoutBuildings(plan, town::layoutAt(origin))) {
-        const auto layout = plan.layout(town::layoutAt(origin));
+        const auto layout = plan.roadLayout(town::layoutAt(origin));
         if (layout)
             for (const auto& road : layout->roads) {
                 if (road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Arterial) continue;

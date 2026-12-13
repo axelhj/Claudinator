@@ -37,24 +37,24 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
 
 TEST_CASE("tree quality responds to sustained work time and recovers without threshold jumps") {
     TreeDetail detail;
-    CHECK(detail.farDistance() == 850);
+    CHECK(detail.farDistance() == gen::kTreeFar);
     detail.sample(80, 1.f / 60);
-    CHECK(detail.farDistance() > 840);
+    CHECK(detail.farDistance() > gen::kTreeFar * .98f);
     for (int i = 0; i < 1200; ++i) detail.sample(40, 1.f / 60);
     const float stressed = detail.farDistance();
-    CHECK(stressed >= 297);
-    CHECK(stressed < 500);
-    CHECK(detail.nearDistance() >= 51);
+    CHECK(stressed >= gen::kTreeFar * .35f);
+    CHECK(stressed < gen::kTreeFar * .6f);
+    CHECK(detail.nearDistance() >= gen::kTreeNear * .5f);
     detail.sample(5, 1.f / 60);
     CHECK(detail.farDistance() < stressed + 1);
     for (int i = 0; i < 3600; ++i) detail.sample(5, 1.f / 60);
-    CHECK(detail.farDistance() > 849);
+    CHECK(detail.farDistance() > gen::kTreeFar - 1);
 }
 TEST_CASE("tree quality ignores stalls and holds its hysteresis band") {
     TreeDetail detail;
     detail.sample(1000, 1);
     detail.sample(-1, .01f);
-    CHECK(detail.farDistance() == 850);
+    CHECK(detail.farDistance() == gen::kTreeFar);
     for (int i = 0; i < 600; ++i) detail.sample(10, 1.f / 60);
-    CHECK(detail.farDistance() == 850);
+    CHECK(detail.farDistance() == gen::kTreeFar);
 }

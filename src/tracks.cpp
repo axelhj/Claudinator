@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <set>
+#include <unordered_set>
 
 namespace town {
 namespace {
@@ -155,15 +155,26 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
 std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                const RoadNet& roads) {
     std::vector<Track> out;
-    std::set<std::pair<int, int>> seen;                                                 
+    // Farms outside every road corridor cannot have an access track. Index only
+    // the candidate farm cells before doing terrain and neighbourhood sampling.
+    std::unordered_set<std::uint64_t> candidates;
+    for (const Road& road : roads.roads)
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const auto a = road.pts[k - 1], b = road.pts[k];
+            const glm::ivec2 lo(glm::floor((glm::min(a, b) - kFarmReach) / kFarmPitch));
+            const glm::ivec2 hi(glm::floor((glm::max(a, b) + kFarmReach) / kFarmPitch));
+            for (int j = lo.y; j <= hi.y; ++j)
+                for (int i = lo.x; i <= hi.x; ++i) candidates.insert(grid::pack(i, j));
+        }
     for (const RoadNet::Box& box : roads.towns) {
         if (box.empty()) continue;
         const glm::ivec2 lo(glm::floor((box.lo - kFarmReach) / kFarmPitch) - 1.0), hi(glm::ceil((box.hi + kFarmReach) / kFarmPitch) + 1.0);
         for (int j = lo.y; j <= hi.y; ++j)
             for (int i = lo.x; i <= hi.x; ++i) {
-                if (!seen.insert({i, j}).second) continue;
+                if (!candidates.erase(grid::pack(i, j))) continue;
+                const auto site = farm(island.seed(), i, j);
+                if (island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) continue;
                 const Farm f = farm(island, i, j);
-                if (island.shore(f.site) < 0.0 || !hasFarmstead(island, hoods, roads, f)) continue;
                 const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
                 bool done = false;
                 for (const bool direct : {false, true})

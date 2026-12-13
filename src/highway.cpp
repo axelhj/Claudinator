@@ -94,7 +94,7 @@ double arcLength(const Road& r, glm::dvec2 p) {
 }
 
 double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road, glm::dvec2 p) {
-    if (road >= 0 && !net.roads[std::size_t(road)].grade.empty())
+    if (road >= 0 && net.roads[std::size_t(road)].grade)
         return net.roads[std::size_t(road)].gradeAt(arcLength(net.roads[std::size_t(road)], p));
     const double ground = roadHeight(island, p);
     for (const Viaduct& v : net.viaducts)

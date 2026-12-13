@@ -37,8 +37,9 @@ void Renderer::drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodT
     glDisable(GL_BLEND);
     glUseProgram(pbr_.get());
     glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPass"), 1);
-    alphaPass_ = true;
+
     for (int phase = 0; phase < kAlphaPhases; ++phase) {
+        alphaPhase_ = phase;
         glClearNamedFramebufferfv(alphaFbo_[phase].get(), GL_COLOR, 0, zero);
         glClearNamedFramebufferuiv(alphaFbo_[phase].get(), GL_COLOR, 1, empty);
         glCopyImageSubData(hdrDepth_.get(), GL_TEXTURE_2D_MULTISAMPLE, 0, 0, 0, 0,
@@ -49,7 +50,7 @@ void Renderer::drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodT
         glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPhase"), phase);
         drawMeshes(pbr_, viewProj, 0, origin, true, lodTint);
     }
-    alphaPass_ = false;
+    alphaPhase_ = -1;
     glUseProgram(pbr_.get());
     glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPass"), 0);
     glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPhase"), 0);

@@ -45,7 +45,7 @@ struct Lot {
                 const double edge = fence + 32.0 * crossing->x - road.width / (2.0 * crossingAngle);
                 if (edge < half.y + 1.25 || edge > fence + 11.0) continue;
                 const auto contact = p.centre + p.front * (edge + 0.8);
-                entryHeight = float(road.grade.empty() ? town::roadHeight(plan.island(), contact)
+                entryHeight = float(!road.grade ? town::roadHeight(plan.island(), contact)
                                                        : road.gradeAt(town::arcLength(road, contact))) + 0.025f;
                 apron = float(edge + 0.8);
                 lip = float(edge - 0.30);

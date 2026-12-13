@@ -59,7 +59,7 @@ public:
                                                                                        
                         
     Counts draw(const gl::Program& program, const glm::mat4& viewProj, glm::dvec3 renderOrigin,
-                glm::vec3 eye, bool shadowPass, double now, Only only = Only::All) const;
+                glm::vec3 eye, bool shadowPass, double now, Only only = Only::All, int phase = -1) const;
     std::size_t cells() const { return cells_.size(); }
                                                                                   
     void drawModel(gen::Model m, int lod, const gl::Program& program) const;
@@ -91,7 +91,7 @@ private:
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
                                                                                              
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
-                 bool shadowPass, const Locations& loc, int fadeMode, float weight, Only only,
+                 bool shadowPass, const Locations& loc, int fadeMode, float weight, Only only, int phase,
                  Counts& counts) const;
 
                                                      

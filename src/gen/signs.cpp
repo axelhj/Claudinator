@@ -55,7 +55,7 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             SignSpot s;
             s.pos = p;
             s.face = -dir * double(c.side);                                            
-            const double road0 = road.grade.empty() ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
+            const double road0 = !road.grade ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
             s.base = road0 + (road.sidewalk > 0.0 ? kKerbHeight : 0.0);
             s.ground = plan.island().ground(p);
             const std::uint64_t h = rng::hash(plan.seed(), kSalt, ri, c.key, 0x51);

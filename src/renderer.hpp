@@ -157,7 +157,7 @@ private:
     void resizeTarget(glm::ivec2 size);
     void resizeAlpha(glm::ivec2 size);
     void drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodTint);
-    bool alphaPass_ = false;
+    int alphaPhase_ = -1;
     gl::Program alphaComposite_;
     static constexpr int kAlphaPhases = 3;
     std::array<gl::Texture, kAlphaPhases> alphaColor_, alphaIdentity_, alphaDepth_;

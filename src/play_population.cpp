@@ -4,13 +4,6 @@
 
 void Play::updateGraphs(glm::dvec2 at) {
     constexpr std::chrono::seconds now(0);
-    if (plan_.metro().metros().empty()) {
-        if (lanes_.valid() && lanes_.wait_for(now) == std::future_status::ready)
-            traffic_.setLanes(std::make_shared<const traffic::Lanes>(lanes_.get()));
-        if (crowd_ && walks_.valid() && walks_.wait_for(now) == std::future_status::ready)
-            crowd_->setWalks(std::make_shared<const traffic::Lanes>(walks_.get()));
-        return;
-    }
     const glm::ivec2 cell = town::layoutAt(at);
     if (graphPending_.valid() && graphPending_.wait_for(now) == std::future_status::ready) {
         GraphWindow result = graphPending_.get();
@@ -23,7 +16,8 @@ void Play::updateGraphs(glm::dvec2 at) {
         const glm::dvec2 centre = town::layoutCentre(cell);
         constexpr double reach = town::kLayoutSize * 0.5 + 320.0;
         const auto roads = plan_.roadsNear(centre - reach, centre + reach);
-        return GraphWindow{cell, traffic::buildLanes(plan_, &roads), crowd::buildSidewalks(plan_, &roads)};
+        return GraphWindow{cell, traffic::buildLanes(plan_, &roads),
+                           people_ ? crowd::buildSidewalks(plan_, &roads) : traffic::Lanes{}};
     });
 }
 

@@ -51,7 +51,7 @@ glm::vec2 skylineLot(gen::BuildingType type) {
 }
 
 void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarTile& tile) {
-    const glm::dvec2 origin = tile.origin(), end = origin + kFarTile[2];
+    const glm::dvec2 origin = tile.origin(), end = origin + kFarTile[std::size_t(tile.level)];
     std::vector<const town::DistrictTile*> districts;
     for (const auto& [key, district] : plan.metro().districts()) {
         const auto centre = town::layoutCentre(district.cell);
@@ -179,11 +179,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
-    if (t.level == 2) {
-        addMetroMasses(out, plan, t);
-        return out;
-    }
-    if (t.level > 2) return out;
+    if (t.level == 1 || t.level == 2) addMetroMasses(out, plan, t);
+    if (t.level >= 2) return out;
                                                                               
                                                                               
     const int blocks = int(size / town::kLayoutSize);
@@ -193,6 +190,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         for (int x = 0; x < blocks; ++x) {
             const glm::ivec2 block = first + glm::ivec2(x, z);
             const bool urban = gen::hasLayoutBuildings(plan, block);
+            // Regional tiles use district silhouettes. Only the local tile needs its street layout.
+            if (t.level == 1 && urban && plan.metro().tile(block)) continue;
             constexpr int side = town::kCellsPerLayoutSide;
             for (int cz = 0; cz < side; ++cz)
                 for (int cx = 0; cx < side; ++cx) {

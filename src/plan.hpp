@@ -40,7 +40,7 @@ struct MetroPark {
 };
 
 struct ParkAtlas {
-    static constexpr int kSide = 1024;
+    static constexpr int kSide = 512;
     std::vector<glm::vec4> bounds;                                           
     std::vector<std::uint8_t> coverage;                                                      
 };
@@ -60,7 +60,11 @@ public:
     const MetroPark* metroPark(glm::ivec2 borough) const;
     float parkCoverage(glm::dvec2 p) const;
     ParkAtlas parkAtlas() const;
-    std::shared_ptr<const LayoutTile> layout(glm::ivec2 tile) const { return layouts_.get(*this, tile); }
+    std::shared_ptr<const LayoutTile> layout(glm::ivec2 tile) const { return layouts_.get(*this, tile, true); }
+    std::shared_ptr<const RoadNet> roadLayout(glm::ivec2 tile) const {
+        const auto layout = layouts_.get(*this, tile, false);
+        return layout ? std::shared_ptr<const RoadNet>(layout, &layout->streets) : nullptr;
+    }
     PlotView plotsAt(grid::CellCoord cell) const;
     RoadView roadsNear(glm::dvec2 lo, glm::dvec2 hi) const;
     RoadView roadsNear(grid::CellCoord cell, double margin = 0.0) const {

@@ -240,7 +240,7 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
     const auto min = layoutAt(lo), max = layoutAt(hi);
     for (int z = min.y; z <= max.y; ++z)
         for (int x = min.x; x <= max.x; ++x) {
-            auto tile = layout({x, z});
+            auto tile = roadLayout({x, z});
             if (!tile) continue;
             for (std::size_t i = 0; i < tile->roads.size(); ++i)
                 if (intersects(tile->roads[i]))

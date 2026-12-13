@@ -1,4 +1,5 @@
 #pragma once
+#include "gen/plants.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -15,8 +16,8 @@ public:
         const float rate = target < scale_ ? .12f : .025f;
         scale_ += std::clamp(target - scale_, -rate * seconds, rate * seconds);
     }
-    float nearDistance() const { return 102.f * std::max(.5f, scale_); }
-    float farDistance() const { return 850.f * scale_; }
+    float nearDistance() const { return gen::kTreeNear * std::max(.5f, scale_); }
+    float farDistance() const { return gen::kTreeFar * scale_; }
 private:
     float average_ = 10, scale_ = 1;
 };

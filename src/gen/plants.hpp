@@ -39,7 +39,7 @@ inline constexpr int kPlantLods = 3;
 inline constexpr double kPlantChunk = 64.0;                                                   
                                                                                     
 inline constexpr float kPlantNear = 120.0f;                         
-inline constexpr float kTreeNear = 102.0f, kTreeFar = 850.0f;
+inline constexpr float kTreeNear = 52.0f, kTreeFar = 320.0f;
 inline constexpr float kTreeCanopyEnd = 4200.0f;                                   
                                                                                    
 inline constexpr float kShadowNear = 40.0f;
@@ -70,7 +70,7 @@ inline bool isCutout(const Vertex& v) {
 }
                                                                        
 bool castsShadow(Model m);
-inline constexpr float kGrassFar = 45.0f;                                       
+inline constexpr float kGrassFar = 32.0f;
 inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead; }              
 
                                                              

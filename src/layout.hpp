@@ -25,6 +25,7 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell);
 inline constexpr int kCellsPerLayoutSide = int(kLayoutSize / grid::kCellSize);
 
 struct LayoutPlacements {
+    std::once_flag plotsReady;
     struct Entry {
         std::once_flag ready;
         std::vector<gen::Placement> buildings;
@@ -35,7 +36,7 @@ struct LayoutPlacements {
 struct LayoutTile {
     glm::ivec2 cell;
     District use = District::Rural;
-    std::vector<Road> roads;
+    RoadNet streets;
     std::vector<Plot> plots;
     std::vector<Neighbourhood> hoods;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> byCell;
@@ -44,11 +45,11 @@ struct LayoutTile {
 
 class LayoutCache {
 public:
-    std::shared_ptr<const LayoutTile> get(const Plan& plan, glm::ivec2 cell) const;
+    std::shared_ptr<const LayoutTile> get(const Plan& plan, glm::ivec2 cell, bool plots) const;
 
 private:
     struct Entry {
-        std::shared_ptr<const LayoutTile> tile;
+        std::shared_ptr<LayoutTile> tile;
         std::uint64_t used = 0;
     };
     struct Shard {
@@ -65,7 +66,7 @@ struct RoadRef {
 };
 
 struct RoadView {
-    std::vector<std::shared_ptr<const LayoutTile>> tiles;
+    std::vector<std::shared_ptr<const RoadNet>> tiles;
     std::vector<RoadRef> roads;
 };
 

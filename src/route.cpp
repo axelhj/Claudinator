@@ -29,15 +29,18 @@ struct Grid {
         const glm::ivec2 c = glm::clamp(glm::ivec2(glm::round((p - lo) / kRoutePitch)), glm::ivec2(0), glm::ivec2(nx - 1, ny - 1));
         return c.y * nx + c.x;
     }
+    bool gentle(int i) const {
+        const glm::dvec2 p = at(i);
+        for (const glm::dvec2 d : {glm::dvec2(40, 0), {-40, 0}, {0, 40}, {0, -40}})
+            if (std::abs(island.height(p + d) - height[std::size_t(i)]) > 40.0 * kRoughSlope) return false;
+        return true;
+    }
     void sample(int i) {
         if (sampled[std::size_t(i)]) return;
         sampled[std::size_t(i)] = true;
         const glm::dvec2 p = at(i);
         const terrain::Sample s = island.sample(p);
         if (s.shore <= kMinShore) return;
-        for (const glm::dvec2 d : {glm::dvec2(40, 0), glm::dvec2(-40, 0), glm::dvec2(0, 40), glm::dvec2(0, -40)})
-            if (std::abs(island.height(p + d) - s.height) > 40.0 * kRoughSlope)
-                return;                                                                   
         height[std::size_t(i)] = s.height;
         const double wet = island.reservesWater(p, 26.0) ? 5.0 : 0.0;
         extra[std::size_t(i)] = penalty(p) + wet + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];
@@ -152,43 +155,70 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         g.height[std::size_t(e)] = island.height(g.at(e)), g.extra[std::size_t(e)] = 0.0;
     }
 
-    std::vector<double> cost(n, std::numeric_limits<double>::max());
-    std::vector<int> from(n, -1);
-    using Open = std::pair<double, int>;
-    std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
-    const glm::dvec2 end = g.at(goal);
-    cost[std::size_t(start)] = 0.0;
-    open.push({glm::length(end - g.at(start)), start});
-    while (!open.empty()) {
-        const auto [f, i] = open.top();
-        open.pop();
-        if (i == goal) break;
-        const glm::dvec2 p = g.at(i);
-        if (f - glm::length(end - p) > cost[std::size_t(i)] + 1e-6) continue;          
-        const int x = i % g.nx, y = i / g.nx;
-        for (int dy = -1; dy <= 1; ++dy)
-            for (int dx = -1; dx <= 1; ++dx) {
-                if ((dx == 0 && dy == 0) || x + dx < 0 || y + dy < 0 || x + dx >= g.nx || y + dy >= g.ny) continue;
-                const int j = (y + dy) * g.nx + x + dx;
-                g.sample(j);
-                const double hj = g.height[std::size_t(j)];
-                if (std::isnan(hj)) continue;
-                const double len = kRoutePitch * ((dx != 0 && dy != 0) ? std::sqrt(2.0) : 1.0);
-                const double slope = std::abs(hj - g.height[std::size_t(i)]) / len;
-                if (slope > maxSlope) continue;
-                const double c = cost[std::size_t(i)] +
-                                 len * (1.0 + (slope / (0.64 * maxSlope)) * (slope / (0.64 * maxSlope)) +
-                                        0.5 * (g.extra[std::size_t(i)] + g.extra[std::size_t(j)]));
-                if (c >= cost[std::size_t(j)]) continue;
-                cost[std::size_t(j)] = c, from[std::size_t(j)] = i;
-                open.push({c + glm::length(end - g.at(j)), j});
-            }
-    }
-    if (from[std::size_t(goal)] < 0 && goal != start) return {};
+    // Most explored nodes never enter the final route. Validate the winning path first.
+    // If it touches rough terrain, retry once with the ordinary constrained search.
+    std::vector<bool> validated(n);
+    validated[std::size_t(start)] = validated[std::size_t(goal)] = true;
+    const auto search = [&](bool validateFrontier) -> std::vector<int> {
+        std::vector<double> cost(n, std::numeric_limits<double>::max());
+        std::vector<int> from(n, -1);
+        using Open = std::pair<double, int>;
+        std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
+        // The tight lower bound for an eight-connected grid avoids exploring a wide
+        // corridor on diagonal routes. Terrain and slope penalties are non-negative.
+        const auto remaining = [&](int i) {
+            const int dx = std::abs(i % g.nx - goal % g.nx), dy = std::abs(i / g.nx - goal / g.nx);
+            return kRoutePitch * (std::max(dx, dy) + (std::sqrt(2.0) - 1.0) * std::min(dx, dy));
+        };
+        cost[std::size_t(start)] = 0.0;
+        open.push({remaining(start), start});
+        while (!open.empty()) {
+            const auto [f, i] = open.top();
+            open.pop();
+            if (i == goal) break;
+            if (f - remaining(i) > cost[std::size_t(i)] + 1e-6) continue;
+            const int x = i % g.nx, y = i / g.nx;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    if ((dx == 0 && dy == 0) || x + dx < 0 || y + dy < 0 || x + dx >= g.nx || y + dy >= g.ny) continue;
+                    const int j = (y + dy) * g.nx + x + dx;
+                    g.sample(j);
+                    if (validateFrontier && !validated[std::size_t(j)] && !std::isnan(g.height[std::size_t(j)])) {
+                        validated[std::size_t(j)] = true;
+                        if (!g.gentle(j)) g.height[std::size_t(j)] = kNaN;
+                    }
+                    const double hj = g.height[std::size_t(j)];
+                    if (std::isnan(hj)) continue;
+                    const double len = kRoutePitch * ((dx != 0 && dy != 0) ? std::sqrt(2.0) : 1.0);
+                    const double slope = std::abs(hj - g.height[std::size_t(i)]) / len;
+                    if (slope > maxSlope) continue;
+                    const double c = cost[std::size_t(i)] +
+                                     len * (1.0 + (slope / (0.64 * maxSlope)) * (slope / (0.64 * maxSlope)) +
+                                            0.5 * (g.extra[std::size_t(i)] + g.extra[std::size_t(j)]));
+                    if (c >= cost[std::size_t(j)]) continue;
+                    cost[std::size_t(j)] = c, from[std::size_t(j)] = i;
+                    open.push({c + remaining(j), j});
+                }
+        }
+        if (from[std::size_t(goal)] < 0 && goal != start) return {};
 
+        std::vector<int> path;
+        for (int i = goal; i >= 0; i = from[std::size_t(i)]) path.push_back(i);
+        std::reverse(path.begin(), path.end());
+        return path;
+    };
+    auto nodes = search(false);
+    bool retry = false;
+    for (const int node : nodes) {
+        if (validated[std::size_t(node)]) continue;
+        validated[std::size_t(node)] = true;
+        if (!g.gentle(node)) g.height[std::size_t(node)] = kNaN, retry = true;
+    }
+    if (retry) nodes = search(true);
+    if (nodes.empty()) return {};
     std::vector<glm::dvec2> path;
-    for (int i = goal; i >= 0; i = from[std::size_t(i)]) path.push_back(g.at(i));
-    std::reverse(path.begin(), path.end());
+    path.reserve(nodes.size());
+    for (int node : nodes) path.push_back(g.at(node));
     path.front() = a, path.back() = b;
     std::vector<glm::dvec2> out{path.front()};
     simplify(island, path, 0, path.size() - 1, out);

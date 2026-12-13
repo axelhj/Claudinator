@@ -42,8 +42,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     for (const Plot& p : plan.plots()) {
         glm::dvec2 lo(1e18), hi(-1e18);
         for (int k = 0; k < 4; ++k) lo = glm::min(lo, mapPixel(p.corner(k), size)), hi = glm::max(hi, mapPixel(p.corner(k), size));
-        for (int y = int(std::floor(lo.y)); y <= int(std::ceil(hi.y)); ++y)
-            for (int x = int(std::floor(lo.x)); x <= int(std::ceil(hi.x)); ++x) {
+        for (int y = std::max(0, int(std::floor(lo.y))); y <= std::min(size - 1, int(std::ceil(hi.y))); ++y)
+            for (int x = std::max(0, int(std::floor(lo.x))); x <= std::min(size - 1, int(std::ceil(hi.x))); ++x) {
                 const glm::dvec2 d = mapWorld({x + 0.5, y + 0.5}, size) - p.centre;
                 if (std::abs(glm::dot(d, p.right())) > p.size.x * 0.5 || std::abs(glm::dot(d, p.front)) > p.size.y * 0.5) continue;
                 blend(x, y, p.square ? glm::dvec3(0.9, 0.88, 0.82) : glm::dvec3(0.74, 0.72, 0.68), 0.75);
@@ -55,8 +55,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     for (const Airfield& a : plan.airfields()) {
         const double reach = a.length * 0.5 + a.apronTo() + texel;
         const glm::dvec2 lo = mapPixel(a.centre - reach, size), hi = mapPixel(a.centre + reach, size);
-        for (int y = int(std::floor(lo.y)); y <= int(std::ceil(hi.y)); ++y)
-            for (int x = int(std::floor(lo.x)); x <= int(std::ceil(hi.x)); ++x) {
+        for (int y = std::max(0, int(std::floor(lo.y))); y <= std::min(size - 1, int(std::ceil(hi.y))); ++y)
+            for (int x = std::max(0, int(std::floor(lo.x))); x <= std::min(size - 1, int(std::ceil(hi.x))); ++x) {
                 const glm::dvec2 q = a.local(mapWorld({x + 0.5, y + 0.5}, size));
                 const double slack = texel * 0.5;
                 if (std::abs(q.x) <= a.length * 0.5 && std::abs(q.y) <= a.width * 0.5 + slack) blend(x, y, glm::dvec3(0.3), 1.0);
@@ -64,6 +64,9 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             }
     }
     const auto stroke = [&](glm::dvec2 a, glm::dvec2 b, double radius, const auto& colourAt) {
+        const glm::dvec2 extent(half + (radius + 1.0) * texel);
+        if (glm::any(glm::greaterThan(glm::min(a, b), origin + extent)) ||
+            glm::any(glm::lessThan(glm::max(a, b), origin - extent))) return;
         const double len = glm::length(b - a);
         const int r = int(std::ceil(radius));
         for (double t = 0.0; t <= len; t += texel * 0.5) {

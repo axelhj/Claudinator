@@ -73,7 +73,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
                        reinterpret_cast<const void*>(m.indexOffset + std::size_t(skip) * sizeof(std::uint32_t)));
     };
-    const bool earlyCells = pass == 0 && !interior_ && !alphaPass_;
+    const bool earlyCells = pass == 0 && !interior_ && alphaPhase_ < 0;
     if (earlyCells) {
         const GLuint early = pbrSolid_.get();
         glUseProgram(early);
@@ -120,7 +120,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
                 continue;
             }
         }
-        drawOne(m, pass == 0 && fading ? 1 : 0, earlyCells ? m.opaqueCount : 0);
+        drawOne(m, pass == 0 && fading ? 1 : 0, (earlyCells || (alphaPhase_ >= 0 && !fading)) ? m.opaqueCount : 0);
     }
     if (pass == 0) {
         for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2, earlyCells ? m.opaqueCount : 0);
@@ -146,9 +146,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
                                                                        
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     Instancing::Counts c;
-    if (pass == 0 && alphaPass_) {
+    if (pass == 0 && alphaPhase_ >= 0) {
         glDisable(GL_CULL_FACE);
-        c = plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::All);
+        c = plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::All, alphaPhase_);
     } else if (pass == 0) {
         for (const gl::Program* p : {&pbrSolid_, &pbrDepth_}) {
             glUseProgram(p->get());
@@ -179,7 +179,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     }
     if (culling) glEnable(GL_CULL_FACE);
     gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
-    if (alphaPass_) return;
+    if (alphaPhase_ >= 0) return;
     stats_.meshes[pass] = drawn;
     stats_.triangles[pass] = triangles + c.triangles;
     stats_.plants[pass] = c.instances;

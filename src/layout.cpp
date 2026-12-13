@@ -169,7 +169,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     const auto& metro = plan.metro();
     const auto* district = metro.tile(cell);
     const District use = out.use = district ? district->use : settlementDistrict(plan, cell);
-    RoadNet net;
+    RoadNet& net = out.streets;
     for (const std::size_t id : metro.roadsIn(cell)) {
         const MetroRoad& route = metro.roads()[id];
         glm::dvec2 a = route.a, b = route.b;
@@ -242,9 +242,21 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         for (std::size_t i = seamBegin; i < seamEnd; ++i)
             connectStreet(net, plan, i, seamEnd, localEnd, town, true);
         nodeCrossings(net, false);
-        if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net, true);
+    }
+    return out;
+}
+
+void populatePlots(const Plan& plan, LayoutTile& out) {
+    if (out.hoods.size() <= 1) return;
+    std::call_once(out.buildings->plotsReady, [&] {
+        const auto& land = plan.island();
+        const auto& metro = plan.metro();
+        const auto* district = metro.tile(out.cell);
+        const auto* park = plan.metroPark(out.cell);
+        const glm::dvec2 lo = glm::dvec2(out.cell) * kLayoutSize, hi = lo + kLayoutSize;
+        auto plots = buildPlots(land, out.hoods, out.streets, true);
         const auto spans = bridgeReservations(plan, lo, hi);
-        std::erase_if(out.plots, [&](const Plot& p) {
+        std::erase_if(plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
             if (!plotClearOfHighways(p, plan.roads())) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
@@ -259,16 +271,17 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
             return false;
         });
-        if (use != District::InnerResidential) reserveParking(out.plots, land, nullptr, &net);
-        for (auto& plot : out.plots)
+        if (out.use != District::InnerResidential) reserveParking(plots, land, nullptr, &out.streets);
+        for (auto& plot : plots)
             if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;
-        for (std::uint32_t i = 0; i < out.plots.size(); ++i) {
-            const auto& p = out.plots[i].centre;
-            out.byCell[grid::key(grid::cellAt(p.x, p.y))].push_back(i);
+        decltype(out.byCell) byCell;
+        for (std::uint32_t i = 0; i < plots.size(); ++i) {
+            const auto& p = plots[i].centre;
+            byCell[grid::key(grid::cellAt(p.x, p.y))].push_back(i);
         }
-    }
-    out.roads = std::move(net.roads);
-    return out;
+        out.byCell = std::move(byCell);
+        out.plots = std::move(plots);
+    });
 }
 
 }              
@@ -283,23 +296,28 @@ grid::Zone districtZone(District district) {
     }
 }
 
-std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 cell) const {
+std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 cell, bool plots) const {
     const auto& metro = plan.metro();
     if (!metro.tile(cell) && metro.roadsIn(cell).empty() && settlementDistrict(plan, cell) == District::Rural) return {};
     const std::uint64_t key = grid::pack(cell.x, cell.y);
     Shard& shard = shards_[rng::hash(plan.seed(), cell.x, cell.y) % shards_.size()];
-    std::lock_guard lock(shard.mutex);
+    std::unique_lock lock(shard.mutex);
     if (const auto found = shard.entries.find(key); found != shard.entries.end()) {
         found->second.used = ++shard.clock;
-        return found->second.tile;
+        const auto tile = found->second.tile;
+        lock.unlock();
+        if (plots) populatePlots(plan, *tile);
+        return tile;
     }
     if (shard.entries.size() == 24) {
         const auto old = std::min_element(shard.entries.begin(), shard.entries.end(),
             [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
         shard.entries.erase(old);
     }
-    auto tile = std::make_shared<const LayoutTile>(buildTile(plan, cell));
+    auto tile = std::make_shared<LayoutTile>(buildTile(plan, cell));
     shard.entries.emplace(key, Entry{tile, ++shard.clock});
+    lock.unlock();
+    if (plots) populatePlots(plan, *tile);
     return tile;
 }
 

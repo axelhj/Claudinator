@@ -9,7 +9,7 @@ using namespace town;
 
 TEST_CASE("map image: sea, plots and roads where they are") {
     const town::Plan& plan = plan42();
-    constexpr int kSize = 1024;
+    constexpr int kSize = 512;
     const std::vector<std::uint8_t> img = mapImage(plan, kSize);
     REQUIRE(img.size() == std::size_t(kSize) * kSize * 4);
     const auto at = [&](glm::dvec2 p) {

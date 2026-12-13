@@ -11,7 +11,7 @@
 namespace world {
 
 inline constexpr std::array<double, 4> kFarTile{2048.0, 8192.0, 32768.0, 131072.0};                         
-inline constexpr std::array<double, 4> kFarRange{20000.0, 60000.0, 230000.0, 1000000.0};
+inline constexpr std::array<double, 4> kFarRange{10000.0, 60000.0, 230000.0, 1000000.0};
 inline constexpr int kFarQuads = 32;
 struct FarTile {
     int level = 0, x = 0, z = 0;                                                    
