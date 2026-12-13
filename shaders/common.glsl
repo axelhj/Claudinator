@@ -12,7 +12,7 @@ const vec3 kSunColor = vec3(1.0, 0.95, 0.85);
 const float kSunIlluminance = 7.0;                                           
 
                                                                           
-const float kTurbidity = 3.2;
+const float kTurbidity = 3.0;
 const float kSkyScale = 0.055;                                                       
 const vec3 kGroundAlbedo = vec3(0.14, 0.14, 0.11);                                      
 
@@ -64,7 +64,7 @@ vec3 skyRadiance(vec3 dir) {
     vec3 rgb = max(toRgb * XYZ, vec3(0.0));
                                                                            
     float haze = 1.0 - smoothstep(0.0, 0.3, cosTheta);
-    return mix(rgb, vec3(Y), 0.8 * haze);
+    return mix(rgb, vec3(Y), 0.60 * haze);
 }
 
                                                                             

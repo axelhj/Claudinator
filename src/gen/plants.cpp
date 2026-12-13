@@ -70,9 +70,9 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
     if (lod == 1 && hasImpostor(m)) {
         const auto detailed = plantMesh(m, 0);
         std::vector<std::size_t> cards;
-        glm::vec3 top(0);
+        float stemHeight = 0.0f;
         for (const auto& v : detailed)
-            if (v.material == std::uint32_t(Material::Bark) && v.pos.y > top.y) top = v.pos;
+            if (v.material == std::uint32_t(Material::Bark)) stemHeight = std::max(stemHeight, v.pos.y);
         for (std::size_t i = 0; i + 5 < detailed.size(); i += 6) {
             const auto& v = detailed[i];
             const auto pattern = v.windowId & 15u;
@@ -83,7 +83,9 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         std::vector<Vertex> medium;
         const plant::Brush bark{Material::Bark, {1, 1, 1}, m >= Model::PineA ? 1u : m >= Model::PalmA ? 2u : 0u};
         const float radius = m == Model::LiveOakA || m == Model::LiveOakB ? 0.25f : 0.23f;
-        plant::tube(medium, {0, -0.4f, 0}, top, radius, radius * 0.2f, 8, bark);
+        plant::tube(medium, {0, -0.4f, 0}, {0, stemHeight, 0}, radius, radius * 0.2f, 8, bark);
+        // Bake the shade beneath the crown into the two trunk rings.
+        for (Vertex& v : medium) v.color *= v.pos.y > 0.0f ? 0.62f : 0.80f;
         for (const Vertex& v : detailed)
             if (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == plant::kMoss)
                 medium.push_back(v);

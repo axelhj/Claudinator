@@ -41,6 +41,20 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
     }
 }
 
+TEST_CASE("middle tree trunks taper directly above their roots") {
+    for (int model = 0; model < gen::kFirstBush; ++model) {
+        CAPTURE(model);
+        const auto mesh = gen::plantMesh(gen::Model(model), 1);
+        int tips = 0;
+        for (const auto& v : mesh) {
+            if (v.material != std::uint32_t(Material::Bark) || v.pos.y <= 0.0f) continue;
+            ++tips;
+            CHECK(glm::length(glm::vec2(v.pos.x, v.pos.z)) <= 0.051f);
+        }
+        CHECK(tips > 0);
+    }
+}
+
 TEST_CASE("middle live oaks keep the close tree's hanging moss") {
     for (auto model : {gen::Model::LiveOakA, gen::Model::LiveOakB}) {
         const auto near = gen::plantMesh(model, 0), middle = gen::plantMesh(model, 1);
