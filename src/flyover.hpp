@@ -25,8 +25,26 @@ struct FlyoverPath {
     glm::vec3 from, to;
     float speed, ahead, targetY;
     std::optional<glm::vec3> fixedTarget = std::nullopt;
-    float length() const { return glm::length(to - from); }
+    struct Waypoint { float metres; glm::vec3 position; };
+    std::vector<Waypoint> waypoints{};
+    float length() const { return waypoints.empty() ? glm::length(to - from) : waypoints.back().metres; }
+    glm::vec3 at(float metres) const {
+        const auto next = std::upper_bound(waypoints.begin(), waypoints.end(), metres,
+            [](float distance, const Waypoint& point) { return distance < point.metres; });
+        if (next == waypoints.end()) {
+            const auto& end = waypoints.back();
+            const auto& before = waypoints[waypoints.size() - 2];
+            return end.position + (metres - end.metres) * glm::normalize(end.position - before.position);
+        }
+        const auto& last = *(next - 1);
+        return glm::mix(last.position, next->position, (metres - last.metres) / (next->metres - last.metres));
+    }
     bool pose(Camera& cam, float metres) const {
+        if (!waypoints.empty()) {
+            cam.pos = at(std::min(metres, length()));
+            cam.lookAt(at(std::min(metres, length()) + ahead) - glm::vec3(0, 68.0f, 0));
+            return metres >= length();
+        }
         const float t = std::min(metres / length(), 1.0f);
         cam.pos = glm::mix(from, to, t);
         cam.lookAt(fixedTarget.value_or(glm::vec3(cam.pos.x, targetY, cam.pos.z) + glm::normalize(to - from) * ahead));
@@ -43,6 +61,22 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
         views::placeView(b, face, land);
         const auto aim = face.target + glm::vec3(0, float(land.ground({face.target.x, face.target.z})), 0);
         return {a.pos, b.pos, 420.0f, 0.0f, 0.0f, aim};
+    }
+    if (view.starts_with("river-") && !land.watershed().reaches().empty()) {
+        FlyoverPath path{{}, {}, 420.0f, 230.0f, 0.0f};
+        const auto position = [&land](const terrain::RiverPoint& point) {
+            return glm::vec3(float(point.position.x),
+                             float(std::max(point.surface, land.ground(point.position)) + 95.0), float(point.position.y));
+        };
+        path.from = position(land.watershed().reaches().front().from);
+        path.waypoints.push_back({0.0f, path.from});
+        for (const auto& reach : land.watershed().reaches()) {
+            if (reach.kind != terrain::Watercourse::River) break;
+            path.to = position(reach.to);
+            const auto& last = path.waypoints.back();
+            path.waypoints.push_back({last.metres + glm::distance(last.position, path.to), path.to});
+        }
+        if (path.waypoints.size() >= 2) return path;
     }
     const bool metroView = views::isMegacity(view);
     const auto& metros = plan.metro().metros();

@@ -1,4 +1,5 @@
 #include "gen/grass.hpp"
+#include "gen/river_surface.hpp"
 #include "gen/city_ground.hpp"
 
 #include "noise.hpp"
@@ -67,7 +68,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     else if (d < reach + 0.3) m |= 2;
                 }
             if (m != 0 && (city.paved(p) > 0.5f || plan.onRunway(p, reach) || plan.onHarbour(p, reach) || plan.nearRail(p, reach + 6.0))) m = 0;
-            if (m == 0 || plan.lakeDepth(p) > 0.0) { m = 0; continue; }
+            if (m == 0 || plan.waterReserved(p)) { m = 0; continue; }
             if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
                     return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + kGrassPitch * 0.6;
                 })) m |= 4;
@@ -114,6 +115,13 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
             }
             if (inside) continue;
+            const auto& water = plan.island().watershed();
+            if (riverMoisture(water, p, y) > 0.65f && plan.island().nearRiver(p, 5.0) &&
+                !plan.island().nearRiver(p) && r.chance(0.48f)) {
+                out.push_back({Model::Reeds, {f.x, y, f.y}, r.uniform(0.0f, 2.0f * kPi),
+                               r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
+                continue;
+            }
             const float dry = std::clamp(float(0.5 - 1.1 * patch) + r.uniform(-0.2f, 0.2f), 0.0f, 1.0f);
             out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},
                            r.uniform(0.0f, 2.0f * kPi), r.uniform(0.82f, 1.4f) * (1.10f - 0.35f * dry),

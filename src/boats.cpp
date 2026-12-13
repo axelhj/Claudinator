@@ -124,7 +124,7 @@ void Boats::step(const phys::DriveInput& in, float seconds) {
     for (const Slot& s : slots_) {
         if (!s.body) continue;
         if (s.moored) s.body->moor(s.at, s.heading);
-        s.body->step(s.body.get() == driven_ ? in : phys::DriveInput{.brake = true}, seconds);
+        s.body->step(s.body.get() == driven_ ? in : phys::DriveInput{.brake = true}, seconds, &plan_.island());
     }
 }
 

@@ -1,6 +1,7 @@
 #include "gen/forest.hpp"
 
 #include "gen/city_ground.hpp"
+#include "gen/river_surface.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
 
@@ -88,8 +89,9 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (outskirts && park <= 0.0f && gapGrove < 0.03) return 0.0f;
     const terrain::Island& island = plan.island();
     const double h = island.ground(p);
-    if (h < 2.5 || plan.lakeDepth(p) > 0.0) return 0.0f;
-    const double bank = lakeBank(plan, p, h);
+    if (h < 2.5 || plan.waterReserved(p)) return 0.0f;
+    const double bank = std::max(lakeBank(plan, p, h),
+                                 0.70 * riverMoisture(island.watershed(), p, h));
     const double treeline = 1.0 - glm::smoothstep(440.0, 670.0, h);
     if (h >= terrain::kAlpineGrassLimit || (treeline <= 0.0 && bank <= 0.0)) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
@@ -160,6 +162,7 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
             if (it == seen.end()) it = seen.emplace(key, float(plan.land(p).heath)).first;
             v.color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second);
         }
+        v.color *= riverbankTint(plan.island().watershed(), p, v.pos.y);
         if (v.uv.y > 0.0f || v.pos.y < 2.5f) continue;
         const glm::vec2 onGrid = glm::clamp(glm::vec2(local / pitch), glm::vec2(0.0f), glm::vec2(quads));
         const glm::ivec2 lo = glm::min(glm::ivec2(onGrid), glm::ivec2(quads - 1));
@@ -235,7 +238,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                 if (!r.chance(k == 0 ? 0.1f + 0.35f * (1.0f - st.age) : 0.35f)) continue;
                 const float a = r.uniform(0.0f, 2.0f * kPi);
                 const glm::dvec2 q = p + glm::dvec2(std::cos(a), std::sin(a)) * double(r.uniform(2.0f, 3.8f));
-                if (!clear(q) || grid::cellAt(q.x, q.y) != cell || plan.lakeDepth(q) > 0.0) continue;
+                if (!clear(q) || grid::cellAt(q.x, q.y) != cell || plan.waterReserved(q)) continue;
                 if (k == 0)
                     out.push_back({st.lead, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
                                    r.uniform(0.0f, 2.0f * kPi), r.uniform(0.28f, 0.45f), glm::vec3(tone)});
@@ -252,7 +255,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
     const double h = island.ground(p);
     const town::Region reg = plan.region(p);
     if (reg.hood >= 0 || h < 5.0 || h > 200.0 || town::slopeAt(island, p) > 0.3 || forestDensity(plan, p) > 0.15f) return;
-    if (plan.lakeDepth(p) > 0.0) return;
+    if (plan.waterReserved(p)) return;
     if (plan.onAirfield(p, 60.0) || plan.onHarbour(p, 20.0) || plan.nearRail(p, 30.0) || !clear(p, 20.0)) return;
     const town::Land land = plan.land(p);
     if (land.cultivation > 0.5) {  // farmland: only out on a pasture

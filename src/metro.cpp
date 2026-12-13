@@ -91,7 +91,7 @@ bool buildable(const terrain::Island& land, glm::dvec2 a, glm::dvec2 b, double m
     for (int i = 0; i <= steps; ++i) {
         const glm::dvec2 p = glm::mix(a, b, double(i) / steps);
         const auto landAt = land.sample(p);
-        if (land.massif().reserves(p, 30.0) || landAt.shore < 60.0 || (i > 0 && std::abs(landAt.height - previous) > maxGrade * length / steps))
+        if (land.massif().reserves(p, 30.0) || land.reservesWater(p, 18.0) || landAt.shore < 60.0 || (i > 0 && std::abs(landAt.height - previous) > maxGrade * length / steps))
             return false;
         if (std::any_of(fields.begin(), fields.end(), [&](const Airfield& field) { return field.covers(p, 45.0); }))
             return false;

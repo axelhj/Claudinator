@@ -10,6 +10,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace town;
@@ -29,7 +30,7 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const RoadNet& net = plan.roads();
-        REQUIRE(net.viaducts.size() == 2);  // the town's, and the strait's bridge
+        REQUIRE(std::count_if(net.viaducts.begin(), net.viaducts.end(), [](const auto& v) { return !v.river; }) == 2);
         CHECK_FALSE(net.viaducts[0].bridge);
         const Viaduct& v = net.viaducts[0];
         const Road& h = net.roads[v.road];

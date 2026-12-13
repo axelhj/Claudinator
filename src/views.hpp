@@ -116,6 +116,10 @@ constexpr View kViews[] = {
     {"mountain-valley", {}, {}, 54.0f},
     {"mountain-face", {}, {}, 65.0f},
     {"mountain-approach", {}, {}, 54.0f},
+    {"river-source", {}, {}, 61.0f},
+    {"river-lowland", {}, {}, 61.0f},
+    {"river-outlet", {}, {}, 61.0f},
+    {"river-crossing", {}, {}, 62.0f},
     {"lake-country", {}, {}, 58.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
@@ -204,6 +208,48 @@ inline View mountainView(View view, const terrain::Island& land) {
     const auto target = glm::mix(mountain.summit, mountain.valley, 0.12);
     view.pos = {float(eye.x), clearance, float(eye.y)};
     view.target = {float(target.x), 0.0f, float(target.y)};
+    return view;
+}
+
+inline View riverView(View view, const town::Plan& plan) {
+    const auto& land = plan.island();
+    if (std::string_view(view.name) == "river-crossing") {
+        for (const auto& bridge : plan.roads().viaducts) {
+            if (!bridge.river) continue;
+            const auto& road = plan.roads().roads[bridge.road];
+            double arc = 0.0;
+            const double centre = (bridge.a0 + bridge.a1) * 0.5;
+            for (std::size_t i = 1; i < road.pts.size(); ++i) {
+                const auto a = road.pts[i - 1], b = road.pts[i];
+                const double length = glm::distance(a, b);
+                if (arc + length < centre || length <= 0.0) {
+                    arc += length;
+                    continue;
+                }
+                const auto course = (b - a) / length;
+                const auto at = a + course * (centre - arc);
+                const auto eye = at - course * 48.0 + glm::dvec2(-course.y, course.x) * 68.0;
+                view.pos = {float(eye.x), 38.0f, float(eye.y)};
+                view.target = {float(at.x), 4.0f, float(at.y)};
+                return view;
+            }
+        }
+    }
+    const auto reaches = land.watershed().reaches();
+    const auto end = std::find_if(reaches.begin(), reaches.end(), [](const auto& reach) {
+        return reach.kind != terrain::Watercourse::River;
+    });
+    const auto river = reaches.first(std::size_t(end - reaches.begin()));
+    if (river.empty()) return ridgeCountryView(view, land);
+    const std::string_view name = view.name;
+    const auto& r = name == "river-source" ? river.front() :
+                    name == "river-lowland" ? river[river.size() * 3 / 4] : river.back();
+    const auto course = glm::normalize(r.to.position - r.from.position);
+    const glm::dvec2 across(-course.y, course.x);
+    const auto focus = glm::mix(r.from.position, r.to.position, 0.6);
+    const auto eye = focus - 165.0 * course + 110.0 * across;
+    view.pos = {float(eye.x), 96.0f, float(eye.y)};
+    view.target = {float(focus.x), 0.0f, float(focus.y)};
     return view;
 }
 

@@ -124,6 +124,27 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
 // Shrink near the far edge like grass (pbr.vert): kNearOnly in the foliage id.
 constexpr std::uint32_t kNearOnly = 128u;
 
+std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
+    if (lod > 0) return {};
+    Rng r(seed);
+    auto reeds = grassTuft(seed, lod);
+    for (Vertex& v : reeds) {
+        v.pos *= glm::vec3(0.52f, 2.5f, 0.52f);
+        v.color *= glm::vec3(0.71f, 0.99f, 0.69f);
+    }
+    const Brush head{Material::Leaves, {0.63f, 0.40f, 0.20f}, kSolid | kNearOnly};
+    for (int i = 0; i < 6; ++i) {
+        const float x = r.uniform(-0.15f, 0.15f), z = r.uniform(-0.15f, 0.15f);
+        const glm::vec3 low(x, r.uniform(0.69f, 1.02f), z);
+        const glm::vec3 high = low + glm::vec3(0.025f, r.uniform(0.11f, 0.19f), 0.01f);
+        for (const glm::vec3 side : {glm::vec3(0.018f, 0, 0), glm::vec3(0, 0, 0.018f)}) {
+            const glm::vec3 q[4] = {low - side, low + side, high + side, high - side};
+            for (const int k : {0, 1, 2, 0, 2, 3}) vertex(reeds, q[k], {0, 1, 0}, {}, head);
+        }
+    }
+    return reeds;
+}
+
 std::vector<Vertex> cropStalks(std::uint64_t seed, int lod) {
     if (lod > 0) return {};
     Rng r(seed);

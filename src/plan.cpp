@@ -92,6 +92,9 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius);
           if (frame.home()) land.placeMassif();
+          land.setWatershed(terrain::buildWatershed(land));
+          if (frame.home()) land.setLake(buildLake(land));
+          land.setWatershed(terrain::addInlandWater(land));
           return land;
       }()),
       hoods_(placeNeighbourhoods(island_)),
@@ -102,6 +105,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
     // Railway and frontage use the same uncarved terrain and can be planned independently.
     const auto policy = frame.population >= 3000000 ? std::launch::async : std::launch::deferred;
+    addRiverBridges(roads_, island_);
     auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
     auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
     rail_ = buildRailway(island_, hoods_, towns_, airfields_, roads_);
@@ -110,8 +114,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     island_.carve(railCut(rail_));
     std::erase_if(plots_, [&](const Plot& p) {  // none under the railway
         for (int k = 0; k < 4; ++k)
-            if (nearRail(p.corner(k), 8.0)) return true;
-        return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0);
+            if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
+        return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
     station_ = placeStation(island_, plots_);
     if (station_) plots_[std::size_t(station_->plot)].news = true;
@@ -131,6 +135,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
         metro_.append(buildMetros(island_, towns_, frame.bounds, airfields_, 3600000, inlandEdge));
     }
+    addRiverBridges(roads_, island_);
     // Keep established crossings, lots and grades on the terrain they were planned for.
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
@@ -152,7 +157,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
     island_.setReliefMask(std::move(relief));
-    if (frame.home()) lake_ = buildLake(island_);
     planMetroParks();
 }
 

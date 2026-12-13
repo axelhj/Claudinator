@@ -17,7 +17,9 @@
 #include "terrain_cut.hpp"
 #include "terrain_massif.hpp"
 #include "terrain_relief.hpp"
+#include "watershed.hpp"
 #include "grid.hpp"
+#include "lakes.hpp"
 
 #include <glm/glm.hpp>
 
@@ -82,6 +84,24 @@ public:
     double reliefWeight(glm::dvec2 p) const { return reliefMask_.weight(p); }
     const Massif& massif() const { return massif_; }
     void placeMassif();
+    const Watershed& watershed() const { return watershed_; }
+    bool nearRiver(glm::dvec2 p, double buffer = 0.0) const {
+        const auto water = watershed_.sample(p);
+        return water && water->signedBankDistance < buffer;
+    }
+    void setWatershed(Watershed water) { watershed_ = std::move(water); }
+    const std::optional<town::Lake>& inlandLake() const { return lake_; }
+    void setLake(std::optional<town::Lake> lake) { lake_ = std::move(lake); }
+    double lakeDepth(glm::dvec2 p) const { return lake_ ? lake_->depth(p) : 0.0; }
+    std::optional<double> inlandWaterLevel(glm::dvec2 p) const {
+        if (lake_ && lake_->depth(p) > 0.0) return lake_->surface;
+        const auto water = watershed_.sample(p);
+        if (water && water->signedBankDistance < 0.0) return water->surface;
+        return std::nullopt;
+    }
+    bool reservesWater(glm::dvec2 p, double riverBuffer = 0.0) const {
+        return nearRiver(p, riverBuffer) || lakeDepth(p) > 0.0;
+    }
     double plazaHeight() const { return plaza_; }
 
     std::uint64_t seed() const { return seed_; }
@@ -141,6 +161,8 @@ private:
     double plaza_ = 0.0;
     std::vector<Pad> pads_;
     Massif massif_;
+    Watershed watershed_;
+    std::optional<town::Lake> lake_;
     ReliefMask reliefMask_;
     Cut cut_;
 };

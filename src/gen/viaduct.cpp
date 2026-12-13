@@ -4,7 +4,8 @@
 #include "mesh.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include "cmath"
+#include <limits>
 
 namespace gen {
 namespace {
@@ -40,19 +41,31 @@ struct Station {
     glm::dvec2 along() const { return glm::normalize(glm::dvec2(n.y, -n.x)); }
 };
 
-std::vector<Station> stations(const town::Road& r) {
+std::vector<Station> stations(const town::Road& r, double from, double to) {
     std::vector<Station> out;
+    auto points = r.pts;
+    points.erase(std::unique(points.begin(), points.end(), [](const auto& a, const auto& b) {
+        return glm::distance(a, b) < 1e-6;
+    }), points.end());
+    if (points.size() < 2) return out;
     double at = 0.0;
-    for (std::size_t i = 0; i < r.pts.size(); ++i) {
-        const glm::dvec2 in = glm::normalize(r.pts[std::max<std::size_t>(i, 1)] - r.pts[std::max<std::size_t>(i, 1) - 1]);
-        const glm::dvec2 a = glm::normalize(r.pts[std::min(i + 1, r.pts.size() - 1)] - r.pts[i == 0 ? 0 : i - 1]);
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        if (at > to + 8.0) break;
+        const glm::dvec2 in = glm::normalize(points[std::max<std::size_t>(i, 1)] - points[std::max<std::size_t>(i, 1) - 1]);
+        const auto acrossCorner = points[std::min(i + 1, points.size() - 1)] - points[i == 0 ? 0 : i - 1];
+        const auto a = glm::dot(acrossCorner, acrossCorner) > 1e-12 ? glm::normalize(acrossCorner) : in;
         const glm::dvec2 left(-in.y, in.x), bis(-a.y, a.x);
-        out.push_back({at, r.pts[i], bis / std::max(glm::dot(bis, left), 0.5)});
-        if (i + 1 == r.pts.size()) break;
-        const double len = glm::length(r.pts[i + 1] - r.pts[i]);
-        const int parts = int(std::ceil(len / 8.0 - 1e-9));
-        const glm::dvec2 d = (r.pts[i + 1] - r.pts[i]) / len;
-        for (int k = 1; k < parts; ++k) out.push_back({at + len * k / parts, r.pts[i] + d * (len * k / parts), {-d.y, d.x}});
+        if (at >= from - 8.0) out.push_back({at, points[i], bis / std::max(glm::dot(bis, left), 0.5)});
+        if (i + 1 == points.size()) break;
+        const double len = glm::length(points[i + 1] - points[i]);
+        if (at + len >= from - 8.0) {
+            const int parts = int(std::ceil(len / 8.0 - 1e-9));
+            const glm::dvec2 d = (points[i + 1] - points[i]) / len;
+            for (int k = 1; k < parts; ++k) {
+                const double s = at + len * k / parts;
+                if (s >= from - 8.0 && s <= to + 8.0) out.push_back({s, points[i] + d * (s - at), {-d.y, d.x}});
+            }
+        }
         at += len;
     }
     return out;
@@ -64,6 +77,7 @@ struct Builder {
     grid::CellCoord cell;
     glm::dvec2 origin;
     int lod;
+    double halfWidth;
     MeshBuilder m;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
@@ -123,7 +137,7 @@ struct Builder {
 
     // Walls (fill) or the edge beam, soffit and girders (open) of one piece of the stretch.
     void deckPiece(const Station& a, const Station& b) {
-        const double hw = town::kHighwayWidth * 0.5, mid = (a.s + b.s) * 0.5;
+        const double hw = halfWidth, mid = (a.s + b.s) * 0.5;
         const bool open = mid > v.a0 && mid < v.a1;
         const double beam = lod == 2 ? kDeckDepth : kSlab;
         m.surface = kWall;
@@ -138,7 +152,7 @@ struct Builder {
         m.surface = kSoffit;
         const auto under = [&](const Station& q, double u, double d) { return local(q.c + q.n * u, top(q, u) - d); };
         quad(under(a, -hw, beam), under(a, hw, beam), under(b, hw, beam), under(b, -hw, beam), {0, -1, 0});
-        if (lod == 2) return;
+        if (lod == 2 || v.river) return;
         for (const double g : kGirders) sweep({{-0.3, -kDeckDepth}, {0.3, -kDeckDepth}, {0.3, -kSlab}, {-0.3, -kSlab}}, g, a, b, true);
     }
 
@@ -170,7 +184,7 @@ struct Builder {
         }
         box(q.c, a, n, 2.2, leg - 1.4, deck - kDeckDepth - 3.0, deck - kDeckDepth, true);
         box(q.c, a, n, 1.6, leg - 1.4, head - 14.0, head - 10.0, true);
-        if (lod == 2) return;
+        if (lod == 2 || v.river) return;
         m.surface = kStay;
         for (const double dir : {-1.0, 1.0})
             for (int k = 0; k < kStays; ++k) {
@@ -207,6 +221,7 @@ struct Builder {
         double at = 0.0;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const double len = glm::length(r.pts[k] - r.pts[k - 1]);
+            if (len <= 1e-6) continue;
             if (at + len >= s || k + 1 == r.pts.size()) {
                 const glm::dvec2 d = (r.pts[k] - r.pts[k - 1]) / len;
                 return {s, r.pts[k - 1] + d * std::clamp(s - at, 0.0, len), {-d.y, d.x}};
@@ -222,11 +237,14 @@ struct Builder {
 void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
-        const std::vector<Station> st = stations(r);
-        const double len = st.back().s, hw = town::kHighwayWidth * 0.5;
-        Builder b{plan, v, cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
+        if (v.river && !plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
+        const auto st = stations(r, v.river ? v.s0 : 0.0, v.river ? v.s1 : std::numeric_limits<double>::infinity());
+        if (st.empty()) continue;
+        const double len = st.back().s, hw = r.width * 0.5;
+        Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
         const auto median = [&](double s) {
-            if (s < kMedianGap || s > len - kMedianGap) return false;
+            if ((v.river && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
+                s < kMedianGap || s > len - kMedianGap) return false;
             return std::none_of(v.junctions.begin(), v.junctions.end(), [&](double j) { return std::abs(j - s) < kMedianGap; });
         };
         for (std::size_t k = 1; k < st.size(); ++k) {

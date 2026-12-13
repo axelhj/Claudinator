@@ -199,9 +199,9 @@ double Island::ground(glm::dvec2 xz) const {
         if (t < p.blend) return glm::mix(p.height, coastGround(), glm::smoothstep(0.0, p.blend, t));
     }
     const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
-    return cut_.empty() ? h : cut_.apply(xz, h);
+    const double banks = watershed_.shapeGround(xz, h);
+    return cut_.empty() ? banks : cut_.apply(xz, banks);
 }
-
 // Soft Voronoi on a warped position: each site's weight falls from 1 at the nearest site's
 // distance to 0 at kBlend further, so far landscapes are exactly 0 and can be skipped.
 glm::dvec2 Island::warp(Shared& s) const {

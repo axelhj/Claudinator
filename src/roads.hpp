@@ -80,6 +80,7 @@ struct Viaduct {
     std::size_t road = 0;
     double ramp = kRampLength;  // each ramp's length
     bool bridge = false;        // over the strait: cable-stayed, its main span between the pylons
+    bool river = false;         // short span over inland water, with no piers in the channel
     std::vector<double> pylons;
     double s0 = 0.0, s1 = 0.0;  // the ramps' feet
     double h0 = 0.0, h1 = 0.0;  // road heights at the feet (roadHeight)
@@ -135,6 +136,7 @@ struct RoadNet {
 // there have, blending to it at 8 % at most (less if the next pin is near). Banks fill down to the ground beside them.
 inline constexpr double kGradeStep = 4.0;
 void gradeRoads(RoadNet& net, const terrain::Island& island);
+void addRiverBridges(RoadNet& net, const terrain::Island& island);
 // The highest ground within 4 m plus a little: where a road's surface lies.
 double roadHeight(const terrain::Island& island, glm::dvec2 p);
 // Arc length along r of the point of r nearest to p.

@@ -20,11 +20,13 @@ constexpr double kTownClear = 1500.0;  // m from a site to the neighbourhoods so
 // Dry, low and level enough round p for a neighbourhood (`span` m each way).
 bool gentle(const terrain::Island& island, glm::dvec2 p, double span, double rise) {
     const terrain::Sample s = island.sample(p);
-    if (island.massif().reserves(p, span) || s.shore < 350.0 || s.height < 3.0 || s.height > 90.0) return false;
+    if (island.massif().reserves(p, span) || island.reservesWater(p, 32.0) ||
+        s.shore < 350.0 || s.height < 3.0 || s.height > 90.0) return false;
     if (s.weight[std::size_t(terrain::Landscape::Mountains)] > 0.25) return false;
     for (int k = 0; k < 8; ++k) {
         const double a = k * kPi / 4.0;
-        if (std::abs(island.height(p + span * glm::dvec2(std::cos(a), std::sin(a))) - s.height) > rise) return false;
+        const auto edge = p + span * glm::dvec2(std::cos(a), std::sin(a));
+        if (island.reservesWater(edge, 32.0) || std::abs(island.height(edge) - s.height) > rise) return false;
     }
     return true;
 }

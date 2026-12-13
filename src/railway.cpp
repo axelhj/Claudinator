@@ -315,6 +315,8 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         const double h = island.ground(rail.pts[i]);
         rail.ground[i] = float(h);
         if (h < 1.0) base[i] = 7.0, forced[i] = 1;
+        if (const auto water = island.inlandWaterLevel(rail.pts[i]))
+            base[i] = std::max(base[i], *water + 5.0), forced[i] = 1;
     }
     for (std::size_t r = 0; r < roads.roads.size(); ++r) {
         const Road& road = roads.roads[r];
@@ -394,5 +396,4 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         if (!rail.bridge[i] && rail.bridge[(i + n - 1) % n] && (rail.bridge[rail.next(i)] || rail.bridge[(i + 2) % n])) rail.bridge[i] = 1;
     return rail;
 }
-
 }  // namespace town

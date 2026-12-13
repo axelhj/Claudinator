@@ -96,6 +96,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
+    if (name.starts_with("river-")) return views::riverView(view, game.world.plan());
     const bool dock = name == "docks" || name == "ships";
     if (dock || name == "marina" || name == "motorboat" || name == "sailboat") {
         for (const town::Harbour& h : game.world.plan().harbours()) {
@@ -276,7 +277,6 @@ inline void reportFarCoverage(const World& world, bool& logged, std::chrono::ste
     std::printf("far coverage ready %.2f s into initial streaming\n",
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
 }
-
 inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const views::View& view,
                         const std::function<void()>& loading) {
     const terrain::Island& island = game.world.island();

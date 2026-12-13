@@ -1,0 +1,56 @@
+#pragma once
+
+#include <glm/glm.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <unordered_map>
+#include <vector>
+
+namespace terrain {
+
+class Island;
+
+struct RiverPoint {
+    glm::dvec2 position;
+    double surface;
+    double halfWidth;
+};
+
+enum class Watercourse : std::uint8_t { River, LakeOutlet, Wetland };
+
+struct RiverReach {
+    std::uint64_t id;
+    RiverPoint from, to;
+    Watercourse kind = Watercourse::River;
+};
+
+struct RiverSample {
+    std::uint64_t id;
+    double surface, signedBankDistance, depth, halfWidth;
+    glm::dvec2 direction;
+};
+
+class Watershed {
+public:
+    explicit Watershed(std::vector<RiverReach> reaches = {});
+    std::span<const RiverReach> reaches() const { return reaches_; }
+    std::span<const std::size_t> reachesNear(glm::dvec2 point) const;
+    std::optional<RiverSample> sample(glm::dvec2 point) const;
+    double shapeGround(glm::dvec2 point, double original) const;
+
+    static constexpr double kLookupPitch = 256.0;
+    static constexpr double kMaxBankReach = 64.0;
+
+private:
+    std::vector<RiverReach> reaches_;
+    glm::dvec2 lo_{0.0}, hi_{0.0};
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> index_;
+};
+
+Watershed buildWatershed(const Island& land);
+Watershed addInlandWater(const Island& land);
+
+}  // namespace terrain

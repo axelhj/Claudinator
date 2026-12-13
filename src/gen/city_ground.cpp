@@ -37,7 +37,7 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
 
 float CityGround::paved(glm::dvec2 p) const {
     const float park = plan_.parkCoverage(p);
-    if (park > 0.99f) return 0.0f;
+    if (park > 0.99f || plan_.waterReserved(p, 18.0)) return 0.0f;
     for (const auto* lot : parking_) {
         const auto d = p - lot->centre, h = town::parkingHalf(*lot);
         const double x = std::abs(glm::dot(d, lot->right())), z = glm::dot(d, lot->front);

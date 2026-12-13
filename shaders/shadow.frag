@@ -12,7 +12,7 @@ flat in float vFade;
 
 void main() {
     if (!lodFadeKeep(vFade)) discard;
-    if (vMaterial == 29u) discard;  // Material::CarGlass lets the sun into the cabin
+    if (vMaterial == 29u || vMaterial == 33u) discard;  // CarGlass and inland water transmit sunlight
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
     if (vMaterial == kLeavesMaterial && !foliageShadowKeep(vWindowId, vUv)) discard;
     vec4 albedo;

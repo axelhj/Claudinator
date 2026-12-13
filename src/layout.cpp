@@ -12,6 +12,31 @@
 namespace town {
 namespace {
 
+struct BridgeReservation {
+    glm::dvec2 a, b;
+    double width;
+};
+
+std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
+    std::vector<BridgeReservation> out;
+    for (const auto& deck : plan.roads().viaducts) {
+        if (!deck.river || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
+        const auto& road = plan.roads().roads[deck.road];
+        double arc = 0.0;
+        for (std::size_t i = 1; i < road.pts.size() && arc < deck.s1; ++i) {
+            const auto a = road.pts[i - 1], b = road.pts[i];
+            const double length = glm::distance(a, b), end = arc + length;
+            if (end > deck.s0 && length > 0.0) {
+                const auto from = glm::mix(a, b, std::clamp((deck.s0 - arc) / length, 0.0, 1.0));
+                const auto to = glm::mix(a, b, std::clamp((deck.s1 - arc) / length, 0.0, 1.0));
+                out.push_back({from, to, road.halfCorridor() + 16.0});
+            }
+            arc = end;
+        }
+    }
+    return out;
+}
+
 void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::size_t targetBegin,
                    std::size_t targetEnd, int town, bool seam = false) {
     const auto& land = plan.island();
@@ -44,7 +69,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
     if (target == net.roads.size()) return;
     for (int i = 0; i <= 8; ++i) {
         const glm::dvec2 p = glm::mix(a, b, i / 8.0);
-        if (land.shore(p) < 70.0 || plan.lakeDepth(p) > 0.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
+        if (land.shore(p) < 70.0 || plan.waterReserved(p, 14.0) || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 20.0) ||
             plan.onHarbour(p, 20.0) || plan.nearRail(p, 25.0)) return;
     }
     auto& points = net.roads[target].pts;
@@ -217,11 +242,15 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             connectStreet(net, plan, i, seamEnd, localEnd, town, true);
         nodeCrossings(net, false);
         if (hoods.size() > 1) out.plots = buildPlots(land, hoods, net, true);
+        const auto spans = bridgeReservations(plan, lo, hi);
         std::erase_if(out.plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
+                if (std::any_of(spans.begin(), spans.end(), [&](const auto& span) {
+                        return segmentDistance(q, span.a, span.b) <= span.width;
+                    })) return true;
                 if (q.x < lo.x || q.x >= hi.x || q.y < lo.y || q.y >= hi.y ||
                     (park && park->coverage(q) > 0.46f) ||
                     plan.onAirfield(q, 4) || plan.onHarbour(q, 8) || plan.nearRail(q, 10) || hoodAt(land, plan.hoods(), q).hood >= 0) return true;

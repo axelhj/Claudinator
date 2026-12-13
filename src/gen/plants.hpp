@@ -24,7 +24,7 @@ enum class Model : std::uint8_t {
     AzaleaA, AzaleaB,
     PalmettoA, PalmettoB,
     // Grass tufts (gen/grass.hpp), only drawn within kGrassFar
-    GrassA, GrassB,
+    GrassA, GrassB, Reeds,
     // Crops on the field rows (gen/field_mesh.hpp), drawn like grass: stalks (wheat, hay), heads (greens)
     CropStalks, CropHead,
     // Parked cars (gen/car.hpp, gen/parking.hpp): not plants, but streamed and drawn the same way

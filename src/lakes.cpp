@@ -37,7 +37,7 @@ std::optional<Lake> refineLake(const terrain::Island& land, glm::dvec2 centre) {
     for (std::size_t k = 0; k < connected.size(); ++k) {
         const auto i = connected[k];
         const auto p = at(i);
-        if (i % n < 2 || i / n < 2 || i % n >= n - 2 || i / n >= n - 2 || land.reliefWeight(p) <= 0.0)
+        if (i % n < 2 || i / n < 2 || i % n >= n - 2 || i / n >= n - 2 || land.nearRiver(p, 32.0))
             return std::nullopt;
         lake.lo = glm::min(lake.lo, p);
         lake.hi = glm::max(lake.hi, p);
@@ -56,6 +56,19 @@ std::optional<Lake> refineLake(const terrain::Island& land, glm::dvec2 centre) {
         const float h = lake.surface - heights[i];
         lake.depths[i] = wet[i] ? h : std::min(h, -0.5f);
     }
+    auto inside = start;
+    auto outside = flow.downstream[inside];
+    while (outside != Drainage::kOutlet && wet[outside]) {
+        inside = outside;
+        outside = flow.downstream[inside];
+    }
+    if (outside != Drainage::kOutlet) {
+        const double a = heights[inside], b = heights[outside];
+        const double t = b > a ? std::clamp((lake.surface - a) / (b - a), 0.0, 1.0) : 1.0;
+        lake.outflow.push_back(glm::mix(at(inside), at(outside), t));
+        for (auto i = outside; i != Drainage::kOutlet && lake.outflow.size() < 24; i = flow.downstream[i])
+            if (glm::distance(lake.outflow.back(), at(i)) > 1.0) lake.outflow.push_back(at(i));
+    }
     return lake;
 }
 
@@ -73,7 +86,7 @@ std::optional<Lake> buildLake(const terrain::Island& land) {
     std::vector<std::pair<float, std::size_t>> candidates;
     for (std::size_t i = 0; i < heights.size(); ++i) {
         const float depth = flow.spill[i] - heights[i];
-        if (depth < 4.0f || heights[i] < 25.0f || land.reliefWeight(at(i)) <= 0.0) continue;
+        if (depth < 4.0f || heights[i] < 65.0f || land.nearRiver(at(i), 32.0)) continue;
         const float altitude = std::clamp(heights[i], 90.0f, 420.0f);
         candidates.emplace_back(depth - 0.085f * std::abs(altitude - 210.0f), i);
     }

@@ -3,6 +3,7 @@
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/lake_surface.hpp"
+#include "gen/river_surface.hpp"
 #include "gen/metro_skyline.hpp"
 
 #include "gen/forest.hpp"
@@ -31,6 +32,8 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
         const town::Crop c = town::cropOf(f, f.fieldOf(p));
         if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
     }
+    if (plan.island().nearRiver(p, 48.0))
+        tint *= gen::riverbankTint(plan.island().watershed(), p, plan.island().ground(p));
     return glm::mix(tint, kForest, glm::smoothstep(0.08f, 0.65f, forest));
 }
 
@@ -52,7 +55,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::dvec2 p = t.origin() + glm::dvec2(i, j) * step;
             float forest = 0.0f;
             const glm::vec3 tint = plan.island().shore(p) > 0.0 ? farTint(plan, p, forest, step) : glm::vec3(1.0f);
-            const bool paved = gen::pavedDistrict(plan.metro().district(p));
+            const bool paved = !plan.waterReserved(p, step * 0.3) && gen::pavedDistrict(plan.metro().district(p));
             const float pave = paved ? .93f + .12f * float(noise::fbm(plan.seed(), p / 290.0, 2)) : 0.0f;
             looks[std::size_t(j * (kFarQuads + 1) + i)] = {tint, pave, forest};
         }
@@ -71,6 +74,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         v.uv.y = -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);
+    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     if (t.level >= 2) return out;
     // Both tile scales reuse the placement used by the streamed cells. At the

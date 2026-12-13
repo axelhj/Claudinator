@@ -1,6 +1,7 @@
 #include "boat_physics.hpp"
 
 #include "sea.hpp"
+#include "terrain.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -82,7 +83,7 @@ void Boat::afterStep() {
     current_ = read();
 }
 
-void Boat::step(const DriveInput& input, float seconds) {
+void Boat::step(const DriveInput& input, float seconds, const terrain::Island* land) {
     auto& bi = world_.bodies();
     const float weight = mass(kind_) * 9.81f;
     const auto size = gen::boatSize(kind_);
@@ -101,7 +102,12 @@ void Boat::step(const DriveInput& input, float seconds) {
         for (const float z : {-0.35f, 0.35f}) {
             const glm::vec3 arm = current_.rot * glm::vec3(x * size.beam, -rest, z * size.length);
             const glm::dvec3 p = current_.pos + glm::dvec3(arm);
-            const float depth = sea::height({p.x, p.z}, seconds) - float(p.y);
+            const glm::dvec2 at(p.x, p.z);
+            float surface = sea::height(at, seconds);
+            if (land)
+                if (const auto inland = land->inlandWaterLevel(at))
+                    surface = glm::mix(surface, float(*inland), glm::smoothstep(0.0f, 1.5f, float(*inland)));
+            const float depth = surface - float(p.y);
             if (depth <= 0.0f) continue;
             const float dy = (v + glm::cross(w, arm)).y;
             const float lift = std::clamp(spring * depth - damper * dy, 0.0f, weight * 0.8f);

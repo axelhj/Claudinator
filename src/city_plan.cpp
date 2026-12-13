@@ -104,7 +104,7 @@ void Plan::planMetroParks() {
                                       across * radius.y, -across * radius.y}) {
                 const auto q = p + offset;
                 usable = usable && island_.shore(q) > 160.0 && slopeAt(island_, q) < 0.21 &&
-                         lakeDepth(q) == 0.0 && !onAirfield(q, 45.0) && !onHarbour(q, 35.0) && !nearRail(q, 15.0);
+                         !waterReserved(q, 9.0) && !onAirfield(q, 45.0) && !onHarbour(q, 35.0) && !nearRail(q, 15.0);
             }
             if (!usable) continue;
             parksByBorough_.emplace(key, parks_.size());

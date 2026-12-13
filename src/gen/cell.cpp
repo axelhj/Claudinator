@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
+#include "gen/river_surface.hpp"
 #include "gen/harbour.hpp"
 #include "gen/parking_lots.hpp"
 
@@ -289,6 +290,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addTerrain(v, plan.island(), cell, lod, &city, &surface);
     tintGroundCover(v, plan, cell);
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);
+    addRiverSurface(v, plan.island().watershed(), grid::cellOrigin(cell), grid::kCellSize);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
     addTracks(v, plan, cell, lod, surface);
     addRoads(v, plan, cell, lod);

@@ -39,7 +39,8 @@ struct Grid {
             if (std::abs(island.height(p + d) - s.height) > 40.0 * kRoughSlope)
                 return;  // a cliff or a rough slope near: a road there would lean steeply
         height[std::size_t(i)] = s.height;
-        extra[std::size_t(i)] = penalty(p) + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];
+        const double wet = island.reservesWater(p, 26.0) ? 5.0 : 0.0;
+        extra[std::size_t(i)] = penalty(p) + wet + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];
     }
 };
 

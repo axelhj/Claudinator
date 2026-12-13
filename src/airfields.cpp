@@ -69,7 +69,8 @@ double rise(const terrain::Island& island, const Airfield& a, bool far, double l
     int n = 0;
     const bool ok = eachSample(a, [&](glm::dvec2 p, double) {
         const terrain::Sample s = island.sample(p);
-        if (island.massif().reserves(p, 80.0) || s.shore < 150.0 || (island.farShore(p) > 0.0) != far) return false;
+        if (island.massif().reserves(p, 80.0) || island.reservesWater(p, 55.0) ||
+            s.shore < 150.0 || (island.farShore(p) > 0.0) != far) return false;
         lo = std::min(lo, s.height), hi = std::max(hi, s.height), sum += s.height, ++n;
         return hi - lo <= limit;
     });

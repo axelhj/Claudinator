@@ -74,6 +74,13 @@ inline std::vector<std::uint8_t> watershedMap(const terrain::Island& land, int p
             paint(glm::ivec2(glm::floor(glm::mix(a, b, double(k) / steps))),
                   glm::mix(glm::vec3(48.0f, 157.0f, 184.0f), glm::vec3(14.0f, 94.0f, 166.0f), strong), 0.9f);
     }
+    // Overlay the actual indexed wet channel over the priority-flood preview.
+    for (const auto& r : land.watershed().reaches()) {
+        const auto a = toPixel(r.from.position), b = toPixel(r.to.position);
+        const int steps = std::max(1, int(glm::ceil(glm::distance(a, b))));
+        for (int k = 0; k <= steps; ++k)
+            paint(glm::ivec2(glm::floor(glm::mix(a, b, double(k) / steps))), {76.0f, 233.0f, 247.0f}, 1.0f);
+    }
     return rgb;
 }
 

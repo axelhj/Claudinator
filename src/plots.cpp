@@ -94,7 +94,7 @@ struct Builder {
             for (int i = -1; i <= 1; ++i) {
                 const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);
                 const Region r = hoodAt(island, hoods, q);
-                if (r.hood != p.hood || r.green) return false;
+                if (r.hood != p.hood || r.green || island.reservesWater(q, 14.0)) return false;
                 if (p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
                 if (!clearOfRoads(q, 0.3)) return false;
             }

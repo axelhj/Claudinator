@@ -86,6 +86,7 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         case Model::PalmettoB: return palmetto(72, lod);
         case Model::GrassA: return grassTuft(81, lod);
         case Model::GrassB: return grassTuft(82, lod);
+        case Model::Reeds: return reedClump(85, lod);
         case Model::CropStalks: return cropStalks(83, lod);
         case Model::CropHead: return cropHead(84, lod);
         default: return {};

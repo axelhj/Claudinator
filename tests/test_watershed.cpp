@@ -1,0 +1,181 @@
+#include "gen/river_surface.hpp"
+#include "terrain.hpp"
+#include "roads.hpp"
+#include "gen/colliders.hpp"
+#include "player.hpp"
+#include "shared_plan.hpp"
+#include "vehicle.hpp"
+#include "watershed.hpp"
+
+#include <doctest.h>
+
+#include <cmath>
+#include <unordered_set>
+
+TEST_CASE("watershed chooses a stable, connected course to sea") {
+    terrain::Island land(42);
+    land.placeMassif();
+    auto water = terrain::buildWatershed(land);
+    const auto again = terrain::buildWatershed(land);
+    const auto reaches = water.reaches();
+    REQUIRE(reaches.size() > 25);
+    REQUIRE(again.reaches().size() == reaches.size());
+    CHECK(land.shore(reaches.back().to.position) < 0.0);
+    CHECK(reaches.back().to.surface == 0.0);
+    CHECK(reaches.front().from.surface > 60.0);
+    std::unordered_set<std::uint64_t> ids;
+    for (std::size_t i = 0; i < reaches.size(); ++i) {
+        const auto& r = reaches[i];
+        CHECK(ids.insert(r.id).second);
+        CHECK(r.id == again.reaches()[i].id);
+        CHECK(r.from.position == again.reaches()[i].from.position);
+        CHECK(r.to.surface < r.from.surface);
+        CHECK(r.to.halfWidth >= r.from.halfWidth);
+        if (i + 1 == reaches.size()) continue;
+        CHECK(r.to.position == reaches[i + 1].from.position);
+        CHECK(r.to.surface == reaches[i + 1].from.surface);
+        CHECK(r.to.halfWidth == reaches[i + 1].from.halfWidth);
+    }
+    const auto r = reaches[reaches.size() / 2];
+    land.setWatershed(std::move(water));
+    const auto mid = glm::mix(r.from.position, r.to.position, 0.5);
+    REQUIRE(land.nearRiver(mid));
+    CHECK(land.ground(mid) < glm::mix(r.from.surface, r.to.surface, 0.5));
+}
+
+TEST_CASE("river bed and surface match across a cell seam") {
+    const terrain::Watershed channel({{12, {{200.0, 60.0}, 18.0, 7.0}, {{315.0, 60.0}, 17.0, 9.0}}});
+    const auto across = glm::dvec2(256.0, 60.0);
+    const auto before = channel.sample(across - glm::dvec2(0.001, 0.0));
+    const auto after = channel.sample(across + glm::dvec2(0.001, 0.0));
+    REQUIRE(before);
+    REQUIRE(after);
+    CHECK(before->id == after->id);
+    CHECK(std::abs(before->surface - after->surface) < 0.001);
+    CHECK(channel.shapeGround(across, 23.0) < before->surface);
+    CHECK(channel.shapeGround(across + glm::dvec2(0.0, 150.0), 23.0) == 23.0);
+
+    std::vector<Vertex> left, right;
+    gen::addRiverSurface(left, channel, {0.0, 0.0}, 256.0);
+    gen::addRiverSurface(right, channel, {256.0, 0.0}, 256.0);
+    REQUIRE_FALSE(left.empty());
+    REQUIRE_FALSE(right.empty());
+    int shared = 0;
+    for (const auto& a : left) {
+        if (a.pos.x != 256.0f) continue;
+        bool found = false;
+        for (const auto& b : right) {
+            if (b.pos.x != 0.0f) continue;
+            if (a.pos.z == b.pos.z && a.pos.y == b.pos.y) found = true;
+        }
+        CHECK(found);
+        shared += found;
+    }
+    CHECK(shared >= 2);
+}
+
+TEST_CASE("an inland bridge uses dry approaches and leaves the channel open") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.0; });
+    land.setWatershed(terrain::Watershed({{91, {{0.0, -150.0}, 19.0, 8.0}, {{0.0, 150.0}, 18.9, 8.0}}}));
+    town::RoadNet net;
+    town::Road road;
+    road.kind = town::RoadKind::Arterial;
+    road.pts = {{-180.0, 0.0}, {180.0, 0.0}};
+    net.roads.push_back(road);
+    town::addRiverBridges(net, land);
+    REQUIRE(net.viaducts.size() == 1);
+    const auto& bridge = net.viaducts.front();
+    CHECK(bridge.river);
+    CHECK(bridge.piers.empty());
+    CHECK(bridge.clearUnder(180.0));
+    CHECK(town::surfaceHeight(land, net, 0, {0.0, 0.0}) > 18.95 + town::kDeckDepth + 3.1);
+    CHECK_FALSE(land.reservesWater({bridge.a0 - 180.0, 0.0}));
+    CHECK_FALSE(land.reservesWater({bridge.a1 - 180.0, 0.0}));
+}
+
+TEST_CASE("seed 42 bridge supports a player and car on the streamed collision deck") {
+    const auto& plan = plan42();
+    const auto& roads = plan.roads();
+    const auto bridge = std::find_if(roads.viaducts.begin(), roads.viaducts.end(), [](const auto& v) { return v.river; });
+    REQUIRE(bridge != roads.viaducts.end());
+    const auto& road = roads.roads[bridge->road];
+    const auto lane = [&](double s) -> glm::dvec2 {
+        double arc = 0.0;
+        for (std::size_t i = 1; i < road.pts.size(); ++i) {
+            const auto a = road.pts[i - 1], b = road.pts[i];
+            const double length = glm::distance(a, b);
+            if (s <= arc + length && length > 0.0) {
+                const auto d = (b - a) / length;
+                return a + d * (s - arc) + glm::dvec2(d.y, -d.x) * (road.width * 0.25);
+            }
+            arc += length;
+        }
+        return road.pts.back();
+    };
+    const auto a = lane(bridge->a0 - 8.0), b = lane(bridge->a1 + 8.0);
+    const auto lo = glm::min(a, b) - 30.0, hi = glm::max(a, b) + 30.0;
+    const auto low = grid::cellAt(lo.x, lo.y), high = grid::cellAt(hi.x, hi.y);
+    phys::World world;
+    for (int z = low.z; z <= high.z; ++z)
+        for (int x = low.x; x <= high.x; ++x) {
+            CAPTURE(x);
+            CAPTURE(z);
+            const auto cell = gen::cellColliders(plan, {x, z});
+            REQUIRE(std::all_of(cell.triangles.begin(), cell.triangles.end(), [](const auto& p) {
+                return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+            }));
+            CHECK(world.addStatic(cell).size() > cell.boxes.size());
+        }
+    world.step();
+
+    const auto height = [&](glm::dvec2 p) {
+        return town::surfaceHeight(plan.island(), roads, int(bridge->road), p);
+    };
+    const auto ground = [&](glm::dvec2 p) { return world.groundBelow(p.x, p.y, height(p) + 3.0, height(p) - 8.0); };
+    for (double s = bridge->a0; s <= bridge->a1; s += 4.0) {
+        const auto p = lane(s);
+        const double expected = height(p);
+        const auto hit = ground(p);
+        if (std::abs(hit - expected) >= 0.18)
+            MESSAGE("bridge lane at ", p.x, ", ", p.y, " expected ", expected, " island ", plan.island().ground(p),
+                    " collision ", hit);
+        CHECK(std::abs(hit - expected) < 0.18);
+    }
+
+    {
+        phys::Player player(world, {a.x, ground(a) + 0.03, a.y});
+        for (int i = 0; i < 4200; ++i) {
+            const auto p = player.position();
+            const glm::dvec2 at(p.x, p.z);
+            if (glm::distance(at, b) < 1.0) break;
+            const double s = town::arcLength(road, at);
+            const auto move = glm::normalize(lane(std::min(s + 2.5, bridge->a1 + 8.0)) - at);
+            player.step({.move = glm::vec2(move), .walk = true}, phys::World::kStep);
+            world.step();
+        }
+        CHECK(glm::distance(glm::dvec2(player.position().x, player.position().z), b) < 1.5);
+        CHECK(player.onGround());
+    }
+
+    const auto departure = glm::normalize(lane(bridge->a0 - 2.0) - a);
+    phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan),
+                      {float(a.x), float(ground(a) + 0.3), float(a.y)}, float(std::atan2(departure.x, departure.y)));
+    for (int i = 0; i < 1200; ++i) {
+        const auto p = car.position();
+        const glm::dvec2 at(p.x, p.z);
+        const double s = town::arcLength(road, at);
+        if (s >= bridge->a1 + 4.0) break;
+        const auto desired = glm::normalize(lane(s + 7.0) - at);
+        const auto forward = car.body(1.0f)[2];
+        const double delta = std::remainder(std::atan2(desired.x, desired.y) -
+                                             std::atan2(double(forward.x), double(forward.z)), 6.283185307179586);
+        const float steer = float(std::clamp(-1.6 * delta, -1.0, 1.0));
+        car.drive({.throttle = car.forwardSpeed() < 7.0f ? 0.6f : 0.05f, .steer = steer}, phys::World::kStep);
+        world.step();
+        car.afterStep();
+    }
+    const auto end = car.position();
+    CHECK(town::arcLength(road, {end.x, end.z}) >= bridge->a1 + 4.0);
+    CHECK(car.wheelsOnGround() >= 2);
+}
