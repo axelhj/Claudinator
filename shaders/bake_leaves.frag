@@ -24,6 +24,6 @@ void main() {
         else if (kind == 2) s = leafCard(seed, uv, 0.0, 10.0, 0.55, 0.24, 2u, 0.6);                
         else s = leafCard(seed, uv, 0.0, 5.0, 0.4, 0.36, 2u, 0.5);                              
     }
-    float cover = s > 0.0 ? 1.0 : 0.0;
-    oLeaf = vec4(s / 1.5, cover, 0.0, 1.0);                                                 
+    float cover = s > 0.0 ? foliageAlpha : 0.0;
+    oLeaf = vec4(s * cover / 1.5, cover, 0.0, 1.0);
 }

@@ -20,7 +20,7 @@ layout(location = 1) out vec4 oNormal;
 void main() {
     bool leaf = vMaterial == kLeavesMaterial;
     float shade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
-    if (shade <= 0.0) discard;
+    if (shade <= 0.0 || foliageAlpha < 0.5) discard;
     vec3 base = vColor * texture(uAlbedo, vec3(vUv / kMaterialTile, float(vMaterial))).rgb * shade;
     if (leaf && (vWindowId & 15u) == 7u) base = vColor * shade;             
     vec3 n = normalize(uBakeView * normalize(vNormal));
