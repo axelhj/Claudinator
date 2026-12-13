@@ -7,6 +7,7 @@
 
 #include "gen/car.hpp"
 #include "physics.hpp"
+#include "keyboard_steering.hpp"
 
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
@@ -116,6 +117,7 @@ private:
     int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false;
+    KeyboardSteering roadKeys_;
     float held_ = 0.0f, heldSide_ = 0.0f;                                                       
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};

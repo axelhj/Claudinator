@@ -1,67 +1,151 @@
 #include "vehicle_test.hpp"
-
+#include "steering_scenarios.hpp"
 #include <doctest.h>
-
 #include <cmath>
-
 using vehicle_test::floor;
 using vehicle_test::run;
 
-TEST_CASE("vehicle: highway steering builds progressively without an angle jump") {
-    constexpr float speed = 100.0f / 3.6f;
-    CHECK(phys::keyGain(19.0f, false) == doctest::Approx(1.0f));
-    CHECK(phys::keyGain(speed, false) == doctest::Approx(phys::kLightSteer));
-    CHECK(phys::keyGain(speed, true) == doctest::Approx(1.0f));
-    CHECK(phys::keyLimit(speed, true) > 2.5f * phys::keyLimit(speed, false));
-    for (const float side : {-1.0f, 1.0f}) {
-        phys::World w;
-        floor(w);
-        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
-        run(w, car, {}, 1.0f);
-        for (float t = 0.0f; car.forwardSpeed() < speed && t < 20.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
-        REQUIRE(car.forwardSpeed() >= speed);
-        const float h0 = car.heading();
-        const phys::DriveInput steer{.throttle = .3f, .steer = side, .keys = true};
-        for (int step = 0; step < 5; ++step) {
-            run(w, car, steer, phys::World::kStep);
-            CHECK(std::abs(car.steering()) < .01f);
-        }
-        const float swerve = phys::roadSteeringLimit(car.forwardSpeed(), car.spec().wheelbase);
-        run(w, car, steer, phys::World::kStep);
-        CHECK(side * car.steering() > 0);
-        CHECK(side * car.steering() <= swerve);
-        run(w, car, steer, .2f);
-        CHECK(std::abs(std::remainder(car.heading() - h0, 6.2831853f)) > .01f);
+TEST_CASE("keyboard steering keeps short taps small at measured travel distances") {
+    for (float speed : {40 / 3.6f, 100 / 3.6f, 140 / 3.6f})
+        for (int pulse : {1, 3, 5, 6})
+            for (float side : {-1.0f, 1.0f}) {
+                const auto r = steering_test::gesture(speed, pulse, speed < 15 ? 10 : 30, side);
+                CAPTURE(speed);
+                CAPTURE(pulse);
+                CAPTURE(side);
+                CAPTURE(r.lateral);
+                const float offset = -side * r.lateral;
+                CHECK(offset > .003f);
+                CHECK(offset < .20f);
+                if (pulse == 5) CHECK(offset > .06f);
+                CHECK(r.maximumSteer < .1f);
+                CHECK(r.finalSteer == doctest::Approx(0));
+                CHECK(r.up > .98f);
+            }
+}
+
+TEST_CASE("keyboard holds provide substantial direction change and eventual physical full lock") {
+    for (float speed : {40 / 3.6f, 100 / 3.6f, 140 / 3.6f})
+        for (int pulse : {9, 12, 15, 24})
+            for (float side : {-1.0f, 1.0f}) {
+                const auto r = steering_test::gesture(speed, pulse, speed < 15 ? 10 : 30, side);
+                CAPTURE(speed);
+                CAPTURE(pulse);
+                CAPTURE(side);
+                CAPTURE(r.lateral);
+                CHECK(-side * r.lateral > (pulse == 9 ? .2f : pulse == 12 ? .4f : .65f));
+                CHECK(-side * r.travelAngle > (pulse == 9 ? .01f : .025f));
+                CHECK(side * r.heading > .01f);
+                if (pulse == 24) {
+                    CHECK(r.maximumSteer == doctest::Approx(1));
+                    CHECK(r.wheelAngle == doctest::Approx(phys::Vehicle::kMaxSteer).epsilon(.01));
+                }
+                CHECK(r.speed > speed * .65f);
+                CHECK(r.up > .97f);
+            }
+}
+
+TEST_CASE("precision and full steering remain usable across car classes") {
+    for (auto model :
+         {gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan, gen::Model::Taxi}) {
+        const auto tap = steering_test::gesture(100 / 3.6f, 5, 30, 1, model);
+        const auto hold = steering_test::gesture(100 / 3.6f, 24, 30, 1, model);
+        CAPTURE(model);
+        CAPTURE(tap.lateral);
+        CAPTURE(hold.lateral);
+        CHECK(-tap.lateral > .02f);
+        CHECK(-tap.lateral < .2f);
+        CHECK(-hold.lateral > 1.0f);
+        CHECK(hold.maximumSteer == doctest::Approx(1));
+        CHECK(hold.wheelAngle == doctest::Approx(phys::Vehicle::kMaxSteer).epsilon(.01));
+        CHECK(hold.up > .95f);
     }
 }
 
-TEST_CASE("vehicle: a highway tap nudges centimetres and a held steer clears a lane") {
-    for (const float held : {5.0f * phys::World::kStep, .80f}) {
-        phys::World w;
-        floor(w);
-        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
-        run(w, car, {}, 1.0f);
-        while (car.forwardSpeed() < 100.0f / 3.6f) run(w, car, {1.0f}, 0.1f);
-        run(w, car, {.3f, 1.0f, false, true}, held);
-        run(w, car, {.3f, 0.0f, false, true}, 1.25f - held);
-        const float lateral = std::abs(car.position().x);
-        MESSAGE("after a " << held << " s input: moved " << lateral << " m sideways in1.25 seconds");
-        CAPTURE(held);
-        CAPTURE(lateral);
-        if (held < .1f) {
-            CHECK(lateral > .01f);
-            CHECK(lateral < .20f);
-        } else CHECK(lateral > 1.8f);                                                      
+TEST_CASE("keyboard release and brief opposite taps do not inherit held authority") {
+    phys::KeyboardSteering control;
+    float steer = 0;
+    for (int i = 0; i < 24; ++i)
+        steer = control.update(1, 40, 2.8f, .6f, phys::World::kStep, steer);
+    REQUIRE(steer == doctest::Approx(1));
+    // Unload the old lock promptly without promoting a new opposite tap to a hold.
+    for (int i = 0; i < 6; ++i)
+        steer = control.update(-1, 40, 2.8f, .6f, phys::World::kStep, steer);
+    CHECK(steer < .01f);
+    CHECK(steer > -.02f);
+    for (int i = 0; i < 18; ++i)
+        steer = control.update(-1, 40, 2.8f, .6f, phys::World::kStep, steer);
+    CHECK(steer == doctest::Approx(-1));
+    for (int i = 0; i < 4; ++i)
+        steer = control.update(0, 40, 2.8f, .6f, phys::World::kStep, steer);
+    CHECK(steer == doctest::Approx(0));
+    for (int repeat = 0; repeat < 4; ++repeat) {
+        for (int i = 0; i < 5; ++i)
+            steer = control.update(1, 40, 2.8f, .6f, phys::World::kStep, steer);
+        CHECK(steer > 0);
+        CHECK(steer < .02f);
+        steer = control.update(0, 40, 2.8f, .6f, phys::World::kStep, steer);
+        CHECK(steer == doctest::Approx(0));
+    }
+}
+
+TEST_CASE("physical countersteering can reverse yaw after a highway swerve") {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+    steering_test::accelerate(world, car, 100 / 3.6f);
+    for (int i = 0; i < 15; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true});
+    const float h0 = car.heading();
+    for (int i = 0; i < 6; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true});
+    REQUIRE(std::remainder(car.heading() - h0, 6.2831853f) > 0);
+    for (int i = 0; i < 24; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = -1, .keys = true});
+    const float before = car.heading();
+    for (int i = 0; i < 6; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = -1, .keys = true});
+    MESSAGE("countersteer yaw change=" << std::remainder(car.heading() - before, 6.2831853f));
+    CHECK(car.steering() == doctest::Approx(-1));
+    CHECK(std::remainder(car.heading() - before, 6.2831853f) < -.005f);
+    CHECK(car.body(1)[1].y > .97f);
+}
+
+TEST_CASE("fixed-step car control gives the same quantized gesture across render rates") {
+    const auto schedule = [](int hz) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+        steering_test::accelerate(world, car, 100 / 3.6f);
+        const auto start = car.position();
+        int tick = 0;
+        for (int frame = 0; frame < hz; ++frame) {
+            const int steps = world.due(1.0f / hz);
+            for (int i = 0; i < steps; ++i, ++tick)
+                steering_test::step(world, car, {.throttle = .3f, .steer = tick < 5 ? 1.0f : 0.0f, .keys = true});
+        }
+        CHECK(tick >= 59);
+        CHECK(tick <= 60);
+        return glm::vec2(car.position().x - start.x, car.steering());
+    };
+    const auto baseline = schedule(60);
+    for (int hz : {30, 144}) {
+        const auto result = schedule(hz);
+        CAPTURE(hz);
+        CHECK(result.x == doctest::Approx(baseline.x).epsilon(.04).scale(.01));
+        CHECK(result.y == doctest::Approx(0));
     }
 }
 
 TEST_CASE("vehicle: the service brakes can stop every body type from 100 km/h") {
-    for (const auto model : {gen::Model::Sedan, gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan}) {
+    for (const auto model :
+         {gen::Model::Sedan, gen::Model::Coupe, gen::Model::Suv, gen::Model::Van, gen::Model::BoxVan}) {
         phys::World w;
         floor(w);
         phys::Vehicle car(w, gen::carSpec(model), {0.0f, .3f, -190.0f}, 0.0f);
         run(w, car, {}, 1.0f);
-        for (int i = 0; i < 200 && car.forwardSpeed() < 100.0f / 3.6f; ++i) run(w, car, {1.0f}, .1f);
+        for (int i = 0; i < 200 && car.forwardSpeed() < 100.0f / 3.6f; ++i)
+            run(w, car, {1.0f}, .1f);
         REQUIRE(car.forwardSpeed() >= 100.0f / 3.6f);
         const float start = car.position().z;
         for (int i = 0; i < 240 && car.forwardSpeed() > .5f; ++i)
@@ -72,14 +156,16 @@ TEST_CASE("vehicle: the service brakes can stop every body type from 100 km/h") 
     }
 }
 
-TEST_CASE("vehicle: in town (40-60 km/h) full lock from the keys turns tightly, and the steering answers quickly") {
-                                                                              
+TEST_CASE(
+    "vehicle: in town (40-60 km/h) full lock from the keys turns tightly, and the steering answers quickly") {
+
     const auto radius = [](float target) {
         phys::World w;
         floor(w);
         phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -150.0f}, 0.0f);
         run(w, car, {}, 1.0f);
-        for (float t = 0.0f; car.forwardSpeed() < target && t < 15.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
+        for (float t = 0.0f; car.forwardSpeed() < target && t < 15.0f; t += 0.1f)
+            run(w, car, {1.0f, 0.0f, false}, 0.1f);
         float rate = 0.0f, reach = 0.0f;
         for (int i = 0; i < 20; ++i) {
             const float h0 = car.heading();
@@ -89,7 +175,8 @@ TEST_CASE("vehicle: in town (40-60 km/h) full lock from the keys turns tightly, 
             if (reach == 0.0f && std::abs(rate) * glm::length(car.velocity()) > 5.0f) reach = 0.05f * float(i + 1);
         }
         const float speed = glm::length(car.velocity());
-        MESSAGE("at " << speed * 3.6f << " km/h: radius " << speed / std::max(std::abs(rate), 1e-3f) << " m, 0.5 g after " << reach << " s");
+        MESSAGE("at " << speed * 3.6f << " km/h: radius " << speed / std::max(std::abs(rate), 1e-3f)
+                      << " m, 0.5 g after " << reach << " s");
         return speed / std::max(std::abs(rate), 1e-3f);
     };
     const float r40 = radius(11.0f), r58 = radius(16.0f);
@@ -97,21 +184,71 @@ TEST_CASE("vehicle: in town (40-60 km/h) full lock from the keys turns tightly, 
     CHECK(r58 < 44.0f);
 }
 
-TEST_CASE("vehicle: at highway speed an immediate countersteer retains authority after a swerve") {
-    const auto counter = [](float gap) {
-        phys::World w;
-        floor(w);
-        phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0f, 0.3f, -190.0f}, 0.0f);
-        run(w, car, {}, 1.0f);
-        for (float t = 0.0f; car.forwardSpeed() < 25.0f && t < 20.0f; t += 0.1f) run(w, car, {1.0f, 0.0f, false}, 0.1f);
-        run(w, car, {0.3f, 1.0f, false, true}, 0.6f);
-        run(w, car, {0.3f, 0.0f, false, true}, gap);
-        for (int step = 0; step < 15; ++step)
-            run(w, car, {0.3f, -1.0f, false, true}, phys::World::kStep);
-        return car.steering();
-    };
-    const float quick = counter(0.1f), late = counter(1.5f);
-    CHECK(quick < -.01f);
-    CHECK(late < -.01f);
-    CHECK(std::abs(late) < .08f);
+TEST_CASE("sustained steering changes travel direction during the first quarter second") {
+    for (float speed : {40 / 3.6f, 100 / 3.6f, 140 / 3.6f}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+        steering_test::accelerate(world, car, speed);
+        const float h0 = car.heading();
+        const auto frame = car.body(1);
+        const auto right = glm::normalize(glm::vec3(frame[0])), forward = glm::normalize(glm::vec3(frame[2]));
+        for (int tick = 1; tick <= 18; ++tick) {
+            steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true});
+            if (tick == 9 || tick == 12 || tick == 15 || tick == 18) {
+                const auto v = car.velocity();
+                const float heading = std::remainder(car.heading() - h0, 6.2831853f);
+                const float travel = -std::atan2(glm::dot(v, right), glm::dot(v, forward));
+                MESSAGE("at " << speed * 3.6f << "km/h after " << tick * 1000 / 60 << "ms heading=" << heading
+                              << " travel=" << travel);
+                const float minimum = tick == 9 ? .005f : tick == 12 ? .015f : tick == 15 ? .025f : .035f;
+                CHECK(heading > minimum);
+                CHECK(travel > minimum);
+            }
+        }
+    }
+}
+
+TEST_CASE("a held key retains its gesture age across grass and asphalt") {
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+    steering_test::accelerate(world, car, 100 / 3.6f);
+    for (int i = 0; i < 24; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true});
+    REQUIRE(car.steering() == doctest::Approx(1));
+    for (int i = 0; i < 6; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true, .asphalt = false});
+    for (int i = 0; i < 6; ++i)
+        steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true});
+    CHECK(car.steering() > .95f);
+}
+
+TEST_CASE("keyboard sustained authority has no forward or reverse speed ceiling") {
+    for (float speed : {0.0f, -40.0f, 20.0f, 60.0f, 90.0f})
+        for (float side : {-1.0f, 1.0f}) {
+            phys::KeyboardSteering control;
+            float steering = 0;
+            for (int i = 0; i < 30; ++i)
+                steering = control.update(side, speed, 2.8f, .6f, phys::World::kStep, steering);
+            CHECK(steering == doctest::Approx(side));
+        }
+}
+
+TEST_CASE("continuous traffic commands and grass retain their separate steering mapping") {
+    for (bool keyboardGrass : {false, true}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+        steering_test::accelerate(world, car, 100 / 3.6f);
+        for (int i = 0; i < 24; ++i)
+            steering_test::step(world, car,
+                                {.throttle = .3f, .steer = 1, .keys = keyboardGrass, .asphalt = !keyboardGrass});
+        CAPTURE(keyboardGrass);
+        CHECK(car.steering() > 0);
+        if (keyboardGrass)
+            CHECK(car.steering() < .65f);
+        else
+            CHECK(car.steering() <= phys::roadSteeringLimit(car.forwardSpeed(), car.spec().wheelbase));
+    }
 }

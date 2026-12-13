@@ -177,10 +177,16 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (in.asphalt) {
         limit = roadSteeringLimit(speed, spec_.wheelbase);
         want = std::clamp(in.steer, -1.0f, 1.0f);
-        if (in.keys) want *= glm::mix(.15f, 1.0f, glm::smoothstep(.04f, .24f, held_));
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
-    steer_ += (want * limit - steer_) * response;
+    if (in.keys) {
+        const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_);
+        if (in.asphalt) steer_ = roadSteer;
+        else steer_ += (want * limit - steer_) * response;
+    } else {
+        roadKeys_.reset();
+        steer_ += (want * limit - steer_) * response;
+    }
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
                                                                                               
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);

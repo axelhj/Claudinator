@@ -132,7 +132,7 @@ CarSpec carSpec(Model m) {
                      : m == Model::BoxVan ? 2200.0f : 1950.0f;
     return {s.length, s.width, s.wheelR, s.wheelbase, s.width * 0.5f - kWheelInset,
             kWheelHalfWidth, mass, carHalfExtents(m),
-            m == Model::Coupe ? .75f * mass : m == Model::Suv ? 300.0f : m == Model::BoxVan ? 270.0f : m == Model::Van ? 240.0f : 220.0f,
+            1.12f * (m == Model::Coupe ? .75f * mass : m == Model::Suv ? 300.0f : m == Model::BoxVan ? 270.0f : m == Model::Van ? 240.0f : 220.0f),
             m == Model::Coupe ? 7000.0f : m == Model::BoxVan ? 5000.0f : m == Model::Van ? 5500.0f : 6500.0f,
             m == Model::Coupe ? .58f : m == Model::Suv ? 1.0f : m == Model::Van ? 1.25f : m == Model::BoxVan ? 1.85f : .72f, .012f};
 }
