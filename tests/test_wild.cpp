@@ -1,5 +1,6 @@
 #include "gen/forest.hpp"
 #include "drainage.hpp"
+#include "metro_land.hpp"
 #include "gen/lake_surface.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
@@ -7,7 +8,6 @@
 #include <doctest.h>
 
 #include <cmath>
-#include <unordered_set>
 
 TEST_CASE("drainage fills an enclosed basin to its lowest spill and conserves runoff") {
     constexpr std::array<float, 25> height{
@@ -54,7 +54,7 @@ TEST_CASE("seed 42 has a natural upland lake with matching surface and depth que
     }
 }
 
-TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
+TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const town::RoadNet& roads = plan.roads();
                                                               
@@ -101,7 +101,7 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
 #include "gen/vegetation.hpp"
 #include "rng.hpp"
 
-TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open country") {
+TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open country" * doctest::test_suite("full")) {
     const town::Plan& plan = planOf(42);
     int found = 0, cells = 0;
     for (int cz = -60; cz <= 60 && found < 6; ++cz)
@@ -145,30 +145,42 @@ TEST_CASE("fields follow the contour using one invertible parcel grid") {
     }
 }
 
-TEST_CASE("regional land reserves stay open and connect across tiles") {
-    const auto& metro = plan42().metro();
-    REQUIRE(metro.reserves().size() > 25);
-    std::unordered_set<std::uint64_t> seen;
-    std::size_t largest = 0, fields = 0, woodland = 0, banks = 0;
+TEST_CASE("regional land reserves exclude built districts" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    const auto& metro = plan.metro();
+    REQUIRE_FALSE(metro.reserves().empty());
     for (const auto& [key, use] : metro.reserves()) {
+        const glm::ivec2 cell{std::int32_t(key >> 32), std::int32_t(key)};
+        CAPTURE(cell.x);
+        CAPTURE(cell.y);
+        CHECK(use != town::ReserveUse::None);
+        CHECK(metro.reserveAt(cell) == use);
         CHECK_FALSE(metro.districts().contains(key));
-        fields += use == town::ReserveUse::Fields;
-        woodland += use == town::ReserveUse::Woodland;
-        banks += use == town::ReserveUse::River;
-        if (!seen.insert(key).second) continue;
-        std::vector<glm::ivec2> queue{{std::int32_t(key >> 32), std::int32_t(key)}};
-        for (std::size_t i = 0; i < queue.size(); ++i)
-            for (const glm::ivec2 delta : {glm::ivec2(1, 0), {-1, 0}, {0, 1}, {0, -1}}) {
-                const auto p = queue[i] + delta;
-                if (metro.reserveAt(p) != town::ReserveUse::None && seen.insert(grid::pack(p.x, p.y)).second)
-                    queue.push_back(p);
-            }
-        largest = std::max(largest, queue.size());
+        CHECK(town::settlementDistrict(plan, cell) == town::District::Rural);
     }
-    MESSAGE(fields, " field, ", woodland, " woodland and ", banks, " riparian tiles; ",
-            largest, " tiles in the largest connected reserve");
-    CHECK(fields > 0);
-    CHECK(woodland > 0);
-    CHECK(banks > 0);
-    CHECK(largest >= 12);
+}
+
+TEST_CASE("open-land corridors remain continuous and protect river banks") {
+    terrain::Island land(42);
+    land.setWatershed(terrain::buildWatershed(land));
+    const town::Metro metro{0, 100000, land.mainCentre(), 4000.0, {}, {}};
+    const auto axis = land.beachDir();
+    const glm::dvec2 normal(-axis.y, axis.x);
+    bool fields = false, woods = false;
+    for (int i = -20; i <= 20; ++i) {
+        const double along = metro.radius * i / 20.0;
+        const double bend = metro.radius * (0.32 + 0.095 * std::sin(2.4 * along / metro.radius));
+        const auto p = metro.centre + axis * along + normal * bend;
+        const auto use = town::reserveUse(land, metro, p, 0.0, 0.0);
+        CHECK(use != town::ReserveUse::None);
+        fields = fields || use == town::ReserveUse::Fields;
+        woods = woods || use == town::ReserveUse::Woodland;
+    }
+    CHECK(fields);
+    CHECK(woods);
+    REQUIRE_FALSE(land.watershed().reaches().empty());
+    const auto& reach = land.watershed().reaches().front();
+    const auto midpoint = (reach.from.position + reach.to.position) * 0.5;
+    const town::Metro remote{0, 100000, midpoint - normal * 1e6, 4000.0, {}, {}};
+    CHECK(town::reserveUse(land, remote, midpoint, 0.0, 0.0) == town::ReserveUse::River);
 }

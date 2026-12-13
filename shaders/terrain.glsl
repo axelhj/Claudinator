@@ -49,6 +49,11 @@ float terrainNoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
 }
 
+float terrainNoise(vec2 p, float footprint) {
+    if (footprint >= 1.0) return 0.5;
+    return mix(terrainNoise(p), 0.5, smoothstep(0.25, 1.0, footprint));
+}
+
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
                                                                                              
@@ -84,12 +89,14 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float paved = farTile ? ground.y : max(ground.y, 0.0);
     float forest = farTile ? ground.x : max(-ground.y, 0.0);
     vec2 world = pos.xz + uRenderOrigin;
+    float noiseSpan = max(length(dFdx(world)), length(dFdy(world)));
+    float heightSpan = max(abs(dFdx(pos.y)), abs(dFdy(pos.y)));
                                                                                             
                                                                               
     const mat2 r1 = mat2(0.8, 0.6, -0.6, 0.8), r2 = mat2(0.28, 0.96, -0.96, 0.28);
     const mat2 r3 = mat2(0.6, -0.8, 0.8, 0.6), r4 = mat2(-0.96, 0.28, -0.28, -0.96);
-    float n1 = terrainNoise(r1 * world / 9.0), n2 = terrainNoise(r2 * world / 2.3);
-    float n3 = terrainNoise(r3 * world / 70.0);
+    float n1 = terrainNoise(r1 * world / 9.0, noiseSpan / 9.0), n2 = terrainNoise(r2 * world / 2.3, noiseSpan / 2.3);
+    float n3 = terrainNoise(r3 * world / 70.0, noiseSpan / 70.0);
     float wobble = 0.65 * n1 + 0.35 * n2 - 0.5;                      
     float h = pos.y, slope = max(1.0 - geomN.y, fineSlope);
 
@@ -98,13 +105,13 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float sandTop = 2.0 + 1.2 * wobble + 0.8 * (n3 - 0.5);
     float sand = 1.0 - smoothstep(sandTop - 0.25, sandTop + 0.25, h);
     float dune = 1.0 - smoothstep(sandTop, sandTop + 1.8, h);
-    float tufts = smoothstep(0.4, 0.6, terrainNoise(r3 * world / 0.8) + 0.4 * (n2 - 0.5));
+    float tufts = smoothstep(0.4, 0.6, terrainNoise(r3 * world / 0.8, noiseSpan / 0.8) + 0.4 * (n2 - 0.5));
     sand = max(sand, dune * (1.0 - tufts));
     float wet = 1.0 - smoothstep(0.2, 0.7, h + 0.3 * wobble);
                                                                                         
                                                                                         
                                                                                                 
-    float n4 = terrainNoise(r4 * world / 25.0 + 17.0);
+    float n4 = terrainNoise(r4 * world / 25.0 + 17.0, noiseSpan / 25.0);
     float threshold = 0.33 + 0.26 * (n4 - 0.5) + 0.12 * wobble;
     float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
     float exposed = smoothstep(480.0, 1050.0, h + 140.0 * (n3 - 0.5));
@@ -112,7 +119,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                 
     rock = max(rock, smoothstep(980.0, 1310.0, h));
                                                                                              
-    float edgeN = terrainNoise(r1 * world / 1.3 + 9.0) - 0.5;
+    float edgeN = terrainNoise(r1 * world / 1.3 + 9.0, noiseSpan / 1.3) - 0.5;
     rock = smoothstep(0.38, 0.62, rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, length(dFdx(world)) + length(dFdy(world)))));
 
                                                                                                  
@@ -139,7 +146,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         paved = -metro.y * smoothstep(2.0, 12.0, h) * smoothstep(0.93, 0.99, geomN.y);
     float fp = max(sqrt(pixelSpan.x * pixelSpan.y), 1e-4);
     float faded = smoothstep(0.01, 0.12, fp), faded7 = smoothstep(0.05, 0.4, fp);
-    float n0 = terrainNoise(r2 * world / 0.8 + 31.0), n5 = terrainNoise(r4 * world / 5.3 + 5.0);
+    float n0 = terrainNoise(r2 * world / 0.8 + 31.0, noiseSpan / 0.8), n5 = terrainNoise(r4 * world / 5.3 + 5.0, noiseSpan / 5.3);
     float m = groundMottle(fp, float[5](n0, n2, n5, n1, n4));
     const mat2 turn7 = mat2(0.96, -0.28, 0.28, 0.96), turn23 = mat2(0.42, 0.91, -0.91, 0.42);
     float mean = max(luma(textureLod(uAlbedo, vec3(uv, 0.0), 12.0).rgb), 1e-3);
@@ -157,8 +164,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.63 * dry);
                                                                                
     float span = max(pixelSpan.x, pixelSpan.y);
-    float belt = terrainNoise(r2 * world / 1100.0 + 15.0);
-    float meadowPatch = terrainNoise(r1 * world / 290.0 + vec2(belt, -belt) * 1.7);
+    float belt = terrainNoise(r2 * world / 1100.0 + 15.0, noiseSpan / 1100.0);
+    float meadowPatch = terrainNoise(r1 * world / 290.0 + vec2(belt, -belt) * 1.7, 2.0 * noiseSpan / 290.0);
     belt = mix(belt, 0.5, smoothstep(260.0, 780.0, span));
     meadowPatch = mix(meadowPatch, 0.5, smoothstep(65.0, 220.0, span));
     float cover = smoothstep(0.24, 0.78, 0.54 * belt + 0.36 * meadowPatch + 0.10 * n3);
@@ -215,15 +222,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                         
                                                                                        
         float face = smoothstep(0.3, 0.7, slope);
-        float strata = 0.6 * terrainNoise(vec2(h / 3.2 + 1.5 * wobble, 0.5)) + 0.4 * terrainNoise(vec2(h / 11.0 + n3, 7.5));
+        float strata = 0.6 * terrainNoise(vec2(h / 3.2 + 1.5 * wobble, 0.5), heightSpan / 3.2) + 0.4 * terrainNoise(vec2(h / 11.0 + n3, 7.5), heightSpan / 11.0);
         vec2 down = normalize(geomN.xz + vec2(1e-5));
-        float gully = terrainNoise(vec2(dot(world, vec2(-down.y, down.x)) / 3.5, h / 30.0) + 11.0);
+        float gully = terrainNoise(vec2(dot(world, vec2(-down.y, down.x)) / 3.5, h / 30.0) + 11.0, max(noiseSpan / 3.5, heightSpan / 30.0));
         a.rgb *= mix(1.0, 0.7 + 0.5 * strata, face) * (1.0 - 0.35 * face * smoothstep(0.6, 0.8, gully));
         a.rgb *= mix(1.05, 0.72, smoothstep(0.35, 0.9, slope));
         a.rgb *= mix(1.0, 0.68, smoothstep(1100.0, 1700.0, h));
         float rubble = smoothstep(0.25, 0.75, n0);
         a.rgb *= mix(1.0, 0.75 + 0.5 * rubble, (1.0 - face) * (1.0 - faded));
-        float lichen = smoothstep(0.55, 0.75, terrainNoise(r1 * world / 6.0 + 3.0));
+        float lichen = smoothstep(0.55, 0.75, terrainNoise(r1 * world / 6.0 + 3.0, noiseSpan / 6.0));
         a.rgb = mix(a.rgb, a.rgb * vec3(0.85, 0.95, 0.7), 0.6 * lichen);
         a.rgb *= 1.0 + m * (0.06 + 0.08 * faded);
         vec4 dx = texture(uDetail, ux), dy = texture(uDetail, uy), dz = texture(uDetail, uz);
@@ -264,8 +271,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                            
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
-        float rolls = terrainNoise(r3 * world / 240.0);
-        float wind = terrainNoise(r4 * world / 650.0 + vec2(20.0, 6.0));
+        float rolls = terrainNoise(r3 * world / 240.0, noiseSpan / 240.0);
+        float wind = terrainNoise(r4 * world / 650.0 + vec2(20.0, 6.0), noiseSpan / 650.0);
         float snowline = 1640.0 + 300.0 * (wind - shelter) + 115.0 * (rolls - 0.5);
         float steepness = 1.0 - geomN.y;
         float hold = 0.08 + 0.21 * shelter + 0.15 * rolls;

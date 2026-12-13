@@ -1,7 +1,4 @@
 #version 460 core
-                                                                                        
-                                                                                            
-                                                             
 #include "common.glsl"
 #include "window.glsl"
 #include "fence.glsl"
@@ -12,9 +9,6 @@
 const uint kCarPaintMaterial = 19u;                                              
 const uint kCorrugatedMaterial = 7u;                              
 const uint kLampMaterial = 28u;                                        
-                                                                                               
-                                                                                           
-                                                                                      
 const uint kCarGlassMaterial = 29u;
 const uint kCropMaterial = 15u;                                          
 const uint kSkinMaterial = 21u;                                                             
@@ -35,34 +29,23 @@ uniform vec3 uCameraForward;
 uniform vec4 uInteriorDoor;                                                          
 uniform vec4 uInteriorPlane;                                              
 #endif
-                                                                                          
-                                                           
 uniform uint uDebugOff;
 uniform float uCloudTime;                                             
-                                                                                                 
-                                                                                        
-                                               
 uniform ivec3 uFarMask = ivec3(0);
 layout(binding = 12) uniform usampler2D uFarCells;
 uniform float uShadowSlack = 0.0;                                                            
-                                                                  
 layout(binding = 2) uniform samplerCube uEnvMap;                            
 layout(binding = 3) uniform sampler2DArray uAlbedo;                                   
 layout(binding = 4) uniform sampler2DArray uDetail;                                          
 uniform vec3 uSkySH[9];                                          
 const float kEnvMaxLod = 6.0;                                                
-                                                                          
 const int kCascades = 2;
 layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
 uniform mat4 uShadowMatrix[kCascades];                                            
 uniform float uShadowFar[kCascades];                                          
 uniform float uShadowTexel[kCascades];                             
 out vec4 oColor;
-
-                                                                      
 float sampleCascade(int i, vec3 pos, vec3 n) {
-                                                                             
-                                                                         
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;
@@ -71,8 +54,6 @@ float sampleCascade(int i, vec3 pos, vec3 n) {
             lit += texture(uShadowMap, vec4(p.xy + vec2(x, y) * texel, float(i), p.z));
     return lit / 9.0;
 }
-
-                                                                                            
 float sunShadow(vec3 pos, vec3 n) {
     float depth = dot(pos - uCameraPos, uCameraForward);
     for (int i = 0; i < kCascades; ++i) {
@@ -87,7 +68,6 @@ float sunShadow(vec3 pos, vec3 n) {
     }
     return 1.0;
 }
-
 #include "lighting.glsl"
                                                                                           
                                                                                          
@@ -182,7 +162,10 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "bark.glsl"
 #include "window_shading.glsl"
 
+uniform bool uGroundOnly = false;
+
 void main() {
+    if (uGroundOnly && vMaterial != kGroundMaterial) discard;
 #ifndef EARLY_DEPTH
     gl_SampleMask[0] = vMaterial == kCarGlassMaterial ? 0x5 : -1;
     if (uInteriorDoor.w > 0.0) {
@@ -197,11 +180,16 @@ void main() {
         return;
     }
 #endif
-    if (!lodFadeKeep(vFade) || !farTileKeep(vWorldPos.xz + uRenderOrigin)) discard;
+    if (!farTileKeep(vWorldPos.xz + uRenderOrigin, vMaterial == kGroundMaterial)) discard;
+    if (vMaterial == kGroundMaterial) {
+        if (uDither == 2 || uDither == 4) discard;
+    } else if (!lodFadeKeep(vFade)) discard;
     if (uFarMask.z != 0) {
         ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
         if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {
             uint cover = texelFetch(uFarCells, c, 0).r;
+            if (vMaterial == kGroundMaterial && cover != 0u) discard;
+            cover &= 255u;
             if (cover == 255u || (cover > 0u && lodFadeNoise(floor(gl_FragCoord.xy)) < float(cover) / 255.0))
                 discard;
         }

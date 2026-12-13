@@ -23,7 +23,7 @@ public:
         if (!texture_) {
             GLuint id = 0;
             glCreateTextures(GL_TEXTURE_2D, 1, &id);
-            glTextureStorage2D(id, 1, GL_R8UI, kSize, kSize);
+            glTextureStorage2D(id, 1, GL_R16UI, kSize, kSize);
             glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             texture_ = gl::Texture(id);
@@ -31,19 +31,20 @@ public:
         const grid::CellCoord c = grid::cellAt(camera.x, camera.y);
         const glm::ivec2 lo(c.x - kSize / 2, c.z - kSize / 2);
         bits_.fill(0);
-        const auto mark = [&](const GpuMesh& m) {
+        const auto mark = [&](const GpuMesh& m, bool retiring = false) {
             const glm::ivec2 at = glm::ivec2(int(std::floor(m.origin.x / grid::kCellSize)),
                                              int(std::floor(m.origin.z / grid::kCellSize))) - lo;
-            if (at.x >= 0 && at.y >= 0 && at.x < kSize && at.y < kSize) bits_[std::size_t(at.y * kSize + at.x)] = m.farMask(now);
+            if (at.x >= 0 && at.y >= 0 && at.x < kSize && at.y < kSize) bits_[std::size_t(at.y * kSize + at.x)] = retiring ? 0x100u : (0x100u | m.farMask(now));
         };
         for (const auto& [key, m] : cells.leaving()) mark(m);
+        for (const auto& [key, retired] : cells.retiring()) mark(retired.mesh, true);
         for (const auto& [key, m] : cells.cells()) mark(m);
-        glTextureSubImage2D(texture_.get(), 0, 0, 0, kSize, kSize, GL_RED_INTEGER, GL_UNSIGNED_BYTE, bits_.data());
+        glTextureSubImage2D(texture_.get(), 0, 0, 0, kSize, kSize, GL_RED_INTEGER, GL_UNSIGNED_SHORT, bits_.data());
         glBindTextureUnit(kUnit, texture_.get());
         return lo - glm::ivec2(glm::round(renderOrigin / grid::kCellSize));
     }
 
 private:
     gl::Texture texture_;
-    std::array<std::uint8_t, kSize * kSize> bits_{};
+    std::array<std::uint16_t, kSize * kSize> bits_{};
 };

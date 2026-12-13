@@ -1,8 +1,8 @@
+#include "shared_plan.hpp"
 #include "region_checks.hpp"
 #include "crowd/sidewalks.hpp"
 #include "camera.hpp"
 #include "gen/cell.hpp"
-#include "plan.hpp"
 #include "rng.hpp"
 #include "world.hpp"
 #include "terrain_outer.hpp"
@@ -69,9 +69,9 @@ void checkMetroFootprint(const town::Plan& plan) {
     CHECK(tall > 0);
 }
 }              
-TEST_CASE("active region: local towns on dry land, roads only to close neighbours") {
+TEST_CASE("active region: local towns on dry land, roads only to close neighbours" * doctest::test_suite("full")) {
     const town::RegionFrame frame = town::catalogue(42)[1];
-    const town::Plan plan(frame);
+    const town::Plan& plan = planOf(frame);
     CHECK(plan.seed() == frame.terrainSeed);
     CHECK(plan.bounds().halfCells == frame.bounds.halfCells);
     CHECK(plan.island().shore({0, 0}) > 0.0);
@@ -213,10 +213,10 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     CHECK_FALSE(frame.bounds.contains({edge.x + 1, edge.z}));
     CHECK_FALSE(world::farTiles(grid::cellOrigin(edge), frame.bounds).empty());
 }
-TEST_CASE("metro: borough connectors carry local streets and building lots to both sides") {
+TEST_CASE("metro: borough connectors carry local streets and building lots to both sides" * doctest::test_suite("full")) {
     for (const int seed : {42, 43}) {
         CAPTURE(seed);
-        const town::Plan plan(town::catalogue(seed)[town::kMetroRegion]);
+        const town::Plan& plan = planOf(town::catalogue(seed)[town::kMetroRegion]);
         const auto core = town::layoutAt(plan.metro().metros().front().centre);
         int developed = 0;
         for (const glm::ivec2 dir : {glm::ivec2(1, 0), glm::ivec2(0, 1), glm::ivec2(-1, 0), glm::ivec2(0, -1)}) {
@@ -242,8 +242,8 @@ TEST_CASE("metro: borough connectors carry local streets and building lots to bo
         CHECK(developed >= 1);
     }
 }
-TEST_CASE("metro: the downtown can be built even when the preferred site is mountainous") {
-    const town::Plan plan(town::catalogue(43)[town::kMetroRegion]);
+TEST_CASE("metro: the downtown can be built even when the preferred site is mountainous" * doctest::test_suite("full")) {
+    const town::Plan& plan = planOf(town::catalogue(43)[town::kMetroRegion]);
     REQUIRE(plan.metro().metros().size() >= 1);
     const auto& metro = plan.metro().metros().front();
     CHECK(metro.population == 650000);
@@ -255,8 +255,8 @@ TEST_CASE("metro: the downtown can be built even when the preferred site is moun
     CHECK(metro.centres.size() >= 1);
     checkMetroFootprint(plan);
 }
-TEST_CASE("metro: compact cities retain usable residential capacity") {
-    const town::Plan plan(town::catalogue(42)[1]);
+TEST_CASE("metro: compact cities retain usable residential capacity" * doctest::test_suite("full")) {
+    const town::Plan& plan = planOf(town::catalogue(42)[1]);
     const auto& layout = plan.metro();
     std::array<std::vector<std::uint64_t>, std::size_t(town::District::Count)> districts;
     for (const auto& [key, tile] : layout.districts())
@@ -300,9 +300,9 @@ TEST_CASE("metro: compact cities retain usable residential capacity") {
     CHECK(total >= 10000.0);
     CHECK(total <= population * 2.0);
 }
-TEST_CASE("normal world has a reachable mainland metro and airports across its extension") {
+TEST_CASE("normal world has a reachable mainland metro and airports across its extension" * doctest::test_suite("full")) {
     for (const std::uint64_t seed : {42u, 43u}) {
-        const town::Plan plan(town::catalogue(seed).front());
+        const town::Plan& plan = planOf(town::catalogue(seed).front());
         const auto& land = plan.island();
         const auto& metro = plan.metro().metros();
         checkCityHighways(plan);
@@ -376,9 +376,9 @@ TEST_CASE("expanded travel regions have outer land and centimetre-scale camera a
     CHECK(player.onGround());
     world.remove(ids);
 }
-TEST_CASE("settlement policy applies on outer islands as well as the mainland") {
+TEST_CASE("settlement policy applies on outer islands as well as the mainland" * doctest::test_suite("full")) {
     for (const unsigned seed : {42u, 73u}) {
-        town::Plan plan(town::catalogue(seed)[2]);
+        const town::Plan& plan = planOf(town::catalogue(seed)[2]);
         const auto outer = terrain::outer::centre(plan.seed(), {2, 1});
         const auto tile = town::layoutAt(outer);
         int settled = 0, empty = 0;

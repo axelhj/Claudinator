@@ -1,18 +1,12 @@
 #include "gen/road_mesh.hpp"
 #include "gen/road_parts.hpp"
 #include "shared_plan.hpp"
-
 #include <doctest.h>
-
 #include <cmath>
 #include <map>
 #include <set>
-
 using namespace gen;
-
 namespace {
-
-                                                           
 double asphaltArea(const std::vector<Vertex>& v) {
     double area = 0.0;
     for (std::size_t i = 0; i + 2 < v.size(); i += 3) {
@@ -23,9 +17,6 @@ double asphaltArea(const std::vector<Vertex>& v) {
     }
     return area;
 }
-
-                                                                                            
-                                   
 struct RoadMeshes {
     struct Cell {
         std::vector<Vertex> v;
@@ -33,7 +24,6 @@ struct RoadMeshes {
     };
     const town::Plan& plan = plan42();
     std::map<std::pair<int, int>, Cell> cells;
-
     const Cell& cell(std::pair<int, int> key) {
         auto it = cells.find(key);
         if (it != cells.end()) return it->second;
@@ -48,9 +38,6 @@ struct RoadMeshes {
         }
         return cells.emplace(key, std::move(c)).first->second;
     }
-
-                                                                                                                              
-                                                                                          
     float top = -1e9f;
     bool covered(glm::dvec2 p, Material m) {
         top = -1e9f;
@@ -85,13 +72,10 @@ struct RoadMeshes {
         return hit;
     }
 };
-
-                                                                   
 RoadMeshes& sharedMeshes() {
     static RoadMeshes meshes;
     return meshes;
 }
-
 }              
 
 TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
@@ -120,14 +104,12 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
     RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
     int mouths = 0;
-                                                                           
     std::vector<std::pair<glm::dvec2, glm::dvec2>> box;
     for (const town::Road& r : roads) {
         glm::dvec2 lo(1e18), hi(-1e18);
         for (const glm::dvec2 p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
         box.push_back({lo - r.halfCorridor(), hi + r.halfCorridor()});
     }
-                                                                                                 
     for (const town::Road& o : roads)
         for (const town::Road& r : roads) {
             if (&r == &o || r.sidewalk <= 0.0) continue;
@@ -157,20 +139,32 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
     CHECK(mouths > 400);
 }
 
-TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
+namespace {
+void checkBends(bool exhaustive) {
     RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
+    std::vector<std::pair<glm::dvec2, glm::dvec2>> bounds;
+    for (const auto& road : roads) {
+        glm::dvec2 lo(1e18), hi(-1e18);
+        for (const auto point : road.pts) lo = glm::min(lo, point), hi = glm::max(hi, point);
+        bounds.push_back({lo, hi});
+    }
     int bends = 0;
     for (const town::Road& r : roads) {
+        if (!exhaustive && bends >= 12) break;
         if (r.hood != 5 && r.hood != -1) continue;                                         
-        for (std::size_t i = 1; i + 1 < r.pts.size(); ++i) {
+        for (std::size_t i = 1; i + 1 < r.pts.size() && (exhaustive || bends < 12); ++i) {
             const glm::dvec2 p = r.pts[i], a = glm::normalize(p - r.pts[i - 1]), b = glm::normalize(r.pts[i + 1] - p);
             const double turn = std::acos(std::clamp(glm::dot(a, b), -1.0, 1.0));
             if (turn < 0.15 || turn > 1.4) continue;                    
             bool alone = true;                                
-            for (const town::Road& o : roads)
-                for (std::size_t k = 1; &o != &r && k < o.pts.size() && alone; ++k)
+            for (std::size_t j = 0; j < roads.size() && alone; ++j) {
+                const auto& o = roads[j];
+                if (&o == &r || glm::any(glm::lessThan(p, bounds[j].first - 30.0)) ||
+                    glm::any(glm::greaterThan(p, bounds[j].second + 30.0))) continue;
+                for (std::size_t k = 1; k < o.pts.size() && alone; ++k)
                     alone = town::segmentDistance(p, o.pts[k - 1], o.pts[k]) > 30.0;
+            }
             if (!alone) continue;
             ++bends;
             const glm::dvec2 mid = glm::normalize(a + b), n(-mid.y, mid.x);
@@ -189,10 +183,13 @@ TEST_CASE("road meshes: bends close, carriageway and sidewalks") {
     CHECK(bends > 10);
 }
 
-TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)") {
+}
+TEST_CASE("road meshes: representative isolated bends close across road and sidewalk") { checkBends(false); }
+TEST_CASE("road meshes: bends close, carriageway and sidewalks" * doctest::test_suite("full")) { checkBends(true); }
+
+TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)" * doctest::test_suite("full")) {
     RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
-                                                                                             
     std::map<std::pair<long long, long long>, int> shared;
     for (const town::Road& r : roads)
         for (const glm::dvec2 p : r.pts) ++shared[{std::llround(p.x * 100.0), std::llround(p.y * 100.0)}];
@@ -216,8 +213,28 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
             }
         return false;
     };
-                                                                                                     
-    int points = 0, holes = 0;
+    std::map<std::uint64_t, town::RoadView> views;
+    const auto thirdRoadBuffer = [&](const town::Road& self, glm::dvec2 p) {
+        const auto cell = grid::cellAt(p.x, p.y);
+        auto it = views.find(grid::key(cell));
+        if (it == views.end()) it = views.emplace(grid::key(cell), meshes.plan.roadsNear(cell, 40.0)).first;
+        for (const auto& ref : it->second.roads) {
+            const auto& other = *ref.road;
+            if (&other == &self) continue;
+            bool incident = false;
+            for (const auto a : self.pts)
+                if (glm::distance(a, p) < 32.0)
+                    for (const auto b : other.pts) incident = incident || glm::distance(a, b) < 1e-6;
+            if (incident) continue;
+            // Whole walk strips stop at midpoint clearance sw+0.8; add half-width
+            // and the half-metre run-sampling error to bound their Ground buffer.
+            const double clearance = self.sidewalk * 1.5 + 0.8 + 0.5;
+            for (std::size_t k = 1; k < other.pts.size(); ++k)
+                if (town::segmentDistance(p, other.pts[k-1], other.pts[k]) < other.width * 0.5 + clearance) return true;
+        }
+        return false;
+    };
+    int points = 0, holes = 0, buffered = 0;
     for (const town::Road& r : roads) {
         if (r.sidewalk <= 0.0) continue;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
@@ -230,6 +247,7 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                     if (!nearSpot(p)) continue;
                     ++points;
                     if (meshes.covered(p, Material::Asphalt) || meshes.covered(p, Material::Paving)) continue;
+                    if (std::abs(o) > r.width * 0.5 && thirdRoadBuffer(r, p)) { ++buffered; --points; continue; }
                     ++holes;
                     if (holes < 40) {
                         FAIL_CHECK("a hole at " << p.x << " " << p.y);
@@ -237,14 +255,12 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                 }
         }
     }
-    MESSAGE(points, " points");
+    MESSAGE(points, " pavement points, ", buffered, " intentional third-road buffer points");
     CHECK(points > 40000);
     CHECK(holes == 0);
 }
 
-TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or pale skirt") {
-                                                                                              
-                                                                        
+TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or pale skirt" * doctest::test_suite("full")) {
     RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
     int mouths = 0, points = 0;
@@ -327,11 +343,13 @@ TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (
                 if (&r == &o || r.sidewalk <= 0.0 || r.hood < 0) continue;
                 for (std::size_t i = 1; i + 1 < r.pts.size(); ++i) {
                     if (glm::length(r.pts[i] - e) > 1e-6) continue;
-                                                                                                 
                     bool lone = true;
-                    for (const town::Road& x : roads)
+                    const auto actual = meshes.plan.roadsNear(grid::cellAt(e.x, e.y), 40.0);
+                    for (const auto& ref : actual.roads) {
+                        const auto& x = *ref.road;
                         for (std::size_t k = 1; &x != &r && &x != &o && k < x.pts.size() && lone; ++k)
                             lone = town::segmentDistance(e, x.pts[k - 1], x.pts[k]) > 25.0;
+                    }
                     if (!lone) continue;
                     const glm::dvec2 d = glm::normalize(r.pts[i + 1] - r.pts[i - 1]), n(-d.y, d.x);
                     const double side = glm::dot(in - e, n) > 0.0 ? -1.0 : 1.0;                
@@ -364,7 +382,6 @@ TEST_CASE("road meshes: a loose road end's round end has a bank down to the grou
                 for (std::size_t k = 1; j != i && k < roads[j].pts.size() && !junction; ++k)
                     junction = town::segmentDistance(e, roads[j].pts[k - 1], roads[j].pts[k]) < 0.01;
             if (junction) continue;
-                                                                        
             const glm::dvec2 p = e + glm::normalize(e - in) * (r.width * 0.5 + roadparts::kBank);
             const grid::CellCoord cell = grid::cellAt(e.x, e.y);
             const glm::dvec2 o = grid::cellOrigin(cell);

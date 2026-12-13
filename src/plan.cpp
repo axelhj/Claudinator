@@ -1,6 +1,7 @@
 #include "plan.hpp"
 #include "parking_sites.hpp"
 #include "regional_cities.hpp"
+#include "road_finalize.hpp"
 
 #include "rng.hpp"
 
@@ -138,6 +139,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
     }
     addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
+    nodeCrossings(roads_);
+    finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;

@@ -1,7 +1,6 @@
 #include "railway.hpp"
-
 #include "route.hpp"
-
+#include "railway_curve.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -269,6 +268,7 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
     double fine = 10.0;
     std::vector<glm::dvec2> smooth = resample(line, fine, fine);
     blur(smooth, 20, 10);
+    rail_detail::smoothTightCurves(smooth, fine);
     rail.pts = resample(smooth, kRailStep, rail.step);
     const std::size_t n = rail.pts.size();
     for (std::size_t i = 0; i < n; ++i) {

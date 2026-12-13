@@ -51,9 +51,14 @@ TEST_CASE("regions: centres own themselves, borders and the beach are green") {
     const town::Plan& plan = plan42();
     const auto& hoods = plan.hoods();
     for (std::size_t i = 0; i < hoods.size(); ++i) {
-        const Region r = plan.region(hoods[i].centre + glm::dvec2(20.0, 10.0));
-        CHECK(r.hood == int(i));
-        CHECK_FALSE(r.green);
+        const auto point = hoods[i].centre + glm::dvec2(20.0, 10.0);
+        const Region boundary = hoodAt(plan.island(), hoods, point);
+        const Region r = plan.region(point);
+        CAPTURE(i);
+        CHECK(boundary.hood == int(i));
+        CHECK_FALSE(boundary.green);
+        CHECK(r.hood == boundary.hood);
+        CHECK(r.green == (slopeAt(plan.island(), point) > kMaxBuildSlope));
     }
     CHECK(plan.zoneAt(grid::kTownCentre) == grid::Zone::Downtown);
                                                                              

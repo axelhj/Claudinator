@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 #include "shared_plan.hpp"
 #include "world.hpp"
+#include "stream_fixture.hpp"
 
 #include <doctest.h>
 
@@ -29,12 +30,12 @@ using Resident = std::map<std::pair<int, int>, std::pair<int, std::uint64_t>>;
 
                                                                                                
 void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 << 20) {
-    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {                                   
+    stream_test::until([&] {
         World::Changes ch = w.update(camera, budget);
         for (const grid::CellCoord c : ch.evictions) REQUIRE(res.erase({c.x, c.z}) == 1);
         for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, meshHash(m.mesh)};
-        if (ch.uploads.empty()) std::this_thread::yield();
-    }
+        return w.idle();
+    });
     REQUIRE(w.idle());
 }
 
@@ -78,30 +79,25 @@ TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
 TEST_CASE("metro streaming requests near detail directly during warmup and play") {
     for (const bool warming : {false, true}) {
         CAPTURE(warming);
-        World w(town::catalogue(42)[1], 4);
-        const auto at = w.plan().metro().metros().front().centre;
+        auto content = std::make_shared<stream_test::Content>(8);
+        content->isUrban = true;
+        World w(content, 2);
+        const glm::dvec2 at(128.0);
         const auto here = grid::cellAt(at.x, at.y);
         std::vector<int> lods;
-        for (int i = 0; i < 200000 && w.residentLod(here) != 0; ++i) {
+        stream_test::until([&] {
             const auto ch = w.update(at, 1 << 22, warming);
             for (const CellMesh& m : ch.uploads)
                 if (m.cell == here) lods.push_back(m.lod);
-            if (ch.uploads.empty()) std::this_thread::yield();
-        }
+            return w.residentLod(here) == 0;
+        });
         const std::vector<int> expected{0};
         CHECK(lods == expected);
     }
 }
 
 TEST_CASE("startup prefetch keeps queued meshes and can present while older coverage lingers") {
-    struct QuickWorld final : WorldContent {
-        const town::Plan& plan() const override { return plan42(); }
-        grid::Bounds bounds() const override { return {glm::ivec2(24)}; }
-        bool urban(glm::dvec2) const override { return false; }
-        CellMesh makeCell(grid::CellCoord c, int lod) const override { return {c, lod, {}, {}}; }
-        FarMesh makeFar(const FarTile& t) const override { return {t, {}}; }
-    };
-    World w(std::make_shared<QuickWorld>(), 2);
+    World w(std::make_shared<stream_test::Content>(24), 2);
     const glm::dvec2 first(-128.0, 128.0), second(2800.0, 128.0);
     for (int i = 0; i < 10; ++i) {
         const auto ch = w.update(first, 0, true);
@@ -111,10 +107,10 @@ TEST_CASE("startup prefetch keeps queued meshes and can present while older cove
     }
     CHECK_FALSE(w.startupReady());
     for (const glm::dvec2 at : {first, second}) {
-        for (int i = 0; i < 200 && (i == 0 || !w.startupReady()); ++i) {
+        stream_test::until([&] {
             w.update(at, 1 << 20, true);
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
+            return w.startupReady();
+        });
         CHECK(w.startupReady());
         CHECK_FALSE(w.idle());
         CHECK(w.residentLod(grid::cellAt(at.x, at.y)) == 0);
@@ -127,7 +123,7 @@ TEST_CASE("cell distance is to the nearest point of the cell") {
     CHECK(cellDistance({-1, -1}, {3.0, 4.0}) == doctest::Approx(5.0));
 }
 
-TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order") {
+TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order" * doctest::test_suite("full")) {
     const grid::CellCoord cells[] = {{0, 0}, {-1, 0}, {3, -2}, {-20, 17}, {31, -32}};
     std::vector<std::uint64_t> forward, backward;
     const town::Plan& p7 = planOf(7);
@@ -141,7 +137,7 @@ TEST_CASE("cell meshes depend only on seed, cell and lod, never on request order
     CHECK(meshHash(gen::generateCell(p7, {3, -2}, 0)) != meshHash(gen::generateCell(p7, {3, -1}, 0)));
 }
 
-TEST_CASE("coarser LODs have fewer vertices") {
+TEST_CASE("coarser LODs have fewer vertices" * doctest::test_suite("full")) {
     const grid::CellCoord downtown{0, -2};
     const town::Plan& plan = planOf(7);
     const std::size_t n0 = gen::generateCell(plan, downtown, 0).size();
@@ -152,15 +148,17 @@ TEST_CASE("coarser LODs have fewer vertices") {
     CHECK(n2 > 8 * 8 * 6 + 4 * 8 * 6);                          
 }
 
-TEST_CASE("threaded streaming matches direct generation; moving evicts and refines") {
-    World w(42, 4, false);
+TEST_CASE("threaded streaming matches direct generation; moving evicts and refines" * doctest::test_suite("full")) {
+    auto content = std::make_shared<stream_test::Content>(8);
+    content->realOrigin = true;
+    World w(content, 2, false);
     Resident res;
     const glm::dvec2 start{100.0, -50.0};
     settle(w, start, res, 64 * 1024);                                             
 
     std::size_t inRange = 0;
-    for (int z = grid::kMinCell; z <= grid::kMaxCell; ++z)
-        for (int x = grid::kMinCell; x <= grid::kMaxCell; ++x) {
+    for (int z = -8; z < 8; ++z)
+        for (int x = -8; x < 8; ++x) {
             const grid::CellCoord c{x, z};
             const int want = chooseLod(cellDistance(c, start), kNone);
             const auto it = res.find({x, z});
@@ -174,8 +172,9 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             CHECK(w.residentLod(c) == want);
                                                                                              
                                      
-            if (want < 2 || (x + 3 * z) % 8 == 0)
+            if (c == grid::CellCoord{0, 0})
                 CHECK(it->second.second == meshHash(pack::indexedCell(gen::generateCell(w.plan(), c, want))));
+            else CHECK(it->second.second == meshHash(content->makeCell(c, want).mesh));
         }
     CHECK(res.size() == inRange);
 
@@ -193,7 +192,7 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
 
 
 TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replaces them is in") {
-    World w(42, 4, true);
+    World w(std::make_shared<stream_test::Content>(24), 2, true);
     Resident res;
     std::map<std::uint64_t, FarTile> far;
     const auto apply = [&](const World::Changes& ch) {
@@ -203,13 +202,10 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
         for (const FarMesh& m : ch.farUploads) far[m.tile.key()] = m.tile;
     };
     glm::dvec2 camera{100.0, -50.0};
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
-    while (!w.idle() && std::chrono::steady_clock::now() < deadline) {
-        auto changes = w.update(camera, 1 << 22);
-        apply(changes);
-        if (changes.uploads.empty() && changes.farUploads.empty())
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
+    stream_test::until([&] {
+        apply(w.update(camera, 1 << 22));
+        return w.idle();
+    });
     CAPTURE(w.stats().pending);
     REQUIRE(w.idle());
                                                                                             
@@ -221,7 +217,7 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
         for (int z = cc.z - 32; z <= cc.z + 32; ++z)
             for (int x = cc.x - 32; x <= cc.x + 32; ++x) {
                 const grid::CellCoord c{x, z};
-                if (!grid::inWorld(c) || cellDistance(c, camera) > 8000.0 || res.count({x, z})) continue;
+                if (!grid::Bounds{glm::ivec2(24)}.contains(c) || cellDistance(c, camera) > 8000.0 || res.count({x, z})) continue;
                 const glm::dvec2 mid = grid::cellOrigin(c) + grid::kCellSize * 0.5;
                 bool covered = false;
                 for (const auto& [k, t] : far) {
@@ -235,14 +231,7 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
 }
 
 TEST_CASE("descent keeps far ground until the replacement cells finish uploading and fading") {
-    struct SmallWorld final : WorldContent {
-        const town::Plan& plan() const override { return plan42(); }
-        grid::Bounds bounds() const override { return {glm::ivec2(8)}; }
-        bool urban(glm::dvec2) const override { return false; }
-        CellMesh makeCell(grid::CellCoord c, int lod) const override { return {c, lod, {}, {}}; }
-        FarMesh makeFar(const FarTile& t) const override { return {t, {}}; }
-    };
-    World world(std::make_shared<SmallWorld>(), 2);
+    World world(std::make_shared<stream_test::Content>(8), 2);
     const FarTile centre{0, 0, 0};
     const grid::CellCoord underCamera{0, 0};
     bool farCover = false, cellCover = false, uploadsComplete = false;
@@ -259,12 +248,14 @@ TEST_CASE("descent keeps far ground until the replacement cells finish uploading
             if (tile.key() == centre.key()) farCover = false;
         std::this_thread::yield();
     };
-    for (int i = 0; i < 20000 && !world.idle(); ++i) frame(5000.0);
+    stream_test::until([&] { frame(5000.0); return world.idle(); });
     REQUIRE(world.idle());
     REQUIRE(farCover);
 
-    for (int i = 0; i < 20000 && world.stats().resident[0] + world.stats().resident[1] + world.stats().resident[2] < 256; ++i)
+    stream_test::until([&] {
         frame(0.0);
+        return world.stats().resident[0] + world.stats().resident[1] + world.stats().resident[2] == 256;
+    });
     REQUIRE(world.stats().resident[0] + world.stats().resident[1] + world.stats().resident[2] == 256);
     CHECK(farCover);
     CHECK_FALSE(world.idle());
@@ -284,7 +275,7 @@ TEST_CASE("descent keeps far ground until the replacement cells finish uploading
     CHECK_FALSE(farCover);
 }
 
-TEST_CASE("a second city plan controls the same seeded plots and building placements") {
+TEST_CASE("a second city plan controls the same seeded plots and building placements" * doctest::test_suite("full")) {
     struct OpenSpacePlan final : town::CityPlan {
         mutable bool sawSuburb = false;
         float density(town::District district, grid::Zone, float) const override {

@@ -103,7 +103,7 @@ TEST_CASE("parking footprint rejects crossing roads but permits a frontage acces
     CHECK(town::parkingClearOfRoads(plot, roads));
 }
 TEST_CASE("seed42 parking stays clear of the final road network") {
-    const town::Plan plan(42);
+    const town::Plan& plan = plan42();
     int lots = 0;
     for (const auto& plot : plan.plots()) if (plot.parking != town::ParkingUse::None) {
         ++lots; CHECK(town::parkingClearOfRoads(plot, plan.roads()));

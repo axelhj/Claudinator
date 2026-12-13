@@ -47,29 +47,40 @@ void Renderer::resizeTarget(glm::ivec2 size) {
 }
 
 float Renderer::FarVisual::weight(double now) const {
-    const float t = float(glm::smoothstep(0.0, kFarFadeSeconds, now - changedAt));
-    return glm::mix(initial, leaving ? 0.0f : 1.0f, t);
+    return float(glm::smoothstep(0.0, kFarFadeSeconds, now - changedAt));
+}
+
+terrain::GroundSource Renderer::groundAt(glm::dvec3 at, int minimumLevel) const {
+    const FarVisual* finest = nullptr;
+    for (const auto& [key, visual] : far_) {
+        if (visual.tile.level < minimumLevel || (finest && finest->tile.level <= visual.tile.level)) continue;
+        const auto relative = glm::dvec2(at.x, at.z) - visual.tile.origin();
+        const double size = world::kFarTile[std::size_t(visual.tile.level)];
+        if (relative.x >= 0.0 && relative.y >= 0.0 && relative.x < size && relative.y < size)
+            finest = &visual;
+    }
+    return finest ? terrain::GroundSource{finest->mesh.ground, finest->mesh.origin, finest->weight(now_)}
+                  : terrain::GroundSource{};
 }
 
 void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
     if (mesh.empty()) return;
     if (const auto it = far_.find(tile.key()); it != far_.end()) {
         auto& current = it->second;
-        current.initial = current.weight(now_);
-        current.changedAt = now_;
-        current.leaving = false;
+        if (current.leaving) {
+            farUploads_ += morphGpuGround(current.mesh, {current.mesh.ground, current.mesh.origin, current.weight(now_)});
+            current.changedAt = now_;
+            current.leaving = false;
+        }
         return;
     }
-
-    float coverage = 1.0f;
-    for (int level = tile.level + 1; level < int(world::kFarTile.size()); ++level)
-        if (far_.contains(ancestor(tile, level).key())) {
-            coverage = 0.0f;
-            break;
-        }
     const auto o = tile.origin();
-    far_.emplace(tile.key(), FarVisual{tile, makeGpuMesh(mesh, {o.x, 0.0, o.y}, tile.level, true), now_, coverage});
-    farUploads_ += mesh.bytes();
+    const glm::dvec3 origin{o.x, 0.0, o.y};
+    const auto source = groundAt(origin, tile.level + 1);
+    auto gpu = makeGpuMesh(mesh, origin, tile.level, true);
+    const auto morphBytes = morphGpuGround(gpu, source);
+    far_.emplace(tile.key(), FarVisual{tile, std::move(gpu), now_});
+    farUploads_ += mesh.bytes() + morphBytes;
     farCoverageChanged_ = true;
 }
 
@@ -77,7 +88,11 @@ void Renderer::evictFar(std::uint64_t key) {
     const auto it = far_.find(key);
     if (it == far_.end() || it->second.leaving) return;
     auto& current = it->second;
-    current.initial = current.weight(now_);
+    const terrain::GroundSource from{current.mesh.ground, current.mesh.origin, current.weight(now_)};
+    auto parent = groundAt(current.mesh.origin, current.tile.level + 1);
+    parent.weight = 1.0f;
+    if (parent.surface) farUploads_ += morphGpuGround(current.mesh, from, parent);
+    else farUploads_ += morphGpuGround(current.mesh, from);
     current.changedAt = now_;
     current.leaving = true;
 }
@@ -109,7 +124,8 @@ std::array<glm::ivec2, world::kFarTile.size()> Renderer::prepareFarCoverage() {
         const auto level = std::size_t(tile.tile.level);
         const glm::ivec2 xy = glm::ivec2(tile.tile.x, tile.tile.z) - origins[level];
         if (glm::any(glm::lessThan(xy, glm::ivec2(0))) || glm::any(glm::greaterThanEqual(xy, glm::ivec2(kFarMaskSide)))) continue;
-        const float weight = tile.weight(now_);
+        const float progress = tile.weight(now_);
+        const float weight = tile.leaving ? 1.0f - progress : progress;
                                                                         
                                                                           
         mask[(level * kFarMaskSide + std::size_t(xy.y)) * kFarMaskSide + std::size_t(xy.x)] =
@@ -160,18 +176,29 @@ void Renderer::setLandscape(const town::Plan& plan) {
 }
 
 void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin, bool lodTint,
-                                int& drawn, long long& triangles) {
-    std::vector<std::pair<int, const GpuMesh*>> fading;
+                                int& drawn, long long& triangles, bool retiringOnly) {
+    struct Fading { int dither; const GpuMesh* mesh; float weight; bool groundOnly; };
+    std::vector<Fading> fading;
     const auto gather = [&](const auto& meshes, int dither) {
         for (const auto& [key, mesh] : meshes) {
             if (!mesh.opaqueCount || mesh.fadeStart < 0.0 ||
                 !cull::visible(frustum, mesh.bounds.offset(glm::vec3(mesh.origin - origin)))) continue;
-            fading.emplace_back(dither, &mesh);
+            fading.push_back({dither, &mesh, mesh.fadeWeight(now_), false});
             if (mesh.count == mesh.opaqueCount) ++drawn, triangles += mesh.count / 3;
         }
     };
-    gather(cells_.cells(), 1);
-    gather(cells_.leaving(), 2);
+    if (!retiringOnly) {
+        gather(cells_.cells(), 1);
+        gather(cells_.leaving(), 2);
+    }
+    for (const auto& [key, retired] : cells_.retiring()) {
+        const auto& mesh = retired.mesh;
+        if (cull::visible(frustum, mesh.bounds.offset(glm::vec3(mesh.origin - origin)))) {
+            fading.push_back({1, &mesh, retired.weight(now_), true});
+            ++drawn;
+            triangles += mesh.groundPatch->mesh.indices.size() / 3;
+        }
+    }
     if (fading.empty()) return;
     const auto draw = [&](GLuint program) {
         glUseProgram(program);
@@ -180,11 +207,12 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         const GLint fade = glGetUniformLocation(program, "uFade");
         const GLint mode = glGetUniformLocation(program, "uDither");
         const GLint slack = glGetUniformLocation(program, "uShadowSlack");
-        for (const auto& [dither, mesh] : fading) {
-            const float weight = mesh->fadeWeight(now_);
+        const GLint groundOnlyLoc = glGetUniformLocation(program, "uGroundOnly");
+        for (const auto& [dither, mesh, weight, groundOnly] : fading) {
+            glUniform1i(groundOnlyLoc, groundOnly);
             const auto key = grid::key(grid::cellAt(mesh->origin.x, mesh->origin.z));
             const auto old = cells_.leaving().find(key);
-            const bool otherCaster = old != cells_.leaving().end() &&
+            const bool otherCaster = !groundOnly && old != cells_.leaving().end() &&
                 mesh->lod > std::min(old->second.lod, cells_.cells().at(key).lod);
             const glm::vec3 colour = lodTint ? kLodTints[mesh->lod] : glm::vec3(1);
             glUniform3fv(tint, 1, glm::value_ptr(colour));
@@ -197,6 +225,7 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
             glDrawElements(GL_TRIANGLES, mesh->opaqueCount, GL_UNSIGNED_INT, reinterpret_cast<const void*>(mesh->indexOffset));
         }
         glUniform1i(mode, 0);
+        glUniform1i(groundOnlyLoc, 0);
         glUniform1f(slack, 0.0f);
     };
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
@@ -229,11 +258,13 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         const GLint farMask = glGetUniformLocation(program, "uFarMask");
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint farLevel = glGetUniformLocation(program, "uFarTileLevel");
+        const GLint morph = glGetUniformLocation(program, "uTerrainMorph");
         glUniform2iv(glGetUniformLocation(program, "uFarTileOrigins"), GLsizei(farOrigins.size()), glm::value_ptr(farOrigins[0]));
         for (const auto& [distance, visual] : visible) {
             const auto& mesh = visual->mesh;
             glUniform3i(farMask, mask.x, mask.y, visual->tile.level + 1);
             glUniform1i(farLevel, visual->overlapping ? visual->tile.level : -1);
+            glUniform1f(morph, visual->weight(now_));
             glUniform3fv(offset, 1, glm::value_ptr(glm::vec3(mesh.origin - origin)));
             glVertexArrayVertexBuffer(vao_.get(), 0, mesh.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mesh.buffer.get());
@@ -241,6 +272,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         }
         glUniform3i(farMask, 0, 0, 0);
         glUniform1i(farLevel, -1);
+        glUniform1f(morph, -1.0f);
     };
                                                                                            
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);

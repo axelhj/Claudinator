@@ -135,7 +135,7 @@ struct RoadNet {
                                                                                             
                                                                                                                        
 inline constexpr double kGradeStep = 4.0;
-void gradeRoads(RoadNet& net, const terrain::Island& island);
+void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting = false);
 void addRiverBridges(RoadNet& net, const terrain::Island& island);
                                                                             
 double roadHeight(const terrain::Island& island, glm::dvec2 p);

@@ -53,7 +53,7 @@ double Road::gradeAt(double s) const {
     return h;
 }
 
-void gradeRoads(RoadNet& net, const terrain::Island& island) {
+void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) {
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
     std::unordered_map<std::uint64_t, int> roadsAt;                              
     for (const Road& r : net.roads) {
@@ -65,7 +65,7 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
     }
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         Road& r = net.roads[ri];
-        if (r.hood >= 0 || r.kind == RoadKind::Ring || r.pts.size() < 2) continue;
+        if (r.hood >= 0 || r.kind == RoadKind::Ring || r.pts.size() < 2 || (onlyExisting && r.grade.empty())) continue;
         if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == ri; })) continue;
         const std::vector<double> at = arcsOf(r);
         const int n = int(std::ceil(at.back() / kGradeStep)) + 1;

@@ -1,0 +1,96 @@
+#include "crop_checks.hpp"
+#include "gen/field_mesh.hpp"
+#include "shared_plan.hpp"
+#include <doctest.h>
+#include <algorithm>
+#include <set>
+
+TEST_CASE("crop road filtering matches exhaustive distances across cell boundaries") {
+    town::Road a, b, distant;
+    a.width = 8.0; a.pts = {{-10, 4}, {270, 4}};
+    b.width = 6.0; b.pts = {{255, -30}, {255, 290}};
+    distant.pts = {{800, 900}, {900, 800}};
+    const std::vector<const town::Road*> roads{&a, &b, &distant};
+    const auto candidates = crop_checks::nearby(roads, {0, 0});
+    REQUIRE(candidates.size() == 2);
+    for (int z = 0; z <= 256; z += 4)
+        for (int x = 0; x <= 256; x += 4) {
+            const glm::dvec2 p(x, z);
+            bool exhaustive = true;
+            for (const auto* r : roads)
+                for (std::size_t k = 1; k < r->pts.size(); ++k)
+                    exhaustive = exhaustive && town::segmentDistance(p, r->pts[k - 1], r->pts[k]) > r->halfCorridor();
+            CHECK(crop_checks::clear(p, candidates) == exhaustive);
+        }
+    CHECK_FALSE(crop_checks::clear({128, 4}, candidates));
+    CHECK_FALSE(crop_checks::clear({256, 100}, candidates));
+    CHECK(crop_checks::clear({128, 100}, candidates));
+}
+
+namespace {
+void checkCrops(bool exhaustive) {
+    const town::Plan& plan = plan42();
+    std::vector<const town::Road*> roads;
+    for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
+    int heads = 0, stalks = 0;
+    std::size_t checked = 0, blocked = 0, offRow = 0, nearRoad = 0;
+    std::set<std::pair<int, int>> seen;
+    int tried = 0;
+    glm::dvec2 firstFailure(0.0);
+
+    for (const auto& track : plan.tracks()) {
+        if (tried >= 64 || (heads > 0 && stalks > 0 && nearRoad > 0)) break;
+        REQUIRE_FALSE(track.pts.empty());
+        const auto at = track.pts.back();
+        const grid::CellCoord cell = grid::cellAt(at.x, at.y);
+        if (!seen.insert({cell.x, cell.z}).second) continue;
+        ++tried;
+        const glm::dvec2 o = grid::cellOrigin(cell);
+        std::vector<gen::CropField> fields;
+        gen::forEachField(plan, cell, [&](const gen::CropField& f) { fields.push_back(f); });
+        std::vector<gen::Plant> plants;
+        const auto start = std::chrono::steady_clock::now();
+        gen::addCropPlants(plants, plan, cell, roads);
+        const auto generated = std::chrono::steady_clock::now();
+        const auto segments = crop_checks::nearby(roads, cell);
+        const std::size_t stride = exhaustive ? 1 : std::max(std::size_t(1), (plants.size() + 255) / 256);
+        for (std::size_t i = 0; i < plants.size(); i += stride) {
+            const auto& p = plants[i];
+            ++checked;
+            const glm::dvec2 w = o + glm::dvec2(p.pos.x, p.pos.z);
+            if (!crop_checks::clear(w, segments)) {
+                if (blocked++ == 0) firstFailure = w;
+            }
+            nearRoad += std::any_of(segments.begin(), segments.end(), [&](const auto& segment) {
+                return town::segmentDistance(w, segment.a, segment.b) < segment.half + 40.0;
+            });
+            bool onRow = false;
+            for (const gen::CropField& f : fields) {
+                const double u = glm::dot(w - f.site, f.across) / gen::kCropRow;
+                onRow = onRow || (std::abs(u - std::round(u)) < 0.1 && (f.crop == town::Crop::Greens) == (p.model == gen::Model::CropHead));
+            }
+            offRow += !onRow;
+            (p.model == gen::Model::CropHead ? heads : stalks)++;
+        }
+        if (std::getenv("TOWN_TEST_METRICS"))
+            std::cerr << "crop plants=" << plants.size() << " candidates=" << segments.size()
+                      << " generation_seconds=" << std::chrono::duration<double>(generated - start).count()
+                      << " validation_seconds=" << std::chrono::duration<double>(std::chrono::steady_clock::now() - generated).count()
+                      << " sampled=" << (plants.size() + stride - 1) / stride << std::endl;
+    }
+    MESSAGE(heads << " heads, " << stalks << " stalk clumps");
+    CAPTURE(firstFailure.x);
+    CAPTURE(firstFailure.y);
+    CHECK(blocked == 0);
+    CHECK(offRow == 0);
+    CHECK(checked > 0);
+    CHECK(heads > 0);
+    CHECK(stalks > 0);
+    CHECK(nearRoad > 0);
+}
+
+}
+TEST_CASE("crop plants: representative rows and road crossings") { checkCrops(false); }
+TEST_CASE("crop plants: all generated plants avoid roads and follow rows" * doctest::test_suite("full")) {
+    checkCrops(true);
+}

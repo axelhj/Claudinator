@@ -10,7 +10,30 @@ Trains::Trains(const town::Railway& rail) : rail_(rail) {
     build(1), build(-1);
     for (const int dir : {1, -1}) {
         const Timetable& tt = table_[dir > 0 ? 0 : 1];
-        count_[dir > 0 ? 0 : 1] = std::max(1, int(std::lround(tt.period / kHeadway)));
+        int count = std::max(1, int(std::lround(tt.period / kHeadway)));
+        while (count > 1) {
+            bool safe = true;
+            const double interval = tt.period / count;
+            for (std::size_t k = 0; k + 1 < tt.arrive.size() && safe; ++k) {
+                for (const double time : {tt.arrive[k], tt.leave[k]}) {
+                    double speed;
+                    int stopped;
+                    const double a = arcOf(tt, dir, time, speed, stopped);
+                    const double b = arcOf(tt, dir, std::fmod(time + interval, tt.period), speed, stopped);
+                    if (rail_.wrap(dir * (b - a)) <= kLength + 55.0) safe = false;
+                }
+            }
+            for (double time = 0.0; time < tt.period && safe; time += 1.0) {
+                double speed;
+                int stopped;
+                const double a = arcOf(tt, dir, time, speed, stopped);
+                const double b = arcOf(tt, dir, std::fmod(time + interval, tt.period), speed, stopped);
+                if (rail_.wrap(dir * (b - a)) <= kLength + 55.0) safe = false;
+            }
+            if (safe) break;
+            --count;
+        }
+        count_[dir > 0 ? 0 : 1] = count;
     }
     trains_.resize(std::size_t(count_[0] + count_[1]));
     update(0.0);

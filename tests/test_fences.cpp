@@ -53,7 +53,7 @@ TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
     MESSAGE("knocked " << knocked() << ", car at z " << car.position().z << ", " << car.forwardSpeed() << " m/s");
     CHECK(knocked() >= 1);
     CHECK(knocked() <= 3);                                                      
-    CHECK(car.position().z > 40.0f);                      
+    CHECK(car.position().z - car.spec().length * 0.5f > panels.front().a.z);
     CHECK(car.forwardSpeed() > 8.0f);
 
     fences.remove({0, 0});

@@ -4,6 +4,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "world.hpp"
 #include "shared_plan.hpp"
+#include "stream_fixture.hpp"
 
 #include <doctest.h>
 
@@ -96,7 +97,7 @@ TEST_CASE("aerial terrain reaches a landmark 100 kilometres away at ordinary fli
     CHECK(hits == 1);
 }
 
-TEST_CASE("metro parks are unbuilt in the local plan and retained in aerial land cover") {
+TEST_CASE("metro parks are unbuilt in the local plan and retained in aerial land cover" * doctest::test_suite("full")) {
     const auto& plan = plan42();
     const auto atlas = plan.parkAtlas();
     REQUIRE(plan.parks().size() >= 4);
@@ -119,7 +120,7 @@ TEST_CASE("metro parks are unbuilt in the local plan and retained in aerial land
     }
 }
 
-TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
+TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const world::FarTile land{0, -3, 2};                               
     const std::vector<Vertex> v = world::farTerrain(plan, land);
@@ -150,7 +151,7 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
     CHECK(world::farTerrain(plan, {1, 6, -6}).empty());                     
 }
 
-TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving") {
+TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     for (const auto use : {town::District::Industrial, town::District::Suburb}) {
         const auto& districts = plan.metro().districts();
@@ -172,7 +173,7 @@ TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving"
     }
 }
 
-TEST_CASE("broad far tiles keep a seeded skyline from planned metro districts") {
+TEST_CASE("broad far tiles keep a seeded skyline from planned metro districts" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     REQUIRE_FALSE(plan.metro().metros().empty());
     const glm::dvec2 centre = plan.metro().metros().front().centre;
@@ -209,7 +210,7 @@ TEST_CASE("broad far tiles keep a seeded skyline from planned metro districts") 
     for (std::size_t i = 0; i < skyline.size(); ++i) CHECK(repeatSkyline[i] == skyline[i]);
 }
 
-TEST_CASE("near fallback terrain shares the detailed height profile at internal cell edges") {
+TEST_CASE("near fallback terrain shares the detailed height profile at internal cell edges" * doctest::test_suite("full")) {
     const auto& plan = plan42();
     const world::FarTile tile{0, -3, 2};
     const auto coarse = world::farTerrain(plan, tile);
@@ -240,27 +241,28 @@ TEST_CASE("near fallback terrain shares the detailed height profile at internal 
 }
 
 TEST_CASE("far tiles stream in round the camera and leave with it") {
-    World w(42, 4);
+    const auto content = std::make_shared<stream_test::Content>(96);
+    World w(content, 4);
     std::map<std::uint64_t, int> far;                                             
     const auto run = [&](glm::dvec2 camera) {
-        for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {
+        stream_test::until([&] {
             World::Changes ch = w.update(camera, 1 << 24);
             for (const FarTile& t : ch.farEvictions) REQUIRE(far.erase(t.key()) == 1);
             for (const FarMesh& m : ch.farUploads) far[m.tile.key()] = m.tile.level;
-            if (ch.farUploads.empty()) std::this_thread::yield();
-        }
+            return w.idle();
+        });
         REQUIRE(w.idle());
     };
-    const glm::dvec2 a{60000.0, -60000.0}, b{60000.0, -30000.0};                              
+    const glm::dvec2 a{-4000.0, -4000.0}, b{12000.0, 12000.0};
     run(a);
-    CHECK(far.size() == farTiles(a, w.plan().bounds()).size());
+    CHECK(far.size() == farTiles(a, content->bounds()).size());
     CHECK(w.stats().far == int(far.size()));
     run(b);                                             
-    CHECK(far.size() == farTiles(b, w.plan().bounds()).size());
-    for (const FarTile& t : farTiles(b, w.plan().bounds())) CHECK(far.contains(t.key()));
+    CHECK(far.size() == farTiles(b, content->bounds()).size());
+    for (const FarTile& t : farTiles(b, content->bounds())) CHECK(far.contains(t.key()));
 }
 
-TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on their pads") {
+TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on their pads" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     REQUIRE(plan.towns().size() > 1);
     const glm::dvec2 c = plan.towns()[1].centre;

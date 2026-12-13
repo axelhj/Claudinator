@@ -1,5 +1,6 @@
 #include "gen/colliders.hpp"
 #include "physics.hpp"
+#include "railway_curve.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -89,4 +90,38 @@ TEST_CASE("tickets: an arrival lies on each platform in front of its machine") {
         CHECK(y >= p.arrival.y - 0.03);                                         
         CHECK(y <= p.arrival.y + 0.2);
     }
+}
+
+TEST_CASE("railway curves: smooth a tight bend without moving remote track") {
+    std::vector<glm::dvec2> points;
+    constexpr int n = 1200;
+    constexpr double pi = 3.14159265358979323846;
+    for (int i = 0; i < n; ++i) {
+        const double a = 2.0 * pi * i / n;
+        points.push_back(glm::dvec2(std::cos(a), std::sin(a)) * 2000.0);
+    }
+    points[0].x -= 100.0;
+    const auto original = points;
+    const auto minimumRadius = [](const auto& line) {
+        double radius = 1e9;
+        for (std::size_t i = 0; i < line.size(); ++i) {
+            const auto a = line[i] - line[(i + line.size() - 1) % line.size()];
+            const auto b = line[(i + 1) % line.size()] - line[i];
+            const double turn = std::acos(std::clamp(glm::dot(glm::normalize(a), glm::normalize(b)), -1.0, 1.0));
+            radius = std::min(radius, std::min(glm::length(a), glm::length(b)) / std::max(turn, 1e-9));
+        }
+        return radius;
+    };
+    const double before = minimumRadius(points);
+    town::rail_detail::smoothTightCurves(points, 2.0 * pi * 2000.0 / n);
+    CHECK(minimumRadius(points) > before * 2.0);
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        CHECK(std::isfinite(points[i].x));
+        CHECK(std::isfinite(points[i].y));
+        if (i > n / 3 && i < 2 * n / 3) CHECK(points[i] == original[i]);
+    }
+    std::vector<glm::dvec2> shortLine{{0.0, 0.0}, {10.0, 0.0}};
+    const auto saved = shortLine;
+    town::rail_detail::smoothTightCurves(shortLine, 10.0);
+    CHECK(shortLine == saved);
 }

@@ -1,0 +1,72 @@
+#include "gen/cell.hpp"
+#include "gen/colliders.hpp"
+#include "gen/vegetation.hpp"
+#include "shared_plan.hpp"
+
+#include <doctest.h>
+#include <algorithm>
+#include <cmath>
+
+using namespace gen;
+
+TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageways, each with a collider" * doctest::test_suite("full")) {
+    const town::Plan& plan = planOf(42);
+    int benches = 0;
+    for (int cz = -2; cz <= 1; ++cz)
+        for (int cx = -2; cx <= 1; ++cx) {
+            const grid::CellCoord cell{cx, cz};
+            const glm::dvec2 o = grid::cellOrigin(cell);
+            const gen::Instances in = gen::plantCell(plan, cell, 0);
+            int here = 0;
+            for (const gen::InstanceGroup& g : in.groups) {
+                if (g.model != gen::Model::Bench) continue;
+                for (std::uint32_t i = g.first; i < g.first + g.count; ++i, ++here) {
+                    const glm::dvec2 p(in.data[i].pos.x + o.x, in.data[i].pos.z + o.y);
+                    CHECK(in.data[i].pos.y == doctest::Approx(plan.island().ground(p)).epsilon(1e-4));
+                    for (const town::Road& r : plan.roads().roads)
+                        for (std::size_t k = 1; k < r.pts.size(); ++k)
+                            CHECK(town::segmentDistance(p, r.pts[k - 1], r.pts[k]) > r.width * 0.5);
+                }
+            }
+            benches += here;
+            if (here == 0) continue;
+            const gen::CellColliders c = gen::cellColliders(plan, cell);
+            int boxes = 0;
+            for (const gen::ColliderBox& b : c.boxes) boxes += b.half == glm::vec3(0.95f, 0.45f, 0.3f);
+            CHECK(boxes == here);
+        }
+    CHECK(benches > 100);
+}
+
+TEST_CASE("narrow megacity plots never produce unbounded foundations" * doctest::test_suite("full")) {
+    const town::Plan& plan = planOf(town::catalogue(43).front());
+    grid::CellCoord cell{};
+    std::vector<Placement> placements;
+    bool narrow = false;
+    for (const auto& metro : plan.metro().metros()) {
+        const auto centre = grid::cellAt(metro.centre.x, metro.centre.y);
+        for (int z = -4; z <= 4 && !narrow; ++z)
+            for (int x = -4; x <= 4 && !narrow; ++x) {
+                cell = {centre.x + x, centre.z + z};
+                placements = planCell(plan, cell);
+                narrow = std::any_of(placements.begin(), placements.end(), [](const Placement& p) {
+                    const auto size = p.footprint.size();
+                    return std::min(size.x, size.y) < float(grid::kTileSize);
+                });
+            }
+        if (narrow) break;
+    }
+    CAPTURE(cell.x);
+    CAPTURE(cell.z);
+    REQUIRE(narrow);
+    REQUIRE_FALSE(placements.empty());
+    for (const Placement& p : placements) {
+        CHECK(p.base > -10000.0f);
+        CHECK(p.footing < p.base);
+        CHECK(p.base - p.footing <= kMaxPadDrop + 0.6f);
+    }
+    const auto mesh = generateCell(plan, cell, 2);
+    CHECK(std::none_of(mesh.begin(), mesh.end(), [](const Vertex& v) {
+        return !(std::abs(v.pos.y) < 10000.0f);
+    }));
+}

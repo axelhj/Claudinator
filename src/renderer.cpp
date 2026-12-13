@@ -40,12 +40,15 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
     const GLint ditherLoc = glGetUniformLocation(program.get(), "uDither");
     const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
+    const GLint morphLoc = glGetUniformLocation(program.get(), "uTerrainMorph");
+    const GLint groundOnlyLoc = glGetUniformLocation(program.get(), "uGroundOnly");
+    const GLint skipGroundLoc = glGetUniformLocation(program.get(), "uSkipGround");
     const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");                 
     int drawn = 0;
     long long triangles = 0;
     glBindVertexArray(vao_.get());
                                                                                 
-    auto drawOne = [&](const GpuMesh& m, int dither = 0, GLsizei skip = 0) {
+    auto drawOne = [&](const GpuMesh& m, int dither = 0, GLsizei skip = 0, bool groundOnly = false, bool skipGround = false) {
         if (m.count == skip) return;
         const glm::vec3 offset(m.origin - renderOrigin);                                 
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
@@ -63,6 +66,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             m.lod > std::min(old->second.lod, cells_.cells().at(old->first).lod);
         glUniform1f(slackLoc, differentCaster ? kFadeSlack : 0.0f);
         glUniform1f(fadeLoc, weight);
+        glUniform1f(morphLoc, skipGround ? 1.0f : weight);
+        glUniform1i(groundOnlyLoc, groundOnly);
+        glUniform1i(skipGroundLoc, skipGround);
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
         glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
         glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
@@ -101,8 +107,8 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUseProgram(program.get());
     }
-    if (earlyCells) {
-        drawFadingOpaque(frustum, renderOrigin, lodTint, drawn, triangles);
+    if (earlyCells || !cells_.retiring().empty()) {
+        drawFadingOpaque(frustum, renderOrigin, lodTint, drawn, triangles, !earlyCells);
         glUseProgram(program.get());
     }
     if (pass == 0) interiorDoor(program, renderOrigin, true);
@@ -110,7 +116,11 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         const bool fading = m.fadeStart >= 0.0;
         if (pass > 0 && fading) {
             const auto old = cells_.leaving().find(key);
-            if (old != cells_.leaving().end() && old->second.lod < m.lod) { drawOne(old->second); continue; }
+            if (old != cells_.leaving().end() && old->second.lod < m.lod) {
+                drawOne(old->second, 0, 0, false, true);
+                drawOne(m, 0, 0, true);
+                continue;
+            }
         }
         drawOne(m, pass == 0 && fading ? 1 : 0, earlyCells ? m.opaqueCount : 0);
     }
@@ -121,6 +131,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glUseProgram(program.get());
     }
     glUniform1i(ditherLoc, 0), glUniform1f(slackLoc, 0.0f);
+    glUniform1f(morphLoc, -1.0f);
+    glUniform1i(groundOnlyLoc, 0);
+    glUniform1i(skipGroundLoc, 0);
     if (pass == 0) {
         interiorDoor(program, renderOrigin, false);
         if (interior_) triangles += interiorMesh_.draw(program);

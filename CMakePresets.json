@@ -20,9 +20,13 @@
     { "name": "release", "configurePreset": "release" }
   ],
   "testPresets": [
-    { "name": "debug",   "configurePreset": "debug",   "output": { "outputOnFailure": true },
-      "execution": { "jobs": 4 } },
-    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true },
-      "execution": { "jobs": 4 } }
+    {"name": "debug", "configurePreset": "debug", "output": {"outputOnFailure": true}, "execution": {"jobs": 4}, "filter": {"include": {"label": "^full$"}}},
+    {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}, "execution": {"jobs": 4}, "filter": {"include": {"label": "^full$"}}},
+    {"name": "debug-fast", "configurePreset": "debug", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^fast$"}}, "execution": {"jobs": 4}},
+    {"name": "debug-full", "configurePreset": "debug", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^full$"}}, "execution": {"jobs": 4}},
+    {"name": "debug-benchmark", "configurePreset": "debug", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^benchmark$"}}, "execution": {"jobs": 1}},
+    {"name": "release-fast", "configurePreset": "release", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^fast$"}}, "execution": {"jobs": 4}},
+    {"name": "release-full", "configurePreset": "release", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^full$"}}, "execution": {"jobs": 4}},
+    {"name": "release-benchmark", "configurePreset": "release", "output": {"outputOnFailure": true}, "filter": {"include": {"label": "^benchmark$"}}, "execution": {"jobs": 1}}
   ]
 }

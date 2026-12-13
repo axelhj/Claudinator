@@ -63,7 +63,10 @@ public:
     void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
         cells_.upload(cell, lod, std::move(mesh), std::move(plants), replacesFar);
     }
-    void evictCell(grid::CellCoord cell) { cells_.evict(cell, plants_); }
+    void evictCell(grid::CellCoord cell) {
+        const auto at = grid::cellOrigin(cell);
+        cells_.evict(cell, plants_, now_, groundAt({at.x, 0.0, at.y}));
+    }
     bool cellCoverageComplete(grid::CellCoord cell) const {
         const auto it = cells_.cells().find(grid::key(cell));
         return it != cells_.cells().end() && it->second.farMask(now_) == 255;
@@ -74,7 +77,7 @@ public:
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera) {
         now_ = seconds;
-        stats_.streamedBytes = farUploads_ + cells_.stream(budget, plants_, now_, camera);
+        stats_.streamedBytes = farUploads_ + cells_.stream(budget, plants_, now_, camera, [this](glm::dvec3 at) { return groundAt(at); });
         farUploads_ = 0;
     }
     bool fadingCells() const { return cells_.fading() || farFading_; }
@@ -146,7 +149,7 @@ private:
                     glm::dvec3 renderOrigin, bool tint, bool lodTint);
 
     void drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin, bool lodTint,
-                          int& drawn, long long& triangles);
+                          int& drawn, long long& triangles, bool retiringOnly = false);
     void drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                  bool lodTint, int& drawn, long long& triangles);
     void resizeTarget(glm::ivec2 size);
@@ -195,7 +198,6 @@ private:
         world::FarTile tile;
         GpuMesh mesh;
         double changedAt;
-        float initial;
         bool leaving = false, overlapping = false;
         float weight(double now) const;
     };
@@ -203,6 +205,7 @@ private:
     gl::Texture farHierarchy_;
     bool farCoverageChanged_ = false, farFading_ = false;
     std::array<glm::ivec2, world::kFarTile.size()> prepareFarCoverage();
+    terrain::GroundSource groundAt(glm::dvec3 at, int minimumLevel = 0) const;
     FarMask farMask_;                                                      
     gl::Texture parkAtlas_;
     gl::Buffer parkAtlasBounds_;

@@ -10,7 +10,11 @@ flat in uint vMaterial;
 flat in uint vWindowId;
 flat in float vFade;
 
+uniform bool uGroundOnly = false;
+uniform bool uSkipGround = false;
+
 void main() {
+    if ((uGroundOnly && vMaterial != 0u) || (uSkipGround && vMaterial == 0u)) discard;
     if (!lodFadeKeep(vFade)) discard;
     if (vMaterial == 29u || vMaterial == 33u) discard;                                                
     if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;

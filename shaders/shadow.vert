@@ -17,6 +17,7 @@ uniform vec3 uFacing;
 uniform vec3 uEye;                                                           
 uniform int uDither;                              
 uniform float uFade;
+uniform float uTerrainMorph = -1.0;
 uniform vec2 uFadeRange;
 #include "bend.glsl"
 
@@ -31,6 +32,11 @@ void main() {
     vMaterial = aMaterial;
     vWindowId = aWindowId;
     vec3 pos = aPos;
+    if (aMaterial == 0u) {
+        float morph = uTerrainMorph >= 0.0 ? uTerrainMorph : 1.0;
+        pos.y = mix(uintBitsToFloat(aWindowId), pos.y, morph);
+        vWindowId = 0u;
+    }
     vFade = uFade;
     if (skinned()) {
         vec3 n = vec3(0.0, 1.0, 0.0);

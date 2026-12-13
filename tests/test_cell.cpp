@@ -63,7 +63,7 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
     CHECK(planCell(plan5, {0, -1})[0].seed != planCell(plan6, {0, -1})[0].seed);
 }
 
-TEST_CASE("zones get their building types") {
+TEST_CASE("zones get their building types" * doctest::test_suite("full")) {
     std::map<grid::Zone, std::array<int, kBuildingTypes>> count;
     std::map<grid::Zone, int> lots;
     int suburb[2] = {};                   
@@ -113,7 +113,7 @@ TEST_CASE("zones get their building types") {
     CHECK(big > 0);
 }
 
-TEST_CASE("cell vertex budget per LOD (52-byte vertices)") {
+TEST_CASE("cell vertex budget per LOD (52-byte vertices)" * doctest::test_suite("full")) {
     constexpr std::size_t kMaxBytes[kLodCount] = {64u << 20, 8u << 20, 3u << 19};
     const town::Plan& plan = planOf(7);
     for (const grid::CellCoord c : kCells)
@@ -163,40 +163,8 @@ TEST_CASE("farm tracks: drawn as dirt in the cells they cross; no crop on them")
         CHECK(town::trackDistance(plan.tracks(), o + glm::dvec2(p.pos.x, p.pos.z)) >= town::kTrackHalf);
 }
 
-TEST_CASE("crop plants: on the rows of the fields, none on the roads crossing them") {
-    const town::Plan& plan = plan42();
-    std::vector<const town::Road*> roads;
-    for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
-    int heads = 0, stalks = 0;
-                                                                            
-    for (const glm::dvec2 at : {glm::dvec2(-299.5, 518.9), glm::dvec2(-1811.5, -1462.4)}) {
-        const grid::CellCoord cell = grid::cellAt(at.x, at.y);
-        const glm::dvec2 o = grid::cellOrigin(cell);
-        std::vector<gen::CropField> fields;
-        gen::forEachField(plan, cell, [&](const gen::CropField& f) { fields.push_back(f); });
-        std::vector<gen::Plant> plants;
-        gen::addCropPlants(plants, plan, cell, roads);
-        for (const gen::Plant& p : plants) {
-            const glm::dvec2 w = o + glm::dvec2(p.pos.x, p.pos.z);
-            for (const town::Road* r : roads)
-                for (std::size_t k = 1; k < r->pts.size(); ++k)
-                    REQUIRE(town::segmentDistance(w, r->pts[k - 1], r->pts[k]) > r->halfCorridor());
-                                                                               
-            bool onRow = false;
-            for (const gen::CropField& f : fields) {
-                const double u = glm::dot(w - f.site, f.across) / gen::kCropRow;
-                onRow = onRow || (std::abs(u - std::round(u)) < 0.1 && (f.crop == town::Crop::Greens) == (p.model == gen::Model::CropHead));
-            }
-            CHECK(onRow);
-            (p.model == gen::Model::CropHead ? heads : stalks)++;
-        }
-    }
-    MESSAGE(heads << " heads, " << stalks << " stalk clumps");
-    CHECK(heads > 1000);
-    CHECK(stalks > 1000);
-}
 
-TEST_CASE("squares: a street on every side, the civic building facing it across the back one") {
+TEST_CASE("squares: a street on every side, the civic building facing it across the back one" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     int hoods = 0, squares = 0, civic = 0, centres = 0;
     for (const town::Neighbourhood& h : plan.hoods())
@@ -250,7 +218,7 @@ TEST_CASE("squares: a street on every side, the civic building facing it across 
     CHECK(civic >= squares * 3 / 4);
 }
 
-TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no high-rises") {
+TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no high-rises" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     std::map<BuildingType, int> low, high;
     for (int z = -4; z <= 3; ++z)
@@ -274,7 +242,7 @@ TEST_CASE("low downtown patches: lofts, low offices and small warehouses, no hig
     CHECK(high[BuildingType::Loft] == 0);
 }
 
-TEST_CASE("flex buildings: one or two per residential and office neighbourhood, one by the square") {
+TEST_CASE("flex buildings: one or two per residential and office neighbourhood, one by the square" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     std::map<int, int> perHood;
     int built = 0, nearSquare = 0;
@@ -296,7 +264,7 @@ TEST_CASE("flex buildings: one or two per residential and office neighbourhood, 
     CHECK(built >= int(perHood.size()));
 }
 
-TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad is sampled there)") {
+TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad is sampled there)" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     int turrets = 0, checked = 0;
     for (int z = -8; z <= 8; z += 2)
@@ -319,7 +287,7 @@ TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad i
     CHECK(turrets >= 3);
 }
 
-TEST_CASE("buildings: foundations reach from the pad down to the ground, no deeper") {
+TEST_CASE("buildings: foundations reach from the pad down to the ground, no deeper" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     int deep = 0, reaching = 0, placements = 0;
     for (int z = -8; z <= 8; z += 4)
@@ -345,7 +313,7 @@ TEST_CASE("buildings: foundations reach from the pad down to the ground, no deep
     CHECK(reaching == placements);
 }
 
-TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar open to the runway, its colliders") {
+TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar open to the runway, its colliders" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     REQUIRE_FALSE(plan.airfields().empty());
     for (const town::Airfield& a : plan.airfields()) {
@@ -392,52 +360,4 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
             }
         }
     }
-}
-
-#include "gen/colliders.hpp"
-#include "gen/vegetation.hpp"
-
-TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageways, each with a collider") {
-    const town::Plan& plan = planOf(42);
-    int benches = 0;
-    for (int cz = -2; cz <= 1; ++cz)
-        for (int cx = -2; cx <= 1; ++cx) {
-            const grid::CellCoord cell{cx, cz};
-            const glm::dvec2 o = grid::cellOrigin(cell);
-            const gen::Instances in = gen::plantCell(plan, cell, 0);
-            int here = 0;
-            for (const gen::InstanceGroup& g : in.groups) {
-                if (g.model != gen::Model::Bench) continue;
-                for (std::uint32_t i = g.first; i < g.first + g.count; ++i, ++here) {
-                    const glm::dvec2 p(in.data[i].pos.x + o.x, in.data[i].pos.z + o.y);
-                    CHECK(in.data[i].pos.y == doctest::Approx(plan.island().ground(p)).epsilon(1e-4));
-                    for (const town::Road& r : plan.roads().roads)
-                        for (std::size_t k = 1; k < r.pts.size(); ++k)
-                            CHECK(town::segmentDistance(p, r.pts[k - 1], r.pts[k]) > r.width * 0.5);
-                }
-            }
-            benches += here;
-            if (here == 0) continue;
-            const gen::CellColliders c = gen::cellColliders(plan, cell);
-            int boxes = 0;
-            for (const gen::ColliderBox& b : c.boxes) boxes += b.half == glm::vec3(0.95f, 0.45f, 0.3f);
-            CHECK(boxes == here);
-        }
-    CHECK(benches > 100);
-}
-
-TEST_CASE("narrow megacity plots never produce unbounded foundations") {
-    const town::Plan plan(town::catalogue(43).front());
-    const grid::CellCoord cell{42, 10};
-    const auto placements = planCell(plan, cell);
-    REQUIRE_FALSE(placements.empty());
-    for (const Placement& p : placements) {
-        CHECK(p.base > -10000.0f);
-        CHECK(p.footing < p.base);
-        CHECK(p.base - p.footing <= kMaxPadDrop + 0.6f);
-    }
-    const auto mesh = generateCell(plan, cell, 2);
-    CHECK(std::none_of(mesh.begin(), mesh.end(), [](const Vertex& v) {
-        return !(std::abs(v.pos.y) < 10000.0f);
-    }));
 }

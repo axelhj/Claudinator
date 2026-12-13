@@ -26,6 +26,7 @@ uniform vec3 uEye;
                                     
 uniform int uDither;
 uniform float uFade;
+uniform float uTerrainMorph = -1.0;
 uniform vec2 uFadeRange;
 uniform vec2 uPlantVisibility;
 #include "bend.glsl"
@@ -51,6 +52,12 @@ void main() {
     vWindowId = aWindowId;
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
+    if (aMaterial == 0u) {
+        float morph = uTerrainMorph >= 0.0 ? uTerrainMorph :
+                      (uDither == 1 || uDither == 3) ? uFade : 1.0;
+        pos.y = mix(uintBitsToFloat(aWindowId), pos.y, morph);
+        vWindowId = 0u;
+    }
     vFade = uFade;
     if (skinned()) {
         skin(pos, normal, aMaterial == 20u);                                           

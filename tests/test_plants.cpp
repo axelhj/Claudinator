@@ -58,7 +58,7 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
     }
 }
 
-TEST_CASE("garden plants are deterministic and keep off buildings") {
+TEST_CASE("garden plants are deterministic and keep off buildings" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);                         
     const gen::Instances a = gen::plantCell(plan, cell, 0), b = gen::plantCell(plan, cell, 0);
@@ -74,7 +74,7 @@ TEST_CASE("garden plants are deterministic and keep off buildings") {
         }
 }
 
-TEST_CASE("far trees: a LOD 2 cell holds its LOD 1 trees where they stand, and nothing else") {
+TEST_CASE("far trees: a LOD 2 cell holds its LOD 1 trees where they stand, and nothing else" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     std::size_t trees = 0;
     for (const grid::CellCoord cell : {grid::cellAt(-1830.0, 520.0), grid::cellAt(-1610.0, -804.0)}) {
@@ -143,7 +143,7 @@ TEST_CASE("streamed and distant forest terrain share the edge samples of canopy 
     }
 }
 
-TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
+TEST_CASE("tree crowns keep off buildings, also over the cell edge" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     int trees = 0, small = 0;
     for (const grid::CellCoord cell : {grid::cellAt(-1610.0, -804.0), grid::cellAt(-150.0, -200.0), grid::cellAt(10.0, -300.0)}) {
@@ -176,7 +176,7 @@ TEST_CASE("tree crowns keep off buildings, also over the cell edge") {
     CHECK(trees > 50);
 }
 
-TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
+TEST_CASE("forest grows on wild land, never on roads, plots or the beach" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     std::size_t trees = 0;
     for (const grid::CellCoord cell : {grid::cellAt(-1830.0, 520.0), grid::cellAt(-1610.0, -804.0)}) {
@@ -198,7 +198,7 @@ TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
     CHECK(trees > 100);
 }
 
-TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, never on crops") {
+TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, never on crops" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const glm::dvec2 at(-1610.0, -804.0);                           
     std::size_t hood = 0;
@@ -238,7 +238,7 @@ TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, 
     CHECK(crops == 0);
 }
 
-TEST_CASE("forest: stands of one species and age, an understorey and shrubby edges up close") {
+TEST_CASE("forest: stands of one species and age, an understorey and shrubby edges up close" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1360.0, -1000.0);                         
     std::vector<gen::Plant> near, far;
@@ -275,7 +275,7 @@ TEST_CASE("forest: stands of one species and age, an understorey and shrubby edg
     CHECK(bushes > int(trees.size()) / 4);
 }
 
-TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out") {
+TEST_CASE("grass covers LOD 0 lawns, off the roads, on the ground, never further out" * doctest::test_suite("full")) {
     const town::Plan& plan = plan42();
     const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);
     const auto grass = [](const gen::Instances& in) {
