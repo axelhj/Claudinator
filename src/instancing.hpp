@@ -35,7 +35,7 @@ public:
                                  
     void uploadCell(grid::CellCoord cell, int lod, const gen::Instances& instances, double now,
                     bool fade);
-    void evictCell(grid::CellCoord cell);
+    void evictCell(grid::CellCoord cell, double now);
                                                                                            
     bool updateFades(double now);
                                                                              
@@ -71,12 +71,13 @@ private:
         gen::Instances instances;                                          
         glm::dvec3 origin{0.0};
         int lod = 0;
+        float initialOpacity = 1.0f;
         double fadeStart = -1.0;                                                          
         std::vector<std::pair<std::uint32_t, gen::Instance>> cars;                                 
     };
     void applyHidden(Set& s) const;
     struct Locations {
-        GLint offset, fadeMode, fade, fadeRange, visibility, midTree;
+        GLint offset, fadeMode, fade, fadeRange, visibility, midTree, cellOpacity;
     };
     struct ModelMesh {
         gl::Buffer buffer;                                                

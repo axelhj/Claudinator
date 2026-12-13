@@ -105,25 +105,41 @@ void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances&
     const std::uint64_t key = grid::key(cell);
     const bool has = !instances.empty() && lod < gen::kPlantLods;
     const auto it = cells_.find(key);
+    double inheritedFade = it != cells_.end() ? it->second.fadeStart : now;
+    if (it == cells_.end()) {
+        if (const auto old = leaving_.find(key); old != leaving_.end()) {
+            const float remaining = old->second.initialOpacity *
+                float(1.0 - std::clamp((now - old->second.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
+            inheritedFade = now - remaining * kLodFadeSeconds;
+        }
+    }
     leaving_.erase(key);
     if (it != cells_.end()) {
-        if (fade && it->second.lod > 0 && (!has || lod > 0)) {
+        if (fade && !has) {
+            it->second.initialOpacity = it->second.fadeStart < 0.0 ? 1.0f :
+                float(std::clamp((now - it->second.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
             it->second.fadeStart = now;
             leaving_[key] = std::move(it->second);
         }
         cells_.erase(it);
-        fade = false;                                                                     
     }
     if (!has) return;
     const glm::dvec2 o = grid::cellOrigin(cell);
     Set& s = cells_[key] = makeSet(instances, {o.x, 0.0, o.y}, lod);
-    if (fade && lod > 0) s.fadeStart = now;
+    s.fadeStart = inheritedFade;
     applyHidden(s);
 }
 
-void Instancing::evictCell(grid::CellCoord cell) {
-    cells_.erase(grid::key(cell));
-    leaving_.erase(grid::key(cell));
+void Instancing::evictCell(grid::CellCoord cell, double now) {
+    const auto key = grid::key(cell);
+    if (const auto it = cells_.find(key); it != cells_.end()) {
+        auto& set = it->second;
+        set.initialOpacity = set.fadeStart < 0.0 ? 1.0f :
+            float(std::clamp((now - set.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
+        set.fadeStart = now;
+        leaving_[key] = std::move(set);
+        cells_.erase(it);
+    }
 }
 
 bool Instancing::updateFades(double now) {
@@ -157,7 +173,7 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int fadeMode,
                          float weight, Only only, Counts& counts) const {
-    if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;                         
+    if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
     for (const gen::InstanceGroup& g : s.instances.groups) {
@@ -173,7 +189,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         if (shrub && d > 450.0f) continue;
         glUniform2f(loc.visibility, shrub ? 320.0f : 0.0f, shrub ? 450.0f : 0.0f);
         const bool tree = gen::hasImpostor(g.model);
-        const int cellFadeMode = fadeMode;
+        const float cellOpacity = s.initialOpacity * (fadeMode == 1 ? weight : fadeMode == 2 ? 1.0f - weight : 1.0f);
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
         if (shadowPass && tree && d > gen::kTreeFar) continue;
         if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
@@ -183,10 +199,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const bool thinTrees = tree && !shadowPass;
                                                                                         
                                                                                   
-        const bool wantNear = cellFadeMode == 0 && s.lod == 0 && d < nearMesh + band;
-        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && (cellFadeMode ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
-        const bool wantMid = (tree || s.lod < 2) && (cellFadeMode != 0 || s.lod > 0 || far > nearMesh - band) &&
-                             (!thinTrees || (cellFadeMode ? !wantCoarse : d < gen::kTreeFar + band));
+        const bool wantNear = !(shadowPass && tree) && (tree || s.lod == 0) && d < nearMesh + band;
+        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && far > gen::kTreeFar - band);
+        const bool wantMid = (tree || s.lod < 2) && (s.lod > 0 || far > nearMesh - band || (shadowPass && tree)) &&
+                             (!thinTrees || d < gen::kTreeFar + band);
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;                                               
@@ -205,17 +221,18 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const int mode = cellFadeMode != 0 ? cellFadeMode : crossNear ? 1 + lod : crossFar ? lod : 0;
+            const int mode = crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
             if (part == 2 && shadowPass) continue;                                     
             const bool glass = part == 2;
             if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
                 continue;
+            glUniform1f(loc.cellOpacity, cellOpacity);
             glUniform1i(loc.midTree, tree && lod == 1);
             glUniform1i(loc.fadeMode, mode);
             glUniform1f(loc.fade, weight);
             const float edge = crossFar ? gen::kTreeFar : nearMesh;
-            glUniform2f(loc.fadeRange, edge - band, (cellFadeMode != 0 || mode == 0) ? 0.0f : edge + band);
+            glUniform2f(loc.fadeRange, edge - band, mode == 0 ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
             glDrawElementsInstancedBaseInstance(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
@@ -235,7 +252,8 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     const GLuint p = program.get();
     const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uFadeMode"),
                         glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange"),
-                        glGetUniformLocation(p, "uPlantVisibility"), glGetUniformLocation(p, "uMidTree")};
+                        glGetUniformLocation(p, "uPlantVisibility"), glGetUniformLocation(p, "uMidTree"),
+                        glGetUniformLocation(p, "uCellOpacity")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
     const std::size_t bends = std::min(bends_.size(), kBends);
@@ -251,16 +269,16 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
         return float(std::clamp((now - s.fadeStart) / kLodFadeSeconds, 0.0, 1.0));
     };
     for (const auto& [key, s] : cells_) {
-        const bool fading = !shadowPass && s.fadeStart >= 0.0;
+        const bool fading = s.fadeStart >= 0.0;
         drawSet(s, f, renderOrigin, eye, shadowPass, loc, fading ? 1 : 0, fading ? weight(s) : 1.0f, only, counts);
     }
-    if (!shadowPass)
-        for (const auto& [key, s] : leaving_)
-            drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
+    for (const auto& [key, s] : leaving_)
+        drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
     glUniform1i(instancedLoc, 0);
     glUniform1i(bendCount, 0);
     glUniform1i(loc.fadeMode, 0);
     glUniform1i(loc.midTree, 0);
+    glUniform1f(loc.cellOpacity, 1.0f);
     glUniform2f(loc.visibility, 0, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;

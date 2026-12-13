@@ -106,7 +106,7 @@ void CellMeshes::evict(grid::CellCoord cell, Instancing& plants, double now, ter
         cells_.erase(it);
     }
     leaving_.erase(key);
-    plants.evictCell(cell);
+    plants.evictCell(cell, now);
 }
 
 std::size_t CellMeshes::install(Queued& q, Instancing& plants, double now, const GroundLookup& farGround) {

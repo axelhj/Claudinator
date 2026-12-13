@@ -34,11 +34,21 @@ void Renderer::createShadowMap() {
     const float border[4] = {1, 1, 1, 1};
     glTextureParameterfv(id, GL_TEXTURE_BORDER_COLOR, border);
 
+    glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &id);
+    shadowOpacity_ = gl::Texture(id);
+    glTextureStorage3D(id, 1, GL_R16F, shadow::kMapSize, shadow::kMapSize, shadow::kCascades);
+    glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    const float clearOpacity[4] = {0, 0, 0, 0};
+    glTextureParameterfv(id, GL_TEXTURE_BORDER_COLOR, clearOpacity);
     for (int i = 0; i < shadow::kCascades; ++i) {
         glCreateFramebuffers(1, &id);
         shadowFbos_[i] = gl::Framebuffer(id);
         glNamedFramebufferTextureLayer(id, GL_DEPTH_ATTACHMENT, shadowMap_.get(), 0, i);
-        glNamedFramebufferDrawBuffer(id, GL_NONE);
+        glNamedFramebufferTextureLayer(id, GL_COLOR_ATTACHMENT0, shadowOpacity_.get(), 0, i);
+        glNamedFramebufferDrawBuffer(id, GL_COLOR_ATTACHMENT0);
         glNamedFramebufferReadBuffer(id, GL_NONE);
         if (glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             std::fprintf(stderr, "shadow framebuffer %d incomplete\n", i);
@@ -66,6 +76,8 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
         const float clearDepth = 1.0f;
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbos_[i].get());
         glClearNamedFramebufferfv(shadowFbos_[i].get(), GL_DEPTH, 0, &clearDepth);
+        const float clearOpacity[4] = {0, 0, 0, 0};
+        glClearNamedFramebufferfv(shadowFbos_[i].get(), GL_COLOR, 0, clearOpacity);
         setMat4(shadow_, "uLightViewProj", cascades[i].viewProj);
                                                                                                 
         drawMeshes(shadow_, cascades[i].viewProj, 1 + i, renderOrigin, false, false);

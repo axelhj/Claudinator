@@ -41,6 +41,7 @@ uniform vec3 uSkySH[9];
 const float kEnvMaxLod = 6.0;                                                
 const int kCascades = 2;
 layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
+layout(binding = 15) uniform sampler2DArray uShadowOpacity;
 uniform mat4 uShadowMatrix[kCascades];                                            
 uniform float uShadowFar[kCascades];                                          
 uniform float uShadowTexel[kCascades];                             
@@ -51,8 +52,11 @@ float sampleCascade(int i, vec3 pos, vec3 n) {
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;
     for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x)
-            lit += texture(uShadowMap, vec4(p.xy + vec2(x, y) * texel, float(i), p.z));
+        for (int x = -1; x <= 1; ++x) {
+            vec2 uv = p.xy + vec2(x, y) * texel;
+            float opacity = texture(uShadowOpacity, vec3(uv, float(i))).r;
+            lit += mix(1.0, texture(uShadowMap, vec4(uv, float(i), p.z)), opacity);
+        }
     return lit / 9.0;
 }
 float sunShadow(vec3 pos, vec3 n) {
@@ -163,7 +167,7 @@ void shadeMain() {
     fragmentAlpha *= farTileOpacity(vWorldPos.xz + uRenderOrigin, vMaterial == kGroundMaterial);
     if (vMaterial == kGroundMaterial) {
         if (uFadeMode == 2 || uFadeMode == 4) discard;
-    } else fragmentAlpha *= lodOpacity(vFade);
+    } else fragmentAlpha *= lodOpacity(vFade) * uCellOpacity;
     if (uFarMask.z != 0) {
         ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
         if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {

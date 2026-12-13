@@ -47,7 +47,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     int drawn = 0;
     long long triangles = 0;
     glBindVertexArray(vao_.get());
-                                                                                
     auto drawOne = [&](const GpuMesh& m, int fadeMode = 0, GLsizei skip = 0, bool groundOnly = false, bool skipGround = false) {
         if (m.count == skip) return;
         const glm::vec3 offset(m.origin - renderOrigin);                                 
@@ -345,6 +344,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         setPbrFrame(*p, camera, viewProj, shadowMatrix, cloudTime, glm::vec2(float(o.x), float(o.y)));
     glBindTextureUnit(8, skyBake_.cloudMap());
     glBindTextureUnit(1, shadowMap_.get());
+    glBindTextureUnit(15, shadowOpacity_.get());
     glBindTextureUnit(2, skyBake_.envMap());
     glBindTextureUnit(3, materials_.albedo());
     glBindTextureUnit(4, materials_.detail());

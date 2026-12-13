@@ -1,5 +1,6 @@
 // Continuous opacity for incoming and outgoing geometry. Terrain uses height morphing.
 uniform int uFadeMode;
+uniform float uCellOpacity = 1.0;
 float lodOpacity(float weight) {
     if (uFadeMode == 0) return 1.0;
     return clamp((uFadeMode == 1 || uFadeMode == 3) ? weight : 1.0 - weight, 0.0, 1.0);

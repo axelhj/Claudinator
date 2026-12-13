@@ -178,7 +178,7 @@ private:
     ParticlePass particles_;
 
                                                                                
-    gl::Texture shadowMap_;
+    gl::Texture shadowMap_, shadowOpacity_;
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
