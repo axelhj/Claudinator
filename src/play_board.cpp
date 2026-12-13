@@ -269,13 +269,13 @@ void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, st
         if (!driver) {
             const auto& car = *cars_.driven();
             variants.push_back(jacked_);
-            atWheel(cars_.drivenModel(), car.steering(), jacked_, car.body(world_.alpha()), feet.emplace_back(), joints);
+            atWheel(cars_.drivenModel(), car.steering(), jacked_, car.visualBody(world_.alpha()), feet.emplace_back(), joints);
             return;
         }
         std::vector<glm::mat4> pose;
         jackedAnim_->skin(0.0f, pose);
         variants.push_back(jacked_);
-        inCar(cars_.driven()->body(world_.alpha()), *driver, pose, feet.emplace_back(), joints);
+        inCar(cars_.driven()->visualBody(world_.alpha()), *driver, pose, feet.emplace_back(), joints);
     }
 }
 
@@ -294,13 +294,13 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (const auto* assault = carAssault(); assault && assault->driver) {
         std::vector<glm::mat4> pose;
         boardingSkin(*assault->driver, pose);
-        inCar(cars_.driven()->body(world_.alpha()), *assault->driver, pose, feet, joints);
+        inCar(cars_.driven()->visualBody(world_.alpha()), *assault->driver, pose, feet, joints);
         return true;
     }
     if (board_) {
         if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
         const auto& car = *cars_.driven();
-        const glm::mat4 frame = car.body(world_.alpha());
+        const glm::mat4 frame = car.visualBody(world_.alpha());
         if (driving() || board_->stage() == boarding::Stage::OpenOut) {
             atWheel(cars_.drivenModel(), car.steering(), 0, frame, feet, joints);
         } else {

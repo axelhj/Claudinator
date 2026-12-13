@@ -17,6 +17,13 @@
 
 using gen::Model;
 
+TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
+    for (Model m : {Model::Van, Model::BoxVan}) {
+        CAPTURE(int(m));
+        CHECK(gen::carCabin(m).headroom >= 0.95f);
+    }
+}
+
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));

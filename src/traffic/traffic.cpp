@@ -310,13 +310,14 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         d.joints[0] = body;
         c.vehicle->wheelJoints(body, &d.joints[1]);
+        d.sway = c.vehicle->renderSway();
         d.steer = c.vehicle->steering();
         out.push_back(d);
     }
 }
 
 void Traffic::seats(float alpha, std::vector<Seat>& out) const {
-    for (const Car& c : cars_) out.push_back({c.model, c.vehicle->body(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
+    for (const Car& c : cars_) out.push_back({c.model, c.vehicle->visualBody(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 
 void Traffic::obstacles(std::vector<Obstacle>& out) const {

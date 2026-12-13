@@ -13,7 +13,7 @@ constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
 
                                                                                                
                                                                 
-enum class Part { Under, Body, Side, RoofEdge, Roof };
+enum class Part { Under, Body, SideFrame, Side, RoofEdge, Roof };
 
 struct Detail {
     int corner, shoulder, roofArc;                                                   
@@ -43,7 +43,8 @@ Profile profileAt(const Shape& s, float z, bool arches) {
          : z < s.blBase ? lerpAt(z, s.blBase, s.belt, -half, s.tail) : s.belt;
     p.yt -= rounding(0.12f, d);
     p.yb = s.sill + 0.8f * rounding(0.12f, d);                           
-    p.w = s.width * 0.5f - rounding(s.endRound, d);
+    const float waist = std::clamp(1.0f - z * z / (0.25f * s.wheelbase * s.wheelbase), 0.0f, 1.0f);
+    p.w = s.width * 0.5f - rounding(s.endRound, d) - 0.031f * waist * waist;
     if (arches)
         for (const float axle : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f}) {
             const float dz = std::abs(z - axle), r = s.wheelR + 0.07f;
@@ -69,7 +70,7 @@ Profile profileAt(const Shape& s, float z, bool arches) {
                                                                                             
                                                                                     
                                                 
-void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<glm::vec2>& pts, std::vector<Part>& parts) {
+void halfRing(const Shape& s, const Profile& p, const Detail& dl, float paneCorner, float windshieldCorner, std::vector<glm::vec2>& pts, std::vector<Part>& parts) {
     pts.clear(), parts.clear();
     const auto add = [&](glm::vec2 q, Part part) { pts.push_back(q), parts.push_back(part); };
     const float side = p.yt - p.yb;
@@ -88,12 +89,18 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<gl
     }
     const float wc = p.w - kInset, rr = std::min(0.14f, p.h * 0.5f);
     const float x = wc - s.tumble * std::clamp(p.h / 0.4f, 0.0f, 1.0f), top = p.yt + p.h;
-    add({wc, p.yt}, Part::Side);
+    const glm::vec2 bottom(wc, p.yt), upper(x, top - rr);
+    const float span = std::max(upper.y - bottom.y, 0.001f);
+    const float trim = std::min((0.018f + paneCorner) / span, 0.42f);
+    add(bottom, Part::SideFrame);
+    add(glm::mix(bottom, upper, trim), Part::Side);
+    add(glm::mix(bottom, upper, 1.0f - trim), Part::SideFrame);
     add({x, top - rr}, Part::RoofEdge);
     for (int i = 1; i <= dl.roofArc; ++i) {
         const float a = kHalfPi * float(i) / float(dl.roofArc);
-        add({x - rr + rr * std::cos(a), top - rr + rr * std::sin(a)}, i == dl.roofArc ? Part::Roof : Part::RoofEdge);
+        add({x - rr + rr * std::cos(a), top - rr + rr * std::sin(a)}, Part::RoofEdge);
     }
+    add({x - rr - 0.025f - windshieldCorner, top}, Part::Roof);
     add({0.0f, top}, Part::Roof);
 }
 
@@ -118,14 +125,20 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     const float half = s.length * 0.5f;
     const float bPillar = s.roofFront - 0.8f;
     const bool hasB = bPillar > s.roofRear + 0.15f;
-    const float sideFrom = !s.rearGlass && hasB ? bPillar + 0.05f : s.roofRear + 0.06f, sideTo = s.roofFront - 0.03f;
+    const float sideFrom = !s.rearGlass && hasB ? bPillar + 0.05f : s.roofRear - 0.36f * (s.roofRear - s.blBase),
+                sideTo = s.roofFront + 0.42f * (s.wsBase - s.roofFront);
 
                                                                                             
     std::vector<float> zs;
     for (float z = -half; z < half; z += dl.step) zs.push_back(z);
     zs.push_back(half);
     for (const float z : {s.wsBase, s.roofFront, s.roofRear, s.blBase, (s.roofFront + s.roofRear) * 0.5f}) zs.push_back(z);
-    if (lod == 0) {                                                                 
+    for (float end : {sideFrom, sideTo, bPillar - 0.05f, bPillar + 0.05f}) {
+        if (end < sideFrom || end > sideTo) continue;
+        zs.push_back(end);
+        if (lod == 0) for (float dz : {-0.085f, -0.035f, 0.035f, 0.085f}) zs.push_back(end + dz);
+    }
+    if (lod == 0) {
         for (const float z : {sideFrom, sideTo, s.roofFront + 0.03f, s.wsBase - 0.03f, s.blBase + 0.03f, s.roofRear - 0.03f})
             zs.push_back(z);
         if (hasB) zs.push_back(bPillar - 0.05f), zs.push_back(bPillar + 0.05f);
@@ -150,7 +163,11 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     std::vector<std::vector<glm::vec3>> grid;
     std::vector<Part> ringParts;
     for (const float z : zs) {
-        halfRing(s, profileAt(s, z, dl.arches), dl, pts, parts);
+        float edge = std::min(std::abs(z - sideFrom), std::abs(z - sideTo));
+        if (hasB) edge = std::min(edge, std::abs(std::abs(z - bPillar) - 0.05f));
+        const float screenEdge = std::min({std::abs(z - s.roofFront - 0.03f), std::abs(z - s.wsBase + 0.03f),
+                                           std::abs(z - s.blBase - 0.03f), std::abs(z - s.roofRear + 0.03f)});
+        halfRing(s, profileAt(s, z, dl.arches), dl, rounding(0.085f, edge), rounding(0.09f, screenEdge), pts, parts);
         const std::size_t n = pts.size();
         std::vector<glm::vec3> ring;
         for (std::size_t j = 0; j < n; ++j) ring.push_back({pts[j].x, pts[j].y, z});
@@ -187,7 +204,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                                                            
     const auto target = [&](std::size_t k, std::size_t j, float zm) {
         const Part part = ringParts[j];
-        if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::Side))
+        if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::SideFrame && part != Part::Side))
             return &m.vertices();
         const float x = grid[k][j].x + grid[k][(j + 1) % rn].x;
         return doors->out[x > 0.0f ? 0 : 1];

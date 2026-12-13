@@ -165,9 +165,13 @@ CarCabin carCabin(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
     const DoorSpan d = doorSpan(s);
-    const float z = c.frontBack + 0.2f;
-    const float roof = std::min({sectionAt(s, z - 0.25f).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
-    return {{c.seatX, c.seatTop, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - c.seatTop - 0.09f};
+    const bool van = model == Model::Van || model == Model::BoxVan;
+    const float z = c.frontBack + (van ? 0.26f : 0.20f);
+    const float seat = c.seatTop + (van ? 0.035f : 0.0f);
+    // Measure above the seated head. In the box van the backrest borders the cargo body.
+    const float behind = van ? 0.14f : 0.25f;
+    const float roof = std::min({sectionAt(s, z - behind).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
+    return {{c.seatX, seat, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - seat - 0.09f};
 }
 
 glm::mat4 carSteeringFrame(Model model, float steer) {

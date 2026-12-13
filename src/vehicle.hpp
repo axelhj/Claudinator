@@ -66,6 +66,8 @@ public:
                                                                                           
                                                                              
     glm::mat4 body(float alpha) const;
+    glm::vec2 renderSway() const;
+    glm::mat4 visualBody(float alpha) const;
     std::array<glm::mat4, 4> wheels() const;
     glm::vec3 position() const { return cur_.pos; }
     glm::vec3 velocity() const;

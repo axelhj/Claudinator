@@ -245,6 +245,15 @@ glm::mat4 Vehicle::body(float alpha) const {
     return glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q);
 }
 
+glm::vec2 Vehicle::renderSway() const {
+    const auto& s = suspension_;
+    const float pitch = 0.35f * (s[2] + s[3] - s[0] - s[1]) / spec_.wheelbase;
+    const float roll = 0.22f * (s[0] + s[2] - s[1] - s[3]) / spec_.track;
+    return {std::clamp(pitch, -0.045f, 0.045f), std::clamp(roll, -0.075f, 0.075f)};
+}
+
+glm::mat4 Vehicle::visualBody(float alpha) const { return sprungBody(body(alpha), renderSway()); }
+
 std::array<glm::mat4, 4> Vehicle::wheels() const {
     std::array<glm::mat4, 4> out{};
     for (int i = 0; i < 4; ++i) {

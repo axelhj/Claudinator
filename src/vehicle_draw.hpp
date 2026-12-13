@@ -8,6 +8,7 @@
 #include "gen/train.hpp"
 
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <array>
 
@@ -24,9 +25,14 @@ struct VehicleDraw {
     std::array<glm::mat4, 5> joints{};
                                                                                               
                                                                                       
+    glm::vec2 sway{0.0f};
     float steer = 0.0f;
     std::array<float, 2> doors{};
 };
+
+inline glm::mat4 sprungBody(const glm::mat4& body, glm::vec2 sway) {
+    return glm::rotate(glm::rotate(body, sway.x, glm::vec3(1, 0, 0)), sway.y, glm::vec3(0, 0, 1));
+}
 
 inline void setFlat(glm::mat4& wheel, float sag, float rolling) {
     wheel[0][3] = sag;

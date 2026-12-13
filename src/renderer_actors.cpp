@@ -91,9 +91,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         Batch& b = batches[key];
         b.origins.push_back(d.origin);
-        b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
-        b.joints.push_back(d.joints[0] * gen::carSteeringFrame(d.model, d.steer));
-        for (int side = 0; side < 2; ++side) b.joints.push_back(d.joints[0] * gen::carDoorFrame(d.model, side, d.doors[std::size_t(side)]));
+        const glm::mat4 body = sprungBody(d.joints[0], d.sway);
+        b.joints.push_back(body);
+        b.joints.insert(b.joints.end(), d.joints.begin() + 1, d.joints.end());
+        b.joints.push_back(body * gen::carSteeringFrame(d.model, d.steer));
+        for (int side = 0; side < 2; ++side) b.joints.push_back(body * gen::carDoorFrame(d.model, side, d.doors[std::size_t(side)]));
     }
                                                                                            
     for (const AircraftDraw& d : aircraft) {
