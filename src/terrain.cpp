@@ -46,7 +46,6 @@ double smax(double a, double b, double k, double& t) {
     t = std::clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return glm::mix(a, b, t) + k * t * (1.0 - t);
 }
-
 // The sea floor at a (negative) shore distance, the ramp's slope carried on out to sea and
 // evened out far offshore (where the landscapes are no longer looked up).
 constexpr double kFarSea = -2500.0;
@@ -344,7 +343,8 @@ Sample Island::sample(glm::dvec2 xz) const {
         for (int l = 0; l < kLandscapes; ++l) s.weight[l] = glm::mix(a.weight[l], b.weight[l], t);
         return s;
     };
-    const Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
+    Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
+    core.height += glm::smoothstep(0.0, 1000.0, core.shore) * massif_.rise(seed_, xz);
     if (coast <= 0.0 || core.height >= 0.8) return core;
     Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042));
     inland.height = glm::mix(0.8, inland.height, glm::smoothstep(0.0, 3.0, -core.height));

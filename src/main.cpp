@@ -127,7 +127,7 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FadeCapture fadeCapture;
-    auto path = flyoverPath(game->world.plan(), views::isMegacity(view->name), opt.descent);
+    auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
         World& world = game->world;

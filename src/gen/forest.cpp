@@ -91,7 +91,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (h < 2.5 || plan.lakeDepth(p) > 0.0) return 0.0f;
     const double bank = lakeBank(plan, p, h);
     const double treeline = 1.0 - glm::smoothstep(440.0, 670.0, h);
-    if (treeline <= 0.0 && bank <= 0.0) return 0.0f;
+    if (h >= terrain::kAlpineGrassLimit || (treeline <= 0.0 && bank <= 0.0)) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;  // cliffs
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;

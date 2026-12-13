@@ -3,11 +3,13 @@
 
 #include "camera.hpp"
 #include "renderer.hpp"
+#include "views.hpp"
 #include "world.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 // --flyover: waits at the start until streaming is idle, then flies a straight pass over
@@ -22,16 +24,27 @@ enum class Fly { Off, Warmup, Flying, Done };
 struct FlyoverPath {
     glm::vec3 from, to;
     float speed, ahead, targetY;
+    std::optional<glm::vec3> fixedTarget = std::nullopt;
     float length() const { return glm::length(to - from); }
     bool pose(Camera& cam, float metres) const {
         const float t = std::min(metres / length(), 1.0f);
         cam.pos = glm::mix(from, to, t);
-        cam.lookAt(glm::vec3(cam.pos.x, targetY, cam.pos.z) + glm::normalize(to - from) * ahead);
+        cam.lookAt(fixedTarget.value_or(glm::vec3(cam.pos.x, targetY, cam.pos.z) + glm::normalize(to - from) * ahead));
         return t >= 1.0f;
     }
 };
 
-inline FlyoverPath flyoverPath(const town::Plan& plan, bool metroView = false, bool descent = false) {
+inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bool descent) {
+    const auto& land = plan.island();
+    if (view.starts_with("mountain-") && land.massif().placed) {
+        Camera a, b;
+        views::placeView(a, views::mountainView({"mountain-approach", {}, {}}, land), land);
+        const auto face = views::mountainView({"mountain-face", {}, {}}, land);
+        views::placeView(b, face, land);
+        const auto aim = face.target + glm::vec3(0, float(land.ground({face.target.x, face.target.z})), 0);
+        return {a.pos, b.pos, 420.0f, 0.0f, 0.0f, aim};
+    }
+    const bool metroView = views::isMegacity(view);
     const auto& metros = plan.metro().metros();
     const float plaza = float(plan.island().plazaHeight());
     if (descent && !metros.empty()) {

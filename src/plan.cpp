@@ -88,7 +88,12 @@ Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSee
 
 Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
-      island_(frame.terrainSeed, frame.coreBounds(), frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius),
+      island_([&] {
+          terrain::Island land(frame.terrainSeed, frame.coreBounds(),
+                               frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius);
+          if (frame.home()) land.placeMassif();
+          return land;
+      }()),
       hoods_(placeNeighbourhoods(island_)),
       towns_(placeTowns(island_, hoods_, frame.population)),
       airfields_(placeAirfields(island_, hoods_, towns_)),

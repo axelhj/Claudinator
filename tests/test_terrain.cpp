@@ -189,6 +189,41 @@ TEST_CASE("terrain: the plain rolls into rounded hills away from the town, and s
     CHECK(farHi > 30.0);
 }
 
+TEST_CASE("mainland massif: dry approach, seeded relief and continuous foothills") {
+    Island land(42), same(42), other(43);
+    land.placeMassif();
+    same.placeMassif();
+    other.placeMassif();
+    const auto& mountain = land.massif();
+    REQUIRE(mountain.placed);
+    REQUIRE(other.massif().placed);
+    CHECK(mountain.summit == same.massif().summit);
+    CHECK(mountain.summit != other.massif().summit);
+    const double summit = land.ground(mountain.summit);
+    const double valley = land.ground(mountain.valley);
+    MESSAGE("summit (" << mountain.summit.x << ", " << mountain.summit.y << ") at " << summit
+            << " m; valley (" << mountain.valley.x << ", " << mountain.valley.y << ") at " << valley << " m");
+    CHECK(summit - valley >= 2000.0);
+    CHECK(summit - valley <= 3000.0);
+    CHECK(land.mainShore(mountain.summit) > terrain::Massif::kReach);
+    CHECK(land.mainShore(mountain.valley) > 1800.0);
+    CHECK(mountain.reserves(mountain.valley));
+    CHECK(mountain.reserves(mountain.summit));
+    CHECK_FALSE(mountain.reserves(grid::kTownCentre));
+    CHECK(land.ground(mountain.summit) == same.ground(mountain.summit));
+
+    const Island original(42);
+    for (int i = 0; i < 32; ++i) {
+        const double angle = i * 0.196349540849362;
+        const glm::dvec2 direction(std::cos(angle), std::sin(angle));
+        const auto edge = mountain.summit + direction * terrain::Massif::kReach;
+        CHECK(land.shore(edge) > 0.0);
+        CHECK(land.ground(edge) == doctest::Approx(original.ground(edge)));
+        const auto inside = edge - direction * 0.1;
+        CHECK(std::abs(land.ground(inside) - original.ground(inside)) < 0.001);
+    }
+}
+
 TEST_CASE("mainland ridge has a saddle, unequal flanks, and a continuous foothill transition") {
     const auto h = [](double x, double z) {
         return terrain::ridgeHeight(42, {x, z}, {0.0, 0.0}, {9500.0, 0.0}, 1200.0, 2.0);

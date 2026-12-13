@@ -11,7 +11,7 @@ namespace town {
 namespace {
 
 constexpr double kPinReach = 40.0;  // m at least over which a pin blends into the grade
-constexpr double kPinGrade = 0.08;  // ... more if its height differs: at most this steep
+constexpr double kPinGrade = 0.08;  // peak correction slope when adjacent pins allow the full reach
 constexpr double kSmooth = 12.0;    // m each way: the max filter, then the average
 constexpr double kMaxGrade = 0.12;
 
@@ -43,7 +43,7 @@ double Road::gradeAt(double s) const {
     // The pins either side: each blends over its reach, at most half the gap between them.
     const auto b = std::upper_bound(pins.begin(), pins.end(), s, [](double v, glm::dvec2 p) { return v < p.x; });
     const auto pull = [&](glm::dvec2 pin, double gap) {
-        const double reach = std::min(std::max(kPinReach, std::abs(pin.y) / kPinGrade), gap * 0.5);
+        const double reach = std::min(std::max(kPinReach, 1.5 * std::abs(pin.y) / kPinGrade), gap * 0.5);
         const double t = std::clamp(std::abs(s - pin.x) / std::max(reach, 1e-6), 0.0, 1.0);
         return pin.y * (1.0 - t * t * (3.0 - 2.0 * t));
     };

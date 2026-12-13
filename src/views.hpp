@@ -113,6 +113,9 @@ constexpr View kViews[] = {
     {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
     {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
     {"ridge-country", {}, {}, 62.0f},
+    {"mountain-valley", {}, {}, 54.0f},
+    {"mountain-face", {}, {}, 65.0f},
+    {"mountain-approach", {}, {}, 54.0f},
     {"lake-country", {}, {}, 58.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
@@ -181,6 +184,26 @@ inline View ridgeCountryView(View view, const terrain::Island& land) {
         view.pos = {float(eye.x), 95.0f, float(eye.y)};
         view.target = {float(target.x), float((h - land.ground(target)) * 0.45), float(target.y)};
     }
+    return view;
+}
+
+inline View mountainView(View view, const terrain::Island& land) {
+    const auto& mountain = land.massif();
+    if (!mountain.placed) return ridgeCountryView(view, land);
+    const std::string_view name = view.name;
+    const glm::dvec2 side(-mountain.axis.y, mountain.axis.x);
+    glm::dvec2 eye = mountain.valley;
+    float clearance = 3.0f;
+    if (name == "mountain-face") {
+        eye = mountain.summit + mountain.axis * 2400.0 + side * 2450.0;
+        clearance = 430.0f;
+    } else if (name == "mountain-approach") {
+        eye = mountain.summit + mountain.axis * 18000.0 + side * 4200.0;
+        clearance = 2850.0f;
+    }
+    const auto target = glm::mix(mountain.summit, mountain.valley, 0.12);
+    view.pos = {float(eye.x), clearance, float(eye.y)};
+    view.target = {float(target.x), 0.0f, float(target.y)};
     return view;
 }
 

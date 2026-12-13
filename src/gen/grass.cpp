@@ -89,7 +89,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const glm::dvec2 p = origin + q;
             float slope = 0.0f;
             const float y = heightAt(q, slope);
-            if (slope > 0.32f || y < 3.4f) continue;  // rock, sand
+            if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
             // Patches: lush meadow to thin lawn.
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             if (r.uniform() > float(0.8 + 0.5 * patch)) continue;

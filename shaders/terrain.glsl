@@ -108,6 +108,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool
     float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
     float exposed = smoothstep(480.0, 1050.0, h + 140.0 * (n3 - 0.5));
     rock = max(rock, 0.62 * exposed * smoothstep(0.035, 0.25, slope));
+    // Above the alpine grass limit even the gentler faces are scree or bedrock.
+    rock = max(rock, smoothstep(980.0, 1310.0, h));
     // Outcrops end in a crisp, broken edge against the grass (a soft blend read as a stain).
     float edgeN = terrainNoise(r1 * world / 1.3 + 9.0) - 0.5;
     rock = smoothstep(0.38, 0.62, rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, length(dFdx(world)) + length(dFdy(world)))));
@@ -217,6 +219,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool
         float gully = terrainNoise(vec2(dot(world, vec2(-down.y, down.x)) / 3.5, h / 30.0) + 11.0);
         a.rgb *= mix(1.0, 0.7 + 0.5 * strata, face) * (1.0 - 0.35 * face * smoothstep(0.6, 0.8, gully));
         a.rgb *= mix(1.05, 0.72, smoothstep(0.35, 0.9, slope));
+        a.rgb *= mix(1.0, 0.68, smoothstep(1100.0, 1700.0, h));
         float rubble = smoothstep(0.25, 0.75, n0);
         a.rgb *= mix(1.0, 0.75 + 0.5 * rubble, (1.0 - face) * (1.0 - faded));
         float lichen = smoothstep(0.55, 0.75, terrainNoise(r1 * world / 6.0 + 3.0));
@@ -255,6 +258,25 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, bool
         t.roughness = mix(t.roughness, cA.a, p);
         t.occlusion = mix(t.occlusion, cD.b, p);
         t.n = normalize(mix(t.n, frame * tangentNormal(cD), p));
+    }
+    // Keep snow on sheltered slopes and in broad gullies. Use the same
+    // world-space bands on both terrain representations, above vegetation.
+    if (h > 1150.0) {
+        float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
+        float rolls = terrainNoise(r3 * world / 240.0);
+        float wind = terrainNoise(r4 * world / 650.0 + vec2(20.0, 6.0));
+        float snowline = 1640.0 + 300.0 * (wind - shelter) + 115.0 * (rolls - 0.5);
+        float steepness = 1.0 - geomN.y;
+        float hold = 0.08 + 0.21 * shelter + 0.15 * rolls;
+        float retain = 1.0 - smoothstep(hold, hold + 0.22, steepness);
+        float snow = smoothstep(snowline - 160.0, snowline + 140.0, h) * retain;
+        float ice = smoothstep(0.51, 0.73, rolls) * smoothstep(0.4, 0.67, shelter);
+        ice *= 1.0 - smoothstep(0.07, 0.28, steepness);
+        vec3 snowTone = vec3(0.73, 0.79, 0.83) * (0.90 + 0.19 * n3);
+        vec3 iceTone = vec3(0.28, 0.44, 0.52) * (0.87 + 0.24 * rolls);
+        t.albedo = mix(t.albedo, mix(snowTone, iceTone, ice), snow);
+        t.roughness = mix(t.roughness, mix(0.80, 0.32, ice), snow);
+        t.n = normalize(mix(t.n, geomN, snow * 0.85));
     }
     // Apply canopy above the rock and grass surfaces. Its fine variation filters
     // into the broad woodland coverage as the projected crowns get smaller.

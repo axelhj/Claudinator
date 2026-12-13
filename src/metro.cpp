@@ -91,7 +91,7 @@ bool buildable(const terrain::Island& land, glm::dvec2 a, glm::dvec2 b, double m
     for (int i = 0; i <= steps; ++i) {
         const glm::dvec2 p = glm::mix(a, b, double(i) / steps);
         const auto landAt = land.sample(p);
-        if (landAt.shore < 60.0 || (i > 0 && std::abs(landAt.height - previous) > maxGrade * length / steps))
+        if (land.massif().reserves(p, 30.0) || landAt.shore < 60.0 || (i > 0 && std::abs(landAt.height - previous) > maxGrade * length / steps))
             return false;
         if (std::any_of(fields.begin(), fields.end(), [&](const Airfield& field) { return field.covers(p, 45.0); }))
             return false;
@@ -159,7 +159,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         : city.centre);
     const auto coreSite = [&](glm::dvec2 p) {
         const auto dry = layoutCentre(layoutAt(p));
-        if (!bounds.contains(grid::cellAt(p.x, p.y)) || land.shore(dry) < 650.0 ||
+        if (land.massif().reserves(dry, kLayoutSize * 0.71) ||
+            !bounds.contains(grid::cellAt(p.x, p.y)) || land.shore(dry) < 650.0 ||
             land.shore(p) < 650.0 || slopeAt(land, p) > 0.10 || land.height(p) > 240.0 ||
             std::any_of(fields.begin(), fields.end(), [&](const Airfield& a) { return a.covers(p, 650.0); }))
             return false;
@@ -206,6 +207,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                 const glm::dvec2 p = layoutCentre(cell), d = p - metro.centre;
                 const double distance = glm::length(d);
                 const double fringe = 0.98 + 0.10 * std::sin(5.0 * std::atan2(d.y, d.x) + phase);
+                if (land.massif().reserves(p, kLayoutSize * 0.71)) continue;
                 const double shore = land.shore(p);
                 if (shore < 600.0 || (population > city.population && glm::length(p) < 9500.0) || distance > metro.radius * fringe || !bounds.contains(grid::cellAt(p.x, p.y))) continue;
                 const auto* existing = out.tile(cell);

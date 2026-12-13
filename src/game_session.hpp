@@ -95,6 +95,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
+    if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
     const bool dock = name == "docks" || name == "ships";
     if (dock || name == "marina" || name == "motorboat" || name == "sailboat") {
         for (const town::Harbour& h : game.world.plan().harbours()) {
@@ -269,7 +270,6 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     }
     return at;
 }
-
 inline void reportFarCoverage(const World& world, bool& logged, std::chrono::steady_clock::time_point start) {
     if (logged || !world.farReady()) return;
     logged = true;
@@ -299,7 +299,7 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
     glm::dvec2 at;
     double height = 0.0;
     if (flyover) {
-        const glm::vec3 p = flyoverPath(game->world.plan(), views::isMegacity(view.name), descent).from;
+        const glm::vec3 p = flyoverPath(game->world.plan(), view.name, descent).from;
         at = {p.x, p.z};
         height = p.y - std::max(0.0, game->world.island().ground(at));
     } else if (station && game->mainStation() >= 0) {
