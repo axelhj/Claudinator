@@ -219,17 +219,8 @@ void shadeMain() {
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
-        vec3 dpdu, dpdv;
-        uvTangents(vWorldPos, vUv, dpdu, dpdv);
-        vec3 t = normalize(dpdu), b = normalize(dpdv), o = normalize(cross(t, b));
-        if (dot(o, v) < 0.0) o = -o;
-        vec4 packedNormal = texture(uImpostorNormal, vec3(vUv, float(vWindowId)));
-        vec3 nb = packedNormal.xyz / max(packedNormal.a, 1e-3) * 2.0 - 1.0;
-        vec3 n = normalize(t * nb.x + b * nb.y + o * abs(nb.z));
-        float direct = max((dot(n, kSunDir) + 0.5) / 1.5, 0.0);
-        float shadow = (uDebugOff & 1u) == 0u ? sunShadow(vWorldPos, geomN) : 1.0;
-        shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
-        vec3 colour = vColor * impostorAlbedo.rgb * vec3(1.18, 1.16, 1.12) * (skyIrradiance(n) + kSunColor * (kSunIlluminance * direct * shadow / PI));
+        // The atlas stores approximate canopy shade; filtered edge normals must not dim it again.
+        vec3 colour = vColor * impostorAlbedo.rgb;
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(mix(colour, fogRadiance(-v, distanceToCamera), fog)), 1.0);
