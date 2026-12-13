@@ -129,7 +129,7 @@ struct Game {
             const double distance = glm::dot(delta, delta);
             if (distance < baseDistance) base = &field, baseDistance = distance;
         }
-        if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlue, false, true});
+        if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlack, false, true});
         if (!free)
             if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
         if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, miniRange_);

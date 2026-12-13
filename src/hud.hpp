@@ -20,7 +20,7 @@
 
 namespace hud {
 
-inline constexpr glm::vec3 kAirbaseBlue{0.25f, 0.64f, 1.0f};
+inline constexpr glm::vec3 kAirbaseBlack{0.0f};
 
 inline ImU32 colourOf(glm::vec3 c, float a = 1.0f) {
     return ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, a});

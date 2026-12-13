@@ -167,7 +167,7 @@ public:
             labelLandmark(harbour.gate(), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
         for (const auto& field : airfields) {
             const auto p = field.gate();
-            if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlue), true);
+            if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlack), true);
             else if (glm::distance(p, player) <= kLandmarkRange) airportMarker(dl, screen(p));
         }
         const float f = glm::length(facing);
