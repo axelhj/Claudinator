@@ -78,7 +78,7 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 float treeCanopyBlend(float distanceToCamera) {
-    return smoothstep(1200.0, 1800.0, distanceToCamera);
+    return smoothstep(3250.0, 4200.0, distanceToCamera);
 }
 
                                                                                             

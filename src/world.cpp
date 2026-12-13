@@ -16,11 +16,17 @@ static double flightRangeScale(double aboveGround) {
     return 1.0 - 0.68 * glm::smoothstep(175.0, 550.0, aboveGround);
 }
 
+// Keep forest instances in the outer ring while flight shrinks the inner rings.
+static double cellRange(int lod, double scale) {
+    const double range = kLodRange[lod] * scale;
+    return lod == gen::kLodCount - 1 ? std::max(range, double(gen::kTreeCanopyEnd)) : range;
+}
+
 int chooseLod(double d, int current, double aboveGround, double terrainError) {
     if (aboveGround > 175.0) d = std::hypot(d, aboveGround - 175.0);
     const double scale = flightRangeScale(aboveGround);
     int lod = 0;
-    while (lod < gen::kLodCount && d > kLodRange[lod] * scale) ++lod;
+    while (lod < gen::kLodCount && d > cellRange(lod, scale)) ++lod;
     if (lod > 0 && lod < gen::kLodCount) {
         const double pixels = terrainError * 935.0 / std::max(1.0, d);
         const bool retaining = current != kNone && current < lod;
@@ -31,7 +37,7 @@ int chooseLod(double d, int current, double aboveGround, double terrainError) {
     }
     if (lod == gen::kLodCount) lod = kNone;
     const bool coarser = current != kNone && (lod == kNone || lod > current);
-    if (coarser && d <= kLodRange[current] * scale + kHysteresis) return current;
+    if (coarser && d <= cellRange(current, scale) + kHysteresis) return current;
     return lod;
 }
 
@@ -147,7 +153,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     for (auto& [k, s] : cells_) s.target = kNone;
     const grid::CellCoord cc = grid::cellAt(camera.x, camera.y);
     const int reach = static_cast<int>(std::ceil(
-                          (world::kLodRange.back() * scale + world::kHysteresis) / grid::kCellSize)) + 1;
+                          (world::cellRange(gen::kLodCount - 1, scale) + world::kHysteresis) / grid::kCellSize)) + 1;
     for (int z = cc.z - reach; z <= cc.z + reach; ++z)
         for (int x = cc.x - reach; x <= cc.x + reach; ++x) {
             const grid::CellCoord c{x, z};

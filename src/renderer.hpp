@@ -109,6 +109,7 @@ public:
     void setParticles(const std::vector<fx::Particle>& p) { particles_.set(p); }
                                      
     void setPlazaHeight(double y);
+    const TreeDetail& treeDetail() const { return treeDetail_; }
     void updateTreeDetail(float cpuMs, float seconds);
                                                                              
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };

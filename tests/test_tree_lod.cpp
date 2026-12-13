@@ -41,7 +41,7 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
     }
 }
 
-TEST_CASE("middle live oaks carry lateral limbs and the close tree's hanging moss") {
+TEST_CASE("middle live oaks keep the close tree's hanging moss") {
     for (auto model : {gen::Model::LiveOakA, gen::Model::LiveOakB}) {
         const auto near = gen::plantMesh(model, 0), middle = gen::plantMesh(model, 1);
         const auto moss = [](const Vertex& v) {
@@ -49,9 +49,6 @@ TEST_CASE("middle live oaks carry lateral limbs and the close tree's hanging mos
         };
         REQUIRE(std::count_if(near.begin(), near.end(), moss) > 0);
         CHECK(std::count_if(near.begin(), near.end(), moss) == std::count_if(middle.begin(), middle.end(), moss));
-        CHECK(std::any_of(middle.begin(), middle.end(), [](const Vertex& v) {
-            return v.material == std::uint32_t(Material::Bark) && glm::length(glm::vec2(v.pos.x, v.pos.z)) > 2.f;
-        }));
     }
 }
 
@@ -62,9 +59,8 @@ TEST_CASE("tree quality responds to sustained work time and recovers without thr
     CHECK(detail.farDistance() > gen::kTreeFar * .98f);
     for (int i = 0; i < 1200; ++i) detail.sample(40, 1.f / 60);
     const float stressed = detail.farDistance();
-    CHECK(stressed >= gen::kTreeFar * .35f);
-    CHECK(stressed < gen::kTreeFar * .6f);
-    CHECK(detail.nearDistance() >= gen::kTreeNear * .5f);
+    CHECK(stressed == doctest::Approx(gen::kTreeFar * .6f));
+    CHECK(detail.nearDistance() == doctest::Approx(gen::kTreeNear * .6f));
     detail.sample(5, 1.f / 60);
     CHECK(detail.farDistance() < stressed + 1);
     for (int i = 0; i < 3600; ++i) detail.sample(5, 1.f / 60);

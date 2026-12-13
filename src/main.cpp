@@ -384,6 +384,8 @@ bool run(const Options& opt) {
     if (opt.play && opt.frames > 0) {
         const auto size = renderer.sceneSize();
         std::printf("final scene %dx%d%c", size.x, size.y, 10);
+        std::printf("adaptive tree distances %.0f / %.0f m, canopy end %.0f m%c", renderer.treeDetail().nearDistance(),
+                    renderer.treeDetail().farDistance(), gen::kTreeCanopyEnd, 10);
         gameplay.print("gameplay second half");
     }
     return shotOk && (!street || street->done());                                

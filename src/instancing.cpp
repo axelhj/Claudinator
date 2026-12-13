@@ -12,7 +12,7 @@
 
 namespace {
 
-float nearTreeBand(float distance) { return std::min(14.f, distance * .30f); }
+constexpr float kTreeFadeBand = 35.f;
 
 gl::Buffer makeBuffer(const void* data, std::size_t bytes, GLbitfield flags = 0) {
     GLuint id = 0;
@@ -207,16 +207,15 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         if (shadowPass && tree && d > 1000.0f) continue;
         if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
             continue;
-        const float nearBand = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : tree ? nearTreeBand(treeNear_) : gen::kPlantFade;
+        const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : tree ? kTreeFadeBand : gen::kPlantFade;
         const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : treeNear_) : gen::kPlantNear;
         const bool thinTrees = tree && !shadowPass;
-        const float farBand = thinTrees ? std::min(28.f, treeFar_ * .09f) : nearBand;
                                                                                         
                                                                                   
-        const bool wantNear = !(shadowPass && tree) && (tree || s.lod == 0) && d < nearMesh + nearBand;
-        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && far > treeFar_ - farBand);
-        const bool wantMid = (tree || s.lod < 2) && ((!tree && s.lod > 0) || far > nearMesh - nearBand || (shadowPass && tree)) &&
-                             (!thinTrees || d < treeFar_ + farBand);
+        const bool wantNear = !(shadowPass && tree) && (tree || s.lod == 0) && d < nearMesh + band;
+        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && far > treeFar_ - band);
+        const bool wantMid = (tree || s.lod < 2) && ((!tree && s.lod > 0) || far > nearMesh - band || (shadowPass && tree)) &&
+                             (!thinTrees || d < treeFar_ + band);
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;                                               
@@ -242,7 +241,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                     const float run = std::max(d - 1.42f * r, 0.0f);
                     const auto extent = glm::max(glm::abs(eye - bounds.min), glm::abs(eye - bounds.max));
                     // Below the side/top blend and before the canopy fade, the atlas is opaque.
-                    if (3.0f * rise * rise <= run * run && glm::dot(extent, extent) < 1200.f * 1200.f) continue;
+                    if (3.0f * rise * rise <= run * run && glm::dot(extent, extent) < gen::kTreeCanopyStart * gen::kTreeCanopyStart) continue;
                 }
                 if (phase < first || phase > first + int(atlas || mode == 5) ||
                     (!atlas && mode == 0 && cellOpacity >= .999f)) continue;
@@ -265,7 +264,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             glUniform1i(loc.fadeMode, mode);
             glUniform1f(loc.fade, weight);
             const bool farEdge = crossFar && !(crossNear && lod == 0);
-            const float edge = farEdge ? treeFar_ : nearMesh, band = farEdge ? farBand : nearBand;
+            const float edge = farEdge ? treeFar_ : nearMesh;
             glUniform2f(loc.fadeRange, edge - band, mode == 0 ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
@@ -290,7 +289,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
                         glGetUniformLocation(p, "uCellOpacity"), glGetUniformLocation(p, "uTransitionSide")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
-    glUniform2f(glGetUniformLocation(p, "uNearTreeFade"), treeNear_ - nearTreeBand(treeNear_), treeNear_ + nearTreeBand(treeNear_));
+    glUniform2f(glGetUniformLocation(p, "uNearTreeFade"), treeNear_ - kTreeFadeBand, treeNear_ + kTreeFadeBand);
     const std::size_t bends = std::min(bends_.size(), kBends);
     const GLint bendCount = glGetUniformLocation(p, "uBendCount");
     for (std::size_t i = 0; i < bends; ++i) {

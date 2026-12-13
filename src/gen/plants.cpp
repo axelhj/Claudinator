@@ -70,6 +70,9 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
     if (lod == 1 && hasImpostor(m)) {
         const auto detailed = plantMesh(m, 0);
         std::vector<std::size_t> cards;
+        glm::vec3 top(0);
+        for (const auto& v : detailed)
+            if (v.material == std::uint32_t(Material::Bark) && v.pos.y > top.y) top = v.pos;
         for (std::size_t i = 0; i + 5 < detailed.size(); i += 6) {
             const auto& v = detailed[i];
             const auto pattern = v.windowId & 15u;
@@ -78,15 +81,9 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
                  pattern == plant::kNeedles || pattern == plant::kFrond)) cards.push_back(i);
         }
         std::vector<Vertex> medium;
-        // Keep the species' low-poly limbs, registered to the detailed crown.
-        const auto coarse = m <= Model::BroadleafC ? broadleafTree(11 + int(m), 1) :
-            m <= Model::LiveOakB ? liveOak(21 + int(m) - int(Model::LiveOakA), 1) :
-            m <= Model::PalmC ? palmTree(31 + int(m) - int(Model::PalmA), 1) :
-                                pineTree(41 + int(m) - int(Model::PineA), 1);
-        for (const Vertex& v : treeFinish(coarse, m)) {
-            if (v.material == std::uint32_t(Material::Bark))
-                medium.push_back(v);
-        }
+        const plant::Brush bark{Material::Bark, {1, 1, 1}, m >= Model::PineA ? 1u : m >= Model::PalmA ? 2u : 0u};
+        const float radius = m == Model::LiveOakA || m == Model::LiveOakB ? 0.25f : 0.23f;
+        plant::tube(medium, {0, -0.4f, 0}, top, radius, radius * 0.2f, 8, bark);
         for (const Vertex& v : detailed)
             if (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == plant::kMoss)
                 medium.push_back(v);

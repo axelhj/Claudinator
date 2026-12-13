@@ -71,7 +71,8 @@ TEST_CASE("high flight shrinks the detailed rings and landing restores them") {
     CHECK(chooseLod(1250.0, kNone, 125.0) == 2);
     CHECK(chooseLod(0.0, kNone, 550.0) == 2);
     CHECK(chooseLod(1250.0, kNone, 550.0) == 2);
-    CHECK(chooseLod(2000.0, 2, 550.0) == kNone);
+    CHECK(chooseLod(4000.0, kNone, 550.0) == 2);
+    CHECK(chooseLod(4500.0, 2, 550.0) == kNone);
     CHECK(chooseLod(0.0, 2, 2.0) == 0);
     CHECK(chooseLod(2000.0, kNone, 2.0) == 2);
 }

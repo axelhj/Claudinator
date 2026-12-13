@@ -39,8 +39,8 @@ inline constexpr int kPlantLods = 3;
 inline constexpr double kPlantChunk = 64.0;                                                   
                                                                                     
 inline constexpr float kPlantNear = 120.0f;                         
-inline constexpr float kTreeNear = 52.0f, kTreeFar = 320.0f;
-inline constexpr float kTreeCanopyEnd = 1800.0f;
+inline constexpr float kTreeNear = 102.0f, kTreeFar = 850.0f;
+inline constexpr float kTreeCanopyStart = 3250.0f, kTreeCanopyEnd = 4200.0f;
                                                                                    
 inline constexpr float kShadowNear = 40.0f;
                                                                                    

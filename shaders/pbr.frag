@@ -221,7 +221,6 @@ void shadeMain() {
         // Vertex colours already contain the lower-card canopy shadow. No calculated lighting.
         vec3 pigment = moss ? vec3(0.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
         vec3 colour = vColor * pigment * leafShade;
-        if (leaf && !moss) colour *= 1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y);
         vec3 ray = vWorldPos - uCameraPos;
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(normalize(ray), length(ray)), fog) : colour), 1.0);
@@ -232,7 +231,7 @@ void shadeMain() {
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
         // The atlas stores approximate canopy shade; filtered edge normals must not dim it again.
-        vec3 colour = vColor * impostorAlbedo.rgb * (1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y));
+        vec3 colour = vColor * impostorAlbedo.rgb;
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
@@ -334,8 +333,6 @@ void shadeMain() {
     const vec3 kWrap = vec3(0.5, 0.25, 0.18);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     float shadow = leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
-    // Sunlight scattered through the crown softens self-shadow on leaves.
-    if (leaf && (vWindowId & 15u) != 4u) shadow = mix(0.26, 1.0, shadow);
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
