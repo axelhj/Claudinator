@@ -274,8 +274,8 @@ double Island::landHeight(const Site& site, Shared& s) const {
                     const double knoll = glm::smoothstep(-0.05, 0.5, n);
                     const double district = noise::fbm(rng::hash(seed_, 171), xz / 5200.0, 2);
                     const double rolling = glm::smoothstep(-0.15, 0.30, district);
-                    s.plain += away * rolling * (2.1 * kPlainHills * knoll * knoll +
-                                                   7.0 * noise::fbm(rng::hash(seed_, 18), xz / 450.0, 2));
+                    const double rise = 32.0 * rolling * knoll * knoll * knoll * glm::smoothstep(6000.0, 12000.0, glm::length(xz));
+                    s.plain += away * (kPlainHills * knoll * knoll + rise + 4.0 * noise::fbm(rng::hash(seed_, 18), xz / 450.0, 2));
                 }
             }
             return s.plain;
