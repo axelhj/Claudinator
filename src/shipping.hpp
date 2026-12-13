@@ -1,4 +1,4 @@
-// Timetabled boats use closed water routes without running rigid-body simulation.
+                                                                                  
 #pragma once
 
 #include "vehicle_draw.hpp"
@@ -39,4 +39,4 @@ private:
     std::vector<BoatRoute> routes_;
 };
 
-}  // namespace sea
+}                  

@@ -41,7 +41,7 @@ bool Play::toggleCar(float reach) {
         return feet.has_value();
     }
     if (!cars_.driving() && planes_.enter(player_->position())) return true;
-    if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {  // up to the roof, or down
+    if (const auto to = cars_.driving() ? std::nullopt : planes_.lift(player_->feet())) {                            
         player_->teleport(*to + glm::vec3(0.0f, 0.05f, 0.0f));
         return true;
     }
@@ -89,7 +89,7 @@ void Play::updateBoarding(float dt) {
     if (!board_) return;
     const phys::Vehicle& car = *cars_.driven();
     const glm::mat4 body = car.body(world_.alpha());
-    // Start the walk from where the player stands once the car has braked.
+                                                                           
     if (!board_->seated() && !boardingStarted_) {
         if (glm::length(car.velocity()) >= 1.0f) return;
         boardingStarted_ = true;
@@ -243,7 +243,7 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     }
     std::vector<glm::mat4> skin;
     anim::skinMatrices(people_->rig(variant), nodes, glm::mat4(1.0f), skin);
-    skin.push_back(glm::mat4(0.0f));  // item stowed while driving
+    skin.push_back(glm::mat4(0.0f));                              
     inCar(body, person, skin, feet, out);
 }
 
@@ -298,7 +298,7 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         }
         return true;
     }
-    if (doll_) {  // from the parts, relative to the hips
+    if (doll_) {                                         
         std::vector<glm::mat4> nodes;
         doll_->nodes(nodes);
         const glm::vec3 o = doll_->hips();

@@ -1,4 +1,4 @@
-// randomLook: everyday outfits for a sunny coastal town, sporty, casual and smart.
+                                                                                   
 #include "anim/human_mesh.hpp"
 
 #include "rng.hpp"
@@ -11,7 +11,7 @@ namespace anim {
 
 namespace {
 
-glm::vec3 lin(int r, int g, int b) {  // sRGB bytes -> linear
+glm::vec3 lin(int r, int g, int b) {                         
     const auto f = [](int c) { return std::pow(float(c) / 255.0f, 2.2f); };
     return {f(r), f(g), f(b)};
 }
@@ -34,7 +34,7 @@ glm::vec3 colour(Rng& r, std::initializer_list<glm::vec3> from) {
     return *(from.begin() + i);
 }
 
-}  // namespace
+}              
 
 Look randomLook(std::uint64_t seed, Sex sex) {
     Rng r(seed);
@@ -63,20 +63,20 @@ Look randomLook(std::uint64_t seed, Sex sex) {
     l.shoes = Shoes::Sneakers;
     l.shoeColor = colour(r, {white, white, black, grey});
     switch (style) {
-        case 0:  // sporty: track jacket and pants with stripes
+        case 0:                                                
             l.top = Top::TrackJacket, l.bottom = Bottom::TrackPants;
             l.topColor = l.bottomColor = colour(r, {black, navy, red, green, teal, grey});
             l.accent = colour(r, {white, white, mustard});
             if (r.chance(0.4f)) l.bottomColor = black;
             break;
-        case 1:  // jeans and a buttoned flannel shirt
+        case 1:                                       
             l.top = Top::Flannel, l.bottom = Bottom::Jeans;
             l.topColor = colour(r, {red, green, navy, lin(130, 40, 30), lin(60, 70, 110)});
             l.bottomColor = colour(r, {denim, darkDenim});
             l.shoes = r.chance(0.6f) ? Shoes::Boots : Shoes::Sneakers;
             if (l.shoes == Shoes::Boots) l.shoeColor = colour(r, {brown, lin(70, 45, 25), black});
             break;
-        case 2: {  // casual: tee or polo with jeans, chinos or shorts
+        case 2: {                                                     
             l.top = r.chance(0.5f) ? Top::Tee : Top::Polo;
             if (f && r.chance(0.4f)) l.top = Top::Blouse;
             l.topColor = colour(r, {white, black, sky, coral, mustard, grey, teal, pink, lilac, olive});
@@ -86,26 +86,26 @@ Look randomLook(std::uint64_t seed, Sex sex) {
                                                       : colour(r, {khaki, navy, grey, cream, olive});
             break;
         }
-        case 3:  // smart: blazer over a shirt, trousers, leather shoes
+        case 3:                                                        
             l.top = Top::Blazer, l.bottom = Bottom::Chinos;
             l.topColor = colour(r, {navy, black, grey, lin(70, 70, 75), lin(95, 75, 55)});
             l.bottomColor = r.chance(0.7f) ? l.topColor : colour(r, {khaki, grey, black});
             l.accent = colour(r, {white, white, sky});
             l.shoes = Shoes::Smart, l.shoeColor = colour(r, {black, brown});
             break;
-        case 4:  // summer: tee and shorts
+        case 4:                           
             l.top = Top::Tee, l.bottom = Bottom::Shorts;
             l.topColor = colour(r, {white, coral, sky, mustard, teal, red, green});
             l.bottomColor = colour(r, {khaki, navy, denim, olive, grey});
             break;
-        case 5:  // chinos and a polo, or a blouse
+        case 5:                                   
             l.top = f ? Top::Blouse : Top::Polo, l.bottom = Bottom::Chinos;
             l.topColor = colour(r, {white, cream, sky, pink, navy, lilac});
             l.bottomColor = colour(r, {khaki, navy, cream, black});
             l.shoes = r.chance(0.5f) ? Shoes::Smart : Shoes::Sneakers;
             if (l.shoes == Shoes::Smart) l.shoeColor = colour(r, {brown, black});
             break;
-        default:  // a dress, or a skirt with a blouse
+        default:                                      
             l.top = r.chance(0.6f) ? Top::Dress : Top::Blouse;
             l.bottom = Bottom::Skirt;
             l.topColor = colour(r, {coral, sky, lilac, white, mustard, teal, red, navy, pink});
@@ -120,4 +120,4 @@ Look randomLook(std::uint64_t seed, Sex sex) {
     return l;
 }
 
-}  // namespace anim
+}                   

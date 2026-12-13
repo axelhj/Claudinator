@@ -19,7 +19,7 @@ gl::Texture makeArray(GLenum format, int levels, int layers) {
     return gl::Texture(id);
 }
 
-}  // namespace
+}              
 
 bool Impostors::bake(const std::string& shaderDir, const Instancing& plants, GLuint materialAlbedo) {
     std::string log;
@@ -54,7 +54,7 @@ bool Impostors::bake(const std::string& shaderDir, const Instancing& plants, GLu
     glUniform3f(uniform("uOffset"), 0.0f, 0.0f, 0.0f);
     glUniform3f(uniform("uTint"), 1.0f, 1.0f, 1.0f);
     const glm::mat3 sideView(1.0f);
-    const glm::mat3 topView(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(0, -1, 0));  // n -> (x, -z, y)
+    const glm::mat3 topView(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(0, -1, 0));                    
     for (int m = 0; m < gen::kModelCount; ++m) {
         if (!gen::hasImpostor(gen::Model(m))) continue;
         const gen::ImpostorFrame f = gen::impostorFrame(gen::plantMesh(gen::Model(m), 0));
@@ -67,7 +67,7 @@ bool Impostors::bake(const std::string& shaderDir, const Instancing& plants, GLu
                 std::fprintf(stderr, "impostor framebuffer incomplete\n");
                 std::abort();
             }
-            // Mip filtering premultiplies both textures by coverage.
+                                                                     
             constexpr float empty[4] = {0.0f, 0.0f, 0.0f, 0.0f};
             const float depth = 1.0f;
             glClearNamedFramebufferfv(fbo_.get(), GL_COLOR, 0, empty);

@@ -1,10 +1,10 @@
 #version 460 core
-// Averages the half-size cloud march (src/cloud_pass.hpp) over 3x3 texels with binomial
-// weights, each counted by how near its march limit is to this texel's: the per-pixel step
-// jitter turns smooth, while clouds keep to building and hill edges.
+                                                                                        
+                                                                                           
+                                                                     
 
-layout(binding = 10) uniform sampler2D uClouds;  // rgb light, a transmittance
-layout(binding = 11) uniform sampler2D uLimit;   // march limit (m)
+layout(binding = 10) uniform sampler2D uClouds;                               
+layout(binding = 11) uniform sampler2D uLimit;                     
 
 out vec4 oColor;
 

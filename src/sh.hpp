@@ -1,6 +1,6 @@
-// Spherical harmonics, bands 0-2, for diffuse sky light (pure, no GL). Sky::bake reads back a
-// small mip of the environment cubemap; project() turns it into 9 RGB radiance coefficients and
-// toIrradiance() convolves them with the cosine lobe, so pbr.frag gets ambient light cheaply.
+                                                                                              
+                                                                                                
+                                                                                              
 #pragma once
 
 #include <glm/glm.hpp>
@@ -13,8 +13,8 @@ namespace sh {
 
 using Coeffs = std::array<glm::vec3, 9>;
 
-// Unit direction through (u, v) in [-1, 1] on cube face `face` (+X, -X, +Y, -Y, +Z, -Z), in the
-// GL cube-map convention: v = -1 is the face's first row. Must match faceDir() in bake_sky.frag.
+                                                                                                
+                                                                                                 
 inline glm::vec3 cubeDir(int face, float u, float v) {
     switch (face) {
         case 0: return glm::normalize(glm::vec3(1.0f, -v, -u));
@@ -26,7 +26,7 @@ inline glm::vec3 cubeDir(int face, float u, float v) {
     }
 }
 
-// Real SH basis for a unit direction. Order and constants must match skyIrradiance() in pbr.frag.
+                                                                                                  
 inline std::array<float, 9> basis(glm::vec3 d) {
     return {0.282095f,
             0.488603f * d.y,
@@ -39,8 +39,8 @@ inline std::array<float, 9> basis(glm::vec3 d) {
             0.546274f * (d.x * d.x - d.y * d.y)};
 }
 
-// Radiance SH from 6 square faces of size x size texels (face-major, then rows, then columns;
-// alpha ignored). Each texel is weighted by the solid angle it covers.
+                                                                                              
+                                                                       
 inline Coeffs project(const std::vector<glm::vec4>& texels, int size) {
     Coeffs c{};
     float total = 0.0f;
@@ -57,15 +57,15 @@ inline Coeffs project(const std::vector<glm::vec4>& texels, int size) {
             }
         }
     }
-    const float scale = 4.0f * 3.14159265f / total;  // weights sum to the full sphere
+    const float scale = 4.0f * 3.14159265f / total;                                   
     for (glm::vec3& k : c) k *= scale;
     return c;
 }
 
-// Convolves radiance SH with the clamped cosine and divides by pi, so evaluate() gives
-// irradiance / pi: the light a white Lambert surface facing n reflects.
+                                                                                       
+                                                                        
 inline Coeffs toIrradiance(Coeffs c) {
-    constexpr float kBand[3] = {1.0f, 2.0f / 3.0f, 0.25f};  // A_l / pi
+    constexpr float kBand[3] = {1.0f, 2.0f / 3.0f, 0.25f};             
     for (int k = 0; k < 9; ++k) c[k] *= kBand[k == 0 ? 0 : k < 4 ? 1 : 2];
     return c;
 }
@@ -77,4 +77,4 @@ inline glm::vec3 evaluate(const Coeffs& c, glm::vec3 n) {
     return sum;
 }
 
-}  // namespace sh
+}                 

@@ -1,4 +1,4 @@
-// Policy for neighbourhood density, building mix and district adjacency.
+                                                                         
 #pragma once
 
 #include "gen/building.hpp"
@@ -21,4 +21,4 @@ public:
 
 const CityPlan& defaultCityPlan();
 
-}  // namespace town
+}                   

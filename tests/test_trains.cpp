@@ -25,11 +25,11 @@ TEST_CASE("trains: about a minute apart each way, stopping kDwell at every stati
         const double headway = trains.period(dir) / trains.perDirection(dir);
         CHECK(headway > 45.0);
         CHECK(headway < 80.0);
-        // A loop at under 300 km/h, with every stop.
+                                                     
         CHECK(trains.period(dir) > rail.length() / Trains::kTop + rail.stations.size() * Trains::kDwell);
     }
-    // Follow every train for a while at 0.5 s steps: speed and acceleration within bounds, the
-    // stops kDwell long with the train's middle at a station's middle, and the gap ahead clear.
+                                                                                               
+                                                                                                
     std::vector<double> lastHead, lastSpeed;
     std::vector<double> stoppedFor(trains.trains().size(), 0.0), since(trains.trains().size(), -1.0);
     int stops = 0;
@@ -60,7 +60,7 @@ TEST_CASE("trains: about a minute apart each way, stopping kDwell at every stati
                 }
                 stoppedFor[i] = 0.0;
             }
-            double gap = 1e18;  // to the train ahead on its track: never within a train length
+            double gap = 1e18;                                                                 
             for (std::size_t j = 0; j < ts.size(); ++j) {
                 if (j == i || ts[j].dir != t.dir) continue;
                 double g = t.dir * (ts[j].head - t.head);
@@ -87,20 +87,20 @@ TEST_CASE("trains: cars follow the right-hand track, couple up, and a stopped tr
                 const Trains::Pose p = trains.car(t, c);
                 const double s = rail.arcNear({p.pos.x, p.pos.z}, 30.0);
                 REQUIRE(s >= 0.0);
-                // On the right of the line as it runs: the track kRailTrack off (the car's middle
-                // on the chord between its bogies, so a little inside a curve: 0.6 m at R 145 m,
-                // a little more on the tightest).
+                                                                                                  
+                                                                                                 
+                                                  
                 const glm::dvec2 off = glm::dvec2(p.pos.x, p.pos.z) - rail.at(s);
                 CHECK(std::abs(glm::length(off) - town::kRailTrack) < 0.9);
-                CHECK(glm::dot(off, rail.normal(s)) * t.dir > 0.0);  // normal(): right of the line's direction
+                CHECK(glm::dot(off, rail.normal(s)) * t.dir > 0.0);                                            
                 CHECK(std::abs(p.pos.y - (rail.heightAt(s) + Trains::kRailTop)) < 0.2);
-                if (c + 1 < gen::kTrainCars) {  // the next car's coupling right behind this one's
+                if (c + 1 < gen::kTrainCars) {                                                    
                     const Trains::Pose q = trains.car(t, c + 1);
                     const glm::vec3 fq = c + 1 == gen::kTrainCars - 1 ? -q.rot[2] : q.rot[2];
                     const glm::vec3 fp = c == gen::kTrainCars - 1 ? -p.rot[2] : p.rot[2];
                     const glm::vec3 back = glm::vec3(p.pos) - fp * (gen::kCarLength * 0.5f);
                     const glm::vec3 front = glm::vec3(q.pos) + fq * (gen::kCarLength * 0.5f);
-                    CHECK(glm::distance(back, front) < gen::kCarGap + 1.2f);  // ends splay on curves
+                    CHECK(glm::distance(back, front) < gen::kCarGap + 1.2f);                         
                 }
             }
             if (t.stopped >= 0) {
@@ -109,13 +109,13 @@ TEST_CASE("trains: cars follow the right-hand track, couple up, and a stopped tr
                 const auto near = trains.doorNear(door, 1.0f);
                 REQUIRE(near);
                 CHECK(near->first == int(i));
-                // The door's foot is over the platform: outside the track, at its height.
+                                                                                          
                 const double s = rail.arcNear({door.x, door.z}, 30.0);
                 const double out = glm::length(glm::dvec2(door.x, door.z) - rail.at(s));
                 CHECK(out > town::kRailTrack + 1.6);
                 CHECK(out < town::kRailTrack + 6.0);
                 CHECK(door.y == doctest::Approx(rail.heightAt(s) + 0.76).epsilon(0.004));
-                CHECK_FALSE(trains.hit(door + glm::vec3(0.0f, 0.9f, 0.0f), 0.3f));  // standing: harmless
+                CHECK_FALSE(trains.hit(door + glm::vec3(0.0f, 0.9f, 0.0f), 0.3f));                       
             }
         }
     }

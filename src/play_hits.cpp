@@ -1,4 +1,4 @@
-// Play's hits: the player knocked over by cars, and shots (see play.hpp).
+                                                                          
 #include "play.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -70,7 +70,7 @@ void Play::explosions() {
     }
 }
 
-// Lying until still (at least a moment), then up where the body lies.
+                                                                      
 void Play::updateDoll(float dt) {
     if (!doll_ || health_ <= 0.0f) return;
     dollTime_ += dt;
@@ -94,7 +94,7 @@ bool Play::shootNearest() {
     int best = -1;
     float bestD = 60.0f;
     glm::vec3 dir(0.0f);
-    for (int i = 0; i < crowd_->count(); ++i) {  // the nearest one in sight
+    for (int i = 0; i < crowd_->count(); ++i) {                             
         if (crowd_->walker(i).down()) continue;
         const glm::vec2 p = crowd_->walker(i).pos();
         const float d = glm::distance(p, glm::vec2(from.x, from.z));

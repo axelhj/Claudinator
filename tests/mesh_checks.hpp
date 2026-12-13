@@ -1,4 +1,4 @@
-// Mesh validity checks shared by the mesh and generator tests.
+                                                               
 #pragma once
 
 #include "scene.hpp"
@@ -23,8 +23,8 @@ inline float triArea(const Vertex& a, const Vertex& b, const Vertex& c) {
     return 0.5f * glm::length(triCross(a, b, c));
 }
 
-// Whole triangles, no degenerate ones, unit normals that agree with the winding (dot >=
-// minDot: ~1 for flat faces, lower for smooth shading), finite uvs.
+                                                                                        
+                                                                    
 inline void checkValid(const std::vector<Vertex>& v, float minDot = 0.999f) {
     REQUIRE(v.size() % 3 == 0);
     REQUIRE(!v.empty());
@@ -45,7 +45,7 @@ inline void checkValid(const std::vector<Vertex>& v, float minDot = 0.999f) {
     CHECK(bad == 0);
 }
 
-// Sum of area vectors: zero for a closed surface.
+                                                  
 inline glm::vec3 netArea(const std::vector<Vertex>& v) {
     glm::vec3 s{0.0f};
     forEachTriangle(v, [&](const Vertex& a, const Vertex& b, const Vertex& c) {
@@ -54,7 +54,7 @@ inline glm::vec3 netArea(const std::vector<Vertex>& v) {
     return s;
 }
 
-// Enclosed volume by the divergence theorem (positive when normals point out).
+                                                                               
 inline float volume(const std::vector<Vertex>& v) {
     double s = 0.0;
     forEachTriangle(v, [&](const Vertex& a, const Vertex& b, const Vertex& c) {
@@ -63,7 +63,7 @@ inline float volume(const std::vector<Vertex>& v) {
     return float(s);
 }
 
-// Convex solids: every face points away from an interior point.
+                                                                
 inline void checkOutward(const std::vector<Vertex>& v, glm::vec3 inside) {
     int bad = 0;
     forEachTriangle(v, [&](const Vertex& a, const Vertex& b, const Vertex& c) {
@@ -72,4 +72,4 @@ inline void checkOutward(const std::vector<Vertex>& v, glm::vec3 inside) {
     CHECK(bad == 0);
 }
 
-}  // namespace mesh_checks
+}                          

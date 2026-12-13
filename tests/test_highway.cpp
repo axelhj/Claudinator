@@ -23,7 +23,7 @@ std::vector<double> arcs(const Road& r) {
     return at;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("highway: a main road into town, over the streets it crosses on a viaduct, no junctions there") {
     for (std::uint64_t seed : {42ull, 7ull}) {
@@ -39,22 +39,22 @@ TEST_CASE("highway: a main road into town, over the streets it crosses on a viad
         CHECK(h.hood < 0);
         int highways = 0;
         for (const Road& r : net.roads) highways += r.kind == RoadKind::Highway && r.town == 0;
-        CHECK(highways == 1);  // the town's (more lead to other towns: towns.hpp)
+        CHECK(highways == 1);                                                     
         const std::vector<double> at = arcs(h);
         CHECK(v.s0 >= 10.0);
         CHECK(v.s1 <= at.back() - 10.0);
         CHECK((v.s0 < v.a0 && v.a0 < v.a1 && v.a1 < v.s1));
         REQUIRE(!v.under.empty());
-        // Every road crossing the stretch crosses under the plateau, without a shared point.
+                                                                                             
         int under = 0;
         for (std::size_t j = 0; j < net.roads.size(); ++j) {
             if (j == v.road) continue;
             const Road& o = net.roads[j];
             for (const glm::dvec2& q : o.pts) {
                 const double s = arcLength(h, q);
-                bool on = false;  // a shared point (not one that merely lies within mm of the line)
+                bool on = false;                                                                    
                 for (const glm::dvec2& hp : h.pts) on = on || glm::length(q - hp) < 1e-6;
-                if (on) CHECK_FALSE(v.over(s));  // junctions only off the stretch
+                if (on) CHECK_FALSE(v.over(s));                                   
             }
             for (std::size_t k = 1; k < h.pts.size(); ++k)
                 for (std::size_t m = 1; m < o.pts.size(); ++m)
@@ -75,7 +75,7 @@ TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and b
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
     const Road& h = net.roads[v.road];
-    // Clearance under the girders at every street passing under.
+                                                                 
     for (std::size_t j = 0; j < net.roads.size(); ++j) {
         const Road& o = net.roads[j];
         if (j == v.road) continue;
@@ -85,7 +85,7 @@ TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and b
                     const glm::dvec2 p = glm::mix(h.pts[k - 1], h.pts[k], x->x);
                     const double s = arcLength(h, p);
                     if (!v.over(s)) continue;
-                    // Across the street's whole corridor, under the whole deck width.
+                                                                                      
                     for (double off = -o.halfCorridor(); off <= o.halfCorridor(); off += 1.0) {
                         const glm::dvec2 d = glm::normalize(o.pts[m] - o.pts[m - 1]), q = p + glm::dvec2(-d.y, d.x) * off;
                         const double hs = arcLength(h, q);
@@ -93,8 +93,8 @@ TEST_CASE("highway: the deck ramps on gentle grades to 6 m over the street and b
                     }
                 }
     }
-    // Smooth: grades at most 7 % (on ground running straight between the feet), no step at
-    // the feet.
+                                                                                           
+                
     const auto even = [&](double s) { return v.h0 + (v.h1 - v.h0) * (s - v.s0) / (v.s1 - v.s0); };
     double steepest = 0.0, last = 0.0;
     for (double s = v.s0 - 20.0; s <= v.s1 + 20.0; s += 2.0) {
@@ -126,7 +126,7 @@ TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets ru
     }
     const grid::CellCoord cell = grid::cellAt(p.x, p.y);
     const double ground = plan.island().ground(p);
-    // Asphalt both up on the deck and down on the street, near the crossing.
+                                                                             
     std::vector<Vertex> roads;
     gen::addRoads(roads, plan, cell, 0);
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -138,7 +138,7 @@ TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets ru
     }
     CHECK(high);
     CHECK(low);
-    // The structure: walls, fascia and soffit, closed meshes at every LOD.
+                                                                           
     std::size_t total = 0;
     for (int lod = 0; lod < 3; ++lod)
         for (int dz = -1; dz <= 1; ++dz)
@@ -149,7 +149,7 @@ TEST_CASE("highway: road meshes, structure and lanes follow the deck; streets ru
                 total += s3.size();
             }
     CHECK(total > 300);
-    // Lanes: the highway's at deck height over the street, the street's at the ground.
+                                                                                       
     const traffic::Lanes lanes = traffic::buildLanes(plan);
     int deck = 0, street = 0;
     for (std::size_t i = 0; i < lanes.lanes.size(); ++i) {
@@ -193,7 +193,7 @@ TEST_CASE("highway: piers about 30 m apart, clear of the roads beneath; less at 
                     CHECK(segmentDistance(c + n * off, o.pts[m - 1], o.pts[m]) >= o.halfCorridor() + kColumnRadius);
             }
     }
-    // Junctions (its two ends at least) leave gaps in the median.
+                                                                  
     CHECK(v.junctions.size() >= 2);
     std::size_t count[3] = {0, 0, 0};
     for (int z = -2; z <= 3; ++z)
@@ -215,7 +215,7 @@ TEST_CASE("highway: traffic drives over the viaduct and under it on the street")
     const RoadNet& net = plan.roads();
     const Viaduct& v = net.viaducts[0];
     const Road& h = net.roads[v.road];
-    // The street crossing under, and its direction.
+                                                    
     glm::dvec2 p(0.0), along(0.0);
     for (std::size_t j = 0; j < net.roads.size() && along == glm::dvec2(0.0); ++j)
         for (std::size_t k = 1; j != v.road && k < h.pts.size(); ++k)
@@ -235,8 +235,8 @@ TEST_CASE("highway: traffic drives over the viaduct and under it on the street")
     const traffic::Lanes lanes = traffic::buildLanes(plan);
     const glm::dvec2 hd = glm::normalize(h.pts.back() - h.pts.front());
 
-    // Each car starts up to 30 m before the crossing on the lane passing it; returns the lowest
-    // and highest it was within 10 m of the crossing (in plan), and whether it stayed upright.
+                                                                                                
+                                                                                               
     const auto drive = [&](glm::dvec2 dir, double& lo, double& hi) {
         double s = 0.0;
         const int lane = lanes.nearest(p, dir, 10.0, s);
@@ -266,10 +266,10 @@ TEST_CASE("highway: traffic drives over the viaduct and under it on the street")
     double lo = 0.0, hi = 0.0;
     CHECK(drive(hd, lo, hi));
     MESSAGE("over: ", lo - ground, " .. ", hi - ground, " m above the ground");
-    CHECK(lo > ground + kClearance + kDeckDepth - 0.5);  // on the deck the whole way past
+    CHECK(lo > ground + kClearance + kDeckDepth - 0.5);                                   
     CHECK(drive(along, lo, hi));
     MESSAGE("under: ", lo - ground, " .. ", hi - ground, " m above the ground");
-    CHECK(hi < ground + 2.0);  // on the street, under the deck
+    CHECK(hi < ground + 2.0);                                  
     CHECK(lo > ground - 1.0);
 }
 
@@ -286,12 +286,12 @@ TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over
             const Road& r = net.roads[v.road];
             const double len = glm::length(r.pts.back() - r.pts.front());
             CHECK(v.s1 == doctest::Approx(len));
-            // Both ends shared with the link's other parts.
+                                                            
             for (const glm::dvec2 end : {r.pts.front(), r.pts.back()}) {
                 int shared = 0;
                 for (const Road& o : net.roads)
                     shared += &o != &r && !o.grade.empty() && std::find(o.pts.begin(), o.pts.end(), end) != o.pts.end();
-                CHECK(shared >= 1);  // regional highway junctions may branch at a bridge approach
+                CHECK(shared >= 1);                                                               
             }
             const glm::dvec2 d = (r.pts.back() - r.pts.front()) / len;
             double prev = v.top(0.0, roadHeight(island, r.pts.front())), steepest = 0.0;
@@ -309,7 +309,7 @@ TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over
             }
             MESSAGE("bridge " << int(len) << " m, " << sea * 8 << " m over the sea, steepest " << steepest << ", " << v.piers.size() << " piers");
             CHECK(sea * 8 > 1500);
-            CHECK(steepest < 0.11);  // the ramps land on hilly ground
+            CHECK(steepest < 0.11);                                   
             REQUIRE(v.pylons.size() == 2);
             CHECK(v.pylons[1] - v.pylons[0] == doctest::Approx(kMainSpan));
             for (const double s : v.pylons) CHECK(island.shore(r.pts.front() + d * s) < 0.0);

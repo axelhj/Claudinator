@@ -92,3 +92,21 @@ TEST_CASE("the garage connects four driveable decks with ramps and parks cars on
         CHECK(car.body(1.0f)[1].y > 0.8f);
     }
 }
+
+TEST_CASE("parking footprint rejects crossing roads but permits a frontage access") {
+    town::Plot plot; plot.centre = {0,0}; plot.front = {0,1}; plot.size = {30,40};
+    plot.parking = town::ParkingUse::Surface;
+    town::RoadNet roads;
+    roads.roads.push_back({town::RoadKind::Street,8,2,-1,false,{{-50,0},{50,0}}});
+    CHECK_FALSE(town::parkingClearOfRoads(plot, roads));
+    roads.roads.back().pts = {{-50,24},{50,24}};
+    CHECK(town::parkingClearOfRoads(plot, roads));
+}
+TEST_CASE("seed42 parking stays clear of the final road network") {
+    const town::Plan plan(42);
+    int lots = 0;
+    for (const auto& plot : plan.plots()) if (plot.parking != town::ParkingUse::None) {
+        ++lots; CHECK(town::parkingClearOfRoads(plot, plan.roads()));
+    }
+    CHECK(lots > 0);
+}

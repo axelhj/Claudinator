@@ -4,7 +4,7 @@
 
 namespace {
 bool near(glm::vec3 a, glm::vec3 b) { return glm::length(a - b) < 1e-4f; }
-}  // namespace
+}              
 
 TEST_CASE("camera at yaw 0 looks along -Z with +X to the right") {
     Camera c;
@@ -36,7 +36,7 @@ TEST_CASE("the camera view stays finite even when the aircraft points straight u
 TEST_CASE("walk mode stays at eye height and ignores pitch") {
     Camera c;
     c.walk = true;
-    c.pitch = -1.0f;  // looking down
+    c.pitch = -1.0f;                 
     CameraInput in;
     in.move.z = 1.0f;
     c.update(in, 1.0f);
@@ -69,7 +69,7 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
     CHECK(windowSize({2560, 1400}, false) == glm::ivec2(1920, 1080));
     CHECK(windowSize({2560, 1400}, true) == glm::ivec2(1280, 720));
     CHECK(windowSize({0, 0}, false) == glm::ivec2(1920, 1080));
-    const glm::ivec2 small = windowSize({1920, 1040}, false);  // a 1080p screen less its task bar
+    const glm::ivec2 small = windowSize({1920, 1040}, false);                                     
     CHECK(small.y <= 1040 - 48);
     CHECK(small.x <= 1920);
     CHECK(float(small.x) / float(small.y) == doctest::Approx(16.0f / 9.0f).epsilon(0.01));
@@ -84,7 +84,7 @@ TEST_CASE("window size: 1920x1080 to play, shrunk to fit a small display; shots 
 
 TEST_CASE("car cameras: first person inside, side beside, roadside waits then moves on") {
     const glm::vec3 half(0.9f, 0.75f, 2.3f);
-    // A car at x = 0 driving along -z (turned 180 degrees: its +z ahead is world -z) at 15 m/s.
+                                                                                                
     const auto body = [](float z) {
         return glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, z)) * glm::rotate(glm::mat4(1.0f), 3.14159265f, glm::vec3(0, 1, 0));
     };
@@ -95,8 +95,8 @@ TEST_CASE("car cameras: first person inside, side beside, roadside waits then mo
     CHECK(std::abs(c.pos.x) < half.x);
     CHECK(c.pos.y > half.y);
     CHECK(c.pos.y < 2.0f * half.y);
-    CHECK(c.yaw == doctest::Approx(0.0f).epsilon(0.01));  // along -z
-    c.update(body(0.0f), half, vel, {200.0f, 0.0f}, 0.016f, {});  // mouse right: looks right (+x)
+    CHECK(c.yaw == doctest::Approx(0.0f).epsilon(0.01));             
+    c.update(body(0.0f), half, vel, {200.0f, 0.0f}, 0.016f, {});                                  
     CHECK(c.yaw > 0.3f);
 
     c.select(CarCamera::View::Side);
@@ -107,14 +107,14 @@ TEST_CASE("car cameras: first person inside, side beside, roadside waits then mo
     c.select(CarCamera::View::Roadside);
     c.update(body(0.0f), half, vel, {}, 0.016f, {});
     const glm::vec3 first = c.pos;
-    CHECK(first.z < -20.0f);              // ahead
-    CHECK(first.x > 5.0f);                // right of its way
-    CHECK(std::abs(std::remainder(c.yaw - 3.14159f, 6.2831853f)) < 0.6f);  // looking back at the car
+    CHECK(first.z < -20.0f);                      
+    CHECK(first.x > 5.0f);                                   
+    CHECK(std::abs(std::remainder(c.yaw - 3.14159f, 6.2831853f)) < 0.6f);                            
     for (float z = 0.0f; z > -40.0f; z -= 1.0f) c.update(body(z), half, vel, {}, 0.066f, {});
-    CHECK(c.pos == first);                // waits while it passes
+    CHECK(c.pos == first);                                        
     c.update(body(-80.0f), half, vel, {}, 0.066f, {});
-    CHECK(c.pos.z < -100.0f);             // past and on: a new point ahead
-    // A wall 5 m away: the point stays this side of it.
+    CHECK(c.pos.z < -100.0f);                                              
+                                                        
     c.select(CarCamera::View::Roadside);
     c.update(body(0.0f), half, vel, {}, 0.016f, [](glm::vec3, glm::vec3, float) { return 5.0f; });
     CHECK(glm::distance(c.pos, glm::vec3(0.0f, CarCamera::kHeight, 0.0f)) < 5.0f);
@@ -146,25 +146,25 @@ TEST_CASE("roadside camera keeps a planted point through low-speed drift and cel
 }
 
 TEST_CASE("vehicle cameras: first person at the given eye (a cockpit, a cab), turned with the body") {
-    // A plane pitched 30 degrees nose up at (100, 50, 0), its pilot's eye 2.3 m up, 4.7 m ahead.
+                                                                                                 
     const glm::mat4 body = glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 50.0f, 0.0f)) *
                            glm::rotate(glm::mat4(1.0f), -0.5235988f, glm::vec3(1, 0, 0));
     CarCamera c;
     c.select(CarCamera::View::FirstPerson);
     c.update(body, {0.9f, 0.8f, 7.4f}, {0.0f, 50.0f, 86.0f}, {}, 0.016f, {}, glm::vec3(0.0f, 2.3f, 4.7f));
     CHECK(near(c.pos, glm::vec3(body * glm::vec4(0.0f, 2.3f, 4.7f, 1.0f))));
-    CHECK(c.pitch == doctest::Approx(0.5235988f).epsilon(0.01));  // looking where the nose points
+    CHECK(c.pitch == doctest::Approx(0.5235988f).epsilon(0.01));                                  
 }
 
 TEST_CASE("follow camera, manual (first person on foot): moving sideways doesn't swing it") {
     FollowCamera f;
     f.manual = true;
     f.update({0, 0, 0}, {}, 0.0f, {}, 0.016f, {});
-    for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});  // strafing right
+    for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});                   
     CHECK(f.yaw == doctest::Approx(0.0f));
     f.manual = false;
     for (int i = 0; i < 300; ++i) f.update({0, 0, 0}, {5.0f, 0.0f, 0.0f}, 0.0f, {}, 0.016f, {});
-    CHECK(f.yaw > 0.5f);  // third person swings behind the travel
+    CHECK(f.yaw > 0.5f);                                          
 }
 
 TEST_CASE("population: spawns outside the final camera, with room for the actor") {
@@ -176,7 +176,7 @@ TEST_CASE("population: spawns outside the final camera, with room for the actor"
     CHECK(normal.hidden(at({0, 0, 50}), 1.5f));
     CHECK(normal.hidden(at({45, 0, -50}), 1.5f));
     CHECK_FALSE(wide.hidden(at({45, 0, -50}), 1.5f));
-    CHECK_FALSE(normal.hidden(at({34, 0, -50}), 5.0f));  // a car can straddle the screen edge
+    CHECK_FALSE(normal.hidden(at({34, 0, -50}), 5.0f));                                       
 
     camera.lookAt(at({0, -50, 20}));
     CHECK_FALSE(SpawnView(camera, 1.0f).hidden(at({0, -50, 20}), 1.5f));

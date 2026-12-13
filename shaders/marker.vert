@@ -1,6 +1,6 @@
 #version 460 core
-// Mission markers (markers.cpp): positions (render space) and premultiplied colours pulled from
-// a storage buffer, two vec4 per vertex.
+                                                                                                
+                                         
 
 layout(std430, binding = 0) readonly buffer Verts { vec4 verts[]; };
 uniform mat4 uViewProj;

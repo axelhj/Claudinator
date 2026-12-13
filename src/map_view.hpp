@@ -1,9 +1,9 @@
-// The in-game map (app only: ImGui and GL). M opens it while playing (the game pauses, the
-// mouse is free); it shows the land (town::mapImage, built on threads when the game starts: the
-// whole world coarse, the town's square fine over it) with the player as an arrow, the offered
-// mission starts as dots in their series colours and a run's next point as a ring. Drag to pan,
-// the wheel zooms round the cursor, out to the whole world (the other towns, the highways).
-// mini() draws the land round the player inside the HUD's compass, turned with the camera.
+                                                                                           
+                                                                                                
+                                                                                               
+                                                                                                
+                                                                                            
+                                                                                           
 #pragma once
 
 #include "gl.hpp"
@@ -23,7 +23,7 @@
 
 class MapView {
 public:
-    static constexpr int kSize = 2048;  // pixels a side: 8 m each in the town, 80 m in the world
+    static constexpr int kSize = 2048;                                                           
 
     explicit MapView(const town::Plan& plan)
         : plan_(plan), half_{plan.bounds().mapHalf(), town::kMapHalf}, planHalf_(plan.bounds().half()),
@@ -45,13 +45,13 @@ public:
                (glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
                 glm::all(glm::lessThanEqual(centre_ + half, localRoads_.hi))));
     }
-    // Opens on the player (about 2.5 km tall), or closes.
+                                                          
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
         if (open_) centre_ = player, mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
     }
 
-    // Draws the open map over everything; facing: the player's view direction (xz).
+                                                                                    
     void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips, double compassRange) {
         if (!open_) return;
         ImGuiIO& io = ImGui::GetIO();
@@ -59,7 +59,7 @@ public:
         const glm::dvec2 mid(size.x * 0.5, size.y * 0.5);
         const auto screen = [&](glm::dvec2 w) { const glm::dvec2 s = mid + (w - centre_) / mpp_; return ImVec2(float(s.x), float(s.y)); };
         const auto world = [&](ImVec2 s) { return centre_ + (glm::dvec2(s.x, s.y) - mid) * mpp_; };
-        // Zoom round the cursor; drag to pan.
+                                              
         if (io.MouseWheel != 0.0f) {
             const glm::dvec2 under = world(io.MousePos);
             mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * half_[0] / std::max(1.0f, size.y));
@@ -94,11 +94,11 @@ public:
         if (std::max(viewHalf.x, viewHalf.y) <= half_[1] && !metroCovers(viewHalf)) request(1);
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->AddRectFilled({0, 0}, size, IM_COL32(16, 40, 70, 255));
-        for (int i = 0; i < 3; ++i) {  // the world, then the town and megacity (fading out
-            // as it is shrunk past its detail, its thin roads too thin)
+        for (int i = 0; i < 3; ++i) {                                                      
+                                                                        
             const float alpha = i == 1 ? float(std::clamp((32.0 - mpp_) / 16.0, 0.0, 1.0)) : 1.0f;
             if (!layers_[i].tex || alpha <= 0.0f) continue;
-            // The layer's square on the screen, clipped to it.
+                                                               
             const glm::dvec2 lo = glm::max(glm::dvec2(world({0, 0})), origins_[i] - half_[i]);
             const glm::dvec2 hi = glm::min(glm::dvec2(world(size)), origins_[i] + half_[i]);
             if (lo.x >= hi.x || lo.y >= hi.y) continue;
@@ -106,7 +106,7 @@ public:
             dl->AddImage(ImTextureID(std::uintptr_t(layers_[i].tex.get())), screen(lo), screen(hi), {float(a.x), float(a.y)}, {float(b.x), float(b.y)},
                          IM_COL32(255, 255, 255, int(alpha * 255.0f)));
         }
-        // Use the same generated streets as the compass, including while the images load.
+                                                                                          
         const bool localView = std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf;
         if (localView || compassRange <= kStreetRange) {
             updateRoads(localView ? centre_ : player, localView ? viewHalf : glm::dvec2(compassRange));
@@ -117,7 +117,7 @@ public:
                         dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major), roadWidth(road.major));
         }
 
-        // The highways at their width, at least a few pixels (an outline, then the road).
+                                                                                          
         const float wide = 2.5f;
         for (int pass = 0; pass < 2; ++pass)
             for (const town::MapLine& l : highways_) {
@@ -128,7 +128,7 @@ public:
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
-        // Runways stay legible on the overview and while the terrain textures load.
+                                                                                    
         for (const auto& field : airfields) {
             const ImVec2 a = screen(field.at(-field.length * 0.5, 0.0));
             const ImVec2 b = screen(field.at(field.length * 0.5, 0.0));
@@ -170,8 +170,8 @@ public:
         }
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
-        // A scale bar and the keys.
-        const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));  // 1, 2 or 5 of them
+                                    
+        const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));                      
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
         char keys[128];
@@ -187,17 +187,17 @@ public:
         dl->AddText({26.0f, y - 43.0f}, IM_COL32(220, 220, 220, 255), keys);
     }
 
-    // The land within `range` m of the player as a disc of radius r pixels at c, the camera's
-    // view (yaw) up: the town's fine layer while the disc lies in it, else the world's; the
-    // highways over it, clipped to the disc.
+                                                                                              
+                                                                                            
+                                             
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range) {
         const bool fineArea = std::abs(player.x) + range < half_[1] && std::abs(player.y) + range < half_[1];
-        // The large world map is generated on demand when opened. Ground navigation has
-        // sampled streets and can use the town texture when it is available.
+                                                                                        
+                                                                             
         if (fineArea) request(1);
         if (range <= kStreetRange) updateRoads(player, glm::dvec2(range));
         const glm::dvec2 fwd(std::sin(yaw), -std::cos(yaw)), right(std::cos(yaw), std::sin(yaw));
-        const auto world = [&](glm::dvec2 s) { return player + (right * s.x - fwd * s.y) * (range / r); };  // compass px -> world
+        const auto world = [&](glm::dvec2 s) { return player + (right * s.x - fwd * s.y) * (range / r); };                        
         const auto screen = [&](glm::dvec2 w) {
             const glm::dvec2 d = (w - player) * (r / range);
             return ImVec2(c.x + float(glm::dot(d, right)), c.y - float(glm::dot(d, fwd)));
@@ -354,5 +354,5 @@ private:
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};
-    double mpp_ = 4.0;  // metres per screen pixel
+    double mpp_ = 4.0;                            
 };

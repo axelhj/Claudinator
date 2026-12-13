@@ -29,35 +29,35 @@
 namespace gen {
 namespace {
 
-// Per zone: chance a plot is built, building type weights.
+                                                           
 struct Mix {
     float build;
-    std::array<float, kBuildingTypes> weight;  // Office, HighRise, Victorian, Barn, Warehouse, Shed, Civic, Loft, Villa, Flex
+    std::array<float, kBuildingTypes> weight;                                                                                 
 };
 constexpr std::array<Mix, 5> kMixes{{
-    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Downtown
-    {0.93f, {0.97f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Office
-    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // Residential
-    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},   // Industrial
-    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},    // Rural
+    {0.95f, {0.35f, 0.65f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},              
+    {0.93f, {0.97f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},            
+    {0.75f, {0.03f, 0.0f, 0.91f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},                
+    {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},                
+    {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},            
 }};
-// Suburbs round downtown: villas, a Victorian now and then.
+                                                            
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
-// Dense neighbourhoods (town::Neighbourhood::dense): houses, built close.
+                                                                          
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
-// The metro core mixes towers with lower street blocks. Midtown has broader
-// gaps between towers so the separate centres read in the skyline.
+                                                                            
+                                                                   
 constexpr Mix kMetroCore{1.0f, {0.32f, 0.39f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.29f, 0.0f, 0.0f}};
 constexpr Mix kMetroMidtown{0.97f, {0.42f, 0.13f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
-// Residential boroughs mix apartments in towers with wider streets of lofts.
+                                                                             
 constexpr Mix kMetroHousing{0.93f, {0.0f, 0.56f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.44f, 0.0f, 0.0f}};
 constexpr Mix kMetroSuburb{0.88f, {0.0f, 0.0f, 0.58f, 0.0f, 0.0f, 0.0f, 0.0f, 0.31f, 0.11f, 0.0f}};
-constexpr float kTightPull = 3.4f;  // m a tight plot's house lot reaches past its front: the porch at the pavement
-// Small centres (town::Neighbourhood::centreReach): offices and brick lofts, nothing tall.
+constexpr float kTightPull = 3.4f;                                                                                 
+                                                                                           
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};
-// Other cities' downtowns (towns.hpp): offices and lofts round fewer towers than the home town's.
+                                                                                                  
 constexpr Mix kCity{0.95f, {0.4f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.0f, 0.0f}};
-// Low downtown patches (lowDowntown): old offices, brick lofts, small warehouses.
+                                                                                  
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 
 BuildingType pickType(float sample, const Mix& mix) {
@@ -71,9 +71,9 @@ BuildingType pickType(float sample, const Mix& mix) {
     return BuildingType::Office;
 }
 
-// The part of a plot (centred lot, street at +z) a building of this type takes: offices and
-// warehouses a front part with room round it; the others the whole plot (houses and barns
-// place themselves in it).
+                                                                                            
+                                                                                          
+                           
 Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     float fw = 1.0f, fd = 1.0f, set = 0.0f;
     switch (t) {
@@ -91,8 +91,8 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
 }
 
-// The ground under the footprint (sampled every <= 8 m): fills base and footing, false if the
-// ground there can't take a building.
+                                                                                              
+                                      
 bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
     const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
@@ -114,22 +114,22 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
     return true;
 }
 
-// Foundation skirt: each wall standing on the pad (a vertical triangle of [first, end) with its
-// bottom edge at y = 0, the building still on y = 0) carries on down to p.footing in stone-
-// coloured concrete, so the base follows the building's own outline (a turret, a porch's deck)
-// with nothing open between (a box round it all showed the ground inside where the building
-// didn't fill it). Faces narrower than 0.25 m (mullions, trim) stand in front of a wall that
-// has one. The terrain round the building stays as it is.
+                                                                                                
+                                                                                            
+                                                                                               
+                                                                                            
+                                                                                             
+                                                          
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
     const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
-    // Absolute heights (only the building's own vertices are lifted by p.base after).
+                                                                                      
     const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
     const std::size_t end = v.size();
     for (std::size_t i = first; i + 2 < end; i += 3) {
         const glm::vec3 t[3] = {v[i].pos, v[i + 1].pos, v[i + 2].pos};
         const glm::vec3 fn = glm::cross(t[1] - t[0], t[2] - t[0]);
         const float area = glm::length(fn);
-        if (area < 1e-6f || std::abs(fn.y) > 0.2f * area) continue;  // not a wall
+        if (area < 1e-6f || std::abs(fn.y) > 0.2f * area) continue;               
         int low[3], n = 0;
         for (int k = 0; k < 3; ++k)
             if (std::abs(t[k].y) < 0.01f) low[n++] = k;
@@ -143,7 +143,7 @@ void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p
     }
 }
 
-}  // namespace
+}              
 
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double out = glm::length(p - grid::kTownCentre);
@@ -163,8 +163,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     for (const auto& ref : plots.plots) {
         const town::Plot& plot = *ref.plot;
         Rng r(plot.seed);
-        if (plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;  // open (gen/square.hpp), the news station (gen/news.hpp)
-        if (plot.civic) {  // facing the square across its street
+        if (plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;                                                           
+        if (plot.civic) {                                        
             Placement p;
             p.plot = ref.index;
             p.type = BuildingType::Civic;
@@ -213,7 +213,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.plot = ref.index;
         float sample = r.uniform();
         if (plan.showcase() == town::Showcase::Industry) {
-            // Each pair samples opposite halves of the equal-weight distribution.
+                                                                                  
             const auto pair = rng::hash(plan.seed(), 0x97B, ref.index / 2);
             const int half = (ref.index & 1) ^ int(pair & 1);
             sample = 0.25f + 0.5f * float(half);
@@ -228,7 +228,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn || p.type == BuildingType::Villa) {
-            // Houses and barns sit a little askew and off centre.
+                                                                  
             const float a = r.uniform(-0.06f, 0.06f), c = std::cos(a), s = std::sin(a);
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
@@ -237,7 +237,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         out.push_back(p);
         if (plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
-        // A shed or garage at the back of the yard, clear of the house.
+                                                                        
         Placement shed;
         shed.type = BuildingType::Shed;
         shed.seed = r.next();
@@ -253,7 +253,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         const glm::vec2 reach = shed.footprint.size() * 0.5f + glm::vec2(std::max(hs.x, hs.y));
         if ((d.x > reach.x || d.y > reach.y) && fitPad(plan.island(), origin, shed)) out.push_back(shed);
     }
-    // Farmsteads: a barn and a farmhouse side by side in the farmyard.
+                                                                       
     for (const Farmstead& f : farmsteadsIn(plan, cell)) {
         Rng r(f.seed);
         for (const BuildingType type : {BuildingType::Barn, BuildingType::Victorian}) {
@@ -338,7 +338,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         const std::size_t end = v.size();
         addFoundation(v, first, p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
-        // Turn the lot's +z to face the street and move it to its place.
+                                                                         
         const glm::vec2 f = p.forward, r(f.y, -f.x);
         for (std::size_t i = first; i < v.size(); ++i) {
             const glm::vec3 q = v[i].pos, n = v[i].normal;
@@ -349,4 +349,4 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     }
 }
 
-}  // namespace gen
+}                  

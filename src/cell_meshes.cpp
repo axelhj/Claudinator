@@ -5,7 +5,7 @@
 
 namespace {
 
-// Uploads bytes [from, to) of the mesh's buffer image (vertices, then indices).
+                                                                                
 void uploadRange(const GpuMesh& g, const pack::Mesh& m, std::size_t from, std::size_t to) {
     const auto* v = reinterpret_cast<const unsigned char*>(m.vertices.data());
     const auto* i = reinterpret_cast<const unsigned char*>(m.indices.data());
@@ -19,7 +19,7 @@ void uploadRange(const GpuMesh& g, const pack::Mesh& m, std::size_t from, std::s
         glNamedBufferSubData(g.buffer.get(), GLintptr(from), GLsizeiptr(to - from), i + (from - split));
 }
 
-}  // namespace
+}              
 
 float GpuMesh::fadeWeight(double now) const {
     const double progress = std::clamp((now - fadeStart) / kLodFadeSeconds, 0.0, 1.0);
@@ -49,7 +49,7 @@ GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fil
 }
 
 void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
-    // A replacement still in the upload queue may already be obsolete.
+                                                                       
     std::erase_if(queue_, [&](const Queued& q) {
         if (q.cell != cell) return false;
         replacesFar = replacesFar || q.mesh.replacesFar;
@@ -89,8 +89,8 @@ void CellMeshes::install(Queued& q, Instancing& plants, double now) {
 
 std::size_t CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera) {
     std::size_t uploaded = 0;
-    // The world has handed these meshes over as resident coverage. Keep uploading
-    // them until evicted or replaced, even if a camera jump changed the target LOD.
+                                                                                  
+                                                                                    
     const auto distance = [&](grid::CellCoord c) {
         const glm::dvec2 lo = grid::cellOrigin(c);
         const glm::dvec2 delta = glm::clamp(camera, lo, lo + grid::kCellSize) - camera;
@@ -111,7 +111,7 @@ std::size_t CellMeshes::stream(std::size_t budget, Instancing& plants, double no
             if (q.done < total) return false;
         }
         const auto old = cells_.find(grid::key(q.cell));
-        // Finish the active transition so its outgoing mesh stays in the fade.
+                                                                               
         if (old != cells_.end() && old->second.fadeStart >= 0.0 &&
             now - old->second.fadeStart < kLodFadeSeconds) return false;
         uploaded += q.plants.bytes();

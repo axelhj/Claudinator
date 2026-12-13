@@ -1,4 +1,4 @@
-// Build each neighbourhood's street layout independently, then merge results in stable order.
+                                                                                              
 #pragma once
 
 #include "roads.hpp"
@@ -29,4 +29,4 @@ inline std::vector<std::vector<Road>> buildStreetLayouts(
     return layouts;
 }
 
-}  // namespace town
+}                   

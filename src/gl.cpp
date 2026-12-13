@@ -28,7 +28,7 @@ const char* typeName(GLenum type) {
 
 void GLAPIENTRY onDebugMessage(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei,
                                const GLchar* message, const void*) {
-    if (source == GL_DEBUG_SOURCE_SHADER_COMPILER) return;  // compileProgram reports these
+    if (source == GL_DEBUG_SOURCE_SHADER_COMPILER) return;                                 
     const bool fatal = type == GL_DEBUG_TYPE_ERROR || type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR ||
                        severity == GL_DEBUG_SEVERITY_HIGH;
     std::fprintf(stderr, "[GL %s #%u] %s\n", typeName(type), id, message);
@@ -46,7 +46,7 @@ std::optional<std::string> readFile(const std::string& path) {
     return ss.str();
 }
 
-// Compiles one stage; returns 0 and appends to `log` on failure.
+                                                                 
 GLuint compileStage(GLenum stage, const std::string& dir, const std::string& file,
                     std::string& log) {
     std::string error;
@@ -74,7 +74,7 @@ GLuint compileStage(GLenum stage, const std::string& dir, const std::string& fil
     return 0;
 }
 
-}  // namespace
+}              
 
 void installDebugCallback() {
     GLint flags = 0;
@@ -82,13 +82,13 @@ void installDebugCallback() {
     if (!(flags & GL_CONTEXT_FLAG_DEBUG_BIT)) return;
 
     glEnable(GL_DEBUG_OUTPUT);
-    glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);  // callback runs inside the offending call
+    glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);                                            
     glDebugMessageCallback(onDebugMessage, nullptr);
-    // Drivers (NVIDIA especially) chat about buffer placement; keep only real issues.
+                                                                                      
     glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr,
                           GL_FALSE);
-    // Known-harmless NVIDIA performance notes: 131218 = shader recompiled for GL state,
-    // 131154 = glReadPixels syncs with rendering (only --shot does that).
+                                                                                        
+                                                                          
     const GLuint mutedPerf[] = {131218, 131154};
     glDebugMessageControl(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_PERFORMANCE, GL_DONT_CARE, 2,
                           mutedPerf, GL_FALSE);
@@ -109,7 +109,7 @@ Program compileProgram(const std::string& dir, const std::string& vertFile,
     glAttachShader(program.get(), vs);
     glAttachShader(program.get(), fs);
     glLinkProgram(program.get());
-    glDeleteShader(vs);  // flagged for deletion; freed with the program
+    glDeleteShader(vs);                                                 
     glDeleteShader(fs);
     GLint ok = 0;
     glGetProgramiv(program.get(), GL_LINK_STATUS, &ok);
@@ -144,4 +144,4 @@ bool writePng(const std::string& path, int width, int height, const unsigned cha
     return stbi_write_png(path.c_str(), width, height, 3, rgb, width * 3) != 0;
 }
 
-}  // namespace gl
+}                 

@@ -1,12 +1,12 @@
-// Rounded sidewalk corners at junctions. At every junction vertex the cell owns (a point
-// shared by two or more roads), the arms are sorted by angle; between two neighbouring arms of
-// different roads that both have sidewalks, the corner is filled: sidewalk from where each
-// straight sidewalk was cut (sidewalkRuns) to the outer corner, a curved kerb on an arc tangent
-// to both kerb lines, and asphalt between the arc and the kerb lines' corner. Where two roads
-// both end at the vertex with more than half a turn between them (the outside of a bend from
-// one road to the next), their sidewalks run to the vertex and a ring sector closes the gap.
-// Where only one of the two has sidewalks (a street meeting the ring road), its sidewalk runs
-// on square to the other's carriageway edge.
+                                                                                         
+                                                                                               
+                                                                                           
+                                                                                                
+                                                                                              
+                                                                                             
+                                                                                             
+                                                                                              
+                                             
 #include "gen/road_parts.hpp"
 
 #include <algorithm>
@@ -18,16 +18,16 @@
 namespace gen::roadparts {
 namespace {
 
-constexpr double kMaxCut = 25.0;  // m from the junction; a sidewalk cut further is no corner
+constexpr double kMaxCut = 25.0;                                                             
 
-// Paving uvs (paving.glsl) along a kerb polyline: x = metres from it, y = metres along it.
+                                                                                           
 struct KerbUv {
     std::vector<glm::dvec2> line;
     std::vector<double> along{0.0};
     explicit KerbUv(std::vector<glm::dvec2> l) : line(std::move(l)) {
         for (std::size_t k = 1; k < line.size(); ++k) along.push_back(along.back() + glm::length(line[k] - line[k - 1]));
     }
-    // The nearest point of the line: its distance and how far along it lies.
+                                                                             
     glm::vec2 operator()(glm::dvec2 p) const {
         double best = 1e18, at = 0.0;
         for (std::size_t k = 1; k < line.size(); ++k) {
@@ -43,17 +43,17 @@ struct KerbUv {
 
 struct Arm {
     const town::Road* road;
-    std::size_t seg;  // the road's segment along the arm
-    bool forward;     // the arm runs pts[seg] -> pts[seg + 1]
-    glm::dvec2 d;     // unit, away from the junction
+    std::size_t seg;                                     
+    bool forward;                                             
+    glm::dvec2 d;                                    
     double angle;
 };
 
-// Where the arm's sidewalk on road side s starts: the distance from the junction (-1 if none),
-// the line of the segment it starts on (base: its end towards the junction; dir: away from it;
-// local: the start's distance from base) and its kerb and outer edge points there. A short first
-// segment cut away whole: on into the next (not through another junction), if the arm bends
-// less than 20° and the sidewalk starts near that one's beginning.
+                                                                                               
+                                                                                               
+                                                                                                 
+                                                                                            
+                                                                   
 struct Cut {
     double at = -1.0, local = 0.0;
     glm::dvec2 base{0.0}, dir{0.0}, kerb{0.0}, outer{0.0};
@@ -69,15 +69,15 @@ Cut cutOf(const Near& near, const Arm& a, double s) {
         const auto runs = sidewalkRuns(near, r, seg, s);
         if (!runs.empty()) {
             const double t = a.forward ? runs.front().first : runs.back().second, local = a.forward ? t : len - t;
-            // Cut along (by a road beside it), not at a corner; an acute corner's carriageways
-            // part only after a while, so its cut may lie some way into the next segment.
+                                                                                               
+                                                                                          
             if (before > 0.0 && local > 2.0 * (r.width * 0.5 + r.sidewalk) + 1.0) return {};
             const glm::dvec2 c = p + u * t, hw = n * (r.width * 0.5);
             return {before + local, local, a.forward ? p : q, a.forward ? u : -u, c + hw, c + hw + n * r.sidewalk};
         }
         before += len;
         if (before > kMaxCut || (a.forward ? seg + 2 >= r.pts.size() : seg == 0)) return {};
-        const glm::dvec2 v = a.forward ? q : p;  // not on through another junction
+        const glm::dvec2 v = a.forward ? q : p;                                    
         for (const town::Road* o : near.roads)
             if (o != &r && std::any_of(o->pts.begin(), o->pts.end(), [&](glm::dvec2 w) { return glm::length(w - v) < 1e-6; }))
                 return {};
@@ -85,13 +85,13 @@ Cut cutOf(const Near& near, const Arm& a, double s) {
     }
 }
 
-// Where p + d t meets q + e u (not parallel).
+                                              
 glm::dvec2 lineCross(glm::dvec2 p, glm::dvec2 d, glm::dvec2 q, glm::dvec2 e) {
     const glm::dvec2 w = q - p;
     return p + d * ((w.x * e.y - w.y * e.x) / (d.x * e.y - d.y * e.x));
 }
 
-// A triangle turned to face up; slivers are skipped.
+                                                     
 void upTri(Ctx& c, glm::vec3 a, glm::vec3 b, glm::vec3 d, glm::vec2 ta, glm::vec2 tb, glm::vec2 td) {
     const float y = glm::cross(b - a, d - a).y;
     if (std::abs(y) < 1e-5f) return;
@@ -99,7 +99,7 @@ void upTri(Ctx& c, glm::vec3 a, glm::vec3 b, glm::vec3 d, glm::vec2 ta, glm::vec
     else c.m.tri(a, d, b, ta, td, tb);
 }
 
-// A vertical wall p0-p1 from y00/y10 up to y01/y11, facing away from `away`.
+                                                                             
 void wall(Ctx& c, glm::dvec2 p0, glm::dvec2 p1, double y00, double y01, double y10, double y11,
           glm::dvec2 away) {
     const glm::dvec2 e = p1 - p0;
@@ -111,17 +111,17 @@ void wall(Ctx& c, glm::dvec2 p0, glm::dvec2 p1, double y00, double y01, double y
            {float(len), 0}, {float(len), 1}, {0, 1}, {float(n.x), 0.0f, float(n.y)});
 }
 
-// The corner between arm A and arm B, B counter-clockwise of A (on A's left, A on B's right).
+                                                                                              
 void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) {
     const double hwA = A.road->width * 0.5, hwB = B.road->width * 0.5;
     const double swA = A.road->sidewalk, swB = B.road->sidewalk;
     const Cut ca = cutOf(near, A, A.forward ? 1.0 : -1.0), cb = cutOf(near, B, B.forward ? -1.0 : 1.0);
     if (ca.at < 0.0 || cb.at < 0.0 || ca.at > kMaxCut || cb.at > kMaxCut) return;
-    // Kerb lines along the segments the sidewalks start on.
+                                                            
     const glm::dvec2 dA = ca.dir, dB = cb.dir, bA = ca.base, bB = cb.base;
-    const glm::dvec2 nA(-dA.y, dA.x), nB(dB.y, -dB.x);  // towards the corner
+    const glm::dvec2 nA(-dA.y, dA.x), nB(dB.y, -dB.x);                       
 
-    // The largest of a few kerb radii whose tangent points come before both cuts.
+                                                                                  
     glm::dvec2 centre{0.0};
     double tA = 0.0, tB = 0.0, radius = 0.0;
     for (const double f : {1.0, 0.6, 0.3}) {
@@ -137,12 +137,12 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
 
     const glm::dvec2 kerbCorner = lineCross(bA + nA * hwA, dA, bB + nB * hwB, dB);
     const glm::dvec2 outer = lineCross(bA + nA * (hwA + swA), dA, bB + nB * (hwB + swB), dB);
-    // The kerb line: A's cut, along A's kerb to the arc, round it, along B's kerb to B's cut.
+                                                                                              
     std::vector<glm::dvec2> kerb{ca.kerb, bA + dA * tA + nA * hwA};
     const glm::dvec2 ta = kerb.back() - centre, tb = bB + dB * tB + nB * hwB - centre;
     const double a0 = std::atan2(ta.y, ta.x);
     double sweep = std::atan2(tb.y, tb.x) - a0;
-    sweep -= 2.0 * kPi * std::round(sweep / (2.0 * kPi));  // the short way round
+    sweep -= 2.0 * kPi * std::round(sweep / (2.0 * kPi));                        
     const int segs = c.lod == 0 ? 8 : 3;
     for (int k = 1; k <= segs; ++k) {
         const double a = a0 + sweep * k / segs;
@@ -155,23 +155,23 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     const auto top = [&](glm::dvec2 p) { return roadHeight(c.island, p) + kKerbHeight + c.lodLift(); };
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(p - j); };
 
-    // Sidewalk: a fan from the outer corner over A's cut edge, the kerb line and B's cut edge.
+                                                                                               
     std::vector<glm::dvec2> rim{ca.outer};
     rim.insert(rim.end(), kerb.begin(), kerb.end());
     rim.push_back(cb.outer);
     const KerbUv walk(kerb);
-    const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };  // road_parts.hpp
-    const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));  // slab joints fan out
+    const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };                   
+    const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));                        
     c.m.surface = kWalk;
     for (std::size_t k = 1; k < rim.size(); ++k)
         upTri(c, c.local(outer, top(outer)), c.local(rim[k - 1], top(rim[k - 1])),
               c.local(rim[k], top(rim[k])), apex, walk(rim[k - 1]), walk(rim[k]));
-    // Asphalt between the arc and the kerb lines' corner.
+                                                          
     c.m.surface = kAsphalt;
     for (std::size_t k = 2; k + 1 < kerb.size(); ++k)
         upTri(c, c.local(kerbCorner, road(kerbCorner)), c.local(kerb[k - 1], road(kerb[k - 1])),
               c.local(kerb[k], road(kerb[k])), fill(kerbCorner), fill(kerb[k - 1]), fill(kerb[k]));
-    // Kerb faces towards the carriageway; skirts on the two outer edges.
+                                                                         
     c.m.surface = kKerb;
     for (std::size_t k = 1; k < kerb.size(); ++k) {
         const glm::dvec2 p = kerb[k - 1], q = kerb[k];
@@ -182,9 +182,9 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
              kerbCorner);
 }
 
-// The outside of a bend from road A to road B (B more than half a turn counter-clockwise of A),
-// both ending at j: a sidewalk ring sector round j from A's left edge to B's right edge, its
-// kerb just inside the round asphalt joint's chords.
+                                                                                                
+                                                                                             
+                                                     
 void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
     const glm::dvec2 nA(-A.d.y, A.d.x), nB(B.d.y, -B.d.x);
     const double a0 = std::atan2(nA.y, nA.x);
@@ -218,8 +218,8 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
     }
 }
 
-// Arm X's sidewalk on its left or right (towards arm Y; s the road side) runs on from its cut
-// to the edge of Y's carriageway (Y has no sidewalk; nY: Y's normal towards X).
+                                                                                              
+                                                                                
 void squareEnd(Ctx& c, const Near& near, glm::dvec2 j, const Arm& X, bool left, double s, const Arm& Y, glm::dvec2 nY) {
     const double hw = X.road->width * 0.5, sw = X.road->sidewalk, hwY = Y.road->width * 0.5;
     const Cut cx = cutOf(near, X, s);
@@ -247,7 +247,7 @@ bool endsAt(const town::Road& r, glm::dvec2 j) {
     return glm::length(r.pts.front() - j) < 1e-6 || glm::length(r.pts.back() - j) < 1e-6;
 }
 
-}  // namespace
+}              
 
 void addCorners(Ctx& c, const Near& near) {
     std::map<std::pair<long long, long long>, std::vector<Arm>> junctions;
@@ -264,7 +264,7 @@ void addCorners(Ctx& c, const Near& near) {
             if (i + 1 < r->pts.size()) add(i, true, r->pts[i + 1]);
         }
     for (auto& [key, arms] : junctions) {
-        if (arms.size() < 2) continue;  // a road's own end
+        if (arms.size() < 2) continue;                     
         std::sort(arms.begin(), arms.end(), [](const Arm& a, const Arm& b) { return a.angle < b.angle; });
         const glm::dvec2 j = arms[0].forward ? arms[0].road->pts[arms[0].seg]
                                               : arms[0].road->pts[arms[0].seg + 1];
@@ -276,8 +276,8 @@ void addCorners(Ctx& c, const Near& near) {
             if (a.road == b.road || (a.road->sidewalk <= 0.0 && b.road->sidewalk <= 0.0)) continue;
             const bool both = a.road->sidewalk > 0.0 && b.road->sidewalk > 0.0;
             if (both && turn > kPi + 0.05 && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, j, a, b);
-            if (turn < 0.35 || turn > 2.8) continue;  // 20°..160°
-            const glm::dvec2 na(-a.d.y, a.d.x), nb(b.d.y, -b.d.x);  // towards the corner
+            if (turn < 0.35 || turn > 2.8) continue;              
+            const glm::dvec2 na(-a.d.y, a.d.x), nb(b.d.y, -b.d.x);                       
             if (both) corner(c, near, j, a, b);
             else if (a.road->sidewalk > 0.0) squareEnd(c, near, j, a, true, a.forward ? 1.0 : -1.0, b, nb);
             else squareEnd(c, near, j, b, false, b.forward ? -1.0 : 1.0, a, na);
@@ -301,8 +301,8 @@ void bulbJoins(Ctx& c, const Near& near, const town::Road& r) {
         auto [in, out] = ring.edge(r, 0);
         const auto other = ring.edge(r, ring.n);
         if (glm::length(other.second - outer) < glm::length(out - outer)) in = other.first, out = other.second;
-        if (glm::length(out - outer) > 4.0) continue;  // the sidewalk was cut by something else
-        // The kerb runs on along its line to the bulb's edge, then to the ring.
+        if (glm::length(out - outer) > 4.0) continue;                                           
+                                                                                
         const double ri = bulbInscribed(r);
         const glm::dvec2 meet = e - u * std::sqrt(std::max(ri * ri - hw * hw, 0.0)) + n * hw;
         const glm::dvec2 rim[] = {kerb, meet, in, out};
@@ -318,4 +318,4 @@ void bulbJoins(Ctx& c, const Near& near, const town::Road& r) {
     }
 }
 
-}  // namespace gen::roadparts
+}                             

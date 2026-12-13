@@ -18,10 +18,10 @@ TEST_CASE("map image: sea, plots and roads where they are") {
         return glm::ivec3(v[0], v[1], v[2]);
     };
     CHECK(glm::length(mapWorld(mapPixel({123.0, -456.0}, kSize), kSize) - glm::dvec2(123.0, -456.0)) < 1e-6);
-    const glm::ivec3 sea = at(plan.island().beachDir() * 4000.0);  // off the beach
-    CHECK(sea.z > sea.x + 40);  // blue
+    const glm::ivec3 sea = at(plan.island().beachDir() * 4000.0);                  
+    CHECK(sea.z > sea.x + 40);         
     const glm::ivec3 ring = at(plan.roads().roads[0].pts[5]);
-    CHECK(ring.x > 230);  // a main road: white
+    CHECK(ring.x > 230);                       
     constexpr int kInset = 64;
     const auto ringPoint = plan.roads().roads[0].pts[5];
     const auto inset = mapImage(plan, kInset, 512.0, ringPoint);
@@ -29,7 +29,7 @@ TEST_CASE("map image: sea, plots and roads where they are") {
     for (const Plot& p : plan.plots())
         if (p.zone == grid::Zone::Downtown && !p.square && p.size.x > 24.0 && p.size.y > 24.0) {
             const glm::ivec3 c = at(p.centre);
-            CHECK(std::abs(c.x - c.z) < 30);  // a light grey block
+            CHECK(std::abs(c.x - c.z) < 30);                       
             CHECK(c.x > 150);
             break;
         }
@@ -45,9 +45,9 @@ TEST_CASE("map: the highways as lines, on their viaducts where they are") {
     for (const MapLine& l : lines) {
         CHECK(l.width > 10.0);
         const double s = arcLength(hw, (l.a + l.b) * 0.5);
-        const bool mine = std::find(hw.pts.begin(), hw.pts.end(), l.a) != hw.pts.end();  // this road's
+        const bool mine = std::find(hw.pts.begin(), hw.pts.end(), l.a) != hw.pts.end();                
         if (mine && s > v.a0 + 40.0 && s < v.a1 - 40.0) ++on, decks += l.deck;
-        far += std::max(std::abs(l.a.x), std::abs(l.a.y)) > kMapHalf;  // the towns' links past the town's map
+        far += std::max(std::abs(l.a.x), std::abs(l.a.y)) > kMapHalf;                                         
     }
     CHECK(on > 2);
     CHECK(decks == on);
@@ -71,9 +71,9 @@ TEST_CASE("map image: the world level shows the other towns") {
     REQUIRE(plan.towns().size() > 1);
     int far = 0, light = 0;
     for (const Plot& p : plan.plots()) {
-        if (std::max(std::abs(p.centre.x), std::abs(p.centre.y)) < kMapHalf) continue;  // past the town's map
+        if (std::max(std::abs(p.centre.x), std::abs(p.centre.y)) < kMapHalf) continue;                        
         const glm::ivec3 c = at(p.centre);
-        ++far, light += c.x > 120 && std::abs(c.x - c.z) < 40;  // a light grey block
+        ++far, light += c.x > 120 && std::abs(c.x - c.z) < 40;                       
     }
     MESSAGE(far << " plots past the town's map");
     CHECK(far > 50);

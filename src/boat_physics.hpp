@@ -1,4 +1,4 @@
-// Small boats float on the same swell as the rendered water and collide with static scenery.
+                                                                                             
 #pragma once
 
 #include "gen/boat.hpp"
@@ -43,4 +43,4 @@ private:
     float sailAngle_ = 0.0f, motorThrottle_ = 0.0f;
 };
 
-}  // namespace phys
+}                   

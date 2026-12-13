@@ -8,9 +8,9 @@
 namespace town {
 
 Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
-    // Out from each town's roads, in belts (the home town's kFarmBelt wide, the others' less).
+                                                                                               
     const std::uint64_t s = rng::hash(island.seed(), 0x3D1D);
-    double wander = 2.0;  // the edge's noise, once needed
+    double wander = 2.0;                                  
     Land land;
     land.cultivation = 0.0;
     for (std::size_t t = 0; t < roads.towns.size(); ++t) {
@@ -18,7 +18,7 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
         if (b.empty()) continue;
         const double belt = t == 0 ? kFarmBelt : kFarmBelt * kTownBelt;
         const double out = glm::length(glm::max(glm::max(b.lo - p, p - b.hi), glm::dvec2(0.0)));
-        if (out < belt * 0.4 - 300.0) return {};  // the edge never comes closer than this
+        if (out < belt * 0.4 - 300.0) return {};                                          
         if (out > belt * 1.6 + 300.0) continue;
         if (wander > 1.5) wander = noise::fbm(s, p / 1800.0, 3);
         const double edge = belt * (1.0 + 0.6 * wander);
@@ -34,4 +34,4 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
     return land;
 }
 
-}  // namespace town
+}                   

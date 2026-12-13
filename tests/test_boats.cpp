@@ -14,7 +14,7 @@ void simulate(phys::World& world, phys::Boat& boat, const phys::DriveInput& in, 
     }
 }
 
-}  // namespace
+}              
 
 TEST_CASE("a motorboat floats, reaches cruising speed and turns under thrust") {
     phys::World world;

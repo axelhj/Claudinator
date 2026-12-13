@@ -20,27 +20,27 @@ using namespace roadparts;
 
 enum class Band : std::uint8_t { None, Road, Walk };
 
-// A straight piece of road: from o along a (unit) for len metres; b = left of a. Its ends may
-// be mitred: at offset s across, the start lies at t = mitre[0] * s and the end at
-// len + mitre[1] * s, so two strips meet exactly on the bisector of a bend.
+                                                                                              
+                                                                                   
+                                                                            
 struct Strip {
     glm::dvec2 o, a;
     double len;
-    std::vector<double> offsets;  // across, ascending
-    std::vector<Band> bands;      // offsets.size() - 1
+    std::vector<double> offsets;                      
+    std::vector<Band> bands;                           
     double lift = 0.0;
-    bool caps = false;  // walls across both ends (sidewalk corners and ends), unless joined
+    bool caps = false;                                                                      
     std::array<double, 2> mitre{};
-    std::array<bool, 2> joined{};  // the end meets the next strip of the same road: no cap
-    std::array<bool, 2> bank{};    // a grass bank off the first / last offset's edge (kBank)
-    const town::Viaduct* deck = nullptr;  // the highway's: heights from its deck (s = arc at o)
-    const town::Road* graded = nullptr;   // a graded road's: level across at its grade
+    std::array<bool, 2> joined{};                                                          
+    std::array<bool, 2> bank{};                                                              
+    const town::Viaduct* deck = nullptr;                                                        
+    const town::Road* graded = nullptr;                                                
     double s = 0.0;
-    bool whole = false;  // all of it in this cell (a part the cell owns as a whole: a bulb's ring)
-    // A sidewalk's uv x is metres from its kerb (paving.glsl): (offset - kerbAt) * kerbSign.
+    bool whole = false;                                                                            
+                                                                                             
     double kerbAt = 0.0, kerbSign = 1.0;
-    // A carriageway's (road_parts.hpp): uv y = uvAlong + t; x = the offset, less the median's
-    // half width outside it; the median itself counts as a junction piece.
+                                                                                              
+                                                                           
     double uvAlong = 0.0, median = 0.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
@@ -53,7 +53,7 @@ struct Strip {
 struct Line {
     double offset;
     const Surface* surface;
-    double dash, period;  // dash == period: solid
+    double dash, period;                          
 };
 
 void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
@@ -80,9 +80,9 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                {s0, u0}, {s1, u0}, {s1, u1}, {s0, u1}, up);
     }
     if (c.lod == 2) return;
-    // On a viaduct the structure (viaduct.cpp) closes the edges.
+                                                                 
     const bool raised = s.deck && s.deck->over(s.s + (t0 + t1) * 0.5);
-    // Kerb faces where a sidewalk meets the carriageway; skirts on the two outer edges.
+                                                                                        
     for (std::size_t k = 0; k < n; ++k) {
         const bool walkL = k > 0 && s.bands[k - 1] == Band::Walk;
         const bool walkR = k + 1 < n && s.bands[k] == Band::Walk;
@@ -99,17 +99,17 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         if ((k == 0 || k + 1 == n) && !raised) {
             const Band edge = s.bands[k == 0 ? 0 : n - 2];
             c.m.surface = edge == Band::Walk ? kKerb : kRoadEdge;
-            // A carriageway's edge across another road's (a junction's mouth): roads of
-            // different kinds lie at different lifts, so a skirt or bank there would show above
-            // the lower one as a pale line across it; an asphalt skirt reads as a lip.
+                                                                                        
+                                                                                                
+                                                                                       
             const auto across = [&](double t) { return c.hideLine(s.at(t, s.offsets[k])); };
             const bool mouth = edge == Band::Road && c.hideLine && (across(t0) || across((t0 + t1) * 0.5) || across(t1));
             if (mouth) c.m.surface = kAsphalt;
             const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
                  k == 0 ? -side : side);
-            if (s.bank[k == 0 ? 0 : 1] && !mouth) {  // down to a little under the ground
-                // A graded road's bank widens with its height over the ground (about 1:1.6).
+            if (s.bank[k == 0 ? 0 : 1] && !mouth) {                                      
+                                                                                             
                 const auto out = [&](double t, double h) {
                     const double drop = s.graded ? std::max(0.0, h - c.island.ground(s.at(t, s.offsets[k]))) : 0.0;
                     return s.offsets[k] + (k == 0 ? -1.0 : 1.0) * (kBank + 1.6 * drop);
@@ -139,7 +139,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             }
         }
     if (c.lod != 0) return;
-    // Painted lines: linear across between the section heights, a little above.
+                                                                                
     const auto height = [&](const std::vector<double>& h, double off) {
         std::size_t k = 0;
         while (k + 2 < n && s.offsets[k + 1] < off) ++k;
@@ -164,8 +164,8 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
     }
 }
 
-// Emits the 8 m pieces of the strip whose middle lies in the cell, merged into runs and
-// re-cut at the LOD's step.
+                                                                                        
+                            
 void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     if (s.len <= 0.0) return;
     const int pieces = int(std::ceil(s.len / kRoadPiece - 1e-9));
@@ -201,16 +201,16 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     }
 }
 
-// A disc of asphalt (radius r) at p, following the road height (roadHeight at every vertex,
-// like the strips): rings ~3 m apart, so a wide cul-de-sac bulb lies on a slope instead of
-// standing over it as one flat plate.
-// `level`: flat at that height instead (a graded road's). `bank`: a grass bank round it down to
-// the ground, as the strips have (a road's loose end, a bulb with no sidewalk ring round it, as
-// far off: else it floats).
+                                                                                            
+                                                                                           
+                                      
+                                                                                                
+                                                                                                
+                            
 void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN(),
           bool bank = false) {
     c.m.surface = c.asphalt;
-    const int seg = r > 4.0 ? 16 : 12;  // the same at every LOD, so the area doesn't change
+    const int seg = r > 4.0 ? 16 : 12;                                                      
     const int rings = std::max(1, int(std::ceil(r / 3.0)));
     const double up = lift + c.lodLift();
     const auto at = [&](int ring, int k) {
@@ -218,7 +218,7 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numer
         const glm::dvec2 q = p + rr * glm::dvec2(std::cos(a), std::sin(a));
         return c.local(q, (std::isnan(level) ? roadHeight(c.island, q) : level) + up);
     };
-    const auto uv = [&](int ring, int k) {  // metres, a junction piece's (road_parts.hpp)
+    const auto uv = [&](int ring, int k) {                                                
         const double a = 2.0 * kPi * k / seg, rr = r * ring / rings;
         return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
     };
@@ -248,21 +248,21 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numer
     }
 }
 
-// Sidewalks along both sides of segment i (pts[i] to pts[i + 1]) in the runs sidewalkRuns
-// leaves, mitred to the neighbouring segments at bends.
+                                                                                          
+                                                        
 void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
     const glm::dvec2 p = r.pts[i], q = r.pts[i + 1];
     const double hw = r.width * 0.5, sw = r.sidewalk, len = glm::length(q - p);
-    // The inside of a bend starts later / ends sooner: t shifts by -tan(turn / 2) * s.
+                                                                                       
     const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
-    const bool in0 = i > 0, in1 = i + 2 < r.pts.size();  // a segment of this road continues
+    const bool in0 = i > 0, in1 = i + 2 < r.pts.size();                                     
     const glm::dvec2 a = (q - p) / len;
     for (const double s : {-1.0, 1.0})
         for (const auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
-            w.bank[s < 0 ? 0 : 1] = true;  // the outer edge
+            w.bank[s < 0 ? 0 : 1] = true;                   
             w.kerbAt = s * hw, w.kerbSign = s;
             if (t0 == 0.0 && in0) w.mitre[0] = m0, w.joined[0] = true;
             if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
@@ -270,7 +270,7 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
         }
 }
 
-// A ring of sidewalk round a cul-de-sac bulb, open where the street comes in (bulbRing).
+                                                                                         
 void bulbWalk(Ctx& c, const town::Road& r) {
     const glm::dvec2 e = r.pts.back();
     const double r0 = bulbRadius(r), sw = r.sidewalk;
@@ -278,14 +278,14 @@ void bulbWalk(Ctx& c, const town::Road& r) {
     for (int k = 0; k < ring.n; ++k) {
         const double a0 = ring.a0 + ring.step * k, a1 = a0 + ring.step;
         const glm::dvec2 d0(std::cos(a0), std::sin(a0)), d1(std::cos(a1), std::sin(a1));
-        // A short straight strip along the chord, outward of the bulb, mitred to the next
-        // (b() points into the bulb, so the outer edge, with the bank, is the first).
+                                                                                          
+                                                                                      
         const glm::dvec2 m0 = e + d0 * (r0 + sw * 0.5), m1 = e + d1 * (r0 + sw * 0.5);
         const double len = glm::length(m1 - m0), mitre = std::tan(ring.step * 0.5);
         Strip w{m0, (m1 - m0) / len, len, {-sw * 0.5, sw * 0.5 + ring.grow}, {Band::Walk}, 0.0, false};
         w.mitre = {mitre, -mitre};
         w.bank[0] = true;
-        w.whole = true;  // the bulb belongs to its end's cell
+        w.whole = true;                                       
         w.kerbAt = sw * 0.5 + ring.grow, w.kerbSign = -1.0;
         emitStrip(c, w);
     }
@@ -297,7 +297,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
     const double reach = r.halfCorridor() + 12.0;
     const glm::dvec2 mn = c.origin - reach, mx = c.origin + grid::kCellSize + reach;
     std::vector<Line> lines;
-    if (r.kind == RoadKind::Highway) {  // median edges, lane dashes, edge lines (roads.hpp)
+    if (r.kind == RoadKind::Highway) {                                                      
         for (const double s : {-1.0, 1.0})
             for (const Line& l : {Line{1.5, &kYellow, 1.0, 1.0}, Line{5.0, &kWhite, 3.0, 12.0}, Line{8.5, &kWhite, 1.0, 1.0}})
                 lines.push_back({s * l.offset, l.surface, l.dash, l.period});
@@ -308,8 +308,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         lines.push_back({hw - 0.4, &kWhite, 1.0, 1.0});
     }
     c.hideLine = [&](glm::dvec2 p) { return near.blocked(p, &r, 0.0); };
-    // Each road its own tone, from fresh black to old grey, and its own stretch of the wear
-    // patterns along it (asphalt.glsl).
+                                                                                            
+                                        
     const std::uint64_t h = rng::hash(c.island.seed(), 0x41535048, std::llround(r.pts.front().x), std::llround(r.pts.front().y),
                                       std::llround(r.pts.back().x), std::llround(r.pts.back().y));
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
@@ -319,24 +319,24 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         lines.clear();
     }
     const double shift = double((h >> 32) % 4096);
-    double at = 0.0;  // arc length at pts[i]
+    double at = 0.0;                         
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
         const glm::dvec2 p = r.pts[i];
-        // Round joints and ends. A graded road has them where it lies at the draped height (its
-        // ends and junctions) and, flat at its grade, at bends too tight for its width (the
-        // inside of a strip would fold over); elsewhere its mitred strips close the bends.
+                                                                                                
+                                                                                            
+                                                                                           
         if (c.owns(p) && !(deck && deck->over(at))) {
             const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
-            // The inside of a segment shortens by both its ends' mitres.
+                                                                         
             const double here = std::abs(halfTurn(r, i)) * hw;
             const bool tight = (i > 0 && here + std::abs(halfTurn(r, i - 1)) * hw > 0.9 * prev) ||
                                (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
-            // A loose end (no road meets it, not a cul-de-sac): half its disc stands past the road.
+                                                                                                    
             const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
             const bool pinned = std::any_of(r.pins.begin(), r.pins.end(), [&](glm::dvec2 pin) { return std::abs(pin.x - at) < 1e-6; });
             if (r.grade.empty() || (pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
                 disc(c, p, hw, lift - 0.01, std::numeric_limits<double>::quiet_NaN(), loose);
-            else if (tight)  // out to the mitre, between the 16-gon's corners too
+            else if (tight)                                                       
                 disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));
         }
         if (i + 1 == r.pts.size()) continue;
@@ -348,12 +348,12 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
             continue;
         const double len = glm::length(q - p);
         if (len <= 1e-9) continue;
-        const bool highway = r.kind == RoadKind::Highway;  // its median: 1.5 m each side
+        const bool highway = r.kind == RoadKind::Highway;                                
         Strip road{p, (q - p) / len, len, highway ? std::vector<double>{-hw, -1.5, 1.5, hw} : std::vector<double>{-hw, 0.0, hw},
                    highway ? std::vector<Band>{Band::Road, Band::Road, Band::Road} : std::vector<Band>{Band::Road, Band::Road}, lift};
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
-        road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};  // else the sidewalks have them
-        road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};  // bends close, under the kerbs' line
+        road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
+        road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};                                       
         road.deck = deck, road.s = segStart;
         if (!r.grade.empty()) road.graded = &r;
         emitStrip(c, road, lines);
@@ -367,7 +367,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
     c.asphalt = kAsphalt;
 }
 
-}  // namespace
+}              
 
 double roadHeight(const terrain::Island& island, glm::dvec2 p) { return town::roadHeight(island, p); }
 
@@ -387,4 +387,4 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     if (lod < 2) addCorners(c, near);
 }
 
-}  // namespace gen
+}                  

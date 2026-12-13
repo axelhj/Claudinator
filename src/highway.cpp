@@ -1,5 +1,5 @@
-// The highway (pure): one main road becomes a 2 x 2 lane highway, and where it crosses streets
-// it rises over them on a viaduct (see roads.hpp: Viaduct, pickHighway).
+                                                                                               
+                                                                         
 #include "roads.hpp"
 
 #include <algorithm>
@@ -8,8 +8,8 @@
 namespace town {
 namespace {
 
-constexpr double kFootMargin = 20.0;  // m between a ramp's foot and a junction or the road's end
-constexpr double kUnderClear = 14.0;  // m of plateau either side of a street passing under
+constexpr double kFootMargin = 20.0;                                                             
+constexpr double kUnderClear = 14.0;                                                       
 
 std::vector<double> arcs(const Road& r) {
     std::vector<double> at(r.pts.size(), 0.0);
@@ -29,13 +29,13 @@ struct Candidate {
     std::vector<glm::dvec2> underAt;
 };
 
-// Where road ri could rise over a run of the streets it crosses: one stretch, its feet clear of
-// the road's ends and of every junction, main-road crossing or other street crossing on it.
+                                                                                                
+                                                                                            
 Candidate evaluate(const RoadNet& net, std::size_t ri) {
     const Road& r = net.roads[ri];
     const std::vector<double> at = arcs(r);
     const double len = at.back();
-    std::vector<double> fixed{0.0, len};  // junctions and main-road crossings: at grade
+    std::vector<double> fixed{0.0, len};                                                
     std::vector<std::pair<double, glm::dvec2>> streets;
     for (std::size_t j = 0; j < net.roads.size(); ++j) {
         if (j == ri) continue;
@@ -59,7 +59,7 @@ Candidate evaluate(const RoadNet& net, std::size_t ri) {
             if (s0 < kFootMargin || s1 > len - kFootMargin || s1 - s0 > 1000.0) continue;
             const auto inside = [&](double s) { return s > s0 - kFootMargin && s < s1 + kFootMargin; };
             if (std::any_of(fixed.begin(), fixed.end(), inside)) continue;
-            bool others = false;  // a street crossing left at grade within the stretch
+            bool others = false;                                                       
             for (std::size_t k = 0; k < streets.size(); ++k) others = others || ((k < a || k > b) && inside(streets[k].first));
             if (others) continue;
             const double score = glm::length(pointAt(r, at, (s0 + s1) * 0.5) - grid::kTownCentre) +
@@ -72,7 +72,7 @@ Candidate evaluate(const RoadNet& net, std::size_t ri) {
     return best;
 }
 
-}  // namespace
+}              
 
 double roadHeight(const terrain::Island& island, glm::dvec2 p) {
     double h = island.ground(p);
@@ -112,7 +112,7 @@ void finishHighway(RoadNet& net) {
                     v.junctions.push_back(at[k]);
                     break;
                 }
-        // A pier at s stands clear if no column is within a corridor (plus 1 m) of another road.
+                                                                                                 
         const auto clear = [&](double s) {
             const glm::dvec2 c = pointAt(r, at, s), a = glm::normalize(pointAt(r, at, s + 1.0) - pointAt(r, at, s - 1.0));
             const glm::dvec2 n(-a.y, a.x);
@@ -131,8 +131,8 @@ void finishHighway(RoadNet& net) {
         const double step = (v.a1 - v.a0) / spans;
         for (int i = 1; i < spans; ++i) {
             const double s = v.a0 + step * i;
-            if (v.bridge && s > v.pylons.front() - step * 0.5 && s < v.pylons.back() + step * 0.5) continue;  // the main span
-            for (double d = 0.0; d < step * 0.45; d += 1.0) {  // the nearest clear spot either way
+            if (v.bridge && s > v.pylons.front() - step * 0.5 && s < v.pylons.back() + step * 0.5) continue;                  
+            for (double d = 0.0; d < step * 0.45; d += 1.0) {                                      
                 if (clear(s + d)) {
                     v.piers.push_back(s + d);
                     break;
@@ -148,9 +148,9 @@ void finishHighway(RoadNet& net) {
 
 double Viaduct::ease(double s) const {
     if (s <= s0 || s >= s1) return 0.0;
-    // A constant grade between vertical curves (parabolas) over the first and last 20 %.
+                                                                                         
     const double f = std::clamp(std::min(s - s0, s1 - s) / ramp, 0.0, 1.0);
-    constexpr double c = 0.2, k = 1.0 / (1.0 - c);  // k: the steepest slope, in rise per ramp
+    constexpr double c = 0.2, k = 1.0 / (1.0 - c);                                            
     if (f < c) return k * f * f / (2.0 * c);
     if (f > 1.0 - c) return 1.0 - k * (1.0 - f) * (1.0 - f) / (2.0 * c);
     return k * (f - c * 0.5);
@@ -188,7 +188,7 @@ void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector
             v.h0 = roadHeight(island, a), v.h1 = roadHeight(island, b);
             const auto at = [&](double s) { return a + (b - a) * (s / len); };
             const auto base = [&](double s) { return glm::mix(v.h0, v.h1, s / len); };
-            double w0 = len, w1 = 0.0;  // the water
+            double w0 = len, w1 = 0.0;              
             for (double s = 0.0; s <= len; s += 8.0) {
                 const bool sea = island.shore(at(s)) < 0.0;
                 if (sea) w0 = std::min(w0, s), w1 = std::max(w1, s);
@@ -221,12 +221,12 @@ void pickHighway(RoadNet& net, const terrain::Island& island) {
         const Candidate c = evaluate(net, i);
         if (c.score < bc.score) bc = c, best = i;
     }
-    if (best == 0) return;  // none fits: no highway
-    bc.s0 = std::floor(bc.s0 / 8.0) * 8.0, bc.s1 = std::ceil(bc.s1 / 8.0) * 8.0;  // on the 8 m points
+    if (best == 0) return;                          
+    bc.s0 = std::floor(bc.s0 / 8.0) * 8.0, bc.s1 = std::ceil(bc.s1 / 8.0) * 8.0;                      
     Road& r = net.roads[best];
     r.kind = RoadKind::Highway;
     r.width = kHighwayWidth;
-    // Points every 8 m over the stretch, so the deck's profile is followed.
+                                                                            
     std::vector<double> at = arcs(r);
     std::vector<glm::dvec2> pts;
     for (std::size_t k = 0; k < r.pts.size(); ++k) {
@@ -246,12 +246,12 @@ void pickHighway(RoadNet& net, const terrain::Island& island) {
     v.h0 = roadHeight(island, pointAt(r, at, v.s0));
     v.h1 = roadHeight(island, pointAt(r, at, v.s1));
     const auto base = [&](double s) { return glm::mix(v.h0, v.h1, (s - v.s0) / (v.s1 - v.s0)); };
-    // High enough for kClearance under the girders at every street, and over the ground.
+                                                                                         
     for (std::size_t k = 0; k < bc.under.size(); ++k)
         v.rise = std::max(v.rise, roadHeight(island, bc.underAt[k]) + kClearance + kDeckDepth - base(bc.under[k]));
     for (double s = v.s0 + kRampLength; s < v.s1 - kRampLength; s += 4.0)
         v.rise = std::max(v.rise, roadHeight(island, pointAt(r, at, s)) + kDeckDepth + 1.0 - base(s));
-    // Abutments: the first and last road vertex with the deck kOpenHeight over the ground.
+                                                                                           
     v.a0 = v.s1, v.a1 = v.s0;
     for (std::size_t k = 0; k < r.pts.size(); ++k) {
         if (!v.over(at[k])) continue;
@@ -261,4 +261,4 @@ void pickHighway(RoadNet& net, const terrain::Island& island) {
     net.viaducts.push_back(std::move(v));
 }
 
-}  // namespace town
+}                   

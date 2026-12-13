@@ -1,5 +1,5 @@
-// Fly / walk camera. Pure maths, no GL or SDL, so it is unit-tested.
-// Conventions: +Y up, yaw 0 looks along -Z, positive yaw turns right (toward +X).
+                                                                     
+                                                                                  
 #pragma once
 
 #include "terrain.hpp"
@@ -11,34 +11,34 @@
 #include <cmath>
 
 struct CameraInput {
-    glm::vec3 move{0.0f};  // x right, y up, z forward; each in [-1, 1]
-    glm::vec2 look{0.0f};  // mouse delta in pixels (x right, y down)
+    glm::vec3 move{0.0f};                                              
+    glm::vec2 look{0.0f};                                            
     bool fast = false;
-    bool faster = false;  // flying only: crossing the countryside (with fast: between regions)
+    bool faster = false;                                                                       
 };
 
 struct Camera {
-    static constexpr float kEyeHeight = 1.7f;  // metres above ground in walk mode
-    static constexpr float kWalkSpeed = 5.0f;  // m/s, x2 when fast
-    static constexpr float kFlySpeed = 50.0f;  // m/s, x6 fast, x300 faster, x3000 both, x speedScale (wheel)
-    static constexpr float kMouseSensitivity = 0.0025f;  // radians per pixel
+    static constexpr float kEyeHeight = 1.7f;                                     
+    static constexpr float kWalkSpeed = 5.0f;                      
+    static constexpr float kFlySpeed = 50.0f;                                                                
+    static constexpr float kMouseSensitivity = 0.0025f;                      
     static constexpr float kMaxPitch = 1.55f;
-    static constexpr float kNear = 0.1f, kFar = 70000.0f;  // far: past the far ground; grows with height (far())
+    static constexpr float kNear = 0.1f, kFar = 70000.0f;                                                        
 
     glm::vec3 pos{0.0f, kEyeHeight, 0.0f};
-    float yaw = 0.0f;    // radians
-    float pitch = 0.0f;  // radians, + looks up
+    float yaw = 0.0f;              
+    float pitch = 0.0f;                        
     float fovY = glm::radians(60.0f);
     bool walk = false;
-    float speedScale = 1.0f;  // fly speed multiplier
-    const terrain::Island* ground = nullptr;  // walk mode follows its ground; null = y 0
+    float speedScale = 1.0f;                         
+    const terrain::Island* ground = nullptr;                                             
 
     glm::dvec3 precisePosition() const { return pos == published_ ? precise_ : glm::dvec3(pos); }
     void place(glm::dvec3 at) { precise_ = at; pos = published_ = glm::vec3(at); }
 
     glm::dvec2 travelHalf{1e9};
 
-    // Mouse-wheel notches scale fly speed by 1.25 each, kept within [1/20, 50].
+                                                                                
     void scaleSpeed(float notches) {
         speedScale = std::clamp(speedScale * std::pow(1.25f, notches), 0.05f, 50.0f);
     }
@@ -63,12 +63,12 @@ struct Camera {
     }
 
     glm::mat4 view() const { return glm::translate(viewRotation(), -pos); }
-    // Reversed Z for float depth (near -> 1, far -> 0): the renderer draws the camera pass with
-    // glClipControl(ZERO_TO_ONE) and GL_GREATER, which keeps far depths precise.
+                                                                                                
+                                                                                 
     glm::mat4 proj(float aspect) const {
         return glm::perspectiveRH_ZO(fovY, aspect, far(), kNear);
     }
-    // High up (flying over the clouds) the sea and the island reach further.
+                                                                             
     float far() const { return std::clamp(pos.y * 12.0f, kFar, 1100000.0f); }
 
     void update(const CameraInput& in, float dt) {
@@ -86,7 +86,7 @@ struct Camera {
             speed = kFlySpeed * speedScale * (in.faster ? (in.fast ? 3000.0f : 300.0f) : in.fast ? 6.0f : 1.0f);
         }
         const float len = glm::length(v);
-        if (len > 1.0f) v /= len;  // diagonals are not faster
+        if (len > 1.0f) v /= len;                             
         glm::dvec3 next = precisePosition() + glm::dvec3(v) * double(speed) * double(dt);
         next.x = std::clamp(next.x, -travelHalf.x + 1.0, travelHalf.x - 1.0);
         next.z = std::clamp(next.z, -travelHalf.y + 1.0, travelHalf.y - 1.0);

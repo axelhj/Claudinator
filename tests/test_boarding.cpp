@@ -17,7 +17,7 @@ bool outside(glm::vec3 p, glm::vec3 h, float margin) {
     return std::abs(p.x) > h.x + margin || std::abs(p.z) > h.z + margin;
 }
 
-// Runs a sequence to its end (or 20 s) at 60 Hz, checking every frame.
+                                                                       
 template <typename F>
 void run(Sequence& s, F&& each) {
     for (int i = 0; i < 1200 && !s.seated() && !s.done(); ++i) {
@@ -26,7 +26,7 @@ void run(Sequence& s, F&& each) {
     }
 }
 
-}  // namespace
+}              
 
 TEST_CASE("boarding: round the car to the driver's door, in, the door shut behind") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan}) {
@@ -41,7 +41,7 @@ TEST_CASE("boarding: round the car to the driver's door, in, the door shut behin
             run(s, [&](const Sequence& q) {
                 t += 1.0f / 60.0f;
                 opened = std::max(opened, q.door());
-                if (q.stage() == Stage::Walk) CHECK(outside(q.player().at, h, 0.3f));  // never through the car
+                if (q.stage() == Stage::Walk) CHECK(outside(q.player().at, h, 0.3f));                          
                 CHECK(!q.driver());
             });
             CHECK(s.seated());
@@ -63,7 +63,7 @@ TEST_CASE("boarding: the stand clear of the door's swing, the pulled driver clea
         CHECK(outside(s.standing(), h, 0.1f));
         CHECK(outside(s.pulledTo(), h, 0.4f));
         CHECK(glm::distance(s.standing(), s.pulledTo()) > 0.55f);
-        // The open door's outer edge stays off the stand.
+                                                          
         const gen::CarCabin c = gen::carCabin(m);
         const glm::mat4 open = gen::carDoorFrame(m, 0, 1.0f);
         const glm::vec3 edge(open * glm::vec4(c.hinge.x, 0.0f, c.doorBack, 1.0f));

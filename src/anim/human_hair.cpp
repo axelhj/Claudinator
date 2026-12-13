@@ -14,9 +14,9 @@ constexpr float kPi = std::numbers::pi_v<float>;
 
 struct Style {
     int roots = 0;
-    float length = 0.0f, width = 0.0f;  // m at 1.8 m
-    float gravity = 0.0f;               // how fast a strand turns down off the scalp
-    float lift = 0.0f;                  // m off the scalp at the root (more toward the tip)
+    float length = 0.0f, width = 0.0f;               
+    float gravity = 0.0f;                                                            
+    float lift = 0.0f;                                                                      
     int steps = 0;
     bool falls = false, parted = false, tied = false;
 };
@@ -32,7 +32,7 @@ Style styleOf(Hair h) {
     }
 }
 
-}  // namespace
+}              
 
 void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
     const Style st = styleOf(look.hair);
@@ -41,7 +41,7 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
     const glm::vec3 c = sc.centre;
     Rng r(rng::hash(std::uint32_t(look.hairColor.r * 9973.0f), std::uint32_t(look.skin.g * 7919.0f), int(look.hair),
                     std::uint32_t(look.build.height * 1000.0f)));
-    // Onto the scalp at `lift` (hug), or only out of the head where a point sinks into it.
+                                                                                           
     const auto outside = [&](glm::vec3 p, float lift, bool hug) {
         const glm::vec3 d = (p - c) / sc.radii;
         const float len = glm::length(d);
@@ -56,7 +56,7 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
         const float ph = std::asin(glm::mix(std::sin(lo), 1.0f, r.uniform(0.0f, 1.0f)));
         if (ph > sc.hatLine - 0.03f) continue;
         ++placed;
-        float lift = st.lift * r.uniform(0.3f, 1.8f) * s;  // layered: some lie low, some on top
+        float lift = st.lift * r.uniform(0.3f, 1.8f) * s;                                       
         const float grow = st.lift * r.uniform(1.0f, 2.5f) * s / float(st.steps);
         glm::vec3 p = sc.at(th, ph, lift);
         const glm::vec3 down = glm::normalize(sc.at(th, ph - 0.05f, lift) - p);
@@ -67,9 +67,9 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
         if (st.tied) {
             v = sc.tie - p;
             v = glm::normalize(v - n * glm::dot(v, n) + down * 0.05f);
-        } else if (st.parted) {  // away from the parting, so the face stays clear
+        } else if (st.parted) {                                                   
             v = glm::normalize(down + around * ((th >= 0.0f ? 1.0f : -1.0f) * 1.1f * front));
-        } else {  // short: the front swept back over the top, the sides and back combed down
+        } else {                                                                             
             const float back = glm::smoothstep(0.35f, 0.85f, front) * glm::smoothstep(sc.hairline(th), sc.hairline(th) + 0.5f, ph + 0.25f);
             v = glm::normalize(down * (1.0f - 1.9f * back) + around * r.uniform(-0.2f, 0.2f));
         }
@@ -81,10 +81,10 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
             if (st.tied) v = glm::normalize(glm::mix(v, glm::normalize(sc.tie - p), 0.4f));
             p += v * step;
             lift += grow;
-            // Short and tied hair lies on the head; falling hair hugs it down to the ears.
+                                                                                           
             p = outside(p, lift, !st.falls || p.y > c.y - 0.1f * sc.radii.y);
             if (st.falls) {
-                // Clear of the face, and down the back of the neck and over the shoulders.
+                                                                                           
                 const glm::vec3 e = (p - c) / sc.radii;
                 if (e.z < -0.35f && e.y < 0.45f && std::abs(e.x) < 0.8f)
                     p.x = c.x + (e.x >= 0.0f ? 1.0f : -1.0f) * 0.8f * sc.radii.x;
@@ -97,7 +97,7 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
             pts.push_back(p);
             if (st.tied && glm::length(p - sc.tie) < 0.012f * s) break;
         }
-        // The ribbon: tapered, lying along the scalp (its normal outward), both faces.
+                                                                                       
         const float width = st.width * s * r.uniform(0.75f, 1.25f), tone = r.uniform(0.75f, 1.2f);
         const std::size_t m = pts.size();
         if (m < 2) continue;
@@ -132,4 +132,4 @@ void hairStrands(SkinBuilder& b, const Look& look, const Scalp& sc) {
     }
 }
 
-}  // namespace anim
+}                   

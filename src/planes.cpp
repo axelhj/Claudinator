@@ -13,13 +13,13 @@ constexpr float kPi = 3.14159265f;
 
 float wrap(float a) { return std::remainder(a, 2.0f * kPi); }
 
-}  // namespace
+}              
 
 Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan_(plan) {
     for (const town::Airfield& a : plan.airfields()) {
         const gen::Hangar h = gen::hangarOf(a);
         Slot s;
-        s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));  // facing the runway
+        s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));                      
         const glm::dvec2 at = a.military ? a.at(h.u, h.front - 25.0) : a.at(h.u, (h.front + h.back) * 0.5 + 1.0);
         s.pos = {at.x, a.height + 0.025, at.y};
         s.craft = a.military ? gen::Craft::Fighter : a.businessJet ? gen::Craft::Jet : gen::Craft::Cessna;
@@ -137,7 +137,7 @@ void Planes::draws(float alpha, std::vector<AircraftDraw>& out) const {
         glm::mat4 body = world;
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         d.joints[0] = body;
-        const glm::vec3 axis = a.heli() ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);  // a rotor turns about y
+        const glm::vec3 axis = a.heli() ? glm::vec3(0, 1, 0) : glm::vec3(0, 0, 1);                          
         d.joints[1] = body * glm::translate(glm::mat4(1.0f), s.prop) * glm::rotate(glm::mat4(1.0f), a.propAngle(), axis) *
                       glm::translate(glm::mat4(1.0f), -s.prop);
         const glm::vec3 pivot = s.gearPivot();
@@ -163,7 +163,7 @@ void Planes::camera(float alpha, glm::vec2 look, float dt, Camera& camera) {
     const float flat = glm::length(glm::vec2(fwd.x, fwd.z));
     const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
     const float ease = camSnap_ ? 1.0f : std::min(1.0f, 4.0f * dt);
-    // The projected nose changes direction abruptly at vertical.
+                                                                 
     if (camSnap_ && flat < 0.1f) camYaw_ = std::atan2(b[0].z, b[0].x) + kPi;
     else if (flat > 0.1f) {
         const float yaw = std::atan2(fwd.x, -fwd.z);

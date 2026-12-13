@@ -1,4 +1,4 @@
-// Windows that are small structures (bay, dormer) and the showcase wall of every kind.
+                                                                                       
 #include "gen/windows.hpp"
 
 #include <algorithm>
@@ -8,15 +8,15 @@ namespace gen {
 
 void addBay(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec& spec,
             const Surface& wall, const Surface& roof, std::uint32_t id, int lod) {
-    const float wb = cell.w() - 0.4f;            // width against the wall
-    const float p = std::min(0.75f, wb * 0.22f);  // projection; the sides cant at 45°
+    const float wb = cell.w() - 0.4f;                                     
+    const float p = std::min(0.75f, wb * 0.22f);                                      
     const float wf = wb - 2.0f * p, cx = cell.centre().x;
-    if (lod == 0) {  // wall either side of the bay (behind it is hidden)
+    if (lod == 0) {                                                      
         m.surface = wall;
         m.face(f, {cell.min, {cx - wb * 0.5f, cell.max.y}});
         m.face(f, {{cx + wb * 0.5f, cell.min.y}, cell.max});
     }
-    // Plan corners (frame x, z): back-left, front-left, front-right, back-right.
+                                                                                 
     const glm::vec2 pts[4] = {{cx - wb * 0.5f, 0}, {cx - wf * 0.5f, p}, {cx + wf * 0.5f, p},
                               {cx + wb * 0.5f, 0}};
     WindowSpec ws = spec;
@@ -38,12 +38,12 @@ void addBay(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec& spec,
         }
         addWindowModule(m, g, fc, ws, wall, id ^ (std::uint32_t(i) << 4), lod);
         if (lod == 0) {
-            m.surface = spec.trimSurface;  // cornice band
+            m.surface = spec.trimSurface;                 
             m.block(g, {{-0.04f, cell.max.y - 0.25f}, {w + 0.04f, cell.max.y}}, 0.0f, 0.08f);
         }
     }
-    // Flat top (frame whose "up" is the wall's inward axis, so its normal is world up) and,
-    // when the bay is off the ground, a soffit underneath.
+                                                                                            
+                                                           
     m.surface = roof;
     const Frame top{f.at(0, cell.max.y, 0), f.right, -f.out, f.up};
     m.polygon(top, {{pts[0].x, -pts[0].y}, {pts[1].x, -pts[1].y}, {pts[2].x, -pts[2].y},
@@ -70,7 +70,7 @@ void addDormer(MeshBuilder& m, const Frame& f, float centre, float base, float b
     }
     addWindowModule(m, f, cell, ws, wall, id, lod);
     m.surface = wall;
-    m.block(f, cell, -back, 0.0f, kLeft | kRight);  // cheeks
+    m.block(f, cell, -back, 0.0f, kLeft | kRight);           
     const glm::vec3 p0 = f.at(cell.min.x, 0, -back), p1 = f.at(cell.max.x, 0, 0);
     const glm::vec2 lo = glm::min(glm::vec2(p0.x, p0.z), glm::vec2(p1.x, p1.z));
     const glm::vec2 hi = glm::max(glm::vec2(p0.x, p0.z), glm::vec2(p1.x, p1.z));
@@ -117,9 +117,9 @@ void buildWindowShowcase(std::vector<Vertex>& out, float zWall) {
             addDormer(m, f, cx0 + kCol * 0.5f, 2.0f * kStorey, 0.6f, s, walls[1], roof,
                       windowId(rng::hash(7, k, 2), s.glass), 0);
     }
-    // The wall's thickness: back, top and ends (the fronts are the modules).
+                                                                             
     m.surface = {Material::Concrete};
     m.block(f, {{x0, 0}, {-x0, 2.0f * kStorey}}, -0.6f, 0.0f, kBack | kTop | kLeft | kRight);
 }
 
-}  // namespace gen
+}                  

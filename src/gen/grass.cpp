@@ -13,10 +13,10 @@ namespace gen {
 
 namespace {
 constexpr float kPi = 3.14159265f;
-constexpr int kTiles = grid::kCellTiles;  // LOD 0 terrain quads per side
-constexpr int kBlocks = 64;              // 4 m mask blocks per side
+constexpr int kTiles = grid::kCellTiles;                                 
+constexpr int kBlocks = 64;                                         
 static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
-}  // namespace
+}              
 
 void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
               const std::vector<const town::Road*>& roads, const std::vector<Placement>& buildings) {
@@ -24,7 +24,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const double tile = grid::kTileSize, block = grid::kCellSize / kBlocks;
 
-    // The LOD 0 terrain: corner heights, split along the (i + 1, j) - (i, j + 1) diagonal.
+                                                                                           
     std::vector<float> h((kTiles + 1) * (kTiles + 1));
     for (int j = 0; j <= kTiles; ++j)
         for (int i = 0; i <= kTiles; ++i)
@@ -53,10 +53,10 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         }
     }
 
-    // 4 m blocks: 0 = no grass, 1 = grass, bit 1 = check roads, bit 2 = check tracks.
+                                                                                      
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
     const CityGround city(plan, cell);
-    const double reach = block * 0.75;  // block centre to its corner, and a little
+    const double reach = block * 0.75;                                             
     for (int j = 0; j < kBlocks; ++j)
         for (int i = 0; i < kBlocks; ++i) {
             const glm::dvec2 p = origin + (glm::dvec2(i, j) + 0.5) * block;
@@ -91,7 +91,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             float slope = 0.0f;
             const float y = heightAt(q, slope);
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
-            // Patches: lush meadow to thin lawn.
+                                                 
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             const float meadow = float(noise::fbm(seed + 0x6B, p / 88.0, 2));
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
@@ -106,7 +106,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if ((m & 4) != 0) {
                 double d = 1e6;
                 for (const auto& [a, b] : tracks) d = std::min(d, town::segmentDistance(p, a, b));
-                if (d > 0.54 && d < 1.22) continue;  // leave the grass along the shoulders and between the wheels
+                if (d > 0.54 && d < 1.22) continue;                                                               
             }
             const glm::vec2 f(q);
             bool inside = false;
@@ -134,4 +134,4 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         }
 }
 
-}  // namespace gen
+}                  

@@ -1,7 +1,7 @@
-// The play HUD (ImGui, app only): a compass in the lower left corner, turned with the camera,
-// with the mission blips in their series colours (the active objective as an arrow on its rim
-// and its distance), the completion percentage under it, the run's timer at the top, and an
-// arrow at the screen edge pointing to an objective off screen.
+                                                                                              
+                                                                                              
+                                                                                            
+                                                                
 #pragma once
 
 #include "camera.hpp"
@@ -26,7 +26,7 @@ inline ImU32 colourOf(glm::vec3 c, float a = 1.0f) {
     return ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, a});
 }
 
-// A filled triangle at `p` pointing along unit `d`, `s` pixels long.
+                                                                     
 inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill) {
     const glm::vec2 n(-d.y, d.x);
     const auto at = [&](glm::vec2 q) { return ImVec2(p.x + q.x, p.y + q.y); };
@@ -35,7 +35,7 @@ inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill) {
                     IM_COL32(0, 0, 0, 200), 1.5f);
 }
 
-// A giver talking: a lower-third bar in the series colour, and the key that takes the job.
+                                                                                           
 inline void offer(glm::vec3 colour) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -47,7 +47,7 @@ inline void offer(glm::vec3 colour) {
     dl->AddText(font, px, {24.0f, y + 16.0f}, IM_COL32(255, 255, 255, 240), "E  take the job");
 }
 
-// The end of a run, for 4 s: passed or failed (and why), big in the middle.
+                                                                            
 inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     if (o.id < 0 || o.age > 4.0f) return;
     using missions::Fail;
@@ -71,7 +71,7 @@ inline void outcome(const missions::Outcome& o, glm::vec3 colour) {
     if (*why) centred(why, px * 0.5f, size.y * 0.3f + px * 1.1f, IM_COL32(255, 255, 255, int(230 * alpha)));
 }
 
-// Flying: speed, height over the ground, throttle and gear (below 0: skids), at the top right.
+                                                                                               
 inline void flight(float kmh, float height, float throttle, float gear) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -84,7 +84,7 @@ inline void flight(float kmh, float height, float throttle, float gear) {
     dl->AddText({a.x + 8.0f, a.y + 6.0f}, IM_COL32(255, 255, 255, 235), text);
 }
 
-// The kept car's damage: a bar at the top right, green to red.
+                                                               
 inline void damage(float d) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -96,8 +96,8 @@ inline void damage(float d) {
     dl->AddText({a.x, b.y + 4.0f}, IM_COL32(255, 255, 255, 230), "car");
 }
 
-// `under` draws the minimap inside the compass disc (centre, radius in pixels), `range` m to its
-// rim (0: no map; the dots then sit by a rough distance scale).
+                                                                                                 
+                                                                
 inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std::vector<missions::Blip>& blips,
                  const missions::Run* run, float percent, const std::function<void(ImDrawList*, ImVec2, float)>& under = {},
                  float range = 0.0f) {
@@ -108,7 +108,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     dl->AddCircleFilled(c, kR, IM_COL32(17, 26, 34, 240), 48);
     if (under) under(dl, c, kR);
     dl->AddCircle(c, kR, IM_COL32(230, 230, 230, 200), 48, 2.0f);
-    // World offset -> compass pixels: up is where the camera looks.
+                                                                    
     const glm::vec2 fwd(std::sin(cam.yaw), -std::cos(cam.yaw)), right(std::cos(cam.yaw), std::sin(cam.yaw));
     const auto toCompass = [&](glm::vec2 d) { return glm::vec2(glm::dot(d, right), -glm::dot(d, fwd)); };
     const glm::vec2 north = toCompass({0.0f, -1.0f}) * (kR - 11.0f);
@@ -142,7 +142,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
     std::snprintf(pct, sizeof pct, "%.0f %%", double(percent));
     dl->AddText({c.x - ImGui::CalcTextSize(pct).x * 0.5f, c.y + kR + 4.0f}, IM_COL32(255, 255, 255, 230), pct);
 
-    if (run && run->mission().time > 0.0f) {  // the timer, big, at the top
+    if (run && run->mission().time > 0.0f) {                               
         const int s = int(std::ceil(run->timeLeft()));
         char t[16];
         std::snprintf(t, sizeof t, "%d:%02d", s / 60, s % 60);
@@ -153,7 +153,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
         dl->AddText(font, px, {size.x * 0.5f - ts.x * 0.5f, 16.0f}, s <= 10 ? IM_COL32(255, 90, 70, 255)
                                                                           : IM_COL32(255, 255, 255, 240), t);
     }
-    if (run) {  // how far along, under it
+    if (run) {                            
         char n[32];
         if (run->mission().kind == missions::Kind::Checkpoints)
             std::snprintf(n, sizeof n, "%d / %d", run->next() + 1, int(run->mission().points.size()));
@@ -167,14 +167,14 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
                     colourOf(missions::seriesColour(run->mission().series)), n);
     }
 
-    // The objective off screen (or behind): an arrow at the edge, towards it.
+                                                                              
     for (const missions::Blip& b : blips) {
         if (!b.objective) continue;
         const float aspect = size.x / std::max(size.y, 1.0f);
         const glm::vec3 rel(float(b.at.x) - cam.pos.x, playerY + 1.5f - cam.pos.y, float(b.at.y) - cam.pos.z);
         const glm::vec4 clip = cam.proj(aspect) * cam.view() * glm::vec4(cam.pos + rel, 1.0f);
         glm::vec2 ndc = glm::vec2(clip) / std::max(std::abs(clip.w), 1e-4f);
-        if (clip.w > 0.0f && std::abs(ndc.x) < 0.95f && std::abs(ndc.y) < 0.95f) continue;  // in view
+        if (clip.w > 0.0f && std::abs(ndc.x) < 0.95f && std::abs(ndc.y) < 0.95f) continue;            
         if (clip.w <= 0.0f) ndc = -ndc;
         glm::vec2 d(ndc.x * size.x, -ndc.y * size.y);
         if (glm::length(d) < 1e-3f) d = {0.0f, 1.0f};
@@ -215,4 +215,4 @@ inline void weapon(const weapons::Inventory& inventory) {
     }
 }
 
-}  // namespace hud
+}                  

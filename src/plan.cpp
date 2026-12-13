@@ -79,12 +79,12 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
                 break;
             }
         }
-        // A separate island can seed its own local roads, without linking across water.
+                                                                                        
         junctions.push_back(a);
     }
 }
 
-}  // namespace
+}              
 
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
 
@@ -105,7 +105,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
-    // Railway and frontage use the same uncarved terrain and can be planned independently.
+                                                                                           
     const auto policy = std::launch::async;
     addRiverBridges(roads_, island_);
     auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
@@ -114,17 +114,17 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     plots_ = plots.get();
     tracks_ = tracks.get();
     island_.carve(railCut(rail_));
-    std::erase_if(plots_, [&](const Plot& p) {  // none under the railway
+    std::erase_if(plots_, [&](const Plot& p) {                           
         for (int k = 0; k < 4; ++k)
             if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
     station_ = placeStation(island_, plots_);
     if (station_) plots_[std::size_t(station_->plot)].news = true;
-    reserveParking(plots_, island_, &rail_);
+    reserveParking(plots_, island_, &rail_, &roads_);
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
-    std::erase_if(tracks_, [&](const Track& t) {  // a farm cut by an airfield has no farmstead
+    std::erase_if(tracks_, [&](const Track& t) {                                               
         return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0); });
     });
     for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
@@ -139,7 +139,9 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     }
     addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addRiverBridges(roads_, island_);
-    // Keep established crossings, lots and grades on the terrain they were planned for.
+    for (auto& plot : plots_)
+        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
+                                                                                        
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
     const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
@@ -259,10 +261,10 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
         return glm::dvec2(-half + (x + 0.5) * texel,
                           -half + (y + 0.5) * texel);
     };
-    constexpr std::array<glm::dvec3, 5> kZone{{{0.85, 0.25, 0.25},   // Downtown
-                                               {0.95, 0.6, 0.2},     // Office
-                                               {0.95, 0.9, 0.35},    // Residential
-                                               {0.55, 0.45, 0.75},   // Industrial
+    constexpr std::array<glm::dvec3, 5> kZone{{{0.85, 0.25, 0.25},              
+                                               {0.95, 0.6, 0.2},              
+                                               {0.95, 0.9, 0.35},                  
+                                               {0.55, 0.45, 0.75},                
                                                {0.0, 0.0, 0.0}}};
     const auto blend = [&](int x, int y, glm::dvec3 c, double a) {
         for (int k = 0; k < 3; ++k) {
@@ -319,7 +321,7 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
                 }
         }
     }
-    const Railway& rail = plan.railway();  // blue, bridges magenta, tunnels grey; stations white
+    const Railway& rail = plan.railway();                                                        
     for (std::size_t i = 0; i < rail.pts.size(); ++i) {
         const glm::dvec2 a = rail.pts[i], b = rail.pts[rail.next(i)];
         const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.6) : rail.bridge[i] ? glm::dvec3(0.9, 0.1, 0.8) : glm::dvec3(0.1, 0.2, 0.75);
@@ -354,4 +356,4 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
     return rgb;
 }
 
-}  // namespace town
+}                   

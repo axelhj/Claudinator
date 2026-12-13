@@ -48,8 +48,8 @@ inline double continentalShore(std::uint64_t seed, glm::dvec2 at, glm::dvec2 mai
     const glm::dvec2 local(glm::dot(delta, inland), glm::dot(delta, across));
     if (local.x < 8000.0 || local.x > 490000.0 || std::abs(local.y) > 250000.0) return -1e9;
 
-    // The greater mainland extends inland from the old coast. A few offshore islands
-    // are kept apart by broad straits.
+                                                                                     
+                                       
     const glm::dvec2 q = local - glm::dvec2(210000.0, 0.0);
     const auto salt = rng::hash(seed, 0xC047);
     double coast = (1.0 - glm::length(q / glm::dvec2(201000.0, 151000.0))) * 151000.0;
@@ -83,4 +83,4 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
     return s;
 }
 
-}  // namespace terrain::outer
+}                             

@@ -57,7 +57,7 @@ TEST_CASE("seed 42 has a natural upland lake with matching surface and depth que
 TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
     const town::Plan& plan = plan42();
     const town::RoadNet& roads = plan.roads();
-    // Inside each town's road bounds every point is farmable.
+                                                              
     REQUIRE(roads.towns.size() == plan.towns().size());
     for (const town::RoadNet::Box& b : roads.towns)
         for (int j = 0; j <= 8; ++j)
@@ -66,12 +66,12 @@ TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond") {
                 CHECK(plan.land(p).cultivation == 1.0);
                 CHECK(plan.land(p).heath == 0.0);
             }
-    // Sample the mainland beyond the planned city footprint and the towns' farm belts.
+                                                                                       
     int land = 0, wild = 0, heath = 0, forest = 0, farmed = 0;
     for (int j = -35; j <= 35; ++j)
         for (int i = -35; i <= 35; ++i) {
             const glm::dvec2 p = plan.island().mainCentre() + glm::dvec2(i, j) * 1100.0;
-            double out = 1e18;  // from the nearest town's roads
+            double out = 1e18;                                  
             for (const town::RoadNet::Box& b : roads.towns)
                 out = std::min(out, glm::length(glm::max(glm::max(b.lo - p, p - b.hi), glm::dvec2(0.0))));
             if (out < 2.0 * town::kFarmBelt || plan.island().shore(p) < 50.0 ||
@@ -106,7 +106,7 @@ TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open 
     int found = 0, cells = 0;
     for (int cz = -60; cz <= 60 && found < 6; ++cz)
         for (int cx = -60; cx <= 60 && found < 6; ++cx) {
-            Rng a(rng::hash(plan.seed(), 0xA9C1E, cx, cz));  // as addForest
+            Rng a(rng::hash(plan.seed(), 0xA9C1E, cx, cz));                 
             if (!a.chance(gen::kAncientShare)) continue;
             const glm::dvec2 o = grid::cellOrigin({cx, cz});
             const glm::dvec2 c = o + glm::dvec2(a.uniform(0.15f, 0.85f), a.uniform(0.15f, 0.85f)) * grid::kCellSize;
@@ -121,7 +121,7 @@ TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open 
                     CHECK(glm::length(p - c) < 0.01);
                     CHECK(town::slopeAt(plan.island(), p) <= 0.3);
                     CHECK(gen::forestDensity(plan, p) <= 0.15f);
-                    for (std::uint32_t j = g.first; j < g.first + g.count; ++j)  // no other tree under it
+                    for (std::uint32_t j = g.first; j < g.first + g.count; ++j)                           
                         if (j != i) CHECK(glm::length(glm::vec2(in.data[j].pos.x - in.data[i].pos.x, in.data[j].pos.z - in.data[i].pos.z)) > 2.0f);
                 }
         }

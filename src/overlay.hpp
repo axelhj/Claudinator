@@ -1,4 +1,4 @@
-// The ImGui overlay (app only): the UI font, a tiny frame rate readout, the crosshair.
+                                                                                       
 #pragma once
 
 #include <imgui.h>
@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <optional>
 
-// Frame-time history for the overlay graph.
+                                            
 struct FrameStats {
     static constexpr int kCount = 240;
     float ms[kCount] = {};
@@ -18,7 +18,7 @@ struct FrameStats {
     }
 };
 
-// A small cross in the middle of the screen (aiming).
+                                                      
 inline void drawCrosshair() {
     ImDrawList* d = ImGui::GetForegroundDrawList();
     const ImVec2 c(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f);
@@ -29,8 +29,8 @@ inline void drawCrosshair() {
     }
 }
 
-// A tiny frame rate and frame time (averaged over 30 frames) in the top right corner, the
-// speedometer (km/h, when playing) to its left; with `fps` off, the speedometer alone.
+                                                                                          
+                                                                                       
 inline void drawFps(const FrameStats& stats, std::optional<float> kmh, bool fps = true) {
     float sum = 0.0f;
     int n = 0;

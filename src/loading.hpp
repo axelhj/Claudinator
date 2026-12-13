@@ -1,6 +1,6 @@
-// Starting the UI (ImGui, its font) and the loading frame (GL thread): while the town builds on a worker and the renderer compiles
-// and bakes, the window shows one loading message and keeps answering (moved, closed).
-// Leaves the bound framebuffer and viewport as it found them (it runs between bakes).
+                                                                                                                                   
+                                                                                       
+                                                                                      
 #pragma once
 
 #include "gl.hpp"
@@ -14,8 +14,8 @@
 #include <filesystem>
 #include <functional>
 
-// The UI font: Segoe UI (Windows) at 20 px times the display's scale, else ImGui's own font
-// scaled to it. Before the first frame.
+                                                                                            
+                                        
 inline void loadFont(SDL_Window* window) {
     ImGuiIO& io = ImGui::GetIO();
     const float px = 20.0f * std::max(1.0f, SDL_GetWindowDisplayScale(window));
@@ -26,7 +26,7 @@ inline void loadFont(SDL_Window* window) {
     io.Fonts->AddFontDefault(&cfg);
 }
 
-// ImGui for the window (no imgui.ini next to the exe) with the UI font.
+                                                                        
 inline void startUi(SDL_Window* window, SDL_GLContext context) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -36,7 +36,7 @@ inline void startUi(SDL_Window* window, SDL_GLContext context) {
     loadFont(window);
 }
 
-// One frame; quit is set if the window was asked to close.
+                                                           
 inline void loadingFrame(SDL_Window* window, bool& quit, bool streaming = false,
                          const std::function<void()>& overlay = {}) {
     SDL_Event event;

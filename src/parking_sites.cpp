@@ -1,6 +1,7 @@
 #include "parking_sites.hpp"
 
 #include "railway.hpp"
+#include "roads.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -33,9 +34,29 @@ bool usable(const terrain::Island& land, const Plot& p) {
     return high - low <= 1.15 && std::abs(high - entry) <= 0.55;
 }
 
-}  // namespace
+}              
 
-void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const Railway* rail) {
+bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
+    const auto half = parkingHalf(p);
+    for (const auto& road : net.roads) for (std::size_t k = 1; k < road.pts.size(); ++k) {
+        const auto a = road.pts[k-1], b = road.pts[k];
+        if (segmentDistance(p.centre, a, b) > glm::length(half) + road.halfCorridor() + 1) continue;
+        const auto local = [&](glm::dvec2 q) { const auto d = q - p.centre;
+            return glm::dvec2(glm::dot(d, p.right()), glm::dot(d, p.front)); };
+        const auto first = local(a), delta = local(b) - first;
+        const auto bound = half + road.halfCorridor() + .25;
+        double lo = 0, hi = 1;
+        bool overlap = true;
+        for (int axis = 0; axis < 2; ++axis) {
+            if (std::abs(delta[axis]) < 1e-9) { overlap = overlap && std::abs(first[axis]) <= bound[axis]; continue; }
+            const double u = (-bound[axis] - first[axis]) / delta[axis], v = (bound[axis] - first[axis]) / delta[axis];
+            lo = std::max(lo, std::min(u,v)); hi = std::min(hi, std::max(u,v));
+        }
+        if (overlap && lo <= hi) return false;
+    }
+    return true;
+}
+void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const Railway* rail, const RoadNet* roads) {
     std::unordered_map<int, glm::dvec2> squares;
     for (const Plot& p : plots)
         if (p.square) squares.emplace(p.hood, p.centre);
@@ -71,6 +92,8 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
         if (!chosen || p.size.x * p.size.y > chosen->size.x * chosen->size.y) chosen = &p;
     }
     for (const auto& [key, p] : garages) p->parking = ParkingUse::Garage;
+    if (roads) for (auto& plot : plots)
+        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, *roads)) plot.parking = ParkingUse::None;
 }
 
-}  // namespace town
+}                   

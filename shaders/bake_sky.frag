@@ -1,18 +1,18 @@
 #version 460 core
-// Bakes one face of the environment cubemap (src/sky.cpp): sky above the horizon, flat ground
-// below, the clouds as seen from uEye. No sun disc: pbr.frag lights the sun analytically.
+                                                                                              
+                                                                                          
 #include "common.glsl"
 #include "clouds.glsl"
 
 in vec2 vNdc;
 
-uniform int uFace;  // +X, -X, +Y, -Y, +Z, -Z
-uniform vec3 uEye;  // world position the clouds are seen from
+uniform int uFace;                           
+uniform vec3 uEye;                                            
 uniform float uCloudTime;
 
 out vec4 oColor;
 
-// GL cube-map convention; must match sh::cubeDir in src/sh.hpp (tested there).
+                                                                               
 vec3 faceDir(int face, float u, float v) {
     switch (face) {
         case 0: return vec3(1.0, -v, -u);
@@ -31,6 +31,6 @@ void main() {
         return;
     }
     vec3 sky = skyRadiance(dir);
-    vec4 clouds = marchClouds(uEye, dir, uCloudTime, 0.5, 1e9);  // as clouds.frag
+    vec4 clouds = marchClouds(uEye, dir, uCloudTime, 0.5, 1e9);                   
     oColor = vec4(sky * clouds.a + clouds.rgb, 1.0);
 }

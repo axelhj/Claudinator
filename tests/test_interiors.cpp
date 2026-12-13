@@ -14,7 +14,7 @@ gen::InteriorPlan sample(gen::BuildingType type, std::uint64_t seed) {
     return *gen::interiorPlan(building, {0, 0});
 }
 
-}  // namespace
+}              
 
 TEST_CASE("interior floor finishes cover only the walking surface with continuous UVs") {
     const auto check = [](const gen::InteriorPlan& plan) {
@@ -69,7 +69,7 @@ TEST_CASE("room layouts stay inside the floor and stairs reach its next storey")
 
 TEST_CASE("bedroom partitions meet the interior face of both outside walls") {
     auto plan = sample(gen::BuildingType::Victorian, 42);
-    plan.stairs.reset();  // expose the partition along the side normally reserved for the stairwell
+    plan.stairs.reset();                                                                            
     REQUIRE(plan.floors.size() > 1);
     const auto& floor = plan.floors[1];
     const auto shell = floor.bounds.inset(gen::kInteriorWallDepth);

@@ -1,22 +1,22 @@
 #version 460 core
-// The cloud layer at half resolution (src/cloud_pass.hpp; cloud_up.frag composites it over
-// everything drawn): each ray marches the layer up to the scene's depth, so the camera can fly
-// into and above the clouds and buildings in front of them hide them.
+                                                                                           
+                                                                                               
+                                                                      
 #include "common.glsl"
 #include "clouds.glsl"
 
 in vec2 vNdc;
 
-layout(binding = 5) uniform sampler2D uSceneDepth;  // resolved opaque depth (reversed Z)
+layout(binding = 5) uniform sampler2D uSceneDepth;                                       
 uniform mat4 uInvViewProj;
 uniform vec3 uCameraPos;
-uniform vec2 uRenderOrigin;  // world xz of the render-space origin
-uniform float uCloudTime;    // seconds on the cloud clock
+uniform vec2 uRenderOrigin;                                        
+uniform float uCloudTime;                                 
 
-layout(location = 0) out vec4 oColor;  // light, transmittance
-layout(location = 1) out float oLimit;  // the march limit (m), for the composite
+layout(location = 0) out vec4 oColor;                         
+layout(location = 1) out float oLimit;                                           
 
-const float kSkyLimit = 1e6;  // = cloud_up.frag
+const float kSkyLimit = 1e6;                    
 
 uint pixelHash(uvec2 p) {
     uint n = (p.x * 0x9e3779b9u) ^ (p.y * 0x85ebca6bu);
@@ -26,8 +26,8 @@ uint pixelHash(uvec2 p) {
 }
 
 float stepOffset(uvec2 p) {
-    // Independent ray offsets break up the sampling bands without a repeating
-    // 2x2 pattern on nearby cloud faces. The composite filters them in space.
+                                                                              
+                                                                              
     return float(pixelHash(p + uvec2(71u, 137u)) >> 8u) * (1.0 / 16777216.0);
 }
 

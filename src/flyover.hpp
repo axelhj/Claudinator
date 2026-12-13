@@ -1,4 +1,4 @@
-// --flyover benchmark (app only): the scripted path and the frame-time report.
+                                                                               
 #pragma once
 
 #include "camera.hpp"
@@ -12,13 +12,13 @@
 #include <optional>
 #include <vector>
 
-// --flyover: waits at the start until streaming is idle, then flies a straight pass over
-// downtown at kFlySpeed of real time with vsync off (a benchmark: streaming has to keep up)
-// and prints frame-time stats. The path, and so the last pose, is the same every run. Heights
-// are above the plaza.
+                                                                                         
+                                                                                            
+                                                                                              
+                       
 inline constexpr glm::vec3 kFlyFrom{-2400.0f, 160.0f, 1800.0f}, kFlyTo{480.0f, 160.0f, -360.0f};
-inline constexpr float kFlySpeed = 180.0f;      // m/s; 3.6 km takes 20 s
-inline constexpr float kFlyLookAhead = 500.0f;  // looks at the ground this far ahead
+inline constexpr float kFlySpeed = 180.0f;                               
+inline constexpr float kFlyLookAhead = 500.0f;                                       
 enum class Fly { Off, Warmup, Flying, Done };
 
 struct FlyoverPath {
@@ -112,7 +112,7 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
 
 struct FrameTimeReport {
     std::vector<float> ms;
-    std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;  // per section, then total
+    std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;                            
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
     std::size_t peakBytes = 0, peakFar = 0, uploaded = 0, peakUpload = 0, peakGpuUpload = 0;
@@ -120,7 +120,7 @@ struct FrameTimeReport {
         ms.push_back(frameMs);
         float total = 0.0f;
         for (float t : rs.gpuMs) total += t;
-        if (total > 0.0f) {  // zero until the first timings are read back
+        if (total > 0.0f) {                                               
             for (std::size_t k = 0; k < rs.gpuMs.size(); ++k) gpu[k].push_back(rs.gpuMs[k]);
             gpu.back().push_back(total);
         }
@@ -149,7 +149,7 @@ struct FrameTimeReport {
         std::printf("         mesh handoff %.2f MiB/frame avg, %.2f MiB peak\n",
                     double(uploaded) / (n * (1 << 20)), double(peakUpload) / (1 << 20));
         std::printf("         GPU streaming upload %.2f MiB peak\n", double(peakGpuUpload) / (1 << 20));
-        // GPU ms per section: mean and 99th percentile (each sorted on its own).
+                                                                                 
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];
             if (v.empty()) continue;
@@ -180,7 +180,7 @@ struct FlyoverReport {
     }
 };
 
-// Compress after the run so image writes cannot skip part of a transition.
+                                                                           
 class FadeCapture {
 public:
     void sample(double now, int width, int height, const Renderer& renderer) {

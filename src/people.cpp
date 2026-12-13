@@ -9,7 +9,7 @@
 
 namespace {
 
-anim::Look playerLook() {  // jeans, a red flannel shirt, boots
+anim::Look playerLook() {                                      
     anim::Look l = anim::randomLook(rng::hash(7, 0x9A7E), anim::Sex::Male);
     l.build = {anim::Sex::Male, 1.82f, 1.0f};
     l.skin = {0.66f, 0.42f, 0.3f};
@@ -20,13 +20,13 @@ anim::Look playerLook() {  // jeans, a red flannel shirt, boots
     return l;
 }
 
-}  // namespace
+}              
 
 People::People(std::uint64_t seed) {
     looks_.push_back(playerLook());
     for (int i = 1; i < kVariants; ++i)
         looks_.push_back(anim::randomLook(rng::hash(seed, 0x9E091E, i), i % 2 ? anim::Sex::Female : anim::Sex::Male));
-    for (int s = 0; s < kGivers; ++s) {  // loud and a little cartoonish: stocky, a bright blazer
+    for (int s = 0; s < kGivers; ++s) {                                                          
         anim::Look l = anim::randomLook(rng::hash(seed, 0x61BE5, s), s % 2 ? anim::Sex::Female : anim::Sex::Male);
         l.build.girth = 1.18f;
         l.top = anim::Top::Blazer, l.topColor = missions::seriesColour(missions::Series(s)) * 0.8f;
@@ -47,7 +47,7 @@ People::People(std::uint64_t seed) {
 void lineup(const People& people, glm::dvec3 centre, float yaw, float time, std::vector<int>& variants,
             std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints, bool playerOnly) {
     const glm::dvec3 right(std::cos(yaw), 0.0, std::sin(yaw)), ahead(std::sin(yaw), 0.0, -std::cos(yaw));
-    const glm::mat4 turn = playerOnly ? glm::mat4(1.0f) : glm::rotate(glm::mat4(1.0f), -yaw - 3.14159265f, glm::vec3(0, 1, 0));  // facing back
+    const glm::mat4 turn = playerOnly ? glm::mat4(1.0f) : glm::rotate(glm::mat4(1.0f), -yaw - 3.14159265f, glm::vec3(0, 1, 0));                
     std::vector<glm::mat4> skin;
     for (int v = 0; v < (playerOnly ? 1 : People::kVariants); ++v) {
         const anim::Rig& rig = people.rig(v);
@@ -55,9 +55,9 @@ void lineup(const People& people, glm::dvec3 centre, float yaw, float time, std:
         const int clip = rig.clip(v % 2 ? "Walking" : "Idle");
         anim::sample(rig.clips[std::size_t(clip)], time + 0.37f * float(v), true, pose);
         anim::skinMatrices(rig, anim::globals(rig, pose), turn, skin);
-        skin.push_back(glm::mat4(0.0f));  // no item
+        skin.push_back(glm::mat4(0.0f));            
         joints.insert(joints.end(), skin.begin(), skin.end());
-        constexpr int kRow = People::kVariants / 2;  // two rows, the second 3 m further
+        constexpr int kRow = People::kVariants / 2;                                     
         feet.push_back(playerOnly ? centre : centre + right * (0.8 * (double(v % kRow) - 0.5 * (kRow - 1)) + 0.4 * (v / kRow)) +
                        ahead * (3.0 * (v / kRow)));
         variants.push_back(v);

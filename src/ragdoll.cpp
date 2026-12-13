@@ -44,7 +44,7 @@ glm::mat4 toGlm(const JPH::RMat44& m) {
     return r;
 }
 
-// A capsule from a to b (relative to the body origin a).
+                                                         
 JPH::Ref<JPH::Shape> capsule(glm::vec3 a, glm::vec3 b, float r) {
     const glm::vec3 d = b - a;
     const float len = glm::length(d);
@@ -73,7 +73,7 @@ JPH::Ref<JPH::TwoBodyConstraintSettings> swing(glm::vec3 at, glm::vec3 twist, fl
     return s;
 }
 
-// A hinge about +x (the knees bend to negative angles, the elbows to positive).
+                                                                                
 JPH::Ref<JPH::TwoBodyConstraintSettings> hinge(glm::vec3 at, float lo, float hi) {
     auto* s = new JPH::HingeConstraintSettings;
     s->mPoint1 = s->mPoint2 = JPH::RVec3(at.x, at.y, at.z);
@@ -86,7 +86,7 @@ JPH::Ref<JPH::TwoBodyConstraintSettings> hinge(glm::vec3 at, float lo, float hi)
 
 std::atomic<JPH::CollisionGroup::GroupID> gNextGroup{1};
 
-}  // namespace
+}              
 
 Ragdoll::Ragdoll(World& world, const anim::Rig& rig, const anim::Build& build, const std::vector<glm::mat4>& nodes,
                  glm::vec3 velocity, std::uint64_t tag)
@@ -133,7 +133,7 @@ Ragdoll::Ragdoll(World& world, const anim::Rig& rig, const anim::Build& build, c
             case UpperArmL: case UpperArmR: p.mToParent = swing(a, j[std::size_t(d.bone + 1)] - a, 1.4f, 1.4f, 0.8f); break;
             case LowerArmL: case LowerArmR: p.mToParent = hinge(a, -0.05f, 2.4f); break;
             case UpperLegL: case UpperLegR: p.mToParent = swing(a, j[std::size_t(d.bone + 1)] - a, 1.0f, 0.7f, 0.4f); break;
-            default: p.mToParent = hinge(a, -2.4f, 0.05f); break;  // knees
+            default: p.mToParent = hinge(a, -2.4f, 0.05f); break;          
         }
     }
     skeleton->CalculateParentJointIndices();
@@ -166,7 +166,7 @@ void Ragdoll::nodes(std::vector<glm::mat4>& out) const {
         const int parent = rig_.nodes[n].parent;
         if (parent >= 0) out[n] = out[std::size_t(parent)] * glm::translate(glm::mat4(1.0f), rig_.nodes[n].rest.t);
     }
-    // The root sits under the hips, as at rest.
+                                                
     out[Root] = out[Hips] * glm::translate(glm::mat4(1.0f), -rig_.nodes[Hips].rest.t);
 }
 
@@ -236,4 +236,4 @@ void Ragdoll::pushAll(glm::vec3 velocityChange) {
         bi.SetLinearVelocity(id, bi.GetLinearVelocity(id) + phys::toJolt(velocityChange));
 }
 
-}  // namespace phys
+}                   

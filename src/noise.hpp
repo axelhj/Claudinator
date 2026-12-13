@@ -1,5 +1,5 @@
-// Seeded 2D gradient noise (pure, doubles). Lattice gradients come from rng::hash and a fixed
-// table of 8 directions (no trig), so results are bit-identical on every platform.
+                                                                                              
+                                                                                   
 #pragma once
 
 #include "rng.hpp"
@@ -13,7 +13,7 @@
 
 namespace noise {
 
-// Gradient noise in about [-1, 1], 0 at lattice points, continuous with continuous derivatives.
+                                                                                                
 inline double gradient(std::uint64_t seed, glm::dvec2 p) {
     static constexpr double d = 0.70710678118654752;
     static constexpr std::array<glm::dvec2, 8> kDirs{{
@@ -32,20 +32,20 @@ inline double gradient(std::uint64_t seed, glm::dvec2 p) {
     return std::clamp(glm::mix(a, b, v) * 1.41421356, -1.0, 1.0);
 }
 
-// Fractal sum: octaves at doubling frequency and halving amplitude, normalised to [-1, 1].
-// `p` is in units of the base wavelength.
+                                                                                           
+                                          
 inline double fbm(std::uint64_t seed, glm::dvec2 p, int octaves) {
     double sum = 0.0, amp = 1.0, total = 0.0;
     for (int o = 0; o < octaves; ++o) {
         sum += amp * gradient(rng::hash(seed, o), p);
         total += amp;
         amp *= 0.5;
-        p = p * 2.0 + glm::dvec2(17.3, -9.1);  // shift so octaves don't share lattice points
+        p = p * 2.0 + glm::dvec2(17.3, -9.1);                                                
     }
     return sum / total;
 }
 
-// Ridged fractal in [0, 1]: sharp crests where the noise crosses zero.
+                                                                       
 inline double ridged(std::uint64_t seed, glm::dvec2 p, int octaves) {
     double sum = 0.0, amp = 1.0, total = 0.0;
     for (int o = 0; o < octaves; ++o) {
@@ -58,4 +58,4 @@ inline double ridged(std::uint64_t seed, glm::dvec2 p, int octaves) {
     return sum / total;
 }
 
-}  // namespace noise
+}                    

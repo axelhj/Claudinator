@@ -11,7 +11,7 @@ namespace gen {
 
 namespace {
 constexpr std::uint64_t kSalt = 0x5167;
-}  // namespace
+}              
 
 float SignSpot::postBottom() const { return float(std::min(base, ground)) - 0.3f; }
 
@@ -31,8 +31,8 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
         const double total = at.back();
         if (total < 40.0) continue;
 
-        // Candidates (arc, side): sparse along it, alternating sides, and one before each end
-        // for the traffic arriving there (on its right).
+                                                                                              
+                                                         
         struct Cand { double s; int side; std::uint64_t key; };
         std::vector<Cand> cands;
         const double first = 30.0 + double(rng::hash(plan.seed(), kSalt, ri) % 80);
@@ -54,7 +54,7 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             if (!(grid::cellAt(p.x, p.y) == cell)) continue;
             SignSpot s;
             s.pos = p;
-            s.face = -dir * double(c.side);  // toward the traffic on that side, coming
+            s.face = -dir * double(c.side);                                            
             const double road0 = road.grade.empty() ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
             s.base = road0 + (road.sidewalk > 0.0 ? kKerbHeight : 0.0);
             s.ground = plan.island().ground(p);
@@ -78,7 +78,7 @@ void addSigns(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int 
         const float bottom = s.postBottom(), top = s.postTop();
         m.surface = {Material::Aluminum};
         m.box({at.x, (bottom + top) * 0.5f, at.z}, {kSignPostHalfWidth, (top - bottom) * 0.5f, kSignPostHalfWidth}, kAllFaces & ~kBottom);
-        // The panel: a thin plate behind the face.
+                                                   
         const glm::vec3 c = at + face * (kSignPostHalfWidth + 0.025f) + up * (kSignHeight + size.y * 0.5f);
         const glm::vec3 p0 = c - right * (size.x * 0.5f) - up * (size.y * 0.5f);
         m.surface = {Material::Aluminum, {0.6f, 0.61f, 0.62f}};
@@ -91,4 +91,4 @@ void addSigns(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int 
     }
 }
 
-}  // namespace gen
+}                  

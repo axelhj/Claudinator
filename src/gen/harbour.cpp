@@ -200,7 +200,7 @@ void harbourScene(std::vector<Vertex>* mesh, CellColliders* collision, const tow
     }
 }
 
-}  // namespace
+}              
 
 void addHarbours(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     harbourScene(&out, nullptr, plan, cell, lod);
@@ -210,4 +210,4 @@ void harbourColliders(CellColliders& out, const town::Plan& plan) {
     harbourScene(nullptr, &out, plan, out.cell, 0);
 }
 
-}  // namespace gen
+}                  

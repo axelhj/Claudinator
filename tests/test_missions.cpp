@@ -19,25 +19,25 @@ Status at(glm::dvec2 p, bool taxi = false) {
     return s;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("missions: a checkpoint run waits, then passes its points in order") {
     Run r(checkpoints());
-    r.update(at({0, 100}), 0.1f);  // not accepted yet
+    r.update(at({0, 100}), 0.1f);                     
     CHECK(r.state() == State::Waiting);
     CHECK_FALSE(r.target());
     r.accept();
     CHECK(r.state() == State::Active);
     CHECK(*r.target() == glm::dvec2(0, 100));
-    r.update(at({100, 0}), 0.1f);  // the last one first: not counted
+    r.update(at({100, 0}), 0.1f);                                    
     CHECK(r.next() == 0);
-    r.update(at({3, 103}), 0.1f);  // within kReach
+    r.update(at({3, 103}), 0.1f);                  
     CHECK(r.next() == 1);
     r.update(at({100, 100}), 0.1f);
     r.update(at({100, 0}), 0.1f);
     CHECK(r.state() == State::Passed);
     CHECK_FALSE(r.target());
-    r.quit();  // too late to quit
+    r.quit();                     
     CHECK(r.state() == State::Passed);
 }
 
@@ -59,7 +59,7 @@ TEST_CASE("missions: the timer, quitting") {
     q.quit();
     CHECK(q.fail() == Fail::Quit);
     Run b(checkpoints());
-    b.fail(Fail::BlewUp);  // not active yet: nothing
+    b.fail(Fail::BlewUp);                            
     CHECK(b.state() == State::Waiting);
     b.accept();
     b.fail(Fail::BlewUp);
@@ -75,17 +75,17 @@ TEST_CASE("missions: a delivery carries after the pick-up; a kept car fails only
     Run r(m);
     r.accept();
     Status wrecked = at({500, 0});
-    wrecked.wrecked = true;  // a wreck before the pick-up does not count
+    wrecked.wrecked = true;                                              
     r.update(wrecked, 0.1f);
     CHECK(r.state() == State::Active);
     r.update(at({0, 0}), 0.1f);
-    CHECK_FALSE(r.carrying());  // on foot: the package goes only into a car
+    CHECK_FALSE(r.carrying());                                              
     Status driving = at({0, 0});
     driving.driving = true;
     r.update(driving, 0.1f);
     CHECK(r.carrying());
     r.update(at({2000, 0}), 0.1f);
-    CHECK(r.state() == State::Active);  // delivered only in the kept car
+    CHECK(r.state() == State::Active);                                   
     r.update(wrecked, 0.1f);
     CHECK(r.fail() == Fail::Wrecked);
 }
@@ -100,7 +100,7 @@ TEST_CASE("missions: a chaser that catches the player fails the run") {
     s.caught = true;
     r.update(s, 0.1f);
     CHECK(r.fail() == Fail::Caught);
-    // Without the condition, being caught means nothing.
+                                                         
     Run plain(checkpoints());
     plain.accept();
     plain.update(s, 0.1f);
@@ -114,11 +114,11 @@ TEST_CASE("missions: a fare needs the taxi, and waits a while for its driver") {
     m.points = {{0, 0}, {1500, 0}};
     Run r(m);
     r.accept();
-    r.update(at({0, 0}), 0.1f);  // on foot at the pick-up: the fare does not get in
+    r.update(at({0, 0}), 0.1f);                                                     
     CHECK(r.next() == 0);
     r.update(at({0, 0}, true), 0.1f);
     CHECK(r.carrying());
-    for (int i = 0; i < 40; ++i) r.update(at({700, 0}), 0.1f);  // 4 s out of the taxi
+    for (int i = 0; i < 40; ++i) r.update(at({700, 0}), 0.1f);                        
     CHECK(r.state() == State::Active);
     r.update(at({1500, 0}, true), 0.1f);
     CHECK(r.state() == State::Passed);
@@ -148,11 +148,11 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     const std::vector<Mission> again = generateMissions(plan);
     const auto& roads = plan.roads().roads;
     const std::vector<int> connected = connectedRoads(plan.roads());
-    std::size_t here = 0;  // roads but the second island's (no bridge yet)
+    std::size_t here = 0;                                                  
     for (const town::Road& r : roads) here += plan.island().farShore(r.pts.front()) < 0.0;
     CHECK(connected.size() > here * 9 / 10);
-    CHECK(std::find(connected.begin(), connected.end(), 0) != connected.end());  // the ring
-    // On one of the connected roads (the carriageway, or a giver on its sidewalk).
+    CHECK(std::find(connected.begin(), connected.end(), 0) != connected.end());             
+                                                                                   
     const auto onRoad = [&](glm::dvec2 p) {
         for (const int i : connected) {
             const town::Road& r = roads[std::size_t(i)];
@@ -188,8 +188,8 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     }
     for (int s = 0; s < kSeries; ++s) CHECK(atHome[s] >= 9);
     std::set<int> distinct(homes.begin(), homes.end());
-    CHECK(distinct.size() == 4);  // Red and Taxi share downtown
-    // Deliveries come in every crime flavour.
+    CHECK(distinct.size() == 4);                                
+                                              
     int kept = 0, chased = 0, timed = 0;
     for (const Mission& m : ms) {
         if (m.kind != Kind::Delivery) continue;
@@ -211,12 +211,12 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_missions_test.txt";
     std::filesystem::remove(file);
     {
-        Progress p(file);  // no file yet
+        Progress p(file);                
         CHECK(p.percent(42) == 0.0f);
         p.pass(42, 0);
         p.pass(42, 74);
-        p.pass(42, 74);  // once
-        p.pass(42, 75);  // no such mission
+        p.pass(42, 74);         
+        p.pass(42, 75);                    
         p.pass(4294967295ull, 3);
         CHECK(p.count(42) == 2);
         CHECK_FALSE(p.trophy(42));
@@ -237,7 +237,7 @@ TEST_CASE("missions: progress is kept per seed in a file, with the percentage an
         Progress p(file);
         CHECK(p.trophy(7));
         CHECK_FALSE(p.trophy(42));
-        CHECK(p.count(9) == 2);  // the bad words are skipped
+        CHECK(p.count(9) == 2);                              
     }
     std::filesystem::remove(file);
 }
@@ -251,9 +251,9 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     Director d(plan, file);
     const glm::dvec2 home = plan.hoods()[0].centre;
     const std::vector<Blip> idle = d.blips(home);
-    CHECK(idle.size() == 4);  // the offered start of each crime series
+    CHECK(idle.size() == 4);                                           
     for (const Blip& b : idle) CHECK_FALSE(b.objective);
-    // One mission on offer per series, its first open one; only offered starts are marked.
+                                                                                           
     for (int s = 0; s < kSeries; ++s) {
         const int o = d.offer(Series(s));
         REQUIRE(o >= 0);
@@ -262,7 +262,7 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
             if (x.series == Series(s) && x.id < o) CHECK(d.progress().passed(plan.island().seed(), x.id));
     }
     const std::vector<Marker> beacons = d.markers(home);
-    CHECK(beacons.size() >= 1);  // Red's first start downtown
+    CHECK(beacons.size() >= 1);                               
     CHECK(beacons.size() <= 4);
     for (const Marker& m : beacons) {
         CHECK_FALSE(m.ring);
@@ -270,7 +270,7 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
         CHECK(m.pos.y >= plan.island().ground({m.pos.x, m.pos.z}));
     }
 
-    const Mission& m = d.missions()[2];  // Red's second checkpoint run
+    const Mission& m = d.missions()[2];                                
     REQUIRE(m.kind == Kind::Checkpoints);
     REQUIRE(d.start(m.id));
     CHECK(d.markers(home).size() == 1);
@@ -285,19 +285,19 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK_FALSE(d.run());
     CHECK(d.progress().passed(plan.island().seed(), m.id));
     CHECK(d.percent() > 1.0f);
-    CHECK_FALSE(d.start(m.id));  // passed: not again
+    CHECK_FALSE(d.start(m.id));                      
     CHECK(d.outcome().id == m.id);
     CHECK(d.outcome().state == State::Passed);
-    CHECK(d.offer(Series::Red) == d.missions()[0].id);  // the first is still on offer
+    CHECK(d.offer(Series::Red) == d.missions()[0].id);                                
     REQUIRE(d.start(d.offer(Series::Red)));
     for (const glm::dvec2 p : d.run()->mission().points) {
         Status s;
         s.at = p;
         d.update(s, 0.1f);
     }
-    CHECK(d.offer(Series::Red) == d.missions()[1].id);  // then the next open one
+    CHECK(d.offer(Series::Red) == d.missions()[1].id);                           
 
-    // A timed run left standing fails on time; quitting fails too; neither counts as passed.
+                                                                                             
     const Mission* timed = nullptr;
     for (const Mission& x : d.missions())
         if (x.kind == Kind::Checkpoints && x.time > 0.0f && x.id != m.id) timed = &x;
@@ -311,13 +311,13 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     CHECK(d.outcome().fail == Fail::Time);
     d.update(s, 3.0f);
     CHECK(d.outcome().age == doctest::Approx(3.0f));
-    REQUIRE(d.start(timed->id));  // failed runs can be tried again
+    REQUIRE(d.start(timed->id));                                   
     d.quit();
     CHECK_FALSE(d.run());
     CHECK(d.outcome().fail == Fail::Quit);
     CHECK_FALSE(d.progress().passed(plan.island().seed(), timed->id));
 
-    // Fares: only in a taxi, the next open one in order, its beacon and arrowed blip.
+                                                                                      
     const int fare = d.nextFare();
     REQUIRE(fare == kMissions - kPerSeries);
     const Mission& f = d.missions()[std::size_t(fare)];
@@ -331,7 +331,7 @@ TEST_CASE("missions: the director shows starts, runs one, and keeps it passed") 
     REQUIRE(d.start(fare));
     Status in = at(f.start);
     in.taxi = true;
-    d.update(in, 0.1f);  // picked up where they wait
+    d.update(in, 0.1f);                              
     REQUIRE(d.run());
     CHECK(d.run()->carrying());
     in.at = f.points[1];

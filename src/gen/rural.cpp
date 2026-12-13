@@ -11,8 +11,8 @@ namespace {
 
 using town::Farm;
 
-constexpr double kRoadFence = 3.0;    // m from an arterial's edge to its fence
-constexpr double kPiece = 8.0;        // m, the ownership lattice along roads
+constexpr double kRoadFence = 3.0;                                             
+constexpr double kPiece = 8.0;                                               
 
 FenceSpec roadside(std::uint64_t seed) {
     Rng r(seed);
@@ -26,7 +26,7 @@ FenceSpec roadside(std::uint64_t seed) {
     return s;
 }
 
-// The farms whose fields can reach into the cell.
+                                                  
 template <typename F>
 void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
     const glm::dvec2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
@@ -36,7 +36,7 @@ void forFarmsNear(const town::Plan& plan, grid::CellCoord cell, F&& f) {
         for (int i = i0; i <= i1; ++i) f(town::farm(plan.island(), i, j));
 }
 
-}  // namespace
+}              
 
 std::vector<Farmstead> farmsteadsIn(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Farmstead> out;
@@ -61,7 +61,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
     const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(o + glm::dvec2(xz))); };
     const auto local = [&](glm::dvec2 p) { return glm::vec2(p - o); };
 
-    // Both sides of the arterials through farmland: runs of owned 8 m pieces.
+                                                                              
     const glm::dvec2 mn = o - 30.0, mx = o + grid::kCellSize + 30.0;
     for (const town::Road& road : plan.roads().roads) {
         if (road.kind != town::RoadKind::Arterial && road.kind != town::RoadKind::Highway) continue;
@@ -82,7 +82,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                     return town::cropOf(f, f.fieldOf(c)) == town::Crop::Pasture &&
                            town::trackDistance(plan.tracks(), c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;
                 };
-                for (int k = 1; k < pieces - 1; ++k) {  // not right at the ends (junctions)
+                for (int k = 1; k < pieces - 1; ++k) {                                      
                     if (!owned(k)) continue;
                     int e = k;
                     while (e < pieces - 1 && owned(e)) ++e;
@@ -96,4 +96,4 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
     }
 }
 
-}  // namespace gen
+}                  

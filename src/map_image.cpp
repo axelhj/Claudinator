@@ -38,7 +38,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         for (int y = lo.y; y < hi.y; ++y)
             for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65 * plan.metro().builtCoverage(mapWorld({x + .5, y + .5}, size)));
     }
-    // Plots: light blocks (a square paler still).
+                                                  
     for (const Plot& p : plan.plots()) {
         glm::dvec2 lo(1e18), hi(-1e18);
         for (int k = 0; k < 4; ++k) lo = glm::min(lo, mapPixel(p.corner(k), size)), hi = glm::max(hi, mapPixel(p.corner(k), size));
@@ -49,9 +49,9 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 blend(x, y, p.square ? glm::dvec3(0.9, 0.88, 0.82) : glm::dvec3(0.74, 0.72, 0.68), 0.75);
             }
     }
-    // Roads: a disc stamped every half pixel along each segment, wider for higher ranks.
+                                                                                         
     const double texel = 2.0 * half / size;
-    // Airfields: the runway dark (at least a pixel wide), the apron pale.
+                                                                          
     for (const Airfield& a : plan.airfields()) {
         const double reach = a.length * 0.5 + a.apronTo() + texel;
         const glm::dvec2 lo = mapPixel(a.centre - reach, size), hi = mapPixel(a.centre + reach, size);
@@ -76,12 +76,12 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 }
         }
     };
-    // At catalogue scale, even a one-texel stroke covers a whole neighbourhood.
-    // The full map draws detailed roads over the atlas when zoomed into a town.
+                                                                                
+                                                                                
     if (texel <= 256.0)
-        for (int rank = 0; rank < 2; ++rank)  // streets under main roads
+        for (int rank = 0; rank < 2; ++rank)                             
             for (const Road& road : plan.roads().roads) {
-                if (road.kind == RoadKind::Highway) continue;  // lines over the map (mapHighways)
+                if (road.kind == RoadKind::Highway) continue;                                     
                 const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
                 if ((street ? 0 : 1) != rank) continue;
                 const double radius = std::max(0.5, road.width * 0.5 / texel) + (street ? 0.0 : 0.5);
@@ -103,7 +103,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         stroke(road.a, road.b, arterial ? 0.4 : 0.8,
                [&](glm::dvec2) { return arterial ? glm::dvec3(0.82, 0.80, 0.72) : glm::dvec3(0.99, 0.64, 0.23); });
     }
-    // The railway: dark, dashed white where it is open (not in a tunnel); its stations.
+                                                                                        
     const Railway& rail = plan.railway();
     for (std::size_t i = 0; i < rail.pts.size(); ++i) {
         const glm::dvec3 c = rail.tunnel[i] ? glm::dvec3(0.55) : (i / 4) % 2 ? glm::dvec3(0.97) : glm::dvec3(0.25);
@@ -136,4 +136,4 @@ std::vector<MapLine> mapHighways(const Plan& plan) {
     return out;
 }
 
-}  // namespace town
+}                   

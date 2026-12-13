@@ -1,8 +1,8 @@
-// Neighbourhood streets: downtown's irregular grid and the grown streets of the others; a
-// neighbourhood with a small centre has a small grid of its own there, its collector grown out
-// from the ends of the grid row through the middle. Squares (SquareSite): a centre's middle
-// block; elsewhere a spot on the collector near the middle, framed by three new streets (two
-// legs and a back street), branches kept out of it and of the civic lot behind.
+                                                                                          
+                                                                                               
+                                                                                            
+                                                                                             
+                                                                                
 #include "roads.hpp"
 #include "rng.hpp"
 
@@ -14,20 +14,20 @@ namespace town {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kStep = 16.0;  // m per grown street segment
-constexpr double kJoin = 22.0;  // m: a growing street this close to another one joins it
-constexpr double kRingInside = 40.0;  // m: downtown grid nodes stay this far inside the ring
+constexpr double kStep = 16.0;                               
+constexpr double kJoin = 22.0;                                                           
+constexpr double kRingInside = 40.0;                                                         
 
 struct Style {
     double width, sidewalk;
-    double spacing0, spacing1;  // m between branch points along a street
-    double length0, length1;    // m, a branch's longest run
-    double drift;               // radians the turn may change per step
-    float both;                 // chance a branch point sends a street to both sides
-    float sub;                  // chance a branch gets branches of its own
+    double spacing0, spacing1;                                           
+    double length0, length1;                                
+    double drift;                                                      
+    float both;                                                                      
+    float sub;                                                             
 };
 Style styleOf(grid::Zone z, bool village, bool dense) {
-    if (village) return {6.5, 1.5, 55.0, 100.0, 70.0, 220.0, 0.1, 0.45f, 0.4f};  // narrow lanes
+    if (village) return {6.5, 1.5, 55.0, 100.0, 70.0, 220.0, 0.1, 0.45f, 0.4f};                 
     if (dense && z == grid::Zone::Residential) return {6.5, 2.0, 45.0, 80.0, 80.0, 240.0, 0.06, 0.6f, 0.45f};
     switch (z) {
         case grid::Zone::Office: return {12.0, 3.0, 110.0, 170.0, 80.0, 220.0, 0.04, 0.3f, 0.2f};
@@ -36,10 +36,10 @@ Style styleOf(grid::Zone z, bool village, bool dense) {
     }
 }
 
-constexpr double kCivicDepth = 30.0, kCivicWidth = 36.0;  // m, the civic lot
-constexpr double kLotGap = 0.8;  // m from a street's corridor to a lot
+constexpr double kCivicDepth = 30.0, kCivicWidth = 36.0;                     
+constexpr double kLotGap = 0.8;                                        
 
-struct Box {  // a turned rectangle
+struct Box {                       
     glm::dvec2 centre, u, half;
     bool contains(glm::dvec2 p, double margin = 0.0) const {
         const glm::dvec2 d = p - centre;
@@ -53,7 +53,7 @@ struct Ctx {
     int hood;
     Rng r;
     std::vector<Road> streets;
-    std::vector<Box> keepOut;  // the square and the civic lot: no street grows into them
+    std::vector<Box> keepOut;                                                            
 
     bool ok(glm::dvec2 p) const {
         for (const Box& b : keepOut)
@@ -61,7 +61,7 @@ struct Ctx {
         const Region g = regionAt(island, hoods, p);
         if (g.hood != hood || g.green) return false;
         if (hood != 0) return true;
-        // Downtown's grid: off the plaza and inside the ring road (plots line its outside).
+                                                                                            
         const double r = glm::length(p - grid::kTownCentre);
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return r >= kPlazaClear && r < ringRadius(island, hoods, deg) - kRingInside;
@@ -73,7 +73,7 @@ struct Hit {
     glm::dvec2 at;
 };
 
-// The first street crossed by p-q (skipping crossings right at p when `fresh`).
+                                                                                
 std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec2 q, bool fresh) {
     std::optional<Hit> best;
     double bestT = 2.0;
@@ -87,7 +87,7 @@ std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec
     return best;
 }
 
-// Makes `at` (on segment seg of the road) a vertex of it; returns the exact vertex.
+                                                                                    
 glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     for (const std::size_t k : {seg, seg + 1})
         if (glm::length(road.pts[k] - at) < 2.0) return road.pts[k];
@@ -95,8 +95,8 @@ glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     return at;
 }
 
-// The other towns' streets wind up hills: where the way ahead would climb (or fall) more than
-// kStreetGrade, it turns toward the contour on the side it leans to, just that steep.
+                                                                                              
+                                                                                      
 constexpr double kStreetGrade = 0.07;
 double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     constexpr double e = 6.0;
@@ -112,7 +112,7 @@ double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     return std::atan2(d.y, d.x);
 }
 
-// Grows a street from `start` (a vertex of an existing street, or the centre) along `heading`.
+                                                                                               
 Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& st,
           RoadKind kind, double drift) {
     Road road{kind, st.width, st.sidewalk, c.hood, false, {start}};
@@ -129,7 +129,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
             joined = true;
             break;
         }
-        // Close to another street: run on to it and join (not across a square or civic lot).
+                                                                                             
         const auto joinNear = [&] {
             std::optional<Hit> near;
             double nearD = kJoin;
@@ -146,7 +146,7 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
             road.pts.push_back(insertPoint(c.streets[near->road], near->seg, near->at));
             return true;
         };
-        if (!c.ok(q)) {  // stopped by a square: join the street round it if near
+        if (!c.ok(q)) {                                                          
             if (len >= kStep && !c.keepOut.empty()) joined = joinNear();
             break;
         }
@@ -160,9 +160,9 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     return road;
 }
 
-// Branches off street i, every spacing metres, to one side or both.
+                                                                    
 void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
-    const std::vector<glm::dvec2> pts = c.streets[i].pts;  // a copy: streets grows below
+    const std::vector<glm::dvec2> pts = c.streets[i].pts;                                
     double arc = 0.0, next = c.r.uniform(0.4f, 0.9f) * st.spacing0;
     for (std::size_t k = 1; k + 1 < pts.size(); ++k) {
         arc += glm::length(pts[k] - pts[k - 1]);
@@ -184,14 +184,14 @@ void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
     }
 }
 
-// A grid's sizes: the middle block, then the pitch of the others (m); its streets' width and
-// sidewalk; how far out its lines go.
+                                                                                             
+                                      
 struct GridStyle {
     float block0, block1, pitch0, pitch1;
     double width, sidewalk, extent;
 };
 
-// Offsets of grid lines: a block centred on 0, then random pitches out to ±extent.
+                                                                                   
 std::vector<double> gridLines(Rng& r, const GridStyle& g) {
     const double h = r.uniform(g.block0, g.block1) * 0.5;
     std::vector<double> o{-h, h};
@@ -200,8 +200,8 @@ std::vector<double> gridLines(Rng& r, const GridStyle& g) {
     return o;
 }
 
-// A grid whose rows and columns are unevenly spaced, nodes jittered by a few metres; nodes and
-// links only where `inside` (and c.ok). Downtown's, or a small centre's.
+                                                                                               
+                                                                         
 template <typename Inside>
 std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array<glm::dvec2, 4>* middle = nullptr,
                            bool* hasMiddle = nullptr) {
@@ -209,7 +209,7 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
     const std::vector<double> us = gridLines(c.r, g), vs = gridLines(c.r, g);
     const int nu = int(us.size()), nv = int(vs.size());
     std::vector<glm::dvec2> pos(std::size_t(nu * nv));
-    std::vector<int> comp(pos.size(), -2);  // -2 dead, -1 alive and unvisited
+    std::vector<int> comp(pos.size(), -2);                                    
     const auto at = [&](int i, int j) { return std::size_t(j * nu + i); };
     for (int j = 0; j < nv; ++j)
         for (int i = 0; i < nu; ++i) {
@@ -224,7 +224,7 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
         const glm::dvec2 mid = (pos[at(i, j)] + pos[at(i2, j2)]) * 0.5;
         return inside(mid) && c.ok(mid);
     };
-    // Largest connected piece only.
+                                    
     int best = -1;
     std::size_t bestSize = 0;
     for (std::size_t s = 0; s < pos.size(); ++s) {
@@ -249,7 +249,7 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
     }
     std::vector<Road> out;
     if (bestSize < 2) return out;
-    if (middle && hasMiddle) {  // the middle block (between the lines either side of 0), if all four sides are streets
+    if (middle && hasMiddle) {                                                                                         
         const auto mid = [](const std::vector<double>& o) {
             return int(std::find_if(o.begin(), o.end(), [](double x) { return x > 0.0; }) - o.begin()) - 1;
         };
@@ -258,7 +258,7 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
         *hasMiddle = live(i, j, true) && live(i, j + 1, true) && live(i, j, false) && live(i + 1, j, false);
         *middle = {pos[at(i, j)], pos[at(i + 1, j)], pos[at(i + 1, j + 1)], pos[at(i, j + 1)]};
     }
-    // Runs of linked nodes become polylines: rows (along u) rank above columns.
+                                                                                
     for (const bool alongU : {true, false})
         for (int a = 0; a < (alongU ? nv : nu); ++a) {
             Road road{alongU ? RoadKind::Collector : RoadKind::Street, g.width, g.sidewalk, c.hood, false, {}};
@@ -275,10 +275,10 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
     return out;
 }
 
-// The square on the collector (c.streets[0]), as near the middle as there is room (steps of
-// 15 m either way, out to 120 m, either side): where the collector runs straight past and the
-// square, its three streets and the civic lot behind lie in the neighbourhood, clear of the
-// collector. Adds the legs and the back street and keeps branches out of the square and lot.
+                                                                                            
+                                                                                              
+                                                                                            
+                                                                                             
 std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
     Road& col = c.streets[0];
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
@@ -319,7 +319,7 @@ std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
                         room = segmentDistance(q, col.pts[k - 1], col.pts[k]) > hw + 0.5;
                 }
             if (!room) continue;
-            // p1 first: inserting p0 would shift the later segment.
+                                                                    
             const glm::dvec2 a1 = insertPoint(col, segAt(t + legs), p1), a0 = insertPoint(col, segAt(t - legs), p0);
             const glm::dvec2 b0 = mid - dir * legs + side * D, b1 = mid + dir * legs + side * D;
             for (const std::vector<glm::dvec2>& pts : {std::vector{a0, b0}, std::vector{b0, b1}, std::vector{b1, a1}})
@@ -338,17 +338,17 @@ std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
     return std::nullopt;
 }
 
-// A small centre: its grid (short blocks, all inside centreReach), then the collector grown on
-// out from both ends of the row nearest the middle, then branches off the collector as
-// elsewhere. The collector comes first (the square goes on it), then the grid.
+                                                                                               
+                                                                                       
+                                                                               
 std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSite>& square) {
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
     std::array<glm::dvec2, 4> block;
     bool hasBlock = false;
     const std::vector<Road> grid = cityGrid(c, {64.0f, 80.0f, 52.0f, 80.0f, kCentreStreet, 3.0, h.centreReach},
                                             [&](glm::dvec2 p) { return h.inCentre(p); }, &block, &hasBlock);
-    if (hasBlock) {  // the middle block is the square; the civic lot across the row behind it
-        const double half = kCentreStreet * 0.5 + 3.0 + kLotGap + 1.0;  // corridor, gap, jitter
+    if (hasBlock) {                                                                           
+        const double half = kCentreStreet * 0.5 + 3.0 + kLotGap + 1.0;                          
         const double du = glm::dot((block[1] + block[2] - block[0] - block[3]) * 0.5, h.u());
         const double dv = glm::dot((block[2] + block[3] - block[0] - block[1]) * 0.5, h.v());
         SquareSite s;
@@ -383,7 +383,7 @@ std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSit
     return std::move(c.streets);
 }
 
-}  // namespace
+}              
 
 std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, int hood,
                                std::optional<SquareSite>& square, std::uint64_t layoutSalt) {
@@ -396,7 +396,7 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
                    : styleOf(h.zone, h.village, h.dense);
     const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
-    // The collector: both ways from the centre along the frame's u, then stitched.
+                                                                                   
     const double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
     Road a = grow(c, h.centre, heading, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);
     if (!a.pts.empty()) c.streets.push_back(a);
@@ -412,4 +412,4 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     return std::move(c.streets);
 }
 
-}  // namespace town
+}                   

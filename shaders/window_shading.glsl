@@ -1,7 +1,8 @@
+#include "city_lights.glsl"
 void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float roughness,
                   inout vec3 f0, inout float metallic, inout float occlusion, inout vec3 n, inout vec3 emissive) {
     if (vWindowId != 0u && vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
-        // Room space for interior mapping: x along +u, y along +v, z into the wall; metres.
+                                                                                            
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);
         vec2 metres = max(vec2(length(dpdu), length(dpdv)), vec2(1e-4));
@@ -9,9 +10,9 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
         vec3 ray = -view;
         vec3 dir = vec3(dot(ray, dpdu) / metres.x, dot(ray, dpdv) / metres.y, -dot(ray, geomN));
         if (vMaterial == kGlassMaterial && (vWindowId >> 31) == 0u && (uDebugOff & 4u) == 0u) {
-            // Glass strips: uv.x counts panes, each pane is its own window (pane 0 = the id
-            // itself); bits 20..27 (the "tenant" of that floor) stay shared. Rooms span a few
-            // panes, or the whole floor when open plan.
+                                                                                            
+                                                                                              
+                                                        
             float pane = max(floor(vUv.x - 1e-3), 0.0);
             uint id = vWindowId & ~kWindowStrip;
             uint room = id;
@@ -29,17 +30,18 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
             }
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
                                   max(uvFootprint.x, uvFootprint.y), base, roughness, f0);
+            emissive = cityRoomLight(vWorldPos, geomN);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
                 stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
                               base, roughness, metallic, f0, occlusion, n, emissive);
         }
-        if ((vWindowId >> 31) != 0u && (uDebugOff & 8u) == 0u) {  // LOD2 wall with painted windows: blend in glass
+        if ((vWindowId >> 31) != 0u && abs(geomN.y) < .3 && (uDebugOff & 8u) == 0u) {                                                   
             uint winId;
             float resolved;
             float cover = paintedWindow(vWindowId, vUv, winId, resolved);
             float distanceToWindow = length(uCameraPos - vWorldPos);
-            float visibleLight = 1.0 - smoothstep(4500.0, 10000.0, distanceToWindow);
-            vec3 gEmit = paintedRoomLight(winId, resolved) * visibleLight * uDaylight.z;
+            float visibleLight = 1.0 - smoothstep(150000.0, 350000.0, distanceToWindow);
+            vec3 gEmit = cityRoomLight(vWorldPos, geomN) * visibleLight;
             vec3 gBase = vec3(0.07), gF0 = vec3(0.06);
             float gRough = 0.09;
             base = mix(base, gBase, cover);

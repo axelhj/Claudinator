@@ -1,4 +1,4 @@
-// Keyboard state read into the inputs of the free camera, the player, a driven car and a flown plane.
+                                                                                                      
 #pragma once
 
 #include "aircraft.hpp"
@@ -24,7 +24,7 @@ inline CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
     return in;
 }
 
-// WASD relative to where the camera looks, in world xz.
+                                                        
 inline phys::PlayerInput readPlayerInput(float cameraYaw) {
     phys::PlayerInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;
@@ -40,7 +40,7 @@ inline phys::PlayerInput readPlayerInput(float cameraYaw) {
     return in;
 }
 
-// W / S throttle and reverse, A / D steer, Space handbrake.
+                                                            
 inline phys::DriveInput readDriveInput() {
     phys::DriveInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;
@@ -51,7 +51,7 @@ inline phys::DriveInput readDriveInput() {
     in.keys = true;
     return in;
 }
-// W / S throttle up and down, the arrows pitch (up: nose down) and roll, A / D rudder, Space brakes.
+                                                                                                     
 inline phys::FlightInput readFlightInput() {
     phys::FlightInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;

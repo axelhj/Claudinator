@@ -1,4 +1,4 @@
-// Far ground (world.hpp): which far tiles, their terrain, their streaming.
+                                                                           
 #include "rng.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -63,8 +63,8 @@ TEST_CASE("far tiles: each spot past the cells once, big ones far, none the cell
         }
         CAPTURE(d);
         CHECK(covering <= 1);
-        if (d > world::kLodRange.back() + 3000.0) CHECK(covering == 1);  // past the cells: always
-        if (d < world::kLodRange.back() - 3000.0) CHECK(covering == 0);  // well inside: never
+        if (d > world::kLodRange.back() + 3000.0) CHECK(covering == 1);                           
+        if (d < world::kLodRange.back() - 3000.0) CHECK(covering == 0);                       
     }
 }
 
@@ -121,14 +121,14 @@ TEST_CASE("metro parks are unbuilt in the local plan and retained in aerial land
 
 TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing far out at sea") {
     const town::Plan& plan = plan42();
-    const world::FarTile land{0, -3, 2};  // inland, farmland and woods
+    const world::FarTile land{0, -3, 2};                               
     const std::vector<Vertex> v = world::farTerrain(plan, land);
     REQUIRE(!v.empty());
     int crops = 0, woods = 0, exact = 0, ground = 0;
     for (const Vertex& x : v) {
         if (x.material != std::uint32_t(Material::Ground)) continue;
         ++ground;
-        crops += x.color.x > 1.5f;  // wheat and hay are yellower than grass
+        crops += x.color.x > 1.5f;                                          
         woods += x.color.y < 0.7f;
         const glm::dvec2 p = land.origin() + glm::dvec2(x.pos.x, x.pos.z);
         exact += std::abs(x.pos.y - plan.island().ground(p)) < 0.01;
@@ -147,7 +147,7 @@ TEST_CASE("far tiles: the island's ground, tinted by crops and forest; nothing f
         CAPTURE(level);
         CHECK(canopy > 10);
     }
-    CHECK(world::farTerrain(plan, {1, 6, -6}).empty());  // 50 km out to sea
+    CHECK(world::farTerrain(plan, {1, 6, -6}).empty());                     
 }
 
 TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving") {
@@ -165,11 +165,48 @@ TEST_CASE("far terrain keeps industrial land and suburbs free of blanket paving"
             if (v.material != std::uint32_t(Material::Ground) || v.pos.x <= 0.0f || v.pos.z <= 0.0f ||
                 v.pos.x >= world::kFarTile[0] || v.pos.z >= world::kFarTile[0]) continue;
             ++samples;
-            paved += v.uv.y > 0.01f;  // individual parking surfaces are allowed
+            paved += v.uv.y > 0.01f;                                            
         }
         CHECK(samples > 100);
         CHECK(paved < samples / 5);
     }
+}
+
+TEST_CASE("broad far tiles keep a seeded skyline from planned metro districts") {
+    const town::Plan& plan = plan42();
+    REQUIRE_FALSE(plan.metro().metros().empty());
+    const glm::dvec2 centre = plan.metro().metros().front().centre;
+    const world::FarTile broad{2, int(std::floor(centre.x / world::kFarTile[2])),
+                               int(std::floor(centre.y / world::kFarTile[2]))};
+    const auto mesh = world::farTerrain(plan, broad);
+    int wallVertices = 0;
+    double tallest = 0.0;
+    std::vector<glm::vec3> skyline;
+    for (const Vertex& v : mesh) {
+        if (v.material == std::uint32_t(Material::Ground) || v.material == std::uint32_t(Material::Asphalt) ||
+            v.material == std::uint32_t(Material::Leaves) || std::abs(v.normal.y) > 0.1f) continue;
+        const glm::dvec2 at = broad.origin() + glm::dvec2(v.pos.x, v.pos.z);
+        const double rise = double(v.pos.y) - plan.island().ground(at);
+        if (rise < 8.0) continue;
+        ++wallVertices;
+        tallest = std::max(tallest, rise);
+        if (skyline.size() < 24) skyline.push_back(v.pos);
+    }
+    CHECK(wallVertices > 100);                                                                         
+    CHECK(tallest > 50.0);                                                     
+
+    const auto repeat = world::farTerrain(plan, broad);
+    REQUIRE(repeat.size() == mesh.size());
+    std::vector<glm::vec3> repeatSkyline;
+    for (const Vertex& v : repeat) {
+        if (v.material == std::uint32_t(Material::Ground) || v.material == std::uint32_t(Material::Asphalt) ||
+            v.material == std::uint32_t(Material::Leaves) || std::abs(v.normal.y) > 0.1f) continue;
+        const glm::dvec2 at = broad.origin() + glm::dvec2(v.pos.x, v.pos.z);
+        if (double(v.pos.y) - plan.island().ground(at) < 8.0) continue;
+        if (repeatSkyline.size() < skyline.size()) repeatSkyline.push_back(v.pos);
+    }
+    REQUIRE(repeatSkyline.size() == skyline.size());
+    for (std::size_t i = 0; i < skyline.size(); ++i) CHECK(repeatSkyline[i] == skyline[i]);
 }
 
 TEST_CASE("near fallback terrain shares the detailed height profile at internal cell edges") {
@@ -204,7 +241,7 @@ TEST_CASE("near fallback terrain shares the detailed height profile at internal 
 
 TEST_CASE("far tiles stream in round the camera and leave with it") {
     World w(42, 4);
-    std::map<std::uint64_t, int> far;  // key -> level, as the renderer holds them
+    std::map<std::uint64_t, int> far;                                             
     const auto run = [&](glm::dvec2 camera) {
         for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {
             World::Changes ch = w.update(camera, 1 << 24);
@@ -214,11 +251,11 @@ TEST_CASE("far tiles stream in round the camera and leave with it") {
         }
         REQUIRE(w.idle());
     };
-    const glm::dvec2 a{60000.0, -60000.0}, b{60000.0, -30000.0};  // out at sea: quick to make
+    const glm::dvec2 a{60000.0, -60000.0}, b{60000.0, -30000.0};                              
     run(a);
     CHECK(far.size() == farTiles(a, w.plan().bounds()).size());
     CHECK(w.stats().far == int(far.size()));
-    run(b);  // 30 km on: other tiles, the old ones gone
+    run(b);                                             
     CHECK(far.size() == farTiles(b, w.plan().bounds()).size());
     for (const FarTile& t : farTiles(b, w.plan().bounds())) CHECK(far.contains(t.key()));
 }
@@ -235,7 +272,7 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
             x.material == std::uint32_t(Material::Leaves)) continue;
         walls += std::abs(x.normal.y) < 0.1f;
         const glm::dvec2 p = t.origin() + glm::dvec2(x.pos.x, x.pos.z);
-        under += x.pos.y < plan.island().ground(p) - gen::kMaxPadDrop - 1.0;  // foundations reach down
+        under += x.pos.y < plan.island().ground(p) - gen::kMaxPadDrop - 1.0;                           
     }
     MESSAGE(v.size() << " vertices, " << walls << " on walls");
     CHECK(walls > 1000);

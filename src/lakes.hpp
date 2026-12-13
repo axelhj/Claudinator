@@ -16,8 +16,8 @@ struct Lake {
     static constexpr int kSide = 65;
     glm::dvec2 origin{}, lo{}, hi{};
     float surface = 0.0f;
-    std::vector<float> depths;  // signed depth at each sample, in metres
-    std::vector<glm::dvec2> outflow;  // from the shoreline to the first receiving lowland
+    std::vector<float> depths;                                           
+    std::vector<glm::dvec2> outflow;                                                      
 
     double depth(glm::dvec2 p) const {
         if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThanEqual(p, hi))) return 0.0;
@@ -34,4 +34,4 @@ struct Lake {
 
 std::optional<Lake> buildLake(const terrain::Island& land);
 
-}  // namespace town
+}                   

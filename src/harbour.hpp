@@ -1,4 +1,4 @@
-// Coastal facilities planned before the adjacent cells stream.
+                                                               
 #pragma once
 
 #include "grid.hpp"
@@ -25,7 +25,7 @@ constexpr float marinaFinger(int row) { return 29.5f + float(row) * 13.5f; }
 
 struct Harbour {
     HarbourKind kind;
-    glm::dvec2 shore, sea;  // shoreline point and unit seaward direction
+    glm::dvec2 shore, sea;                                               
     double halfWidth, yardDepth, deck;
     bool roadAccess = false;
 
@@ -47,4 +47,4 @@ std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, c
                                   const MetroLayout& metro);
 void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours);
 
-}  // namespace town
+}                   

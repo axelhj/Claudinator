@@ -1,15 +1,15 @@
 #version 460 core
-// Bakes the cloud coverage map (src/sky.cpp): one tile of kCloudTile metres (clouds.glsl) that
-// repeats seamlessly. r = coverage in [0, 1]: 0 is clear sky, higher is a thicker, taller cloud;
-// g = darkness in [0, 1] (grey, denser clouds); b = height in [0, 1] of the layer the clouds here
-// reach at full coverage. Alpha stores an independent detail texture for eroding the cloud edge.
+                                                                                               
+                                                                                                 
+                                                                                                  
+                                                                                                 
 #include "noise.glsl"
 
 in vec2 vNdc;
 
 out vec4 oCoverage;
 
-// `octaves` octaves of periodic value noise, coarsest `cells` across the tile.
+                                                                               
 float fbm(vec2 uv, int cells, int salt, int octaves) {
     float sum = 0.0, amp = 0.5, norm = 0.0;
     for (int o = 0; o < octaves; ++o, cells *= 2, amp *= 0.5) {
@@ -21,8 +21,8 @@ float fbm(vec2 uv, int cells, int salt, int octaves) {
 
 void main() {
     vec2 uv = vNdc * 0.5 + 0.5;
-    // Cumulus: small puffs of a few hundred metres in some regions, big towering clouds of a
-    // kilometre or two in others; sparser or denser by region.
+                                                                                             
+                                                               
     float region = fbm(uv, 3, 10, 2);
     float big = smoothstep(0.36, 0.67, fbm(uv, 5, 40, 2));
     float n = mix(fbm(uv, 22, 20, 4), fbm(uv, 9, 30, 4), big);

@@ -16,42 +16,42 @@ namespace car_detail {
 Shape shapeOf(Model m) {
     Shape s{};
     switch (m) {
-        case Model::Coupe:  // low, a long bonnet, a fastback
+        case Model::Coupe:                                   
             s = {4.45f, 1.84f, 0.34f, 2.6f, 0.27f, 0.68f, 0.88f, 0.92f, 0.85f, -0.05f, -0.65f, -1.85f, 1.3f};
             s.tumble = 0.16f, s.endRound = 0.45f;
             return s;
-        case Model::Suv:  // tall, upright, a short back
+        case Model::Suv:                                
             s = {4.75f, 1.92f, 0.38f, 2.85f, 0.44f, 0.98f, 1.12f, 1.15f, 1.3f, 0.55f, -2.1f, -2.25f, 1.76f};
             s.tumble = 0.1f, s.endRound = 0.36f;
             return s;
-        case Model::Van:  // a short nose, one tall box behind, windows only by the front seats
+        case Model::Van:                                                                       
             s = {5.0f, 1.98f, 0.34f, 3.0f, 0.36f, 0.95f, 1.08f, 1.08f, 1.75f, 1.0f, -2.4f, -2.46f, 1.98f};
             s.tumble = 0.06f, s.endRound = 0.3f, s.rearGlass = false;
             return s;
-        case Model::BoxVan:  // a cab, and a box behind it
+        case Model::BoxVan:                               
             s = {5.8f, 1.98f, 0.36f, 3.4f, 0.38f, 0.98f, 1.1f, 1.0f, 2.45f, 1.9f, 1.15f, 1.1f, 2.15f};
             s.tumble = 0.06f, s.endRound = 0.3f, s.rearGlass = false;
             s.boxFrom = -2.9f, s.boxTo = 1.0f, s.boxBottom = 0.86f, s.boxTop = 2.9f, s.boxWiden = 0.2f;
             return s;
-        default:  // Sedan, Taxi
+        default:                
             return {4.8f, 1.82f, 0.33f, 2.8f, 0.3f, 0.74f, 0.95f, 0.98f, 1.0f, 0.2f, -0.95f, -1.55f, 1.45f};
     }
 }
 
-}  // namespace car_detail
+}                         
 
 namespace {
 
 using namespace car_detail;
-using Ring = std::vector<glm::vec2>;  // convex, side view: (z along the car, y up)
+using Ring = std::vector<glm::vec2>;                                               
 
-const Surface kCab{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};  // a box van's white cab and stripe
+const Surface kCab{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};                                     
 const Surface kHeadlight{Material::Lamp, {0.95f, 0.93f, 0.85f}}, kTaillight{Material::Lamp, {0.75f, 0.03f, 0.02f}};
 const Surface kIndicator{Material::Lamp, {0.95f, 0.45f, 0.03f}};
-constexpr float kPlateW = 0.305f, kPlateH = 0.152f;  // a US plate (sign.glsl draws it at this size)
-constexpr std::uint32_t kPlateKind = 1;               // sign.glsl kPlateSign
+constexpr float kPlateW = 0.305f, kPlateH = 0.152f;                                                 
+constexpr std::uint32_t kPlateKind = 1;                                      
 
-// A plate facing +z (dir 1) or -z at c, uv 0..1 across it seen from the front.
+                                                                               
 void plate(MeshBuilder& m, glm::vec3 c, float dir) {
     const glm::vec3 r(dir * kPlateW * 0.5f, 0.0f, 0.0f), u(0.0f, kPlateH * 0.5f, 0.0f), n(0.0f, 0.0f, dir);
     const glm::vec3 p[4] = {c - r - u, c + r - u, c + r + u, c - r + u};
@@ -60,7 +60,7 @@ void plate(MeshBuilder& m, glm::vec3 c, float dir) {
         m.vertices().push_back({p[i], n, t[i], glm::vec3(1.0f), std::uint32_t(Material::Sign), kPlateKind | (0x5A7Eu << 4)});
 }
 
-// Convex polygon (any winding) emitted so its normal points along `out`.
+                                                                         
 void cap(MeshBuilder& m, const std::vector<glm::vec3>& pts, glm::vec3 out) {
     const glm::vec3 n = glm::cross(pts[1] - pts[0], pts[2] - pts[0]);
     const bool flip = glm::dot(n, out) < 0.0f;
@@ -81,7 +81,7 @@ Ring circle(glm::vec2 centre, float r, int n) {
 
 constexpr float kWheelInset = 0.13f, kWheelHalfWidth = 0.12f;
 
-// One wheel round (x, y, z) = (centre x, wheelR, axle z): a tyre with the hub on the outer side.
+                                                                                                 
 void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
     const float x0 = c.x - kWheelHalfWidth, x1 = c.x + kWheelHalfWidth;
     const Ring tyre = circle({c.z, c.y}, s.wheelR, 16);
@@ -102,7 +102,7 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
     cap(m, hub, {outerPlusX ? 1.0f : -1.0f, 0.0f, 0.0f});
 }
 
-// A box van's box: coloured sides (the instance's paint) with a white stripe, chrome on every edge.
+                                                                                                    
 void addBox(MeshBuilder& m, const Shape& s, int lod) {
     const float bw = (s.width + s.boxWiden) * 0.5f;
     const float zc = (s.boxFrom + s.boxTo) * 0.5f, zh = (s.boxTo - s.boxFrom) * 0.5f;
@@ -124,14 +124,17 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
 
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr);
 
-}  // namespace
+}              
 
 CarSpec carSpec(Model m) {
     const Shape s = shapeOf(m);
     const float mass = m == Model::Coupe ? 1300.0f : m == Model::Sedan || m == Model::Taxi ? 1450.0f
                      : m == Model::BoxVan ? 2200.0f : 1950.0f;
     return {s.length, s.width, s.wheelR, s.wheelbase, s.width * 0.5f - kWheelInset,
-            kWheelHalfWidth, mass, carHalfExtents(m)};
+            kWheelHalfWidth, mass, carHalfExtents(m),
+            m == Model::Coupe ? .75f * mass : m == Model::Suv ? 300.0f : m == Model::BoxVan ? 270.0f : m == Model::Van ? 240.0f : 220.0f,
+            m == Model::Coupe ? 7000.0f : m == Model::BoxVan ? 5000.0f : m == Model::Van ? 5500.0f : 6500.0f,
+            m == Model::Coupe ? .58f : m == Model::Suv ? 1.0f : m == Model::Van ? 1.25f : m == Model::BoxVan ? 1.85f : .72f, .012f};
 }
 
 std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
@@ -187,7 +190,7 @@ std::vector<Vertex> carWheel(Model model) {
 glm::vec3 carHalfExtents(Model m) {
     const Shape s = shapeOf(m);
     float top = std::max(s.roof, s.boxTop);
-    if (m == Model::Taxi) top = s.roof + 0.21f;  // the sign
+    if (m == Model::Taxi) top = s.roof + 0.21f;             
     return {(s.width + (s.box() ? s.boxWiden : 0.0f)) * 0.5f, top * 0.5f, s.length * 0.5f};
 }
 
@@ -204,7 +207,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr, doors);
     if (interior) addInterior(m, s, model, !doors);
     if (s.box()) addBox(m, s, lod);
-    if (model == Model::Taxi) {  // the roof sign, lit white, on a dark foot
+    if (model == Model::Taxi) {                                             
         const float z = (s.roofFront + s.roofRear) * 0.5f;
         m.surface = kRubber;
         m.box({0.0f, s.roof + 0.02f, z}, {0.3f, 0.03f, 0.1f});
@@ -212,7 +215,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.box({0.0f, s.roof + 0.13f, z}, {0.34f, 0.08f, 0.08f});
     }
 
-    // Wheels: tyre outside, hub on it. Far away one dark box per axle stands in for its two.
+                                                                                             
     if (lod > 0) {
         m.surface = kRubber;
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
@@ -223,7 +226,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
             for (const float x : {hw - kWheelInset, -hw + kWheelInset}) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
 
-    // Body-coloured bumpers with a rubber strip, a grille, headlights and tail lights.
+                                                                                       
     const float bumperW = hw - s.endRound * 0.75f;
     for (const float e : {1.0f, -1.0f}) {
         m.surface = paint;
@@ -241,12 +244,12 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.surface = kTaillight;
         m.box({x, s.tail - 0.2f, -half + 0.03f}, {0.16f, 0.07f, 0.04f});
     }
-    // Registration plates, front (on the bumper) and back (over it); the text is drawn (sign.glsl).
+                                                                                                    
     const float bumperTop = s.sill + 0.26f;
     plate(m, {0.0f, s.sill + 0.15f, half + 0.035f}, 1.0f);
     plate(m, {0.0f, std::max(s.tail - 0.32f, bumperTop + 0.09f), -half - 0.005f}, -1.0f);
     return v;
 }
 
-}  // namespace
-}  // namespace gen
+}              
+}                  

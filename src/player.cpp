@@ -12,8 +12,8 @@ namespace phys {
 namespace {
 
 constexpr float kHalfCylinder = Player::kHeight * 0.5f - Player::kRadius;
-constexpr float kAccel = 12.0f;     // 1/s: how fast velocity eases toward the wish on ground
-constexpr float kAirAccel = 1.5f;   // ... and in the air
+constexpr float kAccel = 12.0f;                                                              
+constexpr float kAirAccel = 1.5f;                        
 const JPH::Vec3 kGravity(0.0f, -9.81f, 0.0f);
 
 float wrapAngle(float a) {
@@ -21,19 +21,19 @@ float wrapAngle(float a) {
     return a - tau * std::floor((a + std::numbers::pi_v<float>) / tau);
 }
 
-}  // namespace
+}              
 
 Player::Player(World& world, glm::dvec3 feet) : world_(world), previous_(feet) {
     JPH::CharacterVirtualSettings s;
-    // The capsule stands on the character's position (its feet).
+                                                                 
     s.mShape = JPH::RotatedTranslatedShapeSettings(
                    JPH::Vec3(0.0f, kHeight * 0.5f, 0.0f), JPH::Quat::sIdentity(),
                    new JPH::CapsuleShape(kHalfCylinder, kRadius))
                    .Create()
                    .Get();
     s.mMaxSlopeAngle = JPH::DegreesToRadians(kMaxSlope);
-    s.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), -kRadius);  // only the bottom sphere stands
-    s.mEnhancedInternalEdgeRemoval = true;  // no snagging on triangle edges of the ground mesh
+    s.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), -kRadius);                                  
+    s.mEnhancedInternalEdgeRemoval = true;                                                     
     character_ = new JPH::CharacterVirtual(&s, toJoltPos(feet), JPH::Quat::sIdentity(), 0,
                                            &world.system());
 }
@@ -60,7 +60,7 @@ void Player::step(const PlayerInput& in, float dt) {
     const bool grounded = onGround();
     wish_ += (target - wish_) * (1.0f - std::exp(-(grounded ? kAccel : kAirAccel) * dt));
 
-    // Turn toward the motion (not while standing, so the last facing stays) or as told.
+                                                                                        
     if (in.face || glm::length(target) > 0.1f) {
         const float want = in.face ? in.faceYaw : std::atan2(target.x, -target.z);
         const float d = wrapAngle(want - yaw_);
@@ -78,7 +78,7 @@ void Player::step(const PlayerInput& in, float dt) {
         v = vertical;
     }
     v += kGravity * dt;
-    // Steep slopes act as walls: no velocity into them.
+                                                        
     v += character_->CancelVelocityTowardsSteepSlopes(toJolt(wish_));
     character_->SetLinearVelocity(v);
 
@@ -92,4 +92,4 @@ void Player::step(const PlayerInput& in, float dt) {
                                world_.temp());
 }
 
-}  // namespace phys
+}                   

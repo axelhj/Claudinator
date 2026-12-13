@@ -30,7 +30,7 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     }
 }
 
-}  // namespace
+}              
 
 bool hasLayoutBuildings(const town::Plan& plan, glm::ivec2 cell) {
     if (const auto* district = plan.metro().tile(cell))
@@ -79,4 +79,4 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
     }
 }
 
-}  // namespace gen
+}                  

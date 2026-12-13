@@ -3,7 +3,7 @@
 #include "camera.hpp"
 #include "cull.hpp"
 
-// Test the whole actor, with room to move before its next simulation step.
+                                                                           
 class SpawnView {
 public:
     SpawnView(const Camera& camera, float aspect)

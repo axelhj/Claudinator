@@ -1,6 +1,6 @@
-// Clips for humanRig, authored in code: key poses with the legs solved by two-bone IK so the
-// feet stay planted. The gaits keep the torso upright and the arms calm (asked after stage
-// 16: the robot's walk swung them a lot); the hips sink only as far as the stride needs.
+                                                                                             
+                                                                                           
+                                                                                         
 #include "anim/human.hpp"
 #include "anim/poser.hpp"
 
@@ -17,13 +17,13 @@ namespace {
 using namespace posing;
 
 struct Gait {
-    float duration;      // s per cycle (two steps)
-    float stance;        // fraction of the cycle a foot is down
-    float front, back;   // ankle ahead of / behind the hip at touch-down / toe-off (m at 1.8 m)
-    float lift;          // swing height (m)
-    float toeOff;        // foot pitch at toe-off (rad, toes down)
-    float reach;         // fraction of the leg's length the stance leg may stretch to
-    float sink;          // hips held this much below rest at most (m)
+    float duration;                                
+    float stance;                                               
+    float front, back;                                                                          
+    float lift;                             
+    float toeOff;                                                 
+    float reach;                                                                      
+    float sink;                                                       
     float lean, twist, pelvisYaw, sway;
     float armSwing, armOut, elbow, elbowSwing;
 };
@@ -58,12 +58,12 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
               (f.down ? 0.0f : g.lift * s * std::sin(kPi * (phase - g.stance) / (1.0f - g.stance)));
         return f;
     };
-    // Hip height: as high as the planted feet allow, smoothed round the cycle.
+                                                                               
     std::vector<float> hipY(kKeys);
     const float rest = probe.joint(bone::Hips).y, above = probe.hipAboveJoint();
     for (int k = 0; k < kKeys; ++k) {
         const float phase = float(k) / kKeys;
-        float y = rest - g.sink * s * 0.5f;  // in the air: a little up
+        float y = rest - g.sink * s * 0.5f;                            
         for (int side = 0; side < 2; ++side) {
             const Foot f = foot(std::fmod(phase + 0.5f * float(side), 1.0f));
             if (!f.down) continue;
@@ -83,7 +83,7 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
     for (int k = 0; k <= kKeys; ++k) {
         const float phase = float(k % kKeys) / kKeys, c = std::cos(2.0f * kPi * phase);
         Poser p(rig, b);
-        // Left heel strikes at 0: the left hip forward (pelvis yaw < 0), weight shifts left.
+                                                                                             
         p.hips({-g.sway * s * c, hipY[std::size_t(k % kKeys)] - rest, 0.0f},
                euler(-0.4f * g.lean, -g.pelvisYaw * c));
         p.torso(g.lean, g.twist * c + g.pelvisYaw * c);
@@ -91,7 +91,7 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
             const Foot f = foot(std::fmod(phase + 0.5f * float(side), 1.0f));
             const glm::vec3 a = p.joint(side == 0 ? bone::FootL : bone::FootR);
             p.leg(side, {a.x, f.y, a.z - f.fwd}, f.pitch);
-            // The arm swings with the other leg.
+                                                 
             const float swing = (side == 0 ? -1.0f : 1.0f) * c;
             p.arm(side, g.armSwing * swing, g.armOut, g.elbow + g.elbowSwing * std::max(swing, 0.0f));
         }
@@ -114,13 +114,13 @@ Clip idleClip(const Rig& rig, const Build& b) {
     return makeClip("Idle", times, poses);
 }
 
-// A leg's ankle from where it stands (m at 1.8 m tall): fwd ahead, lift up, toes pitch.
+                                                                                        
 struct LegAt {
     float fwd = 0.0f, lift = 0.0f, toes = 0.0f;
 };
 
-// A pose of the lunge: the left leg in front, the right behind, the arms against the legs (the
-// right arm forward). Hips `down`, body leaning `lean` forward.
+                                                                                               
+                                                                
 Pose lungePose(const Rig& rig, const Build& b, float down, float lean, LegAt front, LegAt rear,
                float armFront, float armBack, float elbow) {
     Poser p(rig, b);
@@ -136,10 +136,10 @@ Pose lungePose(const Rig& rig, const Build& b, float down, float lean, LegAt fro
     return p.pose;
 }
 
-// The lunge through the air, keyed by phase (s = phase): 0 just off the ground (the right leg
-// pushing off behind, the left knee driving up), 0.5 the top (a full stride), 1 coming down
-// (the left leg reaching to land on, the right trailing). The Animator picks the phase from the
-// vertical speed.
+                                                                                              
+                                                                                            
+                                                                                                
+                  
 Clip leapClip(const Rig& rig, const Build& b) {
     return makeClip("Leap", {0.0f, 0.5f, 1.0f},
                     {lungePose(rig, b, 0.0f, 0.18f, {0.22f, 0.28f, -0.1f}, {-0.38f, 0.04f, -0.6f}, 0.7f, -0.6f, 0.4f),
@@ -147,22 +147,22 @@ Clip leapClip(const Rig& rig, const Build& b) {
                      lungePose(rig, b, 0.0f, 0.06f, {0.38f, 0.06f, 0.25f}, {-0.3f, 0.26f, -0.3f}, 0.4f, -0.4f, 0.35f)});
 }
 
-// Take-off ends at 0.3 s (the lunge's first pose), landing from 0.5 (its last pose: on the
-// front foot), standing at 0.71 (Animator's times).
+                                                                                           
+                                                    
 Clip jumpClip(const Rig& rig, const Build& b) {
     const auto stand = [&] { return lungePose(rig, b, 0.01f, 0.0f, {}, {}, 0.03f, 0.03f, 0.12f); };
     return makeClip("Jump", {0.0f, 0.15f, 0.3f, 0.5f, 0.6f, 0.71f},
                     {stand(),
-                     // a crouch, the right foot a little back to push off, arms back
+                                                                                     
                      lungePose(rig, b, 0.18f, 0.3f, {0.05f, 0.0f, 0.0f}, {-0.15f, 0.0f, -0.3f}, -0.4f, -0.5f, 0.3f),
                      lungePose(rig, b, 0.0f, 0.18f, {0.22f, 0.28f, -0.1f}, {-0.38f, 0.04f, -0.6f}, 0.7f, -0.6f, 0.4f),
                      lungePose(rig, b, 0.0f, 0.06f, {0.38f, 0.06f, 0.25f}, {-0.3f, 0.26f, -0.3f}, 0.4f, -0.4f, 0.35f),
-                     // on the front foot, absorbing, the rear one coming through
+                                                                                 
                      lungePose(rig, b, 0.16f, 0.22f, {0.3f, 0.0f, 0.0f}, {-0.2f, 0.12f, -0.4f}, 0.3f, -0.2f, 0.3f),
                      stand()});
 }
 
-// The right arm held out straight ahead (the Animator blends it on the arm only).
+                                                                                  
 Clip aimClip(const Rig& rig, const Build& b) {
     Poser p(rig, b);
     p.arm(1, 1.52f, -0.06f, 0.03f, 0.05f);
@@ -170,7 +170,7 @@ Clip aimClip(const Rig& rig, const Build& b) {
     return makeClip("Aim", {0.0f, 1.0f}, {p.pose, p.pose});
 }
 
-// Knees give, sits down backwards, lies on its back (head to +z, feet to -z).
+                                                                              
 Clip deathClip(const Rig& rig, const Build& b) {
     std::vector<Pose> poses{standing(rig, b)};
     {
@@ -214,7 +214,7 @@ Clip deathClip(const Rig& rig, const Build& b) {
     return makeClip("Death", {0.0f, 0.35f, 0.7f, 1.2f}, poses);
 }
 
-// From lying face down (head to -z): push up, crawl onto the knees, a foot forward, stand.
+                                                                                           
 Clip getUpFrontClip(const Rig& rig, const Build& b) {
     std::vector<Pose> poses;
     const auto key = [&](float hipY, float hipZ, float pitch, float thighL, float shinL, float thighR, float shinR,
@@ -233,15 +233,15 @@ Clip getUpFrontClip(const Rig& rig, const Build& b) {
         p.arm(1, arms, 0.25f, elbow);
         poses.push_back(p.pose);
     };
-    key(0.12f, -0.45f, 1.52f, 0.0f, -0.1f, 0.0f, -0.1f, 0.4f, 1.6f);    // 0: prone, hands by the shoulders
-    key(0.3f, -0.3f, 1.25f, 0.2f, -0.3f, 0.2f, -0.3f, 1.25f, 0.1f);     // 0.5: pushed up
-    key(0.47f, -0.05f, 0.35f, 0.35f, -1.6f, 0.35f, -1.6f, 0.6f, 0.3f);  // 1.0: on the knees
-    key(0.5f, 0.0f, 0.25f, 1.6f, -1.5f, 0.25f, -1.55f, 0.4f, 0.4f);     // 1.4: a foot forward
-    poses.push_back(standing(rig, b));                                   // 1.9: up
+    key(0.12f, -0.45f, 1.52f, 0.0f, -0.1f, 0.0f, -0.1f, 0.4f, 1.6f);                                       
+    key(0.3f, -0.3f, 1.25f, 0.2f, -0.3f, 0.2f, -0.3f, 1.25f, 0.1f);                      
+    key(0.47f, -0.05f, 0.35f, 0.35f, -1.6f, 0.35f, -1.6f, 0.6f, 0.3f);                      
+    key(0.5f, 0.0f, 0.25f, 1.6f, -1.5f, 0.25f, -1.55f, 0.4f, 0.4f);                           
+    poses.push_back(standing(rig, b));                                             
     return makeClip("GetUpFront", {0.0f, 0.5f, 1.0f, 1.4f, 1.9f}, poses);
 }
 
-}  // namespace
+}              
 
 void addHumanClips(Rig& rig, const Build& b) {
     rig.clips.push_back(idleClip(rig, b));
@@ -255,4 +255,4 @@ void addHumanClips(Rig& rig, const Build& b) {
     addSeatedClips(rig, b);
 }
 
-}  // namespace anim
+}                   

@@ -9,7 +9,7 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// Any unit vector perpendicular to d.
+                                      
 glm::vec3 perpendicular(glm::vec3 d) {
     const glm::vec3 a = std::abs(d.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
     return glm::normalize(glm::cross(a, d));
@@ -22,7 +22,7 @@ glm::vec3 shade(glm::vec3 p, glm::vec3 c, glm::vec3 r, glm::vec3 shadeCentre) {
                           glm::vec3(0, 0.25f, 0));
 }
 
-// Unit icosphere: triangles (counter-clockwise from outside) split `detail` times.
+                                                                                   
 std::vector<std::array<glm::vec3, 3>> icosphere(int detail) {
     const float t = (1.0f + std::sqrt(5.0f)) * 0.5f;
     std::vector<glm::vec3> v{{-1, t, 0}, {1, t, 0},  {-1, -t, 0}, {1, -t, 0},
@@ -50,14 +50,14 @@ std::vector<std::array<glm::vec3, 3>> icosphere(int detail) {
     return tris;
 }
 
-// Lump of a unit direction: smooth, from a few random bumps (same for shared vertices).
+                                                                                        
 float lumpAt(glm::vec3 d, const std::array<glm::vec4, 6>& bumps) {
     float s = 0.0f;
     for (const glm::vec4& b : bumps) s += b.w * std::max(glm::dot(d, glm::vec3(b)) - 0.3f, 0.0f);
     return s;
 }
 
-}  // namespace
+}              
 
 void vertex(std::vector<Vertex>& out, glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Brush& b) {
     out.push_back({p, n, uv, b.tint, static_cast<std::uint32_t>(b.material), b.id});
@@ -75,7 +75,7 @@ void tube(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b, float ra, float rb
     const float len = glm::length(d);
     if (len < 1e-4f) return;
     const glm::vec3 axis = d / len, x = perpendicular(axis), y = glm::cross(axis, x);
-    const float slope = (ra - rb) / len;  // normals lean out along a taper
+    const float slope = (ra - rb) / len;                                   
     auto ring = [&](int i) {
         const float t = 2.0f * kPi * float(i) / float(sides);
         return std::cos(t) * x + std::sin(t) * y;
@@ -86,7 +86,7 @@ void tube(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b, float ra, float rb
         const float u0 = ra * 2.0f * kPi * float(i) / float(sides);
         const float u1 = ra * 2.0f * kPi * float(i + 1) / float(sides);
         const glm::vec3 p0 = a + r0 * ra, p1 = a + r1 * ra, q0 = b + r0 * rb, q1 = b + r1 * rb;
-        // Counter-clockwise from outside: (p1 - p0) x (q1 - p0) points away from the axis.
+                                                                                           
         vertex(out, p0, n0, {u0, v0}, br);
         vertex(out, p1, n1, {u1, v0}, br);
         vertex(out, q1, n1, {u1, v0 + len}, br);
@@ -133,7 +133,7 @@ void leafCards(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 r, int count, fl
     for (int k = 0; k < count; ++k) {
         const glm::vec3 d = randomDir(rng);
         const glm::vec3 p = c + d * r * rng.uniform(0.55f, 1.0f);
-        // Mostly facing out from the centre, tilted at random, turned about that axis.
+                                                                                       
         const glm::vec3 n = glm::normalize(d + randomDir(rng) * 0.8f);
         const glm::vec3 u0 = perpendicular(n), v0 = glm::cross(n, u0);
         const float a = rng.uniform(0.0f, 2.0f * kPi);
@@ -159,13 +159,13 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
         const Cluster& c = clusters[k];
         const glm::vec3 tint = leafy.tint * r.uniform(0.8f, 1.15f);
         Rng shape(rng::hash(seed, 2, int(k)));
-        if (lod > 0) {  // far: a coarse see-through leaf shell round a dark core
+        if (lod > 0) {                                                           
             blob(v, c.centre, c.radii * 0.6f, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.4f, kSolid}, 0.2f);
             shell(v, c.centre, c.radii, 0, leafy.lump, shape, shadeCentre, {Material::Leaves, tint * 0.9f, kLeafShell});
             continue;
         }
-        // Near: an inner see-through shell of tiled leaves (an opaque mass looked like a dark
-        // ball from below) with leaf cards through and round it.
+                                                                                              
+                                                                 
         const float inner = leafy.shellDetail == 0 ? 0.64f : 0.6f;
         shell(v, c.centre, c.radii * inner, leafy.shellDetail, leafy.lump, shape, shadeCentre,
               {Material::Leaves, tint * 0.75f, kLeafShell});
@@ -175,4 +175,4 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
     }
 }
 
-}  // namespace gen::plant
+}                         

@@ -14,7 +14,7 @@
 
 namespace {
 
-// A static 20 x 20 m flat floor at y = 0 (two triangles) in cell (0, 0), plus `boxes`.
+                                                                                       
 gen::CellColliders floor(std::vector<gen::ColliderBox> boxes = {}) {
     gen::CellColliders c;
     c.triangles = {{0, 0, 0}, {0, 0, 20}, {20, 0, 0}, {20, 0, 0}, {0, 0, 20}, {20, 0, 20}};
@@ -22,7 +22,7 @@ gen::CellColliders floor(std::vector<gen::ColliderBox> boxes = {}) {
     return c;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("a sign post stops a cast at bumper height") {
     const auto& plan = plan42();
@@ -61,13 +61,13 @@ TEST_CASE("physics: fixed steps and the sphere cast") {
     phys::World world;
     CHECK(world.due(phys::World::kStep * 2.5f) == 2);
     CHECK(world.alpha() == doctest::Approx(0.5f).epsilon(0.01));
-    CHECK(world.due(10.0f) == phys::World::kMaxSteps);  // a long stall is dropped
+    CHECK(world.due(10.0f) == phys::World::kMaxSteps);                            
 
-    gen::ColliderBox wall;  // 2 m thick wall across x = 15
+    gen::ColliderBox wall;                                 
     wall.centre = {15, 2, 10};
     wall.half = {1, 2, 5};
     world.addStatic(floor({wall}));
-    world.step();  // broad phase sees the new bodies
+    world.step();                                    
     CHECK(world.sphereCast({5, 1, 10}, {1, 0, 0}, 20.0f, 0.5f) == doctest::Approx(8.5f).epsilon(0.01));
     CHECK(world.sphereCast({5, 6, 10}, {1, 0, 0}, 20.0f, 0.5f) == doctest::Approx(20.0f));
     CHECK(world.groundBelow(3, 3, 10, -10) == doctest::Approx(0.0f).epsilon(0.01));
@@ -77,15 +77,15 @@ TEST_CASE("physics: fixed steps and the sphere cast") {
 
 TEST_CASE("cell colliders: ground triangles and one box round each building first") {
     const town::Plan& plan = plan42();
-    const grid::CellCoord cell{-1, -1};  // downtown: roads and offices
+    const grid::CellCoord cell{-1, -1};                                
     const gen::CellColliders c = gen::cellColliders(plan, cell);
     REQUIRE(c.triangles.size() % 3 == 0);
-    CHECK(c.triangles.size() > 3 * 2048);  // terrain (32 x 32 quads) plus roads
+    CHECK(c.triangles.size() > 3 * 2048);                                       
     const std::vector<gen::Placement> placements = gen::planCell(plan, cell);
-    REQUIRE(c.boxes.size() >= placements.size());  // then hedges (a park's)
+    REQUIRE(c.boxes.size() >= placements.size());                           
     for (std::size_t i = 0; i < placements.size(); ++i) {
         const gen::ColliderBox& b = c.boxes[i];
-        CHECK(b.half.x > 0.5f);  // some downtown offices are very shallow
+        CHECK(b.half.x > 0.5f);                                           
         CHECK(b.half.z > 0.5f);
         CHECK(b.centre.y - b.half.y == doctest::Approx(placements[i].footing));
         CHECK(b.centre.y + b.half.y > placements[i].base + 3.0f);

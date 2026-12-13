@@ -55,4 +55,4 @@ InteriorGeometry interiorShell(const InteriorPlan& plan, int detail = 0);
 inline constexpr std::uint32_t kIndoorSurface = 0x7FFFE130u;
 inline constexpr float kInteriorWallDepth = .23f;
 
-}  // namespace gen
+}                  

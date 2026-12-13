@@ -8,7 +8,7 @@
 
 namespace {
 
-const anim::Rig& person() {  // a person (anim/human.hpp) with its body mesh
+const anim::Rig& person() {                                                 
     static const anim::Rig rig = [] {
         const anim::Look look = anim::randomLook(3, anim::Sex::Male);
         anim::Rig r = anim::humanRig(look.build);
@@ -18,7 +18,7 @@ const anim::Rig& person() {  // a person (anim/human.hpp) with its body mesh
     return rig;
 }
 
-// Bounds of the skinned mesh in character space for a pose.
+                                                            
 void bounds(const anim::Rig& rig, const anim::Pose& pose, glm::vec3& lo, glm::vec3& hi) {
     std::vector<glm::mat4> skin;
     anim::skinMatrices(rig, anim::globals(rig, pose), glm::mat4(1.0f), skin);
@@ -31,7 +31,7 @@ void bounds(const anim::Rig& rig, const anim::Pose& pose, glm::vec3& lo, glm::ve
     }
 }
 
-}  // namespace
+}              
 
 TEST_CASE("clips: sampling loops, blends mix, masks keep the rest") {
     const anim::Rig& rig = person();
@@ -51,7 +51,7 @@ TEST_CASE("clips: sampling loops, blends mix, masks keep the rest") {
     CHECK(std::abs(glm::dot(m[std::size_t(leg)].r, a[std::size_t(leg)].r)) == doctest::Approx(1.0f));
     CHECK(std::abs(glm::dot(m[std::size_t(arm)].r, c[std::size_t(arm)].r)) == doctest::Approx(1.0f));
 
-    // Walking stays upright and in place (the controller moves the body).
+                                                                          
     for (float t = 0.0f; t < walk.duration; t += 0.1f) {
         anim::Pose p = anim::restPose(rig);
         anim::sample(walk, t, true, p);
@@ -68,7 +68,7 @@ void run(anim::Animator& a, const anim::MotionInput& in, float seconds) {
     for (float t = 0.0f; t < seconds; t += 1.0f / 60.0f) a.update(in, 1.0f / 60.0f);
 }
 
-}  // namespace
+}              
 
 TEST_CASE("animator: idle, move, jump, fall and land") {
     anim::Animator a(person());
@@ -92,11 +92,11 @@ TEST_CASE("animator: idle, move, jump, fall and land") {
     in.onGround = true, in.verticalSpeed = 0.0f, in.speed = 0.0f;
     run(a, in, 0.05f);
     CHECK(a.state() == anim::Loco::Land);
-    CHECK(a.footfalls() == before + 1);  // landing is a footfall
+    CHECK(a.footfalls() == before + 1);                          
     run(a, in, 0.5f);
     CHECK(a.state() == anim::Loco::Idle);
 
-    // A short drop (a kerb) does not fall; a ledge does.
+                                                         
     in.onGround = false;
     run(a, in, 0.1f);
     CHECK(a.state() == anim::Loco::Idle);
@@ -114,9 +114,9 @@ TEST_CASE("animator: crossfades are continuous, aiming raises the right arm only
     anim::MotionInput in;
     in.speed = 5.0f;
     glm::vec3 last = at(hand);
-    for (int i = 0; i < 30; ++i) {  // no pops while idle fades into running
+    for (int i = 0; i < 30; ++i) {                                          
         a.update(in, 1.0f / 60.0f);
-        CHECK(glm::length(at(hand) - last) < 0.3f);  // a pop jumps the whole difference (~1 m)
+        CHECK(glm::length(at(hand) - last) < 0.3f);                                            
         last = at(hand);
     }
 
@@ -173,7 +173,7 @@ TEST_CASE("animator: a footfall at each heel strike, two a stride, none standing
     run(a, in, 1.0f);
     n = a.footfalls();
     run(a, in, 2.0f);
-    CHECK(a.footfalls() == n);  // standing
+    CHECK(a.footfalls() == n);             
 }
 TEST_CASE("animator: a jump is a lunge, its pose following the vertical speed") {
     const anim::Rig& rig = person();
@@ -185,12 +185,12 @@ TEST_CASE("animator: a jump is a lunge, its pose following the vertical speed") 
     in.onGround = false, in.verticalSpeed = 5.0f, in.speed = 4.0f;
     run(a, in, 0.4f);
     REQUIRE(a.state() == anim::Loco::Fall);
-    in.verticalSpeed = 0.0f;  // the top
+    in.verticalSpeed = 0.0f;            
     run(a, in, 0.5f);
     const glm::vec3 topL = foot("Foot.L"), topR = foot("Foot.R");
-    CHECK(topR.z - topL.z > 0.5f);  // a stride: the left foot well ahead (-z), not side by side
-    CHECK(topR.y > topL.y);  // the rear heel up behind, as high as the front knee lifts its foot
-    in.verticalSpeed = -5.0f;  // coming down: the front leg reaches down to land on
+    CHECK(topR.z - topL.z > 0.5f);                                                              
+    CHECK(topR.y > topL.y);                                                                      
+    in.verticalSpeed = -5.0f;                                                       
     run(a, in, 0.5f);
     CHECK(foot("Foot.L").y < topL.y - 0.1f);
     CHECK(foot("Foot.R").z - foot("Foot.L").z > 0.4f);

@@ -60,7 +60,7 @@ BoatRoute route(const town::Plan& plan, const town::Harbour& h, gen::BoatKind ki
     return {kind, seed, speed, 0.0, {}, {}};
 }
 
-}  // namespace
+}              
 
 BoatDraw boatAt(gen::BoatKind kind, std::uint64_t seed, glm::dvec2 p, glm::dvec2 forward, float seconds) {
     const auto size = gen::boatSize(kind);
@@ -134,4 +134,4 @@ void Shipping::draws(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) 
     }
 }
 
-}  // namespace sea
+}                  

@@ -32,4 +32,4 @@ std::optional<Station> placeStation(const terrain::Island& island, const std::ve
     return best;
 }
 
-}  // namespace town
+}                   

@@ -18,7 +18,7 @@ const traffic::Lanes& walks42() {
     return g;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("sidewalks: walkways on the sidewalks, joined round corners and over crossings") {
     const traffic::Lanes& g = walks42();
@@ -36,9 +36,9 @@ TEST_CASE("sidewalks: walkways on the sidewalks, joined round corners and over c
     }
     MESSAGE(ways, " walkways, ", g.lanes.size() - std::size_t(ways), " links, ", crossings, " crossings, ", stuck, " stuck");
     CHECK(crossings > 50);
-    CHECK(stuck < ways / 50);  // nearly every walkway leads on
+    CHECK(stuck < ways / 50);                                  
 
-    // A walkway's middle is a sidewalk's middle: kerb + half the sidewalk from its road.
+                                                                                         
     const std::vector<town::Road>& roads = plan42().roads().roads;
     int checked = 0;
     for (std::size_t i = 0; i < g.lanes.size() && checked < 200; ++i) {
@@ -73,9 +73,9 @@ traffic::Lane lane(std::vector<glm::dvec2> pts, bool link, bool crossing, float 
     return l;
 }
 
-// A loop with the road between z = 1.5 and z = 13.5 (cars along x at z = 4.5 and 10.5):
-// walkway 0 along z = 0 toward +x, crossing 1 over the road at x = 60, walkway 2 back along
-// z = 15, corner 3 (not a crossing, out of the way at x = -20) back to the start.
+                                                                                        
+                                                                                            
+                                                                                  
 const traffic::Lanes& loop() {
     static const traffic::Lanes g = [] {
         traffic::Lanes g;
@@ -103,13 +103,13 @@ void run(Walker& w, std::vector<traffic::Obstacle>& cars, float seconds, const s
     }
 }
 
-// How far p lies inside car c's box (negative: outside).
+                                                         
 float inside(const traffic::Obstacle& c, glm::vec2 p) {
     const glm::vec2 d = p - c.pos, r(-c.forward.y, c.forward.x);
     return std::min(c.halfLength - std::abs(glm::dot(d, c.forward)), c.halfWidth - std::abs(glm::dot(d, r)));
 }
 
-}  // namespace
+}              
 
 TEST_CASE("sidewalks: from the walkways along a square's front, loops through it and back") {
     const traffic::Lanes& g = walks42();
@@ -121,17 +121,17 @@ TEST_CASE("sidewalks: from the walkways along a square's front, loops through it
             const glm::dvec2 d = p - plot.centre, h = plot.size * 0.5;
             return std::abs(glm::dot(d, plot.right())) < h.x && std::abs(glm::dot(d, plot.front)) < h.y;
         };
-        // A walkway with a link into a walkway that runs through the square and leads back out.
+                                                                                                
         bool found = false;
         for (const traffic::Lane& l : g.lanes) {
             if (l.link) continue;
             for (const int k : l.next) {
                 const traffic::Lane& link = g.lanes[std::size_t(k)];
                 REQUIRE(link.link);
-                CHECK(glm::length(link.pts.front() - l.pts.back()) < 1e-6);  // split walkways stay joined
+                CHECK(glm::length(link.pts.front() - l.pts.back()) < 1e-6);                               
                 const traffic::Lane& loop = g.lanes[std::size_t(link.next[0])];
                 if (loop.link || !inside(loop.point(loop.length() * 0.5))) continue;
-                CHECK(loop.next.size() >= 2);  // back out, either way along the sidewalk
+                CHECK(loop.next.size() >= 2);                                            
                 for (const int b : loop.next) CHECK(!g.lanes[std::size_t(g.lanes[std::size_t(b)].next[0])].link);
                 found = true;
             }
@@ -140,7 +140,7 @@ TEST_CASE("sidewalks: from the walkways along a square's front, loops through it
     }
     MESSAGE(served, " of ", squares, " squares reached from the sidewalks");
     REQUIRE(squares > 10);
-    CHECK(served >= squares - 2);  // (seed 42: 45 of 47)
+    CHECK(served >= squares - 2);                        
 }
 
 TEST_CASE("crowd: bullet hits keep pedestrians down past the recovery window") {
@@ -187,7 +187,7 @@ TEST_CASE("walker: walks the loop, keeping right") {
         crossed += w.lane() == 1 && w.pos().y > 7.0f;
     });
     CHECK(crossed > 0);
-    CHECK(minZ > 0.1f);  // right of travel (+z here), toward the road side... within the sidewalk
+    CHECK(minZ > 0.1f);                                                                           
     CHECK(minZ < 1.5f);
 }
 
@@ -219,18 +219,18 @@ TEST_CASE("walker: waits at a crossing for a car, then goes") {
     std::vector<traffic::Obstacle> cars = {car({20, 4.5f}, {0, 0})};
     bool waited = false;
     run(w, cars, 30.0f, [&](float time) {
-        cars[0].pos.x = 20.0f + 8.0f * std::max(time - 8.0f, 0.0f);  // parked a while, then drives by
+        cars[0].pos.x = 20.0f + 8.0f * std::max(time - 8.0f, 0.0f);                                   
         cars[0].vel = {time > 8.0f ? 8.0f : 0.0f, 0.0f};
         if (time > 2.0f && time < 8.0f && w.state() == WalkerState::Wait) waited = true;
     });
-    CHECK(!waited);  // a parked car 40 m off is no reason to wait
+    CHECK(!waited);                                               
     Walker v(loop(), 0, 55.0, 2);
     std::vector<traffic::Obstacle> coming = {car({-30, 4.5f}, {8, 0})};
     bool held = false;
     run(v, coming, 20.0f, [&](float time) {
         coming[0].pos.x = -30.0f + 8.0f * time;
         held = held || v.state() == WalkerState::Wait;
-        if (v.lane() == 1) CHECK(coming[0].pos.x > 60.0f);  // crosses behind it
+        if (v.lane() == 1) CHECK(coming[0].pos.x > 60.0f);                      
     });
     CHECK(held);
     CHECK((v.lane() == 2 || v.lane() == 3));
@@ -240,11 +240,11 @@ TEST_CASE("walker: cars are solid: walks round a stopped one, shoved by a slow o
     SUBCASE("round a car standing across the walkway") {
         Walker w(loop(), 0, 5.0, 6);
         std::vector<traffic::Obstacle> cars = {car({30.0f, 0.8f}, {0, 0})};
-        cars[0].forward = {0.0f, 1.0f};  // nosed across the sidewalk
+        cars[0].forward = {0.0f, 1.0f};                              
         float deepest = -1e9f;
         run(w, cars, 40.0f, [&](float) { deepest = std::max(deepest, inside(cars[0], w.pos())); });
         CHECK(deepest < 0.0f);
-        CHECK((w.lane() != 0 || w.pos().x > 40.0f));  // got past it
+        CHECK((w.lane() != 0 || w.pos().x > 40.0f));                
     }
     SUBCASE("pushed along by a car creeping into them") {
         Walker w(loop(), 0, 30.0, 7);
@@ -256,7 +256,7 @@ TEST_CASE("walker: cars are solid: walks round a stopped one, shoved by a slow o
             deepest = std::max(deepest, inside(cars[0], w.pos()));
         });
         CHECK(deepest < 0.0f);
-        CHECK(w.state() != WalkerState::Down);  // too slow to knock them over
+        CHECK(w.state() != WalkerState::Down);                                
     }
 }
 
@@ -271,7 +271,7 @@ TEST_CASE("walker: dodges a car at the kerb, flees one on the sidewalk, knocked 
             cars[0].pos.x = -20.0f + 6.0f * time;
             least = std::min(least, w.pos().y);
         });
-        CHECK(least < z0 - 0.5f);  // away from the road (-z)
+        CHECK(least < z0 - 0.5f);                            
     }
     SUBCASE("flee") {
         Walker w(loop(), 0, 30.0, 4);
@@ -296,13 +296,13 @@ TEST_CASE("walker: dodges a car at the kerb, flees one on the sidewalk, knocked 
         CHECK(w.state() == WalkerState::GetUp);
         run(w, none, Walker::kGetUpTime + 10.0f);
         CHECK(w.state() == WalkerState::Walk);
-        CHECK(std::abs(w.pos().y) < 1.6f);  // back on the walkway
+        CHECK(std::abs(w.pos().y) < 1.6f);                        
     }
 }
 
 TEST_CASE("footfall: crowds downtown and in the small centres, a few in residential streets, hardly any in the country") {
     const town::Plan& plan = plan42();
-    // Each kind of place: the average over its plots' fronts (houses, offices) or a few points.
+                                                                                                
     float city = 0.0f, homes = 0.0f, squares = 0.0f;
     int nc = 0, nh = 0, ns = 0;
     for (const town::Plot& p : plan.plots()) {
@@ -315,7 +315,7 @@ TEST_CASE("footfall: crowds downtown and in the small centres, a few in resident
     city /= float(nc), homes /= float(nh), squares /= float(ns);
     float country = 0.0f;
     int nf = 0;
-    for (int i = 0; i < 64; ++i) {  // farmland round the island
+    for (int i = 0; i < 64; ++i) {                              
         const glm::dvec2 p(-3000.0 + 90.0 * (i % 8), 1200.0 + 90.0 * (i / 8));
         if (plan.region(p).hood >= 0 || plan.island().shore(p) < 0.0) continue;
         country += crowd::footfall(plan, p), ++nf;
@@ -328,7 +328,7 @@ TEST_CASE("footfall: crowds downtown and in the small centres, a few in resident
     CHECK(homes > 0.15f);
     CHECK(squares > homes + 0.4f);
     CHECK(country < 0.05f);
-    // The crowd round the player: about 40 downtown, 8 in residential streets, 1 in the country.
+                                                                                                 
     CHECK(crowd::Crowd::target(city) >= 36);
     CHECK(crowd::Crowd::target(homes) <= 12);
     CHECK(crowd::Crowd::target(country) == 1);

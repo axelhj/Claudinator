@@ -1,10 +1,10 @@
-// The head of humanMesh: a shaped ellipsoid (narrower jaw, flatter face, nape), a nose, ears,
-// eyes, brows and mouth, then hair (cap, curtain, ponytail, bun), a beard, or a hat. The chin,
-// the lower lip and a beard follow the Jaw bone (blended into the face above), and a dark
-// mouth between the lips stretches open with it. Up close (SkinBuilder::detail > 1) the head is
-// three times finer each way and the face is sculpted into it (nose, brow, sockets, cheekbones,
-// temples, jaw, mouth, chin; relief()), with round lips, eyeballs under lids and lashes, and
-// hair in strands (human_hair.cpp) over a darker shell.
+                                                                                              
+                                                                                               
+                                                                                          
+                                                                                                
+                                                                                                
+                                                                                             
+                                                        
 #include "anim/human_hair.hpp"
 #include "anim/human_mesh.hpp"
 
@@ -40,18 +40,18 @@ public:
     }
 
 private:
-    // A point on the head: theta round (0 = front, + toward +x), phi up from the equator.
+                                                                                          
     glm::vec3 at(float theta, float phi, float lift = 0.0f) const {
         glm::vec3 d(std::cos(phi) * std::sin(theta), std::sin(phi), -std::cos(phi) * std::cos(theta));
         glm::vec3 p = d * r_;
-        if (d.y < 0.0f) {  // jaw narrows, the nape tucks in
+        if (d.y < 0.0f) {                                   
             const float t = -d.y;
             p.x *= 1.0f - 0.3f * t * t;
             if (d.z > 0.0f) p.z *= 1.0f - 0.4f * t * d.z;
             if (d.z < 0.0f) p.z *= 1.0f - 0.1f * t;
         }
-        if (d.z < 0.0f) p.z *= 0.93f;               // flatter face
-        if (d.z > 0.0f && d.y > 0.0f) p.z *= 1.05f;  // the back of the skull
+        if (d.z < 0.0f) p.z *= 0.93f;                              
+        if (d.z > 0.0f && d.y > 0.0f) p.z *= 1.05f;                          
         const float len = glm::length(p);
         return c_ + p * (len > 0.0f ? (len + lift + relief(theta, phi)) / len : 1.0f);
     }
@@ -59,30 +59,30 @@ private:
         const float d = (x - c) / w;
         return std::exp(-d * d);
     }
-    // The face sculpted up close: m out from the plain head at (theta, phi).
+                                                                             
     float relief(float th, float ph) const {
-        th = std::remainder(th, 2.0f * kPi);  // patches run theta 0 .. 2 pi: the face's left half is near 2 pi
+        th = std::remainder(th, 2.0f * kPi);                                                                   
         if (std::abs(th) > 1.4f) return 0.0f;
         if (!fine_) return .021f * s_ * lump(th, 0.0f, .22f) * lump(ph, -.11f, .14f);
         const float a = std::abs(th), along = std::clamp((0.08f - ph) / 0.2f, 0.0f, 1.0f);
         const float bridge = 0.009f * lump(ph, -.015f, .14f) + 0.015f * lump(ph, -.13f, .073f);
-        float r = bridge * lump(th, 0.0f, .064f + .065f * along);                 // smooth bridge and rounded tip
-        r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);       // its wings
-        r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);           // the brow ridge
-        r -= 0.006f * lump(a, 0.38f, 0.14f) * lump(ph, 0.07f, 0.09f);         // eye sockets
-        r += 0.004f * lump(a, 0.62f, 0.18f) * lump(ph, -0.08f, 0.1f);         // cheekbones
-        r += 0.004f * lump(th, 0.0f, 0.35f) * lump(ph, -0.43f, 0.1f);         // the mouth
-        r += 0.006f * lump(th, 0.0f, 0.22f) * lump(ph, -0.66f, 0.08f);        // the chin
-        r -= 0.0025f * lump(a, 1.05f, 0.15f) * lump(ph, 0.2f, 0.12f);         // temples
-        r += 0.004f * lump(a, 1.05f, 0.2f) * lump(ph, -0.62f, 0.1f);          // the jaw's angle
-        r -= 0.0014f * lump(th, 0.0f, 0.025f) * lump(ph, -0.33f, 0.04f);      // the philtrum
-        r -= 0.0015f * lump(a, 0.75f, 0.15f) * lump(ph, -0.32f, 0.1f) * (female_ ? 0.5f : 1.0f);  // under the cheekbones
+        float r = bridge * lump(th, 0.0f, .064f + .065f * along);                                                 
+        r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);                   
+        r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);                            
+        r -= 0.006f * lump(a, 0.38f, 0.14f) * lump(ph, 0.07f, 0.09f);                       
+        r += 0.004f * lump(a, 0.62f, 0.18f) * lump(ph, -0.08f, 0.1f);                      
+        r += 0.004f * lump(th, 0.0f, 0.35f) * lump(ph, -0.43f, 0.1f);                     
+        r += 0.006f * lump(th, 0.0f, 0.22f) * lump(ph, -0.66f, 0.08f);                   
+        r -= 0.0025f * lump(a, 1.05f, 0.15f) * lump(ph, 0.2f, 0.12f);                   
+        r += 0.004f * lump(a, 1.05f, 0.2f) * lump(ph, -0.62f, 0.1f);                            
+        r -= 0.0014f * lump(th, 0.0f, 0.025f) * lump(ph, -0.33f, 0.04f);                     
+        r -= 0.0015f * lump(a, 0.75f, 0.15f) * lump(ph, -0.32f, 0.1f) * (female_ ? 0.5f : 1.0f);                         
         return r * s_ * (female_ ? 0.88f : 1.0f);
     }
     Paint skin() const { return {look_.skin, Material::Skin}; }
     Paint hairPaint() const { return {look_.hairColor, Material::Cloth}; }
     Bind head() const { return bind(bone::Head); }
-    // The lower front of the face follows the jaw, blended in over the mouth line.
+                                                                                   
     Bind bindAt(glm::vec3 p) const {
         const glm::vec3 q = (p - c_) / r_;
         const float low = std::clamp((-q.y - 0.36f) / 0.2f, 0.0f, 1.0f), front = std::clamp((-q.z - 0.1f) / 0.3f, 0.0f, 1.0f);
@@ -90,7 +90,7 @@ private:
         return t > 0.0f ? bind(bone::Head, bone::Jaw, t) : head();
     }
 
-    // A patch of the head between theta0..theta1 and phi from lo(theta) to hi, `lift` above it.
+                                                                                                
     void patch(float t0, float t1, const std::function<float(float)>& lo, float hi, float lift, const Paint& p, int nu, int nv) {
         const int m = fine_ ? 3 : 1;
         b_.surface([&](float u, float v) {
@@ -105,14 +105,14 @@ private:
 
     void face() {
         const float s = s_ * (female_ ? 0.88f : 1.0f);
-        const int e = fine_ ? 2 : 1;  // sides and rings of the eyes and ears
+        const int e = fine_ ? 2 : 1;                                         
         for (float x : {-1.0f, 1.0f}) {
             if (fine_) {
                 eye(x);
                 b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 16, 12, skin(), head());
                 continue;
             }
-            // Eyes: white with a dark iris, a brow above.
+                                                          
             const glm::vec3 eye = at(x * 0.38f, 0.07f, -0.004f * s_);
             b_.ellipsoid(eye, glm::vec3(0.012f, 0.008f, 0.006f) * s_, 8 * e, 6 * e, {{0.7f, 0.68f, 0.64f}, Material::TrimPaint}, head());
             b_.ellipsoid(eye + glm::vec3(0.0f, 0.0f, -0.0045f) * s_, glm::vec3(0.0055f, 0.0055f, 0.003f) * s_, 8 * e, 6 * e,
@@ -120,15 +120,15 @@ private:
             const glm::mat3 tilt = glm::mat3(glm::rotate(glm::mat4(1.0f), x * -0.12f, glm::vec3(0, 0, 1)));
             b_.box(at(x * 0.37f, 0.21f, 0.001f), glm::vec3(0.017f, 0.0035f, 0.004f) * s_, tilt,
                    {look_.hairColor, Material::Cloth}, head());
-            // Ears: flat ovals on the sides.
+                                             
             b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 8 * e, 6 * e, skin(), head());
         }
-        // Lips: the upper on the head, the lower on the jaw; the mouth between them stretches
-        // from one to the other, so it shows only when the jaw opens.
+                                                                                              
+                                                                      
         const Paint lips{look_.skin * glm::vec3(0.8f, 0.55f, 0.55f), Material::Skin};
         const glm::vec3 upper = at(0.0f, -0.42f, -0.001f), lower = at(0.0f, -0.465f, -0.001f);
         if (fine_) {
-            const glm::vec3 in(0.0f, 0.0f, 0.0025f * s);  // half sunk into the face
+            const glm::vec3 in(0.0f, 0.0f, 0.0025f * s);                            
             b_.ellipsoid(upper + in, glm::vec3(0.02f, 0.0035f, 0.004f) * s, 16, 8, lips, head());
             b_.ellipsoid(lower + in, glm::vec3(0.019f, 0.0042f, 0.0045f) * s, 16, 8, lips, bind(bone::Jaw));
         } else {
@@ -151,8 +151,8 @@ private:
         b_.tri(a, c, d);
     }
 
-    // An eyeball whose front stands just out of the socket, a coloured iris and a pupil, an upper
-    // and a lower lid over it with a dark lash line, and a brow of hair above.
+                                                                                                  
+                                                                               
     void eye(float x) {
         const float re = 0.0118f * s_;
         const glm::vec3 g(0.0f, 0.0f, -1.0f), side(1.0f, 0.0f, 0.0f), up(0.0f, 1.0f, 0.0f);
@@ -167,10 +167,10 @@ private:
             }, 14, 6, c, p, [&](glm::vec3) { return head(); });
         };
         const Paint lidSkin{look_.skin * glm::vec3(0.92f, 0.86f, 0.84f), Material::Skin};
-        lid(0.3f, 1.35f, 0.0009f * s_, lidSkin);                                   // upper lid
-        lid(-1.35f, -0.42f, 0.0008f * s_, lidSkin);                                // lower lid
-        lid(0.27f, 0.42f, 0.0013f * s_, {glm::vec3(0.02f, 0.015f, 0.012f), Material::Cloth});  // lashes
-        // The brow: a band of hair along the brow ridge, thinning outward.
+        lid(0.3f, 1.35f, 0.0009f * s_, lidSkin);                                               
+        lid(-1.35f, -0.42f, 0.0008f * s_, lidSkin);                                            
+        lid(0.27f, 0.42f, 0.0013f * s_, {glm::vec3(0.02f, 0.015f, 0.012f), Material::Cloth});           
+                                                                           
         b_.surface([&](float u, float v) {
             const float t = x * glm::mix(0.17f, 0.56f, u), mid = 0.2f + 0.025f * std::sin(u * kPi) - 0.02f * u;
             const float half = 0.022f * (1.0f - 0.55f * u);
@@ -181,11 +181,11 @@ private:
     void hair() {
         const Hair h = look_.hair;
         if (h == Hair::Bald) return;
-        const bool covers = h == Hair::Bob || h == Hair::Long;  // over the ears
+        const bool covers = h == Hair::Bob || h == Hair::Long;                  
         const float side = covers ? -0.35f : h == Hair::Buzz ? 0.24f : 0.2f;
         const float front = h == Hair::Buzz ? 0.48f : female_ ? 0.4f : 0.44f;
         const float nape = covers ? -0.9f : -0.7f;
-        const bool strands = fine_ && h != Hair::Buzz;  // up close: strands over a darker, lower shell
+        const bool strands = fine_ && h != Hair::Buzz;                                                 
         const float lift = (h == Hair::Buzz ? 0.004f : strands ? 0.003f : h == Hair::Short ? 0.011f : covers ? 0.015f : 0.009f) * s_;
         const auto hairline = [=](float t) {
             const float c = std::cos(t);
@@ -203,7 +203,7 @@ private:
             sc.tie = h == Hair::Bun ? at(kPi, 0.6f, 0.02f * s_) : at(kPi, 0.15f, 0.01f * s_);
             hairStrands(b_, look_, sc);
         }
-        if (covers) {  // a curtain down the back and sides
+        if (covers) {                                      
             const float bottom = (h == Hair::Long ? 0.835f : 0.875f) * look_.build.height;
             const float top = c_.y - 0.02f * s_;
             b_.surface([&](float u, float v) {
@@ -243,7 +243,7 @@ private:
                    down, p, head());
         } else {
             patch(0.0f, 2.0f * kPi, [](float) { return 0.12f; }, 0.5f * kPi, 0.024f * s_, p, 18, 7);
-            patch(0.0f, 2.0f * kPi, [](float) { return 0.12f; }, 0.38f, 0.032f * s_, p, 18, 2);  // the fold
+            patch(0.0f, 2.0f * kPi, [](float) { return 0.12f; }, 0.38f, 0.032f * s_, p, 18, 2);             
         }
     }
 
@@ -254,8 +254,8 @@ private:
     glm::vec3 c_{0.0f}, r_{0.1f};
 };
 
-}  // namespace
+}              
 
 void humanHead(SkinBuilder& b, const Look& look) { Head(b, look).build(); }
 
-}  // namespace anim
+}                   

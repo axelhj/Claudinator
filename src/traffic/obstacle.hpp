@@ -1,5 +1,5 @@
-// Something on the road for traffic to keep clear of: a box in xz (traffic.hpp, cars.hpp), at a
-// height: things more than kLevel apart are on different levels (a viaduct over a street).
+                                                                                                
+                                                                                           
 #pragma once
 
 #include <glm/glm.hpp>
@@ -17,4 +17,4 @@ struct Obstacle {
 inline constexpr float kLevel = 3.0f;
 inline bool sameLevel(float a, float b) { return std::abs(a - b) < kLevel; }
 
-}  // namespace traffic
+}                      

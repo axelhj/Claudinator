@@ -9,7 +9,7 @@ namespace {
 constexpr double kTwoPi = 6.283185307179586;
 constexpr double kDt = 1.0 / kRate;
 
-}  // namespace
+}              
 
 AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
     const glm::dvec2 p(listener.x, listener.z);
@@ -29,7 +29,7 @@ AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener) {
 
 void Wind::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
-        if (--untilGust_ <= 0) {  // a new gust target every 1-4 s
+        if (--untilGust_ <= 0) {                                  
             gustTarget_ = noise_.uniform(0.2f, 1.0f);
             untilGust_ = int(noise_.uniform(1.0f, 4.0f) * float(kRate));
         }
@@ -48,7 +48,7 @@ void Surf::render(float* out, int n) {
             next_ = t_ + noise_.uniform(6.0f, 10.0f);
         }
         const float u = float(t_ - wave_);
-        // A 2 s swell, the break, a 4 s wash.
+                                              
         const float swell = std::clamp(u / 2.0f, 0.0f, 1.0f), wash = std::exp(-std::max(u - 2.0f, 0.0f) / 1.8f);
         const float env = (0.15f + 0.85f * swell * wash) * size_;
         const float x = noise();
@@ -95,11 +95,11 @@ void Hum::render(float* out, int n) {
         brown_ = std::clamp(brown_ * 0.998f + noise() * 0.03f, -1.0f, 1.0f);
         const float rumble = a_(brown_, 180.0f) * 2.5f;
         float tones = 0.0f;
-        for (const double hz : {62.0, 87.0, 119.0})  // engines far off, beating slowly
+        for (const double hz : {62.0, 87.0, 119.0})                                    
             tones += float(std::sin(kTwoPi * hz * t_) * (0.6 + 0.4 * std::sin(kTwoPi * 0.13 * hz / 60.0 * t_)));
         out[i] = (rumble + tones * 0.05f) * level() * 0.16f;
         t_ += kDt;
     }
 }
 
-}  // namespace audio
+}                    

@@ -1,4 +1,4 @@
-// A moving street-level camera with the normal gameplay simulation running nearby.
+                                                                                   
 #pragma once
 
 #include "flyover.hpp"

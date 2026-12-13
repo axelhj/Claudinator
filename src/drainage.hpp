@@ -1,4 +1,4 @@
-// Regional priority flood. Samples where water may leave the grid start at its border.
+                                                                                       
 #pragma once
 
 #include <glm/glm.hpp>
@@ -19,9 +19,9 @@ namespace town {
 struct Drainage {
     static constexpr std::size_t kOutlet = std::numeric_limits<std::size_t>::max();
     glm::ivec2 size{};
-    std::vector<float> spill;             // the lowest level at which a sample can drain
-    std::vector<std::size_t> downstream;  // next sample on the drainage route
-    std::vector<std::size_t> catchment;   // upstream sample count, including this sample
+    std::vector<float> spill;                                                            
+    std::vector<std::size_t> downstream;                                      
+    std::vector<std::size_t> catchment;                                                  
 };
 
 inline Drainage drainHeightfield(glm::ivec2 size, std::span<const float> height) {
@@ -63,8 +63,8 @@ inline Drainage drainHeightfield(glm::ivec2 size, std::span<const float> height)
         }
     }
 
-    // On slopes, pick the steepest drop to a lower filled sample. Across a flat
-    // retain the flood parent, which was popped first and leads to the spillway.
+                                                                                
+                                                                                 
     for (const auto i : order) {
         if (out.downstream[i] == Drainage::kOutlet) continue;
         const glm::ivec2 p(int(i % width), int(i / width));
@@ -79,7 +79,7 @@ inline Drainage drainHeightfield(glm::ivec2 size, std::span<const float> height)
         }
     }
 
-    // All receivers occur earlier, including chains across level basins.
+                                                                         
     for (auto i = order.rbegin(); i != order.rend(); ++i) {
         const auto downstream = out.downstream[*i];
         if (downstream != Drainage::kOutlet) out.catchment[downstream] += out.catchment[*i];
@@ -87,4 +87,4 @@ inline Drainage drainHeightfield(glm::ivec2 size, std::span<const float> height)
     return out;
 }
 
-}  // namespace town
+}                   

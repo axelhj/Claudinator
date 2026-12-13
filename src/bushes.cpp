@@ -6,17 +6,17 @@
 namespace phys {
 namespace {
 
-// The point of box o (xz) nearest p, and whether p is inside it.
+                                                                 
 glm::vec2 nearestOnBox(const traffic::Obstacle& o, glm::vec2 p, bool& inside) {
     const glm::vec2 f = o.forward, r(f.y, -f.x), d = p - o.pos;
     const float a = glm::dot(d, f), b = glm::dot(d, r);
     inside = std::abs(a) < o.halfLength && std::abs(b) < o.halfWidth;
     if (!inside) return o.pos + f * std::clamp(a, -o.halfLength, o.halfLength) + r * std::clamp(b, -o.halfWidth, o.halfWidth);
-    // Inside: out through the nearer side (not the ends, so a bush goes to the side).
+                                                                                      
     return o.pos + f * a + r * (b >= 0.0f ? o.halfWidth : -o.halfWidth);
 }
 
-}  // namespace
+}              
 
 void Bushes::add(grid::CellCoord cell, const std::vector<gen::ColliderPost>& bushes) {
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -62,7 +62,7 @@ std::vector<float> Bushes::update(const std::vector<traffic::Obstacle>& pushers,
                 if (b.free > 0.5f && speed > 3.0f) slow[i] += std::min(speed * kSlow, kMaxSlow);
             }
             b.free = touched ? 0.0f : b.free + dt;
-            if (!touched) {  // the spring (semi-implicit), gliding to a stop
+            if (!touched) {                                                  
                 if (b.still()) continue;
                 b.vel += (-kStiffness * b.off - kDamping * b.vel) * dt;
                 b.off += b.vel * dt;
@@ -84,4 +84,4 @@ void Bushes::bends(glm::vec3 focus, std::size_t max, std::vector<BushBend>& out)
     for (std::size_t i = 0; i < all.size() && i < max; ++i) out.push_back(all[i].second);
 }
 
-}  // namespace phys
+}                   

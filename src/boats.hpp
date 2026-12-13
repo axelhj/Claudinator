@@ -1,4 +1,4 @@
-// The marina's boat slips, boarding and the boats put into the physics world.
+                                                                              
 #pragma once
 
 #include "boat_physics.hpp"
@@ -44,4 +44,4 @@ private:
     std::vector<BoatWake> wake_;
 };
 
-}  // namespace sea
+}                  

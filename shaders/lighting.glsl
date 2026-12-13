@@ -4,7 +4,7 @@ float distributionGGX(float NdotH, float a) {
     return a2 / (PI * d * d);
 }
 
-// Height-correlated Smith visibility, V = G / (4 NdotL NdotV).
+                                                               
 float visibilitySmith(float NdotL, float NdotV, float a) {
     float a2 = a * a;
     float sv = NdotL * sqrt(NdotV * NdotV * (1.0 - a2) + a2);
@@ -16,7 +16,7 @@ vec3 fresnelSchlick(float cosTheta, vec3 f0) {
     return f0 + (1.0 - f0) * pow(1.0 - cosTheta, 5.0);
 }
 
-// Split-sum environment BRDF, analytic fit (Karis, "Physically Based Shading on Mobile").
+                                                                                          
 vec3 envBRDF(vec3 f0, float roughness, float NdotV) {
     const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
     const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
@@ -26,7 +26,7 @@ vec3 envBRDF(vec3 f0, float roughness, float NdotV) {
     return f0 * ab.x + ab.y;
 }
 
-// Sky irradiance / pi for a surface facing n. Basis order and constants = sh::basis.
+                                                                                     
 vec3 skyIrradiance(vec3 n) {
     vec3 e = uSkySH[0] * 0.282095
            + 0.488603 * (uSkySH[1] * n.y + uSkySH[2] * n.z + uSkySH[3] * n.x)

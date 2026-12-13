@@ -1,4 +1,4 @@
-// Building-generator tests: every window kind and building type makes a valid mesh.
+                                                                                    
 #include "gen/cell.hpp"
 #include "gen/facade.hpp"
 #include "gen/windows.hpp"
@@ -12,11 +12,11 @@ using namespace mesh_checks;
 
 namespace {
 
-const Frame kWall = footprintWalls({0, 0}, {12, 10}, 0.0f)[1].frame;  // +x wall, rotated
-const Rect kCell{{2.0f, 3.5f}, {5.0f, 7.0f}};                      // a bay of the 2nd storey
+const Frame kWall = footprintWalls({0, 0}, {12, 10}, 0.0f)[1].frame;                     
+const Rect kCell{{2.0f, 3.5f}, {5.0f, 7.0f}};                                                
 const Surface kBrick{Material::Brick};
 
-}  // namespace
+}              
 
 TEST_CASE("windowId layout: never 0, class in bits 28..30, bit 31 clear") {
     for (std::uint64_t s = 0; s < 200; ++s)
@@ -57,7 +57,7 @@ TEST_CASE("every window kind: opening inside its cell, valid modules at LOD0 and
         checkValid(lod0);
         checkValid(lod1);
         CHECK(lod1.size() * 3 < lod0.size());
-        // Glass carries the id and a 0..1 uv over the opening; nothing else has an id.
+                                                                                       
         int glass = 0;
         for (const Vertex& v : lod0) {
             if (v.material != std::uint32_t(Material::Glass)) {
@@ -97,7 +97,7 @@ FacadeSpec testFacade() {
     s.corner = 0.5f;
     s.a = defaultWindow(WindowKind::Sash);
     s.b = defaultWindow(WindowKind::Arched);
-    s.rhythm = 0b0110;  // A B B A
+    s.rhythm = 0b0110;            
     s.rhythmLength = 4;
     s.symmetric = false;
     s.door = true;
@@ -114,14 +114,14 @@ float frontArea(const std::vector<Vertex>& v, const Frame& f) {
     return a;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("facade rhythm: repeats, mirrors, swaps floors, door on the front only") {
     FacadeSpec s = testFacade();
     CHECK(rhythmString(s) == "ABBA");
     CHECK(&windowAt(s, 1, 0, 9, true) == &s.a);
     CHECK(&windowAt(s, 1, 1, 9, true) == &s.b);
-    CHECK(&windowAt(s, 1, 4, 9, true) == &s.a);  // wraps
+    CHECK(&windowAt(s, 1, 4, 9, true) == &s.a);          
     CHECK(&windowAt(s, 0, 4, 9, true) == &s.doorSpec);
     CHECK(&windowAt(s, 0, 4, 9, false) == &s.a);
     s.symmetric = true;
@@ -145,7 +145,7 @@ TEST_CASE("facade at every LOD: valid, fewer vertices, LOD1/2 walls cover the wh
         checkValid(v);
         CHECK(v.size() < last);
         last = v.size();
-        // LOD0 walls have holes; LOD1/2 have one flat plane (glass sits in front of it).
+                                                                                         
         const float full = wall.width * facadeHeight(s);
         if (lod == 0) CHECK(frontArea(v, wall.frame) < full * 0.9f);
         else CHECK(frontArea(v, wall.frame) == doctest::Approx(full));
@@ -170,8 +170,8 @@ TEST_CASE("glass strips carry the strip bit and count panes in uv.x; single wind
             if (strip) CHECK(((x.windowId >> 28) & 3u) == std::uint32_t(Glass::Office));
             else CHECK(x.uv.x <= 1.0001f);
         }
-        CHECK(strips > 0);    // upper floors
-        CHECK(singles > 0);   // ground floor modules
+        CHECK(strips > 0);                   
+        CHECK(singles > 0);                          
     }
 }
 
@@ -210,7 +210,7 @@ TEST_CASE("every building type: valid at every LOD, coarser is smaller, determin
                 }));
                 int outside = 0;
                 for (const Vertex& x : v) {
-                    const float slack = x.material == std::uint32_t(Material::Cloth) ? 1.5f : 0.5f;  // shop awnings
+                    const float slack = x.material == std::uint32_t(Material::Cloth) ? 1.5f : 0.5f;                 
                     outside += x.pos.x < lot.min.x - slack || x.pos.x > lot.max.x + slack ||
                                x.pos.z < lot.min.y - slack || x.pos.z > lot.max.y + slack || x.pos.y < -1e-3f;
                 }
@@ -238,7 +238,7 @@ TEST_CASE("civic building: steps on the front of every turn, a centred door, ins
         const bool alongX = front == 0 || front == 2;
         const float w = alongX ? p.box.size().x : p.box.size().y;
         CHECK(repeatAlong(w - 2.0f * p.facade.corner, p.facade.bay).count % 2 == 1);
-        // Boxes: plinth, deck, steps (falling by at most a riser, further out each), ...
+                                                                                         
         const std::vector<LocalBox> b = civicBoxes(p);
         REQUIRE(b.size() > 4);
         float lastTop = b[1].max.y, lastOut = -1e9f;
@@ -249,7 +249,7 @@ TEST_CASE("civic building: steps on the front of every turn, a centred door, ins
             CHECK(along > lastOut);
             lastTop = b[i].max.y, lastOut = along;
         }
-        CHECK(lastTop < 0.2f);  // the bottom step is a riser high
+        CHECK(lastTop < 0.2f);                                    
     }
     CHECK(six > 5);
 }
@@ -268,13 +268,13 @@ TEST_CASE("villa: low and modest, a garage beside the house now and then, in its
         generateVilla(m, v, 0);
         float top = 0.0f;
         for (const Vertex& x : mesh) top = std::max(top, x.pos.y);
-        CHECK(top < 11.0f);  // low
+        CHECK(top < 11.0f);        
         const Footprint f = villaFootprint(v);
-        CHECK(std::max(f.size().x, f.size().y) < 21.0f);  // not very wide
+        CHECK(std::max(f.size().x, f.size().y) < 21.0f);                  
         const std::vector<LocalBox> g = villaBoxes(v);
         if (g.empty()) continue;
         ++garages;
-        // The garage touches the house's side and is lower than its eave + roof.
+                                                                                 
         const glm::vec2 gmin(g[0].min.x, g[0].min.z), gmax(g[0].max.x, g[0].max.z);
         const glm::vec2 gap = glm::max(v.box.min - gmax, gmin - v.box.max);
         CHECK(std::max(gap.x, gap.y) == doctest::Approx(0.0f).epsilon(0.01));
@@ -315,19 +315,19 @@ TEST_CASE("shop fronts: a sign per shop (kind 4, its width and name in the id) a
             CHECK((x.windowId & 15u) == 4u);
             CHECK(((x.windowId >> 12) & 15u) < std::uint32_t(kShopNames));
             const float w = float((x.windowId >> 4) & 255u) * 0.1f;
-            CHECK(x.uv.x <= w + 0.06f);  // uv in metres over the board
+            CHECK(x.uv.x <= w + 0.06f);                                
         }
         CHECK(signs >= 6);
         CHECK(canvas > 0);
     }
-    CHECK(shops > 20);  // most lofts
+    CHECK(shops > 20);               
     for (std::uint64_t seed = 0; seed < 60; ++seed) {
         const BuildingParams p = randomBuilding(BuildingType::Shed, seed, {{-10, -10}, {10, 10}}, 0);
         if (!p.shed.carport) continue;
         ++carports;
         const std::vector<LocalBox> b = carportBoxes(p.shed);
         REQUIRE(b.size() == 5);
-        CHECK(b.back().min.y == doctest::Approx(p.shed.eave));  // the roof over the posts, open under it
+        CHECK(b.back().min.y == doctest::Approx(p.shed.eave));                                           
         std::vector<Vertex> mesh;
         MeshBuilder m(mesh);
         generateShed(m, p.shed, 2);

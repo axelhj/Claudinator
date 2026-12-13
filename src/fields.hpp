@@ -1,8 +1,8 @@
-// Farms and fields in the countryside (pure, doubles, metres). Farm sites sit on a jittered
-// kFarmPitch grid; every point belongs to the nearest site's farm. Each farm has its own field
-// grid (turned in 15° steps, fields 80-160 m) whose field (0, 0) is the farmyard round the site,
-// a crop per field, and one kind of boundary: post-and-rail fences or dry-stone walls. Only
-// countryside off the greenbelt (Plan::farmland) is farmed.
+                                                                                            
+                                                                                               
+                                                                                                 
+                                                                                            
+                                                            
 #pragma once
 
 #include <glm/glm.hpp>
@@ -19,16 +19,16 @@ inline constexpr double kFarmPitch = 600.0;
 enum class Crop : std::uint8_t { Pasture, Wheat, Ploughed, Hay, Greens };
 
 struct Farm {
-    int i = 0, j = 0;  // jittered grid cell
+    int i = 0, j = 0;                       
     glm::dvec2 site{0.0}, u{1.0, 0.0}, v{0.0, 1.0};
-    glm::dvec2 field{120.0};  // field size along u and v
-    bool stone = false;       // dry-stone walls, else post-and-rail fences
+    glm::dvec2 field{120.0};                             
+    bool stone = false;                                                    
     bool contour = false;
     double curvature = 0.0;
     std::uint64_t seed = 0;
 
-    // Field grid coordinates: field (a, b) covers [a, a + 1) × [b, b + 1); the site is at
-    // (0.5, 0.5), the middle of the farmyard.
+                                                                                          
+                                              
     double bend(double row) const {
         const double phase = double(seed & 255) * (6.283185307179586 / 256.0);
         return curvature * (std::sin(phase + 1.24 * (row - 0.5)) - std::sin(phase));
@@ -48,10 +48,10 @@ struct Farm {
 };
 
 Farm farm(std::uint64_t seed, int i, int j);
-Farm farmAt(std::uint64_t seed, glm::dvec2 p);  // the farm whose site is nearest
+Farm farmAt(std::uint64_t seed, glm::dvec2 p);                                   
 Farm farm(const terrain::Island& land, int i, int j);
 Farm farmAt(const terrain::Island& land, glm::dvec2 p);
 Crop cropOf(const Farm& f, glm::ivec2 field);
-glm::vec3 cropColour(Crop c);  // albedo; Pasture keeps the grass (unused)
+glm::vec3 cropColour(Crop c);                                             
 
-}  // namespace town
+}                   

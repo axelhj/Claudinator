@@ -18,22 +18,22 @@ float ease(float x) {
     return x * x * (3.0f - 2.0f * x);
 }
 
-// The yaw facing along d (xz).
+                               
 float facing(glm::vec3 d) { return std::atan2(-d.x, -d.z); }
 
-// From the seat out past the door (u = 0 seated .. 1 standing outside): over the sill, low.
+                                                                                            
 glm::vec3 stepPath(glm::vec3 seat, glm::vec3 outside, float sillX, float u) {
     const glm::vec3 mid(sillX, std::max(seat.y - 0.2f, 0.25f), glm::mix(seat.z, outside.z, 0.5f));
     const float a = ease(u);
     return a < 0.5f ? glm::mix(seat, mid, a * 2.0f) : glm::mix(mid, outside, a * 2.0f - 1.0f);
 }
 
-}  // namespace
+}              
 
 Sequence::Sequence(gen::Model m) {
     const gen::CarCabin c = gen::carCabin(m);
     seat_ = c.seat;
-    stand_ = {c.hinge.x + 0.5f, 0.0f, c.doorBack - 0.15f};  // by the door's back edge, clear of its swing
+    stand_ = {c.hinge.x + 0.5f, 0.0f, c.doorBack - 0.15f};                                                
     pulled_ = {c.hinge.x + 1.0f, 0.0f, c.seat.z};
 }
 
@@ -43,12 +43,12 @@ Sequence Sequence::in(gen::Model m, glm::vec3 from, bool jack) {
     Sequence s(m);
     s.jack_ = jack;
     s.stage_ = Stage::Walk;
-    // Round by the corners: past the end nearer `from`, onto the driver's side.
+                                                                                
     const glm::vec3 h = gen::carHalfExtents(m);
     const float end = (from.z >= 0.0f ? 1.0f : -1.0f) * (h.z + 0.6f), side = h.x + 0.6f;
     from.y = 0.0f;
     s.path_.push_back(from);
-    if (from.x < -0.6f * h.x) s.path_.push_back({-side, 0.0f, end});  // the far side: round an end
+    if (from.x < -0.6f * h.x) s.path_.push_back({-side, 0.0f, end});                               
     if (from.x < 0.6f * h.x) s.path_.push_back({side, 0.0f, end});
     s.path_.push_back(s.stand_);
     for (std::size_t i = 1; i < s.path_.size(); ++i) s.pathLength_ += glm::distance(s.path_[i - 1], s.path_[i]);
@@ -131,7 +131,7 @@ Person Sequence::player() const {
             p.at = stand_, p.yaw = kFaceCar, p.act = anim::Act::Reach, p.phase = stage_ == Stage::Open ? u : 1.0f;
             return p;
         case Stage::In: case Stage::Out: {
-            const float a = stage_ == Stage::In ? u : 1.0f - u;  // 0 standing .. 1 seated
+            const float a = stage_ == Stage::In ? u : 1.0f - u;                           
             p.at = stepPath(seat_, stand_, sill, 1.0f - a);
             p.yaw = stage_ == Stage::In ? glm::mix(kFaceCar, kFaceAhead, ease(a * 1.4f)) : glm::mix(kFaceOut, kFaceAhead, ease(a * 1.4f));
             p.act = anim::Act::GetIn, p.phase = a;
@@ -140,7 +140,7 @@ Person Sequence::player() const {
         case Stage::ShutOut: case Stage::Done:
             p.at = stand_, p.yaw = kFaceOut;
             return p;
-        default:  // Shut, Seated, OpenOut
+        default:                          
             p.at = seat_, p.yaw = kFaceAhead, p.act = anim::Act::Sit;
             return p;
     }
@@ -164,4 +164,4 @@ std::optional<Person> Sequence::takeDriverOut() {
     return p;
 }
 
-}  // namespace boarding
+}                       

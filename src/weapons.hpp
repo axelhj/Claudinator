@@ -1,4 +1,4 @@
-// Inventory and tuning for the game's weapons.
+                                               
 #pragma once
 
 #include <glm/glm.hpp>
@@ -78,4 +78,4 @@ std::optional<Starter> starter(const town::Plan& plan);
 void addStarterPickups(std::vector<Pickup>& out, const Starter& site);
 Supply supplies(const town::Plan& plan);
 
-}  // namespace weapons
+}                      

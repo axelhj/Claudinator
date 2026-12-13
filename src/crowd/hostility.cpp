@@ -72,4 +72,4 @@ int Crowd::hostiles() const {
     return int(std::count_if(people_.begin(), people_.end(), [](const Person& p) { return p.hostility > 0.0f; }));
 }
 
-}  // namespace crowd
+}                    

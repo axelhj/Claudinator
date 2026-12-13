@@ -1,6 +1,6 @@
-// Barn-house: one tall volume with its gable end to the street; sliding double doors with
-// trim borders and X braces, a loft door under a hay hood, gambrel or gable roof, a few small
-// four-pane windows, corner boards, optional cupola on the ridge.
+                                                                                          
+                                                                                              
+                                                                  
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -12,9 +12,9 @@ namespace gen {
 namespace {
 
 constexpr float kOverhang = 0.35f;
-constexpr float kKnee = 0.55f;        // gambrel knee, fraction of the half span from the ridge
-constexpr float kLowerSlope = 1.8f;   // gambrel rise per run, lower (steep) part
-constexpr float kUpperSlope = 0.55f;  // ... upper (shallow) part
+constexpr float kKnee = 0.55f;                                                                 
+constexpr float kLowerSlope = 1.8f;                                              
+constexpr float kUpperSlope = 0.55f;                             
 
 constexpr std::array<glm::vec3, 5> kWalls{{{0.55f, 0.14f, 0.11f}, {0.92f, 0.91f, 0.88f},
                                            {0.55f, 0.53f, 0.5f}, {0.25f, 0.22f, 0.2f},
@@ -22,14 +22,14 @@ constexpr std::array<glm::vec3, 5> kWalls{{{0.55f, 0.14f, 0.11f}, {0.92f, 0.91f,
 constexpr std::array<glm::vec3, 4> kRoofTints{{{0.28f, 0.4f, 0.33f}, {0.32f, 0.32f, 0.34f},
                                                {0.4f, 0.14f, 0.12f}, {0.15f, 0.15f, 0.17f}}};
 
-// Quad wound so its normal points along `dir`.
+                                               
 void orientedQuad(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d,
                   glm::vec2 ta, glm::vec2 tb, glm::vec2 tc, glm::vec2 td, glm::vec3 dir) {
     if (glm::dot(glm::cross(b - a, c - a), dir) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
     else m.quad(a, d, c, b, ta, td, tc, tb);
 }
 
-// Height of the roof above the eave line at distance s from the ridge (half span hw).
+                                                                                      
 float roofRise(const BarnParams& p, float hw, float s) {
     const float run = hw + kOverhang;
     if (!p.gambrel) return hw * p.pitch * (1.0f - s / run);
@@ -37,7 +37,7 @@ float roofRise(const BarnParams& p, float hw, float s) {
     return s <= k ? r1 + (k - s) * kUpperSlope : (run - s) * kLowerSlope;
 }
 
-// Closed gambrel solid: four slopes, two pentagon ends (in `gable`), soffit.
+                                                                             
 void gambrelRoof(MeshBuilder& m, const BarnParams& p, glm::vec3 c, glm::vec3 along, glm::vec3 across,
                  float halfLen, float hw, const Surface& gable) {
     const glm::vec3 up{0, 1, 0};
@@ -71,7 +71,7 @@ void gambrelRoof(MeshBuilder& m, const BarnParams& p, glm::vec3 c, glm::vec3 alo
     m.surface = roof;
 }
 
-// A board door panel on the wall face: trim border and an X brace.
+                                                                   
 void bracedPanel(MeshBuilder& m, const Frame& f, Rect r, const Surface& wall, const Surface& trim) {
     m.surface = wall;
     m.block(f, r, 0.0f, 0.08f);
@@ -95,7 +95,7 @@ void bracedPanel(MeshBuilder& m, const Frame& f, Rect r, const Surface& wall, co
     }
 }
 
-}  // namespace
+}              
 
 BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     BarnParams p;
@@ -107,7 +107,7 @@ BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     p.eave = r.uniform(4.2f, 6.0f);
     p.gambrel = r.chance(0.6f);
     p.pitch = r.uniform(0.75f, 1.1f);
-    const glm::vec3 wall = r.chance(0.5f) ? kWalls[0] : r.pick(kWalls);  // mostly barn red
+    const glm::vec3 wall = r.chance(0.5f) ? kWalls[0] : r.pick(kWalls);                    
     p.wall = {Material::Clapboard, wall};
     const bool light = wall.r > 0.8f;
     p.trim = {Material::TrimPaint, light ? glm::vec3(0.2f, 0.2f, 0.2f) : glm::vec3(0.93f)};
@@ -122,13 +122,13 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     const Footprint& b = p.box;
     const glm::vec2 c = b.centre(), size = b.size();
     const bool frontAlongX = p.front == 0 || p.front == 2;
-    const float hw = (frontAlongX ? size.x : size.y) * 0.5f;  // across the ridge
+    const float hw = (frontAlongX ? size.x : size.y) * 0.5f;                     
     const float halfLen = (frontAlongX ? size.y : size.x) * 0.5f;
 
-    m.surface = {Material::Concrete, {0.65f, 0.64f, 0.6f}};  // foundation
+    m.surface = {Material::Concrete, {0.65f, 0.64f, 0.6f}};               
     m.box({c.x, 0.15f, c.y}, {size.x * 0.5f + 0.04f, 0.15f, size.y * 0.5f + 0.04f}, kNoBottom);
 
-    // Walls: small four-pane windows, sparse.
+                                              
     WindowSpec win = defaultWindow(WindowKind::Casement);
     win.width = 0.9f, win.height = 0.9f, win.sill = 0.4f, win.cols = 2, win.rows = 2;
     win.frameSurface = p.trim;
@@ -151,14 +151,14 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
                 openings.push_back({{{x - 0.7f, 1.3f}, {x + 0.7f, 2.9f}}, win,
                                     windowId(rng::hash(p.seed, face, int(x * 10.0f)), Glass::Home)});
         wallWithOpenings(m, w, p.eave, openings, p.wall, lod);
-        if (lod == 0) {  // corner boards
+        if (lod == 0) {                  
             m.surface = p.trim;
             m.block(w.frame, {{0, 0}, {0.18f, p.eave}}, 0.0f, 0.03f, kFront | kRight);
             m.block(w.frame, {{w.width - 0.18f, 0}, {w.width, p.eave}}, 0.0f, 0.03f, kFront | kLeft);
         }
     }
 
-    // Roof: the ridge runs away from the street.
+                                                 
     m.surface = p.roof;
     if (p.gambrel) {
         const glm::vec3 along = frontAlongX ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0);
@@ -170,7 +170,7 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
         m.roofTrim.reset();
     }
 
-    // Sliding doors on the gable end, loft door and hay hood above.
+                                                                    
     const Wall& fw = walls[std::size_t(p.front)];
     const Frame& f = fw.frame;
     const float mid = fw.width * 0.5f;
@@ -181,7 +181,7 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     }
     bracedPanel(m, f, {{mid - doorW * 0.5f, 0.05f}, {mid, doorH}}, p.wall, p.trim);
     bracedPanel(m, f, {{mid, 0.05f}, {mid + doorW * 0.5f, doorH}}, p.wall, p.trim);
-    m.surface = {Material::Aluminum, {0.25f, 0.25f, 0.27f}};  // track
+    m.surface = {Material::Aluminum, {0.25f, 0.25f, 0.27f}};          
     m.block(f, {{mid - doorW - 0.2f, doorH + 0.05f}, {mid + doorW + 0.2f, doorH + 0.2f}}, 0.0f, 0.15f);
     if (roofRise(p, hw, 0.95f) > 2.6f) {
         const float y = p.eave + 0.3f;
@@ -189,7 +189,7 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
         m.surface = p.roof;
         m.block(f, {{mid - 0.95f, y + 1.8f}, {mid + 0.95f, y + 2.0f}}, 0.0f, 0.8f);
     }
-    if (p.cupola) {  // louvred box with a pyramid cap on the ridge
+    if (p.cupola) {                                                
         const float top = p.eave + roofRise(p, hw, 0.0f), s = 0.8f;
         m.surface = p.wall;
         m.box({c.x, top + 0.5f, c.y}, {s, 0.9f, s}, kNoBottom);
@@ -200,4 +200,4 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     }
 }
 
-}  // namespace gen
+}                  

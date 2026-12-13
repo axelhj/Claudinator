@@ -66,7 +66,7 @@ double approachDistance(const std::vector<Town>& towns, glm::dvec2 p) {
     return nearest;
 }
 
-}  // namespace
+}              
 
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,
@@ -141,4 +141,4 @@ void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour
     }
 }
 
-}  // namespace town
+}                   

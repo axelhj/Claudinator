@@ -14,8 +14,8 @@ unsigned quantize(float v, float scale, unsigned max) {
     return std::min(unsigned(std::lround(std::max(v, 0.0f) * scale)), max);
 }
 
-// Painted (LOD2) region: one quad whose uv is stretched so `count` modules of the quantized
-// size in `id` fit exactly (the shader repeats the module over uv).
+                                                                                            
+                                                                    
 void paintedRegion(MeshBuilder& m, const Frame& f, Rect r, const Surface& s, std::uint32_t id,
                    glm::vec2 count) {
     if (r.w() <= 0.0f || r.h() <= 0.0f) return;
@@ -28,9 +28,9 @@ void paintedRegion(MeshBuilder& m, const Frame& f, Rect r, const Surface& s, std
     m.windowId = 0;
 }
 
-// One storey of continuous glazing (curtain wall or ribbon) across [x0, x1]: wall bands
-// above and below, one glass strip whose uv.x counts `panes` (window.glsl varies each pane),
-// head and sill reveals, frame rails, and ribbon mullions. LOD1: just the glass strip.
+                                                                                        
+                                                                                             
+                                                                                       
 void stripFloor(MeshBuilder& m, const Frame& f, Rect band, const WindowSpec& a,
                 const Surface& wall, int panes, std::uint32_t id, int lod) {
     const Rect o = openingIn(band, a);
@@ -46,9 +46,9 @@ void stripFloor(MeshBuilder& m, const Frame& f, Rect band, const WindowSpec& a,
     m.face(f, {{band.min.x, o.max.y}, band.max});
     const float x0 = o.min.x, x1 = o.max.x, lo = o.min.y, hi = o.max.y, L = x1 - x0;
     m.quad(f.at(x0, lo, 0), f.at(x1, lo, 0), f.at(x1, lo, -d), f.at(x0, lo, -d), {0, 0}, {L, 0},
-           {L, d}, {0, d});  // sill reveal, faces up
+           {L, d}, {0, d});                          
     m.quad(f.at(x1, hi, 0), f.at(x0, hi, 0), f.at(x0, hi, -d), f.at(x1, hi, -d), {0, 0}, {L, 0},
-           {L, d}, {0, d});  // head reveal, faces down
+           {L, d}, {0, d});                            
     m.surface = a.frameSurface;
     const float fw = a.frame, zf = -d + 0.07f;
     m.block(f, {{x0, lo}, {x1, lo + fw}}, -d, zf);
@@ -61,7 +61,7 @@ void stripFloor(MeshBuilder& m, const Frame& f, Rect band, const WindowSpec& a,
     }
 }
 
-}  // namespace
+}              
 
 float facadeHeight(const FacadeSpec& s) {
     return s.groundHeight + float(s.floors - 1) * s.floorHeight;
@@ -69,7 +69,7 @@ float facadeHeight(const FacadeSpec& s) {
 
 void randomRhythm(Rng& r, FacadeSpec& s) {
     s.rhythmLength = r.range(1, 5);
-    s.rhythm = r.below(1u << s.rhythmLength) & ~1u;  // bay 0 is always A
+    s.rhythm = r.below(1u << s.rhythmLength) & ~1u;                      
     s.symmetric = r.chance(0.7f);
 }
 
@@ -91,9 +91,9 @@ const WindowSpec& windowAt(const FacadeSpec& s, int floor, int bay, int bays, bo
     return useB ? s.b : s.a;
 }
 
-// Layout: bit 31 = 1 (painted), 29..30 glass class, 22..28 module width (0.1 m),
-// 16..21 module height (0.1 m), 11..15 window width / module width (/31),
-// 6..10 window height / module height (/31), 2..5 sill / module height (/15), 0..1 variant.
+                                                                                 
+                                                                          
+                                                                                            
 std::uint32_t paintedFacadeId(float bay, float floorHeight, const WindowSpec& w,
                               unsigned variant) {
     const Rect o = openingIn({{0, 0}, {bay, floorHeight}}, w);
@@ -110,7 +110,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     const Repeat rep = repeatAlong(w - 2.0f * c, s.bay);
     const bool front = face == 0;
 
-    // Corner strips: plain wall at every LOD.
+                                              
     m.surface = s.groundWall;
     m.face(f, {{0, 0}, {c, gh}});
     m.face(f, {{w - c, 0}, {w, gh}});
@@ -128,16 +128,16 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
                       {float(rep.count), float(s.floors - 1)});
         return;
     }
-    if (lod == 1) {  // the modules only add glass in front of these
+    if (lod == 1) {                                                 
         m.surface = s.groundWall;
         m.face(f, {{c, 0}, {w - c, gh}});
         m.surface = s.wall;
         m.face(f, {{c, gh}, {w - c, H}});
     }
-    // Continuous glazing on the upper floors is built as strips (far fewer vertices).
+                                                                                      
     const bool strips = s.a.kind == s.b.kind && !s.topOwn &&
                         (s.a.kind == WindowKind::CurtainWall || s.a.kind == WindowKind::Ribbon);
-    // Above detailFloors, LOD0 modules drop to flat glass on a plain wall (tall buildings).
+                                                                                            
     const int detail = std::min(s.detailFloors, s.floors);
     if (lod == 0 && detail < s.floors) {
         m.surface = s.wall;
@@ -164,7 +164,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
         }
     }
     if (strips && lod == 0 && s.a.kind == WindowKind::CurtainWall && s.floors > 1) {
-        m.surface = s.a.frameSurface;  // fins on every bay line, full height
+        m.surface = s.a.frameSurface;                                        
         for (int i = 0; i <= rep.count; ++i) {
             const float x = c + rep.step * float(i), hw = s.a.frame * 0.5f;
             m.block(f, {{std::max(x - hw, c), gh}, {std::min(x + hw, w - c), H}}, -s.a.depth, 0.16f);
@@ -172,4 +172,4 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     }
 }
 
-}  // namespace gen
+}                  

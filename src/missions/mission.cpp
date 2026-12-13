@@ -46,7 +46,7 @@ void Run::update(const Status& s, float dt) {
     if (m_.kind == Kind::Fare) {
         outOfTaxi_ = s.taxi ? 0.0f : outOfTaxi_ + dt;
         if (outOfTaxi_ > kOutOfTaxi) return failWith(Fail::LeftTaxi);
-        if (!s.taxi) return;  // the fare gets in and out only with a taxi
+        if (!s.taxi) return;                                              
     }
     if (m_.condition == Condition::KeepCar && !s.driving) return;
     const glm::dvec2 p = m_.points[std::size_t(next_)];
@@ -54,4 +54,4 @@ void Run::update(const Status& s, float dt) {
     if (++next_ == int(m_.points.size())) state_ = State::Passed;
 }
 
-}  // namespace missions
+}                       

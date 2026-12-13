@@ -1,6 +1,6 @@
 #version 460 core
-// One triangle covering the screen; draw with glDrawArrays(GL_TRIANGLES, 0, 3) and no
-// vertex attributes. vNdc is the pixel's position in normalized device coordinates.
+                                                                                      
+                                                                                    
 
 out vec2 vNdc;
 

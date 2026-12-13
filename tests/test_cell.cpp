@@ -17,17 +17,17 @@ using namespace gen;
 
 namespace {
 
-// Its plot's zone (a farmstead's: the land's).
+                                               
 grid::Zone zoneOf(const town::Plan& plan, grid::CellCoord c, const Placement& p) {
     if (p.plot >= 0) return plan.plots()[std::size_t(p.plot)].zone;
     return plan.zoneAt(grid::cellOrigin(c) + glm::dvec2(p.centre));
 }
 
-// A spread of cells from downtown out to the farms.
+                                                    
 constexpr grid::CellCoord kCells[] = {{0, 0},  {-1, -1}, {1, -2}, {2, 1},   {-3, 0},
                                       {5, 2},  {-6, -4}, {9, 3},  {-10, 7}, {13, 0}};
 
-}  // namespace
+}              
 
 TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza") {
     const float size = float(grid::kCellSize);
@@ -50,14 +50,14 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
             CHECK(small >= (p.type == BuildingType::Office ? 9.0f : 7.0f));
             const glm::dvec2 centre = grid::cellOrigin(c) + glm::dvec2(p.centre);
             CHECK(glm::length(centre - grid::kTownCentre) >= town::kPlazaClear);
-            for (std::size_t j = 0; j < i; ++j) {  // apart: inner circles don't overlap
-                if (p.type == BuildingType::Shed || plan[j].type == BuildingType::Shed) continue;  // in a yard
+            for (std::size_t j = 0; j < i; ++j) {                                       
+                if (p.type == BuildingType::Shed || plan[j].type == BuildingType::Shed) continue;              
                 const float other = std::min(plan[j].lot.size().x, plan[j].lot.size().y);
                 CHECK(glm::length(p.centre - plan[j].centre) >= (small + other) * 0.5f - 2.0f);
             }
         }
     }
-    // Downtown cells are built up for any seed, differently per seed.
+                                                                      
     REQUIRE(planCell(plan5, {0, -1}).size() > 3);
     REQUIRE(planCell(plan6, {0, -1}).size() > 3);
     CHECK(planCell(plan5, {0, -1})[0].seed != planCell(plan6, {0, -1})[0].seed);
@@ -66,13 +66,13 @@ TEST_CASE("cell plans: deterministic, inside the cell, apart, clear of the plaza
 TEST_CASE("zones get their building types") {
     std::map<grid::Zone, std::array<int, kBuildingTypes>> count;
     std::map<grid::Zone, int> lots;
-    int suburb[2] = {};  // others, villas
-    std::array<int, kBuildingTypes> centre{};  // small centres
+    int suburb[2] = {};                   
+    std::array<int, kBuildingTypes> centre{};                  
     const town::Plan& plan = planOf(7);
     for (int z = -14; z < 14; z += 1)
         for (int x = -14; x < 14; x += 1)
             for (const Placement& p : planCell(plan, {x, z})) {
-                // Extras: sheds in yards, civic and flex buildings (squares, marked plots).
+                                                                                            
                 if (p.type == BuildingType::Shed || p.type == BuildingType::Civic || p.type == BuildingType::Flex) continue;
                 if (p.plot >= 0 && plan.hoods()[std::size_t(plan.plots()[std::size_t(p.plot)].hood)].suburb) {
                     ++suburb[p.type == BuildingType::Villa];
@@ -94,18 +94,18 @@ TEST_CASE("zones get their building types") {
     CHECK(share(grid::Zone::Downtown, T::Victorian) == 0.0f);
     CHECK(share(grid::Zone::Office, T::Office) > 0.7f);
     CHECK(share(grid::Zone::Residential, T::Victorian) > 0.8f);
-    CHECK(share(grid::Zone::Industrial, T::Warehouse) > 0.7f);  // 0.9 expected; few lots
+    CHECK(share(grid::Zone::Industrial, T::Warehouse) > 0.7f);                           
     CHECK(share(grid::Zone::Rural, T::HighRise) == 0.0f);
-    CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);  // farmsteads: a barn and a house
+    CHECK(share(grid::Zone::Rural, T::Barn) >= 0.4f);                                   
     CHECK(lots[grid::Zone::Rural] > 4);
-    CHECK(suburb[1] > 4 * suburb[0]);  // suburbs: villas
-    // Small centres: lofts and offices, nothing tall, no houses.
+    CHECK(suburb[1] > 4 * suburb[0]);                    
+                                                                 
     const int inCentres = centre[std::size_t(T::Loft)] + centre[std::size_t(T::Office)];
     MESSAGE(inCentres, " lofts and offices in small centres");
     CHECK(inCentres > 20);
     CHECK(centre[std::size_t(T::HighRise)] == 0);
     CHECK(centre[std::size_t(T::Victorian)] == 0);
-    // Some downtown plots are wide (they run 18-34 m).
+                                                       
     int big = 0;
     for (int z = -2; z <= 1; ++z)
         for (int x = -2; x <= 1; ++x)
@@ -133,9 +133,9 @@ TEST_CASE("downtown ground is paved but the plaza and parks; parks stay unbuilt"
     CHECK(parks >= 2);
     const grid::CellCoord cell = grid::cellAt(-234.0, -150.0);
     const gen::CityGround city(plan, cell);
-    CHECK(city.paved({-238.0, -158.0}) == doctest::Approx(1.0f));  // a downtown junction's corner
-    CHECK(gen::CityGround(plan, grid::cellAt(0.0, 0.0)).paved({0.0, 10.0}) == 0.0f);  // the plaza
-    CHECK(gen::CityGround(plan, grid::cellAt(-1610.0, -804.0)).paved({-1610.0, -804.0}) == 0.0f);  // a suburb
+    CHECK(city.paved({-238.0, -158.0}) == doctest::Approx(1.0f));                                 
+    CHECK(gen::CityGround(plan, grid::cellAt(0.0, 0.0)).paved({0.0, 10.0}) == 0.0f);              
+    CHECK(gen::CityGround(plan, grid::cellAt(-1610.0, -804.0)).paved({-1610.0, -804.0}) == 0.0f);             
     for (std::uint32_t i = 0; i < plan.plots().size(); ++i) {
         const town::Plot& p = plan.plots()[i];
         if (!gen::isPark(p)) continue;
@@ -168,7 +168,7 @@ TEST_CASE("crop plants: on the rows of the fields, none on the roads crossing th
     std::vector<const town::Road*> roads;
     for (const town::Road& r : plan.roads().roads) roads.push_back(&r);
     int heads = 0, stalks = 0;
-    // Seed 42: a wheat field a country road crosses, and a field of greens.
+                                                                            
     for (const glm::dvec2 at : {glm::dvec2(-299.5, 518.9), glm::dvec2(-1811.5, -1462.4)}) {
         const grid::CellCoord cell = grid::cellAt(at.x, at.y);
         const glm::dvec2 o = grid::cellOrigin(cell);
@@ -181,7 +181,7 @@ TEST_CASE("crop plants: on the rows of the fields, none on the roads crossing th
             for (const town::Road* r : roads)
                 for (std::size_t k = 1; k < r->pts.size(); ++k)
                     REQUIRE(town::segmentDistance(w, r->pts[k - 1], r->pts[k]) > r->halfCorridor());
-            // On a row of a field of its kind (rows kCropRow apart across it).
+                                                                               
             bool onRow = false;
             for (const gen::CropField& f : fields) {
                 const double u = glm::dot(w - f.site, f.across) / gen::kCropRow;
@@ -208,7 +208,7 @@ TEST_CASE("squares: a street on every side, the civic building facing it across 
         CAPTURE(sq.hood);
         const town::Neighbourhood& nb = plan.hoods()[std::size_t(sq.hood)];
         centres += nb.centreReach > 0.0;
-        // A street just off the middle of every side (its corridor within 3 m of the edge).
+                                                                                            
         for (const glm::dvec2 side : {glm::dvec2(0, 1), glm::dvec2(0, -1), glm::dvec2(1, 0), glm::dvec2(-1, 0)}) {
             const glm::dvec2 edge = onPlot(sq, side * sq.size * 0.5);
             double d = 1e18;
@@ -216,15 +216,15 @@ TEST_CASE("squares: a street on every side, the civic building facing it across 
                 for (std::size_t k = 1; k < r.pts.size(); ++k)
                     d = std::min(d, town::segmentDistance(edge, r.pts[k - 1], r.pts[k]) - r.halfCorridor());
             CHECK(d < 3.0);
-            CHECK(d > -0.5);  // no street over it
+            CHECK(d > -0.5);                      
         }
-        // No other plot on it.
+                               
         for (const town::Plot& o : plan.plots()) {
             if (&o == &sq) continue;
             const glm::dvec2 dd = o.centre - sq.centre, h = sq.size * 0.5;
             CHECK(!(std::abs(glm::dot(dd, sq.right())) < h.x && std::abs(glm::dot(dd, sq.front)) < h.y));
         }
-        // Its civic building: behind the back street, facing the square.
+                                                                         
         for (std::uint32_t k = 0; k < plan.plots().size(); ++k) {
             const town::Plot& c = plan.plots()[k];
             if (!c.civic || c.hood != sq.hood) continue;
@@ -239,7 +239,7 @@ TEST_CASE("squares: a street on every side, the civic building facing it across 
                 }
         }
         const grid::CellCoord cell = grid::cellAt(sq.centre.x, sq.centre.y);
-        for (const Placement& b : planCell(plan, cell)) CHECK(b.plot != int(i));  // open
+        for (const Placement& b : planCell(plan, cell)) CHECK(b.plot != int(i));         
         std::vector<Vertex> v;
         addSquares(v, plan, cell, 0);
         mesh_checks::checkValid(v, 0.5f);
@@ -305,7 +305,7 @@ TEST_CASE("buildings: what stands on the ground lies in the footprint (the pad i
                 std::vector<Vertex> v;
                 MeshBuilder m(v);
                 generateBuilding(m, p.type, p.seed, p.lot, 0, 0);
-                float out = 0.0f;  // (trim, steps and mullions stand a little proud)
+                float out = 0.0f;                                                    
                 for (const Vertex& q : v)
                     if (q.pos.y < 0.01f)
                         out = std::max({out, p.footprint.min.x - q.pos.x, q.pos.x - p.footprint.max.x,
@@ -331,7 +331,7 @@ TEST_CASE("buildings: foundations reach from the pad down to the ground, no deep
             for (const Vertex& q : v) deep += q.pos.y < plan.island().ground(o + glm::dvec2(q.pos.x, q.pos.z)) - kMaxPadDrop - 1.0;
             for (const Placement& p : planCell(plan, c)) {
                 ++placements;
-                // Some concrete at the footing, under the building's corner.
+                                                                             
                 for (const Vertex& q : v)
                     if (q.material == std::uint32_t(Material::Concrete) && std::abs(q.pos.y - p.footing) < 0.01f &&
                         glm::length(glm::vec2(q.pos.x, q.pos.z) - p.centre) < 60.0f) {
@@ -378,8 +378,8 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
                 const auto at = a.at(p.x, p.y);
                 nearbyBarracks += grid::cellAt(at.x, at.y) == cell ? 1u : 0u;
             }
-        CHECK(boxes.size() == 8 + nearbyBarracks);  // hangar, tower and barracks owned by this cell
-        // Through the door: the hangar's middle at head height, and the door's, are clear.
+        CHECK(boxes.size() == 8 + nearbyBarracks);                                                  
+                                                                                           
         for (const double v : {(h.front + h.back) * 0.5, h.front + 0.15}) {
             const glm::dvec2 p = a.at(h.u, v) - grid::cellOrigin(cell);
             const glm::vec3 q(float(p.x), float(a.height + 2.0), float(p.y));

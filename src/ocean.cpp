@@ -25,7 +25,7 @@ const std::array<glm::vec4, 20>& chopTerms() {
     return terms;
 }
 
-}  // namespace
+}              
 
 void Ocean::copyDepth(GLuint sceneFbo, glm::ivec2 size) {
     if (size != size_) {
@@ -33,7 +33,7 @@ void Ocean::copyDepth(GLuint sceneFbo, glm::ivec2 size) {
         GLuint id = 0;
         glCreateTextures(GL_TEXTURE_2D, 1, &id);
         depth_ = gl::Texture(id);
-        glTextureStorage2D(id, 1, GL_DEPTH_COMPONENT32F, size.x, size.y);  // = the HDR depth
+        glTextureStorage2D(id, 1, GL_DEPTH_COMPONENT32F, size.x, size.y);                    
         glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glCreateFramebuffers(1, &id);
@@ -99,13 +99,13 @@ void Ocean::draw(const glm::mat4& viewProj, glm::vec3 cameraPos, glm::dvec2 rend
     glBindTextureUnit(2, envMap);
     glBindTextureUnit(5, depth_.get());
 
-    // Depth-tested against the scene but not written: nothing after it needs the sea's depth.
+                                                                                              
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC1_COLOR);
     glBindVertexArray(emptyVao);
-    glDrawArraysInstanced(GL_TRIANGLES, 0, 32 * 32 * 6, 5);  // ocean.vert
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 32 * 32 * 6, 5);               
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);

@@ -1,4 +1,4 @@
-// The long swell used by water geometry and vessels. The renderer uploads these same terms.
+                                                                                            
 #pragma once
 
 #include <glm/glm.hpp>
@@ -42,4 +42,4 @@ inline float height(glm::dvec2 p, float seconds) {
     return h;
 }
 
-}  // namespace sea
+}                  

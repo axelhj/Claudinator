@@ -10,10 +10,10 @@
 namespace town {
 namespace {
 
-constexpr double kTolerance = 70.0;  // m the simplified road may stray from the grid path
-constexpr double kMinRadius = 90.0;  // m: corners that can't be rounded this wide go, where clear
-constexpr double kMinShore = 60.0;   // m inland, the grid nodes
-constexpr double kRoughSlope = 0.22;  // within 40 m of a node
+constexpr double kTolerance = 70.0;                                                       
+constexpr double kMinRadius = 90.0;                                                               
+constexpr double kMinShore = 60.0;                              
+constexpr double kRoughSlope = 0.22;                          
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 struct Grid {
@@ -21,7 +21,7 @@ struct Grid {
     const std::function<double(glm::dvec2)>& penalty;
     glm::dvec2 lo{0.0};
     int nx = 0, ny = 0;
-    std::vector<double> height, extra;  // NaN until sampled; height NaN after: not passable
+    std::vector<double> height, extra;                                                      
     std::vector<bool> sampled;
 
     glm::dvec2 at(int i) const { return lo + glm::dvec2(i % nx, i / nx) * kRoutePitch; }
@@ -37,14 +37,14 @@ struct Grid {
         if (s.shore <= kMinShore) return;
         for (const glm::dvec2 d : {glm::dvec2(40, 0), glm::dvec2(-40, 0), glm::dvec2(0, 40), glm::dvec2(0, -40)})
             if (std::abs(island.height(p + d) - s.height) > 40.0 * kRoughSlope)
-                return;  // a cliff or a rough slope near: a road there would lean steeply
+                return;                                                                   
         height[std::size_t(i)] = s.height;
         const double wet = island.reservesWater(p, 26.0) ? 5.0 : 0.0;
         extra[std::size_t(i)] = penalty(p) + wet + 3.0 * s.weight[std::size_t(terrain::Landscape::Mountains)];
     }
 };
 
-// Dry and gentle from a to b (samples every 20 m).
+                                                   
 bool clear(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b) {
     const double len = glm::length(b - a);
     const int n = std::max(1, int(std::ceil(len / 20.0)));
@@ -57,7 +57,7 @@ bool clear(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b) {
     return true;
 }
 
-// Douglas-Peucker, also splitting where a straight run would leave dry, gentle ground.
+                                                                                       
 void simplify(const terrain::Island& island, const std::vector<glm::dvec2>& p, std::size_t i, std::size_t j,
               std::vector<glm::dvec2>& out) {
     if (j <= i + 1) {
@@ -81,8 +81,8 @@ void simplify(const terrain::Island& island, const std::vector<glm::dvec2>& p, s
     simplify(island, p, k, j, out);
 }
 
-// Corners rounded (a quadratic Bézier each), each cut back by half till its arc keeps to dry,
-// gentle ground; else left sharp.
+                                                                                              
+                                  
 std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector<glm::dvec2>& pts) {
     std::vector<glm::dvec2> out{pts.front()};
     for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
@@ -108,8 +108,8 @@ std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector
     return out;
 }
 
-// Each run long enough bends to alternate sides (route.hpp: Wind), a bend kept only where it
-// lies outside the neighbourhoods and the ground to it, and from it to the run's end, is clear.
+                                                                                             
+                                                                                                
 std::vector<glm::dvec2> meander(const terrain::Island& island, const std::vector<glm::dvec2>& pts, Wind wind,
                                 const std::function<double(glm::dvec2)>& penalty) {
     std::vector<glm::dvec2> out{pts.front()};
@@ -135,7 +135,7 @@ std::vector<glm::dvec2> meander(const terrain::Island& island, const std::vector
     return out;
 }
 
-}  // namespace
+}              
 
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
                                       const std::function<double(glm::dvec2)>& penalty, double maxSlope, Wind wind) {
@@ -147,7 +147,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     const std::size_t n = std::size_t(g.nx) * std::size_t(g.ny);
     g.height.assign(n, kNaN), g.extra.assign(n, 0.0), g.sampled.assign(n, false);
     const int start = g.nearest(a), goal = g.nearest(b);
-    for (const int e : {start, goal}) {  // the ends may lie on a beach: always passable
+    for (const int e : {start, goal}) {                                                 
         g.sampled[std::size_t(e)] = true;
         g.height[std::size_t(e)] = island.height(g.at(e)), g.extra[std::size_t(e)] = 0.0;
     }
@@ -164,7 +164,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         open.pop();
         if (i == goal) break;
         const glm::dvec2 p = g.at(i);
-        if (f - glm::length(end - p) > cost[std::size_t(i)] + 1e-6) continue;  // stale
+        if (f - glm::length(end - p) > cost[std::size_t(i)] + 1e-6) continue;          
         const int x = i % g.nx, y = i / g.nx;
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx) {
@@ -192,8 +192,8 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     path.front() = a, path.back() = b;
     std::vector<glm::dvec2> out{path.front()};
     simplify(island, path, 0, path.size() - 1, out);
-    // Corners too tight for kMinRadius (between short runs) are dropped where the straight
-    // line past them stays dry and gentle, the tightest first.
+                                                                                           
+                                                               
     for (bool changed = true; changed && out.size() > 2;) {
         changed = false;
         double worst = 0.0;
@@ -211,4 +211,4 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     return rounded(island, out);
 }
 
-}  // namespace town
+}                   

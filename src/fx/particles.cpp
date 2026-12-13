@@ -16,7 +16,7 @@ void Particles::spawn(const Source& s, Kind k) {
         p.life = rng_.uniform(3.5f, 6.0f);
         p.size = rng_.uniform(0.5f, 0.8f);
         p.grow = rng_.uniform(0.5f, 0.8f);
-        p.shade = std::clamp(0.7f - 0.7f * s.fire + rng_.uniform(-0.1f, 0.1f), 0.0f, 1.0f);  // black over a fire
+        p.shade = std::clamp(0.7f - 0.7f * s.fire + rng_.uniform(-0.1f, 0.1f), 0.0f, 1.0f);                      
     } else {
         p.vel = s.vel * 0.8f + glm::vec3(jitter.x * 0.5f, 2.2f + rng_.uniform(0.0f, 1.2f), jitter.z * 0.5f);
         p.life = rng_.uniform(0.45f, 0.9f);
@@ -42,9 +42,9 @@ void Particles::burst(glm::dvec3 at) {
         p.shade = shade;
         p_.push_back(p);
     };
-    for (int i = 0; i < 4; ++i) add(Kind::Fire, 1.5f, 0.0f, 6.0f, 3.0f, 0.2f, 0.45f);   // the flash
-    for (int i = 0; i < 50; ++i) add(Kind::Fire, 7.0f, 3.0f, 2.0f, 1.0f, 1.0f, 0.45f);  // the fireball
-    for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f); // black smoke
+    for (int i = 0; i < 4; ++i) add(Kind::Fire, 1.5f, 0.0f, 6.0f, 3.0f, 0.2f, 0.45f);               
+    for (int i = 0; i < 50; ++i) add(Kind::Fire, 7.0f, 3.0f, 2.0f, 1.0f, 1.0f, 0.45f);                 
+    for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f);               
 }
 
 void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
@@ -84,7 +84,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             p.size = std::max(p.size + p.grow * dt, .02f);
             continue;
         }
-        // Drag towards the wind (smoke more), lifting a little (buoyancy, fire more).
+                                                                                      
         const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : 1.5f;
         p.vel += (w - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
         p.pos += glm::dvec3(p.vel * dt);
@@ -93,4 +93,4 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     std::erase_if(p_, [](const Particle& p) { return p.age >= p.life; });
 }
 
-}  // namespace fx
+}                 

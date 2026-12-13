@@ -15,7 +15,7 @@ bool overlaps(Footprint a, Footprint b) {
     return glm::all(glm::lessThan(a.min, b.max)) && glm::all(glm::lessThan(b.min, a.max));
 }
 
-}  // namespace
+}              
 
 int InteriorPlan::floorAt(float y) const {
     for (std::size_t i = floors.size(); i-- > 0;)
@@ -175,4 +175,4 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     return out;
 }
 
-}  // namespace gen
+}                  

@@ -10,8 +10,8 @@ namespace gen {
 namespace {
 
 constexpr float kRunwayLift = 0.03f, kPaintLift = 0.045f;
-constexpr double kTile = 50.0;          // m: runway and apron pieces
-constexpr double kJunctionUv = 1000.0;  // asphalt.glsl: no lanes, patches or resurfacing
+constexpr double kTile = 50.0;                                       
+constexpr double kJunctionUv = 1000.0;                                                   
 const Surface kWhitePaint{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
 const Surface kYellowPaint{Material::TrimPaint, {0.95f, 0.72f, 0.1f}};
 
@@ -29,7 +29,7 @@ struct Ctx {
         const glm::dvec2 p = a.at(u, v) - origin;
         return {float(p.x), float(a.height + y), float(p.y)};
     }
-    // A flat rectangle facing up, if its middle is in the cell; uv per corner from uvAt(u, v).
+                                                                                               
     template <typename UV>
     void flat(double u0, double u1, double v0, double v1, float lift, const Surface& s, UV&& uvAt) const {
         if (!owns((u0 + u1) * 0.5, (v0 + v1) * 0.5)) return;
@@ -55,13 +55,13 @@ void runway(const Ctx& c, int lod) {
                 return a.military ? glm::vec2(float(pu), float(pv)) : glm::vec2(float(pv + kJunctionUv), float(pu));
             });
     if (lod >= 2) return;
-    // Edge lines, centre line dashes (30 m in every 50), threshold bars and aiming points.
+                                                                                           
     for (double u = -half; u < half - 1e-6; u += kTile)
         for (const double s : {-1.0, 1.0}) c.paint(u, std::min(u + kTile, half), s * (w - 1.2) - 0.45, s * (w - 1.2) + 0.45);
     const double threshold = std::min(140.0, half * 0.42);
     for (double u = -half + threshold; u + 30.0 <= half - threshold; u += 50.0)
         c.paint(u, u + 30.0, -0.45, 0.45);
-    const int bars = a.military ? 6 : 4;  // each side of the centre line
+    const int bars = a.military ? 6 : 4;                                 
     for (const double e : {-1.0, 1.0}) {
         const double u0 = e * (half - 6.0), u1 = e * (half - 36.0);
         for (int i = 0; i < bars; ++i)
@@ -83,11 +83,11 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
             c.flat(u, std::min(u + kTile, town::kApronHalf), v, std::min(v + kTile, a.apronTo()), kApronLift, concrete,
                    [](double pu, double pv) { return glm::vec2(float(pu), float(pv)); });
     if (lod >= 2) return;
-    // The taxi line: off the runway's centre line, out to the hangar's door.
+                                                                             
     for (double v = 1.0; v < h.front - 1e-6; v += kTile) c.paint(h.u - 0.3, h.u + 0.3, v, std::min(v + kTile, h.front), kYellowPaint);
 }
 
-// The hangar and tower, built in the airfield frame (x = u, z = v) on y = 0.
+                                                                             
 void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod) {
     const float hu = float(h.u), hf = float(h.front), hb = float(h.back), hw = float(h.half), eave = float(h.eave);
     const float t = 0.3f, dh = float(h.doorHalf), dy = float(h.doorHeight);
@@ -102,14 +102,14 @@ void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod
     m.box({hu, (dy + eave) * 0.5f, hf + t * 0.5f}, {dh, (eave - dy) * 0.5f, t * 0.5f});
     m.surface = roof;
     m.gableRoof({hu - hw, hf}, {hu + hw, hb}, eave, float(h.rise), false, 0.6f, &walls);
-    if (lod < 2) {  // the door's white frame, and white corner boards (the barn look)
+    if (lod < 2) {                                                                    
         m.surface = kWhitePaint;
         for (const float s : {-1.0f, 1.0f}) m.box({hu + s * (dh + 0.25f), dy * 0.5f, hf - 0.05f}, {0.25f, dy * 0.5f, 0.12f});
         m.box({hu, dy + 0.25f, hf - 0.05f}, {dh + 0.5f, 0.25f, 0.12f});
         for (const float s : {-1.0f, 1.0f})
             for (const float z : {hf, hb}) m.box({hu + s * hw, eave * 0.5f, z}, {0.2f, eave * 0.5f, 0.2f});
     }
-    // The control tower by the gate: a concrete shaft, a glass cab, a flat roof.
+                                                                                 
     const float tu = float(town::kGateU) - 40.0f, tv = float(a.apronTo()) - 8.0f;
     m.surface = Surface{Material::Concrete, {0.85f, 0.84f, 0.8f}};
     m.box({tu, 4.5f, tv}, {3.0f, 4.5f, 3.0f});
@@ -146,7 +146,7 @@ void barrackMesh(MeshBuilder& m, glm::dvec2 at, int lod) {
     }
 }
 
-}  // namespace
+}              
 
 std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a) {
     return {{{-26.0, a.apronTo() - 10.0}, {-3.0, a.apronTo() - 10.0}}};
@@ -180,8 +180,8 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         if (a.military)
             for (const auto at : barracksOf(a))
                 if (c.owns(at.x, at.y)) barrackMesh(m, at, lod);
-        // Into the cell: the frame's x along the runway, z across to the apron; a mirrored
-        // frame turns the triangles round so they still face out.
+                                                                                           
+                                                                  
         const bool mirrored = a.along.x * a.side.y - a.along.y * a.side.x < 0.0;
         for (std::size_t i = first; i < out.size(); ++i) {
             const glm::vec3 q = out[i].pos, n = out[i].normal;
@@ -200,7 +200,7 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
         const Hangar h = hangarOf(a);
         const glm::dvec2 mid = a.at(h.u, (h.front + h.back) * 0.5);
         const glm::vec2 forward(a.side);
-        // A box in the frame: middle (u, v), y from the pad, half extents (along u, up, along v).
+                                                                                                  
         const auto add = [&](double u, double v, double y0, double y1, double hu, double hv) {
             const glm::dvec2 p = a.at(u, v) - origin;
             out.push_back({{float(p.x), float(a.height + (y0 + y1) * 0.5), float(p.y)}, {float(hu), float((y1 - y0) * 0.5), float(hv)}, forward});
@@ -218,9 +218,9 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
         const double jamb = (h.half - h.doorHalf) * 0.5;
         for (const double s : {-1.0, 1.0}) add(h.u + s * (h.doorHalf + jamb), h.front + t * 0.5, 0.0, h.eave, jamb, t * 0.5);
         add(h.u, h.front + t * 0.5, h.doorHeight, h.eave, h.doorHalf, t * 0.5);
-        add(h.u, mv, h.eave, h.eave + h.rise * 0.5, h.half, depth);  // the roof, roughly
+        add(h.u, mv, h.eave, h.eave + h.rise * 0.5, h.half, depth);                      
         add(town::kGateU - 40.0, a.apronTo() - 8.0, 0.0, 12.4, 3.4, 3.4);
     }
 }
 
-}  // namespace gen
+}                  

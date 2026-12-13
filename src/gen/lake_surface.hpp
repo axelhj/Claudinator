@@ -45,4 +45,4 @@ inline void addLakeSurface(std::vector<Vertex>& out, const town::Plan& plan, glm
         }
 }
 
-}  // namespace gen
+}                  

@@ -1,6 +1,6 @@
-// Victorian house: foundation, 2-3 storeys of tall sash windows with trim, bay windows and a
-// door on the front, porch (posts, rails with balusters, lean-to roof), steep shingle roof with dormers or an attic
-// window, chimney, optional corner turret with a conical roof. Pastel siding, contrasting trim.
+                                                                                             
+                                                                                                                    
+                                                                                                
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -29,7 +29,7 @@ constexpr std::array<glm::vec3, 4> kRoofs{{{1.0f, 1.0f, 1.0f}, {0.7f, 0.8f, 1.1f
 
 int segments(int lod) { return lod == 0 ? 16 : lod == 1 ? 10 : 6; }
 
-// Glass quad on a cylinder wall facing `d`, uv 0..1 (window.glsl), with a trim surround.
+                                                                                         
 void turretWindow(MeshBuilder& m, glm::vec3 c, glm::vec3 d, float r, float y0, float w, float h,
                   const Surface& trim, std::uint32_t id, int lod) {
     const glm::vec3 t{d.z, 0.0f, -d.x}, up{0, 1, 0};
@@ -48,7 +48,7 @@ void turretWindow(MeshBuilder& m, glm::vec3 c, glm::vec3 d, float r, float y0, f
     m.windowId = 0;
 }
 
-}  // namespace
+}              
 
 VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     VictorianParams p;
@@ -56,12 +56,12 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.front = front;
     p.porch = r.chance(0.8f);
     p.porchDepth = r.uniform(2.0f, 2.6f);
-    // Mostly 2-3 windows across (bays of 2.5-3 m); a wide 4-window house now and then.
+                                                                                       
     const float lotWidth = front == 0 || front == 2 ? lot.size().x : lot.size().y;
     const float width = std::min(r.chance(0.1f) ? r.uniform(11.0f, 12.5f) : r.uniform(6.8f, 9.8f), std::max(lotWidth - 1.2f, 6.0f));
     const float depth = r.uniform(8.5f, 12.0f);
     const float lotDepth = front == 0 || front == 2 ? lot.size().y : lot.size().x;
-    const float room = std::max(0.0f, lotDepth - depth - p.porchDepth - 9.0f);  // keep a back yard
+    const float room = std::max(0.0f, lotDepth - depth - p.porchDepth - 9.0f);                     
     p.box = frontBox(lot, front, width, depth, p.porchDepth + 1.4f + r.uniform(0.0f, std::min(room, 7.0f)));
 
     const Surface trim{Material::TrimPaint, r.pick(kTrims)};
@@ -83,9 +83,9 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     f.b.frameSurface = f.a.frameSurface;
     f.b.trimSurface = trim;
     const float bayRoll = r.uniform();
-    f.rhythm = bayRoll < 0.3f ? 0u : 1u;  // bay window in bay 0 (or none)
+    f.rhythm = bayRoll < 0.3f ? 0u : 1u;                                  
     f.rhythmLength = 16;
-    f.symmetric = bayRoll > 0.75f && width > 9.0f;  // twin bays
+    f.symmetric = bayRoll > 0.75f && width > 9.0f;              
     f.door = true;
     f.doorSpec = defaultDoor();
     f.doorSpec.trimSurface = trim;
@@ -108,25 +108,25 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
 
 namespace {
 
-// Quad a-b-c-d turned to face `facing`.
+                                        
 void quadFacing(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb,
                 glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
     if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
     else m.quad(a, d, c, b, ta, td, tc, tb);
 }
 
-// Where the porch's parts go, in the front wall's frame (x along the wall, y up from the pad,
-// z out): the deck, the steps centred on the door, and the posts (the corners, either side of
-// the steps, and evenly between where spans run long). ok is false without room for a porch.
+                                                                                              
+                                                                                              
+                                                                                             
 struct PorchLayout {
     Frame pf;
     float x0 = 0, x1 = 0, d = 0, deckY = 0, roofY = 0, xd = 0, s0 = 0, s1 = 0;
     int risers = 2;
-    std::vector<float> xs;  // post centres
-    float pz0 = 0, pz1 = 0, pzc = 0, t1 = 0;  // posts' z span and centre; the top rail's top
+    std::vector<float> xs;                 
+    float pz0 = 0, pz1 = 0, pzc = 0, t1 = 0;                                                 
     bool ok = false;
-    bool opening(float a, float e) const { return a < xd && e > xd; }  // the span at the steps
-    float step(int k) const { return deckY * float(risers - k) / float(risers); }  // riser k's top
+    bool opening(float a, float e) const { return a < xd && e > xd; }                          
+    float step(int k) const { return deckY * float(risers - k) / float(risers); }                  
 };
 
 PorchLayout porchLayout(const VictorianParams& p) {
@@ -142,7 +142,7 @@ PorchLayout porchLayout(const VictorianParams& p) {
     if (p.turret && p.turretCorner == 0) lo = std::max(lo, kTurretR * 1.7f);
     if (p.turret && p.turretCorner == 1) hi = std::min(hi, W - kTurretR * 1.7f);
     q.x0 = std::max(lo, q.xd - 2.8f), q.x1 = std::min(hi, q.xd + 2.8f), q.d = p.porchDepth;
-    if (q.x1 - q.x0 < 2.0f) return q;  // a narrow front with a bay or turret: no room for a porch
+    if (q.x1 - q.x0 < 2.0f) return q;                                                             
     q.ok = true;
     q.deckY = kFoundation + f.doorSpec.sill;
     q.roofY = kFoundation + f.groundHeight - 0.25f;
@@ -165,9 +165,9 @@ PorchLayout porchLayout(const VictorianParams& p) {
     return q;
 }
 
-// The porch on the door bay, clear of bay windows and the turret: a deck flush with the door's
-// threshold, steps to the door, posts, rails with balusters along the front and both sides, a
-// beam on the posts and a shingled lean-to roof against the wall, under the main eaves.
+                                                                                               
+                                                                                              
+                                                                                        
 void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     const PorchLayout q = porchLayout(p);
     if (!q.ok) return;
@@ -176,14 +176,14 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     const float x0 = q.x0, x1 = q.x1, d = q.d, deckY = q.deckY, roofY = q.roofY;
     const float s0 = q.s0, s1 = q.s1;
 
-    m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};  // deck and steps
+    m.surface = {Material::TrimPaint, {0.5f, 0.48f, 0.45f}};                   
     m.block(pf, {{x0, 0}, {x1, deckY}}, 0.0f, d, kNoBack);
     for (int k = 1; k < q.risers; ++k)
         m.block(pf, {{s0, 0}, {s1, q.step(k)}}, d + 0.3f * float(k - 1), d + 0.3f * float(k), kNoBack);
     m.surface = trim;
-    m.block(pf, {{x0 - 0.02f, deckY - 0.16f}, {x1 + 0.02f, deckY}}, d, d + 0.03f, kNoBack);  // fascia
+    m.block(pf, {{x0 - 0.02f, deckY - 0.16f}, {x1 + 0.02f, deckY}}, d, d + 0.03f, kNoBack);           
 
-    // Roof: a beam on the posts, a ceiling, the lean-to slope and its ends.
+                                                                            
     const float rx0 = x0 - 0.15f, rx1 = x1 + 0.15f, rz = d + 0.3f;
     const float back = std::min(roofY + 0.6f, top - 0.05f), front = std::min(roofY + 0.12f, back);
     m.block(pf, {{x0 - 0.05f, roofY - 0.2f}, {x1 + 0.05f, roofY}}, d - 0.3f, d - 0.04f, kNoBack);
@@ -206,12 +206,12 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     const float pz0 = q.pz0, pz1 = q.pz1, pzc = q.pzc;
     for (const float x : xs) {
         m.block(pf, {{x - 0.08f, deckY}, {x + 0.08f, roofY - 0.2f}}, pz0 + 0.01f, pz1 - 0.01f, kNoBack);
-        if (lod == 0) {  // base and cap
+        if (lod == 0) {                 
             m.block(pf, {{x - 0.11f, deckY}, {x + 0.11f, deckY + 0.22f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
             m.block(pf, {{x - 0.11f, roofY - 0.36f}, {x + 0.11f, roofY - 0.2f}}, pz0 - 0.02f, pz1 + 0.02f, kNoBack);
         }
     }
-    // Paired timber braces connect the posts to the header, above head height.
+                                                                               
     if (lod == 0 && roofY - deckY > 2.75f) {
         for (std::size_t i = 0; i + 1 < xs.size(); ++i) {
             if (xs[i + 1] - xs[i] < 0.9f) continue;
@@ -223,10 +223,10 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
             }
         }
     }
-    // Rails: a top and a bottom rail with balusters between (LOD 0; LOD 1 only the top rail),
-    // along the front between posts but the steps' opening, and down both sides to the wall.
+                                                                                              
+                                                                                             
     const float r0 = deckY + 0.08f, r1 = deckY + 0.14f, t0 = deckY + 0.84f, t1 = q.t1;
-    const auto rail = [&](glm::vec2 a, glm::vec2 e) {  // (x, z) to (x, z), along x or along z
+    const auto rail = [&](glm::vec2 a, glm::vec2 e) {                                         
         const auto bar = [&](float w, float y0, float y1) {
             const glm::vec2 lo2 = glm::min(a, e) - w, hi2 = glm::max(a, e) + w;
             m.block(pf, {{lo2.x, y0}, {hi2.x, y1}}, lo2.y, hi2.y, kAllFaces);
@@ -245,11 +245,11 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
     for (const float x : {xs.front(), xs.back()}) rail({x, 0.08f}, {x, pz0 - 0.03f});
 }
 
-}  // namespace
+}              
 
 Footprint victorianFootprint(const VictorianParams& p) {
     Footprint f = p.box;
-    if (p.porch) {  // the porch stands in front of the box
+    if (p.porch) {                                         
         const float d = p.porchDepth;
         switch (p.front) {
             case 0: f.max.y += d; break;
@@ -258,7 +258,7 @@ Footprint victorianFootprint(const VictorianParams& p) {
             default: f.min.x -= d; break;
         }
     }
-    if (p.turret) {  // as generate places it
+    if (p.turret) {                          
         const Wall fw = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
         const float side = p.turretCorner == 0 ? -1.0f : 1.0f;
         const glm::vec3 corner = fw.frame.at(p.turretCorner == 0 ? 0.0f : fw.width, 0, 0);
@@ -282,7 +282,7 @@ std::vector<LocalBox> porchBoxes(const VictorianParams& p) {
     for (int k = 1; k < q.risers; ++k)
         add(q.s0, q.s1, 0.0f, q.step(k), q.d + 0.3f * float(k - 1), q.d + 0.3f * float(k));
     for (const float x : q.xs) add(x - 0.11f, x + 0.11f, q.deckY, q.roofY - 0.2f, q.pz0 - 0.02f, q.pz1 + 0.02f);
-    for (std::size_t i = 0; i + 1 < q.xs.size(); ++i)  // rails, balusters and all
+    for (std::size_t i = 0; i + 1 < q.xs.size(); ++i)                             
         if (!q.opening(q.xs[i], q.xs[i + 1]))
             add(q.xs[i] + 0.08f, q.xs[i + 1] - 0.08f, q.deckY, q.t1, q.pzc - 0.05f, q.pzc + 0.05f);
     for (const float x : {q.xs.front(), q.xs.back()})
@@ -297,7 +297,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     const glm::vec2 c = b.centre(), size = b.size();
     const Surface trim = f.a.trimSurface;
 
-    m.surface = {Material::Concrete, {0.7f, 0.68f, 0.64f}};  // foundation
+    m.surface = {Material::Concrete, {0.7f, 0.68f, 0.64f}};               
     m.box({c.x, kFoundation * 0.5f, c.y}, {size.x * 0.5f + 0.05f, kFoundation * 0.5f, size.y * 0.5f + 0.05f},
           kNoBottom);
     FacadeSpec side = f;
@@ -306,7 +306,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     for (int i = 0; i < 4; ++i) {
         const int face = (i - p.front + 4) % 4;
         buildFacade(m, walls[std::size_t(i)], face == 0 ? f : side, face, lod);
-        if (lod == 0) {  // corner boards
+        if (lod == 0) {                  
             const Wall& w = walls[std::size_t(i)];
             m.surface = trim;
             m.block(w.frame, {{0, 0}, {0.16f, H}}, 0.0f, 0.03f, kFront | kRight);
@@ -314,11 +314,11 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
         }
     }
 
-    // Roof. Front walls run along x for fronts 0 and 2.
+                                                        
     const bool frontAlongX = p.front == 0 || p.front == 2;
     const float depthHalf = (frontAlongX ? size.y : size.x) * 0.5f;
     const float widthHalf = (frontAlongX ? size.x : size.y) * 0.5f;
-    float run = 0.0f, rise = 0.0f;  // of the front slope / the front gable
+    float run = 0.0f, rise = 0.0f;                                         
     m.surface = p.roofSurface;
     if (lod == 0) m.roofTrim = trim;
     switch (p.roof) {
@@ -336,7 +336,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
             break;
     }
     m.roofTrim.reset();
-    // Chimney through the roof near one end.
+                                             
     const glm::vec2 along = frontAlongX ? glm::vec2(1, 0) : glm::vec2(0, 1);
     const glm::vec2 cc = c + along * (widthHalf * 0.6f);
     m.surface = {Material::Brick, {0.8f, 0.7f, 0.65f}};
@@ -344,12 +344,12 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
 
     const Wall fw = footprintWalls(b.min, b.max, 0.0f)[std::size_t(p.front)];
     const float W = fw.width;
-    if (lod <= 1 && p.roof == VictorianRoof::FrontGable) {  // attic window in the gable
+    if (lod <= 1 && p.roof == VictorianRoof::FrontGable) {                              
         const float y0 = top + 0.3f, h = 2.0f;
         const float half = run * (1.0f - (y0 + h - top) / rise);
         if (half > 0.9f) {
             Frame g = fw.frame;
-            g.origin = g.at(0, 0, 0.2f);  // proud of the gable (its glass is recessed)
+            g.origin = g.at(0, 0, 0.2f);                                               
             WindowSpec a = defaultWindow(WindowKind::Arched);
             a.width = 0.9f, a.height = 1.4f, a.sill = 0.3f, a.trimSurface = trim;
             a.frameSurface = f.a.frameSurface;
@@ -357,7 +357,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
                             windowId(rng::hash(p.seed, 40), Glass::Home), lod);
         }
     }
-    if (lod <= 1 && p.dormers > 0) {  // on the front slope
+    if (lod <= 1 && p.dormers > 0) {                       
         const float s = 0.9f, base = top + rise * (s + kOverhang) / run;
         WindowSpec d = defaultWindow(WindowKind::Dormer);
         d.frameSurface = f.a.frameSurface;
@@ -396,4 +396,4 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
     if (p.porch) addPorch(m, p, top, lod);
 }
 
-}  // namespace gen
+}                  

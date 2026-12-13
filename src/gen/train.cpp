@@ -17,15 +17,15 @@ const Surface kBogieS{Material::Rubber, {0.1f, 0.1f, 0.1f}};
 const Surface kMetal{Material::Aluminum, {0.55f, 0.56f, 0.58f}};
 const Surface kLamp{Material::Lamp, {1.0f, 0.95f, 0.8f}};
 
-constexpr float kCy = 2.45f, kRx = 1.45f, kRy = 1.55f;  // the body's section
+constexpr float kCy = 2.45f, kRx = 1.45f, kRy = 1.55f;                       
 
-// The body's half width at height y (the ellipse), a little proud.
+                                                                   
 float sideAt(float y) {
     const float t = (y - kCy) / kRy;
     return kRx * std::sqrt(std::max(0.0f, 1.0f - t * t)) + 0.015f;
 }
 
-// A thin plate on both sides from z0 to z1, y0 to y1, following the body's curve roughly.
+                                                                                          
 void band(Out& out, float z0, float z1, float y0, float y1, const Surface& s) {
     for (const float side : {1.0f, -1.0f}) {
         const float x0 = side * sideAt(y0), x1 = side * sideAt(y1), t = side * 0.04f;
@@ -34,7 +34,7 @@ void band(Out& out, float z0, float z1, float y0, float y1, const Surface& s) {
     }
 }
 
-// What every car has: the skirt, the bogies and their wheels, the stripe, the doors.
+                                                                                     
 void underframe(Out& out, float zBack, float zFront) {
     hexa(out, {glm::vec3(1.3f, 0.75f, zFront), {1.3f, 0.75f, zBack}, {-1.3f, 0.75f, zBack}, {-1.3f, 0.75f, zFront},
                {1.3f, 1.3f, zFront}, {1.3f, 1.3f, zBack}, {-1.3f, 1.3f, zBack}, {-1.3f, 1.3f, zFront}}, kUnder);
@@ -48,7 +48,7 @@ void underframe(Out& out, float zBack, float zFront) {
     for (const float z : {-kDoorZ, kDoorZ}) band(out, z - 0.5f, z + 0.5f, 1.3f, 3.4f, kDoor);
 }
 
-}  // namespace
+}              
 
 std::vector<Vertex> trainCar(bool pantograph) {
     Out out;
@@ -62,7 +62,7 @@ std::vector<Vertex> trainCar(bool pantograph) {
                    {0.6f, 4.15f, 2.0f}, {0.6f, 4.15f, -2.0f}, {-0.6f, 4.15f, -2.0f}, {-0.6f, 4.15f, 2.0f}}, kUnder);
         rod(out, {0.0f, 4.15f, -1.2f}, {0.0f, 5.0f, 0.2f}, 0.04f, kMetal);
         rod(out, {0.0f, 5.0f, 0.2f}, {0.0f, 5.55f, -0.8f}, 0.03f, kMetal);
-        rod(out, {0.8f, 5.6f, -0.8f}, {-0.8f, 5.6f, -0.8f}, 0.04f, kMetal);  // the bow on the wire
+        rod(out, {0.8f, 5.6f, -0.8f}, {-0.8f, 5.6f, -0.8f}, 0.04f, kMetal);                        
     }
     return out;
 }
@@ -75,7 +75,7 @@ std::vector<Vertex> trainHead() {
          kBody, 18);
     underframe(out, -e + 0.5f, 6.0f);
     band(out, -kDoorZ + 0.8f, 2.2f, 2.6f, 3.2f, kWindow);
-    // The windscreen over the nose, and the headlamps low on it.
+                                                                 
     hexa(out, {glm::vec3(1.1f, 3.55f, 4.0f), {0.95f, 3.0f, 7.0f}, {-0.95f, 3.0f, 7.0f}, {-1.1f, 3.55f, 4.0f},
                {1.1f, 3.66f, 4.05f}, {0.95f, 3.1f, 7.05f}, {-0.95f, 3.1f, 7.05f}, {-1.1f, 3.66f, 4.05f}}, kWindow);
     for (const float x : {0.5f, -0.5f})
@@ -85,4 +85,4 @@ std::vector<Vertex> trainHead() {
     return out;
 }
 
-}  // namespace gen
+}                  

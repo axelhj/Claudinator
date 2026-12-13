@@ -1,4 +1,4 @@
-// Interior surfaces use their own lighting, sheltered from outdoor shadows and clouds.
+                                                                                       
 vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
     const uint kFloorBoards = 31u, kFloorTile = 32u;
     if (material != kConcreteLayer && material != kFloorBoards && material != kFloorTile)

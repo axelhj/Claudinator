@@ -1,5 +1,5 @@
-// Precompiled for every target (CMakeLists.txt, town_options): headers most files parse, so
-// each file doesn't parse them again (glm and the standard library ~0.6 s a file, Jolt ~2 s).
+                                                                                            
+                                                                                              
 #pragma once
 
 #include <algorithm>

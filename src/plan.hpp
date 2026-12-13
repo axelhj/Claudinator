@@ -1,6 +1,6 @@
-// The town plan of one seed (pure, read-only once built, shared by the cell workers): the
-// island, its neighbourhoods, the zone of every point, the airfields, the road network, the
-// building plots and the farm tracks.
+                                                                                          
+                                                                                            
+                                      
 #pragma once
 
 #include "airfields.hpp"
@@ -29,8 +29,8 @@
 
 namespace town {
 
-// A public landscape reservation entirely within a borough. The same
-// footprint feeds the plots, vegetation and the filtered aerial map.
+                                                                     
+                                                                     
 struct MetroPark {
     glm::dvec2 centre;
     glm::dvec2 along;
@@ -41,8 +41,8 @@ struct MetroPark {
 
 struct ParkAtlas {
     static constexpr int kSide = 1024;
-    std::vector<glm::vec4> bounds;  // lower world xz, inverse side in metres
-    std::vector<std::uint8_t> coverage;  // park and hardscape coverage, interleaved by texel
+    std::vector<glm::vec4> bounds;                                           
+    std::vector<std::uint8_t> coverage;                                                      
 };
 
 class Plan {
@@ -76,15 +76,15 @@ public:
     }
     std::uint64_t seed() const { return island_.seed(); }
     const std::vector<Neighbourhood>& hoods() const { return hoods_; }
-    const std::vector<Town>& towns() const { return towns_; }  // the home town first
+    const std::vector<Town>& towns() const { return towns_; }                        
     const std::vector<Airfield>& airfields() const { return airfields_; }
     std::vector<Airfield> showcaseAirfields(glm::dvec2 lo, glm::dvec2 hi) const;
-    bool onRunway(glm::dvec2 p, double margin = 0.0) const {  // or an apron (Airfield::paved)
+    bool onRunway(glm::dvec2 p, double margin = 0.0) const {                                  
         for (const Airfield& a : airfields_)
             if (a.paved(p, margin)) return true;
         return false;
     }
-    // On an airfield's pad (grown by margin): no fields, farms or trees there.
+                                                                               
     bool onAirfield(glm::dvec2 p, double margin = 0.0) const {
         for (const Airfield& a : airfields_)
             if (a.covers(p, margin)) return true;
@@ -98,20 +98,20 @@ public:
     }
     const RoadNet& roads() const { return roads_; }
     const Railway& railway() const { return rail_; }
-    // Within margin of the railway's formation (a bank's foot reaches a little further).
+                                                                                         
     bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
     const std::vector<Plot>& plots() const { return plots_; }
-    const std::optional<Station>& station() const { return station_; }  // the news station
+    const std::optional<Station>& station() const { return station_; }                     
     const std::vector<Track>& tracks() const { return tracks_; }
-    // A farmstead stands where its track could be laid (hasFarmstead, and a track that fits).
+                                                                                              
     bool farmstead(const Farm& f) const;
-    // Indices of the plots whose centre lies in the cell.
+                                                          
     const std::vector<std::uint32_t>& plotsIn(grid::CellCoord c) const;
     Region region(glm::dvec2 p) const { return regionAt(island_, hoods_, p); }
-    // The building mix at p: its neighbourhood's zone, or Rural in the countryside.
+                                                                                    
     grid::Zone zoneAt(glm::dvec2 p) const;
-    // Countryside off the greenbelt, and farmed (wild.hpp); `steep` also rules out steep
-    // ground (3 more samples).
+                                                                                         
+                               
     bool farmland(glm::dvec2 p, bool steep = true) const {
         if (waterReserved(p, 14.0)) return false;
         const Region r = steep ? region(p) : hoodAt(island_, hoods_, p);
@@ -127,7 +127,7 @@ private:
     terrain::Island island_;
     std::vector<Neighbourhood> hoods_;
     std::vector<Town> towns_;
-    std::vector<Airfield> airfields_;  // levelled into island_ as they are placed
+    std::vector<Airfield> airfields_;                                             
     MetroLayout metro_;
     std::vector<MetroPark> parks_;
     std::unordered_map<std::uint64_t, std::size_t> parksByBorough_;
@@ -143,8 +143,8 @@ private:
     std::unordered_set<std::uint64_t> farmsteads_;
 };
 
-// terrain::debugMap (of [-half, half)², 0 = the whole world) with the plan drawn over it:
-// neighbourhoods tinted by zone, greenbelts darker, roads, centres as dots.
+                                                                                          
+                                                                            
 std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half = 0.0);
 
-}  // namespace town
+}                   

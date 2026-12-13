@@ -160,4 +160,4 @@ void Boats::draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDr
     }
 }
 
-}  // namespace sea
+}                  

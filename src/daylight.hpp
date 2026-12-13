@@ -1,7 +1,7 @@
-// The time of day (pure, tested): kDay seconds of day, then kNight of night, fading over kFade
-// at dusk (the night's start) and dawn (its end). The night is a simple dim: sun, sky, sea and
-// clouds are scaled to kNightLight of the day's and turned blue (shaders/daylight.glsl), and
-// lamps and lit windows glow. The sun itself stays put.
+                                                                                               
+                                                                                               
+                                                                                             
+                                                        
 #pragma once
 
 #include <algorithm>
@@ -9,7 +9,7 @@
 
 namespace dayclock {
 
-inline constexpr double kDay = 420.0, kNight = 120.0, kFade = 25.0;  // s
+inline constexpr double kDay = 420.0, kNight = 120.0, kFade = 25.0;      
 inline constexpr double kCycle = kDay + kNight;
 
 inline double morning(double seconds) {
@@ -34,15 +34,15 @@ inline double advance(double seconds, double dt) {
     }
     return seconds;
 }
-inline constexpr float kNightLight = 0.08f;  // the light at night, of the day's
+inline constexpr float kNightLight = 0.08f;                                     
 
 struct Light {
-    float light = 1.0f;  // scale on the sun's and sky's light
-    float night = 0.0f;  // 0 by day .. 1 at night: how blue
-    float glow = 0.0f;   // lamps and lit windows: 0 by day .. 1 at night (on a little early)
+    float light = 1.0f;                                       
+    float night = 0.0f;                                     
+    float glow = 0.0f;                                                                       
 };
 
-// The light `seconds` after the start of a day (wraps round).
+                                                              
 inline Light at(double seconds) {
     const double u = seconds - kCycle * std::floor(seconds / kCycle);
     const auto smooth = [](double x) {
@@ -57,4 +57,4 @@ inline Light at(double seconds) {
     return l;
 }
 
-}  // namespace dayclock
+}                       

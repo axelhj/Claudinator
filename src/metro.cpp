@@ -81,7 +81,7 @@ bool buildable(const terrain::Island& land, glm::dvec2 a, glm::dvec2 b, double m
             return false;
         if (std::any_of(fields.begin(), fields.end(), [&](const Airfield& field) { return field.covers(p, 45.0); }))
             return false;
-        // The carriageway has to fit on the hillside as well as along the grade.
+                                                                                 
         if (std::abs(land.height(p + shoulder) - landAt.height) > 2.8 ||
             std::abs(land.height(p - shoulder) - landAt.height) > 2.8)
             return false;
@@ -114,7 +114,7 @@ std::vector<glm::dvec2> corridor(const terrain::Island& land, glm::dvec2 a, glm:
     return {};
 }
 
-}  // namespace
+}              
 
 const DistrictTile* MetroLayout::tile(glm::ivec2 cell) const {
     const auto it = districts_.find(grid::pack(cell.x, cell.y));
@@ -163,8 +163,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         const auto start = layoutAt(centre);
         double best = 1e18;
         auto fit = city.centre;
-        // A broad search keeps the core on actual buildable land even when the seeded
-        // mainland axis runs through a mountain range or a bay.
+                                                                                      
+                                                                
         constexpr int reach = 20;
         for (int z = -reach; z <= reach; ++z)
             for (int x = -reach; x <= reach; ++x) {
@@ -179,7 +179,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     }
     out.metros_.push_back({0, population, centre, radius, {centre}, urbanAreas(land.seed(), centre, radius)});
 
-    // The regional footprint grows around one connected urban area.
+                                                                    
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
         const Metro& metro = out.metros_[i];
         const auto min = layoutAt(metro.centre - metro.radius * 1.08);
@@ -210,9 +210,9 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                     }
                 }
                 const auto use = downtown ? District::Downtown : landUse(d, metro.radius, shore, steep, phase);
-                // At the fringe, leave connected swaths of countryside around
-                // the flatter developed areas. The noise varies along the land
-                // in kilometre-scale bands instead of flipping individual tiles.
+                                                                              
+                                                                               
+                                                                                 
                 if (use == District::Suburb && distance > metro.radius * 0.6) {
                     const double open = noise::fbm(openSeed, p / 6800.0, 2);
                     if (open + 1.4 * steep > 0.24) continue;
@@ -227,8 +227,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     const auto primary = layoutAt(metro.centre);
     const auto tileKey = [](glm::ivec2 cell) { return grid::pack(cell.x, cell.y); };
 
-    // Grow connected districts from the core, favouring nearby buildable land. Cut
-    // the outer fringe before it can consume more than the mainland's urban budget.
+                                                                                   
+                                                                                    
     using Candidate = std::tuple<double, int, int>;
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> queue;
     queue.emplace(0.0, primary.x, primary.y);
@@ -279,7 +279,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         }
     }
 
-    // Reserve the best coastal and level inland districts. Scan coordinates in a stable order.
+                                                                                               
     for (std::size_t i = 0; i < out.metros_.size(); ++i) {
         const Metro& metro = out.metros_[i];
         const auto min = layoutAt(metro.centre - metro.radius * 1.08);
@@ -323,7 +323,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         };
         for (const auto& path : centreLinks) append(path, MetroRoadKind::Arterial);
 
-        // Bypass arcs bend around land that a circular route could not cross.
+                                                                              
         using Ring = std::array<std::optional<glm::dvec2>, kSectors>;
         std::array<Ring, kRings.size()> active{};
         const bool multiple = metro.radius > 9000.0;
@@ -349,8 +349,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
             for (const auto& p : ring)
                 if (p) outer.push_back(*p);
 
-        // Arterials branch out from usable junctions and connect irregular flatter areas.
-        // The sampling bins only space candidate sites. They never dictate which sites connect.
+                                                                                          
+                                                                                                
         std::vector<glm::dvec2> junctions = outer, sites;
         if (roadSite(land, metro.centre)) sites.push_back(metro.centre);
         const auto lo = layoutAt(metro.centre - metro.radius), hi = layoutAt(metro.centre + metro.radius);
@@ -388,4 +388,4 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     return out;
 }
 
-}  // namespace town
+}                   

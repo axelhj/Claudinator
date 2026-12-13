@@ -34,4 +34,4 @@ inline double ground(std::uint64_t seed, glm::dvec2 p, const Sample& base, const
     return terraces(seed, p, h, std::max(coastal, 0.60 * bank));
 }
 
-}  // namespace terrain::shore_detail
+}                                    

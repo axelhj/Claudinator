@@ -1,4 +1,4 @@
-// Clip and drape convex polygons on the same triangles as addTerrainPatch.
+                                                                           
 #pragma once
 
 #include "gen/terrain_mesh.hpp"
@@ -14,7 +14,7 @@ using P2 = glm::dvec2;
 
 inline double cross(P2 a, P2 b) { return a.x * b.y - a.y * b.x; }
 
-// The part of convex polygon `poly` on the inner side of a -> b (sign · cross >= 0).
+                                                                                     
 inline std::vector<P2> clip(const std::vector<P2>& poly, P2 a, P2 b, double sign) {
     std::vector<P2> out;
     for (std::size_t i = 0; i < poly.size(); ++i) {
@@ -26,8 +26,8 @@ inline std::vector<P2> clip(const std::vector<P2>& poly, P2 a, P2 b, double sign
     return out;
 }
 
-// Convex polygon `local` (cell-local, either winding) draped on the grid's triangles, `lift`
-// above; vertex(p, y, n) makes each vertex.
+                                                                                             
+                                            
 template <typename F>
 void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vector<P2>& local, double lift, F&& vertexAt) {
     if (g.quadOffsets.empty()) return;
@@ -66,4 +66,4 @@ void polygon(std::vector<Vertex>& out, const TerrainSurface& g, const std::vecto
         }
 }
 
-}  // namespace gen::drape
+}                         

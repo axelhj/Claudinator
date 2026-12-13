@@ -1,4 +1,4 @@
-// The metro's regional land use and major roads, planned before its neighbourhoods stream.
+                                                                                           
 #pragma once
 
 #include "grid.hpp"
@@ -85,4 +85,4 @@ private:
 MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& towns, grid::Bounds bounds, std::span<const Airfield> fields = {}, int population = 0,
                         std::optional<glm::dvec2> centreHint = {});
 
-}  // namespace town
+}                   

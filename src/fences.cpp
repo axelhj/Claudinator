@@ -16,7 +16,7 @@ using grid::key;
 
 float length(const gen::FencePanel& p) { return glm::length(glm::vec2(p.b.x - p.a.x, p.b.z - p.a.z)); }
 
-}  // namespace
+}              
 
 Fences::~Fences() {
     std::vector<JPH::BodyID> ids;
@@ -36,7 +36,7 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         if (len < 0.2f) continue;
         Panel p{f, {}, {}, false};
         p.spec.a += offset, p.spec.b += offset;
-        // Standing a hair above its base (it sank 3 cm into the higher end's ground).
+                                                                                      
         p.rest = (p.spec.a + p.spec.b) * 0.5f + glm::vec3(0.0f, 0.5f * f.height + 0.04f, 0.0f);
         const float yaw = std::atan2(-(p.spec.b.z - p.spec.a.z), p.spec.b.x - p.spec.a.x);
         JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(0.5f * len, 0.5f * f.height, 0.04f), 0.02f),
@@ -45,7 +45,7 @@ void Fences::add(grid::CellCoord cell, const std::vector<gen::FencePanel>& panel
         s.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         s.mMassPropertiesOverride.mMass = kMass;
         s.mFriction = 0.6f;
-        p.body = bi.CreateAndAddBody(s, JPH::EActivation::DontActivate);  // asleep until hit
+        p.body = bi.CreateAndAddBody(s, JPH::EActivation::DontActivate);                     
         out.push_back(p);
     }
 }
@@ -88,7 +88,7 @@ void Fences::draws(glm::vec3 focus, std::vector<FenceDraw>& out, std::vector<Fen
             out.push_back(d);
             holes.push_back({glm::dvec3(p.spec.a), glm::dvec3(p.spec.b), p.spec.height});
         }
-    // Nearest first: the renderer cuts only so many holes.
+                                                           
     const glm::dvec3 f(focus);
     std::sort(holes.begin(), holes.end(), [&](const FenceHole& x, const FenceHole& y) {
         return glm::distance(x.a + x.b, 2.0 * f) < glm::distance(y.a + y.b, 2.0 * f);
@@ -101,4 +101,4 @@ std::size_t Fences::count() const {
     return n;
 }
 
-}  // namespace phys
+}                   

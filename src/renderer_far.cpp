@@ -110,8 +110,8 @@ std::array<glm::ivec2, world::kFarTile.size()> Renderer::prepareFarCoverage() {
         const glm::ivec2 xy = glm::ivec2(tile.tile.x, tile.tile.z) - origins[level];
         if (glm::any(glm::lessThan(xy, glm::ivec2(0))) || glm::any(glm::greaterThanEqual(xy, glm::ivec2(kFarMaskSide)))) continue;
         const float weight = tile.weight(now_);
-        // The coarsest available surface remains the fallback until its
-        // replacement has fully arrived, including the first blend frame.
+                                                                        
+                                                                          
         mask[(level * kFarMaskSide + std::size_t(xy.y)) * kFarMaskSide + std::size_t(xy.x)] =
             std::uint8_t(std::clamp(weight * 255.0f, 1.0f, 255.0f));
         farFading_ = farFading_ || (weight > 0.0f && weight < 1.0f);
@@ -242,7 +242,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         glUniform3i(farMask, 0, 0, 0);
         glUniform1i(farLevel, -1);
     };
-    // Both passes respect the cell coverage mask. Shade only the foremost surviving layer.
+                                                                                           
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     draw(pbrDepth_.get());
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

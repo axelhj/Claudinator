@@ -1,8 +1,8 @@
-// A person's look and skinned body mesh (pure, unit-tested), bound to humanRig(look.build):
-// torso, limbs, hands and shoes as tubes of elliptic rings blended across the joints; a head
-// with nose, ears, eyes, brows and mouth (or, up close, a finer body with muscles and fingers and
-// a sculpted face); hair or a hat; clothes as painted regions (crisp per
-// triangle) plus collars, buttons, belts, skirts. Materials: Skin, Cloth, Denim, Plaid.
+                                                                                            
+                                                                                             
+                                                                                                  
+                                                                         
+                                                                                        
 #pragma once
 
 #include "anim/human.hpp"
@@ -27,19 +27,19 @@ struct Look {
     glm::vec3 hatColor{0.1f};
     bool beard = false;
     Top top = Top::Tee;
-    glm::vec3 topColor{0.5f}, accent{1.0f};  // accent: stripes, the shirt under a blazer, a tie
+    glm::vec3 topColor{0.5f}, accent{1.0f};                                                     
     Bottom bottom = Bottom::Jeans;
     glm::vec3 bottomColor{0.1f, 0.15f, 0.3f};
     Shoes shoes = Shoes::Sneakers;
     glm::vec3 shoeColor{0.8f};
 };
 
-// A plausible everyday look for `sex` (sporty, casual, smart) from the seed.
+                                                                             
 Look randomLook(std::uint64_t seed, Sex sex);
-// detail > 1: the close-up body (SkinBuilder::detail): smooth, muscles shaped, fingers, a
-// sculpted face.
+                                                                                          
+                 
 std::vector<SkinVertex> humanMesh(const Look& look, int detail = 1);
-// The head, face, hair and hat (human_head.cpp).
+                                                 
 void humanHead(SkinBuilder& b, const Look& look);
 
-}  // namespace anim
+}                   

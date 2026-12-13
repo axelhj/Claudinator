@@ -1,13 +1,13 @@
-// Per-window glass look, included by pbr.frag. The windowId layout is in src/gen/windows.hpp:
-// bit 31 = 0: real window, bits 28..29 = glass class, bit 30 = glass strip (uv.x counts panes),
-// bits 0..27 = per-window seed. Glass is a smooth specular layer; behind it an interior-mapped
-// room (lit or not) and maybe blinds or curtains. uv runs 0..1 over the opening (one pane).
+                                                                                              
+                                                                                                
+                                                                                               
+                                                                                            
 
-const uint kGlassMaterial = 10u;  // Material::Glass in src/material_id.hpp
+const uint kGlassMaterial = 10u;                                           
 const uint kGlassHome = 0u, kGlassOffice = 1u, kGlassShop = 2u, kGlassCurtain = 3u;
 const uint kWindowStrip = 0x40000000u;
 
-uint windowHash(uint x) {  // lowbias32
+uint windowHash(uint x) {              
     x ^= x >> 16;
     x *= 0x7feb352du;
     x ^= x >> 15;
@@ -28,15 +28,15 @@ const vec3 kRoomWalls[6] = vec3[](vec3(0.78, 0.74, 0.66), vec3(0.8, 0.8, 0.78),
 const vec3 kFurniture[4] = vec3[](vec3(0.25, 0.16, 0.1), vec3(0.35, 0.36, 0.4),
                                   vec3(0.5, 0.2, 0.15), vec3(0.15, 0.2, 0.3));
 
-// Room behind a window, in metres on the glass plane: x along uv.x, y up along uv.y, z into
-// the building. lo/hi bound x and y (the floor is lo.y); glass outside them is spandrel.
+                                                                                            
+                                                                                         
 struct Room {
     vec2 lo, hi;
     float depth;
 };
 
-// The room behind one opening `size` metres big, or behind a strip pane whose room spans
-// `span` (x, metres) when span.x < span.y.
+                                                                                         
+                                           
 Room roomFor(uint cls, uint room, vec2 size, vec2 span) {
     Room r;
     float pad = max(0.6, 1.6 - 0.5 * size.x);
@@ -46,7 +46,7 @@ Room roomFor(uint cls, uint room, vec2 size, vec2 span) {
         r.lo.x = span.x;
         r.hi.x = span.y;
     }
-    if (cls == kGlassCurtain) {  // floor-to-floor glass: slab edge below, plenum above
+    if (cls == kGlassCurtain) {                                                        
         r.lo.y = 0.15;
         r.hi.y = size.y - 0.75;
     }
@@ -55,12 +55,12 @@ Room roomFor(uint cls, uint room, vec2 size, vec2 span) {
     return r;
 }
 
-// Interior mapping (van Dongen 2008): trace the view ray from the glass point p (z = 0) along
-// dir (z > 0) to the wall, floor or ceiling it leaves the box through, plus one low furniture
-// plane part-way in. Returns the radiance of what it hits: daylight fading with depth, and
-// ceiling lights when the room is lit.
+                                                                                              
+                                                                                              
+                                                                                           
+                                       
 vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lamp) {
-    if (p.y < r.lo.y || p.y > r.hi.y)  // back-painted spandrel glass in front of slab / plenum
+    if (p.y < r.lo.y || p.y > r.hi.y)                                                          
         return vec3(0.004);
     dir = vec3(sign(dir.xy) * max(abs(dir.xy), vec2(1e-4)), max(dir.z, 1e-3));
     vec3 far = vec3(dir.x > 0.0 ? r.hi.x : r.lo.x, dir.y > 0.0 ? r.hi.y : r.lo.y, r.depth);
@@ -70,7 +70,7 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
     vec3 wall = kRoomWalls[int(windowRand(room, 12u) * 5.99)];
     if (cls != kGlassHome) wall = mix(wall, vec3(0.6), 0.5);
     vec3 albedo;
-    float edge;  // distance to the face's nearest edge, for corner darkening
+    float edge;                                                              
     bool ceiling = false;
     if (t == ts.z) {
         albedo = wall;
@@ -82,12 +82,12 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
         edge = min(min(h.x - r.lo.x, r.hi.x - h.x), r.depth - h.z);
         ceiling = dir.y > 0.0;
         if (ceiling) albedo = vec3(0.85);
-        else if (cls == kGlassHome)  // wooden boards
+        else if (cls == kGlassHome)                  
             albedo = vec3(0.34, 0.21, 0.11) * mix(0.8, 1.15, windowRand(uint(h.x * 6.0 + 1024.0), room));
         else if (cls == kGlassShop) albedo = vec3(0.6, 0.58, 0.55);
-        else albedo = vec3(0.16, 0.17, 0.2);  // carpet
+        else albedo = vec3(0.16, 0.17, 0.2);           
     }
-    // Furniture: a sofa, desk row or shelf at fz, across part of the room, up to fh.
+                                                                                     
     float fz = r.depth * mix(0.3, 0.65, windowRand(room, 13u));
     float fh = cls == kGlassShop ? 1.6 : mix(0.7, 1.0, windowRand(room, 14u));
     float w = r.hi.x - r.lo.x;
@@ -100,7 +100,7 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
         h = hf;
         ceiling = false;
         albedo = kFurniture[int(windowRand(room, 17u) * 3.99)];
-        if (cls == kGlassShop)  // shelves of goods
+        if (cls == kGlassShop)                     
             albedo = kRoomWalls[int(windowRand(uint(h.y * 3.0) + uint(h.x * 2.0 + 1024.0) * 7u, room) * 5.99)] *
                      (0.5 + 0.5 * step(0.15, fract((h.y - r.lo.y) * 2.5)));
         edge = min(min(hf.x - fx0, fx1 - hf.x), r.lo.y + fh - hf.y);
@@ -110,14 +110,14 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
     vec3 light = vec3(day);
     if (lit > 0.0) {
         float lamps;
-        if (cls == kGlassHome) {  // one lamp in the middle of the ceiling
+        if (cls == kGlassHome) {                                          
             vec3 l = vec3(0.5 * (r.lo.x + r.hi.x), r.hi.y - 0.2, 0.5 * r.depth) - h;
             lamps = 1.6 / (1.0 + dot(l, l) * 0.5);
         } else {
             lamps = cls == kGlassShop ? 0.25 : 0.4;
         }
         light += lit * lamp * lamps;
-        if (ceiling && cls != kGlassHome) {  // ceiling light panels on a 2.4 m grid
+        if (ceiling && cls != kGlassHome) {                                         
             vec2 g = fract(vec2(h.x, h.z) / vec2(2.4, 2.4));
             float panel = step(0.25, g.x) * step(g.x, 0.75) * step(0.4, g.y) * step(g.y, 0.6);
             return lamp * panel * lit * 1.5 + albedo * light * ao;
@@ -126,15 +126,15 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
     return albedo * light * ao;
 }
 
-// Rewrites the glass's base (diffuse: blinds), roughness and f0; returns the radiance coming
-// through it from the room. `id` dresses the pane (blinds, coating), `room` the room behind;
-// uv runs 0..1 over the pane, `size` is the pane in metres, `dir` the view ray in room space
-// and `span` the room's x extent for strips (see roomFor).
+                                                                                             
+                                                                                             
+                                                                                             
+                                                           
 vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint, float pixelSpan,
                 inout vec3 base, inout float roughness, inout vec3 f0) {
     uint cls = (id >> 28) & 3u;
-    // Offices are let floor by floor: lights and blinds follow the tenant (id bits 20..27,
-    // shared by the panes of a glass strip) with a little variation per room.
+                                                                                           
+                                                                              
     bool commercial = cls == kGlassOffice || cls == kGlassCurtain;
     uint tenant = (id >> 20) & 0xFFu;
     float lit = cls == kGlassShop ? 1.0
@@ -142,8 +142,8 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                            : step(windowRand(room, 1u), 0.15);
     vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
 
-    // Average unresolved panes to retain the façade's reflected light and the
-    // expected room illumination through the transition to painted windows.
+                                                                              
+                                                                            
     float resolved = 1.0 - smoothstep(0.15, 0.8, pixelSpan);
     float litMean = cls == kGlassShop ? 1.0 : commercial ? 0.255 : 0.15;
     vec3 transmit = cls == kGlassCurtain ? tint * 0.55 : mix(vec3(1.0), tint, 0.5);
@@ -165,16 +165,16 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     float cover = 0.0;
     vec3 blind = kBlindColors[int(windowRand(id, 5u) * 4.99)];
     if (cls == kGlassHome) {
-        if (windowRand(id, 6u) < 0.55)  // roller blind down from the top
+        if (windowRand(id, 6u) < 0.55)                                   
             cover = step(1.0 - mix(0.1, 0.7, windowRand(id, 7u)), uv.y);
-        if (windowRand(id, 8u) < 0.3) {  // curtains drawn in from both sides
+        if (windowRand(id, 8u) < 0.3) {                                      
             float side = mix(0.12, 0.3, windowRand(id, 9u));
             cover = max(cover, step(uv.x, side) + step(1.0 - side, uv.x));
         }
     } else if (commercial) {
         blind = vec3(0.6, 0.6, 0.58);
-        if (windowRand(tenant, 6u) < 0.4 && windowRand(id, 6u) < 0.75) {  // venetian blinds
-            // Slats 12 per metre; faded to their mean (0.91) once one is under ~2 pixels.
+        if (windowRand(tenant, 6u) < 0.4 && windowRand(id, 6u) < 0.75) {                    
+                                                                                          
             float k = uv.y * size.y * 12.0;
             float slat = mix(0.7 + 0.3 * step(0.3, fract(k)), 0.91,
                              smoothstep(0.25, 0.6, fwidth(k)));
@@ -188,10 +188,10 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     return mix(mean, transmit * (inside * (1.0 - cover) + cover * lit * lamp * 0.12), resolved);
 }
 
-// LOD2 painted facade (windowId bit 31; layout in src/gen/facade.cpp paintedFacadeId): uv
-// repeats a module of the given size with one window in it. Returns the window's coverage of
-// this pixel, box-filtered and fading to the mean when modules shrink below a few pixels (no
-// shimmer on the far skyline), along with the pane ID and how well it is resolved.
+                                                                                          
+                                                                                             
+                                                                                             
+                                                                                   
 float paintedWindow(uint id, vec2 uv, out uint winId, out float resolved) {
     vec2 module = vec2(float((id >> 22) & 127u), float((id >> 16) & 63u)) * 0.1;
     vec2 size = vec2(float((id >> 11) & 31u), float((id >> 6) & 31u)) / 31.0 * module;
@@ -207,14 +207,14 @@ float paintedWindow(uint id, vec2 uv, out uint winId, out float resolved) {
     uint cls = (id >> 29) & 3u;
     uint seed = windowHash(uint(int(cell.x) + 4096) * 73856093u ^ uint(int(cell.y) + 4096) * 19349663u
                            ^ (id & 3u) * 83492791u);
-    uint tenant = windowHash(uint(int(cell.y) + 4096) ^ (id & 3u) * 83492791u) & 0xFFu;  // per floor
+    uint tenant = windowHash(uint(int(cell.y) + 4096) ^ (id & 3u) * 83492791u) & 0xFFu;              
     winId = (seed & 0x000FFFFFu) | 1u | (tenant << 20) | (cls << 28);
     resolved = 1.0 - far;
     return mix(c.x * c.y, mean, far);
 }
 
-// Painted room lights are a procedural texture in facade UV space. Keep the
-// floor and pane decisions separate so a lit floor can be full or scattered.
+                                                                            
+                                                                             
 vec3 paintedRoomLight(uint id, float resolved) {
     uint tenant = (id >> 20) & 255u;
     float floorUse = windowRand(tenant, 31u);

@@ -11,17 +11,17 @@ namespace {
 
 constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
 
-// What a strip of the section is: underside, body paint, the glasshouse's side, its roof edge,
-// its roof (windscreen and back light run over the roof strip).
+                                                                                               
+                                                                
 enum class Part { Under, Body, Side, RoofEdge, Roof };
 
 struct Detail {
-    int corner, shoulder, roofArc;  // segments in each rounded corner of the section
-    float step;                     // m between sections
+    int corner, shoulder, roofArc;                                                   
+    float step;                                          
     bool arches;
 };
 
-// How far a corner of radius r rounds a side in at distance d from the end.
+                                                                            
 float rounding(float r, float d) {
     if (d >= r) return 0.0f;
     const float e = r - std::max(d, 0.0f);
@@ -33,7 +33,7 @@ float lerpAt(float z, float z0, float y0, float z1, float y1) {
 }
 
 struct Profile {
-    float yb, yt, h, w, flare;  // underside, body top, glasshouse height, half width, flare
+    float yb, yt, h, w, flare;                                                              
 };
 
 Profile profileAt(const Shape& s, float z, bool arches) {
@@ -42,7 +42,7 @@ Profile profileAt(const Shape& s, float z, bool arches) {
     p.yt = z > s.wsBase ? lerpAt(z, s.wsBase, s.belt, half, s.nose)
          : z < s.blBase ? lerpAt(z, s.blBase, s.belt, -half, s.tail) : s.belt;
     p.yt -= rounding(0.12f, d);
-    p.yb = s.sill + 0.8f * rounding(0.12f, d);  // the bumpers tuck under
+    p.yb = s.sill + 0.8f * rounding(0.12f, d);                           
     p.w = s.width * 0.5f - rounding(s.endRound, d);
     if (arches)
         for (const float axle : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f}) {
@@ -51,7 +51,7 @@ Profile profileAt(const Shape& s, float z, bool arches) {
             const float f = std::clamp(1.0f - dz / (r + 0.25f), 0.0f, 1.0f);
             p.flare = std::max(p.flare, 0.035f * f * f * (3.0f - 2.0f * f));
         }
-    // The roof crowns a little; the windscreen and back light slope down to the belt.
+                                                                                      
     const auto roofAt = [&](float q) {
         const float mid = (s.roofFront + s.roofRear) * 0.5f, span = (s.roofFront - s.roofRear) * 0.5f;
         const float t = (q - mid) / span;
@@ -66,9 +66,9 @@ Profile profileAt(const Shape& s, float z, bool arches) {
     return p;
 }
 
-// The right half of a section, from the bottom centre round to the roof centre; parts[i] is
-// the strip from point i to i + 1. The same count of points everywhere (a collapsed
-// glasshouse is a run of points on the bonnet).
+                                                                                            
+                                                                                    
+                                                
 void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<glm::vec2>& pts, std::vector<Part>& parts) {
     pts.clear(), parts.clear();
     const auto add = [&](glm::vec2 q, Part part) { pts.push_back(q), parts.push_back(part); };
@@ -97,13 +97,13 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, std::vector<gl
     add({0.0f, top}, Part::Roof);
 }
 
-}  // namespace
+}              
 
 DoorSpan doorSpan(const Shape& s) {
     const float bPillar = s.roofFront - 0.8f;
     const float back = bPillar > s.roofRear + 0.15f ? bPillar : s.roofRear - 0.1f;
-    const float arch = s.wheelbase * 0.5f - (s.wheelR + 0.07f) - 0.25f;  // the front flare's end
-    return {back, arch - back > 0.8f ? arch : s.wsBase - 0.1f};          // else over the arch (vans)
+    const float arch = s.wheelbase * 0.5f - (s.wheelR + 0.07f) - 0.25f;                          
+    return {back, arch - back > 0.8f ? arch : s.wsBase - 0.1f};                                      
 }
 
 Section sectionAt(const Shape& s, float z) {
@@ -120,12 +120,12 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     const bool hasB = bPillar > s.roofRear + 0.15f;
     const float sideFrom = !s.rearGlass && hasB ? bPillar + 0.05f : s.roofRear + 0.06f, sideTo = s.roofFront - 0.03f;
 
-    // Sections: evenly spaced, plus every edge of glass, the ends' rounding and the arches.
+                                                                                            
     std::vector<float> zs;
     for (float z = -half; z < half; z += dl.step) zs.push_back(z);
     zs.push_back(half);
     for (const float z : {s.wsBase, s.roofFront, s.roofRear, s.blBase, (s.roofFront + s.roofRear) * 0.5f}) zs.push_back(z);
-    if (lod == 0) {  // the glass's edges (far away the pillars fall where they may)
+    if (lod == 0) {                                                                 
         for (const float z : {sideFrom, sideTo, s.roofFront + 0.03f, s.wsBase - 0.03f, s.blBase + 0.03f, s.roofRear - 0.03f})
             zs.push_back(z);
         if (hasB) zs.push_back(bPillar - 0.05f), zs.push_back(bPillar + 0.05f);
@@ -144,7 +144,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     zs.erase(std::unique(zs.begin(), zs.end(), [](float a, float b) { return b - a < 0.01f; }), zs.end());
     zs.back() = half;
 
-    // The grid of full rings (right half, then the left mirrored back to the bottom).
+                                                                                      
     std::vector<glm::vec2> pts;
     std::vector<Part> parts;
     std::vector<std::vector<glm::vec3>> grid;
@@ -163,7 +163,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     }
     const std::size_t rn = grid[0].size(), sn = grid.size();
 
-    // Smooth normals: area-weighted face normals summed at each grid point.
+                                                                            
     std::vector<std::vector<glm::vec3>> normal(sn, std::vector<glm::vec3>(rn, glm::vec3(0.0f)));
     const auto corners = [&](std::size_t k, std::size_t j) {
         const std::size_t j1 = (j + 1) % rn;
@@ -184,7 +184,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     const auto emit = [&](glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& sf) {
         out->push_back({p, n, uv, sf.tint, std::uint32_t(sf.material), 0});
     };
-    // Where strip (k, j) goes: a door's part, or the body.
+                                                           
     const auto target = [&](std::size_t k, std::size_t j, float zm) {
         const Part part = ringParts[j];
         if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::Side))
@@ -214,14 +214,14 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                     const auto [gk, gj] = c[i];
                     const glm::vec3 sum = normal[gk][gj];
                     glm::vec3 n = glm::length(sum) > 1e-9f ? glm::normalize(sum) : face;
-                    if (glm::dot(n, face) < 0.3f) n = face;  // a crease: keep it sharp
+                    if (glm::dot(n, face) < 0.3f) n = face;                            
                     const glm::vec3 p = grid[gk][gj];
                     emit(p, n, {p.z, p.y + std::abs(p.x)}, sf);
                 }
             }
         }
     }
-    // The lining: every strip but the underside and the glass, again 3.5 cm inside, facing in.
+                                                                                               
     if (lining && lod == 0)
         for (std::size_t k = 0; k + 1 < sn; ++k) {
             const float zm = (zs[k] + zs[k + 1]) * 0.5f;
@@ -253,7 +253,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             }
         }
     out = &m.vertices();
-    // Flat end caps, fanned from the middle.
+                                             
     for (const std::size_t k : {std::size_t(0), sn - 1}) {
         const glm::vec3 out(0.0f, 0.0f, k == 0 ? -1.0f : 1.0f);
         glm::vec3 c(0.0f);
@@ -268,4 +268,4 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     }
 }
 
-}  // namespace gen::car_detail
+}                              

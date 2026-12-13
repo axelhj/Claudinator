@@ -68,7 +68,7 @@ void checkMetroFootprint(const town::Plan& plan) {
     CHECK(urban > 0);
     CHECK(tall > 0);
 }
-}  // namespace
+}              
 TEST_CASE("active region: local towns on dry land, roads only to close neighbours") {
     const town::RegionFrame frame = town::catalogue(42)[1];
     const town::Plan plan(frame);
@@ -269,14 +269,14 @@ TEST_CASE("metro: compact cities retain usable residential capacity") {
         });
         double people = 0.0;
         const int n = int(std::min(keys.size(), std::size_t(16)));
-        if (n == 0) continue;  // compact cities need not contain every housing district type
+        if (n == 0) continue;                                                                
         for (int i = 0; i < n; ++i) {
             const auto& tile = layout.districts().at(keys[std::size_t(i)]);
             constexpr int side = town::kCellsPerLayoutSide;
             for (int z = 0; z < side; ++z)
                 for (int x = 0; x < side; ++x)
                     for (const auto& building : gen::planCell(plan, {tile.cell.x * side + x, tile.cell.y * side + z})) {
-                        if (building.plot >= -1) continue;  // the existing settlements are outside the sample
+                        if (building.plot >= -1) continue;                                                    
                         if (building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa) {
                             people += 2.7;
                         } else if (building.type == gen::BuildingType::Loft) {

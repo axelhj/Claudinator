@@ -73,7 +73,7 @@ void tower(InteriorPlan& out, const HighRiseParams& p) {
     }
 }
 
-}  // namespace
+}              
 
 glm::vec3 InteriorPlan::local(glm::dvec3 at) const {
     const glm::vec3 p(at - origin);
@@ -170,7 +170,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 if (v.normal.y < 0.5f) continue;
                 v.material = std::uint32_t(finish->material);
                 v.color = finish->tint;
-                v.uv = {v.pos.x, -v.pos.z};  // follow the building axes across the whole slab
+                v.uv = {v.pos.x, -v.pos.z};                                                   
             }
         }
     };
@@ -270,4 +270,4 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     return out;
 }
 
-}  // namespace gen
+}                  

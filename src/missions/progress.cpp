@@ -68,4 +68,4 @@ bool Progress::save() const {
     return bool(out);
 }
 
-}  // namespace missions
+}                       

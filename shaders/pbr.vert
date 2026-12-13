@@ -1,35 +1,36 @@
 #version 460 core
-// Vertex layout = struct PackedVertex in src/vertex_pack.hpp.
+                                                              
 
 layout(location = 0) in vec3 aPos;
-layout(location = 1) in uint aNormalMaterial;  // octahedral normal 2 x 12 bits, material << 24
-layout(location = 2) in vec2 aUv;        // metres along the surface
-layout(location = 3) in vec3 aColor;     // linear tint (R11G11B10 float)
-layout(location = 5) in uint aWindowId;  // 0 = not a window
-// Instanced plants (src/instancing.hpp, gen::Instance): xyz position, w yaw; rgb tint, w scale.
+layout(location = 1) in uint aNormalMaterial;                                                  
+layout(location = 2) in vec2 aUv;                                   
+layout(location = 3) in vec3 aColor;                                     
+layout(location = 5) in uint aWindowId;                     
+                                                                                                
 layout(location = 6) in vec4 iPosYaw;
 layout(location = 7) in vec4 iTintScale;
 #include "skin.glsl"
 
-invariant gl_Position;  // the cut-out pre-pass and shading pass must meet at equal depths
+invariant gl_Position;                                                                    
 
-// Camera-relative rendering: positions are mesh-local; uOffset moves the mesh's origin to
-// render space (world minus the render origin, which follows the camera's cell in xz; y stays
-// absolute for height fog). Offsets are computed in doubles on the CPU.
+                                                                                          
+                                                                                              
+                                                                        
 uniform mat4 uViewProj;
 uniform vec3 uOffset;
-uniform vec3 uTint;  // debug LOD tint, 1 = off
+uniform vec3 uTint;                            
 uniform bool uInstanced;
-uniform vec3 uEye;  // camera, render space: side billboards turn to face it
-// LOD fade (lod_fade.glsl): the first LOD's weight is uFade, or for instances, falls from 1 to
-// 0 over the distances uFadeRange (x < y; y = 0 = use uFade). Instances a uDither draw would
-// drop entirely are collapsed here.
+uniform vec3 uEye;                                                          
+                                                                                               
+                                                                                             
+                                    
 uniform int uDither;
 uniform float uFade;
 uniform vec2 uFadeRange;
+uniform vec2 uPlantVisibility;
 #include "bend.glsl"
 
-out vec3 vWorldPos;  // render space
+out vec3 vWorldPos;                 
 out vec3 vNormal;
 out vec2 vUv;
 out vec3 vColor;
@@ -37,7 +38,7 @@ flat out uint vMaterial;
 flat out uint vWindowId;
 flat out float vFade;
 
-// = pack::unOctNormal in src/vertex_pack.cpp.
+                                              
 vec3 octNormal(uint bits) {
     vec2 f = vec2(float(bits & 0xfffu), float((bits >> 12) & 0xfffu)) / 4095.0 * 2.0 - 1.0;
     vec3 n = vec3(f, 1.0 - abs(f.x) - abs(f.y));
@@ -52,8 +53,8 @@ void main() {
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     vFade = uFade;
     if (skinned()) {
-        skin(pos, normal, aMaterial == 20u);  // Material::Rubber: a flat tyre squashes
-        if (aMaterial == 19u) color *= skinTint();  // Material::CarPaint
+        skin(pos, normal, aMaterial == 20u);                                           
+        if (aMaterial == 19u) color *= skinTint();                       
     }
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {
@@ -72,17 +73,20 @@ void main() {
         }
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         float c = cos(yaw), s = sin(yaw);
-        mat2 turn = mat2(c, -s, s, c);  // +x towards -z for positive yaw (about +y)
+        mat2 turn = mat2(c, -s, s, c);                                              
         float scale = iTintScale.w;
-        if (aMaterial == 16u && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))  // grass, crops: shrink away 30-45 m out
+        if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
+        bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
+        if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
+        if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))                                          
             scale *= 1.0 - smoothstep(30.0, 45.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
-        // The tint colours plants and car paint; trim paint (a box van's cab, a taxi's sign),
-        // aluminium, glass, rubber, signs and lamps keep their colour.
+                                                                                              
+                                                                       
         if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u && aMaterial < 27u)
             color *= iTintScale.rgb;
-        if (aMaterial == 27u) {  // Material::Sign: a parked car's plate gets its own text
+        if (aMaterial == 27u) {                                                           
             uvec3 b = floatBitsToUint(iPosYaw.xyz);
             vWindowId ^= ((b.x * 0x9E3779B1u) ^ (b.z * 0x85EBCA77u) ^ b.y) & ~15u;
         }

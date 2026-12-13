@@ -1,15 +1,15 @@
 #version 460 core
-// Bakes one layer of the material arrays (src/materials.cpp). Each layer is a tileable
-// kMaterialTile x kMaterialTile metre patch; p below is the position on it in metres.
-// Every pattern repeats a whole number of times per tile so the texture wraps seamlessly.
+                                                                                       
+                                                                                      
+                                                                                          
 #include "common.glsl"
 #include "noise.glsl"
 
-uniform int uMaterial;  // order of Material in src/material_id.hpp
-uniform int uSize;      // texels per side
+uniform int uMaterial;                                             
+uniform int uSize;                        
 
-layout(location = 0) out vec4 oAlbedo;  // sRGB target: rgb albedo, a roughness
-layout(location = 1) out vec4 oDetail;  // normal xy, ambient occlusion, metallic
+layout(location = 0) out vec4 oAlbedo;                                         
+layout(location = 1) out vec4 oDetail;                                           
 
 const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_PAINT = 5,
           SHINGLES = 6, CORRUGATED = 7, STANDING_SEAM = 8, ALUMINUM = 9, GLASS = 10, SAND = 11,
@@ -21,33 +21,33 @@ const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_
 struct Surface {
     vec3 albedo;
     float roughness;
-    float height;  // metres; 0 = front face, negative = recessed
+    float height;                                                
     float ao;
     float metallic;
 };
 
-// Smooth value noise in [0, 1) with `cells` lattice cells across the tile on each axis.
+                                                                                        
 float noise(vec2 p, ivec2 cells, int salt) {
     return periodicNoise(p / kMaterialTile * vec2(cells), cells, salt);
 }
 float noise(vec2 p, int cells, int salt) { return noise(p, ivec2(cells), salt); }
 
-// Four octaves, coarsest `cells` across the tile.
+                                                  
 float fbm(vec2 p, int cells, int salt) {
     float sum = 0.0, amp = 0.5;
     for (int o = 0; o < 4; ++o, cells *= 2, amp *= 0.5) sum += amp * noise(p, cells, salt + o);
     return sum / 0.9375;
 }
 
-// Distance (in cells) to the nearest border between jittered Voronoi cells, `cells` across the
-// tile; wraps with the tile. Borders run at every angle, unlike value-noise contours.
+                                                                                               
+                                                                                      
 float voronoiEdge(vec2 p, int cells, int salt, out float tone);
 float voronoiEdge(vec2 p, int cells, int salt) {
     float tone;
     return voronoiEdge(p, cells, salt, tone);
 }
 
-// The same, and a value in [0, 1) per cell (`tone`).
+                                                     
 float voronoiEdge(vec2 p, int cells, int salt, out float tone) {
     vec2 q = p / kMaterialTile * float(cells);
     ivec2 base = ivec2(floor(q));
@@ -60,7 +60,7 @@ float voronoiEdge(vec2 p, int cells, int salt, out float tone) {
         float d = dot(points[i] - q, points[i] - q);
         if (d < best) best = d, nearest = points[i], tone = hash(c, period, salt + 2);
     }
-    float edge = 1e9;  // distance to the bisector with every other point
+    float edge = 1e9;                                                    
     for (int i = 0; i < 9; ++i) {
         vec2 o = points[i] - nearest;
         if (dot(o, o) < 1e-6) continue;
@@ -69,8 +69,8 @@ float voronoiEdge(vec2 p, int cells, int salt, out float tone) {
     return edge;
 }
 
-// Running-bond units (bricks, shingle tabs): returns (unit col, row) and fills `local` with the
-// position inside the unit in metres. Odd rows shift half a unit; rows must be even.
+                                                                                                
+                                                                                     
 ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
     vec2 size = kMaterialTile / vec2(cols, rows);
     int row = int(floor(p.y / size.y));
@@ -79,11 +79,11 @@ ivec2 bond(vec2 p, int cols, int rows, out vec2 local) {
     return ivec2(int(floor(x)), row);
 }
 
-// Creases: soft ridged folds round a limb or body (uv x runs round it, y along), bunched in
-// places and smooth in others; a little lighter on the ridges (worn), darker in the folds.
+                                                                                            
+                                                                                           
 void cloth(inout Surface s, vec2 p) {
     float fold = 1.0 - abs(2.0 * noise(p + vec2(0.0, 0.03 * fbm(p, 8, 381)), ivec2(4, 36), 380) - 1.0);
-    float many = smoothstep(0.35, 0.75, fbm(p, 4, 385));  // where the cloth bunches
+    float many = smoothstep(0.35, 0.75, fbm(p, 4, 385));                            
     float crease = fold * fold * many;
     s.height += 0.008 * crease;
     s.albedo *= 0.86 + 0.2 * crease;
@@ -94,7 +94,7 @@ Surface material(int id, vec2 p) {
     p = mod(p, kMaterialTile);
     Surface s = Surface(vec3(0.8), 0.5, 0.0, 1.0, 0.0);
     if (id == GROUND) {
-        // Low contrast at the tile scale: a 2 m repeat shows across a whole field otherwise.
+                                                                                             
         float patches = fbm(p, 8, 1), fine = fbm(p, 64, 10);
         vec3 grass = vec3(0.10, 0.16, 0.05), dirt = vec3(0.15, 0.14, 0.08);
         s.albedo = mix(grass, dirt, 0.4 * smoothstep(0.3, 0.8, patches)) * (0.8 + 0.4 * fine);
@@ -150,10 +150,10 @@ Surface material(int id, vec2 p) {
         s.height = 0.001 * fine;
     } else if (id == BRICK) {
         vec2 local;
-        ivec2 unit = bond(p, 9, 26, local);  // 222 x 77 mm courses
+        ivec2 unit = bond(p, 9, 26, local);                        
         vec2 size = kMaterialTile / vec2(9, 26);
         vec2 edge = min(local, size - local);
-        float brick = smoothstep(0.004, 0.007, min(edge.x, edge.y));  // ~10 mm mortar joints
+        float brick = smoothstep(0.004, 0.007, min(edge.x, edge.y));                         
         float r = hash(unit, ivec2(9, 26), 60), fine = fbm(p, 128, 70);
         vec3 face = mix(vec3(0.28, 0.08, 0.045), vec3(0.45, 0.17, 0.09), r);
         face *= 0.85 + 0.3 * fine;
@@ -165,7 +165,7 @@ Surface material(int id, vec2 p) {
     } else if (id == CLAPBOARD) {
         const int rows = 16;
         float y = p.y * float(rows) / kMaterialTile;
-        float f = fract(y);  // 125 mm boards, 0 = bottom lip
+        float f = fract(y);                                  
         float grain = noise(p, ivec2(5, 96), 80);
         float wear = noise(p, ivec2(7, 6), 82);
         float board = hash(ivec2(0, int(y)), ivec2(1, rows), 84);
@@ -183,7 +183,7 @@ Surface material(int id, vec2 p) {
         s.height = 0.0004 * n;
     } else if (id == SHINGLES) {
         vec2 local;
-        ivec2 unit = bond(p, 6, 14, local);  // 333 mm tabs, 143 mm exposure
+        ivec2 unit = bond(p, 6, 14, local);                                 
         float w = kMaterialTile / 6.0, f = local.y / (kMaterialTile / 14.0);
         float slot = 1.0 - smoothstep(0.002, 0.005, min(local.x, w - local.x));
         float granules = noise(p, 512, 100);
@@ -194,18 +194,18 @@ Surface material(int id, vec2 p) {
         s.height = -0.008 * f - 0.005 * slot + 0.001 * granules;
         s.ao = 1.0 - 0.36 * lap - 0.32 * slot;
     } else if (id == CORRUGATED) {
-        float rib = cos(2.0 * PI * p.x / (kMaterialTile / 26.0));  // 77 mm pitch
+        float rib = cos(2.0 * PI * p.x / (kMaterialTile / 26.0));                
         float spangle = noise(p, 64, 120), streak = noise(p, ivec2(32, 2), 130);
         s.albedo = vec3(0.56, 0.57, 0.58) * (0.85 + 0.15 * spangle) * (0.9 + 0.1 * streak);
         s.metallic = 1.0;
         s.roughness = 0.35 + 0.2 * spangle;
-        s.height = 0.009 * (rib - 1.0);  // 18 mm deep
+        s.height = 0.009 * (rib - 1.0);               
         s.ao = 0.85 + 0.15 * (0.5 + 0.5 * rib);
     } else if (id == STANDING_SEAM) {
-        float x = fract(p.x / (kMaterialTile / 4.0)) * (kMaterialTile / 4.0);  // 500 mm pans
+        float x = fract(p.x / (kMaterialTile / 4.0)) * (kMaterialTile / 4.0);                
         float d = min(x, kMaterialTile / 4.0 - x);
         float seam = 1.0 - smoothstep(0.006, 0.014, d);
-        float rib = 1.0 - smoothstep(0.0, 0.01, abs(abs(x - 0.25) - 0.08));  // two stiffeners
+        float rib = 1.0 - smoothstep(0.0, 0.01, abs(abs(x - 0.25) - 0.08));                   
         s.albedo = vec3(0.6) * (0.97 + 0.06 * noise(p, 16, 140));
         s.roughness = 0.35;
         s.height = 0.02 * seam + 0.0015 * rib;
@@ -215,22 +215,22 @@ Surface material(int id, vec2 p) {
         s.metallic = 1.0;
         s.roughness = 0.25 + 0.1 * brushed;
     } else if (id == GLASS || id == CAR_GLASS) {
-        s.albedo = vec3(0.03, 0.045, 0.05);  // dark interior seen through it
+        s.albedo = vec3(0.03, 0.045, 0.05);                                  
         s.roughness = 0.04;
     } else if (id == SAND) {
-        // Fine grains plus soft wind ripples (8 across the tile, slightly wavy).
+                                                                                 
         float grains = noise(p, 256, 160), patches = fbm(p, 4, 170);
         float ripple = sin(2.0 * PI * (p.y / kMaterialTile * 8.0 + 1.5 * noise(p, 4, 180)));
-        ripple *= smoothstep(0.3, 0.8, noise(p, 3, 185));  // in patches, not everywhere
+        ripple *= smoothstep(0.3, 0.8, noise(p, 3, 185));                               
         s.albedo = vec3(0.45, 0.39, 0.29) * (0.88 + 0.16 * patches) * (0.92 + 0.16 * grains);
         s.roughness = 0.9;
         s.height = 0.0015 * ripple + 0.0008 * grains;
     } else if (id == ROCK) {
-        // Weathered stone: light and dark blotches at three scales; a few long fractures that
-        // wander and break off (ridges of strongly warped noise, masked in patches, so they
-        // never close into cells), finer hairline cracks, pits, grit.
+                                                                                              
+                                                                                            
+                                                                      
         float big = fbm(p, 4, 190), mid = fbm(p, 12, 205), fine = fbm(p, 64, 200);
-        vec2 q = p + 0.3 * vec2(fbm(p, 5, 220) - 0.5, fbm(p, 5, 230) - 0.5);  // still tiles
+        vec2 q = p + 0.3 * vec2(fbm(p, 5, 220) - 0.5, fbm(p, 5, 230) - 0.5);                
         float ridge = abs(fbm(q, 5, 210) - 0.5), hair = abs(fbm(q, 13, 240) - 0.5);
         float crack = (1.0 - smoothstep(0.0, 0.016, ridge)) * smoothstep(0.4, 0.6, fbm(p, 3, 245)) +
                       0.45 * (1.0 - smoothstep(0.0, 0.01, hair)) * smoothstep(0.5, 0.7, fbm(p, 6, 250));
@@ -242,13 +242,13 @@ Surface material(int id, vec2 p) {
         s.height = 0.05 * big + 0.02 * mid + 0.008 * fine - 0.015 * crack - 0.004 * pits;
         s.ao = 1.0 - 0.35 * crack - 0.15 * pits;
     } else if (id == FENCE) {
-        // Painted timber: paint over a grain running along x (the fence's length).
+                                                                                   
         float grain = noise(vec2(p.x, p.y * 24.0), ivec2(4, 96), 250), n = noise(p, 32, 255);
         s.albedo = vec3(0.8) * (0.93 + 0.08 * grain + 0.03 * n);
         s.roughness = 0.6;
         s.height = 0.0004 * grain;
     } else if (id == HEDGE) {
-        // Clipped leaves: dark gaps between small leaf clusters, lighter tips.
+                                                                               
         float leaves = 1.0 - voronoiEdge(p, 24, 260), clumps = fbm(p, 6, 265);
         float tips = noise(p, 96, 270);
         s.albedo = mix(vec3(0.03, 0.06, 0.02), vec3(0.12, 0.2, 0.06), smoothstep(0.55, 0.95, leaves));
@@ -257,8 +257,8 @@ Surface material(int id, vec2 p) {
         s.height = 0.03 * leaves + 0.02 * clumps;
         s.ao = 0.55 + 0.45 * smoothstep(0.4, 0.9, leaves);
     } else if (id == CROP) {
-        // Rows across x (3 per tile, 0.67 m apart): plants on the ridges, soil in the furrows,
-        // broken up along the row (y) into tufts.
+                                                                                               
+                                                  
         float row = 0.5 + 0.5 * cos(p.x * 3.14159265 * 3.0);
         float tufts = noise(vec2(p.x, p.y), ivec2(12, 48), 280), n = fbm(p, 8, 285);
         float plant = smoothstep(0.25, 0.8, row) * (0.7 + 0.3 * tufts);
@@ -267,7 +267,7 @@ Surface material(int id, vec2 p) {
         s.height = 0.05 * row + 0.02 * tufts * row;
         s.ao = 0.6 + 0.4 * row;
     } else if (id == LEAVES) {
-        // Leaf colour: mottled green, small lighter leaves over darker depth.
+                                                                              
         float leaves = 1.0 - voronoiEdge(p, 16, 290), patches = fbm(p, 4, 295);
         float n = noise(p, 64, 298);
         s.albedo = mix(vec3(0.035, 0.07, 0.02), vec3(0.09, 0.15, 0.035), smoothstep(0.5, 0.95, leaves));
@@ -276,7 +276,7 @@ Surface material(int id, vec2 p) {
         s.height = 0.01 * leaves;
         s.ao = 0.75 + 0.25 * leaves;
     } else if (id == BARK) {
-        // Furrowed bark: ridges along y (the branch), broken every so often, lichen patches.
+                                                                                             
         float ridge = noise(vec2(p.x, p.y), ivec2(10, 3), 300), fine = fbm(p, 32, 305);
         float furrow = smoothstep(0.35, 0.6, ridge);
         float lichen = smoothstep(0.62, 0.8, fbm(p, 4, 308));
@@ -286,7 +286,7 @@ Surface material(int id, vec2 p) {
         s.height = 0.012 * furrow + 0.002 * fine;
         s.ao = 0.6 + 0.4 * furrow;
     } else if (id == CAR_PAINT) {
-        // Glossy paint with a faint orange peel.
+                                                 
         s.albedo = vec3(0.85);
         s.roughness = 0.16;
         s.height = 0.00005 * noise(p, 128, 310);
@@ -294,14 +294,14 @@ Surface material(int id, vec2 p) {
         s.albedo = vec3(0.035) * (0.9 + 0.2 * noise(p, 64, 320));
         s.roughness = 0.85;
     } else if (id == SKIN) {
-        // Not perfectly smooth: soft bumps, pores, oilier (shinier) patches; pbr.frag adds the
-        // sebum sheen and light wrapping under the skin.
+                                                                                               
+                                                         
         float n = fbm(p, 32, 330), pores = noise(p, 512, 335), bumps = fbm(p, 128, 337), oil = fbm(p, 16, 338);
         s.albedo = vec3(0.85) * (0.95 + 0.07 * n) * (0.98 + 0.03 * bumps);
         s.roughness = 0.42 + 0.14 * oil + 0.08 * pores;
         s.height = 0.0002 * pores + 0.0005 * bumps;
     } else if (id == CLOTH) {
-        // Knit: fine ribs along y, a little fuzz; creases (cloth()); the weave: pbr.frag.
+                                                                                          
         float rib = 0.5 + 0.5 * cos(2.0 * PI * p.x / (kMaterialTile / 128.0));
         float fuzz = noise(p, 256, 340), blotch = fbm(p, 8, 345);
         s.albedo = vec3(0.82) * (0.88 + 0.08 * rib + 0.08 * fuzz) * (0.95 + 0.08 * blotch);
@@ -309,7 +309,7 @@ Surface material(int id, vec2 p) {
         s.height = 0.0006 * rib + 0.0003 * fuzz;
         cloth(s, p);
     } else if (id == DENIM) {
-        // Twill: diagonal wales ~1 cm apart, slubby yarn, faded in patches; creases, whiter on top.
+                                                                                                    
         float wale = 0.5 + 0.5 * cos(2.0 * PI * (p.x + p.y) / (kMaterialTile / 160.0));
         float slub = noise(vec2(p.x, p.y), ivec2(128, 16), 350), fade = fbm(p, 4, 355);
         s.albedo = vec3(0.85) * (0.78 + 0.16 * wale + 0.1 * slub) * (0.88 + 0.22 * fade);
@@ -317,8 +317,8 @@ Surface material(int id, vec2 p) {
         s.height = 0.0008 * wale;
         cloth(s, p);
     } else if (id == PLAID) {
-        // Flannel: dark bands each way (12.5 cm repeat), darker where they cross, light
-        // pinstripes; a brushed yarn; creases.
+                                                                                        
+                                               
         vec2 f = fract(p / (kMaterialTile / 16.0));
         float bandX = step(f.x, 0.38), bandY = step(f.y, 0.38);
         float line = max(step(abs(f.x - 0.69), 0.03), step(abs(f.y - 0.69), 0.03));
@@ -328,8 +328,8 @@ Surface material(int id, vec2 p) {
         s.height = 0.0004 * noise(p, 256, 365);
         cloth(s, p);
     } else if (id == PAVING) {
-        // Broom-finished concrete: faint brush strokes across the walk, sand-sized aggregate
-        // and a little blotching (joints, tones and stains per slab: paving.glsl).
+                                                                                             
+                                                                                   
         float brush = noise(p * vec2(1.0, 0.04), ivec2(256, 8), 370);
         float grit = noise(p, 512, 375), blotch = fbm(p, 8, 380);
         s.albedo = vec3(0.41, 0.4, 0.38) * (0.86 + 0.2 * blotch) * (0.94 + 0.1 * grit) * (0.97 + 0.06 * brush);
@@ -337,18 +337,18 @@ Surface material(int id, vec2 p) {
         s.height = 0.0006 * brush + 0.0008 * grit;
         s.ao = 1.0 - 0.15 * step(0.88, grit);
     } else if (id == KERB) {
-        // Granite: grey with dark and light grains.
+                                                    
         float grain = noise(p, 512, 390), coarse = noise(p, 128, 395);
         float dark = step(0.78, grain), light = step(grain, 0.12);
         s.albedo = vec3(0.36, 0.36, 0.35) * (0.9 + 0.2 * coarse) * (1.0 - 0.55 * dark + 0.4 * light);
         s.roughness = 0.75;
         s.height = 0.0005 * coarse;
     } else if (id == SIGN) {
-        // Reflective sheeting (the face itself is drawn in sign.glsl).
+                                                                       
         s.albedo = vec3(0.86);
         s.roughness = 0.35;
     } else if (id == LAMP) {
-        // A clear moulded lens over a reflector: bright and smooth.
+                                                                    
         s.albedo = vec3(0.9);
         s.roughness = 0.08;
         s.metallic = 0.3;
@@ -360,7 +360,7 @@ void main() {
     vec2 p = gl_FragCoord.xy / float(uSize) * kMaterialTile;
     Surface s = material(uMaterial, p);
 
-    // Normal from the height field by central differences, one texel apart.
+                                                                            
     float e = kMaterialTile / float(uSize);
     float dx = material(uMaterial, p + vec2(e, 0)).height - material(uMaterial, p - vec2(e, 0)).height;
     float dy = material(uMaterial, p + vec2(0, e)).height - material(uMaterial, p - vec2(0, e)).height;

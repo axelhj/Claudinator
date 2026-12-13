@@ -1,6 +1,6 @@
-// Flex building: a low office front (two storeys of ribbon or punched windows, a glass door,
-// a parapet and plant) with a taller workshop hall behind it in corrugated steel, roll-up doors
-// in one side wall and a low gabled roof. Built facing +z round the origin.
+                                                                                             
+                                                                                                
+                                                                            
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -22,7 +22,7 @@ Size sizeOf(const FlexParams& p) {
     return {alongX ? p.box.size().x : p.box.size().y, alongX ? p.box.size().y : p.box.size().x};
 }
 
-}  // namespace
+}              
 
 FlexParams randomFlex(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     FlexParams p;
@@ -58,7 +58,7 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     const std::size_t first = m.size();
     const Size s = sizeOf(p);
     const float hw = s.w * 0.5f, hd = s.d * 0.5f, zo = hd - p.officeDepth;
-    // The hall: a little narrower than the front, roll-up doors in one side wall.
+                                                                                  
     const Footprint hall{{-hw + 0.5f, -hd}, {hw - 0.5f, zo}};
     const auto walls = footprintWalls(hall.min, hall.max, 0.0f);
     WindowSpec door = defaultWindow(WindowKind::RollUp);
@@ -78,7 +78,7 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     m.surface = {Material::StandingSeam, {0.55f, 0.57f, 0.6f}};
     m.gableRoof(hall.min, hall.max, p.hallHeight, 0.15f * (hall.max.x - hall.min.x) * 0.5f, false, 0.3f, &p.cladding);
 
-    // The office front: facades, a parapet roof, a unit on it, a canopy over the door.
+                                                                                       
     const Footprint office{{-hw, zo}, {hw, hd}};
     facadeAround(m, office, p.office, 0, lod);
     const float H = facadeHeight(p.office);
@@ -92,4 +92,4 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     placeFrom(m, first, p.box.centre(), p.front);
 }
 
-}  // namespace gen
+}                  

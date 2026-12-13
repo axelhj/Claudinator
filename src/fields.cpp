@@ -26,7 +26,7 @@ Farm followContour(const terrain::Island& land, Farm f) {
     return f;
 }
 
-}  // namespace
+}              
 
 Farm farm(std::uint64_t seed, int i, int j) {
     Rng r(rng::hash(seed, 0xFA2E, i, j));
@@ -66,7 +66,7 @@ Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
 }
 
 Crop cropOf(const Farm& f, glm::ivec2 field) {
-    if (field == glm::ivec2(0)) return Crop::Pasture;  // the farmyard
+    if (field == glm::ivec2(0)) return Crop::Pasture;                 
     Rng r(rng::hash(f.seed, field.x, field.y));
     constexpr std::array<Crop, 6> kCrops{Crop::Pasture, Crop::Wheat, Crop::Wheat,
                                          Crop::Ploughed, Crop::Hay, Crop::Greens};
@@ -84,4 +84,4 @@ glm::vec3 cropColour(Crop c) {
     return {0.25f, 0.35f, 0.15f};
 }
 
-}  // namespace town
+}                   

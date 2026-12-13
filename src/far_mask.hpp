@@ -1,5 +1,5 @@
-// Marks where the cells cover the far mesh. Each R8UI texel is 0 for far only, 255
-// for cell only, or an intermediate weight while the cell dithers in (pbr.frag).
+                                                                                   
+                                                                                 
 #pragma once
 
 #include "cell_meshes.hpp"
@@ -14,11 +14,11 @@
 
 class FarMask {
 public:
-    static constexpr int kSize = 160;  // cells a side: ±20 km, where cells past the range may linger (world.hpp)
+    static constexpr int kSize = 160;                                                                            
     static constexpr GLuint kUnit = 12;
 
-    // Refills the mask round `camera` (world xz) and binds it; `renderOrigin`: whole cells.
-    // Returns the render-space cell of texel (0, 0).
+                                                                                            
+                                                     
     glm::ivec2 update(const CellMeshes& cells, glm::dvec2 camera, glm::dvec2 renderOrigin, double now) {
         if (!texture_) {
             GLuint id = 0;

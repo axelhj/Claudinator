@@ -1,4 +1,4 @@
-// Renderer: the people, the moving cars and knocked fence panels (skinned draws), set once per frame.
+                                                                                                      
 #include "renderer.hpp"
 
 #include "gen/car.hpp"
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-constexpr int kCarJoints = 8;  // VehicleDraw's 5, the steering wheel and the two front doors
+constexpr int kCarJoints = 8;                                                                
 }
 
 void Renderer::initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
@@ -40,7 +40,7 @@ void Renderer::setCharacters(const std::vector<int>& variants, const std::vector
     for (std::size_t i = 0; i < variants.size(); ++i) {
         std::size_t v = std::size_t(variants[i]);
         if (v >= characterVariants_ || (i + 1) * n > joints.size()) continue;
-        if (glm::distance(origins[i], eye) < kCloseRange) v += characterVariants_;  // the close-up body
+        if (glm::distance(origins[i], eye) < kCloseRange) v += characterVariants_;                      
         feet[v].push_back(origins[i]);
         mats[v].insert(mats[v].end(), joints.begin() + std::ptrdiff_t(i * n), joints.begin() + std::ptrdiff_t((i + 1) * n));
     }
@@ -57,11 +57,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     std::map<std::uint64_t, Batch> batches;
     for (const VehicleDraw& d : vehicles) {
         const glm::uvec3 c(glm::clamp(d.paint, 0.0f, 1.0f) * 255.0f + 0.5f);
-        // Near by (as parked cars at LOD 0) the cabin behind see-through glass; further, dark glass.
+                                                                                                     
         const bool cabin = !d.burnt && glm::distance(d.origin, worldEye_) < double(gen::kPlantNear);
         const std::uint64_t key = std::uint64_t(cabin) << 41 | std::uint64_t(d.burnt) << 40 | std::uint64_t(d.model) << 24 | c.r << 16 | c.g << 8 | c.b;
         Skinned& s = vehicles_[key];
-        if (!s.ready()) {  // body on joint 0, the wheels on 1..4, the steering wheel 5, the doors 6, 7
+        if (!s.ready()) {                                                                              
             std::vector<anim::SkinVertex> v;
             const auto add = [&](const std::vector<Vertex>& mesh, int joint) {
                 for (const Vertex& x : mesh) {
@@ -70,7 +70,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                     sv.normal = x.normal;
                     sv.material = Material(x.material);
                     sv.color = sv.material == Material::CarPaint ? x.color * glm::vec3(c) / 255.0f : x.color;
-                    if (d.burnt) {  // charred: paint burnt to a rusty black, glass gone dark, all matt
+                    if (d.burnt) {                                                                     
                         const float rust = 0.5f + 0.5f * std::sin(x.pos.x * 5.1f + x.pos.z * 3.7f + x.pos.y * 4.3f);
                         sv.color = glm::mix(glm::vec3(0.07f, 0.065f, 0.06f), glm::vec3(0.3f, 0.13f, 0.06f), rust * rust * 0.8f);
                         if (sv.material == Material::Glass || sv.material == Material::CarGlass) sv.color = glm::vec3(0.02f);
@@ -95,7 +95,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         b.joints.push_back(d.joints[0] * gen::carSteeringFrame(d.model, d.steer));
         for (int side = 0; side < 2; ++side) b.joints.push_back(d.joints[0] * gen::carDoorFrame(d.model, side, d.doors[std::size_t(side)]));
     }
-    // Aircraft: the body on joint 0, the propeller on 1, the gear on 2 (gen/aircraft.hpp).
+                                                                                           
     for (const AircraftDraw& d : aircraft) {
         const std::uint64_t key = 1ull << 48 | std::uint64_t(d.burnt) << 40 | std::uint64_t(d.craft);
         Skinned& s = vehicles_[key];
@@ -106,7 +106,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                     anim::SkinVertex sv;
                     sv.pos = x.pos, sv.normal = x.normal, sv.color = x.color;
                     sv.material = Material(x.material);
-                    if (d.burnt) sv.color = glm::vec3(0.06f), sv.material = Material::Rubber;  // charred
+                    if (d.burnt) sv.color = glm::vec3(0.06f), sv.material = Material::Rubber;            
                     sv.joints = glm::u8vec4(std::uint8_t(joint), 0, 0, 0);
                     v.push_back(sv);
                 }
@@ -124,7 +124,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         b.origins.push_back(d.origin);
         b.joints.insert(b.joints.end(), d.joints.begin(), d.joints.end());
     }
-    // Trains: the head car on joint 0, the middle cars (pantographs on two), the tail a head car.
+                                                                                                  
     constexpr std::uint64_t kTrainKey = 2ull << 48;
     for (const TrainDraw& d : trains) {
         Skinned& s = vehicles_[kTrainKey];
@@ -284,7 +284,7 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
     std::map<std::uint64_t, Batch> batches;
     for (const phys::FenceDraw& d : panels) {
         const glm::uvec3 c(glm::clamp(d.color, 0.0f, 1.0f) * 255.0f + 0.5f);
-        const std::uint64_t cm = std::uint64_t(std::lround(d.length * 20.0f)) & 0xFFF;  // 5 cm steps
+        const std::uint64_t cm = std::uint64_t(std::lround(d.length * 20.0f)) & 0xFFF;               
         const std::uint64_t key = std::uint64_t(d.windowId) << 36 | cm << 24 | c.r << 16 | c.g << 8 | c.b;
         Skinned& s = fences_[key];
         if (!s.ready()) {
@@ -292,7 +292,7 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
             for (const Vertex& x : gen::fencePanelMesh(d.length, d.height, d.windowId, d.color)) {
                 anim::SkinVertex sv;
                 sv.pos = x.pos, sv.normal = x.normal, sv.uv = x.uv, sv.color = x.color;
-                sv.material = Material(x.material), sv.windowId = x.windowId | 0x80000000u;  // loose (fence.glsl)
+                sv.material = Material(x.material), sv.windowId = x.windowId | 0x80000000u;                       
                 v.push_back(sv);
             }
             s.init(v, 1);
@@ -307,7 +307,7 @@ void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::
         else s.set(std::move(it->second.origins), std::move(it->second.joints));
     }
     fenceHoles_ = holes;
-    if (fenceHoles_.size() > kFenceHoles) fenceHoles_.resize(kFenceHoles);  // the shader's array
+    if (fenceHoles_.size() > kFenceHoles) fenceHoles_.resize(kFenceHoles);                       
 }
 
 void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {

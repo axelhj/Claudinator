@@ -1,5 +1,5 @@
-// What one seed makes (app only): the world streamed round the camera, its people, the game
-// (play.hpp) and its missions (missions/director.hpp; progress in missions.txt next to the exe).
+                                                                                            
+                                                                                                 
 #pragma once
 
 #include "missions/director.hpp"
@@ -58,9 +58,9 @@ struct Game {
         const char* base = SDL_GetBasePath();
         return std::filesystem::path(base ? base : "") / "missions.txt";
     }
-    glm::dvec2 at() const { return {play.focus().x, play.focus().z}; }  // the player, or their car
-    // After play.update: what happened to the player this frame; a talking giver takes the
-    // camera (a narrow lens, half-body).
+    glm::dvec2 at() const { return {play.focus().x, play.focus().z}; }                             
+                                                                                           
+                                         
     void updateMissions(float dt, Camera& camera) {
         if (play.deaths() > deaths_) {
             deaths_ = play.deaths();
@@ -73,7 +73,7 @@ struct Game {
         blownUp(dt);
         missions::Status s;
         s.at = at();
-        // A kept-car delivery: the car driven at the pick-up is the one that counts.
+                                                                                     
         if (!missions.run()) kept_ = Cars::kNone;
         s.driving = play.driving() && (kept_ == Cars::kNone || play.carId() == kept_);
         s.wrecked = kept_ != Cars::kNone && play.carDamage(kept_) >= 1.0f;
@@ -83,12 +83,12 @@ struct Game {
         if (const missions::Run* r = missions.run();
             r && r->carrying() && r->mission().condition == missions::Condition::KeepCar && kept_ == Cars::kNone)
             kept_ = play.carId();
-        const missions::Run* r = missions.run();  // a chaser once the package is aboard
+        const missions::Run* r = missions.run();                                        
         play.setChase(r && r->carrying() && r->mission().condition == missions::Condition::Chaser);
         const float speed = dt > 0.0f ? float(glm::length(s.at - last_) / double(dt)) : 0.0f;
         last_ = s.at;
         givers.update(missions, world.plan(), s.at, speed, play.driving(), dt, play.inTaxi());
-        // A taxi pulling up at the next fare: they get in.
+                                                           
         if (const int f = missions.nextFare(); !missions.run() && play.inTaxi() && f >= 0 && speed < 2.0f &&
                                                glm::length(missions.missions()[std::size_t(f)].start - s.at) < missions::Director::kFareReach)
             missions.start(f);
@@ -96,7 +96,7 @@ struct Game {
         camera.fovY = glm::radians(givers.shot(eye, target) ? 32.0f : 60.0f);
         if (givers.talking() >= 0) camera.pos = glm::vec3(eye), camera.lookAt(glm::vec3(target));
     }
-    // E while a giver talks: takes the job. False if nobody talks.
+                                                                   
     void interact() {
         if (!accept() && !lift.show(play) && !play.toggleInterior()) play.toggleCar();
     }
@@ -107,7 +107,7 @@ struct Game {
         return id >= 0 && missions.start(id);
     }
 
-    // Starts mission `id` with the player 12 m short of its first point, facing it (--mission).
+                                                                                                
     bool begin(int id) {
         if (!missions.start(id)) return false;
         const missions::Mission& m = missions.missions()[std::size_t(id)];
@@ -115,8 +115,8 @@ struct Game {
         play.spawn({float(at.x), float(at.y)}, float(std::atan2(d.x, -d.y)));
         return true;
     }
-    // The HUD while playing: the map if open, a talking giver's offer, or the compass, timer
-    // and outcome. Flying the free camera (`free`): the map or the compass's, at the camera.
+                                                                                             
+                                                                                             
     void overlay(const Camera& cam, bool free = false) {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
         const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
@@ -141,7 +141,7 @@ struct Game {
             return hud::draw(cam, here, cam.pos.y, blips, missions.run(), missions.percent(), mini, miniRange_);
         }
         if (givers.talking() >= 0) return hud::offer(colour(givers.talking()));
-        // The compass's map: eases to the range for walking, driving or flying.
+                                                                                
         const float want = play.flying() ? flyingRange : play.driving() ? (district ? 650.0f : 450.0f) : 200.0f;
         miniRange_ += (want - miniRange_) * std::min(1.0f, ImGui::GetIO().DeltaTime * 1.5f);
         const auto mini = [&](ImDrawList* dl, ImVec2 c, float r) { map.mini(dl, c, r, at(), cam.yaw, miniRange_); };
@@ -156,11 +156,11 @@ struct Game {
         hud::award(missions.trophyAge());
     }
 
-    static constexpr float kRespawnAfter = 3.5f;  // s after the player's car blew up in a run
+    static constexpr float kRespawnAfter = 3.5f;                                              
 
 private:
-    // The player's car blew up: an active run fails, and a moment later they are back at its
-    // start, facing the carriageway.
+                                                                                             
+                                     
     void blownUp(float dt) {
         if (play.blownUp() > blownUp_ && missions.run()) {
             const missions::Mission& m = missions.run()->mission();
@@ -177,12 +177,12 @@ private:
     float respawn_ = 0.0f, respawnYaw_ = 0.0f;
     glm::dvec2 respawnAt_{0.0};
     glm::dvec2 last_{0.0};
-    std::uint64_t kept_ = Cars::kNone;  // a kept-car delivery's car, once loaded
-    float miniRange_ = 200.0f;          // m to the rim of the compass's map
+    std::uint64_t kept_ = Cars::kNone;                                           
+    float miniRange_ = 200.0f;                                              
 };
 
-// Hands the renderer this frame's driven and knocked cars, fence panels and mission markers
-// (nothing of play while flying).
+                                                                                            
+                                  
 inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera& camera, float seconds) {
     std::vector<VehicleDraw> cars;
     std::vector<AircraftDraw> planes;

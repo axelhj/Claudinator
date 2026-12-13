@@ -1,5 +1,5 @@
-// The seed's world catalogue. Terrain, settlements and roads are planned in the active
-// region. Their coordinates are local; catalogue origins live in a separate frame.
+                                                                                       
+                                                                                   
 #pragma once
 
 #include "grid.hpp"
@@ -15,9 +15,9 @@ struct RegionFrame {
     unsigned id = 0;
     std::uint64_t worldSeed = 0;
     std::uint64_t terrainSeed = 0;
-    glm::dvec2 origin{0.0};  // catalogue metres
+    glm::dvec2 origin{0.0};                     
     grid::Bounds bounds{glm::ivec2(grid::kWorldCells / 2 * grid::kTravelScale)};
-    int population = 0;      // primary city's metro population, before its layout is built
+    int population = 0;                                                                    
 
     bool home() const { return id == 0; }
     grid::Bounds coreBounds() const {
@@ -30,4 +30,4 @@ struct RegionFrame {
 using RegionCatalogue = std::array<RegionFrame, kRegionCount>;
 RegionCatalogue catalogue(std::uint64_t seed);
 
-}  // namespace town
+}                   

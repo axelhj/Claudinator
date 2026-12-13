@@ -1,4 +1,4 @@
-// App setup and streaming, shared by new games and inter-region travel.
+                                                                        
 #pragma once
 
 #include "flyover.hpp"
@@ -30,7 +30,7 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
            gl::writePng(named("-world"), 1024, 1024, world.data());
 }
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
-    const std::size_t budget = (warming ? 16u : 4u) << 20;  // mesh bytes per frame
+    const std::size_t budget = (warming ? 16u : 4u) << 20;                         
     const glm::dvec3 eye = camera.precisePosition();
     const glm::dvec2 at(eye.x, eye.z);
     const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));
@@ -223,7 +223,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         at.pos += offset;
         at.target += offset;
         if (name == "megacity-wide") {
-            // Look over the most continuous built-up approach to the core for this seed.
+                                                                                         
             const glm::dvec2 base(view.pos.x, view.pos.z);
             const double elevation = plan.island().ground(centre);
             double best = -1e18;
@@ -311,7 +311,7 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
         at = {p.x, p.z};
         height = warm ? 0.0 : p.y;
     }
-    game->world.update(at, 0, warm, height);  // queue initial work without handing over finished meshes
+    game->world.update(at, 0, warm, height);                                                            
     return game;
 }
 inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
@@ -379,7 +379,7 @@ inline void populateScene(Play& play, const Camera& camera, float dt) {
     if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt);
 }
 
-// A train standing at the platforms nearest the player (--act train waits for one).
+                                                                                    
 inline bool trainHere(const Play& play) {
     for (const Trains::Train& t : play.trains().trains())
         if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -

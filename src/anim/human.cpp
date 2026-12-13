@@ -24,13 +24,13 @@ constexpr const char* kNames[bone::Count] = {
     "UpperLeg.R", "LowerLeg.R", "Foot.R",
     "Jaw"};
 
-}  // namespace
+}              
 
 std::array<glm::vec3, bone::Count> humanJoints(const Build& b) {
-    // Heights as fractions of the stature (a ~7.5-head figure); widths in metres at 1.8 m.
+                                                                                           
     const float h = b.height, s = b.height / 1.8f;
     const bool f = b.sex == Sex::Female;
-    const float w = s * std::sqrt(b.girth);  // skeleton widths grow less than flesh
+    const float w = s * std::sqrt(b.girth);                                         
     const float shoulder = (f ? 0.168f : 0.188f) * w, hip = (f ? 0.092f : 0.088f) * w;
     std::array<glm::vec3, bone::Count> j{};
     j[bone::Root] = {0.0f, 0.0f, 0.0f};
@@ -39,9 +39,9 @@ std::array<glm::vec3, bone::Count> humanJoints(const Build& b) {
     j[bone::Chest] = {0.0f, 0.69f * h, 0.01f * s};
     j[bone::Neck] = {0.0f, 0.835f * h, 0.012f * s};
     j[bone::Head] = {0.0f, 0.885f * h, 0.0f};
-    j[bone::Jaw] = {0.0f, 0.924f * h, 0.015f * s};  // the hinge, under the ears
+    j[bone::Jaw] = {0.0f, 0.924f * h, 0.015f * s};                              
     for (int side = 0; side < 2; ++side) {
-        const float x = side == 0 ? -1.0f : 1.0f;  // left is -x
+        const float x = side == 0 ? -1.0f : 1.0f;               
         const int o = side == 0 ? 0 : bone::ShoulderR - bone::ShoulderL;
         j[bone::ShoulderL + o] = {x * 0.03f * s, 0.81f * h, 0.01f * s};
         j[bone::UpperArmL + o] = {x * shoulder, 0.815f * h, 0.012f * s};
@@ -70,4 +70,4 @@ Rig humanRig(const Build& b) {
     return rig;
 }
 
-}  // namespace anim
+}                   

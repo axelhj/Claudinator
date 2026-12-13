@@ -22,10 +22,10 @@ glm::dvec2 nearestPoint(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
     });
 }
 
-// Arc round downtown, open towards the beach (kRingArc0..kRingArc1 from the beach direction, a
-// point every kRingStep); the radius (ringRadius) wanders, so the road bends in and out. Both
-// ends run straight on down to the shore.
-constexpr double kRingStep = 7.5;  // degrees between ring points
+                                                                                               
+                                                                                              
+                                          
+constexpr double kRingStep = 7.5;                                
 
 Road ringRoad(const terrain::Island& island, const std::vector<Neighbourhood>& hoods) {
     Road ring{RoadKind::Ring, kRingWidth, 0.0, -1, false, {}};
@@ -46,10 +46,10 @@ Road ringRoad(const terrain::Island& island, const std::vector<Neighbourhood>& h
     return ring;
 }
 
-constexpr double kRingJoin = 140.0;  // m a street end may run on to meet the ring
-// Runs the street end `end` (coming from `prev`) straight on to the ring if it meets it within
-// kRingJoin at a fair angle without crossing another street; the meeting point becomes a ring
-// vertex. Returns it, or nothing.
+constexpr double kRingJoin = 140.0;                                               
+                                                                                               
+                                                                                              
+                                  
 std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 prev, glm::dvec2 end) {
     const glm::dvec2 dir = glm::normalize(end - prev), far = end + dir * kRingJoin;
     std::vector<glm::dvec2>& ring = net.roads[0].pts;
@@ -59,7 +59,7 @@ std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 pr
         const auto x = segmentCross(end, far, ring[k - 1], ring[k]);
         if (!x || (best && x->x >= best->x)) continue;
         const glm::dvec2 along = glm::normalize(ring[k] - ring[k - 1]);
-        if (std::abs(glm::dot(along, dir)) > 0.6) continue;  // too shallow: no junction
+        if (std::abs(glm::dot(along, dir)) > 0.6) continue;                             
         best = x, seg = k - 1;
     }
     if (!best) return std::nullopt;
@@ -75,10 +75,10 @@ std::optional<glm::dvec2> joinRing(RoadNet& net, std::size_t self, glm::dvec2 pr
     return at;
 }
 
-// Runs road i's last point on to the nearest other road whose corridor edge is within `reach`:
-// an end on it already becomes a vertex of it; else a link to it, unless that would turn back
-// or cross a road. Never on to the highway (no access but at its ends): near it is blocked
-// (an end already on it is one of its ends), unless it is up on its viaduct there. 1 = joined, 0 = nothing within reach, -1 = blocked.
+                                                                                               
+                                                                                              
+                                                                                           
+                                                                                                                                       
 int joinNearest(std::vector<Road>& roads, const std::vector<Viaduct>& viaducts, std::size_t i, double reach) {
     const Road& r = roads[i];
     const glm::dvec2 e = r.pts.back();
@@ -97,10 +97,10 @@ int joinNearest(std::vector<Road>& roads, const std::vector<Viaduct>& viaducts, 
         }
     }
     if (best >= reach) return 0;
-    if (roads[bj].kind == RoadKind::Highway && centre >= 1.5) return -1;  // ends on it: one of its ends
+    if (roads[bj].kind == RoadKind::Highway && centre >= 1.5) return -1;                                
     Road& o = roads[bj];
     const glm::dvec2 x = closestOnSegment(e, o.pts[bk - 1], o.pts[bk]);
-    // Not turning back on itself, and not a stub of a link.
+                                                            
     const glm::dvec2 last = glm::normalize(e - r.pts[r.pts.size() - 2]);
     const bool on = centre < 1.5;
     bool crosses = !on && glm::dot(glm::normalize(x - e), last) < 0.2;
@@ -108,7 +108,7 @@ int joinNearest(std::vector<Road>& roads, const std::vector<Viaduct>& viaducts, 
         for (std::size_t k = 1; j != i && j != bj && k < roads[j].pts.size() && !crosses; ++k)
             crosses = segmentCross(e, x, roads[j].pts[k - 1], roads[j].pts[k]).has_value() && !raised(j, e);
     if (crosses) return -1;
-    glm::dvec2 at = x;  // a vertex of the other road, as streets join
+    glm::dvec2 at = x;                                                
     if (glm::length(o.pts[bk - 1] - x) < 2.0) at = o.pts[bk - 1];
     else if (glm::length(o.pts[bk] - x) < 2.0) at = o.pts[bk];
     else o.pts.insert(o.pts.begin() + std::ptrdiff_t(bk), x);
@@ -117,8 +117,8 @@ int joinNearest(std::vector<Road>& roads, const std::vector<Viaduct>& viaducts, 
     return 1;
 }
 
-// Ends that are neither junctions nor cul-de-sacs (a collector's two ends) and stop short of
-// another road run on to it, so that road's sidewalk does not pass across their mouth.
+                                                                                             
+                                                                                       
 void joinLooseEnds(RoadNet& net) {
     constexpr double kLooseReach = 20.0;
     std::vector<Road>& roads = net.roads;
@@ -138,24 +138,24 @@ void joinLooseEnds(RoadNet& net) {
         }
 }
 
-// Dead ends whose turning circle (gen::bulbRadius plus its sidewalk) would reach another road
-// (other neighbourhoods' streets pass close, arterials may start at a dead end's last point)
-// join it (joinNearest), or end a point sooner till the circle is clear.
+                                                                                              
+                                                                                             
+                                                                         
 void settleDeadEnds(RoadNet& net) {
     std::vector<Road>& roads = net.roads;
-    // Twice: an end joining beside one settled before may block it (streets on hills run on
-    // beside other roads a long way, so no limit on the points dropped).
+                                                                                            
+                                                                         
     for (int pass = 0; pass < 2; ++pass)
         for (std::size_t i = 0; i < roads.size(); ++i)
             while (roads[i].deadEnd && roads[i].pts.size() >= 3) {
                 const Road& r = roads[i];
                 const int joined = joinNearest(roads, net.viaducts, i, r.width * 0.5 + 3.5 + r.sidewalk + 1.0);
-                if (joined == 0) break;  // clear
+                if (joined == 0) break;          
                 if (joined == 1) roads[i].deadEnd = false;
                 else roads[i].pts.pop_back();
             }
-    // A short stub still blocked (one that ran on to the highway's road before it was the
-    // highway) goes; the viaducts' road index follows.
+                                                                                          
+                                                       
     std::vector<Road> kept;
     for (std::size_t i = 0; i < roads.size(); ++i) {
         Road& r = roads[i];
@@ -172,8 +172,8 @@ void settleDeadEnds(RoadNet& net) {
     roads = std::move(kept);
 }
 
-constexpr double kShareLink = 40.0;  // a link this near one already built shares it
-constexpr double kBranchCos = 0.766;  // and leaves it at 40 degrees or more
+constexpr double kShareLink = 40.0;                                                 
+constexpr double kBranchCos = 0.766;                                        
 
 void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                const std::vector<std::vector<glm::dvec2>>& verts, const std::vector<Town>& towns,
@@ -187,7 +187,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         }
         return true;
     };
-    std::vector<std::vector<glm::dvec2>> at(towns.size());  // each town's street points
+    std::vector<std::vector<glm::dvec2>> at(towns.size());                              
     for (std::size_t h = 0; h < hoods.size() && h < verts.size(); ++h)
         if (std::size_t(hoods[h].town) < at.size())
             at[std::size_t(hoods[h].town)].insert(at[std::size_t(hoods[h].town)].end(), verts[h].begin(), verts[h].end());
@@ -196,7 +196,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         const Region g = hoodAt(island, hoods, p);
         return g.hood >= 0 && hoods[std::size_t(g.hood)].town == t;
     };
-    const std::size_t first = net.roads.size();  // the links from here on, and their bounds
+    const std::size_t first = net.roads.size();                                             
     std::vector<std::pair<glm::dvec2, glm::dvec2>> boxes;
     for (std::size_t t = 1; t < towns.size(); ++t) {
         const Town& to = towns[t];
@@ -206,8 +206,8 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         while (s < e && inTown(to.route[s], from)) ++s;
         while (e > s && inTown(to.route[e], int(t))) --e;
         const std::size_t leaveTown = s;
-        // Where it runs along a link already built (both leave the same town), it branches off
-        // that one after the last point they share: the nearest point of it, a vertex there.
+                                                                                               
+                                                                                             
         std::size_t onto = 0, seg = 0;
         for (std::size_t k = s; k + 1 < e; ++k)
             for (std::size_t o = first; o < net.roads.size(); ++o) {
@@ -217,7 +217,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
                     if (segmentDistance(to.route[k], net.roads[o].pts[j - 1], net.roads[o].pts[j]) < kShareLink)
                         s = k + 1, onto = o, seg = j;
             }
-        // Every town by highway, a village by a country road.
+                                                              
         Road r = to.village ? Road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, {}}
                             : Road{RoadKind::Highway, kHighwayWidth, 0.0, -1, false, {}};
         r.town = -1;
@@ -231,7 +231,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
             if (clearsAirfields(q, to.route[s])) {
                 if (glm::length(q - a) > 1.0 && glm::length(q - o[seg]) > 1.0) o.insert(o.begin() + std::ptrdiff_t(seg), q);
                 add(q);
-                // Off it at a fair angle while the chord still clears the airfields.
+                                                                                     
                 while (s + 1 < e && std::abs(glm::dot(glm::normalize(to.route[s] - q), glm::normalize(d))) > kBranchCos &&
                        clearsAirfields(q, to.route[s + 1])) ++s;
             }
@@ -252,13 +252,13 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
     }
 }
 
-}  // namespace
+}              
 
 RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                    const std::vector<Town>& towns, const std::vector<Airfield>& airfields, std::vector<Harbour>* harbours) {
     RoadNet net;
     net.roads.push_back(ringRoad(island, hoods));
-    // Each neighbourhood's street vertices (arterials end on them, so junctions are shared).
+                                                                                             
     std::vector<std::vector<glm::dvec2>> verts(hoods.size());
     std::vector<std::optional<SquareSite>> squares;
     auto streets = buildStreetLayouts(island, hoods, squares);
@@ -270,11 +270,11 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
         }
         if (squares[std::size_t(h)]) net.squares.push_back(*squares[std::size_t(h)]);
     }
-    if (verts[0].empty()) return net;  // no downtown streets: nothing to join
+    if (verts[0].empty()) return net;                                         
 
-    // Street ends near the ring run on to it.
-    std::vector<double> joins;  // ringDegrees of each junction
-    std::vector<bool> ringed(hoods.size(), false);  // a street of the neighbourhood meets the ring
+                                              
+    std::vector<double> joins;                                 
+    std::vector<bool> ringed(hoods.size(), false);                                                 
     for (std::size_t i = 1; i < net.roads.size(); ++i) {
         Road& r = net.roads[i];
         const std::size_t n = r.pts.size();
@@ -290,10 +290,10 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
             ringed[std::size_t(r.hood)] = true;
         }
     }
-    const std::vector<glm::dvec2> ring = net.roads[0].pts;  // a copy: roads grows below
+    const std::vector<glm::dvec2> ring = net.roads[0].pts;                              
 
-    // Spokes from the ring's inland side and its two flanks into downtown, where no street
-    // joins the ring within 30°.
+                                                                                           
+                                 
     for (const double deg : {90.0, 180.0, 270.0}) {
         if (std::any_of(joins.begin(), joins.end(), [&](double j) { return std::abs(j - deg) < 30.0; }))
             continue;
@@ -304,15 +304,15 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
                              {p, nearestPoint(verts[0], p)}});
     }
 
-    // Suburbs whose streets don't reach the ring: an arterial from the ring's nearest point.
+                                                                                             
     for (std::size_t h = 1; h < hoods.size(); ++h) {
         if (!hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
         const glm::dvec2 a = nearestPoint(ring, hoods[h].centre), b = nearestPoint(verts[h], a);
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
     }
 
-    // Arterials along a minimum spanning tree (Prim) of each town's neighbourhoods that have
-    // streets (not the suburbs: they hang off the ring), from the first of each.
+                                                                                             
+                                                                                 
     const auto endpoint = [&](int h, glm::dvec2 toward) {
         return nearestPoint(h == 0 ? ring : verts[std::size_t(h)], toward);
     };
@@ -396,4 +396,4 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     return net;
 }
 
-}  // namespace town
+}                   

@@ -1,33 +1,33 @@
-// The app's command line. Unknown flags, missing or bad values and unknown --off / --act
-// items print the usage (kUsage) and exit 1, so a typo never runs a wrong shot.
-//   --seed N       world seed
-//   --view NAME    start at a named camera pose (see views.hpp)
-//   --shot PATH    wait until streaming is idle, save PATH as PNG (no overlay), exit
-//   --frames N     quit after N frames (for automated checks)
-//   --map PATH     write the seed's town plan map (town::debugMap, 1024 px, 16 km) as PNG, and
-//                  the whole world's beside it (PATH-world.png), and exit
-//   --lod-tint     cells tinted by LOD
-//   --off LIST     debug: turn off shadows, mullions, interior, painted (comma separated)
-//   --flyover      scripted pass over the town, vsync off, prints frame times; --shot then
-//                  shoots its last pose
-//   --flyover-fast follows the descent path at 8 km/s to stress streaming
-//   --street-benchmark  uncapped downtown road pass with live traffic and pedestrians
-//   --lineup       every person variant in rows from the view's target on (people.hpp)
-//   --play         start in third person at the view's position (--shot waits for the
-//                  player to stand); --act run / aim / drive keeps the player doing that,
-//                  --act shoot fires at the nearest pedestrian, --act knock throws the
-//                  player as if hit by a car, --act watch stands 25 s (traffic comes by),
-//                  --act talk stands 2 s (a mission giver close by starts talking),
-//                  --act fly boards the plane at hand, full throttle, up, shot at 30 s
-//                  (fly-cockpit: from the pilot's seat), --act eyes stands in first person,
-//                  --act knife or knife-third displays the held knife from either foot camera,
-//                  --act train keeps the view's camera until a train stands at the platforms,
-//                  boards it and shoots 25 s into the ride,
-//                  the camera kept at the view
-//   --mission N    with --play: start mission N, the player 12 m short of its first point
-//   --time S       start S seconds into the day (420-540 is night; shots keep the time)
-//   --no-menu      no start menu (shots, --flyover and --frames never show it)
-//   --help         print the flag list and exit
+                                                                                         
+                                                                                
+                              
+                                                                
+                                                                                     
+                                                              
+                                                                                               
+                                                                          
+                                       
+                                                                                          
+                                                                                           
+                                        
+                                                                          
+                                                                                      
+                                                                                       
+                                                                                      
+                                                                                          
+                                                                                       
+                                                                                          
+                                                                                    
+                                                                                       
+                                                                                            
+                                                                                               
+                                                                                              
+                                                            
+                                               
+                                                                                          
+                                                                                        
+                                                                               
+                                                
 #pragma once
 
 #include "renderer.hpp"
@@ -49,16 +49,16 @@ struct Options {
     std::optional<unsigned> region;
     town::Showcase showcase = town::Showcase::None;
     std::string view = "default";
-    std::string shot, map;  // empty = interactive / no island map
-    std::string act;        // with --play: run, aim, drive, shoot, knock, watch, talk (for shots)
-    long frames = -1;  // -1 = run until closed
+    std::string shot, map;                                        
+    std::string act;                                                                              
+    long frames = -1;                          
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
-    bool help = false;     // --help: usage printed, nothing to run
-    int mission = -1;  // --mission: start this run
-    long time = 60;    // --time: seconds into the day at the start (daylight.hpp; night from 420)
-    unsigned debugOff = 0;  // Renderer::DebugOff bits
-    // The start menu shows unless turned off or the run is scripted.
+    bool help = false;                                             
+    int mission = -1;                              
+    long time = 60;                                                                               
+    unsigned debugOff = 0;                            
+                                                                     
     bool menu() const { return !noMenu && shot.empty() && !flyover && frames < 0; }
 };
 
@@ -71,7 +71,7 @@ inline constexpr const char* kUsage =
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
-// Comma-separated Renderer::DebugOff names; nullopt on an unknown one.
+                                                                       
 inline std::optional<unsigned> parseDebugOff(std::string_view list) {
     unsigned mask = 0;
     while (!list.empty()) {
@@ -87,7 +87,7 @@ inline std::optional<unsigned> parseDebugOff(std::string_view list) {
     return mask;
 }
 
-// nullopt (after printing why and the usage) on any bad argument.
+                                                                  
 inline std::optional<Options> parseArgs(int argc, char** argv) {
     Options o;
     const auto bad = [](const char* what, const char* arg) {
@@ -150,7 +150,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 o.act = v;
                 ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
                      o.act == "knock" || o.act == "enter" || o.act == "watch" || o.act == "talk" || o.act == "map" ||
-                     o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||  // drive, seen from cameras 5, 6, 8
+                     o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||                                     
                      o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel" ||
                      o.act == "knife" || o.act == "knife-third";
             } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;

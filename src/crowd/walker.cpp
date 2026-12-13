@@ -7,11 +7,11 @@ namespace crowd {
 
 namespace {
 
-glm::vec2 rightOf(glm::vec2 d) { return {-d.y, d.x}; }  // as traffic::Lanes
+glm::vec2 rightOf(glm::vec2 d) { return {-d.y, d.x}; }                      
 
 float yawOf(glm::vec2 d) { return std::atan2(d.x, -d.y); }
 
-}  // namespace
+}              
 
 Walker::Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t seed)
     : walks_(&walks), lane_(lane), s_(s), rng_(seed) {
@@ -71,7 +71,7 @@ bool Walker::carComing(glm::vec2 a, glm::vec2 b, float seconds, const Threats& t
         const float u = glm::dot(ab, ab) > 0.0f ? std::clamp(glm::dot(c.pos - a, ab) / glm::dot(ab, ab), 0.0f, 1.0f) : 0.0f;
         const glm::vec2 near = a + ab * u, to = near - c.pos;
         const float d = glm::length(to);
-        if (d < c.halfLength + 2.0f) return true;  // on it, or about to be
+        if (d < c.halfLength + 2.0f) return true;                          
         const float closing = d > 0.0f ? glm::dot(c.vel, to / d) : 0.0f;
         if (closing > 1.0f && d / closing < seconds) return true;
     }
@@ -84,7 +84,7 @@ bool Walker::inPath(const Threats& t, float minSpeed, float margin, float second
         if (!traffic::sameLevel(c.y, t.y)) continue;
         const glm::vec2 to = pos_ - c.pos;
         float along = glm::dot(to, c.forward), v = glm::dot(c.vel, c.forward);
-        if (v < 0.0f) along = -along, v = -v;  // backing up
+        if (v < 0.0f) along = -along, v = -v;               
         if (v < minSpeed || std::abs(glm::dot(to, rightOf(c.forward))) > c.halfWidth + margin) continue;
         if (along > -c.halfLength && along < c.halfLength + v * seconds) {
             if (from) *from = c.pos;
@@ -107,14 +107,14 @@ const traffic::Obstacle* Walker::hitBy(const Threats& t) const {
 
 void Walker::keepOutOfCars(const Threats& t) {
     if (!t.cars || down()) return;
-    constexpr float kBody = 0.3f;  // the walker's radius and a little
+    constexpr float kBody = 0.3f;                                     
     for (const traffic::Obstacle& c : *t.cars) {
         if (!traffic::sameLevel(c.y, t.y)) continue;
         const glm::vec2 r = rightOf(c.forward), d = pos_ - c.pos;
         const glm::vec2 half(c.halfLength + kBody, c.halfWidth + kBody), p(glm::dot(d, c.forward), glm::dot(d, r));
         if (std::abs(p.x) >= half.x || std::abs(p.y) >= half.y) continue;
         glm::vec2 out;
-        if (glm::length(vel_) > 0.3f) {  // walking: round the car, sideways to the way
+        if (glm::length(vel_) > 0.3f) {                                                
             glm::vec2 side = rightOf(glm::normalize(vel_));
             if (glm::dot(c.pos - pos_, side) > 0.0f) side = -side;
             const glm::vec2 u(glm::dot(side, c.forward), glm::dot(side, r));
@@ -142,7 +142,7 @@ void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
     }
     dir = glm::normalize(dir);
     const glm::vec2 next = pos_ + dir * speed * dt;
-    if (t.blocked && t.blocked(next)) {  // slide along: try the two sideways ways
+    if (t.blocked && t.blocked(next)) {                                           
         const glm::vec2 side = rightOf(dir);
         for (const glm::vec2 alt : {glm::normalize(dir + side), glm::normalize(dir - side)})
             if (!t.blocked(pos_ + alt * speed * dt)) {
@@ -161,9 +161,9 @@ void Walker::moveFree(glm::vec2 dir, float speed, const Threats& t, float dt) {
 
 void Walker::walk(const Threats& t, float dt) {
     const traffic::Lane* l = &walks_->lanes[std::size_t(lane_)];
-    // At the end of a walkway, choose the way on (corners rather than crossings, mostly).
+                                                                                          
     if (s_ >= l->length() - 1e-3 && !l->link) {
-        if (l->next.empty()) {  // nowhere to go: turn round on the spot
+        if (l->next.empty()) {                                          
             vel_ = glm::vec2(0.0f);
             return;
         }
@@ -189,7 +189,7 @@ void Walker::walk(const Threats& t, float dt) {
         l = &walks_->lanes[std::size_t(lane_)];
     }
     const glm::vec2 before = pos_;
-    s_ = std::min(s_ + double(pace_ * (l->crossing ? 1.3f : 1.0f) * dt), l->length());  // hurry across
+    s_ = std::min(s_ + double(pace_ * (l->crossing ? 1.3f : 1.0f) * dt), l->length());                 
     pos_ = graphPos();
     vel_ = dt > 0.0f ? (pos_ - before) / dt : glm::vec2(0.0f);
     if (glm::length(vel_) > 0.1f) yaw_ = yawOf(vel_);
@@ -220,7 +220,7 @@ void Walker::update(const Threats& t, float dt) {
         if (state_ == WalkerState::Pursue) enter(WalkerState::CarryOn);
     }
     switch (state_) {
-        case WalkerState::Down:  // thrown, sliding to a stop, then lying
+        case WalkerState::Down:                                          
             pos_ += vel_ * dt;
             vel_ *= std::exp(-4.0f * dt);
             if (timer_ > kDownTime) enter(WalkerState::GetUp), front_ = false;
@@ -237,9 +237,9 @@ void Walker::update(const Threats& t, float dt) {
             break;
     }
 
-    // Something to run from?
+                             
     glm::vec2 threat(1e9f);
-    inPath(t, 5.0f, 1.2f, 1.5f, &threat);  // a fast car about to run us down
+    inPath(t, 5.0f, 1.2f, 1.5f, &threat);                                    
     if (glm::length(t.aim) > 0.0f) {
         const glm::vec2 to = pos_ - t.player;
         if (glm::length(to) < 25.0f && glm::dot(glm::normalize(to), t.aim) > 0.97f) threat = t.player;
@@ -250,7 +250,7 @@ void Walker::update(const Threats& t, float dt) {
         return;
     }
 
-    if (state_ == WalkerState::CarryOn) {  // back to the nearest walkway
+    if (state_ == WalkerState::CarryOn) {                                
         double s = 0.0;
         const int lane = walks_->nearest(glm::dvec2(pos_), glm::dvec2(0.0), 40.0, s);
         if (lane < 0) {
@@ -267,12 +267,12 @@ void Walker::update(const Threats& t, float dt) {
         return;
     }
 
-    // Dodge: a car will pass close - step to the far side of the sidewalk a while.
+                                                                                   
     const bool close = inPath(t, 1.0f, 2.2f, 3.0f) && !walks_->lanes[std::size_t(lane_)].crossing;
     if (close && state_ == WalkerState::Walk) enter(WalkerState::Dodge);
     if (state_ == WalkerState::Dodge) {
         const float room = float(walks_->lanes[std::size_t(lane_)].halfWidth);
-        dodge_ = std::min(dodge_ + 1.5f * dt, room + 0.6f);  // away from the road
+        dodge_ = std::min(dodge_ + 1.5f * dt, room + 0.6f);                       
         if (timer_ > 1.5f && !close) enter(WalkerState::Walk);
     } else {
         dodge_ = std::max(dodge_ - 0.8f * dt, 0.0f);
@@ -295,4 +295,4 @@ anim::MotionInput Walker::motion() const {
     return m;
 }
 
-}  // namespace crowd
+}                    

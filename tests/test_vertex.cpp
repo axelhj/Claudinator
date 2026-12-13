@@ -16,10 +16,10 @@ TEST_CASE("small floats: exact for 0 and 1, ~1.5 % steps, clamped") {
         CHECK(pack::smallFloat(-3.0f, m) == 0u);
         CHECK(pack::unSmallFloat(pack::smallFloat(1.0f, m), m) == 1.0f);
         CHECK(pack::unSmallFloat(pack::smallFloat(1e9f, m), m) > 60000.0f);
-        const float step = m == 6 ? 1.0f / 128.0f : 1.0f / 64.0f;  // half a mantissa step
+        const float step = m == 6 ? 1.0f / 128.0f : 1.0f / 64.0f;                         
         for (float v = 0.01f; v < 10.0f; v *= 1.37f)
             CHECK(std::abs(pack::unSmallFloat(pack::smallFloat(v, m), m) - v) <= v * step * 1.01f);
-        CHECK(pack::unSmallFloat(pack::smallFloat(1e-6f, m), m) < 1e-5f);  // denormals
+        CHECK(pack::unSmallFloat(pack::smallFloat(1e-6f, m), m) < 1e-5f);              
     }
 }
 
@@ -68,7 +68,7 @@ TEST_CASE("indexed meshes: same triangles, each packed vertex once") {
                        << m.bytes() / 1024 << " KiB (was " << v.size() * sizeof(PackedVertex) / 1024
                        << ")");
     }
-    std::set<std::vector<char>> seen;  // no duplicates left
+    std::set<std::vector<char>> seen;                       
     const pack::Mesh m = pack::indexed(gen::plantMesh(gen::Model(0), 0));
     for (const PackedVertex& p : m.vertices)
         CHECK(seen.insert(std::vector<char>((const char*)&p, (const char*)&p + sizeof(p))).second);

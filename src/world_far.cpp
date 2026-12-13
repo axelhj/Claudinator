@@ -5,6 +5,8 @@
 #include "gen/lake_surface.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/metro_skyline.hpp"
+#include "gen/distant_building.hpp"
+#include "rng.hpp"
 
 #include "gen/forest.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -15,13 +17,99 @@
 #include <unordered_map>
 
 namespace world {
+namespace {
+
+int skylineMasses(town::District district) {
+    switch (district) {
+        case town::District::Downtown: return 3;
+        case town::District::Midtown: return 3;
+        case town::District::Commercial: return 2;
+        case town::District::InnerResidential: return 2;
+        case town::District::Industrial: return 2;
+        case town::District::Upscale: case town::District::Suburb: return 1;
+        default: return 0;
+    }
+}
+
+gen::BuildingType skylineType(town::District district, int index) {
+    if (district == town::District::Downtown && index < 2) return gen::BuildingType::HighRise;
+    if (district == town::District::Midtown && index == 0) return gen::BuildingType::HighRise;
+    if (district == town::District::Industrial) return gen::BuildingType::Warehouse;
+    if (district == town::District::Upscale || district == town::District::Suburb) return gen::BuildingType::Villa;
+    if (index % 2 == 0) return gen::BuildingType::Office;
+    return gen::BuildingType::Loft;
+}
+
+glm::vec2 skylineLot(gen::BuildingType type) {
+    switch (type) {
+        case gen::BuildingType::HighRise: return {260.0f, 320.0f};
+        case gen::BuildingType::Warehouse: return {360.0f, 230.0f};
+        case gen::BuildingType::Villa: return {84.0f, 112.0f};
+        case gen::BuildingType::Loft: return {140.0f, 180.0f};
+        default: return {160.0f, 205.0f};
+    }
+}
+
+void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarTile& tile) {
+    const glm::dvec2 origin = tile.origin(), end = origin + kFarTile[2];
+    std::vector<const town::DistrictTile*> districts;
+    for (const auto& [key, district] : plan.metro().districts()) {
+        const auto centre = town::layoutCentre(district.cell);
+        if (centre.x >= origin.x && centre.y >= origin.y && centre.x < end.x && centre.y < end.y &&
+            skylineMasses(district.use) > 0)
+            districts.push_back(&district);
+    }
+    std::sort(districts.begin(), districts.end(), [](const auto* a, const auto* b) {
+        return grid::pack(a->cell.x, a->cell.y) < grid::pack(b->cell.x, b->cell.y);
+    });
+    MeshBuilder mesh(out);
+    for (const auto* district : districts) {
+        const glm::dvec2 centre = town::layoutCentre(district->cell);
+        Rng placement(rng::hash(plan.seed(), 0xC17A, district->cell.x, district->cell.y));
+        const int count = skylineMasses(district->use);
+        for (int i = 0; i < count; ++i) {
+            const auto type = skylineType(district->use, i);
+            const double spread = type == gen::BuildingType::HighRise ? 460.0 : 650.0;
+            const glm::dvec2 at = centre + glm::dvec2(placement.uniform(-float(spread), float(spread)),
+                                                       placement.uniform(-float(spread), float(spread)));
+            if (plan.metro().builtCoverage(at) < .2f || plan.parkCoverage(at) > 0.55f || plan.waterReserved(at, 48.0)) continue;
+            const std::uint64_t seed = rng::hash(plan.seed(), 0xC17B, district->cell.x, district->cell.y, i);
+            const glm::vec2 half = skylineLot(type) * 0.5f;
+            const gen::Footprint lot{-half, half};
+            const auto model = gen::randomBuilding(type, seed, lot, 0);
+            gen::Placement building;
+            building.type = type;
+            building.seed = seed;
+            building.lot = lot;
+            building.footprint = gen::footprintOf(model);
+            const float angle = placement.uniform(0.0f, 6.2831853f);
+            building.forward = {std::sin(angle), std::cos(angle)};
+
+            const std::size_t first = out.size();
+            gen::addDistantBuilding(mesh, building);
+            const glm::vec2 local(float(at.x - origin.x), float(at.y - origin.y));
+            const glm::vec2 right(building.forward.y, -building.forward.x);
+            const float base = float(plan.island().ground(at));
+            for (std::size_t v = first; v < out.size(); ++v) {
+                const glm::vec3 p = out[v].pos;
+                const glm::vec2 xz = local + right * p.x + building.forward * p.z;
+                out[v].pos = {xz.x, p.y + base, xz.y};
+                const glm::vec3 n = out[v].normal;
+                out[v].normal = {right.x * n.x + building.forward.x * n.z, n.y,
+                                 right.y * n.x + building.forward.y * n.z};
+            }
+        }
+    }
+}
+
+}              
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
     constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f};
     forest = gen::canopyCoverage(plan, p);
     if (pitch > 64.0) {
-        // Filter area coverage before shading. A single sample can fall in a
-        // glade, making an entire kilometre of woodland read as grass.
+                                                                             
+                                                                       
         forest *= 2.0f;
         for (const glm::dvec2 offset : {glm::dvec2(-1, -1), {-1, 1}, {1, -1}, {1, 1}})
             forest += gen::canopyCoverage(plan, p + offset * (pitch * 0.32));
@@ -45,7 +133,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f,
                          0.0, nullptr, t.level == 0, &surface);
     if (out.empty()) return out;
-    // Tint and canopy on the grid points (skirts share their edge's).
+                                                                      
     struct Look {
         glm::vec3 tint;
         float paved, forest;
@@ -91,9 +179,13 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
-    if (t.level >= 2) return out;
-    // Both tile scales reuse the placement used by the streamed cells. At the
-    // broader scale a seeded subset retains the outline without dense blocks.
+    if (t.level == 2) {
+        addMetroMasses(out, plan, t);
+        return out;
+    }
+    if (t.level > 2) return out;
+                                                                              
+                                                                              
     const int blocks = int(size / town::kLayoutSize);
     const auto first = town::layoutAt(t.origin());
     std::vector<Vertex> buildings;
@@ -119,4 +211,4 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     return out;
 }
 
-}  // namespace world
+}                    

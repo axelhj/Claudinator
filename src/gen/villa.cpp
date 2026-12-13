@@ -1,7 +1,7 @@
-// Villa: an American suburban house. A low block of 1-2 storeys in pale siding (sometimes a
-// brick ground floor) under a low hipped or side-gabled roof, plain windows, a front door with
-// a concrete step, often an attached garage set back a little at one side (its own low roof,
-// a panelled door), a chimney now and then. Built facing +z round the house's centre.
+                                                                                            
+                                                                                               
+                                                                                             
+                                                                                      
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -28,7 +28,7 @@ Size houseSize(const VillaParams& p) {
     return {alongX ? p.box.size().x : p.box.size().y, alongX ? p.box.size().y : p.box.size().x};
 }
 
-// The garage in the canonical frame: x from x0 to x1, z from z0 to z1.
+                                                                       
 struct Garage {
     float x0, x1, z0, z1;
 };
@@ -45,7 +45,7 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
     return {glm::min(a, b), glm::max(a, b)};
 }
 
-}  // namespace
+}              
 
 VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     VillaParams p;
@@ -105,7 +105,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
     const Footprint house{{-hw, -hd}, {hw, hd}};
     facadeAround(m, house, f, 0, lod);
     const Surface trim{Material::TrimPaint, {0.93f, 0.92f, 0.88f}};
-    if (lod == 0) {  // corner boards, and boards along the roof's edges
+    if (lod == 0) {                                                     
         m.surface = trim;
         for (const Wall& w : footprintWalls(house.min, house.max, 0.0f)) {
             m.block(w.frame, {{0, 0}, {0.16f, H}}, 0.0f, 0.03f, kFront | kRight);
@@ -128,7 +128,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.surface = p.roof;
         m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, 0.45f * (g.x1 - g.x0) * 0.5f, false, 0.3f, &f.wall);
         m.roofTrim.reset();
-        if (lod < 2) {  // the door: white panels, grooves up close
+        if (lod < 2) {                                             
             const Frame fr{{g.x0, 0.0f, g.z1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
             const float gw = g.x1 - g.x0, dw = gw > 5.0f ? gw - 1.0f : gw - 0.8f, x0 = (gw - dw) * 0.5f;
             m.surface = {Material::TrimPaint, {0.93f, 0.93f, 0.9f}};
@@ -139,12 +139,12 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
             }
         }
     }
-    if (p.chimney) {  // on the end away from the garage, above the ridge
+    if (p.chimney) {                                                     
         const float x = -float(p.garageSide) * (hw - 0.7f);
         m.surface = {Material::Brick, {0.7f, 0.45f, 0.38f}};
         m.box({x, (H - 0.5f + H + rise + 0.9f) * 0.5f, -hd * 0.3f}, {0.45f, (rise + 1.4f) * 0.5f, 0.35f}, kNoBottom);
     }
-    if (lod < 2) {  // a concrete step at the front door (the middle bay)
+    if (lod < 2) {                                                       
         const Repeat rep = repeatAlong(s.w - 2.0f * f.corner, f.bay);
         const float x = -hw + f.corner + rep.centre(rep.count / 2);
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
@@ -165,4 +165,4 @@ std::vector<LocalBox> villaBoxes(const VillaParams& p) {
     return {placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + 0.45f * (g.x1 - g.x0) * 0.5f, g.z1})};
 }
 
-}  // namespace gen
+}                  

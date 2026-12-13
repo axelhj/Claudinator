@@ -16,7 +16,7 @@ void panel(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, g
 }
 
 void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool open, int lod) {
-    // Smooth breadth and sheer along the length of the hull.
+                                                             
     const std::array<glm::vec3, 5> sections{{
         {-0.50f, cargo ? 0.82f : 0.69f, 0.22f}, {-0.32f, 0.98f, 0.0f},
         {0.14f, 1.0f, 0.0f}, {0.38f, 0.73f, 0.25f}, {0.50f, 0.037f, 0.85f}}};
@@ -37,7 +37,7 @@ void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool ope
         const float x = side * size.beam * 0.5f * std::clamp(p.y, 0.037f, 1.0f) * breadth;
         return glm::vec3(x, y, p.x * size.length);
     };
-    constexpr std::array<int, 3> rings{7, 4, 2}, levels{5, 3, 2};  // subdivisions per span and per side of the waterline
+    constexpr std::array<int, 3> rings{7, 4, 2}, levels{5, 3, 2};                                                        
     const int n = 4 * rings[std::size_t(lod)], m = 2 * levels[std::size_t(lod)];
     const auto vertex = [&](float arc, float up, float side, Surface surface) {
         constexpr float e = 0.002f;
@@ -107,7 +107,7 @@ void cabin(MeshBuilder& m, glm::vec3 a, glm::vec3 half) {
     m.box(a + glm::vec3(0, half.y, 0), {half.x + 0.10f, 0.06f, half.z + 0.1f});
 }
 
-}  // namespace
+}              
 
 BoatSize boatSize(BoatKind kind) {
     switch (kind) {
@@ -182,4 +182,4 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
     }
 }
 
-}  // namespace gen
+}                  

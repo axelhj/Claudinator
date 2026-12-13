@@ -1,4 +1,4 @@
-// Shared diagonal knife stroke, with separate wind-up, cut and recovery.
+                                                                         
 #pragma once
 #include <glm/glm.hpp>
 namespace anim {
@@ -17,4 +17,4 @@ inline KnifePose knifePose(float phase) {
     const float t = 1 - ease((phase - .55f) / .45f);
     return {finish * t, .65f * t, .45f * t};
 }
-}  // namespace anim
+}                   

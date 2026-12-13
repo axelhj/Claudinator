@@ -37,4 +37,4 @@ inline double showcaseAirportGround(std::uint64_t seed, glm::dvec2 p) {
     return glm::mix(field.height, height, glm::smoothstep(0.0, 16.0, glm::length(outside)));
 }
 
-}  // namespace town
+}                   

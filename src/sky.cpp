@@ -91,7 +91,7 @@ void Sky::refresh(glm::vec3 eye, float cloudSeconds) {
     }
     glBindVertexArray(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    // Box-filtered mips stand in for a GGX prefilter: the sky is smooth and the sun disc is
-    // not in the map (pbr.frag lights the sun analytically).
+                                                                                            
+                                                             
     glGenerateTextureMipmap(envMap_.get());
 }

@@ -14,7 +14,7 @@
 
 namespace {
 
-// Wheels of a car standing still, relative to its body (front-left, front-right, ...).
+                                                                                       
 std::array<glm::mat4, 4> restingWheels(gen::Model m) {
     const gen::CarSpec s = gen::carSpec(m);
     std::array<glm::mat4, 4> w{};
@@ -27,7 +27,7 @@ std::array<glm::mat4, 4> restingWheels(gen::Model m) {
     return w;
 }
 
-}  // namespace
+}              
 
 Cars::~Cars() {
     driven_.clear();
@@ -50,7 +50,7 @@ void Cars::addCell(const gen::CellColliders& c) {
     for (const gen::Plant& plant : c.cars) {
         const glm::dvec3 slot(o.x + plant.pos.x, plant.pos.y, o.y + plant.pos.z);
         if (taken_.contains(slotKey(slot))) continue;
-        // A box round the whole car, its origin at the model's (on the ground).
+                                                                                
         const gen::CarSpec s = gen::carSpec(plant.model);
         JPH::RefConst<JPH::Shape> box = new JPH::BoxShape(phys::toJolt(s.half), 0.05f);
         JPH::RefConst<JPH::Shape> shape =
@@ -82,7 +82,7 @@ void Cars::dropCell(grid::CellCoord cell) {
 
 bool Cars::enter(glm::vec3 feet, float reach) {
     if (driving()) return false;
-    // Distance from the feet to the car's footprint, in the car's own frame.
+                                                                             
     const auto gap = [&](glm::vec3 pos, glm::quat rot, gen::Model m) {
         const glm::vec3 local = glm::conjugate(rot) * (feet - pos);
         const glm::vec3 h = gen::carHalfExtents(m);
@@ -112,7 +112,7 @@ bool Cars::enter(glm::vec3 feet, float reach) {
 }
 
 int Cars::promote(Parked p) {
-    // Replace the parked box with a wheeled body upright at the same heading.
+                                                                              
     JPH::BodyInterface& bi = world_.bodies();
     const glm::vec3 pos = phys::toGlm(bi.GetPosition(p.body));
     const glm::vec3 f = phys::toGlm(bi.GetRotation(p.body) * JPH::Vec3::sAxisZ());
@@ -129,7 +129,7 @@ int Cars::promote(Parked p) {
 
 void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint) {
     if (driving()) return;
-    // Ids apart from parked slots' keys (no slot to hide or fill).
+                                                                   
     driven_.push_back({std::move(vehicle), model, paint, (std::uint64_t(1) << 63) | ++adopted_, {}});
     driving_ = int(driven_.size()) - 1;
 }
@@ -144,7 +144,7 @@ glm::vec3 Cars::leave() {
 }
 
 void Cars::drive(const phys::DriveInput& in, float dt) {
-    for (std::size_t i = 0; i < driven_.size(); ++i)  // parked ones hold their handbrake
+    for (std::size_t i = 0; i < driven_.size(); ++i)                                     
         driven_[i].vehicle->drive(int(i) == driving_ ? in : phys::DriveInput{0.0f, 0.0f, true}, dt);
 }
 
@@ -182,8 +182,8 @@ void Cars::explode(Driven& d) {
     d.burnt = true;
     d.damage = 1.0f;
     const bool driven = driving() && &driven_[std::size_t(driving_)] == &d;
-    const glm::vec3 out = driven ? leave() : glm::vec3(0.0f);  // the driver is thrown out (Play)
-    // Up and over: a spin about a random level axis, the same for the same car.
+    const glm::vec3 out = driven ? leave() : glm::vec3(0.0f);                                    
+                                                                                
     const float a = float(rng::hash(d.slot, 0xB1A5) % 6283u) * 0.001f;
     const glm::vec3 axis(std::cos(a), 0.0f, std::sin(a));
     world_.bodies().AddLinearAndAngularVelocity(d.vehicle->id(), JPH::Vec3(0.0f, 7.5f, 0.0f), phys::toJolt(axis * 2.5f));
@@ -201,13 +201,13 @@ void Cars::fires(std::vector<fx::Source>& out) const {
         if (d.smoke < 0.0f) continue;
         const glm::vec3 h = gen::carHalfExtents(d.model);
         const glm::mat4 body = d.vehicle->body(1.0f);
-        const glm::vec3 engine(body * glm::vec4(0.0f, h.y * 1.6f, h.z * 0.6f, 1.0f));  // under the bonnet
+        const glm::vec3 engine(body * glm::vec4(0.0f, h.y * 1.6f, h.z * 0.6f, 1.0f));                     
         fx::Source s;
         s.at = glm::dvec3(engine);
         s.vel = d.vehicle->velocity();
         s.smoke = std::min(0.35f + d.smoke / kFireAfter, 1.0f);
         s.fire = d.smoke >= kFireAfter ? std::min((d.smoke - kFireAfter) / 1.5f, 1.0f) : 0.0f;
-        if (d.burnt) {  // the shell: the fire dies down over 25 s, the smoke thins a little
+        if (d.burnt) {                                                                      
             const float after = d.smoke - kFireAfter - kBurnTime;
             s.fire = std::max(0.6f - after / 25.0f * 0.6f, 0.0f);
             s.smoke = 0.7f;
@@ -259,7 +259,7 @@ void Cars::obstacles(std::vector<traffic::Obstacle>& out) const {
         const glm::vec2 f = glm::normalize(glm::vec2(v.joints[0][2].x, v.joints[0][2].z) + glm::vec2(0.0f, 1e-6f));
         out.push_back({glm::vec2(v.origin.x, v.origin.z), f, glm::vec2(0.0f), h.z, h.x, float(v.origin.y)});
     }
-    if (const phys::Vehicle* car = driven()) {  // the one driven moves
+    if (const phys::Vehicle* car = driven()) {                         
         const glm::vec3 vel = car->velocity();
         for (traffic::Obstacle& o : out)
             if (glm::distance(o.pos, glm::vec2(car->position().x, car->position().z)) < 0.01f) o.vel = {vel.x, vel.z};
@@ -281,7 +281,7 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
         add(d.model, d.paint, d.vehicle->body(alpha), d.vehicle->wheels());
         out.back().burnt = d.burnt;
         out.back().steer = d.vehicle->steering();
-        d.vehicle->wheelJoints(out.back().joints[0], &out.back().joints[1]);  // flat tyres
+        d.vehicle->wheelJoints(out.back().joints[0], &out.back().joints[1]);               
     }
     const JPH::BodyInterface& bi = world_.bodies();
     for (const auto& [k, list] : cells_)

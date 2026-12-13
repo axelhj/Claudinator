@@ -9,15 +9,15 @@ TEST_CASE("particles: smoke rises, drifts and grows; fire is short; both end onc
     Source s;
     s.at = {10.0, 2.0, 10.0};
     s.smoke = 1.0f;
-    for (int i = 0; i < 120; ++i) p.update({s}, {2.0f, 0.0f}, 1.0f / 60.0f);  // 2 s
+    for (int i = 0; i < 120; ++i) p.update({s}, {2.0f, 0.0f}, 1.0f / 60.0f);        
     const std::size_t smoke = p.all().size();
-    CHECK(smoke == doctest::Approx(2.0 * Particles::kSmokeRate).epsilon(0.1));  // by rate, not frame
+    CHECK(smoke == doctest::Approx(2.0 * Particles::kSmokeRate).epsilon(0.1));                       
     double y = 0.0, x = 0.0;
     float size = 0.0f;
     for (const Particle& q : p.all()) y += q.pos.y, x += q.pos.x, size = std::max(size, q.size);
-    CHECK(y / double(smoke) > 3.0);   // risen
-    CHECK(x / double(smoke) > 10.3);  // drifting downwind
-    CHECK(size > 1.2f);               // grown
+    CHECK(y / double(smoke) > 3.0);           
+    CHECK(x / double(smoke) > 10.3);                      
+    CHECK(size > 1.2f);                       
     for (const Particle& q : p.all()) CHECK(q.kind == Kind::Smoke);
 
     s.fire = 1.0f;
@@ -31,7 +31,7 @@ TEST_CASE("particles: smoke rises, drifts and grows; fire is short; both end onc
     CHECK(fire > 20);
     CHECK(p.all().size() <= Particles::kMax);
 
-    for (int i = 0; i < 7 * 60; ++i) p.update({}, {2.0f, 0.0f}, 1.0f / 60.0f);  // the source gone
+    for (int i = 0; i < 7 * 60; ++i) p.update({}, {2.0f, 0.0f}, 1.0f / 60.0f);                    
     CHECK(p.all().empty());
 }
 
@@ -43,16 +43,16 @@ TEST_CASE("particles: an explosion is a flash, a fireball flung out and black sm
     for (const Particle& q : p.all()) {
         (q.kind == Kind::Fire ? fire : smoke)++;
         big = std::max(big, q.size);
-        CHECK(q.vel.y > -0.1f);  // out and up, not into the ground
+        CHECK(q.vel.y > -0.1f);                                    
     }
     CHECK(fire >= 45);
     CHECK(smoke >= 30);
-    CHECK(big > 5.0f);  // the flash
+    CHECK(big > 5.0f);              
     for (int i = 0; i < 30; ++i) p.update({}, {}, 1.0f / 60.0f);
     double spread = 0.0;
     for (const Particle& q : p.all())
         if (q.kind == Kind::Fire) spread = std::max(spread, glm::length(q.pos - glm::dvec3(0.0, 1.0, 0.0)));
-    CHECK(spread > 2.0);  // flung out
+    CHECK(spread > 2.0);              
     for (int i = 0; i < 12 * 60; ++i) p.update({}, {}, 1.0f / 60.0f);
     CHECK(p.all().empty());
 }

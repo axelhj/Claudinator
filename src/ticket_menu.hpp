@@ -1,5 +1,5 @@
-// The ticket machine's numbered destination list. A selection identifies a region and an
-// in-region station; a negative station means the destination region's main station.
+                                                                                         
+                                                                                     
 #pragma once
 
 #include "plan.hpp"

@@ -26,7 +26,7 @@ std::vector<Cluster> bushClusters(Rng& r, float& size) {
     return out;
 }
 
-// A few twigs from the root up into each cluster (seen through the gaps between the leaves).
+                                                                                             
 void twigs(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, Rng& r) {
     const Brush bark{Material::Bark, {0.9f, 0.8f, 0.7f}, 0};
     for (const Cluster& c : clusters)
@@ -37,7 +37,7 @@ void twigs(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, Rng& r)
         }
 }
 
-}  // namespace
+}              
 
 std::vector<Vertex> roundBush(std::uint64_t seed, int lod) {
     if (lod > 0) return {};
@@ -59,7 +59,7 @@ std::vector<Vertex> azalea(std::uint64_t seed, int lod) {
     std::vector<Vertex> v;
     twigs(v, clusters, r);
     addCrown(v, clusters, shadeCentre, lod, seed, {kBroadleaf, {0.8f, 0.9f, 0.7f}, 12, 1.25f, 0.5f});
-    // Blossoms on the outside of each cluster (linear albedo).
+                                                               
     constexpr std::array<glm::vec3, 4> kColours{{{0.75f, 0.22f, 0.4f},
                                                  {0.8f, 0.78f, 0.74f},
                                                  {0.62f, 0.05f, 0.07f},
@@ -84,8 +84,8 @@ std::vector<Vertex> palmetto(std::uint64_t seed, int lod) {
         const glm::vec3 dir = h * std::cos(e) + glm::vec3(0, std::sin(e), 0);
         const glm::vec3 tip = dir * len;
         tube(v, {0, -0.1f, 0}, tip, 0.02f, 0.012f, 3, {Material::Bark, {1.2f, 1.1f, 0.8f}, 0});
-        // The fan: bottom middle on the stalk tip, spreading along the stalk, tipped back a
-        // little towards the sky.
+                                                                                            
+                                  
         const float size = r.uniform(0.9f, 1.25f);
         const glm::vec3 right = glm::normalize(glm::cross(dir, glm::vec3(0, 1, 0))) * (size * 0.5f);
         const glm::vec3 up = glm::normalize(dir + glm::vec3(0, 0.35f, 0)) * size;
@@ -103,8 +103,8 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-    // Close card planes cross to give the blades depth. Farther away an
-    // upright card faces the eye in pbr.vert with the same rooted silhouette.
+                                                                        
+                                                                              
     constexpr std::uint32_t kFaceEye = 64u;
     const bool billboard = lod == 1;
     const float h = r.uniform(0.34f, 0.5f), w = billboard ? 0.82f : 0.64f;
@@ -121,7 +121,7 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     return v;
 }
 
-// Shrink near the far edge like grass (pbr.vert): kNearOnly in the foliage id.
+                                                                               
 constexpr std::uint32_t kNearOnly = 128u;
 
 std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
@@ -132,7 +132,7 @@ std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
         v.pos *= glm::vec3(0.52f, 2.5f, 0.52f);
         v.color *= glm::vec3(0.71f, 0.99f, 0.69f);
     }
-    const Brush head{Material::Leaves, {0.63f, 0.40f, 0.20f}, kSolid | kNearOnly};
+    const Brush head{Material::Leaves, {0.63f, 0.40f, 0.20f}, kSolid | 32u};
     for (int i = 0; i < 6; ++i) {
         const float x = r.uniform(-0.15f, 0.15f), z = r.uniform(-0.15f, 0.15f);
         const glm::vec3 low(x, r.uniform(0.69f, 1.02f), z);
@@ -146,30 +146,35 @@ std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
 }
 
 std::vector<Vertex> cropStalks(std::uint64_t seed, int lod) {
-    if (lod > 0) return {};
+    if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-    for (int row = 0; row < 2; ++row)
-        for (int k = 0; k < 3; ++k) {  // along the row (two staggered cards) and one across it
+    for (int row = 0; row < (lod == 0 ? 2 : 1); ++row)
+        for (int k = 0; k < (lod == 0 ? 3 : 1); ++k) {                                                          
             const float z = float(row) * 0.6667f + (k == 2 ? 0.0f : (k == 0 ? -0.07f : 0.07f));
             const float half = k == 2 ? 0.25f : 0.55f, h = r.uniform(0.72f, 0.88f), x0 = k == 1 ? 0.2f : 0.0f;
             const glm::vec3 side = k == 2 ? glm::vec3(0, 0, half) : glm::vec3(half, 0, 0), c(x0, 0, z);
             const glm::vec3 out = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)));
             const glm::vec3 n = glm::normalize(glm::vec3(0, 1, 0) + 0.3f * out);
-            const Brush b{Material::Leaves, {1.55f, 1.35f, 1.45f}, kBlades | kNearOnly | (std::uint32_t(r.below(1u << 20)) << 8)};
+            const Brush b{Material::Leaves, {1.55f, 1.35f, 1.45f}, kBlades | 32u | (lod == 1 ? 64u : 0u) | (std::uint32_t(r.below(1u << 20)) << 8)};
             const glm::vec3 q[4] = {c - side + glm::vec3(0, -0.05f, 0), c + side + glm::vec3(0, -0.05f, 0),
                                     c + side + glm::vec3(0, h, 0), c - side + glm::vec3(0, h, 0)};
-            const glm::vec2 t[4] = {{0, 0}, {2, 0}, {2, 1}, {0, 1}};
+            const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
             for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], n, t[i], b);
         }
     return v;
 }
 
 std::vector<Vertex> cropHead(std::uint64_t seed, int lod) {
-    if (lod > 0) return {};
+    if (lod > 1) return {};
+    if (lod == 1) {
+        auto cards = cropStalks(seed, 1);
+        for (auto& v : cards) v.pos *= .35f;
+        return cards;
+    }
     Rng r(seed);
     std::vector<Vertex> v;
-    // The head: a squashed dome of solid leaf, 8 sides.
+                                                        
     const Brush head{Material::Leaves, {1.6f, 1.75f, 1.2f}, kSolid | kNearOnly};
     const float rad = 0.16f, h = 0.2f;
     const auto dome = [&](float a, float e) {
@@ -185,7 +190,7 @@ std::vector<Vertex> cropHead(std::uint64_t seed, int lod) {
                        glm::vec2(p.x, p.z) * 4.0f, head);
             }
         }
-    // Outer leaves: broad cards splayed round it.
+                                                  
     const Brush leaf{Material::Leaves, {1.3f, 1.5f, 1.05f}, kBroadleaf | kNearOnly | (std::uint32_t(r.below(1u << 20)) << 8)};
     for (int k = 0; k < 5; ++k) {
         const float a = float(k) * 2.0f * kPi / 5.0f + r.uniform(-0.3f, 0.3f);
@@ -199,4 +204,4 @@ std::vector<Vertex> cropHead(std::uint64_t seed, int lod) {
     return v;
 }
 
-}  // namespace gen
+}                  

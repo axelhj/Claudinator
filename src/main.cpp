@@ -1,6 +1,6 @@
-// town: window, GL 4.6 core context, input, ImGui overlay, main loop. Flags: options.hpp.
-// Controls (CLAUDE.md): click to capture the mouse (Esc frees it, menu.hpp) or hold the right
-// button to look; fly with WASD, Q/E, Shift, wheel = speed; Tab toggles third person, M the map, F5 shaders.
+                                                                                          
+                                                                                              
+                                                                                                             
 #include "app_window.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
@@ -34,7 +34,7 @@
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
-// Ask Optimus / PowerXpress laptops to run us on the discrete GPU.
+                                                                   
 extern "C" {
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
@@ -42,7 +42,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 namespace {
 using views::kViews;
 using views::View;
-constexpr long kShotSettleFrames = 3;           // frames after streaming goes idle
+constexpr long kShotSettleFrames = 3;                                              
 constexpr long kShotTimeoutFrames = 3000;
 bool run(const Options& opt) {
     const auto launched = std::chrono::steady_clock::now();
@@ -62,7 +62,7 @@ bool run(const Options& opt) {
     if (!window) return false;
     startUi(window, teardown.context);
     teardown.imgui = true;
-    // The town builds on a worker (Game is pure) while the renderer compiles and bakes.
+                                                                                        
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;
@@ -88,8 +88,8 @@ bool run(const Options& opt) {
         street->pose(camera);
     }
     const Camera viewCamera = camera;
-    Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);  // no device in automated runs
-    double dayClock = double(opt.time);  // seconds into the day (daylight.hpp)
+    Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);                                
+    double dayClock = double(opt.time);                                        
     Sounds sounds;
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
@@ -99,7 +99,7 @@ bool run(const Options& opt) {
         float yaw = camera.yaw;
         const auto at = Play::onSidewalk(game->world.plan(), street->focus(), yaw);
         game->play.spawn(at, yaw);
-    } else if (playing && opt.act == "watch") {  // out of the picture, 50 m behind the camera
+    } else if (playing && opt.act == "watch") {                                               
         const glm::vec2 t(view->target.x, view->target.z), back = glm::vec2(view->pos.x, view->pos.z) - t;
         const glm::vec2 at = glm::vec2(view->pos.x, view->pos.z) +
                              (glm::length(back) > 1.0f ? glm::normalize(back) : glm::vec2(0.0f, 1.0f)) * 50.0f;
@@ -112,13 +112,13 @@ bool run(const Options& opt) {
     }
     FrameStats stats;
     bool running = !quitAsked, shotOk = true;
-    bool captured = false;   // mouse captured by a left click; Esc releases
-    bool rightHeld = false;  // right button held over the scene
-    bool aimOn = false;      // aiming (right click toggles it while playing)
-    long settled = 0;  // consecutive frames with streaming idle (after the flyover)
-    float acted = 0.0f;  // s the --act has run since the player settled
-    float rode = 0.0f;   // --act train: s on the train
-    long shotFrom = 0;  // first frame the shot may be taken in
+    bool captured = false;                                                  
+    bool rightHeld = false;                                     
+    bool aimOn = false;                                                      
+    long settled = 0;                                                               
+    float acted = 0.0f;                                                 
+    float rode = 0.0f;                                 
+    long shotFrom = 0;                                         
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FadeCapture fadeCapture;
@@ -139,7 +139,7 @@ bool run(const Options& opt) {
                     if (tickets.open()) { if (!event.key.repeat) destination = tickets.key(event.key.key); break; }
                     if (playing && game->lift.key(play, event.key.key)) break;
                     if (event.key.key == SDLK_ESCAPE) {
-                        if (opt.menu()) {  // toggles the menu in game; the start menu stays
+                        if (opt.menu()) {                                                   
                             menu.open = !(menu.open && menu.inGame);
                             captured = false;
                         } else if (captured) {
@@ -150,7 +150,7 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
-                    if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))  // the free camera too
+                    if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))                        
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
@@ -165,7 +165,7 @@ bool run(const Options& opt) {
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
-                        // In a run, back to the player where they are; else a new spawn here.
+                                                                                              
                         if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.precisePosition().x, camera.precisePosition().z}, camera.yaw);
                     }
                     break;
@@ -173,8 +173,8 @@ bool run(const Options& opt) {
                     if ((uiMouse && !captured) || menu.open || tickets.open() || game->map.open()) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
-                    // Right button: aim on / off in play (one button at a time on a touchpad),
-                    // else held to look.
+                                                                                               
+                                         
                     if (event.button.button == SDL_BUTTON_RIGHT && captured && playing) aimOn = !aimOn;
                     else if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
@@ -228,14 +228,14 @@ bool run(const Options& opt) {
                                     renderer, world, play);
         if (fly == Fly::Warmup) {
             path.pose(camera, 0.0f);
-            if (world.idle() && !renderer.busy()) fly = Fly::Flying;  // as of the last frame
+            if (world.idle() && !renderer.busy()) fly = Fly::Flying;                         
         } else if (fly == Fly::Flying) {
             if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent)) {
                 report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;
             }
-        } else if (menu.open || tickets.open() || game->map.open()) {  // paused (the menu, the map)
+        } else if (menu.open || tickets.open() || game->map.open()) {                               
         } else if (!sceneVisible) {
             if (playing) {
                 play.update({}, glm::vec2(0.0f), dt, camera);
@@ -253,7 +253,7 @@ bool run(const Options& opt) {
                 demoCarHit(play, camera.yaw);
             phys::DriveInput drive = readDriveInput();
             const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
-            if (opt.act == "drive" || opt.act == "boat" || carView >= 0) {  // into the nearest car, then away
+            if (opt.act == "drive" || opt.act == "boat" || carView >= 0) {                                    
                 if (!play.driving() && !play.boating() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
                     play.setCarView(CarCamera::View(carView));
                 drive.throttle = 1.0f;
@@ -262,13 +262,13 @@ bool run(const Options& opt) {
             phys::FlightInput flight = readFlightInput();
             if (opt.act == "eyes" || opt.act == "fly-cockpit" || opt.act == "knife") play.setCarView(CarCamera::View::FirstPerson);
             if (opt.act.starts_with("knife")) play.selectWeapon(1);
-            if (opt.act == "fly" || opt.act == "fly-cockpit") {  // into the airfield's plane, full throttle, then up
+            if (opt.act == "fly" || opt.act == "fly-cockpit") {                                                      
                 if (!play.flying() && play.settled()) play.toggleCar();
                 flight.throttle = 1.0f;
                 const phys::Aircraft* a = play.plane();
-                flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)  // up, then nose down: forward
+                flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)                                
                                : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
-                if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);  // wings held level (let go, they stay as they are)
+                if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);                                                     
             }
             play.setFlight(flight);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
@@ -288,10 +288,10 @@ bool run(const Options& opt) {
             std::vector<glm::mat4> joints;
             std::vector<glm::dvec3> feetOf;
             std::vector<int> variants;
-            const bool talk = game->givers.talking() >= 0;  // the camera stands where the player is
+            const bool talk = game->givers.talking() >= 0;                                          
             if (playing && opt.act != "watch" && !talk && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
             if (playing) play.walkers(variants, feetOf, joints), game->givers.draws(variants, feetOf, joints);
-            if (opt.lineup)  // every variant in rows from the view's target on
+            if (opt.lineup)                                                    
                 lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
                        viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
                        opt.view.starts_with("player-face"));
@@ -314,7 +314,7 @@ bool run(const Options& opt) {
             }
         }
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;  // a plane outruns the colliders
+        acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;                                  
         openScriptedMap(*game, opt, acted);
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
@@ -323,7 +323,7 @@ bool run(const Options& opt) {
                       ? settled + 1 : 0;
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
-        else if (fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);  // flying
+        else if (fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);           
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
         speaker.pause(menu.open || tickets.open());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
@@ -349,20 +349,20 @@ bool run(const Options& opt) {
                     game->play.spawn(at, yaw);
                 }
                 sceneVisible = showImmediately; menu.open = false, menu.inGame = true;
-                continue;  // the old world's references are gone
+                continue;                                        
             }
             case MenuAction::Resume: menu.open = false; break;
             case MenuAction::Quit: running = false; break;
             case MenuAction::None: break;
         }
-        // The speedometer also in shots (the frame rate not, so checkpoints stay comparable).
+                                                                                              
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
         if (opt.shot.empty() || kmh) drawFps(stats, kmh, opt.shot.empty());
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         renderer.setDebugOff(opt.debugOff);
-        if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);  // shots keep the time they were given
+        if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);                                        
         renderer.setDaylight(dayclock::at(dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         if (opt.captureFades && fly == Fly::Flying) {
@@ -370,7 +370,7 @@ bool run(const Options& opt) {
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);  // a train comes at 42 s
+        const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);                          
         const bool streetDone = street && street->done();
         const bool mapReady = opt.act != "map" || game->map.captureReady();
         if (!opt.shot.empty() && mapReady && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout)) {
@@ -384,9 +384,9 @@ bool run(const Options& opt) {
         if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
     }
-    return shotOk && (!street || street->done());  // the renderer, then teardown
+    return shotOk && (!street || street->done());                                
 }
-}  // namespace
+}              
 int main(int argc, char** argv) {
     const std::optional<Options> opt = parseArgs(argc, argv);
     if (!opt) return 1;

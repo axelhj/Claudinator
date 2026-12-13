@@ -1,4 +1,4 @@
-// Compact regional cities grow along the persistent intercity highway network.
+                                                                               
 #pragma once
 #include "metro.hpp"
 #include "roads.hpp"
@@ -46,7 +46,7 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
 inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,
                               const std::vector<Town>& towns, grid::Bounds bounds,
                               const std::vector<Airfield>& fields) {
-    // Connect the primary compact cities to the same persistent road network.
+                                                                              
     for (const auto& city : layout.metros()) {
         std::vector<glm::dvec2> junctions;
         for (const auto& road : net.roads)
@@ -113,4 +113,4 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         net.roads.back().continental = true;
     }
 }
-}  // namespace town
+}                   

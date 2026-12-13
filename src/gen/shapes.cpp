@@ -8,13 +8,13 @@ namespace gen {
 namespace {
 constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
 const Surface kTyre{Material::Rubber, {0.12f, 0.12f, 0.12f}};
-}  // namespace
+}              
 
 void push(Out& out, glm::vec3 p, glm::vec3 n, const Surface& s) {
     out.push_back({p, n, {p.z, p.y}, s.tint, std::uint32_t(s.material), 0});
 }
 
-// A triangle facing away from `inside`, flat shaded.
+                                                     
 void tri(Out& out, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 inside, const Surface& s) {
     glm::vec3 n = glm::cross(b - a, c - a);
     if (glm::length(n) < 1e-9f) return;
@@ -23,7 +23,7 @@ void tri(Out& out, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 inside, cons
     for (const glm::vec3& p : {a, b, c}) push(out, p, n, s);
 }
 
-// A closed six-sided solid: corners 0-3 one end, 4-7 the other, in matching order.
+                                                                                   
 void hexa(Out& out, const std::array<glm::vec3, 8>& c, const Surface& s) {
     glm::vec3 mid(0.0f);
     for (const glm::vec3& p : c) mid += p / 8.0f;
@@ -34,8 +34,8 @@ void hexa(Out& out, const std::array<glm::vec3, 8>& c, const Surface& s) {
     }
 }
 
-// A wing, tail plane or fin on both sides (fin: x = 0, mirrored = false): root and tip chords
-// (front, back z) at their (x, y), each `t` thick across the surface (vertical: across x).
+                                                                                              
+                                                                                           
 void panel(Out& out, const Panel& p, const Surface& s, bool mirrored) {
     for (const float side : mirrored ? std::initializer_list<float>{1.0f, -1.0f} : std::initializer_list<float>{1.0f}) {
         const auto at = [&](glm::vec2 xy, float z, float t, float d) {
@@ -48,7 +48,7 @@ void panel(Out& out, const Panel& p, const Surface& s, bool mirrored) {
     }
 }
 
-// A square rod from a to b, w thick.
+                                     
 void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s) {
     const glm::vec3 d = glm::normalize(b - a);
     const glm::vec3 u = glm::normalize(glm::cross(d, std::abs(d.z) < 0.9f ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0))) * w;
@@ -56,7 +56,7 @@ void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s) {
     hexa(out, {a - u - v, a + u - v, a + u + v, a - u + v, b - u - v, b + u - v, b + u + v, b - u + v}, s);
 }
 
-// A smooth tube along z through elliptic sections, capped at both ends.
+                                                                        
 void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg) {
     const auto point = [&](const Ring& r, int i) {
         const float a = kTwoPi * float(i) / float(seg);
@@ -87,15 +87,15 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg) {
     }
 }
 
-// A wheel of radius r and half width w on the axle through c (along x).
+                                                                        
 void wheel(Out& out, glm::vec3 c, float r, float w) {
     const std::size_t first = out.size();
     tube(out, {{-w, 0.0f, r, r}, {w, 0.0f, r, r}}, kTyre, 10);
-    for (std::size_t i = first; i < out.size(); ++i) {  // axis z -> x (a proper turn)
+    for (std::size_t i = first; i < out.size(); ++i) {                                
         const glm::vec3 p = out[i].pos, n = out[i].normal;
         out[i].pos = c + glm::vec3(p.z, p.y, -p.x);
         out[i].normal = {n.z, n.y, -n.x};
     }
 }
 
-}  // namespace gen
+}                  

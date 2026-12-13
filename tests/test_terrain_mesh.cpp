@@ -13,7 +13,7 @@ using namespace gen;
 
 namespace {
 
-// Highest vertex at each z along the cell edge x = edgeX (skirts hang below the surface).
+                                                                                          
 std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
     std::map<float, float> out;
     for (const Vertex& p : v)
@@ -24,7 +24,7 @@ std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
     return out;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitched quad") {
     const terrain::Island island(42);
@@ -39,7 +39,7 @@ TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitc
                    [](glm::dvec2 p, double y, glm::vec3 normal) {
                        return Vertex{{float(p.x), float(y), float(p.y)}, normal, {}, {}, 0, 0};
                    });
-    // Cover the whole quad and look for each piece just above its terrain triangle.
+                                                                                    
     for (std::size_t k = 0; k < surface.quadOffsets[1]; ++k) {
         const auto p = v[k].pos;
         const auto matched = [&](const Vertex& q) {
@@ -57,7 +57,7 @@ TEST_CASE("ground: the plaza is level and joins the terrain smoothly") {
         const glm::dvec2 d(std::cos(a), std::sin(a));
         CHECK(island.ground(d * 30.0) == y);
         CHECK(island.ground(d * terrain::kPadRadius) == y);
-        for (double r = terrain::kPadRadius; r < 150.0; r += 1.0)  // no step anywhere
+        for (double r = terrain::kPadRadius; r < 150.0; r += 1.0)                     
             CHECK(std::abs(island.ground(d * (r + 0.5)) - island.ground(d * r)) < 0.1);
         CHECK(island.ground(d * 200.0) == island.height(d * 200.0));
     }
@@ -92,7 +92,7 @@ TEST_CASE("terrain mesh: finite, inside its cell, neighbours share their edge he
             CHECK(east == edgeHeights(mixed, 0.0f));
         }
     }
-    // Ground triangles face up.
+                                
     std::vector<Vertex> v;
     addTerrain(v, island, {1, 1}, 0);
     for (std::size_t i = 0; i < std::size_t(32 * 32 * 6); i += 3)
@@ -131,14 +131,14 @@ TEST_CASE("buildings stand on level pads on dry, gentle ground") {
                         const glm::vec2 l = glm::mix(p.footprint.min, p.footprint.max, q);
                         const glm::vec2 xz = p.centre + r * l.x + p.forward * l.y;
                         const double g = island.ground(o + glm::dvec2(xz));
-                        CHECK(g >= kMinPadGround - 0.5);  // centre is between samples
+                        CHECK(g >= kMinPadGround - 0.5);                              
                         CHECK(g <= p.base);
                         CHECK(g >= p.footing);
                     }
                 }
             }
-        CHECK(placed > 40);  // plots along streets, with gaps and empty lots
-        // Nothing at all is built in the sea in front of the beach.
+        CHECK(placed > 40);                                                  
+                                                                    
         const glm::dvec2 sea = island.beachDir() * (terrain::kBeachInland + 300.0);
         CHECK(planCell(plan, grid::cellAt(sea.x, sea.y)).empty());
     }

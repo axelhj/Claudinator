@@ -18,14 +18,14 @@ Obstacle obstacleOf(const phys::Vehicle& v) {
             {vel.x, vel.z}, v.spec().half.z, v.spec().half.x, b[3].y};
 }
 
-// True if world xz point p lies within the obstacle's box grown by `margin`.
+                                                                             
 bool inside(const Obstacle& o, glm::vec2 p, float margin) {
     const glm::vec2 d = p - o.pos, right(-o.forward.y, o.forward.x);
     return std::abs(glm::dot(d, o.forward)) < o.halfLength + 0.5f &&
            std::abs(glm::dot(d, right)) < o.halfWidth + margin;
 }
 
-}  // namespace
+}              
 
 Traffic::~Traffic() { cars_.clear(); }
 
@@ -37,7 +37,7 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
     s.forward = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     s.speed = v.forwardSpeed();
     s.upright = b[1].y > 0.5f;
-    // Walk the route ahead; the first point inside something is the gap.
+                                                                         
     Driver& d = c.driver;
     const float front = v.spec().half.z;
     for (float a = front + 0.5f; a < 40.0f && s.gap > 1e8f; a += 1.5f) {
@@ -56,7 +56,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
                      const std::vector<Obstacle>& others, float dt, bool deferSpawn) {
     if (!lanes_) return;
     const glm::vec2 me(player.x, player.z);
-    // Remove: far, ground gone, or wrecked a while and not close.
+                                                                  
     std::erase_if(cars_, [&](Car& c) {
         const glm::vec3 p = c.vehicle->position();
         const float dist = glm::distance(glm::vec2(p.x, p.z), me);
@@ -72,7 +72,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
     for (const Car& c : cars_) all.push_back(obstacleOf(*c.vehicle));
     all.insert(all.end(), others.begin(), others.end());
 
-    // The chase: hunt the player; caught after staying close.
+                                                              
     bool near = false, any = false;
     for (Car& c : cars_) {
         if (!c.chaser) continue;
@@ -95,7 +95,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
         Sense s = sense(c, all, int(i));
-        // Junctions: hold the next one when close; release what is behind.
+                                                                           
         const int node = c.driver.nextJunction();
         const auto& graph = *c.graph;
         const bool onLink = graph.lanes[std::size_t(c.driver.lane())].link;
@@ -116,7 +116,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
                 c.waiting += dt;
             }
         }
-        if (c.chaser || c.hostileDriver >= 0) s.gap = 1e9f;  // rams whatever is there
+        if (c.chaser || c.hostileDriver >= 0) s.gap = 1e9f;                           
         if (c.burning > 0.0f) {
             c.burning += dt;
             c.input = {.handbrake = true, .brake = true};
@@ -146,7 +146,7 @@ void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& 
 }
 
 void Traffic::setChase(bool on) {
-    if (on && !chase_) lost_ = 1e9f;  // the first chaser comes at once
+    if (on && !chase_) lost_ = 1e9f;                                   
     chase_ = on;
     if (!on) caught_ = 0.0f;
 }
@@ -180,7 +180,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         bool clear = true;
         for (const Obstacle& o : all) clear = clear && glm::distance(o.pos, glm::vec2(p)) > 15.0f;
         if (!clear) continue;
-        const auto h = lanes_->height(lane, p);  // the deck, not the street under it
+        const auto h = lanes_->height(lane, p);                                      
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
         if (view && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) continue;
@@ -214,7 +214,7 @@ std::optional<Traffic::Taken> Traffic::takeCar(glm::vec3 feet, float reach) {
     if (pick < 0) return std::nullopt;
     Car& c = cars_[std::size_t(pick)];
     const glm::mat4 b = c.vehicle->body(1.0f);
-    // The driver gets out on the car's +x side (as Cars::leave).
+                                                                 
     const glm::vec3 door = glm::vec3(b[3]) + glm::vec3(b[0]) * (gen::carHalfExtents(c.model).x + 0.6f);
     Taken t{std::move(c.vehicle), c.model, c.paint, glm::vec3(door.x, b[3].y, door.z), c.id};
     for (auto it = held_.begin(); it != held_.end();) it = it->second == c.id ? held_.erase(it) : std::next(it);
@@ -296,4 +296,4 @@ void Traffic::obstacles(std::vector<Obstacle>& out) const {
     for (const Car& c : cars_) out.push_back(obstacleOf(*c.vehicle));
 }
 
-}  // namespace traffic
+}                      

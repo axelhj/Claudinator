@@ -11,7 +11,7 @@ constexpr float kDt = 1.0f / float(kRate);
 
 float decay(float t, float tau) { return std::exp(-t / tau); }
 
-}  // namespace
+}              
 
 void OneShot::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
@@ -27,7 +27,7 @@ float Gunshot::sample(float t) {
     const float n = noise();
     const float crack = n * decay(t, 0.006f) * 0.9f;
     const float boom = boom_(n, 900.0f) * decay(t, 0.09f) * 1.6f;
-    phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * pitch_ * kDt;  // a thud sweeping down
+    phase_ += kTwoPi * (45.0 + 90.0 * std::exp(-t / 0.05)) * pitch_ * kDt;                         
     const float thud = float(std::sin(phase_)) * decay(t, 0.12f) * 0.45f;
     const float tail = tail_(n, 500.0f) * decay(t, 0.3f) * 0.35f * std::min(t / 0.02f, 1.0f);
     return std::clamp(crack + boom + thud + tail, -1.0f, 1.0f);
@@ -77,8 +77,8 @@ Step::Step(std::uint64_t seed, float weight) : OneShot(seed, 0.22f) {
     scuffAt_ = r.uniform(0.025f, 0.05f);
 }
 
-// A padded heel: a low sine dropping a little and muffled noise, both soft at the onset; then
-// a faint scuff of the sole (noise between about 600 Hz and 2.5 kHz).
+                                                                                              
+                                                                      
 float Step::sample(float t) {
     const float n = noise(), attack = std::min(t / 0.006f, 1.0f);
     phase_ += kTwoPi * heel_ * (0.8 + 0.2 * std::exp(-t / 0.03)) * kDt;
@@ -106,11 +106,11 @@ void Engine::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
         rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
         loadNow_ += (load_ - loadNow_) * 0.0004f;
-        const double f = rpmNow_ / 60.0 * 2.0 * detune_;  // four cylinders: two firings a turn
+        const double f = rpmNow_ / 60.0 * 2.0 * detune_;                                       
         phase_ += kTwoPi * f * kDt;
         if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
         const double p = phase_;
-        // The firing pulses, and a rumble (the half order) that grows under load.
+                                                                                  
         const float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
                               (0.3 + 0.35 * loadNow_) * std::sin(0.5 * p));
         const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
@@ -127,7 +127,7 @@ void Squeal::render(float* out, int n) {
         phase_ += kTwoPi * (hz_ + 35.0 * std::sin(wobble_)) * kDt;
         const float tone = float(std::sin(phase_) + 0.3 * std::sin(2.0 * phase_));
         const float n0 = noise_.uniform(-1.0f, 1.0f);
-        const float hiss = a_(n0, 3000.0f) - b_(n0, 1200.0f);  // a band of noise
+        const float hiss = a_(n0, 3000.0f) - b_(n0, 1200.0f);                    
         out[i] = std::clamp((tone * 0.5f + hiss * 0.8f) * level_ * 0.45f, -1.0f, 1.0f);
     }
 }
@@ -139,9 +139,9 @@ void Rumble::render(float* out, int n) {
         v_ += (speed_ - v_) * 0.00005f;
         const float pace = std::clamp(v_ / 83.0f, 0.0f, 1.0f);
         const float n0 = noise_.uniform(-1.0f, 1.0f);
-        const float roll = a_(n0, 120.0f + 500.0f * pace) * 2.2f;  // low, brighter with speed
+        const float roll = a_(n0, 120.0f + 500.0f * pace) * 2.2f;                             
         const float hiss = n0 - b_(n0, 2500.0f);
-        beat_ += kTwoPi * (v_ / 25.0f) * kDt;  // a bogie over the joints once a car length
+        beat_ += kTwoPi * (v_ / 25.0f) * kDt;                                              
         const float thud = 0.75f + 0.25f * float(std::sin(beat_));
         whine_ += kTwoPi * (200.0 + 900.0 * pace) * kDt;
         const float tone = float(std::sin(whine_)) * 0.08f;
@@ -150,4 +150,4 @@ void Rumble::render(float* out, int n) {
     }
 }
 
-}  // namespace audio
+}                    

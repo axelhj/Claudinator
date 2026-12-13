@@ -7,9 +7,9 @@
 namespace {
 
 constexpr int kSides = 24;
-constexpr float kGlow = 4.0f;  // HDR brightness of the light
+constexpr float kGlow = 4.0f;                                
 
-// A vertical band round `c`, r out, from y0 to y1 (alpha a0 at the bottom, a1 at the top).
+                                                                                           
 void band(std::vector<glm::vec4>& v, glm::vec3 c, float r, float y0, float y1, glm::vec3 colour, float a0,
           float a1) {
     const auto vert = [&](float angle, float rr, float y, float a) {
@@ -35,7 +35,7 @@ void annulus(std::vector<glm::vec4>& v, glm::vec3 c, float r0, float r1, glm::ve
     }
 }
 
-}  // namespace
+}              
 
 void Markers::draw(const glm::mat4& viewProj, glm::dvec3 renderOrigin, double seconds, GLuint emptyVao) {
     if (!program || markers_.empty()) return;
@@ -49,7 +49,7 @@ void Markers::draw(const glm::mat4& viewProj, glm::dvec3 renderOrigin, double se
             annulus(verts_, c, r - 0.35f, r, m.colour, 0.8f);
             band(verts_, c, 0.5f, 0.0f, 120.0f, m.colour, 0.5f, 0.0f);
         } else {
-            band(verts_, c, 0.35f, 2.3f, 6.0f, m.colour, 0.7f * pulse, 0.0f);  // a glow over the giver's head
+            band(verts_, c, 0.35f, 2.3f, 6.0f, m.colour, 0.7f * pulse, 0.0f);                                 
             annulus(verts_, c, 0.9f, 1.3f, m.colour, 0.6f);
         }
     }

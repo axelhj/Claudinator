@@ -4,9 +4,9 @@
 
 namespace {
 
-constexpr int kMaxDepth = 8;  // also catches include cycles
+constexpr int kMaxDepth = 8;                                
 
-// If `line` is `#include "name"` (leading spaces allowed), stores name and returns true.
+                                                                                         
 bool parseInclude(const std::string& line, std::string& name) {
     const size_t start = line.find_first_not_of(" \t");
     if (start == std::string::npos || line.compare(start, 8, "#include") != 0) return false;
@@ -36,8 +36,8 @@ bool expand(const std::string& name, const ShaderLoader& load, int depth, Shader
     std::string line, include;
     for (int lineNo = 1; std::getline(in, line); ++lineNo) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        // An included file's #version is the includer's already (a shader can include another
-        // whole shader to make a variant of it).
+                                                                                              
+                                                 
         if (depth > 0 && line.rfind("#version", 0) == 0) line.clear();
         if (!parseInclude(line, include)) {
             out.text += line;
@@ -50,7 +50,7 @@ bool expand(const std::string& name, const ShaderLoader& load, int depth, Shader
     return true;
 }
 
-}  // namespace
+}              
 
 std::optional<ShaderSource> expandIncludes(const std::string& name, const ShaderLoader& load,
                                            std::string& error) {

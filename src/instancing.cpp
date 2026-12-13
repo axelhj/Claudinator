@@ -19,7 +19,7 @@ gl::Buffer makeBuffer(const void* data, std::size_t bytes, GLbitfield flags = 0)
     return gl::Buffer(id);
 }
 
-}  // namespace
+}              
 
 void setPackedVertexFormat(GLuint vao) {
     glEnableVertexArrayAttrib(vao, 0);
@@ -62,7 +62,7 @@ void Instancing::init() {
     glCreateVertexArrays(1, &id);
     vao_ = gl::VertexArray(id);
     setPackedVertexFormat(id);
-    for (GLuint a : {6u, 7u}) {  // gen::Instance: xyz + yaw, tint + scale
+    for (GLuint a : {6u, 7u}) {                                           
         glEnableVertexArrayAttrib(id, a);
         glVertexArrayAttribFormat(id, a, 4, GL_FLOAT, GL_FALSE,
                                   a == 6 ? offsetof(gen::Instance, pos) : offsetof(gen::Instance, tint));
@@ -112,7 +112,7 @@ void Instancing::uploadCell(grid::CellCoord cell, int lod, const gen::Instances&
             leaving_[key] = std::move(it->second);
         }
         cells_.erase(it);
-        fade = false;  // a set replaced: the new one shows at once (or the old fades out)
+        fade = false;                                                                     
     }
     if (!has) return;
     const glm::dvec2 o = grid::cellOrigin(cell);
@@ -157,17 +157,21 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
                          glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
                          float weight, Only only, Counts& counts) const {
-    if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;  // no shadows past 1 km
+    if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;                         
     const glm::vec3 offset(s.origin - renderOrigin);
     bool bound = false;
     for (const gen::InstanceGroup& g : s.instances.groups) {
         if (shadowPass && !gen::castsShadow(g.model)) continue;
-        // Nearest and farthest instance position the group can hold (xz).
+                                                                          
         const glm::vec2 e(eye.x, eye.z), lo(g.lo.x + offset.x, g.lo.z + offset.z),
             hi(g.hi.x + offset.x, g.hi.z + offset.z);
         const float d = glm::length(e - glm::clamp(e, lo, hi));
         const float far = glm::length(glm::max(glm::abs(e - lo), glm::abs(e - hi)));
-        if (gen::isGrass(g.model) && d > gen::kGrassFar) continue;
+        const bool crop = g.model == gen::Model::CropStalks || g.model == gen::Model::CropHead;
+        const bool shrub = g.model >= gen::Model::BushA && g.model <= gen::Model::PalmettoB;
+        if (gen::isGrass(g.model) && d > (crop ? 250.0f : gen::kGrassFar)) continue;
+        if (shrub && d > 450.0f) continue;
+        glUniform2f(loc.visibility, shrub ? 320.0f : 0.0f, shrub ? 450.0f : 0.0f);
         const bool tree = gen::hasImpostor(g.model);
         const int cellDither = dither;
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
@@ -177,20 +181,20 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : tree ? 35.0f : gen::kPlantFade;
         const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
         const bool thinTrees = tree && !shadowPass;
-        // Cell fades use a single mesh. Between fades, instance distances dither across
-        // either tree boundary. A 64 m group cannot overlap both tree boundaries.
+                                                                                        
+                                                                                  
         const bool wantNear = cellDither == 0 && s.lod == 0 && d < nearMesh + band;
         const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && (cellDither ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
         const bool wantMid = (tree || s.lod < 2) && (cellDither != 0 || s.lod > 0 || far > nearMesh - band) &&
                              (!thinTrees || (cellDither ? !wantCoarse : d < gen::kTreeFar + band));
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
-            const int lod = k / kParts, part = k % kParts;  // each LOD: opaque part, cut-outs, car glass
+            const int lod = k / kParts, part = k % kParts;                                               
             if (!(lod == 0 ? wantNear : lod == 1 ? wantMid : wantCoarse)) continue;
             const ModelMesh& mm = models_[std::size_t(g.model)][std::size_t(lod)][std::size_t(part)];
             if (mm.count == 0) continue;
-            // Box of every instance: positions grown by the model's reach at the largest scale
-            // (yaw turns it, so xz takes the larger of the model's xz extents).
+                                                                                               
+                                                                                
             const glm::vec3 a = glm::abs(mm.bounds.min), b = glm::abs(mm.bounds.max);
             const float r = std::max(std::max(a.x, b.x), std::max(a.z, b.z)) * g.maxScale;
             const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
@@ -203,7 +207,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             }
             const int mode = cellDither != 0 ? cellDither : crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
-            if (part == 2 && shadowPass) continue;  // the sun shines through car glass
+            if (part == 2 && shadowPass) continue;                                     
             const bool glass = part == 2;
             if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
                 continue;
@@ -229,7 +233,8 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     const cull::Frustum f = cull::frustum(viewProj);
     const GLuint p = program.get();
     const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uDither"),
-                        glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange")};
+                        glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange"),
+                        glGetUniformLocation(p, "uPlantVisibility")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
     const std::size_t bends = std::min(bends_.size(), kBends);
@@ -254,6 +259,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     glUniform1i(instancedLoc, 0);
     glUniform1i(bendCount, 0);
     glUniform1i(loc.dither, 0);
+    glUniform2f(loc.visibility, 0, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;
 }

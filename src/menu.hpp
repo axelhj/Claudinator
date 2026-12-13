@@ -1,6 +1,6 @@
-// The start menu (ImGui, app only): a crude screen over the town. New game (with the seed typed
-// in, or a random one), resume a game in progress, quit. Esc in the game opens it again; Esc in
-// the menu resumes. --no-menu (and scripted runs) never show it.
+                                                                                                
+                                                                                                
+                                                                 
 #pragma once
 
 #include "rng.hpp"
@@ -17,18 +17,18 @@ enum class MenuAction { None, NewGame, Resume, Quit };
 
 struct Menu {
     bool open = false;
-    bool inGame = false;   // a game is running (Resume shown)
-    bool trophy = false;   // this seed's missions are all passed (the cup shows)
+    bool inGame = false;                                      
+    bool trophy = false;                                                         
     char seedText[16] = "42";
 
     void setSeed(std::uint32_t seed) { std::snprintf(seedText, sizeof seedText, "%u", unsigned(seed)); }
-    // Typed digits past 32 bits clamp to the largest seed.
+                                                           
     std::uint32_t seed() const {
         const unsigned long long v = std::strtoull(seedText, nullptr, 10);
         return v > 0xFFFFFFFFull ? 0xFFFFFFFFu : std::uint32_t(v);
     }
 
-    // Draws the menu if open; `ticks` (any changing number) seeds the random button.
+                                                                                     
     MenuAction draw(std::uint64_t ticks) {
         if (!open) return MenuAction::None;
         const ImGuiIO& io = ImGui::GetIO();
@@ -43,7 +43,7 @@ struct Menu {
             ImGui::TextUnformatted("town");
             ImGui::SetWindowFontScale(1.0f);
             ImGui::TextDisabled("a procedural coastal town");
-            if (trophy) {  // the cup, top right of the window
+            if (trophy) {                                     
                 const ImVec2 w = ImGui::GetWindowPos();
                 hud::cup(ImGui::GetWindowDrawList(), {w.x + ImGui::GetWindowWidth() - 40.0f, w.y + 62.0f}, 50.0f);
             }

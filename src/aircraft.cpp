@@ -15,23 +15,23 @@ namespace phys {
 namespace {
 
 constexpr float kG = 9.81f;
-constexpr float kAlpha0 = 0.04f, kStall = 0.3f;  // rad: lift at zero angle of attack; the stall
-constexpr float kLiftAt = 0.16f;  // angle of attack (+ kAlpha0) that holds the weight at take-off speed
-constexpr float kRest = 0.35f;    // of the strut: compressed by the weight
-constexpr float kGearTime = 2.0f; // s to raise or lower it
-constexpr float kNoseShare = 0.12f;  // of the weight on the nose wheel
+constexpr float kAlpha0 = 0.04f, kStall = 0.3f;                                                 
+constexpr float kLiftAt = 0.16f;                                                                        
+constexpr float kRest = 0.35f;                                             
+constexpr float kGearTime = 2.0f;                          
+constexpr float kNoseShare = 0.12f;                                    
 
 float maxG(gen::Craft c) { return c == gen::Craft::Fighter ? 9.0f : c == gen::Craft::Jet ? 3.5f : 4.5f; }
 
-}  // namespace
+}              
 
 Aircraft::Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::dvec3 pos, float yaw)
     : world_(world), island_(island), craft_(craft), spec_(gen::craftSpec(craft)) {
     JPH::StaticCompoundShapeSettings shape;
     shape.AddShape(toJolt(spec_.hullCentre), JPH::Quat::sIdentity(), new JPH::BoxShape(toJolt(spec_.hullHalf), 0.05f));
     shape.AddShape(toJolt(spec_.wingCentre), JPH::Quat::sIdentity(), new JPH::BoxShape(toJolt(spec_.wingHalf), 0.05f));
-    // Keep the longitudinal balance on the undercarriage and bank around the fuselage
-    // near the wing root.
+                                                                                      
+                          
     const JPH::RefConst<JPH::Shape> boxes = shape.Create().Get();
     const JPH::RefConst<JPH::Shape> placed =
         JPH::OffsetCenterOfMassShapeSettings(toJolt(rollCentre()) - boxes->GetCenterOfMass(), boxes).Create().Get();
@@ -80,7 +80,7 @@ glm::dvec3 Aircraft::door() const {
 }
 
 float Aircraft::groundAt(glm::dvec3 p) const {
-    const float h = std::max(float(island_.ground({p.x, p.z})), 0.0f);  // the sea's surface too
+    const float h = std::max(float(island_.ground({p.x, p.z})), 0.0f);                          
     return std::max(h, world_.groundBelow(p.x, p.z, p.y + 0.5f, h - 1.0f));
 }
 
@@ -108,7 +108,7 @@ void Aircraft::afterStep() {
     prev_ = cur_;
     cur_ = read();
     const glm::vec3 v = velocity();
-    // Something hit hard: far more speed lost in a step than any force here can take.
+                                                                                      
     if (glm::length(v - lastVel_ - glm::vec3(0.0f, -kG * World::kStep, 0.0f)) > kCrashStop) crashed_ = true;
     altitude_ = cur_.pos.y - std::max(float(island_.ground({cur_.pos.x, cur_.pos.z})), 0.0f);
     wheels_ = 0;
@@ -135,7 +135,7 @@ void Aircraft::gearForces() {
     if (glm::length(fwd) < 0.1f) return;
     fwd = glm::normalize(fwd);
     const float speed = glm::length(velocity());
-    const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));  // right: toward -x
+    const float steer = heli() ? 0.0f : -in_.rudder * .74f / (1.0f + (speed / 19.0f) * (speed / 19.0f));                     
     for (int i = 0; i < gen::kCraftWheels; ++i) {
         const Leg& l = legs[i];
         const float sag = flat(i) ? gen::craftWheel(spec_, i).radius * (1.0f - kFlatRadius) : 0.0f;
@@ -207,7 +207,7 @@ void Aircraft::probes() {
         const float pen = groundAt(w) - w.y;
         if (pen <= 0.0f) continue;
         glm::vec3 v = velocity();
-        // The tail (probe 1) may scrape on a take-off or landing; anything else fast is a crash.
+                                                                                                 
         if ((i != 1 && glm::length(v) > kCrashScrape) || v.y < -4.0f) crashed_ = true;
         cur_.pos.y += pen;
         bi.SetPosition(body_, JPH::RVec3(cur_.pos.x, cur_.pos.y, cur_.pos.z), JPH::EActivation::Activate);
@@ -242,25 +242,25 @@ void Aircraft::aero() {
         const float extra = 4.0f * std::min(a, 0.6f) * std::min(a, 0.6f) + 0.15f * gear_ + (in_.brake && wheels_ == 0 ? 1.5f : 0.0f);
         const float idle = (1.0f - throttle_) * (1.0f - throttle_);
         f -= vh * (cd * speed * speed * (1.0f + extra + 1.55f * idle) + .073f * idle * m * speed);
-        f -= left * std::clamp(kLift * 0.3f * vl.x * speed, -most, most);  // the keel
+        f -= left * std::clamp(kLift * 0.3f * vl.x * speed, -most, most);             
 
-        // The controls: turn rates, held when let go.
+                                                      
         const float eff = std::min(speed * speed / (spec_.vTakeoff * spec_.vTakeoff), 1.0f);
-        // The nose turns no faster than the lift can turn the path (with a little to spare to
-        // reach it), the rudder less; the keel weathervanes it into the wind.
+                                                                                              
+                                                                              
         const float rate = maxG(craft_) * kG / speed;
         const float fast = glm::smoothstep(spec_.vTakeoff * 1.7f, spec_.vMax, speed);
-        // The control surface eases toward neutral. The tail and existing yaw
-        // rate then settle the sideslip without an abrupt opposing command.
+                                                                              
+                                                                            
         rudder_ += (in_.rudder - rudder_) * (1.0f - std::exp(-2.2f * World::kStep));
         const float wantSlip = rudder_ * glm::mix(.34f, .15f, fast) * (1.0f - .28f * std::abs(in_.pitch));
         const float yaw = std::clamp(2.3f * (beta - wantSlip), -1.03f * rate, 1.03f * rate);
         glm::vec3 target(std::clamp(-in_.pitch * spec_.pitchRate, -1.3f * rate, 1.3f * rate),
                          yaw, in_.roll * spec_.rollRate);
-        if (alpha > kStall * 0.85f) target.x += (alpha - kStall * 0.85f) * 4.0f;  // the nose drops near the stall
+        if (alpha > kStall * 0.85f) target.x += (alpha - kStall * 0.85f) * 4.0f;                                  
         if (alpha < -0.2f) target.x -= (-0.2f - alpha) * 4.0f;
-        target *= eff;  // let go, it holds its attitude
-        if (wheels_ > 0) target.x *= 0.35f;  // rotate gently on the wheels
+        target *= eff;                                  
+        if (wheels_ > 0) target.x *= 0.35f;                                
         glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
         const float k = std::min(1.0f, 5.0f * eff * World::kStep);
         if (wheels_ == 0) {
@@ -296,15 +296,15 @@ void Aircraft::rotor() {
     if (settling) want = -1.65f;
     const float lift = std::clamp(m * (kG + (want - v.y) * 2.0f), 0.0f,
                                   m * kG * (settling ? .74f : 2.2f)) * throttle_ * throttle_;
-    glm::vec3 f = up * (lift / std::max(up.y, 0.5f));  // the vertical part holds; tilted, it pulls along
+    glm::vec3 f = up * (lift / std::max(up.y, 0.5f));                                                    
     const float speed = glm::length(vh), linear = 0.01f * m;
     const float cd = (m * kG * std::tan(tilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
     const float coasting = glm::smoothstep(.2f, .9f, -command);
     f -= vh * (cd * speed + linear + .24f * coasting * m);
     bi.AddForce(body_, toJolt(f));
     if (wheels_ > 0) return;
-    // Body-axis cyclic rates retain their direction past vertical and inverted.
-    // Close to the ground, keep attitude control for takeoff and landing.
+                                                                                
+                                                                          
     const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
     const float bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
     const auto rate = [&](float stick, float angle, float sign) {
@@ -320,4 +320,4 @@ void Aircraft::rotor() {
     bi.SetAngularVelocity(body_, toJolt(q * w));
 }
 
-}  // namespace phys
+}                   

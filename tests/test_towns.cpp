@@ -13,8 +13,8 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const town::Plan& plan = planOf(seed);
         const auto& towns = plan.towns();
         const auto& hoods = plan.hoods();
-        REQUIRE(towns.size() >= 4);  // the home town and at least three more
-        CHECK(towns.size() <= std::size_t(town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages) + 2);  // + home, a twin
+        REQUIRE(towns.size() >= 4);                                          
+        CHECK(towns.size() <= std::size_t(town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages) + 2);                   
         int far = 0, unlinked = 0, bridged = 0, villages = 0, farVillages = 0, cities = 0, farCities = 0, twins = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
@@ -27,7 +27,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
             if (tw.far) {
                 ++far;
                 farVillages += tw.village;
-                CHECK(plan.island().farShore(tw.centre) > 300.0);  // on the second island
+                CHECK(plan.island().farShore(tw.centre) > 300.0);                         
             } else if (tw.village) {
                 ++villages;
             } else if (tw.city) {
@@ -37,10 +37,10 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 CHECK(d <= town::kTownMax);
             }
             CHECK(plan.island().shore(tw.centre) > 300.0);
-            for (std::size_t o = 1; o < t; ++o)  // (a twin city: its metropolis's first, kTwinSpacing off)
+            for (std::size_t o = 1; o < t; ++o)                                                            
                 CHECK(glm::length(tw.centre - towns[o].centre) >=
                       (tw.twin && o == t - 1 ? town::kTwinSpacing - 1.0 : tw.village ? town::kVillageSpacing : town::kTownSpacing));
-            if (tw.twin) {  // linked to the city before it, their neighbourhoods meeting
+            if (tw.twin) {                                                               
                 ++twins;
                 CHECK(tw.linkedTo == int(t) - 1);
                 CHECK(towns[t - 1].city);
@@ -49,9 +49,9 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 for (int a = tw.firstHood; a < tw.firstHood + tw.hoods; ++a)
                     for (int b = towns[t - 1].firstHood; b < towns[t - 1].firstHood + towns[t - 1].hoods; ++b)
                         gap = std::min(gap, glm::length(hoods[std::size_t(a)].centre - hoods[std::size_t(b)].centre));
-                CHECK(gap < 700.0);  // neighbourhoods reach 330 m, downtowns 340 m
+                CHECK(gap < 700.0);                                                
             }
-            if (tw.city) {  // a downtown with a grid core, and neighbourhoods round it
+            if (tw.city) {                                                             
                 (tw.far ? farCities : cities) += 1;
                 CHECK(hoods[std::size_t(tw.firstHood)].zone == grid::Zone::Downtown);
                 CHECK(hoods[std::size_t(tw.firstHood)].centreReach > 0.0);
@@ -62,16 +62,16 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 for (std::size_t o = 1; o < t; ++o)
                     if (towns[o].city && !(tw.twin && o == t - 1)) CHECK(glm::length(tw.centre - towns[o].centre) >= town::kCitySpacing);
             }
-            if (tw.village) {  // one neighbourhood of narrow streets, no parking
+            if (tw.village) {                                                    
                 CHECK(tw.hoods == 1);
                 CHECK(hoods[std::size_t(tw.firstHood)].village);
             }
-            if (tw.linkedTo < 0) {  // none: only were the strait unbridgeable
+            if (tw.linkedTo < 0) {                                            
                 CHECK(tw.route.empty());
                 ++unlinked;
                 continue;
             }
-            // The island's first comes from the mainland over the strait's bridge.
+                                                                                   
             CHECK((towns[std::size_t(tw.linkedTo)].far == tw.far) != tw.bridged);
             if (tw.bridged) {
                 ++bridged;
@@ -79,11 +79,11 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                 CHECK(tw.city);
             }
             CHECK((std::size_t(tw.linkedTo) < t || tw.bridged));
-            // Its route: from the linked town's centre to its own, on dry land all the way.
+                                                                                            
             REQUIRE(tw.route.size() >= 2);
             CHECK(glm::length(tw.route.front() - towns[std::size_t(tw.linkedTo)].centre) < 1e-6);
             CHECK(glm::length(tw.route.back() - tw.centre) < 1e-6);
-            bool across = false;  // between the bridge's ends
+            bool across = false;                              
             for (std::size_t k = 1; k < tw.route.size(); ++k) {
                 across = across || (tw.bridged && tw.route[k - 1] == tw.bridgeA);
                 if (tw.bridged && tw.route[k - 1] == tw.bridgeB) across = false;
@@ -91,7 +91,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
                     CHECK(plan.island().shore(glm::mix(tw.route[k - 1], tw.route[k], f)) > 0.0);
             }
         }
-        // One road per link: a highway to a town, a country road to a village, airfield or harbour.
+                                                                                                    
         int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
@@ -107,15 +107,15 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const auto localAirfields = std::count_if(plan.airfields().begin(), plan.airfields().end(),
                                                   [](const town::Airfield& a) { return a.town >= 0; });
         const int access = int(localAirfields) + int(harbourRoads);
-        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);  // a bridge splits its link in three
+        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);                                      
         CHECK(country == villages + farVillages + access);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
         CHECK(cities == town::kCities + twins);
         CHECK(twins <= 1);
         CHECK(farCities >= 1);
-        CHECK(villages >= 40);  // about 45 on the mainland
-        CHECK(farVillages >= 8);  // about 10 on the second island
-        CHECK(far >= 2);  // towns on the second island
+        CHECK(villages >= 40);                             
+        CHECK(farVillages >= 8);                                  
+        CHECK(far >= 2);                               
         CHECK(unlinked == 0);
         CHECK(bridged == 1);
         CHECK(plan.roads().towns.size() == towns.size());
@@ -143,12 +143,12 @@ TEST_CASE("route over land: round the sea and cliffs, gentle, exactly from a to 
         }
     }
     MESSAGE("route " << int(len) << " m, straight " << int(glm::length(b - a)) << " m, steepest 20 m " << worst);
-    CHECK(len < 2.0 * glm::length(b - a));  // (steep 20 m stretches remain: grading ramps over them)
-    // Deterministic.
+    CHECK(len < 2.0 * glm::length(b - a));                                                           
+                     
     CHECK(town::routeOverLand(island, a, b, none) == r);
-    // Into the sea: no way.
+                            
     CHECK(town::routeOverLand(island, a, a + island.beachDir() * 6000.0, none).empty());
-    // Winding: longer, its bends dry and gentle, more of them on a country road.
+                                                                                 
     const auto turns = [](const std::vector<glm::dvec2>& w) {
         int n = 0;
         for (std::size_t k = 2; k < w.size(); ++k) {
@@ -177,17 +177,17 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     const auto& island = plan.island();
     const town::RoadNet& net = plan.roads();
     int graded = 0, checked = 0;
-    double steepest = 0.0, highest = 0.0;  // steepest: the links between towns (routed)
+    double steepest = 0.0, highest = 0.0;                                               
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         const town::Road& r = net.roads[ri];
         const bool main = r.hood < 0 && r.kind != town::RoadKind::Ring;
         bool viaduct = false;
         for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || v.road == ri;
-        if (r.continental) continue;  // distant links are draped and validated independently
+        if (r.continental) continue;                                                         
         CHECK(r.grade.empty() == (!main || viaduct));
         if (r.grade.empty()) continue;
         ++graded;
-        // Its ends at the draped height, which the roads meeting it use.
+                                                                         
         double len = 0.0;
         for (std::size_t k = 1; k < r.pts.size(); ++k) len += glm::length(r.pts[k] - r.pts[k - 1]);
         CHECK(r.gradeAt(0.0) == doctest::Approx(town::roadHeight(island, r.pts.front())).epsilon(1e-4));
@@ -199,8 +199,8 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
                         " ends ", r.pts.back().x, ",", r.pts.back().y);
             steepest = std::max(steepest, rate);
         }
-        // Over the ground across its width (away from where it blends into a junction), and
-        // traffic drives on it.
+                                                                                            
+                                
         double s = 0.0;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
             const glm::dvec2 a = r.pts[k - 1], b = r.pts[k], d = glm::normalize(b - a), n(-d.y, d.x);
@@ -208,7 +208,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
             for (double t = 0.0; t < seg; t += 50.0) {
                 const glm::dvec2 p = a + d * t;
                 const double g = r.gradeAt(s + t);
-                // Where no end or junction pulls it: the bare grade.
+                                                                     
                 const double x = std::min((s + t) / town::kGradeStep, double(r.grade.size() - 1));
                 const std::size_t i0 = std::size_t(x), i1 = std::min(i0 + 1, r.grade.size() - 1);
                 if (std::abs(g - (r.grade[i0] + (r.grade[i1] - r.grade[i0]) * (x - double(i0)))) > 0.01) continue;
@@ -225,7 +225,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
     MESSAGE(graded << " graded roads, " << checked << " points; steepest " << steepest << ", up to " << highest << " m over the ground");
     CHECK(graded > 10);
     CHECK(checked > 300);
-    CHECK(steepest < 0.2);  // the router allows 11 % between its nodes, 120 m apart
+    CHECK(steepest < 0.2);                                                          
 }
 
 TEST_CASE("airfields: the home strip, regional strips and bases are level, clear and reached by road") {
@@ -233,7 +233,7 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
         CAPTURE(seed);
         const town::Plan& plan = planOf(seed);
         const auto& fields = plan.airfields();
-        REQUIRE(fields.size() >= 2);  // the home town's and the base
+        REQUIRE(fields.size() >= 2);                                 
         CHECK_FALSE(fields[0].military);
         CHECK(fields[0].town == 0);
         CHECK(fields[1].military);
@@ -259,7 +259,7 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
                         (unsigned long long)seed, a.military ? "base" : "strip", a.town, a.centre.x, a.centre.y, a.height,
                         a.along.x, a.along.y, a.side.x, a.side.y);
             const terrain::Island& island = plan.island();
-            // Flat over the runway and apron, on land.
+                                                       
             for (double u = -a.length * 0.5; u <= a.length * 0.5; u += 50.0)
                 for (const double v : {-a.width * 0.5, 0.0, a.apronFrom(), a.apronTo()}) {
                     const glm::dvec2 p = a.at(u, v);
@@ -267,7 +267,7 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
                     CHECK(island.shore(p) > 0.0);
                     CHECK_FALSE(plan.farmland(p));
                 }
-            // No neighbourhood on it, no road across the runway, and one road ends at the gate.
+                                                                                                
             CHECK(plan.region(a.centre).hood < 0);
             bool reached = false;
             int across = 0;

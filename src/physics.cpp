@@ -25,7 +25,7 @@ namespace phys {
 
 namespace {
 
-// Jolt's allocator, factory and type registry are process-wide: set up once, never torn down.
+                                                                                              
 void registerJolt() {
     static std::once_flag once;
     std::call_once(once, [] {
@@ -35,7 +35,7 @@ void registerJolt() {
     });
 }
 
-// Two broad-phase layers: static scenery, and everything that moves.
+                                                                     
 class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface {
 public:
     JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
@@ -49,7 +49,7 @@ public:
 #endif
 };
 
-// Static never meets static, wheels never meet people; everything else collides.
+                                                                                 
 class ObjectVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::BroadPhaseLayer b) const override {
@@ -61,7 +61,7 @@ public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
         if (a > b) std::swap(a, b);
         using namespace layers;
-        if (b == kPeople) return a == kPlayer;  // capsules: the player bumps them, nothing else
+        if (b == kPeople) return a == kPlayer;                                                  
         if (a == kPeople) return b == kPlayer;
         if (a == kStatic && b == kStatic) return false;
         if (a == kWheel || b == kWheel) return a != kLimb && b != kLimb && a != kPlayer && b != kPlayer;
@@ -70,18 +70,18 @@ public:
     }
 };
 
-}  // namespace
+}              
 
-// Records cars meeting cars or scenery fast (called on Jolt's threads).
+                                                                        
 struct World::Crashes final : public JPH::ContactListener {
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m,
                         JPH::ContactSettings&) override {
         const std::uint64_t ka = a.GetUserData() & tag::kKind, kb = b.GetUserData() & tag::kKind;
         const bool carA = ka == tag::kCar, carB = kb == tag::kCar;
-        const bool hardA = carA || b.IsStatic(), hardB = carB || a.IsStatic();  // not people
+        const bool hardA = carA || b.IsStatic(), hardB = carB || a.IsStatic();               
         if (!(carA && hardA) && !(carB && hardB)) return;
         const JPH::Vec3 n = m.mWorldSpaceNormal;
-        if ((a.IsStatic() || b.IsStatic()) && std::abs(n.GetY()) > 0.6f) return;  // landing, not a wall
+        if ((a.IsStatic() || b.IsStatic()) && std::abs(n.GetY()) > 0.6f) return;                        
         const float speed = (a.GetLinearVelocity() - b.GetLinearVelocity()).Dot(n);
         if (speed < kCrashSpeed) return;
         std::lock_guard lock(mutex);
@@ -164,7 +164,7 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vect
     for (const gen::ColliderBox& b : c.boxes) {
         const JPH::Quat turn = JPH::Quat::sRotation(JPH::Vec3::sAxisY(),
                                                     std::atan2(b.forward.x, b.forward.y));
-        // Thin boxes (porch rails) need a convex radius under their half thickness.
+                                                                                    
         const float radius = std::min(JPH::cDefaultConvexRadius, 0.9f * std::min({b.half.x, b.half.y, b.half.z}));
         JPH::BodyCreationSettings s(new JPH::BoxShape(toJolt(b.half), radius), origin + toJolt(b.centre),
                                     turn, JPH::EMotionType::Static, layers::kStatic);
@@ -174,7 +174,7 @@ std::vector<JPH::BodyID> World::addStatic(const gen::CellColliders& c, std::vect
     if (buildings)
         buildings->assign(ids.end() - std::ptrdiff_t(c.boxes.size()),
                           ids.end() - std::ptrdiff_t(c.boxes.size() - c.buildings.size()));
-    if (!c.posts.empty()) {  // trunks: one compound body
+    if (!c.posts.empty()) {                              
         JPH::StaticCompoundShapeSettings posts;
         for (const gen::ColliderPost& p : c.posts) {
             const float half = 0.5f * p.height;
@@ -230,4 +230,4 @@ float World::groundBelow(double x, double z, float yTop, float yBottom) const {
     return yTop + (yBottom - yTop) * hit.mFraction;
 }
 
-}  // namespace phys
+}                   

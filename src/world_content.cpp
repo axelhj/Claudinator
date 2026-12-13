@@ -52,7 +52,7 @@ private:
     const town::Plan plan_;
 };
 
-}  // namespace
+}              
 
 World::World(const town::RegionFrame& frame, int threads, town::Showcase showcase)
     : World(showcase == town::Showcase::None ? std::make_shared<GeneratedWorldContent>(frame)

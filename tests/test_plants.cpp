@@ -29,7 +29,7 @@ TEST_CASE("packPlants groups each model per chunk, every plant once") {
     REQUIRE(a.data.size() == plants.size());
     std::uint32_t next = 0;
     for (const gen::InstanceGroup& g : a.groups) {
-        CHECK(g.first == next);  // groups are contiguous and in order
+        CHECK(g.first == next);                                       
         next += g.count;
         for (std::uint32_t k = g.first; k < g.first + g.count; ++k) {
             const gen::Instance& in = a.data[k];
@@ -40,7 +40,7 @@ TEST_CASE("packPlants groups each model per chunk, every plant once") {
         }
     }
     CHECK(next == a.data.size());
-    REQUIRE(b.data.size() == a.data.size());  // input order does not matter
+    REQUIRE(b.data.size() == a.data.size());                                
     for (std::size_t k = 0; k < a.data.size(); ++k) CHECK(a.data[k].yaw == b.data[k].yaw);
 }
 
@@ -50,9 +50,9 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         REQUIRE_FALSE(v.empty());
         float lo = 1e9f, hi = -1e9f;
         for (const Vertex& x : v) lo = std::min(lo, x.pos.y), hi = std::max(hi, x.pos.y);
-        CHECK(lo < 0.05f);   // reaches the ground
-        CHECK(lo > -1.0f);   // sunk a little at most
-        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : 0.3f));  // a cabbage is low
+        CHECK(lo < 0.05f);                        
+        CHECK(lo > -1.0f);                           
+        CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : 0.3f));                     
         CHECK(v.size() % 3 == 0);
         if (Model(m) == Model::GrassA || Model(m) == Model::GrassB) CHECK(gen::plantMesh(Model(m), 1).size() == 6);
     }
@@ -60,7 +60,7 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
 
 TEST_CASE("garden plants are deterministic and keep off buildings") {
     const town::Plan& plan = plan42();
-    const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);  // a residential street
+    const grid::CellCoord cell = grid::cellAt(-1610.0, -804.0);                         
     const gen::Instances a = gen::plantCell(plan, cell, 0), b = gen::plantCell(plan, cell, 0);
     REQUIRE(a.data.size() > 10);
     REQUIRE(a.data.size() == b.data.size());
@@ -85,7 +85,7 @@ TEST_CASE("far trees: a LOD 2 cell holds its LOD 1 trees where they stand, and n
                 if (gen::hasImpostor(g.model)) a.emplace_back(int(g.model), one.data[i].pos.x, one.data[i].pos.z, one.data[i].yaw, one.data[i].scale);
         for (const gen::InstanceGroup& g : two.groups)
             for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
-                CHECK(gen::hasImpostor(g.model));  // trees alone: no bushes, cars or benches
+                CHECK(gen::hasImpostor(g.model));                                            
                 b.emplace_back(int(g.model), two.data[i].pos.x, two.data[i].pos.z, two.data[i].yaw, two.data[i].scale);
             }
         std::sort(a.begin(), a.end()), std::sort(b.begin(), b.end());
@@ -114,7 +114,7 @@ TEST_CASE("mid-distance trees retain the baked side and overhead silhouettes") {
             lo = std::min(lo, x.pos.y);
         }
         CHECK(lo == f.bottom);
-        for (std::size_t t = 0; t < v.size(); t += 3) {  // faces turned outward, like their normals
+        for (std::size_t t = 0; t < v.size(); t += 3) {                                             
             const glm::vec3 n = glm::cross(v[t + 1].pos - v[t].pos, v[t + 2].pos - v[t].pos);
             CHECK(glm::dot(n, v[t].normal + v[t + 1].normal + v[t + 2].normal) > 0.0f);
         }
@@ -200,7 +200,7 @@ TEST_CASE("forest grows on wild land, never on roads, plots or the beach") {
 
 TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, never on crops") {
     const town::Plan& plan = plan42();
-    const glm::dvec2 at(-1610.0, -804.0);  // a suburb (view garden)
+    const glm::dvec2 at(-1610.0, -804.0);                           
     std::size_t hood = 0;
     for (std::size_t i = 0; i < plan.hoods().size(); ++i)
         if (glm::length(plan.hoods()[i].centre - at) < glm::length(plan.hoods()[hood].centre - at)) hood = i;
@@ -212,9 +212,9 @@ TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, 
             const glm::dvec2 p = c + glm::dvec2(x, z);
             const town::Region r = plan.region(p);
             if (r.hood != int(hood) && r.hood >= 0) continue;
-            if (plan.island().shore(p) < 200.0 || plan.island().ground(p) > 55.0) continue;  // wild land aside
+            if (plan.island().shore(p) < 200.0 || plan.island().ground(p) > 55.0) continue;                    
             const float d = gen::forestDensity(plan, p);
-            bool crop = false;  // farmland: none on crops or the farmyard
+            bool crop = false;                                            
             if (r.hood < 0 && !r.green) {
                 const town::Farm f = plan.farmAt(p);
                 const glm::ivec2 field = f.fieldOf(p);
@@ -224,23 +224,23 @@ TEST_CASE("forest: groves gather round a neighbourhood with gaps and spill out, 
             if (r.edge < 15.0) {
                 ++border;
                 bare += d < 0.05f, full += d > 0.5f;
-            } else if (r.hood < 0 && !crop && r.edge > 60.0 && r.edge < 160.0) {  // land that could be wooded
+            } else if (r.hood < 0 && !crop && r.edge > 60.0 && r.edge < 160.0) {                              
                 ++out;
                 spilled += d > 0.5f;
             }
         }
     MESSAGE("border ", border, ": bare ", bare, ", full ", full, "; 60-160 m out ", out, ": in groves ", spilled);
     REQUIRE(border > 100);
-    CHECK(bare > border / 6);   // gaps: no ring round the neighbourhood
-    CHECK(full > border / 4);   // but groves gather there
-    CHECK(spilled > out / 20);  // and reach out into the land
+    CHECK(bare > border / 6);                                           
+    CHECK(full > border / 4);                             
+    CHECK(spilled > out / 20);                                
     CHECK(spilled < out / 2);
     CHECK(crops == 0);
 }
 
 TEST_CASE("forest: stands of one species and age, an understorey and shrubby edges up close") {
     const town::Plan& plan = plan42();
-    const grid::CellCoord cell = grid::cellAt(-1360.0, -1000.0);  // a grove (view woods)
+    const grid::CellCoord cell = grid::cellAt(-1360.0, -1000.0);                         
     std::vector<gen::Plant> near, far;
     gen::addForest(near, plan, cell, 0);
     gen::addForest(far, plan, cell, 1);
@@ -268,9 +268,9 @@ TEST_CASE("forest: stands of one species and age, an understorey and shrubby edg
     MESSAGE(trees.size(), " trees (scale ", lo, "-", hi, "), ", saplings, " saplings, ", bushes, " bushes; neighbours alike ",
             same, "/", pairs);
     REQUIRE(trees.size() > 100);
-    CHECK(same > pairs / 2);  // stands: neighbours mostly alike (8 tree models)
-    CHECK(lo < 0.7f);         // young stands
-    CHECK(hi > 1.2f);         // and old ones (1.2-1.5)
+    CHECK(same > pairs / 2);                                                    
+    CHECK(lo < 0.7f);                        
+    CHECK(hi > 1.2f);                                  
     CHECK(saplings > 20);
     CHECK(bushes > int(trees.size()) / 4);
 }
@@ -313,7 +313,7 @@ TEST_CASE("trees: detailed trunks near and sparse textured crowns at middle dist
         }
     for (int m = int(Model::Sedan); m < gen::kModelCount; ++m)
         for (const Vertex& v : gen::plantMesh(Model(m), 0)) CHECK_FALSE(gen::isCutout(v));
-    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < gen::plantMesh(Model::BroadleafA, 0).size());  // a far tree is cheap
+    CHECK(gen::plantMesh(Model::BroadleafA, 1).size() < gen::plantMesh(Model::BroadleafA, 0).size());                        
 }
 
 TEST_CASE("tree middle LOD stays lighter while close stems have more geometry") {
@@ -344,7 +344,7 @@ TEST_CASE("curved stems share every interior ring edge") {
         }
     int boundary = 0;
     for (const auto& [edge, count] : edges) { CHECK(count <= 2); boundary += count == 1; }
-    CHECK(boundary == 40);  // only the two end rings; no open interior slices
+    CHECK(boundary == 40);                                                    
 }
 TEST_CASE("pine bark stays inside its terminal foliage") {
     for (auto model : {Model::PineA, Model::PineB, Model::PineC}) {
@@ -362,5 +362,13 @@ TEST_CASE("live oak crowns have half their original horizontal radius") {
         const auto narrowed = gen::impostorFrame(gen::plantMesh(seed == 21 ? Model::LiveOakA : Model::LiveOakB, 0));
         CHECK(narrowed.radius == doctest::Approx(original.radius * .5f));
         CHECK(narrowed.top == doctest::Approx(original.top));
+    }
+}
+
+TEST_CASE("field crops retain cheap cards in the middle LOD") {
+    for (auto model : {Model::CropStalks, Model::CropHead}) {
+        const auto near = gen::plantMesh(model,0), middle = gen::plantMesh(model,1);
+        CHECK_FALSE(middle.empty()); CHECK(middle.size() < near.size());
+        for (const auto& v : middle) CHECK((v.windowId & 32u) != 0u);
     }
 }

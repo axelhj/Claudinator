@@ -8,8 +8,8 @@
 
 namespace town {
 
-// The same reserve classification is kept in the regional layout for
-// near/far land cover, mapping and the local road and plot planners.
+                                                                     
+                                                                     
 inline ReserveUse reserveUse(const terrain::Island& land, const Metro& metro, glm::dvec2 p, double slope, double phase) {
     const auto offset = p - metro.centre;
     const auto axis = land.beachDir();
@@ -48,4 +48,4 @@ inline std::size_t urbanBudget(const terrain::Island& land, grid::Bounds bounds,
     return std::max(std::size_t(1), landTiles * 45 / 100);
 }
 
-}  // namespace town
+}                   

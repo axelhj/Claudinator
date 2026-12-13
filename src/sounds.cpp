@@ -14,7 +14,7 @@ T* as(audio::Mixer& m, int id) {
     return static_cast<T*>(m.source(id));
 }
 
-}  // namespace
+}              
 
 void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, audio::Mixer& m) {
     if (&game != game_) {
@@ -102,7 +102,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     m.move(engine_, front);
     m.move(squeal_, v->position());
     as<audio::Engine>(m, engine_)->set(v->rpm(), v->load());
-    // Sliding sideways: the speed across the car's heading.
+                                                            
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
     as<audio::Squeal>(m, squeal_)->set(v->wheelsOnGround() >= 2 ? std::clamp((across - 2.5f) / 6.0f, 0.0f, 1.0f) : 0.0f);
@@ -147,8 +147,8 @@ void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near,
         return best;
     };
     for (Slot& s : traffic_) {
-        int i = nearestTo(s.at, 5.0f);                      // the same car as last frame
-        if (i < 0) i = nearestTo({near.x, near.z}, kHear);  // else the nearest free one
+        int i = nearestTo(s.at, 5.0f);                                                   
+        if (i < 0) i = nearestTo({near.x, near.z}, kHear);                              
         if (i < 0) {
             m.stop(s.voice), s = Slot();
             continue;
@@ -165,7 +165,7 @@ void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near,
     }
 }
 
-// One voice on the nearest train's nearest car, faint, heard within kHear.
+                                                                           
 void Sounds::trains(const Play& play, glm::vec3 near, audio::Mixer& m) {
     constexpr float kHear = 300.0f;
     float best = kHear, speed = 0.0f;

@@ -12,11 +12,11 @@ gl::Texture createArray(GLenum format, int layers = kMaterialCount, int size = M
     glTextureStorage3D(id, levels, format, size, size, layers);
     glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);  // ground at grazing angles
+    glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);                             
     return gl::Texture(id);
 }
 
-}  // namespace
+}              
 
 bool Materials::bakeLeaves(const std::string& shaderDir) {
     std::string log;
@@ -72,7 +72,7 @@ bool Materials::bake(const std::string& shaderDir) {
     const gl::VertexArray emptyVao(id);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_.get());
     glViewport(0, 0, kSize, kSize);
-    glEnable(GL_FRAMEBUFFER_SRGB);  // encode albedo to sRGB on write
+    glEnable(GL_FRAMEBUFFER_SRGB);                                   
     glUseProgram(program.get());
     glBindVertexArray(emptyVao.get());
     glUniform1i(glGetUniformLocation(program.get(), "uSize"), kSize);

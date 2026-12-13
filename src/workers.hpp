@@ -1,5 +1,5 @@
-// Tiny thread pool that runs the queued job nearest to a focus point first (the camera), so
-// cells next to the viewer generate before far ones. Pure (no GL).
+                                                                                            
+                                                                   
 #pragma once
 
 #include <glm/glm.hpp>
@@ -22,7 +22,7 @@ public:
     ~Workers() {
         for (std::jthread& t : threads_) t.request_stop();
         wake_.notify_all();
-        threads_.clear();  // joins
+        threads_.clear();          
     }
     Workers(const Workers&) = delete;
     Workers& operator=(const Workers&) = delete;
@@ -32,7 +32,7 @@ public:
         focus_ = focus;
         lookAhead_ = focus + lookAhead;
     }
-    // `key` identifies the job for cancel(); `at` is where it is (priority = distance to focus).
+                                                                                                 
     void submit(std::uint64_t key, glm::dvec2 at, std::function<void()> run) {
         {
             std::lock_guard lock(mutex_);
@@ -40,13 +40,13 @@ public:
         }
         wake_.notify_one();
     }
-    // Drops queued (not yet running) jobs with this key. True if one was dropped.
+                                                                                  
     bool cancel(std::uint64_t key) {
         std::lock_guard lock(mutex_);
         const auto n = std::erase_if(queue_, [key](const Job& j) { return j.key == key; });
         return n > 0;
     }
-    // Jobs queued or running.
+                              
     std::size_t busy() const {
         std::lock_guard lock(mutex_);
         return queue_.size() + running_;
@@ -64,7 +64,7 @@ private:
         while (true) {
             wake_.wait(lock, stop, [this] { return !queue_.empty(); });
             if (stop.stop_requested()) return;
-            // Linear scan: the queue holds at most a few thousand cells.
+                                                                         
             auto best = std::min_element(queue_.begin(), queue_.end(),
                                          [this](const Job& a, const Job& b) {
                                              const auto score = [this](glm::dvec2 at) {
@@ -89,5 +89,5 @@ private:
     std::vector<Job> queue_;
     std::size_t running_ = 0;
     glm::dvec2 focus_{0.0}, lookAhead_{0.0};
-    std::vector<std::jthread> threads_;  // last: stopped and joined before the rest is freed
+    std::vector<std::jthread> threads_;                                                      
 };

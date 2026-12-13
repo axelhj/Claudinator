@@ -1,4 +1,4 @@
-// Buildings and local roads planned once per 2 km district tile, on demand.
+                                                                            
 #pragma once
 
 #include "gen/placement.hpp"
@@ -18,7 +18,7 @@ namespace town {
 
 class Plan;
 
-// Both adjacent districts independently obtain the same crossing point.
+                                                                        
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell);
 District settlementDistrict(const Plan& plan, glm::ivec2 cell);
 
@@ -61,7 +61,7 @@ private:
 
 struct RoadRef {
     const Road* road;
-    std::uint64_t seedId;  // existing array index, or the tile road's stable identity
+    std::uint64_t seedId;                                                             
 };
 
 struct RoadView {
@@ -72,7 +72,7 @@ struct RoadView {
 struct PlotRef {
     const Plot* plot;
     const Neighbourhood* hood;
-    int index;  // base plan index, or a negative tile-local identity below -1
+    int index;                                                                
 };
 
 struct PlotView {
@@ -82,4 +82,4 @@ struct PlotView {
 
 grid::Zone districtZone(District district);
 
-}  // namespace town
+}                   

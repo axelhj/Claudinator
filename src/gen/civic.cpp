@@ -1,7 +1,7 @@
-// Civic building: a court or town hall. A symmetric brick or stone block on a raised plinth,
-// a columned portico under a pediment (a clock in it) over the steps, a cornice, a low hipped
-// roof with a cupola, and a flagpole beside the steps. Built facing +z round the origin, then
-// turned to `front` and moved onto the box.
+                                                                                             
+                                                                                              
+                                                                                              
+                                            
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -11,13 +11,13 @@
 namespace gen {
 namespace {
 
-constexpr float kMargin = 0.9f;        // portico: past the outer columns
-constexpr float kEntablature = 1.0f;   // the beam over the columns, up to the eave
-constexpr float kOverhang = 0.4f;      // hip roof
+constexpr float kMargin = 0.9f;                                          
+constexpr float kEntablature = 1.0f;                                               
+constexpr float kOverhang = 0.4f;                 
 constexpr float kTread = 0.34f, kRiser = 0.18f;
 constexpr float kRoofSlope = 0.45f, kPedimentSlope = 0.32f;
 
-// Sizes in the canonical frame: block w along the front (x), d deep (z), front wall at z = d/2.
+                                                                                                
 struct Layout {
     float w, d, pw, pd, run;
     int risers;
@@ -56,7 +56,7 @@ constexpr std::array<glm::vec3, 4> kStone{{{0.86f, 0.82f, 0.72f},
 constexpr std::array<glm::vec3, 3> kBrick{{{0.85f, 0.6f, 0.5f}, {0.7f, 0.5f, 0.42f}, {0.95f, 0.8f, 0.7f}}};
 constexpr std::array<glm::vec3, 4> kFlags{{{0.1f, 0.2f, 0.6f}, {0.7f, 0.1f, 0.1f}, {0.1f, 0.45f, 0.25f}, {0.9f, 0.75f, 0.1f}}};
 
-}  // namespace
+}              
 
 CivicParams randomCivic(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     CivicParams p;
@@ -80,7 +80,7 @@ CivicParams randomCivic(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     f.groundHeight = r.uniform(4.4f, 5.0f);
     f.floorHeight = r.uniform(3.9f, 4.4f);
     f.corner = r.uniform(0.9f, 1.4f);
-    // An odd number of bays, so the door is in the middle.
+                                                           
     int bays = std::max(3, int(std::round((w - 2.0f * f.corner) / r.uniform(3.2f, 3.8f))));
     bays += 1 - bays % 2;
     f.bay = (w - 2.0f * f.corner) / float(bays);
@@ -118,7 +118,7 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
     const float pz0 = hd + 0.3f, pz1 = hd + l.pd, half = l.pw * 0.5f + 0.3f;
     const int segs = lod == 0 ? 16 : lod == 1 ? 10 : 6;
 
-    // Plinth under the block and the portico; steps down from the portico's front.
+                                                                                   
     m.surface = p.stone;
     m.box({0.0f, ph * 0.5f, 0.0f}, {hw + 0.3f, ph * 0.5f, hd + 0.3f}, kNoBottom);
     m.box({0.0f, ph * 0.5f, (pz0 + pz1) * 0.5f}, {half, ph * 0.5f, (pz1 - pz0) * 0.5f}, kNoBottom & ~kBack);
@@ -128,7 +128,7 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
         m.box({0.0f, top * 0.5f, z0 + kTread * 0.5f}, {half, top * 0.5f, kTread * 0.5f}, kNoBottom & ~kBack);
     }
 
-    // The block: facades, a belt course and a cornice, the hipped roof.
+                                                                        
     const Footprint block{{-hw, -hd}, {hw, hd}};
     facadeAround(m, block, p.facade, 0, lod, ph);
     if (lod < 2) {
@@ -139,8 +139,8 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
     m.surface = p.roof;
     m.hipRoof(block.min, block.max, l.eave, l.hipRise, kOverhang);
 
-    // Portico: columns, the entablature over them, the pediment (its roof runs back into the
-    // main one) with a clock in it.
+                                                                                             
+                                    
     const float zc = pz1 - 0.6f, colH = l.colTop - ph, cr = std::clamp(colH / 18.0f, 0.3f, 0.45f);
     m.surface = p.trim;
     for (int i = 0; i < p.columns; ++i) {
@@ -169,11 +169,11 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
         m.surface = {Material::TrimPaint, {0.95f, 0.94f, 0.88f}};
         m.polygon(f, dial, 0.035f);
         m.surface = {Material::TrimPaint, {0.08f, 0.08f, 0.08f}};
-        m.face(f, {{-0.03f, -0.03f}, {0.03f, rad * 0.85f}}, 0.05f);  // 3 o'clock
+        m.face(f, {{-0.03f, -0.03f}, {0.03f, rad * 0.85f}}, 0.05f);              
         m.face(f, {{-0.03f, -0.035f}, {rad * 0.55f, 0.035f}}, 0.05f);
     }
 
-    // Cupola on the ridge: a square base, an eight-sided drum, a dome and a finial.
+                                                                                    
     if (p.cupola) {
         const float top = l.eave + l.hipRise;
         m.surface = p.trim;
@@ -188,7 +188,7 @@ void generateCivic(MeshBuilder& m, const CivicParams& p, int lod) {
         }
     }
 
-    // Flagpole beside the steps, the flag flying outward.
+                                                          
     const float px = l.poleX * float(p.poleSide);
     m.surface = p.stone;
     m.box({px, 0.2f, l.poleZ}, {0.35f, 0.2f, 0.35f}, kNoBottom);
@@ -228,4 +228,4 @@ std::vector<LocalBox> civicBoxes(const CivicParams& p) {
     return out;
 }
 
-}  // namespace gen
+}                  

@@ -35,7 +35,7 @@ void sample(const Clip& clip, float t, bool loop, Pose& pose) {
         const std::size_t lo = hi > 0 ? hi - 1 : 0;
         float f = 0.0f;
         if (hi != lo && !c.step) f = std::clamp((t - c.times[lo]) / (c.times[hi] - c.times[lo]), 0.0f, 1.0f);
-        if (it == c.times.end()) f = 1.0f;  // past the last key
+        if (it == c.times.end()) f = 1.0f;                      
         const glm::vec4 a = c.values[lo], b = c.values[hi];
         Trs& x = pose[std::size_t(c.node)];
         if (c.path == Channel::Rotation)
@@ -57,7 +57,7 @@ void mixTrs(Trs& a, const Trs& b, float w) {
     a.r = glm::normalize(glm::slerp(a.r, r, w));
 }
 
-}  // namespace
+}              
 
 void blend(Pose& a, const Pose& b, float w) {
     if (w <= 0.0f) return;
@@ -83,7 +83,7 @@ std::vector<float> subtreeMask(const Rig& rig, int root) {
 
 std::vector<glm::mat4> globals(const Rig& rig, const Pose& pose) {
     std::vector<glm::mat4> g(pose.size());
-    // glTF lists parents before children only by convention, so resolve recursively.
+                                                                                     
     std::vector<char> done(pose.size(), 0);
     const auto solve = [&](auto&& self, std::size_t i) -> const glm::mat4& {
         if (done[i]) return g[i];
@@ -106,4 +106,4 @@ void skinMatrices(const Rig& rig, const std::vector<glm::mat4>& global, const gl
         out[j] = model * global[std::size_t(rig.joints[j].node)] * rig.joints[j].inverseBind;
 }
 
-}  // namespace anim
+}                   

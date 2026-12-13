@@ -1,4 +1,4 @@
-// Each term is (kx, kz, angular frequency, amplitude), uploaded from src/sea.hpp.
+                                                                                  
 uniform vec4 uSwell[4];
 uniform float uSwellPhase[4];
 uniform float uTime;

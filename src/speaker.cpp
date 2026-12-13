@@ -23,7 +23,7 @@ Speaker::Speaker(bool device) {
 
 Speaker::~Speaker() {
     if (!stream_) return;
-    SDL_DestroyAudioStream(stream_);  // stops the callback first
+    SDL_DestroyAudioStream(stream_);                             
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 

@@ -9,7 +9,7 @@ namespace crowd {
 
 namespace {
 
-// Whether segments ab and cd cross (proper intersection).
+                                                          
 bool crosses(glm::dvec2 a, glm::dvec2 b, glm::dvec2 c, glm::dvec2 d) {
     const auto side = [](glm::dvec2 p, glm::dvec2 q, glm::dvec2 r) {
         const glm::dvec2 u = q - p, v = r - p;
@@ -44,14 +44,14 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
     return int(out.lanes.size()) - 1;
 }
 
-// Each square's walkways along its front split where its front edge's middle meets them; from
-// there two loops (gen::SquareLayout::loops) run through the square and back, on either way.
+                                                                                              
+                                                                                             
 void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
     for (const town::Plot& plot : plan.plots()) {
         if (!plot.square) continue;
         const gen::SquareLayout l = gen::squareLayout(plot);
         const glm::dvec2 entry = gen::onPlot(plot, l.loops[0].front());
-        std::vector<std::pair<int, double>> at;  // the walkways passing the entry, and where
+        std::vector<std::pair<int, double>> at;                                              
         const grid::CellCoord c = grid::cellAt(entry.x, entry.y);
         for (int dz = -1; dz <= 1; ++dz)
             for (int dx = -1; dx <= 1; ++dx) {
@@ -67,8 +67,8 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
                 }
             }
         if (at.empty()) continue;
-        // Split each: the first part keeps the index (links arriving still lead to it).
-        std::vector<int> onward;  // the second parts
+                                                                                        
+        std::vector<int> onward;                     
         std::vector<glm::dvec2> splits;
         for (const auto& [li, s] : at) {
             traffic::Lane& a = out.lanes[std::size_t(li)];
@@ -117,7 +117,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
     }
 }
 
-}  // namespace
+}              
 
 float footfall(const town::Plan& plan, glm::dvec2 p) {
     const town::Region r = plan.region(p);
@@ -150,7 +150,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
     std::vector<traffic::Stretch> edges;
     traffic::stretches(roads, out.nodes, edges);
 
-    // At a junction a sidewalk stops where the other roads' sidewalks run.
+                                                                           
     std::vector<std::vector<std::size_t>> at(out.nodes.size());
     for (std::size_t e = 0; e < edges.size(); ++e)
         for (const int n : {edges[e].n0, edges[e].n1}) at[std::size_t(n)].push_back(e);
@@ -161,7 +161,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
             if (e != self) t = std::max(t, roads[edges[e].road].width * 0.5 + roads[edges[e].road].sidewalk * 0.5);
         return t;
     };
-    // First 15 m of each stretch's centre line from node n (to see what a link crosses).
+                                                                                         
     const auto mouth = [&](std::size_t e, int n, glm::dvec2& a, glm::dvec2& b) {
         const traffic::Stretch& s = edges[e];
         const town::Road& r = roads[s.road];
@@ -214,12 +214,12 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
         for (const int a : arriving[n])
             for (const int b : leaving[n]) {
                 const Way &wa = ways[std::size_t(a)], &wb = ways[std::size_t(b)];
-                if (wa.edge == wb.edge && wa.side == wb.side) continue;  // back the same way
+                if (wa.edge == wb.edge && wa.side == wb.side) continue;                      
                 const glm::dvec2 p0 = out.lanes[std::size_t(a)].pts.back(), p1 = out.lanes[std::size_t(b)].pts.front();
-                const bool overOwn = wa.edge == wb.edge;  // across this road at its end
+                const bool overOwn = wa.edge == wb.edge;                                
                 if (!overOwn) {
                     const double narrow = std::min(roads[edges[wa.edge].road].width, roads[edges[wb.edge].road].width) * 0.5;
-                    if (distanceToSegment(centre, p0, p1) < 0.9 * narrow) continue;  // through the middle
+                    if (distanceToSegment(centre, p0, p1) < 0.9 * narrow) continue;                       
                     if (glm::length(p1 - p0) > 30.0) continue;
                 }
                 bool crossing = overOwn;
@@ -246,4 +246,4 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
     return out;
 }
 
-}  // namespace crowd
+}                    

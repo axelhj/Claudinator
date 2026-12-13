@@ -14,8 +14,8 @@ using namespace world;
 
 namespace {
 
-// FNV-1a over the vertex bytes (Vertex: 11 floats + 2 uints, PackedVertex: 5 floats + 3
-// uints; neither has padding).
+                                                                                        
+                               
 template <class V>
 std::uint64_t meshHash(const std::vector<V>& v, std::uint64_t h = 0xcbf29ce484222325ull) {
     static_assert(sizeof(Vertex) == 13 * 4 && sizeof(PackedVertex) == 8 * 4);
@@ -25,11 +25,11 @@ std::uint64_t meshHash(const std::vector<V>& v, std::uint64_t h = 0xcbf29ce48422
 }
 std::uint64_t meshHash(const pack::Mesh& m) { return meshHash(m.indices, meshHash(m.vertices)); }
 
-using Resident = std::map<std::pair<int, int>, std::pair<int, std::uint64_t>>;  // lod, hash
+using Resident = std::map<std::pair<int, int>, std::pair<int, std::uint64_t>>;              
 
-// Runs the world at `camera` until idle, applying its changes to `res` like the renderer does.
+                                                                                               
 void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 << 20) {
-    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {  // idle() is from the last update
+    for (int i = 0; i < 200000 && (i == 0 || !w.idle()); ++i) {                                   
         World::Changes ch = w.update(camera, budget);
         for (const grid::CellCoord c : ch.evictions) REQUIRE(res.erase({c.x, c.z}) == 1);
         for (const CellMesh& m : ch.uploads) res[{m.cell.x, m.cell.z}] = {m.lod, meshHash(m.mesh)};
@@ -38,7 +38,7 @@ void settle(World& w, glm::dvec2 camera, Resident& res, std::size_t budget = 1 <
     REQUIRE(w.idle());
 }
 
-}  // namespace
+}              
 
 TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(0.0, kNone) == 0);
@@ -47,14 +47,14 @@ TEST_CASE("LOD rings with hysteresis") {
     CHECK(chooseLod(1001.0, kNone) == 2);
     CHECK(chooseLod(3000.0, kNone) == 2);
     CHECK(chooseLod(5001.0, kNone) == kNone);
-    // Coarsening waits for the margin; refining does not.
+                                                          
     CHECK(chooseLod(250.0 + kHysteresis - 1.0, 0) == 0);
     CHECK(chooseLod(250.0 + kHysteresis + 1.0, 0) == 1);
     CHECK(chooseLod(251.0, 1) == 1);
     CHECK(chooseLod(249.0, 1) == 0);
     CHECK(chooseLod(5000.0 + kHysteresis - 1.0, 2) == 2);
     CHECK(chooseLod(5000.0 + kHysteresis + 1.0, 2) == kNone);
-    CHECK(chooseLod(3000.0, 0) == 2);  // far jumps skip straight to the right ring
+    CHECK(chooseLod(3000.0, 0) == 2);                                              
 }
 
 TEST_CASE("projected terrain error refines a steep cell and retains it through a reversal") {
@@ -149,14 +149,14 @@ TEST_CASE("coarser LODs have fewer vertices") {
     const std::size_t n2 = gen::generateCell(plan, downtown, 2).size();
     CHECK(n0 > n1);
     CHECK(n1 > n2);
-    CHECK(n2 > 8 * 8 * 6 + 4 * 8 * 6);  // more than the terrain
+    CHECK(n2 > 8 * 8 * 6 + 4 * 8 * 6);                          
 }
 
 TEST_CASE("threaded streaming matches direct generation; moving evicts and refines") {
     World w(42, 4, false);
     Resident res;
     const glm::dvec2 start{100.0, -50.0};
-    settle(w, start, res, 64 * 1024);  // small budget: many frames, nearest first
+    settle(w, start, res, 64 * 1024);                                             
 
     std::size_t inRange = 0;
     for (int z = grid::kMinCell; z <= grid::kMaxCell; ++z)
@@ -172,14 +172,14 @@ TEST_CASE("threaded streaming matches direct generation; moving evicts and refin
             REQUIRE(it != res.end());
             CHECK(it->second.first == want);
             CHECK(w.residentLod(c) == want);
-            // Generating every cell again would take as long as the streaming: the near ones
-            // and every 8th far one.
+                                                                                             
+                                     
             if (want < 2 || (x + 3 * z) % 8 == 0)
                 CHECK(it->second.second == meshHash(pack::indexedCell(gen::generateCell(w.plan(), c, want))));
         }
     CHECK(res.size() == inRange);
 
-    // Fly 1 km east: the west edge goes, the east fills in, the new centre is LOD0.
+                                                                                    
     const glm::dvec2 east = start + glm::dvec2(1000.0, 0.0);
     settle(w, east, res);
     for (const auto& [xz, lodHash] : res) {
@@ -212,7 +212,7 @@ TEST_CASE("flying fast leaves no hole: cells and far tiles stay till what replac
     }
     CAPTURE(w.stats().pending);
     REQUIRE(w.idle());
-    // 300 m a frame (18 km/s at 60 fps) west, then back east: far quicker than the workers.
+                                                                                            
     int holes = 0;
     for (int frame = 0; frame < 24; ++frame) {
         camera.x += frame < 12 ? -300.0 : 300.0;
@@ -274,7 +274,7 @@ TEST_CASE("descent keeps far ground until the replacement cells finish uploading
     CHECK_FALSE(farCover);
     REQUIRE(cellCover);
 
-    // Climb while uploads are stalled and reverse before the pending far tile takes over.
+                                                                                          
     for (int i = 0; i < 80; ++i) {
         frame(5000.0, 0);
         CHECK((cellCover || farCover) == true);

@@ -4,7 +4,7 @@
 
 namespace vehicle_test {
 
-// Flat 400 x 400 m floor at y = 0 round the origin (cells -1..0).
+                                                                  
 inline void floor(phys::World& w) {
     for (int cx : {-1, 0})
         for (int cz : {-1, 0}) {
@@ -23,4 +23,4 @@ inline void run(phys::World& w, phys::Vehicle& v, const phys::DriveInput& in, fl
     }
 }
 
-}  // namespace vehicle_test
+}                           

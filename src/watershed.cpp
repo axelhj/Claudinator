@@ -28,8 +28,8 @@ struct ProfileBlock {
 };
 
 void fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
-    // Pool ascending stretches into a single grade. This balances excavation
-    // and fill rather than backing water up to the highest downstream bank.
+                                                                             
+                                                                            
     constexpr double grade = 0.00055;
     std::vector<double> distance(points.size());
     std::vector<ProfileBlock> blocks;
@@ -68,7 +68,7 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, glm::dvec2 point
                        halfWidth, along / std::sqrt(length2)};
 }
 
-}  // namespace
+}              
 
 Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reaches)) {
     for (std::size_t i = 0; i < reaches_.size(); ++i) {
@@ -107,8 +107,8 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     for (const auto i : reachesNear(point)) {
         const auto hit = sampleReach(reaches_[i], point);
         if (!hit) continue;
-        // Leave a shallow gravel shelf beside the visible channel. It gives
-        // the terrain lattice room to sample below the water along both banks.
+                                                                            
+                                                                               
         const double bank = hit->signedBankDistance - 6.0;
         const double reach = std::min(kMaxBankReach - 6.0, 26.0 + 1.6 * hit->halfWidth);
         const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
@@ -156,8 +156,8 @@ Watershed buildWatershed(const Island& land) {
     }
     if (best.empty()) return Watershed{};
 
-    // The outlet is the shared sea datum. Work upstream to give even the
-    // flattest reach a downstream grade and carry flow into the estuary.
+                                                                         
+                                                                         
     const std::size_t n = best.size();
     std::vector<RiverPoint> nodes(n);
     auto dry = at(best[n - 2]), wet = at(best.back());
@@ -176,8 +176,8 @@ Watershed buildWatershed(const Island& land) {
     }
 
     std::vector<RiverReach> river;
-    // Cut the corners of the coarse drainage path without changing its outlet
-    // or the order of water levels. Consecutive reaches literally share nodes.
+                                                                              
+                                                                               
     const auto interpolate = [](const RiverPoint& a, const RiverPoint& b, double t) {
         return RiverPoint{glm::mix(a.position, b.position, t), glm::mix(a.surface, b.surface, t),
                           a.halfWidth + t * (b.halfWidth - a.halfWidth)};
@@ -242,8 +242,8 @@ Watershed addInlandWater(const Island& land) {
         }
     }
 
-    // Shallow side pools keep their sill at the connected reach's elevation.
-    // Only low-gradient floodplains with room beside the channel take one.
+                                                                             
+                                                                           
     std::size_t pools = 0, last = 0;
     for (std::size_t i = main.size() / 2; i < main.size() && pools < 4; ++i) {
         if (pools > 0 && i < last + 8) continue;
@@ -270,4 +270,4 @@ Watershed addInlandWater(const Island& land) {
     return Watershed(std::move(reaches));
 }
 
-}  // namespace terrain
+}                      

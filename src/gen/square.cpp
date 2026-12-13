@@ -9,19 +9,19 @@
 namespace gen {
 namespace {
 
-const Surface kPaving{Material::Ground};  // uv.y = 1: the terrain shader's concrete slabs
+const Surface kPaving{Material::Ground};                                                  
 const Surface kEdge{Material::Concrete, {0.8f, 0.78f, 0.74f}};
 const Surface kSeat{Material::TrimPaint, {0.45f, 0.3f, 0.18f}};
 const Surface kIron{Material::Aluminum, {0.12f, 0.13f, 0.12f}};
-constexpr double kReach = 1.0;  // m the paving runs on toward the street, under the sidewalk
+constexpr double kReach = 1.0;                                                               
 
-}  // namespace
+}              
 
-// A bench at b, facing `dir` (unit xz): two cast-iron ends, a slatted seat and back.
+                                                                                     
 void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
     const glm::vec3 f(dir.x, 0.0f, dir.y), r(dir.y, 0.0f, -dir.x), up(0, 1, 0);
     const Frame fr{b, r, up, f};
-    const auto box = [&](glm::vec3 lo, glm::vec3 hi) {  // in (right, up, forward)
+    const auto box = [&](glm::vec3 lo, glm::vec3 hi) {                            
         m.block(fr, {{lo.x, lo.y}, {hi.x, hi.y}}, lo.z, hi.z, kAllFaces);
     };
     m.surface = kIron;
@@ -61,8 +61,8 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         const town::Plot& plot = plan.plots()[i];
         if (!plot.square) continue;
         const glm::dvec2 h = plot.size * 0.5;
-        const glm::dvec2 lo(-h.x - kReach, -h.y - kReach), hi(h.x + kReach, h.y + kReach);  // under the sidewalks round it
-        // Heights on a grid, at sidewalk height (roadHeight: the highest ground within 4 m).
+        const glm::dvec2 lo(-h.x - kReach, -h.y - kReach), hi(h.x + kReach, h.y + kReach);                                 
+                                                                                             
         const double step = 4.0 * double(1 << lod);
         const int nx = std::max(2, int(std::ceil((hi.x - lo.x) / step))), ny = std::max(2, int(std::ceil((hi.y - lo.y) / step)));
         const auto q = [&](int a, int b) { return glm::mix(lo, hi, glm::dvec2(a, b) / glm::dvec2(nx, ny)); };
@@ -82,7 +82,7 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
                 if (glm::cross(p10 - p00, p11 - p00).y > 0.0f) m.quad(p00, p10, p11, p01, one, one, one, one);
                 else m.quad(p00, p01, p11, p10, one, one, one, one);
             }
-        // The stone edge: walls down into the ground on the three sides off the street.
+                                                                                        
         m.surface = kEdge;
         const auto wall = [&](glm::dvec2 a, glm::dvec2 b, int n) {
             for (int k = 0; k < n; ++k) {
@@ -109,4 +109,4 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
     }
 }
 
-}  // namespace gen
+}                  

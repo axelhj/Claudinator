@@ -8,12 +8,12 @@
 namespace gen {
 namespace {
 
-constexpr float kPanel = 2.4f;  // m between posts
+constexpr float kPanel = 2.4f;                    
 constexpr unsigned kNoBottomFaces = kAllFaces & ~kBottom;
 
 struct Look {
     FencePattern pattern;
-    float post;  // post width; 0 = none
+    float post;                         
     Surface postSurface;
 };
 
@@ -30,7 +30,7 @@ Look lookOf(const FenceSpec& s) {
     }
 }
 
-// A frame on the segment a -> b (3D): x along it, y up-ish, z out (horizontal).
+                                                                                
 Frame segmentFrame(glm::vec3 a, glm::vec3 b, bool followSlope) {
     Frame f;
     f.origin = a;
@@ -42,7 +42,7 @@ Frame segmentFrame(glm::vec3 a, glm::vec3 b, bool followSlope) {
     return f;
 }
 
-// Two-sided cut-out quad from a to b (bottoms at y0a / y0b), height h, top leaning by `lean`.
+                                                                                              
 void panel(MeshBuilder& m, glm::vec2 a, glm::vec2 b, float y0, float h, float u0, float lean) {
     const glm::vec2 d = glm::normalize(b - a);
     const glm::vec3 n(-d.y, 0.0f, d.x);
@@ -53,7 +53,7 @@ void panel(MeshBuilder& m, glm::vec2 a, glm::vec2 b, float y0, float h, float u0
     m.quad(pb, pa, ta, tb, {u1, 0}, {u0, 0}, {u0, h}, {u1, h});
 }
 
-}  // namespace
+}              
 
 std::uint32_t fenceId(FencePattern p, float height) {
     const std::uint32_t cm = std::uint32_t(std::clamp(height * 100.0f, 0.0f, 4095.0f));
@@ -76,7 +76,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
     const Look look = lookOf(s);
     const std::uint32_t id = fenceId(look.pattern, s.height);
     const Surface saved = m.surface;
-    float u = 0.0f;  // distance along the run (pattern continuity)
+    float u = 0.0f;                                                
     for (std::size_t i = 1; i < pts.size(); ++i) {
         const glm::vec2 a = pts[i - 1], b = pts[i];
         const float len = glm::length(b - a);
@@ -86,7 +86,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
             const glm::vec2 p = glm::mix(a, b, float(k) / panels), q = glm::mix(a, b, float(k + 1) / panels);
             const float gp = ground(p), gq = ground(q), base = std::max(gp, gq) - 0.03f;
             const float pu = u + len * float(k) / panels;
-            const bool detail = lod == 0 || sink;  // the same random draws as LOD 0
+            const bool detail = lod == 0 || sink;                                   
             const bool gone = detail && r.chance(s.missing);
             const float lean = detail && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
             const float jitter = r.uniform(-0.08f, 0.08f);
@@ -94,8 +94,8 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                 case FenceStyle::Hedge:
                 case FenceStyle::BrickWall:
                 case FenceStyle::DryStone: {
-                    // Blocks: a hedge overlaps its neighbours to hide the steps; walls follow
-                    // the slope (dry stone) or step (brick) and get a cap.
+                                                                                              
+                                                                           
                     const bool slope = s.style == FenceStyle::DryStone;
                     const float w = s.style == FenceStyle::Hedge ? 0.75f
                                     : s.style == FenceStyle::BrickWall ? 0.28f : 0.6f;
@@ -121,11 +121,11 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                     m.surface = {Material::Fence, s.color};
                     m.windowId = id;
                     if (!gone) panel(m, p, q, base, s.height, pu, lean);
-                    if (sink && !gone && lean == 0.0f)  // a leaning panel stays (it is drawn leaning)
+                    if (sink && !gone && lean == 0.0f)                                                
                         sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, s.height, 0.06f, false, id, s.color});
                     m.windowId = 0;
                     if (lod != 0) break;
-                    // Posts at both ends of the first panel, then at each panel's far end.
+                                                                                           
                     m.surface = look.postSurface;
                     const float hp = look.post * 0.5f;
                     for (int e = (k == 0 ? 0 : 1); e < 2; ++e) {
@@ -136,7 +136,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                               kNoBottomFaces);
                     }
                     if (s.style == FenceStyle::ChainLink && !gone) {
-                        // Top rail, and barbed wire on outriggers above it.
+                                                                            
                         const Frame f = segmentFrame({p.x, base, p.y}, {q.x, base, q.y}, false);
                         const float l = glm::length(q - p);
                         m.block(f, {{0.0f, s.height - 0.02f}, {l, s.height + 0.02f}}, -0.02f, 0.02f, kNoBottomFaces);
@@ -156,4 +156,4 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
     m.surface = saved;
 }
 
-}  // namespace gen
+}                  

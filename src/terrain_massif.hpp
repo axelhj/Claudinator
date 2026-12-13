@@ -17,7 +17,7 @@ struct Massif {
     glm::dvec2 summit{}, valley{}, axis{1.0, 0.0};
     bool placed = false;
 
-    // Keep the upper slopes and the valley approach free of development.
+                                                                         
     bool reserves(glm::dvec2 at, double margin = 0.0) const {
         if (!placed) return false;
         const auto top = at - summit, floor = at - valley;
@@ -32,7 +32,7 @@ struct Massif {
         const glm::dvec2 p(glm::dot(delta, axis), glm::dot(delta, across));
         const double radius = glm::length(p);
         const double bearing = std::atan2(p.y, p.x);
-        // Unequal buttresses enclose broad faces. The ridges curve as they descend.
+                                                                                    
         const double fan = bearing + 0.27 * radius / kReach;
         const double ribs = std::abs(std::cos(2.5 * fan + 0.38 * std::sin(3.0 * fan)));
         const double flank = 3550.0 + 800.0 * std::cos(bearing) + 850.0 * ribs;
@@ -46,4 +46,4 @@ struct Massif {
     }
 };
 
-}  // namespace terrain
+}                      

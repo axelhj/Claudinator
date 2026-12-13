@@ -58,7 +58,7 @@ void Mixer::targets(const Voice& v, float& l, float& r) const {
     const glm::vec3 to(v.pos - listener_.pos);
     const float d = glm::length(to);
     const float g = v.gain * distanceGain(d, v.reach);
-    // Pan by the side it lies on; near the head, centred. Equal power, the centre at g.
+                                                                                        
     const float side = d > 0.5f ? std::clamp(glm::dot(to / d, listener_.right), -1.0f, 1.0f) : 0.0f;
     const float a = (side + 1.0f) * 0.25f * 3.14159265f;
     l = g * std::cos(a) * 1.41421356f;
@@ -85,10 +85,10 @@ void Mixer::render(float* stereo, int frames) {
         v.l = l1, v.r = r1;
     }
     std::erase_if(voices_, [](const Voice& v) { return v.src->done(); });
-    for (int i = 0; i < 2 * frames; ++i) {  // soft limiter above 0.8
+    for (int i = 0; i < 2 * frames; ++i) {                           
         const float x = stereo[i], a = std::abs(x);
         if (a > 0.8f) stereo[i] = std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);
     }
 }
 
-}  // namespace audio
+}                    

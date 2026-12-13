@@ -1,7 +1,7 @@
-// Clips for getting into a car and driving it (human.hpp): Sit (at the wheel), GetIn (from
-// standing beside the door, crouching in, to sitting; played backwards to get out) and Reach
-// (the right hand to a door handle and pulling it open). Sitting, the origin is the seat's
-// cushion: the hips just over it, the feet on a floor 0.2 m lower, well ahead under the dash.
+                                                                                           
+                                                                                             
+                                                                                           
+                                                                                              
 #include "anim/human.hpp"
 #include "anim/poser.hpp"
 
@@ -11,7 +11,7 @@ namespace {
 
 using namespace posing;
 
-// At the wheel: reclined a little, the hands on the rim to either side of its middle.
+                                                                                      
 Pose seated(const Rig& rig, const Build& b) {
     Poser p(rig, b);
     const float s = p.scale();
@@ -25,7 +25,7 @@ Pose seated(const Rig& rig, const Build& b) {
     return p.pose;
 }
 
-// Halfway in: crouched, leaning in, the left knee lifted over the sill, a hand on the frame.
+                                                                                             
 Pose crouchedIn(const Rig& rig, const Build& b) {
     Poser p(rig, b);
     const float s = p.scale();
@@ -46,7 +46,7 @@ Pose reaching(const Rig& rig, const Build& b, float pitch, float out, float elbo
     return p.pose;
 }
 
-}  // namespace
+}              
 
 void addSeatedClips(Rig& rig, const Build& b) {
     const Pose sit = seated(rig, b);
@@ -56,4 +56,4 @@ void addSeatedClips(Rig& rig, const Build& b) {
                                  {standing(rig, b), reaching(rig, b, 0.85f, 0.05f, 0.35f), reaching(rig, b, 0.6f, 0.45f, 0.5f)}));
 }
 
-}  // namespace anim
+}                   

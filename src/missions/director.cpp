@@ -76,9 +76,9 @@ std::vector<Blip> Director::blips(glm::dvec2, bool taxi) const {
     }
     for (const Mission& m : missions_)
         if (m.series != Series::Taxi && offered(m)) out.push_back({m.start, seriesColour(m.series), false});
-    if (const int f = nextFare(); taxi && f >= 0)  // in a taxi: the next fare, arrowed
+    if (const int f = nextFare(); taxi && f >= 0)                                      
         out.push_back({missions_[std::size_t(f)].start, seriesColour(Series::Taxi), true});
     return out;
 }
 
-}  // namespace missions
+}                       

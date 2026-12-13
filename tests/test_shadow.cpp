@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr float kFov = 1.0471976f;  // 60 degrees
+constexpr float kFov = 1.0471976f;               
 constexpr float kAspect = 16.0f / 9.0f;
 
 bool insideMap(const glm::mat4& m, glm::vec3 p) {
@@ -15,7 +15,7 @@ bool insideMap(const glm::mat4& m, glm::vec3 p) {
 
 glm::vec3 lightPos(const glm::mat4& m, glm::vec3 p) { return glm::vec3(m * glm::vec4(p, 1.0f)); }
 
-}  // namespace
+}              
 
 TEST_CASE("cascade contains every corner of its frustum slice") {
     const glm::vec3 pos{12, 30, -7}, fwd = glm::normalize(glm::vec3(0.3f, -0.4f, -1.0f));
@@ -24,7 +24,7 @@ TEST_CASE("cascade contains every corner of its frustum slice") {
         const shadow::Cascade c = shadow::fitCascade(pos, fwd, kFov, kAspect, n, f);
         for (const glm::vec3& p : shadow::sliceCorners(pos, fwd, kFov, kAspect, n, f))
             CHECK(insideMap(c.viewProj, p));
-        // Casters up to kCasterReach toward the sun from the slice are still in the map.
+                                                                                         
         const glm::vec3 mid = pos + fwd * (0.5f * (n + f));
         CHECK(insideMap(c.viewProj, mid + shadow::kSunDir * (shadow::kCasterReach * 0.9f)));
     }
@@ -44,8 +44,8 @@ TEST_CASE("cascade moves in whole texels as the camera moves") {
     const glm::vec3 fwd{0, 0, -1};
     const shadow::Cascade a = shadow::fitCascade({0, 2, 0}, fwd, kFov, kAspect, 0.1f, 30.0f);
     const shadow::Cascade b = shadow::fitCascade({0.37f, 2, -1.21f}, fwd, kFov, kAspect, 0.1f, 30.0f);
-    // A fixed world point lands at a light-space xy that differs by whole texels (in NDC a
-    // texel is 2 / kMapSize).
+                                                                                           
+                              
     const glm::vec3 p{5, 0, -10};
     const glm::vec2 d = glm::vec2(lightPos(a.viewProj, p) - lightPos(b.viewProj, p)) *
                         (shadow::kMapSize * 0.5f);
@@ -63,20 +63,20 @@ TEST_CASE("the day clock: 7 min of day, 2 of night, faded at dusk and dawn, wrap
         CHECK(l.night == doctest::Approx(0.0f));
         CHECK(l.glow == doctest::Approx(0.0f));
     }
-    for (const double t : {kDay + kFade + 1.0, 500.0, kCycle - kFade - 1.0, -60.0}) {  // night (-60: the day before)
+    for (const double t : {kDay + kFade + 1.0, 500.0, kCycle - kFade - 1.0, -60.0}) {                                
         const Light l = at(t);
         CHECK(l.light == doctest::Approx(kNightLight));
         CHECK(l.night == doctest::Approx(1.0f));
         CHECK(l.glow == doctest::Approx(1.0f));
     }
-    float last = 1.0f;  // dusk dims steadily; lamps come on before it is fully dark
+    float last = 1.0f;                                                              
     for (double t = kDay; t <= kDay + kFade; t += 1.0) {
         const Light l = at(t);
         CHECK(l.light <= last + 1e-6f);
         CHECK(l.glow >= l.night);
         last = l.light;
     }
-    CHECK(at(kCycle - 0.01).light == doctest::Approx(1.0f).epsilon(0.01));  // dawn is done by the next day
+    CHECK(at(kCycle - 0.01).light == doctest::Approx(1.0f).epsilon(0.01));                                 
 }
 
 TEST_CASE("the clock slows at dusk and skips to the next morning") {

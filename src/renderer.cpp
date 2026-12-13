@@ -25,11 +25,11 @@ void setFloats(const gl::Program& p, const char* name, const float* v, int count
     glUniform1fv(glGetUniformLocation(p.get(), name), count, v);
 }
 
-constexpr float kFadeSlack = 2.5f;  // m: a fading-out cell mesh's shadow lookup, past the new LOD's parts (pbr.frag)
+constexpr float kFadeSlack = 2.5f;                                                                                   
 constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                    {0.45f, 0.6f, 1.0f}};
 
-}  // namespace
+}              
 
 void Renderer::setPlazaHeight(double y) { plazaY_ = y; }
 
@@ -40,14 +40,14 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
     const GLint ditherLoc = glGetUniformLocation(program.get(), "uDither");
     const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
-    const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");  // see pbr.frag
+    const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");                 
     int drawn = 0;
     long long triangles = 0;
     glBindVertexArray(vao_.get());
-    // dither: 0 = whole mesh, 1 = fading in, 2 = fading out (camera pass only).
+                                                                                
     auto drawOne = [&](const GpuMesh& m, int dither = 0, GLsizei skip = 0) {
         if (m.count == skip) return;
-        const glm::vec3 offset(m.origin - renderOrigin);  // exact in doubles, then small
+        const glm::vec3 offset(m.origin - renderOrigin);                                 
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
         ++drawn;
         triangles += m.count / 3;
@@ -82,7 +82,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             const glm::vec3 delta = glm::clamp(eye_, bounds.min, bounds.max) - eye_;
             visible.emplace_back(glm::dot(delta, delta), &m);
         }
-        // Fill depth with the nearest visible bounds first.
+                                                            
         std::stable_sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         for (const auto& [distance, mesh] : visible) {
             const GpuMesh& m = *mesh;
@@ -130,9 +130,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     for (const auto& [key, f] : fences_) triangles += f.draw(program);
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
-    // Plants: opaque parts first with early depth tests (closed meshes, culled); then the
-    // cut-outs two-sided (leaf cards): their depth alone, then shaded where their depth is the
-    // one kept (early equal test), so overlapping leaves are lit once.
+                                                                                          
+                                                                                               
+                                                                       
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     Instancing::Counts c;
     if (pass == 0) {
@@ -173,7 +173,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
 bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     shaderDir_ = shaderDir;
     pump_ = std::move(pump);
-    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // blurry env mips filter across face edges
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);                                             
     reloadShaders();
     if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
@@ -231,7 +231,7 @@ void Renderer::reloadShaders() {
         e.program = std::move(p);
         if (pump_) pump_();
     }
-    // Bakes read shaders too, so F5 re-bakes the sky and materials.
+                                                                    
     skyBake_.bake(shaderDir_);
     if (pump_) pump_();
     materials_.bake(shaderDir_);
@@ -259,7 +259,7 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
     setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
     setFloats(p, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
     glUniform3fv(glGetUniformLocation(p.get(), "uSkySH"), 9, glm::value_ptr(skyBake_.irradiance()[0]));
-    // Knocked fence panels: a, then b and height, in render space.
+                                                                   
     std::vector<glm::vec4> holes;
     const glm::dvec3 o(origin.x, 0.0, origin.y);
     for (const phys::FenceHole& h : fenceHoles_) {
@@ -273,7 +273,7 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
 
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
                     double seconds, double cloudSeconds) {
-    if (width <= 0 || height <= 0) return;  // minimised
+    if (width <= 0 || height <= 0) return;              
     resizeTarget({width, height});
     gpuTimer_.begin();
     std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
@@ -283,8 +283,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, parkAtlasBounds_.get());
     glBindTextureUnit(13, parkAtlas_.get());
 
-    // Render space = world minus the origin of the camera's cell (xz only: fog needs real y).
-    // Snapping to cells keeps the shadow texel snap stable except when crossing a cell.
+                                                                                              
+                                                                                        
     const glm::dvec3 cameraAt = worldCamera.precisePosition();
     const glm::dvec2 o = grid::cellOrigin(grid::cellAt(cameraAt.x, cameraAt.z));
     const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
@@ -296,7 +296,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     stats_.total = 0;
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
 
-    // The environment cubemap follows the drifting clouds (reflections in glass and sea).
+                                                                                          
     const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
     if (std::abs(seconds - envRefreshed_) >= kEnvRefreshSeconds) {
         skyBake_.refresh(worldCamera.pos, cloudTime);
@@ -313,8 +313,8 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
 
-    // HDR pass: geometry, then the sky where nothing was drawn. Reversed Z (Camera::proj):
-    // depth 0 is far.
+                                                                                           
+                      
     glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
     glDepthFunc(GL_GREATER);
@@ -334,9 +334,9 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindTextureUnit(6, impostors_.albedo());
     glBindTextureUnit(7, impostors_.normal());
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
-    glDisable(GL_CULL_FACE);  // leave state the way ImGui expects
+    glDisable(GL_CULL_FACE);                                      
 
-    // Sky: the fullscreen triangle is at depth 0 (far), so GEQUAL passes only empty pixels.
+                                                                                            
     glDepthFunc(GL_GEQUAL);
     glDepthMask(GL_FALSE);
     glUseProgram(sky_.get());
@@ -349,22 +349,22 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDisable(GL_DEPTH_TEST);
     gpuTimer_.mark(kGpuSky);
 
-    // The sea, over the opaque scene (it reads that scene's depth).
+                                                                    
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
                 skyBake_.envMap(), emptyVao_.get(), boatWake_);
-    // Markers and smoke stay near the ground, under the cloud layer: seen from below it they
-    // lie in front of every cloud, so they go over the clouds; from above, the clouds over them.
+                                                                                             
+                                                                                                 
     const auto lowLights = [&] {
         markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
         particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
     };
-    constexpr float kCloudBase = 1200.0f;  // = clouds.glsl
+    constexpr float kCloudBase = 1200.0f;                  
     const bool underClouds = camera.pos.y < kCloudBase;
     if (!underClouds) lowLights();
     gpuTimer_.mark(kGpuOcean);
 
-    // Clouds over everything, marched up to the opaque scene's depth (the sea lies below them).
+                                                                                                
     clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
                  cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
     if (underClouds) lowLights();
@@ -372,7 +372,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
-    // Tonemap to the window.
+                             
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glUseProgram(tonemap_.get());
     glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);

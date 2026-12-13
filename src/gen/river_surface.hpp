@@ -49,7 +49,7 @@ inline glm::dvec2 sideOf(glm::dvec2 direction) {
     return glm::normalize(glm::dvec2(-direction.y, direction.x));
 }
 
-// Neighbouring trapezoids use the same angle bisector and bank vertices.
+                                                                         
 inline glm::dvec2 bankOffset(glm::dvec2 incoming, glm::dvec2 outgoing, double width) {
     const auto normal = sideOf(incoming), sum = normal + sideOf(outgoing);
     const auto bisector = glm::dot(sum, sum) > 0.001 ? glm::normalize(sum) : normal;
@@ -75,7 +75,7 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
     const auto vertex = [](glm::dvec2 p, double height, double depth) {
         return Vertex{{p.x, height, p.y}, depth};
     };
-    // The direction hint advects ripples downstream in the inland water shader.
+                                                                                
     const auto direction = glm::normalize(d);
     const auto emit = [&](glm::dvec2 a, glm::dvec2 b, double depthFactor) {
         const double da = depthFactor * (0.65 + 0.045 * r.from.halfWidth);
@@ -110,7 +110,7 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
     emit(fromOffset, toOffset, r.kind == terrain::Watercourse::Wetland ? 0.3 : 0.7);
 }
 
-}  // namespace river
+}                    
 
 inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size) {
     const auto reaches = water.reaches();
@@ -121,4 +121,4 @@ inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& 
     for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, reaches, i, origin, size);
 }
 
-}  // namespace gen
+}                  

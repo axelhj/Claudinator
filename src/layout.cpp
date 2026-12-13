@@ -45,7 +45,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
     double best = 660.0;
     std::size_t target = net.roads.size(), segment = 0;
     for (const bool back : {false, true}) {
-        if (seam && !back) continue;  // leave the shared borough boundary in place
+        if (seam && !back) continue;                                               
         const auto from = back ? road.pts.back() : road.pts.front();
         const auto along = glm::normalize(from - (back ? road.pts[road.pts.size() - 2] : road.pts[1]));
         for (std::size_t j = targetBegin; j < targetEnd; ++j) {
@@ -78,7 +78,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
 
-}  // namespace
+}              
 
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
     std::vector<Road> roads;
@@ -201,7 +201,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         auto& hoods = out.hoods;
         const auto* park = plan.metroPark(cell);
         hoods.push_back(plan.hoods().front());
-        // Loose neighbourhoods. Their streets use the same generator as home.
+                                                                              
         const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
         const double pitch = kLayoutSize / count;
         for (int z = 0; z < count; ++z)
@@ -258,7 +258,9 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
             return false;
         });
-        if (use != District::InnerResidential) reserveParking(out.plots, land);
+        if (use != District::InnerResidential) reserveParking(out.plots, land, nullptr, &net);
+        for (auto& plot : out.plots)
+            if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, plan.roads())) plot.parking = ParkingUse::None;
         for (std::uint32_t i = 0; i < out.plots.size(); ++i) {
             const auto& p = out.plots[i].centre;
             out.byCell[grid::key(grid::cellAt(p.x, p.y))].push_back(i);
@@ -268,7 +270,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
     return out;
 }
 
-}  // namespace
+}              
 
 grid::Zone districtZone(District district) {
     switch (district) {
@@ -300,4 +302,4 @@ std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 
     return tile;
 }
 
-}  // namespace town
+}                   

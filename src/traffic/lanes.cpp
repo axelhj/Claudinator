@@ -14,7 +14,7 @@ std::uint64_t pointKey(glm::dvec2 p) {
            std::uint32_t(std::int32_t(std::lround(p.y * 100.0)));
 }
 
-glm::dvec2 rightOf(glm::dvec2 d) { return {-d.y, d.x}; }  // right of travel (see gen/parking)
+glm::dvec2 rightOf(glm::dvec2 d) { return {-d.y, d.x}; }                                      
 
 float speedOf(town::RoadKind k) {
     switch (k) {
@@ -26,7 +26,7 @@ float speedOf(town::RoadKind k) {
     }
 }
 
-}  // namespace
+}              
 
 std::optional<double> Lanes::height(int lane, glm::dvec2 p) const {
     if (!plan) return std::nullopt;
@@ -39,7 +39,7 @@ void measure(Lane& l) {
 }
 
 std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& line, double d) {
-    // Repeated points (some roads have them) would make zero-length directions: NaN.
+                                                                                     
     std::vector<glm::dvec2> p;
     for (const glm::dvec2& q : line)
         if (p.empty() || glm::distance(p.back(), q) > 1e-4) p.push_back(q);
@@ -49,7 +49,7 @@ std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& line, double d
         const glm::dvec2 r0 = rightOf(glm::normalize(i == 0 ? p[1] - p[0] : p[i] - p[i - 1]));
         glm::dvec2 n = r0;
         const glm::dvec2 span = p[std::min(i + 1, p.size() - 1)] - p[i == 0 ? 0 : i - 1];
-        if (i > 0 && i + 1 < p.size() && glm::length(span) > 1e-9)  // mitred at a bend
+        if (i > 0 && i + 1 < p.size() && glm::length(span) > 1e-9)                     
             n = r0 / std::max(glm::dot(r0, rightOf(glm::normalize(span))), 0.5);
         out.push_back(p[i] + n * d);
     }
@@ -90,10 +90,10 @@ glm::dvec2 Lane::dir(double s) const {
 }
 
 double laneOffset(const town::Road& road) {
-    if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];  // the outer lane
+    if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];                   
     const double quarter = road.width * 0.25;
-    if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;  // no kerbside parking
-    return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);  // inside the parked cars
+    if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;                        
+    return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);                           
 }
 
 int Lanes::nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) const {
@@ -121,7 +121,7 @@ int Lanes::nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) 
 }
 
 void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, std::vector<Stretch>& out) {
-    // Nodes: points shared by two or more roads, and every road's ends.
+                                                                        
     std::unordered_map<std::uint64_t, int> shared;
     for (const town::Road& r : roads) {
         std::vector<std::uint64_t> mine;
@@ -158,7 +158,7 @@ int trafficAt(const town::Plan& plan, glm::dvec2 p) {
     }
     const town::Neighbourhood& h = plan.hoods()[std::size_t(g.hood)];
     if (h.town == 0) return h.zone == grid::Zone::Downtown || h.zone == grid::Zone::Office ? 20 : 12;
-    return h.zone == grid::Zone::Downtown ? 14 : h.centreReach > 0.0 ? 8 : 5;  // a city's downtown, a town's
+    return h.zone == grid::Zone::Downtown ? 14 : h.centreReach > 0.0 ? 8 : 5;                                
 }
 
 GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
@@ -190,9 +190,9 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
             out.nodes[std::size_t(n)].radius = std::max(out.nodes[std::size_t(n)].radius, clear);
     }
     for (Node& n : out.nodes)
-        if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;  // a bend or a dead end
+        if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;                         
 
-    // Road lanes, each way, trimmed back from their nodes.
+                                                           
     std::vector<std::vector<int>> arriving(out.nodes.size()), leaving(out.nodes.size());
     std::vector<std::size_t> edgeOf;
     for (std::size_t ei = 0; ei < edges.size(); ++ei) {
@@ -225,8 +225,8 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
         }
     }
 
-    // Links across each node: every arriving lane to every leaving one of another road
-    // stretch (back the way it came only at a dead end).
+                                                                                       
+                                                         
     for (std::size_t n = 0; n < out.nodes.size(); ++n)
         for (const int in : arriving[n])
             for (const int outLane : leaving[n]) {
@@ -255,4 +255,4 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
     return out;
 }
 
-}  // namespace traffic
+}                      

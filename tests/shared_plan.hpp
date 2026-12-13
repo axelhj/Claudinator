@@ -1,5 +1,5 @@
-// Plans by seed, each built once per test process (ctest runs each test file in its own), so
-// tests sharing a seed share its plan. Plans are read-only once built.
+                                                                                             
+                                                                       
 #pragma once
 
 #include "plan.hpp"

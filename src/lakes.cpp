@@ -19,8 +19,8 @@ std::optional<Lake> refineLake(const terrain::Island& land, glm::dvec2 centre) {
     std::vector<float> heights(std::size_t(n) * n);
     for (std::size_t i = 0; i < heights.size(); ++i) heights[i] = float(land.height(at(i)));
     const auto flow = drainHeightfield({n, n}, heights);
-    // The coarse low point can be displaced from the true bottom. Search a
-    // neighbourhood inside its coarse sample instead of snapping to one point.
+                                                                           
+                                                                               
     std::size_t start = std::size_t(middle * n + middle);
     const auto depth = [&](std::size_t i) { return flow.spill[i] - heights[i]; };
     for (int z = middle - 5; z <= middle + 5; ++z)
@@ -72,7 +72,7 @@ std::optional<Lake> refineLake(const terrain::Island& land, glm::dvec2 centre) {
     return lake;
 }
 
-}  // namespace
+}              
 
 std::optional<Lake> buildLake(const terrain::Island& land) {
     constexpr int n = 224;
@@ -103,4 +103,4 @@ std::optional<Lake> buildLake(const terrain::Island& land) {
     return std::nullopt;
 }
 
-}  // namespace town
+}                   

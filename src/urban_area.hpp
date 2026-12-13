@@ -1,4 +1,4 @@
-// Pure world-space development envelope; cells only own the generated results.
+                                                                               
 #pragma once
 #include "noise.hpp"
 #include "rng.hpp"
@@ -29,4 +29,4 @@ inline float urbanCoverage(std::uint64_t seed, const std::vector<UrbanCircle>& c
     edge += 120 * noise::fbm(rng::hash(seed, 0xE06E), p / 330.0, 3);
     return float(glm::smoothstep(-110.0, 110.0, edge));
 }
-}  // namespace town
+}                   

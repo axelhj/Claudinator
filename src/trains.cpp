@@ -20,13 +20,13 @@ void Trains::build(int dir) {
     Timetable& tt = table_[dir > 0 ? 0 : 1];
     const std::size_t n = rail_.pts.size();
     const double step = rail_.step;
-    // Where the nose stops: the train's middle at the platforms' middle.
+                                                                         
     std::vector<int> stopAt(n, -1);
     for (std::size_t k = 0; k < rail_.stations.size(); ++k) {
         const double s = rail_.wrap(rail_.stations[k].s + dir * kLength * 0.5);
         stopAt[std::size_t(std::lround(s / step)) % n] = int(k);
     }
-    std::size_t first = 0;  // the order starts at a stop, so the speed there is 0 both ways round
+    std::size_t first = 0;                                                                        
     while (stopAt[first] < 0) ++first;
     tt.point.resize(n + 1), tt.v.assign(n + 1, 0.0), tt.station.assign(n + 1, -1);
     std::vector<double> most(n + 1);
@@ -56,7 +56,7 @@ double Trains::arcOf(const Timetable& tt, int dir, double tau, double& speed, in
     speed = 0.0, stopped = -1;
     if (tau < tt.leave[k]) {
         stopped = tt.station[k];
-    } else if (k < n) {  // moving at a steady rate of change of speed from point k to k + 1
+    } else if (k < n) {                                                                     
         const double t = tau - tt.leave[k], v0 = tt.v[k], v1 = tt.v[k + 1];
         const double a = (v1 * v1 - v0 * v0) / (2.0 * rail_.step);
         along += std::min(rail_.step, v0 * t + 0.5 * a * t * t);
@@ -79,7 +79,7 @@ void Trains::update(double time) {
     }
 }
 
-// The rail top over the middle of a train's track (the right-hand one as it runs) at arc s.
+                                                                                            
 glm::dvec3 Trains::trackAt(double s, int dir) const {
     const glm::dvec2 p = rail_.track(s, dir);
     return {p.x, rail_.heightAt(s) + kRailTop, p.y};
@@ -93,7 +93,7 @@ Trains::Pose Trains::car(const Train& t, int c) const {
     glm::vec3 fwd = glm::normalize(glm::vec3(f - r));
     glm::vec3 left = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), fwd));
     const glm::vec3 up = glm::cross(fwd, left);
-    if (c == gen::kTrainCars - 1) fwd = -fwd, left = -left;  // the tail: a head car turned round
+    if (c == gen::kTrainCars - 1) fwd = -fwd, left = -left;                                      
     p.rot = glm::mat3(left, up, fwd);
     return p;
 }
@@ -124,7 +124,7 @@ std::optional<std::pair<int, glm::vec3>> Trains::doorNear(glm::vec3 feet, float 
         for (int c = 0; c < gen::kTrainCars; ++c) {
             const Pose p = car(t, c);
             for (const float z : {-gen::kDoorZ, gen::kDoorZ}) {
-                // The platform side: away from the line's middle (each track's platform is outside it).
+                                                                                                        
                 const glm::vec3 side = glm::normalize(glm::vec3(p.rot[0]));
                 const glm::dvec2 centre = rail_.at(t.head);
                 const glm::vec3 base = glm::vec3(p.pos) + p.rot * glm::vec3(0.0f, 0.0f, z);

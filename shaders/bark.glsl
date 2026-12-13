@@ -1,4 +1,4 @@
-// Species-specific relief in metres around/along a stem; no extra texture allocation.
+                                                                                      
 float barkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float barkHeight(vec2 p, uint kind) {
     float grain = sin(p.x * 91.0 + 2.0 * sin(p.y * 11.0) + sin(p.y * 37.0));

@@ -30,7 +30,7 @@ double distanceToLane(const traffic::Lane& l, glm::dvec2 p) {
     return best;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("lanes: a lane each way per road stretch, right of the centre, joined by links") {
     const auto t0 = std::chrono::steady_clock::now();
@@ -42,7 +42,7 @@ TEST_CASE("lanes: a lane each way per road stretch, right of the centre, joined 
         const traffic::Lane& l = g.lanes[i];
         REQUIRE(l.pts.size() >= 2);
         CHECK(l.length() > 0.0);
-        if (l.link) {  // a link joins the end of one lane to the start of the next
+        if (l.link) {                                                              
             REQUIRE(l.next.size() == 1);
             CHECK(glm::length(l.pts.back() - g.lanes[std::size_t(l.next[0])].pts.front()) < 1e-6);
             continue;
@@ -51,9 +51,9 @@ TEST_CASE("lanes: a lane each way per road stretch, right of the centre, joined 
         if (l.next.empty()) ++stuck;
         for (const int n : l.next) CHECK(glm::length(g.lanes[std::size_t(n)].pts.front() - l.pts.back()) < 1e-6);
     }
-    CHECK(stuck == 0);  // every lane goes on (dead ends turn round)
+    CHECK(stuck == 0);                                              
 
-    // Lanes come in pairs per stretch (this way, that way): each has the other on its left.
+                                                                                            
     for (int i = 0; i + 1 < roadLanes; i += 2) {
         const traffic::Lane &a = g.lanes[std::size_t(i)], &b = g.lanes[std::size_t(i) + 1];
         const double s = a.length() * 0.5;
@@ -73,8 +73,8 @@ TEST_CASE("lanes: clear of the cars parked at the kerb; nearest finds the way") 
             double nearestLane = 1e18;
             for (const traffic::Lane& l : g.lanes)
                 if (!l.link) nearestLane = std::min(nearestLane, distanceToLane(l, p));
-            if (nearestLane > 10.0) continue;  // a driveway or yard, not the kerb
-            CHECK(nearestLane > 1.7);  // half a parked car + half a passing one
+            if (nearestLane > 10.0) continue;                                     
+            CHECK(nearestLane > 1.7);                                           
             ++checked;
         }
     }
@@ -89,8 +89,8 @@ TEST_CASE("lanes: clear of the cars parked at the kerb; nearest finds the way") 
 
 namespace {
 
-// A 100 m square loop round (0, 0) driven anticlockwise seen from above (right-hand lanes):
-// four straight lanes and four corner links, the nodes of degree `degree`.
+                                                                                            
+                                                                           
 traffic::Lanes squareLoop(int degree) {
     traffic::Lanes g;
     const glm::dvec2 c[4] = {{-50, -50}, {50, -50}, {50, 50}, {-50, 50}};
@@ -107,7 +107,7 @@ traffic::Lanes squareLoop(int degree) {
         const glm::dvec2 a = c[i], b = c[(i + 1) % 4], d = glm::normalize(b - a);
         add({a + d * 8.0, b - d * 8.0}, false, i);
     }
-    for (int i = 0; i < 4; ++i) {  // corner i + 1: from lane i's end to lane i + 1's start
+    for (int i = 0; i < 4; ++i) {                                                          
         const glm::dvec2 p0 = g.lanes[std::size_t(i)].pts.back(), p1 = g.lanes[std::size_t((i + 1) % 4)].pts.front();
         const glm::dvec2 corner = c[(i + 1) % 4];
         std::vector<glm::dvec2> pts;
@@ -136,7 +136,7 @@ traffic::Sense sense(const phys::Vehicle& car) {
     return s;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("driver: laps a loop on its lane, slowing for the corners") {
     const traffic::Lanes g = squareLoop(2);
@@ -164,7 +164,7 @@ TEST_CASE("driver: laps a loop on its lane, slowing for the corners") {
         if (i > 120) worst = std::max(worst, glm::length(l.point(driver.along()) - glm::dvec2(sense(car).pos)));
     }
     MESSAGE("lanes passed ", lanesSeen, ", worst offset ", worst, " m");
-    CHECK(lanesSeen >= 9);  // a lap or more (corners at link speed)
+    CHECK(lanesSeen >= 9);                                          
     CHECK(worst < 1.5);
 }
 
@@ -178,14 +178,14 @@ TEST_CASE("driver: follows, yields at a held junction, recovers from a crash") {
     s.gap = 8.0f, s.gapSpeed = 0.0f;
     phys::DriveInput in = d.update(s, 0.1f);
     CHECK(d.state() == traffic::DriverState::Follow);
-    CHECK(in.throttle < 0.0f);  // brakes
+    CHECK(in.throttle < 0.0f);           
 
-    traffic::Driver y(g, 0, g.lanes[0].length() - 3.0, 2.75f, 1);  // near the junction
+    traffic::Driver y(g, 0, g.lanes[0].length() - 3.0, 2.75f, 1);                      
     s.gap = 1e9f, s.junctionHeld = true, s.speed = 2.0f;
     s.pos = glm::vec2(g.lanes[0].point(g.lanes[0].length() - 3.0));
     y.update(s, 0.1f);
     CHECK(y.state() == traffic::DriverState::Yield);
-    CHECK(y.targetSpeed() < 3.5f);  // braking to stop 1.5 m before the end
+    CHECK(y.targetSpeed() < 3.5f);                                         
     s.speed = 0.0f;
     s.pos = glm::vec2(g.lanes[0].point(g.lanes[0].length() - 1.2));
     y.update(s, 0.1f);
@@ -201,9 +201,9 @@ TEST_CASE("driver: follows, yields at a held junction, recovers from a crash") {
     s.upright = true;
     for (int i = 0; i < 30; ++i) in = d.update(s, 0.1f);
     CHECK(d.state() == traffic::DriverState::Recover);
-    CHECK(in.throttle < 0.0f);  // backs up
+    CHECK(in.throttle < 0.0f);             
     for (int i = 0; i < 20; ++i) d.update(s, 0.1f);
-    CHECK(d.state() != traffic::DriverState::Crashed);  // back on a lane
+    CHECK(d.state() != traffic::DriverState::Crashed);                   
 }
 
 TEST_CASE("traffic: fills the loop round the player and keeps its gaps") {
@@ -217,7 +217,7 @@ TEST_CASE("traffic: fills the loop round the player and keeps its gaps") {
         }
     traffic::Traffic t(w, 3);
     t.setLanes(std::make_shared<const traffic::Lanes>(squareLoop(3)));
-    const glm::vec3 player(120.0f, 0.0f, 120.0f);  // 70..200 m from much of the loop
+    const glm::vec3 player(120.0f, 0.0f, 120.0f);                                    
     const auto loaded = [](glm::dvec2 p) { return std::abs(p.x) < 250.0 && std::abs(p.y) < 250.0; };
     int crashed = 0;
     for (int frame = 0; frame < 60 * 60; ++frame) {
@@ -242,7 +242,7 @@ TEST_CASE("lanes: offset lines survive repeated points and turning back") {
     const std::vector<glm::dvec2> out = traffic::offsetLine(line, 2.0);
     REQUIRE(out.size() == 4);
     for (const glm::dvec2& q : out) CHECK((std::isfinite(q.x) && std::isfinite(q.y)));
-    CHECK(out[0].y == doctest::Approx(2.0));  // right of +x travel is +y here
+    CHECK(out[0].y == doctest::Approx(2.0));                                  
 }
 
 TEST_CASE("traffic: a chaser comes for the player and catches them standing; called off, it drives on") {
@@ -256,7 +256,7 @@ TEST_CASE("traffic: a chaser comes for the player and catches them standing; cal
         }
     traffic::Traffic t(w, 5);
     t.setLanes(std::make_shared<const traffic::Lanes>(squareLoop(3)));
-    const glm::vec3 player(40.0f, 0.0f, 50.0f);  // by the top lane
+    const glm::vec3 player(40.0f, 0.0f, 50.0f);                    
     const auto loaded = [](glm::dvec2 p) { return std::abs(p.x) < 250.0 && std::abs(p.y) < 250.0; };
     const auto step = [&] {
         t.update(player, loaded, {}, phys::World::kStep);
@@ -275,11 +275,11 @@ TEST_CASE("traffic: a chaser comes for the player and catches them standing; cal
     }
     MESSAGE("caught after ", when, " s, closest ", closest, " m");
     CHECK(when > 0.0f);
-    CHECK(closest > 1.5f);  // pulls up by a standing player, not through them
+    CHECK(closest > 1.5f);                                                    
     t.setChase(false);
     step();
     CHECK_FALSE(t.caught());
-    CHECK_FALSE(t.chaser());  // back to being traffic
+    CHECK_FALSE(t.chaser());                          
 }
 
 TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the others not") {
@@ -302,14 +302,14 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
         w.step();
         t.afterStep();
     };
-    // Wait for a taxi on a straight, then block the road 10 m ahead of it.
+                                                                           
     std::optional<glm::vec3> taxi;
     float taxiSpeed = 0.0f;
     for (int frame = 0; frame < 120 * 60 && !taxi; ++frame) {
         step();
         std::vector<VehicleDraw> d;
         t.draws(1.0f, d);
-        std::vector<traffic::Obstacle> o;  // the same order: their velocities
+        std::vector<traffic::Obstacle> o;                                     
         t.obstacles(o);
         for (std::size_t i = 0; i < d.size(); ++i) {
             const VehicleDraw& v = d[i];
@@ -324,7 +324,7 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
     }
     REQUIRE(taxi);
     if (taxiSpeed > traffic::Traffic::kJackSpeed + 0.5f)
-        CHECK_FALSE(t.takeCar(*taxi + glm::vec3(1.5f, 0.0f, 0.0f), 1.6f));  // too fast to jack
+        CHECK_FALSE(t.takeCar(*taxi + glm::vec3(1.5f, 0.0f, 0.0f), 1.6f));                     
     for (int i = 0; i < 6 * 60; ++i) step();
     const int before = t.count();
     std::vector<VehicleDraw> d;
@@ -332,7 +332,7 @@ TEST_CASE("traffic: some cars are taxis; one held up can be taken over, the othe
     glm::vec3 stopped(1e9f);
     for (const VehicleDraw& v : d)
         if (v.model == gen::Model::Taxi && glm::distance(glm::vec2(v.origin.x, v.origin.z), block[0].pos) < 14.0f)
-            stopped = glm::vec3(v.origin) + glm::vec3(v.joints[0][0]) * 1.4f;  // beside its door
+            stopped = glm::vec3(v.origin) + glm::vec3(v.joints[0][0]) * 1.4f;                    
     REQUIRE(stopped.x < 1e8f);
     std::optional<traffic::Traffic::Taken> taken = t.takeCar(stopped, 1.6f);
     REQUIRE(taken);
@@ -354,13 +354,13 @@ TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, oth
             ++homes;
         }
         if (h.town > 0) {
-            CHECK(n <= (h.zone == grid::Zone::Downtown ? downtown * 3 / 4 : downtown / 2));  // a city's downtown, the rest
+            CHECK(n <= (h.zone == grid::Zone::Downtown ? downtown * 3 / 4 : downtown / 2));                                
             ++others;
         }
     }
     CHECK(homes > 3);
     CHECK(others > 3);
-    // Lanes know each cell's: the highway out in the country is quiet.
+                                                                       
     const grid::CellCoord centre = grid::cellAt(0.0, 0.0);
     CHECK(lanes42().carsAt(centre) == downtown);
     int country = 0;

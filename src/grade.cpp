@@ -1,4 +1,4 @@
-// Graded main roads (roads.hpp: gradeRoads): level across, smooth along, never under the ground.
+                                                                                                 
 #include "roads.hpp"
 
 #include "grid.hpp"
@@ -10,9 +10,9 @@
 namespace town {
 namespace {
 
-constexpr double kPinReach = 40.0;  // m at least over which a pin blends into the grade
-constexpr double kPinGrade = 0.08;  // peak correction slope when adjacent pins allow the full reach
-constexpr double kSmooth = 12.0;    // m each way: the max filter, then the average
+constexpr double kPinReach = 40.0;                                                      
+constexpr double kPinGrade = 0.08;                                                                  
+constexpr double kSmooth = 12.0;                                                   
 constexpr double kMaxGrade = 0.12;
 
 std::vector<double> arcsOf(const Road& r) {
@@ -21,7 +21,7 @@ std::vector<double> arcsOf(const Road& r) {
     return at;
 }
 
-// Each value replaced by the max (or the mean) of those within w samples either side.
+                                                                                      
 std::vector<double> window(const std::vector<double>& v, int w, bool max) {
     std::vector<double> out(v.size());
     for (std::size_t i = 0; i < v.size(); ++i) {
@@ -33,14 +33,14 @@ std::vector<double> window(const std::vector<double>& v, int w, bool max) {
     return out;
 }
 
-}  // namespace
+}              
 
 double Road::gradeAt(double s) const {
     if (grade.empty()) return 0.0;
     const double x = std::clamp(s / kGradeStep, 0.0, double(grade.size() - 1));
     const std::size_t i = std::min(std::size_t(x), grade.size() - 1), j = std::min(i + 1, grade.size() - 1);
     double h = grade[i] + (grade[j] - grade[i]) * (x - double(i));
-    // The pins either side: each blends over its reach, at most half the gap between them.
+                                                                                           
     const auto b = std::upper_bound(pins.begin(), pins.end(), s, [](double v, glm::dvec2 p) { return v < p.x; });
     const auto pull = [&](glm::dvec2 pin, double gap) {
         const double reach = std::min(std::max(kPinReach, 1.5 * std::abs(pin.y) / kPinGrade), gap * 0.5);
@@ -55,7 +55,7 @@ double Road::gradeAt(double s) const {
 
 void gradeRoads(RoadNet& net, const terrain::Island& island) {
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
-    std::unordered_map<std::uint64_t, int> roadsAt;  // roads through each vertex
+    std::unordered_map<std::uint64_t, int> roadsAt;                              
     for (const Road& r : net.roads) {
         std::vector<std::uint64_t> mine;
         for (const glm::dvec2 p : r.pts) mine.push_back(key(p));
@@ -69,8 +69,8 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
         if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == ri; })) continue;
         const std::vector<double> at = arcsOf(r);
         const int n = int(std::ceil(at.back() / kGradeStep)) + 1;
-        // The highest ground across the whole corridor and a little more (along a side slope the
-        // uphill verge would otherwise rise over the edge), every kGradeStep along.
+                                                                                                 
+                                                                                    
         std::vector<double> raw(static_cast<std::size_t>(n), 0.0);
         std::size_t seg = 1;
         const double hw = r.halfCorridor() + 0.5;
@@ -86,15 +86,15 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
             raw[std::size_t(i)] = h + 0.12;
         }
         const int w = int(std::round(kSmooth / kGradeStep));
-        std::vector<double> g = window(window(raw, w, true), w, false);  // >= raw: smooth, never under
-        // No steeper than kMaxGrade: the low side raised into a ramp (down a cliff the router
-        // missed between its nodes), still over the ground.
+        std::vector<double> g = window(window(raw, w, true), w, false);                                
+                                                                                              
+                                                            
         const double drop = kMaxGrade * kGradeStep;
         for (std::size_t i = 1; i < g.size(); ++i) g[i] = std::max(g[i], g[i - 1] - drop);
         for (std::size_t i = g.size() - 1; i-- > 0;) g[i] = std::max(g[i], g[i + 1] - drop);
         r.grade.assign(g.begin(), g.end());
-        r.pins.clear();  // gradeAt is the bare grade until the pins are set
-        // Pinned where the road meets another, and at its ends: the height the others drape to.
+        r.pins.clear();                                                     
+                                                                                                
         std::vector<glm::dvec2> pins;
         for (std::size_t k = 0; k < r.pts.size(); ++k)
             if (k == 0 || k + 1 == r.pts.size() || roadsAt[key(r.pts[k])] >= 2)
@@ -103,4 +103,4 @@ void gradeRoads(RoadNet& net, const terrain::Island& island) {
     }
 }
 
-}  // namespace town
+}                   

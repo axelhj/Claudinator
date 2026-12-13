@@ -1,9 +1,9 @@
-// Sound effects (pure, no SDL), synthesized from noise, sines and one-pole filters; each
-// follows from its seed. One-shots: a gunshot (crack, boom, tail), a crash thump (a low burst
-// with a metal clank, by strength), a footstep (a padded heel's low thud and a soft scuff), a
-// knock (a short hard tick: a fence panel hit). Continuous: an engine (firing pulses at the
-// revs with a low rumble, brighter and louder under load), a tyre squeal (a wobbling tone in
-// hiss, by slip).
+                                                                                         
+                                                                                              
+                                                                                              
+                                                                                            
+                                                                                             
+                  
 #pragma once
 
 #include "audio/source.hpp"
@@ -15,7 +15,7 @@
 
 namespace audio {
 
-// A one-pole low-pass, cutoff in Hz.
+                                     
 struct LowPass {
     float y = 0.0f;
     float operator()(float x, float hz) {
@@ -24,7 +24,7 @@ struct LowPass {
     }
 };
 
-// A one-shot: a sum of parts, each an envelope over time; done after `length` seconds.
+                                                                                       
 class OneShot : public Source {
 public:
     void render(float* out, int n) override;
@@ -32,7 +32,7 @@ public:
 
 protected:
     explicit OneShot(std::uint64_t seed, float length) : noise_(seed), length_(length) {}
-    virtual float sample(float t) = 0;  // t: seconds since the start
+    virtual float sample(float t) = 0;                               
     float noise() { return noise_.uniform(-1.0f, 1.0f); }
 
 private:
@@ -62,16 +62,16 @@ private:
 
 class Thump : public OneShot {
 public:
-    Thump(std::uint64_t seed, float strength);  // strength 0..1
+    Thump(std::uint64_t seed, float strength);                  
 
 private:
     float sample(float t) override;
     float strength_;
-    float ring_[3];  // the clank's partials (Hz)
+    float ring_[3];                              
     LowPass low_;
 };
 
-// An explosion: a crack, a deep boom sweeping down and a long rumbling tail.
+                                                                             
 class Blast : public OneShot {
 public:
     explicit Blast(std::uint64_t seed);
@@ -84,7 +84,7 @@ private:
 
 class Step : public OneShot {
 public:
-    Step(std::uint64_t seed, float weight);  // weight: 0 a walk, 1 a run, more a landing
+    Step(std::uint64_t seed, float weight);                                              
 
 private:
     float sample(float t) override;
@@ -106,7 +106,7 @@ private:
 class Engine : public Source {
 public:
     explicit Engine(std::uint64_t seed);
-    // rpm (idle about 800), load 0..1 (the throttle); both glide.
+                                                                  
     void set(float rpm, float load) { rpm_ = rpm, load_ = load; }
     void render(float* out, int n) override;
 
@@ -121,7 +121,7 @@ private:
 class Squeal : public Source {
 public:
     explicit Squeal(std::uint64_t seed);
-    void set(float slip) { slip_ = slip; }  // 0..1; glides
+    void set(float slip) { slip_ = slip; }                 
     void render(float* out, int n) override;
 
 private:
@@ -131,12 +131,12 @@ private:
     LowPass a_, b_;
 };
 
-// A passing train: low rolling noise rising with speed, the rail joints' soft beat and a faint
-// motor whine; a hum when standing.
+                                                                                               
+                                    
 class Rumble : public Source {
 public:
     explicit Rumble(std::uint64_t seed);
-    void set(float speed) { speed_ = speed; }  // m/s; glides
+    void set(float speed) { speed_ = speed; }                
     void render(float* out, int n) override;
 
 private:
@@ -146,4 +146,4 @@ private:
     LowPass a_, b_;
 };
 
-}  // namespace audio
+}                    

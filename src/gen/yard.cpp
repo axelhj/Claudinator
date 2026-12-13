@@ -40,13 +40,13 @@ FenceSpec spec(S style, bool front, Rng& r) {
                : style == S::ChainLink ? 1.5f
                : front                 ? r.uniform(0.85f, 1.1f)
                                        : r.uniform(1.7f, 1.95f);
-    s.missing = r.chance(0.15f) ? 0.12f : 0.01f;  // some owners let it go
+    s.missing = r.chance(0.15f) ? 0.12f : 0.01f;                          
     s.lean = r.chance(0.2f) ? 0.15f : 0.02f;
     s.seed = r.next();
     return s;
 }
 
-}  // namespace
+}              
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
                    const town::Plot& plot, int lod, std::vector<FencePanel>* panels) {
@@ -55,11 +55,11 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     const GroundFn ground = [&](glm::vec2 xz) {
         return float(plan.island().ground(origin + glm::dvec2(xz)));
     };
-    // The lot line (the plot plus the gap round it), cell-local.
+                                                                 
     const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
     const glm::vec2 h = glm::vec2(plot.size * 0.5) + 0.5f;
     const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
-    const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 0.6f) / h.x;  // half, as x
+    const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 0.6f) / h.x;               
 
     if (plot.zone == grid::Zone::Industrial) {
         Rng rr(rng::hash(plot.seed, 0xFE11));
@@ -70,17 +70,17 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     }
     if (plot.zone != grid::Zone::Residential) return;
 
-    Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));  // the neighbourhood's palette
+    Rng hood(rng::hash(plan.seed(), 0xFE7C, plot.hood));                                
     const S frontA = hood.pick(kFronts), frontB = hood.pick(kFronts), back = hood.pick(kBacks);
     Rng rr(rng::hash(plot.seed, 0xFE12));
-    if (!plot.tight && !rr.chance(0.08f)) {  // a few front yards stay open (none before a house on the pavement)
+    if (!plot.tight && !rr.chance(0.08f)) {                                                                      
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
         fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod, panels);
         fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod, panels);
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
-    // Back always; each side unless the touching neighbour draws that line.
+                                                                            
     std::vector<glm::vec2> run;
     if (!(plot.shared & town::Plot::kSharedLeft)) run.push_back(at(-1, frontYard));
     run.push_back(at(-1, -1));
@@ -89,7 +89,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     fenceRun(m, run, s, ground, lod, panels);
 }
 
-// A park's hedge: round the plot, a path's gap in the middle of each side.
+                                                                           
 void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, const town::Plot& plot,
                   int lod, std::vector<FencePanel>* panels) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
@@ -122,4 +122,4 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     }
 }
 
-}  // namespace gen
+}                  

@@ -12,18 +12,18 @@ namespace anim {
 
 namespace {
 
-// Times in the Jump clip (0.71 s): take-off ends, landing starts.
+                                                                  
 constexpr float kTakeOff = 0.3f, kLandFrom = 0.5f;
-constexpr float kLeapSpeed = 5.0f;  // m/s up at take-off (phys::Player::kJumpSpeed)
+constexpr float kLeapSpeed = 5.0f;                                                  
 constexpr float kLandTime = 0.2f;
-constexpr float kAimPose = 0.3f;  // s into Aim (held)
+constexpr float kAimPose = 0.3f;                      
 
 float smooth(float x) {
     x = std::clamp(x, 0.0f, 1.0f);
     return x * x * (3.0f - 2.0f * x);
 }
 
-}  // namespace
+}              
 
 Animator::Animator(const Rig& rig)
     : rig_(&rig),
@@ -49,7 +49,7 @@ Animator::Animator(const Rig& rig)
 
 void Animator::enter(Loco s, float fade) {
     if (s == state_) return;
-    from_ = pose_;  // crossfade from where the body is now
+    from_ = pose_;                                         
     state_ = s;
     time_ = 0.0f;
     fade_ = 0.0f;
@@ -61,7 +61,7 @@ void Animator::takeOver(const Pose& pose) {
     state_ = Loco::Down;
     time_ = 0.0f;
     fade_ = 0.0f;
-    fadeLen_ = 1e3f;  // hold the given pose (blending toward Down barely moves it)
+    fadeLen_ = 1e3f;                                                               
 }
 
 void Animator::update(const MotionInput& in, float dt) {
@@ -88,11 +88,11 @@ void Animator::update(const MotionInput& in, float dt) {
     else if (state_ == Loco::Move && !moving) enter(Loco::Idle, 0.3f);
     else if (state_ == Loco::Jump && time_ > kTakeOff) enter(Loco::Fall, 0.15f);
     else if (state_ == Loco::Land && time_ > kLandTime) enter(moving ? Loco::Move : Loco::Idle, 0.2f);
-    // The lunge's phase: from the vertical speed, gliding (set at once on entering Fall).
+                                                                                          
     const float leap = std::clamp(0.5f - in.verticalSpeed / (2.0f * kLeapSpeed), 0.0f, 1.0f);
     leap_ = state_ == Loco::Fall && time_ == 0.0f ? leap : leap_ + (leap - leap_) * (1.0f - std::exp(-10.0f * dt));
 
-    // One stride phase for walk and run; the rate follows the ground speed.
+                                                                            
     run_ += (smooth((in.speed - 2.0f) / 2.5f) - run_) * (1.0f - std::exp(-8.0f * dt));
     if (walkClip_ >= 0 && runClip_ >= 0) {
         const float matched = glm::mix(kWalkSpeed, kRunSpeed, run_);
@@ -101,7 +101,7 @@ void Animator::update(const MotionInput& in, float dt) {
                                         rig_->clips[std::size_t(runClip_)].duration, run_);
         const float was = phase_;
         phase_ = std::fmod(phase_ + dt * rate / std::max(duration, 0.1f), 1.0f);
-        // A heel strikes at 0 (left) and 0.5 (right) in both gaits.
+                                                                    
         if (state_ == Loco::Move && in.onGround && (phase_ < was || (was < 0.5f && phase_ >= 0.5f))) ++footfalls_;
     }
     arms_ = in.arms;
@@ -147,7 +147,7 @@ Pose Animator::evaluate() const {
         case Loco::Down:
             if (const Clip* c = clip(downClip_)) sample(*c, std::min(time_, c->duration), false, p);
             break;
-        case Loco::GetUp:  // the fall backwards, a little quicker
+        case Loco::GetUp:                                         
             if (const Clip* c = clip(downClip_)) sample(*c, std::max(c->duration - 1.3f * time_, 0.0f), false, p);
             break;
         case Loco::GetUpFront:
@@ -169,8 +169,8 @@ Pose Animator::evaluate() const {
             sample(*c, kAimPose, false, arm);
             blend(p, arm, aim_, armMask_);
         }
-    // Talking: the jaw drops (about the hinge's x), the forearms come up in front, the upper
-    // arms a little forward and out.
+                                                                                             
+                                     
     const auto turn = [&](int node, float angle, glm::vec3 axis) {
         if (node >= 0 && angle != 0.0f) p[std::size_t(node)].r = glm::angleAxis(angle, axis) * p[std::size_t(node)].r;
     };
@@ -180,7 +180,7 @@ Pose Animator::evaluate() const {
     turn(armNodes_[0], 1.1f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[1], .7f * heavy_ * aim_, {1, 0, 0});
     turn(jawNode_, -0.32f * talk_.jaw, {1, 0, 0});
-    if (state_ == Loco::Sit) {  // turning right the left hand rises on the rim, the right drops
+    if (state_ == Loco::Sit) {                                                                  
         turn(armNodes_[0], 0.3f * steer_, {1, 0, 0});
         turn(armNodes_[2], -0.3f * steer_, {1, 0, 0});
     }
@@ -200,7 +200,7 @@ void Animator::skin(float yaw, std::vector<glm::mat4>& out) const {
                             glm::rotate(glm::mat4(1.0f), -lean_, glm::vec3(0, 0, 1));
     const std::vector<glm::mat4> g = globals(*rig_, pose_);
     skinMatrices(*rig_, g, model, out);
-    // The item: in the hand (tilted down unless aiming) or at the right hip, barrel down.
+                                                                                          
     const glm::vec3 hand(g[std::size_t(handNode_)][3]);
     const glm::vec3 hip(g[std::size_t(hipNode_)][3]);
     glm::mat4 item;
@@ -218,9 +218,9 @@ std::vector<SkinVertex> Animator::itemMesh(int joint) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     m.surface = Surface{Material::Rubber};
-    m.box({0.0f, -0.06f, 0.02f}, {0.018f, 0.06f, 0.03f});  // grip
+    m.box({0.0f, -0.06f, 0.02f}, {0.018f, 0.06f, 0.03f});         
     m.surface = Surface{Material::Aluminum, glm::vec3(0.35f)};
-    m.box({0.0f, 0.01f, -0.06f}, {0.02f, 0.025f, 0.11f});  // slide and barrel, toward -z
+    m.box({0.0f, 0.01f, -0.06f}, {0.02f, 0.025f, 0.11f});                                
     std::vector<SkinVertex> out;
     for (const Vertex& x : v) {
         SkinVertex s;
@@ -234,4 +234,4 @@ std::vector<SkinVertex> Animator::itemMesh(int joint) {
     return out;
 }
 
-}  // namespace anim
+}                   

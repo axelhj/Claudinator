@@ -65,7 +65,7 @@ std::optional<RiverSpan> findSpan(const Road& road, const std::vector<double>& a
     return best;
 }
 
-}  // namespace
+}              
 
 void addRiverBridges(RoadNet& net, const terrain::Island& land) {
     if (land.watershed().reaches().empty()) return;
@@ -79,7 +79,7 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
         const auto span = findSpan(road, arcs, land);
         if (!span) continue;
         const auto& s = *span;
-        // Insert from back to front so unprocessed arc indices still match the polyline.
+                                                                                         
         for (const double at : {s.foot1, s.bank1, s.bank0, s.foot0}) {
             const auto i = std::size_t(std::lower_bound(arcs.begin(), arcs.end(), at) - arcs.begin());
             if (std::abs(arcs[i] - at) < 1e-5 || std::abs(arcs[i - 1] - at) < 1e-5) continue;
@@ -104,4 +104,4 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
     }
 }
 
-}  // namespace town
+}                   

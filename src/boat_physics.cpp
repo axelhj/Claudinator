@@ -17,7 +17,7 @@ namespace {
 
 float mass(gen::BoatKind kind) { return kind == gen::BoatKind::Sail ? 2200.0f : 1250.0f; }
 
-}  // namespace
+}              
 
 Boat::Boat(World& world, gen::BoatKind kind, glm::dvec3 at, float yaw, glm::vec3 velocity)
     : world_(world), kind_(kind) {
@@ -95,8 +95,8 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float brake = input.brake || input.handbrake ? 1.4f : 0.0f;
     motorThrottle_ = kind_ == gen::BoatKind::Motor && brake == 0.0f ? std::clamp(input.throttle, -0.32f, 1.0f) : 0.0f;
 
-    // Four waterplane samples create lift and resist pitch and heel. Only immersed
-    // samples provide lift. Their force acts at the hull point, leaving Jolt to resolve contact.
+                                                                                   
+                                                                                                 
     float wet = 0.0f;
     for (const float x : {-0.33f, 0.33f})
         for (const float z : {-0.35f, 0.35f}) {
@@ -144,12 +144,12 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
             const auto point = centre + heading * double(size.length * at);
             bi.AddForce(body_, JPH::Vec3(0.0f, force, 0.0f), JPH::RVec3(point.x, current_.pos.y, point.y));
         };
-        // Pressure on the planing surface rises with speed and works even with
-        // shallow immersion. Both forces disappear while the hull is clear.
+                                                                               
+                                                                            
         const float planing = glm::smoothstep(4.0f, 11.0f, speed) * (1.0f - std::exp(-10.0f * wet));
         liftAt(weight * 1.35f * planing, .035f);
         liftAt(weight * wet * .22f * std::max(thrust, 0.0f) / 4.2f, .35f);
     }
 }
 
-}  // namespace phys
+}                   

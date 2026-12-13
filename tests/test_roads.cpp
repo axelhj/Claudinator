@@ -18,7 +18,7 @@ std::pair<long long, long long> key(glm::dvec2 p) {
     return {std::llround(p.x * 100.0), std::llround(p.y * 100.0)};
 }
 
-}  // namespace
+}              
 
 TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
     const town::Plan& plan = plan42();
@@ -35,7 +35,7 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
         CHECK(r.pts.size() >= 2);
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
             const glm::dvec2 mid = (r.pts[i - 1] + r.pts[i]) * 0.5;
-            if (r.hood > 0 && (onRing(r.pts[i - 1]) || onRing(r.pts[i]))) continue;  // run on to the ring
+            if (r.hood > 0 && (onRing(r.pts[i - 1]) || onRing(r.pts[i]))) continue;                       
             const Region g = plan.region(mid);
             CHECK(g.hood == r.hood);
             if (r.hood == 0) CHECK(glm::length(mid) >= kPlazaClear - 1.0);
@@ -44,7 +44,7 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
     CHECK(hoods.size() >= 4);
     CHECK(streets >= 30);
     CHECK(deadEnds >= 5);
-    // Residential streets bend: their segments don't all share two directions.
+                                                                               
     std::set<long long> dirs;
     for (const Road& r : plan.roads().roads)
         if (r.hood > 0 && plan.hoods()[std::size_t(r.hood)].zone == grid::Zone::Residential)
@@ -62,7 +62,7 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
         const Road& ring = plan.roads().roads.at(0);
         CHECK(ring.kind == RoadKind::Ring);
         double lo = 1e9, hi = 0.0;
-        // Junctions on the straight runs out to the shore at both ends lie further out.
+                                                                                        
         std::size_t a = 1, b = ring.pts.size() - 2;
         while (a < b && glm::length(ring.pts[a]) > kRingMaxRadius + 1e-6) ++a;
         while (b > a && glm::length(ring.pts[b]) > kRingMaxRadius + 1e-6) --b;
@@ -75,8 +75,8 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
             CHECK(r <= kRingMaxRadius + 1e-6);
             lo = std::min(lo, r), hi = std::max(hi, r);
         }
-        CHECK(hi - lo > 120.0);  // it wanders, not a circle
-        // Streets run on to the ring and end on its vertices.
+        CHECK(hi - lo > 120.0);                             
+                                                              
         std::set<std::pair<long long, long long>> ringPts;
         for (const glm::dvec2 p : ring.pts) ringPts.insert(key(p));
         int joins = 0;
@@ -86,10 +86,10 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
         CHECK(plan.island().shore(ring.pts.front()) < 110.0);
         CHECK(plan.island().shore(ring.pts.back()) < 110.0);
 
-        // Flood fill over segment end points (exactly shared by construction).
+                                                                               
         std::map<std::pair<long long, long long>, std::vector<std::pair<long long, long long>>> adj;
         for (const Road& r : plan.roads().roads) {
-            if (r.continental) continue;  // detached offshore networks have their own local roads
+            if (r.continental) continue;                                                          
             for (std::size_t i = 1; i < r.pts.size(); ++i) {
                 adj[key(r.pts[i - 1])].push_back(key(r.pts[i]));
                 adj[key(r.pts[i])].push_back(key(r.pts[i - 1]));
@@ -103,7 +103,7 @@ TEST_CASE("road network: ring round downtown to the shore, everything connected"
             for (const auto& n : adj[k])
                 if (seen.insert(n).second) todo.push_back(n);
         }
-        // Everything, the second island's roads too (over the strait's bridge).
+                                                                                
         std::size_t far = 0;
         for (const auto& [k, n] : adj) far += plan.island().farShore(glm::dvec2(k.first, k.second) / 100.0) > 0.0;
         CHECK(far > 500);
@@ -121,7 +121,7 @@ TEST_CASE("roads: no cul-de-sac bulb reaches another road") {
         if (r.hood >= 0 && !plan.hoods()[std::size_t(r.hood)].village) ++urbanBulbs;
         const glm::dvec2 e = r.pts.back();
         for (const town::Road& o : roads) {
-            bool over = false;  // the highway up on its viaduct passes over it
+            bool over = false;                                                 
             for (const town::Viaduct& v : plan.roads().viaducts)
                 over = over || (&roads[v.road] == &o && v.clearUnder(town::arcLength(o, e)));
             for (std::size_t k = 1; &o != &r && !over && k < o.pts.size(); ++k)
@@ -141,14 +141,14 @@ TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear 
             const town::Farm f = town::farm(plan.seed(), i, j);
             if (plan.island().shore(f.site) < 0.0 || !town::hasFarmstead(plan.island(), plan.hoods(), plan.roads(), f))
                 continue;
-            ++sites;  // a farmstead stands only where its track fits: most of them
+            ++sites;                                                               
             if (!plan.farmstead(f)) continue;
             ++farmsteads;
             const auto t = std::find_if(plan.tracks().begin(), plan.tracks().end(),
                                         [&](const town::Track& tr) { return tr.farmI == i && tr.farmJ == j; });
             REQUIRE(t != plan.tracks().end());
             CHECK(glm::length(t->pts.front() - f.site) < 1e-6);
-            double road = 1e9;  // ends on a road's centre line
+            double road = 1e9;                                 
             for (const town::Road& r : plan.roads().roads)
                 for (std::size_t k = 1; k < r.pts.size(); ++k)
                     road = std::min(road, town::segmentDistance(t->pts.back(), r.pts[k - 1], r.pts[k]));
@@ -169,7 +169,7 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
         for (const Road& r : roads)
             if (r.hood >= 0 && r.hood < 64)
                 for (const glm::dvec2 p : r.pts) hoodPts[r.hood].insert(key(p));
-        // No two roads cross but at a shared vertex, or under the highway's viaduct.
+                                                                                     
         const auto raised = [&](std::size_t i, glm::dvec2 p) {
             for (const Viaduct& v : plan.roads().viaducts)
                 if (v.road == i && v.over(arcLength(roads[i], p))) return true;
@@ -192,13 +192,13 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
                     }
             }
         CHECK(crossings == 0);
-        // Links: main roads from a downtown street point to another neighbourhood's.
+                                                                                     
         int links = 0;
         for (const Road& r : roads)
             if (r.hood < 0 && r.kind == RoadKind::Arterial && hoodPts[0].count(key(r.pts.front())))
                 for (std::size_t h = 1; h < plan.hoods().size() && h < 64; ++h) links += hoodPts[h].count(key(r.pts.back())) > 0;
         CHECK(links >= 3);
-        // Every neighbourhood within 1.5 km meets the ring: a street of its own or an arterial.
+                                                                                                
         for (std::size_t h = 1; h < plan.hoods().size() && h < 64; ++h) {
             const Neighbourhood& nb = plan.hoods()[h];
             if (hoodPts[h].empty() || glm::length(nb.centre - grid::kTownCentre) > kRingArterialReach) continue;
@@ -221,12 +221,12 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
         int centres = 0;
         for (std::size_t h = 1; h < plan.hoods().size(); ++h) {
             const Neighbourhood& nb = plan.hoods()[h];
-            if (nb.centreReach <= 0.0 || nb.zone == grid::Zone::Downtown) continue;  // cities': test_towns
+            if (nb.centreReach <= 0.0 || nb.zone == grid::Zone::Downtown) continue;                        
             CAPTURE(h);
-            centres += nb.town == 0;  // the other towns' too (towns.hpp)
+            centres += nb.town == 0;                                     
             CHECK(!nb.suburb);
             CHECK((nb.zone == grid::Zone::Residential || nb.zone == grid::Zone::Office));
-            // Its grid: straight streets along the frame, inside the centre.
+                                                                             
             int gridStreets = 0, joins = 0;
             double length = 0.0;
             for (const Road& r : plan.roads().roads) {
@@ -241,7 +241,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
                 }
             }
             CHECK(length > 500.0);
-            // Streets from outside meet its grid.
+                                                  
             for (const Road& r : plan.roads().roads) {
                 if (r.hood != int(h)) continue;
                 const bool starts = nb.inCentre(r.pts.front(), 1.0), ends = nb.inCentre(r.pts.back(), 1.0);
@@ -249,7 +249,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
             }
             CHECK(gridStreets >= 4);
             CHECK(joins >= 2);
-            // Its plots are downtown's (built low: test_cell), the rest of the neighbourhood's not.
+                                                                                                    
             int city = 0, other = 0;
             for (const Plot& p : plan.plots()) {
                 if (p.hood != int(h)) continue;
@@ -263,8 +263,8 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
             }
             MESSAGE("centre of hood " << h << " at " << int(nb.centre.x) << ", " << int(nb.centre.y) << ": " << gridStreets << " grid streets (" << int(length) << " m), " << city << " city plots, "
                                       << other << " others");
-            CHECK(city >= (nb.town == 0 ? 25 : 15));  // the other towns' are smaller
-            CHECK(other > (nb.town == 0 ? 20 : 8));  // houses round it
+            CHECK(city >= (nb.town == 0 ? 25 : 15));                                 
+            CHECK(other > (nb.town == 0 ? 20 : 8));                    
             CHECK(plan.zoneAt(nb.centre + glm::dvec2(10.0, 10.0)) == grid::Zone::Downtown);
         }
         CHECK(centres == kCentres);
@@ -276,7 +276,7 @@ TEST_CASE("plan: fast to build with the expanded region") {
     const town::Plan plan(7);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     MESSAGE("plan built in " << s << " s");
-    CHECK(s < 8.0);  // release about 1 s
+    CHECK(s < 8.0);                      
 }
 
 TEST_CASE("streets: the other towns' streets wind up hills, few steep stretches") {

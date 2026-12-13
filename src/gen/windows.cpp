@@ -9,10 +9,10 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr int kArcSegments = 8;
-constexpr float kGlassIn = 0.03f;   // glass sits this far in front of the reveal bottom
-constexpr float kBarOut = 0.07f;    // frame bars stand this far out of the reveal bottom
-constexpr float kMuntin = 0.035f;   // muntin (glazing bar) width
-constexpr float kLod1Lift = 0.02f;  // LOD1 glass in front of the wall plane
+constexpr float kGlassIn = 0.03f;                                                       
+constexpr float kBarOut = 0.07f;                                                         
+constexpr float kMuntin = 0.035f;                                
+constexpr float kLod1Lift = 0.02f;                                          
 
 const Surface kAluminum{Material::Aluminum, {0.85f, 0.86f, 0.88f}};
 const Surface kDarkAluminum{Material::Aluminum, {0.25f, 0.25f, 0.27f}};
@@ -22,7 +22,7 @@ std::vector<glm::vec2> corners(Rect r) {
     return {r.min, {r.max.x, r.min.y}, r.max, {r.min.x, r.max.y}};
 }
 
-// Convex glass polygon at depth z with uv 0..1 over the opening (window.glsl reads it).
+                                                                                        
 void glassPoly(MeshBuilder& m, const Frame& f, const std::vector<glm::vec2>& pts, Rect o,
                float z) {
     auto uv = [&](glm::vec2 p) { return (p - o.min) / glm::vec2(o.w(), o.h()); };
@@ -31,14 +31,14 @@ void glassPoly(MeshBuilder& m, const Frame& f, const std::vector<glm::vec2>& pts
               f.at(pts[i + 1].x, pts[i + 1].y, z), uv(pts[0]), uv(pts[i]), uv(pts[i + 1]));
 }
 
-// Corrugated door panel: uv swapped so the ribs run horizontally.
+                                                                  
 void steelPanel(MeshBuilder& m, const Frame& f, Rect o, float z) {
     const glm::vec2 a = o.min, b = o.max;
     m.quad(f.at(a.x, a.y, z), f.at(b.x, a.y, z), f.at(b.x, b.y, z), f.at(a.x, b.y, z),
            {a.y, a.x}, {a.y, b.x}, {b.y, b.x}, {b.y, a.x});
 }
 
-// Bars of width w round the inside of r, standing from z0 to z1.
+                                                                 
 void rectFrame(MeshBuilder& m, const Frame& f, Rect r, float w, float z0, float z1,
                bool top = true) {
     m.block(f, {r.min, {r.min.x + w, r.max.y}}, z0, z1);
@@ -47,7 +47,7 @@ void rectFrame(MeshBuilder& m, const Frame& f, Rect r, float w, float z0, float 
     if (top) m.block(f, {{r.min.x + w, r.max.y - w}, {r.max.x - w, r.max.y}}, z0, z1);
 }
 
-// cols × rows panes inside r: vertical bars full height, horizontal ones a hair lower.
+                                                                                       
 void barGrid(MeshBuilder& m, const Frame& f, Rect r, int cols, int rows, float w, float z0,
              float z1) {
     for (int i = 1; i < cols; ++i) {
@@ -60,7 +60,7 @@ void barGrid(MeshBuilder& m, const Frame& f, Rect r, int cols, int rows, float w
     }
 }
 
-// Half-ring of width w inside radius r round c (frame xy): front face and inner face.
+                                                                                      
 void arcBand(MeshBuilder& m, const Frame& f, glm::vec2 c, float r, float w, float z0, float z1) {
     for (int k = 0; k < kArcSegments; ++k) {
         const float t0 = kPi * float(k) / kArcSegments, t1 = kPi * float(k + 1) / kArcSegments;
@@ -75,7 +75,7 @@ void arcBand(MeshBuilder& m, const Frame& f, glm::vec2 c, float r, float w, floa
     }
 }
 
-// Frame, glazing bars and door for one opening (LOD0).
+                                                       
 void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const WindowSpec& s,
                   bool arch) {
     const float zb = -s.depth, zf = zb + kBarOut, fw = s.frame;
@@ -88,7 +88,7 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
             barGrid(m, f, o, r.count, 1, fw, zb, zf);
             return;
         }
-        case WindowKind::CurtainWall: {  // fins on the module edges, proud of the spandrel
+        case WindowKind::CurtainWall: {                                                    
             const float fin = 0.16f;
             m.block(f, {{cell.min.x, cell.min.y}, {cell.min.x + fw * 0.5f, cell.max.y}}, zb, fin);
             m.block(f, {{cell.max.x - fw * 0.5f, cell.min.y}, cell.max}, zb, fin);
@@ -107,7 +107,7 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
             for (int i = 0; i < r.count; ++i) {
                 const Rect pane{{in.min.x + r.step * float(i) + fw * 0.5f, in.min.y},
                                 {in.min.x + r.step * float(i + 1) - fw * 0.5f, transom}};
-                if (i == door) {  // door leaf: heavy stiles and rails, a pull handle
+                if (i == door) {                                                     
                     rectFrame(m, f, pane, 0.1f, zb, zf + 0.01f);
                     m.block(f, {{pane.max.x - 0.2f, pane.min.y + 0.9f},
                                 {pane.max.x - 0.16f, pane.min.y + 1.3f}}, zf, zf + 0.06f);
@@ -133,7 +133,7 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
         m.block(f, {{o.max.x - fw, o.min.y}, {o.max.x, spring}}, zb, zf);
         m.block(f, {{o.min.x + fw, o.min.y}, {o.max.x - fw, o.min.y + fw}}, zb, zf);
         arcBand(m, f, {o.centre().x, spring}, r, fw, zb, zf);
-        // Transom at the spring line, panes below, a fanlight bar up the middle.
+                                                                                 
         m.block(f, {{in.min.x, spring - fw * 0.5f}, {in.max.x, spring + fw * 0.5f}}, zb, zf);
         barGrid(m, f, {in.min, {in.max.x, spring}}, s.cols, s.rows, kMuntin, zb, zf - 0.01f);
         const float cx = o.centre().x;
@@ -142,7 +142,7 @@ void frameAndBars(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const Windo
         return;
     }
     rectFrame(m, f, o, fw, zb, zf);
-    if (s.kind == WindowKind::Sash) {  // two sashes, a meeting rail, muntins in each
+    if (s.kind == WindowKind::Sash) {                                                
         const float mid = in.centre().y;
         m.block(f, {{in.min.x, mid - fw * 0.6f}, {in.max.x, mid + fw * 0.6f}}, zb, zf + 0.02f);
         barGrid(m, f, {in.min, {in.max.x, mid}}, s.cols, s.rows, kMuntin, zb, zf - 0.01f);
@@ -160,7 +160,7 @@ void trim(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const WindowSpec& s
                 0.07f);
     if (s.lintel) {
         const float top = std::min(o.max.y + 0.2f, cell.max.y);
-        if (arch)  // keystone
+        if (arch)             
             m.block(f, {{o.centre().x - 0.12f, o.max.y - 0.12f}, {o.centre().x + 0.12f, top}},
                     0.0f, 0.05f);
         else if (top > o.max.y)
@@ -176,7 +176,7 @@ void trim(MeshBuilder& m, const Frame& f, Rect cell, Rect o, const WindowSpec& s
     }
 }
 
-}  // namespace
+}              
 
 const char* windowKindName(WindowKind k) {
     constexpr std::array<const char*, kWindowKinds> kNames{
@@ -288,7 +288,7 @@ WindowSpec randomWindow(Rng& r, WindowKind k) {
 
 WindowSpec defaultDoor() {
     WindowSpec s;
-    // A 3 cm threshold: an opening right at the floor would lie in the foundation's top face.
+                                                                                              
     s.width = 1.1f, s.height = 2.4f, s.sill = 0.03f, s.depth = 0.18f, s.frame = 0.09f;
     s.door = s.lintel = true;
     s.frameSurface = {Material::TrimPaint, {0.2f, 0.3f, 0.45f}};
@@ -333,7 +333,7 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
         glassPoly(m, f, outline, o, z);
         m.windowId = 0;
     }
-    if (s.door && s.kind != WindowKind::Storefront) {  // leaf over the lower 70 %, painted like the frame
+    if (s.door && s.kind != WindowKind::Storefront) {                                                     
         m.surface = s.frameSurface;
         const Rect leaf{o.min, {o.max.x, o.min.y + 0.7f * o.h()}};
         if (lod >= 1) m.face(f, leaf, z + 0.005f);
@@ -344,4 +344,4 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
     trim(m, f, cell, o, s, arch);
 }
 
-}  // namespace gen
+}                  

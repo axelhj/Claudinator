@@ -16,7 +16,7 @@ anim::Pose sampled(const anim::Rig& rig, const char* clip, float t) {
     return p;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("human rig: proportions, bind pose and clips") {
     for (const anim::Build b : {anim::Build{anim::Sex::Male, 1.85f, 1.0f}, anim::Build{anim::Sex::Female, 1.65f, 0.9f}}) {
@@ -33,7 +33,7 @@ TEST_CASE("human rig: proportions, bind pose and clips") {
         const auto j = anim::humanJoints(b);
         for (int i = 0; i < anim::bone::Count; ++i)
             CHECK(glm::length(at(rig, rest, i) - j[std::size_t(i)]) < 1e-5f);
-        CHECK(j[anim::bone::HandR].x > 0.0f);  // the right is +x (facing -z)
+        CHECK(j[anim::bone::HandR].x > 0.0f);                                
         CHECK(j[anim::bone::Head].y > 0.85f * b.height);
         CHECK(j[anim::bone::UpperLegL].y == doctest::Approx(0.5f * b.height));
     }
@@ -49,29 +49,29 @@ TEST_CASE("human clips: feet planted by IK, upright and calm while walking") {
         const anim::Pose p = sampled(rig, "Walking", t);
         const glm::vec3 head = at(rig, p, anim::bone::Head), hips = at(rig, p, anim::bone::Hips);
         lo = std::min(lo, hips.y), hi = std::max(hi, hips.y);
-        CHECK(std::abs(head.z - hips.z) < 0.12f);  // upright
+        CHECK(std::abs(head.z - hips.z) < 0.12f);            
         CHECK(std::abs(head.x) < 0.05f);
         const glm::vec3 hand = at(rig, p, anim::bone::HandR), foot = at(rig, p, anim::bone::FootL);
         handLo = std::min(handLo, hand.z), handHi = std::max(handHi, hand.z);
         footLo = std::min(footLo, foot.z), footHi = std::max(footHi, foot.z);
-        CHECK(foot.y > ankle - 0.01f);  // never through the ground
+        CHECK(foot.y > ankle - 0.01f);                             
     }
-    CHECK(hi - lo < 0.06f);              // a gentle bob
+    CHECK(hi - lo < 0.06f);                             
     CHECK(hi - lo > 0.005f);
-    CHECK(handHi - handLo < 0.35f);      // calm arms
-    CHECK(footHi - footLo > 0.6f);       // a real stride
-    // While planted (early in the left stance) the ankle is at the ground.
+    CHECK(handHi - handLo < 0.35f);                  
+    CHECK(footHi - footLo > 0.6f);                       
+                                                                           
     const anim::Pose p = sampled(rig, "Walking", 0.2f * walk.duration);
     CHECK(at(rig, p, anim::bone::FootL).y == doctest::Approx(ankle).epsilon(0.02));
 
-    // Running leans a little and bends the elbows; dying ends lying low.
+                                                                         
     const anim::Pose run = sampled(rig, "Running", 0.1f);
     const glm::vec3 elbow = at(rig, run, anim::bone::LowerArmR), hand = at(rig, run, anim::bone::HandR);
     CHECK(elbow.y - hand.y < 0.2f);
     anim::Pose dead = anim::restPose(rig);
     anim::sample(rig.clips[std::size_t(rig.clip("Death"))], 5.0f, false, dead);
     for (int i = 0; i < anim::bone::Count; ++i) CHECK(at(rig, dead, i).y < 0.5f);
-    // Aiming holds the right hand out ahead at shoulder height.
+                                                                
     const anim::Pose aim = sampled(rig, "Aim", 0.3f);
     const glm::vec3 shoulder = at(rig, aim, anim::bone::UpperArmR), aimHand = at(rig, aim, anim::bone::HandR);
     CHECK(aimHand.z < shoulder.z - 0.45f);
@@ -84,7 +84,7 @@ TEST_CASE("human mesh: every look is a valid skinned body of its height, also up
     int dresses = 0, beards = 0, flannels = 0;
     for (std::uint64_t seed = 0; seed < 40; ++seed)
     for (const int detail : {1, 3}) {
-        if (detail > 1 && seed % 4) continue;  // the close-up ones are big
+        if (detail > 1 && seed % 4) continue;                              
         const anim::Look look = anim::randomLook(seed, seed % 2 ? anim::Sex::Female : anim::Sex::Male);
         dresses += look.top == anim::Top::Dress;
         beards += look.beard;
@@ -107,10 +107,10 @@ TEST_CASE("human mesh: every look is a valid skinned body of its height, also up
         CHECK(skin > 0);
         CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));
         CHECK(hi.y > look.build.height - 0.03f);
-        CHECK(hi.y < look.build.height + 0.07f);  // hair and hats on top
-        CHECK(hi.x - lo.x < 0.7f);                // arms down, at the sides
+        CHECK(hi.y < look.build.height + 0.07f);                         
+        CHECK(hi.x - lo.x < 0.7f);                                          
         CHECK(hi.z - lo.z < 0.45f);
-        // Triangles face along their vertex normals.
+                                                     
         for (std::size_t i = 0; i < v.size(); i += 3) {
             const glm::vec3 n = glm::cross(v[i + 1].pos - v[i].pos, v[i + 2].pos - v[i].pos);
             CHECK(glm::dot(n, v[i].normal + v[i + 1].normal + v[i + 2].normal) >= 0.0f);
@@ -125,7 +125,7 @@ TEST_CASE("human mesh: every look is a valid skinned body of its height, also up
 
 TEST_CASE("skin binds blend: joints merged, the four heaviest kept, weights summing to 1") {
     const anim::Bind a = anim::bind(1, 2, 0.25f), b = anim::bind(2, 3, 0.5f);
-    const anim::Bind m = anim::mix(a, b, 0.5f);  // 1: 0.375, 2: 0.375 (0.125 + 0.25), 3: 0.25
+    const anim::Bind m = anim::mix(a, b, 0.5f);                                               
     float sum = 0.0f, w2 = 0.0f;
     for (int k = 0; k < 4; ++k) sum += m.weights[k], w2 += m.joints[k] == 2 ? m.weights[k] : 0.0f;
     CHECK(sum == doctest::Approx(1.0f));
@@ -159,21 +159,21 @@ TEST_CASE("human talk: the jaw drops the chin and lower lip, gestures raise a fo
         return glm::vec3(p);
     };
     for (const anim::SkinVertex& v : rig.vertices) {
-        if (v.joints[0] != anim::bone::Jaw || v.weights[0] < 0.99f) continue;  // all on the jaw
+        if (v.joints[0] != anim::bone::Jaw || v.weights[0] < 0.99f) continue;                   
         CHECK(moved(v, open).y < moved(v, shut).y - 0.005f);
     }
     const glm::vec3 hand0(shut[anim::bone::HandR] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandR], 1.0f));
     const glm::vec3 hand1(open[anim::bone::HandR] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandR], 1.0f));
-    CHECK(hand1.z < hand0.z - 0.15f);  // forward (-z)
+    CHECK(hand1.z < hand0.z - 0.15f);                 
     CHECK(hand1.y > hand0.y + 0.1f);
     const glm::vec3 handL(open[anim::bone::HandL] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandL], 1.0f));
     const glm::vec3 handL0(shut[anim::bone::HandL] * glm::vec4(anim::humanJoints(look.build)[anim::bone::HandL], 1.0f));
-    CHECK(glm::length(handL - handL0) < 1e-4f);  // the left stays down
+    CHECK(glm::length(handL - handL0) < 1e-4f);                        
 }
 
 namespace {
 
-// Nearest hit of the ray o + t d (t > 0) on the mesh's triangles of `mat`, or 1 m.
+                                                                                   
 float rayHit(const std::vector<anim::SkinVertex>& m, glm::vec3 o, glm::vec3 d, Material mat) {
     float best = 1.0f;
     for (std::size_t i = 0; i + 2 < m.size(); i += 3) {
@@ -188,7 +188,7 @@ float rayHit(const std::vector<anim::SkinVertex>& m, glm::vec3 o, glm::vec3 d, M
     return best;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("human face up close: both eyes stand out of the skin alike (the face sculpted on both halves)") {
     for (std::uint64_t seed : {1u, 2u}) {
@@ -204,7 +204,7 @@ TEST_CASE("human face up close: both eyes stand out of the skin alike (the face 
             c /= float(n);
             skin[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::Skin);
             white[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::TrimPaint);
-            CHECK(skin[side] < white[side]);  // the eyeball's front stands out of the face
+            CHECK(skin[side] < white[side]);                                               
         }
         CHECK(skin[0] == doctest::Approx(skin[1]).epsilon(0.05));
     }

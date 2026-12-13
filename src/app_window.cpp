@@ -16,7 +16,7 @@ SDL_Window* fail(const char* what) {
     return nullptr;
 }
 
-}  // namespace
+}              
 
 Teardown::~Teardown() {
     if (imgui) ImGui_ImplOpenGL3_Shutdown(), ImGui_ImplSDL3_Shutdown(), ImGui::DestroyContext();

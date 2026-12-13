@@ -11,13 +11,13 @@ namespace town {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kStep = kPi / 12.0;  // street frames turn in 15° steps
-constexpr double kSitePitch = 1100.0;     // a town's candidate sites
-constexpr double kVillagePitch = 1700.0;  // a village's
-constexpr double kRouteClear = 800.0;  // m from a site to the roads already routed
-constexpr double kTownClear = 1500.0;  // m from a site to the neighbourhoods so far
+constexpr double kStep = kPi / 12.0;                                    
+constexpr double kSitePitch = 1100.0;                                
+constexpr double kVillagePitch = 1700.0;                
+constexpr double kRouteClear = 800.0;                                              
+constexpr double kTownClear = 1500.0;                                               
 
-// Dry, low and level enough round p for a neighbourhood (`span` m each way).
+                                                                             
 bool gentle(const terrain::Island& island, glm::dvec2 p, double span, double rise) {
     const terrain::Sample s = island.sample(p);
     if (island.massif().reserves(p, span) || island.reservesWater(p, 32.0) ||
@@ -31,7 +31,7 @@ bool gentle(const terrain::Island& island, glm::dvec2 p, double span, double ris
     return true;
 }
 
-// m from p to the nearest neighbourhood centre so far.
+                                                       
 double hoodDistance(const std::vector<Neighbourhood>& hoods, glm::dvec2 p) {
     double d = 1e18;
     for (const Neighbourhood& h : hoods) d = std::min(d, glm::length(p - h.centre));
@@ -45,7 +45,7 @@ double routeDistance(const std::vector<Town>& towns, glm::dvec2 p) {
     return d;
 }
 
-}  // namespace
+}              
 
 std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbourhood>& hoods, int metroPopulation) {
     std::vector<Town> towns(1);
@@ -58,8 +58,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         glm::dvec2 pos;
         std::uint64_t order;
     };
-    // Sites lo..hi from `centre` on a jittered `pitch` grid, on the given land, in a seeded
-    // order (`salt` apart).
+                                                                                            
+                            
     const auto sites = [&](glm::dvec2 centre, double lo, double hi, double pitch, std::uint64_t salt, bool far) {
         std::vector<Candidate> out;
         const int n = int(std::ceil(hi / pitch));
@@ -75,8 +75,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         return out;
     };
 
-    // Extra cost per metre through any neighbourhood: the roads go round them.
-    // Links go round other towns' neighbourhoods (7x a metre) but straight out of the one they leave.
+                                                                               
+                                                                                                      
     int leaving = 0;
     const auto penalty = [&](glm::dvec2 p) {
         const int h = hoodAt(island, hoods, p).hood;
@@ -84,11 +84,11 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     };
 
     enum class Kind { City, Town, Village };
-    // A city or town at p (false where its road can't be routed); a twin city is linked to the
-    // city before it (a metropolis, towns.hpp).
+                                                                                               
+                                                
     const auto found = [&](glm::dvec2 p, bool far, Kind kind, bool twin) {
         const bool village = kind == Kind::Village, city = kind == Kind::City;
-        int linked = -1;  // the nearest town so far on the same land
+        int linked = -1;                                             
         for (std::size_t t = 0; t < towns.size(); ++t)
             if ((t == 0 ? !far : towns[t].far == far) &&
                 (linked < 0 || glm::length(p - towns[t].centre) < glm::length(p - towns[std::size_t(linked)].centre)))
@@ -129,12 +129,12 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         h.town = int(towns.size());
         h.village = village;
         hoods.push_back(h);
-        // A town's (a city's) other neighbourhoods round it, where the land allows: a
-        // city's first an office park, one industry, the rest residential.
+                                                                                      
+                                                                           
         const int extra = village ? 0 : city ? 3 + int(r.below(2)) : 1 + int(r.below(2));
         double turn = r.uniform(0.0f, 6.2831853f);
         const double out = city ? 700.0 : 620.0;
-        if (twin) {  // the first toward the city it grew into, filling the gap between
+        if (twin) {                                                                    
             const glm::dvec2 to = towns[std::size_t(linked)].centre - p;
             turn = std::atan2(to.y, to.x);
         }
@@ -142,12 +142,12 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             const double a = turn + k * kPi / 3.0;
             Neighbourhood o = h;
             o.centre = p + out * glm::dvec2(std::cos(a), std::sin(a));
-            // (A city takes in hills round it; its streets wind up them: streets.cpp.)
+                                                                                       
             if (hoodDistance(hoods, o.centre) < (twin ? 600.0 : city ? out - 1.0 : kHoodSpacing) || !gentle(island, o.centre, 90.0, twin && k == 0 ? 30.0 : city ? 16.0 : 7.0)) continue;
             o.angle = double(r.below(6)) * kStep;
             o.reach = 330.0;
             o.centreReach = 0.0;
-            const int nth = int(hoods.size()) - town.firstHood;  // 1 = the first round it
+            const int nth = int(hoods.size()) - town.firstHood;                           
             o.zone = city ? (nth == 1 ? grid::Zone::Office : nth == 2 ? grid::Zone::Industrial : grid::Zone::Residential)
                           : r.chance(0.3f) ? grid::Zone::Industrial : grid::Zone::Residential;
             o.density = o.zone == grid::Zone::Industrial ? 0.7f : 0.85f;
@@ -171,8 +171,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
                 continue;
             if (!found(c.pos, far, kind, false)) continue;
             ++placed;
-            // The mainland's first city may grow into a metropolis: a twin city kTwinSpacing
-            // off, the two rings of neighbourhoods meeting between them.
+                                                                                             
+                                                                         
             if (regional || !city || far || placed > 1 || rng::hash(island.seed(), 0x3E7) % 100 >= kTwinChance) continue;
             const double turn = double(rng::hash(island.seed(), 0x3E8) % 360) * kPi / 180.0;
             for (int k = 0; k < 12; ++k) {
@@ -191,7 +191,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, Kind::Village, kVillages);
     settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, Kind::Village, kIslandVillages);
 
-    // Some residential neighbourhoods are dense (half a city's, a quarter elsewhere).
+                                                                                      
     for (std::size_t h = 1; h < hoods.size(); ++h) {
         Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Residential || nb.suburb || nb.village || nb.centreReach > 0.0) continue;
@@ -201,8 +201,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
 
     if (regional) return towns;
 
-    // The island's first town: from one of the mainland settlements nearest the strait over its
-    // bridge (towns.hpp: kBridgeLand).
+                                                                                                
+                                       
     const glm::dvec2 d = glm::normalize(island.straitFar() - island.straitMain());
     const glm::dvec2 a = island.straitMain() - d * kBridgeLand, b = island.straitFar() + d * kBridgeLand;
     const auto first = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.far && t.linkedTo < 0; });
@@ -232,4 +232,4 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     return towns;
 }
 
-}  // namespace town
+}                   

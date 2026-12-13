@@ -1,13 +1,13 @@
-// The ambience (pure, no SDL): four endless voices in the listener's head whose levels follow
-// where the listener is (ambienceLevels).
-// - Wind: low-passed noise whose cutoff and level drift in gusts; stronger higher up and in
-//   open country.
-// - Surf: waves every 6-10 s, a swell, a bright break and a long wash; near the shore.
-// - Birds: songs of 3-8 chirps (fast sweeps with a trill) between pauses; in the countryside,
-//   fewer in town.
-// - Hum: distant traffic, a rumble of brown noise and slow beating low tones; downtown.
-// Each level glides, so walking from one place to another blends them. At level 1 each is a
-// background: RMS about 0.04-0.1, peaks under 0.6 (tested).
+                                                                                              
+                                          
+                                                                                            
+                  
+                                                                                       
+                                                                                              
+                   
+                                                                                        
+                                                                                            
+                                                            
 #pragma once
 
 #include "audio/effects.hpp"
@@ -18,18 +18,18 @@
 namespace audio {
 
 struct AmbienceLevels {
-    float wind = 0.0f, surf = 0.0f, birds = 0.0f, hum = 0.0f;  // each 0..1
+    float wind = 0.0f, surf = 0.0f, birds = 0.0f, hum = 0.0f;              
 };
 AmbienceLevels ambienceLevels(const town::Plan& plan, glm::vec3 listener);
 
-// The base of the four: a level that glides to its target.
+                                                           
 class Ambient : public Source {
 public:
     void set(float level) { target_ = level; }
 
 protected:
     explicit Ambient(std::uint64_t seed) : noise_(seed) {}
-    float level() {  // per sample
+    float level() {               
         level_ += (target_ - level_) * 0.00005f;
         return level_;
     }
@@ -57,7 +57,7 @@ public:
     void render(float* out, int n) override;
 
 private:
-    double t_ = 0.0, next_ = 0.0, wave_ = -100.0;  // seconds; the current wave's start
+    double t_ = 0.0, next_ = 0.0, wave_ = -100.0;                                      
     float size_ = 1.0f;
     LowPass a_, b_;
 };
@@ -89,4 +89,4 @@ private:
     LowPass a_;
 };
 
-}  // namespace audio
+}                    

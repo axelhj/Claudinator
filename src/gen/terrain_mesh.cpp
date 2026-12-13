@@ -10,10 +10,10 @@ namespace gen {
 namespace {
 
 constexpr std::array<int, 3> kQuads{32, 16, 8};
-// Deep enough for the height error of a coarser neighbour (terraced cliffs need the most).
+                                                                                           
 constexpr std::array<float, 3> kSkirt{3.0f, 10.0f, 30.0f};
 
-// Emits a triangle wound so it faces `outward`.
+                                                
 void tri(std::vector<Vertex>& out, const Vertex& a, Vertex b, Vertex c, glm::vec3 outward) {
     if (glm::dot(glm::cross(b.pos - a.pos, c.pos - a.pos), outward) < 0.0f) std::swap(b, c);
     out.push_back(a);
@@ -21,15 +21,15 @@ void tri(std::vector<Vertex>& out, const Vertex& a, Vertex b, Vertex c, glm::vec
     out.push_back(c);
 }
 
-}  // namespace
+}              
 
 int terrainQuads(int lod) { return kQuads[std::size_t(std::clamp(lod, 0, 2))]; }
 float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city, TerrainSurface* surface) {
-    // Coarse grids smooth cliffs away, so uv.x carries the slope 4 m across (as 1 - normal.y)
-    // for the shader's rock; LOD0's own normals are fine enough.
+                                                                                              
+                                                                 
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, terrainQuads(lod), skirtDepth(lod),
                     lod > 0 ? 4.0 : 0.0, city, true, surface);
 }
@@ -37,7 +37,7 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
                      int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
                      TerrainSurface* surface) {
-    const int m = n + 3;  // one ring outside the square for normals
+    const int m = n + 3;                                            
     const double step = size / n;
     std::vector<double> h(std::size_t(m) * m);
     double top = -std::numeric_limits<double>::infinity();
@@ -49,7 +49,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         }
     if (top < -kTerrainSkipDepth) return;
 
-    // i, j in [-1, n + 1].
+                           
     const auto H = [&](int i, int j) { return h[std::size_t(j + 1) * m + std::size_t(i + 1)]; };
     std::vector<Vertex> verts(std::size_t(n + 1) * (n + 1));
     for (int j = 0; j <= n; ++j)
@@ -75,8 +75,8 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         return verts[std::size_t(j) * (n + 1) + std::size_t(i)];
     };
 
-    // Sample only the added points on cell edges. The interior retains its coarse
-    // triangulation and the two quads either side of an edge reuse its samples.
+                                                                                  
+                                                                                
     const int parts = stitchCells ? int(step / kTerrainEdgePitch) : 1;
     const int stride = stitchCells ? int(grid::kCellSize / step) : n;
     const int samples = n * parts + 1;
@@ -134,7 +134,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
     out.reserve(out.size() + std::size_t(n) * n * 6 + std::size_t(n) * 24);
     if (surface) surface->quadOffsets.reserve(std::size_t(n) * n + 1);
     for (int j = 0; j < n; ++j)
-        for (int i = 0; i < n; ++i) {  // counter-clockwise seen from above
+        for (int i = 0; i < n; ++i) {                                      
             if (surface) surface->quadOffsets.push_back(out.size());
             const Vertex &a = at(i, j), &b = at(i + 1, j), &c = at(i + 1, j + 1), &d = at(i, j + 1);
             if (parts == 1) out.insert(out.end(), {a, d, b, b, d, c});
@@ -145,8 +145,8 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
         }
     if (surface) surface->quadOffsets.push_back(out.size());
 
-    // Skirts: a vertical strip under each edge, facing out of the cell, shaded like the
-    // terrain above it.
+                                                                                        
+                        
     const float depth = skirtDown;
     const auto skirt = [&](auto edge, glm::vec3 outward) {
         for (int k = 0; k < n; ++k) {
@@ -168,4 +168,4 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
     skirt([&](int k) -> const Vertex& { return at(n, k); }, {1, 0, 0});
 }
 
-}  // namespace gen
+}                  

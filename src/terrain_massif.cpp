@@ -35,4 +35,4 @@ void Island::placeMassif() {
     massif_ = chosen;
 }
 
-}  // namespace terrain
+}                      

@@ -13,10 +13,10 @@ namespace {
 
 struct SkinAttrib {
     std::uint8_t joints[4];
-    std::uint8_t weights[4];  // unorm
+    std::uint8_t weights[4];          
 };
 
-}  // namespace
+}              
 
 void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerInstance) {
     std::vector<PackedVertex> verts;
@@ -24,8 +24,8 @@ void Skinned::init(const std::vector<anim::SkinVertex>& vertices, int jointsPerI
     const auto add = [&](const anim::SkinVertex& v) {
         verts.push_back(pack::vertex({v.pos, v.normal, v.uv, v.color,
                                       std::uint32_t(v.material), v.windowId}));
-        // Weights sum to exactly 255: the matrices carry the offset to the render origin, so
-        // a sum off by 1/255 would move the vertex by 0.4% of that distance.
+                                                                                             
+                                                                             
         SkinAttrib a{};
         int sum = 0, largest = 0;
         for (int k = 0; k < 4; ++k) {
@@ -80,7 +80,7 @@ void Skinned::prepare(glm::dvec3 renderOrigin) {
         const glm::vec3 move(origins_[i] - renderOrigin);
         for (int j = 0; j < perCharacter_; ++j) {
             const std::size_t k = i * std::size_t(perCharacter_) + std::size_t(j);
-            render_[k] = movedJoint(local_[k], move);  // a flat tyre's data stays (vehicle_draw.hpp)
+            render_[k] = movedJoint(local_[k], move);                                                
         }
     }
     glNamedBufferData(joints_.get(), GLsizeiptr(render_.size() * sizeof(glm::mat4)), render_.data(),

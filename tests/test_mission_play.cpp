@@ -1,4 +1,4 @@
-// Missions in play: the givers and their talks, fares waiting for a taxi, the trophy.
+                                                                                      
 #include "missions/cup.hpp"
 #include "missions/director.hpp"
 #include "missions/givers.hpp"
@@ -21,7 +21,7 @@ Status statusAt(glm::dvec2 p, bool taxi = false) {
     return s;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("missions: givers stand at the offered starts near the player, in their series' look") {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "town_givers_test.txt";
@@ -33,21 +33,21 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     const Mission& m = d.missions()[0];
     g.update(d, plan, m.start + m.facing * 5.0, 0.0f, false, 0.1f);
     REQUIRE(g.count() >= 1);
-    CHECK(g.count() <= 4);  // one offered mission per series at most
+    CHECK(g.count() <= 4);                                           
     CHECK(g.near(m.start + m.facing * 5.0, 8.0) == m.id);
-    CHECK(g.near(d.missions()[1].start, 8.0) == -1);  // the second is not on offer yet
+    CHECK(g.near(d.missions()[1].start, 8.0) == -1);                                   
     CHECK(g.near(m.start + m.facing * 50.0, 8.0) == -1);
     glm::dvec3 feet;
     float yaw = 0.0f;
     REQUIRE(g.where(m.id, feet, yaw));
-    CHECK(feet.y > plan.island().ground(m.start));  // on the sidewalk
-    CHECK(std::sin(yaw) == doctest::Approx(m.facing.x).epsilon(0.01));  // facing the road
+    CHECK(feet.y > plan.island().ground(m.start));                    
+    CHECK(std::sin(yaw) == doctest::Approx(m.facing.x).epsilon(0.01));                    
     std::vector<int> variants;
     std::vector<glm::dvec3> at;
     std::vector<glm::mat4> joints;
     g.draws(variants, at, joints);
-    CHECK(variants.empty());  // unseen till their talk
-    // Standing by the giver starts a talk: the jaw moves, the camera frames them from the front.
+    CHECK(variants.empty());                           
+                                                                                                 
     CHECK(g.talking() == -1);
     float jaw = 0.0f;
     for (int i = 0; i < 40; ++i) {
@@ -56,7 +56,7 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     }
     CHECK(g.talking() == m.id);
     CHECK(jaw > 0.3f);
-    g.draws(variants, at, joints);  // the talker shows
+    g.draws(variants, at, joints);                     
     CHECK(variants.size() == 1);
     CHECK(joints.size() == std::size_t(people.joints()));
     CHECK(variants[0] == People::giver(0));
@@ -68,14 +68,14 @@ TEST_CASE("missions: givers stand at the offered starts near the player, in thei
     REQUIRE(g.shot(eye, target));
     CHECK(glm::dot(glm::dvec2(eye.x, eye.z) - m.start, m.facing) > 1.5);
     CHECK(eye.y > feet.y + 1.2);
-    g.update(d, plan, m.start + m.facing * 20.0, 8.0f, true, 0.05f);  // driving off declines
+    g.update(d, plan, m.start + m.facing * 20.0, 8.0f, true, 0.05f);                         
     CHECK(g.talking() == -1);
-    // In a car, stopping a little further off is enough; moving slowly past is not.
+                                                                                    
     for (int i = 0; i < 20; ++i) g.update(d, plan, m.start + m.facing * 6.0, 3.0f, true, 0.05f);
     CHECK(g.talking() == -1);
     for (int i = 0; i < 20; ++i) g.update(d, plan, m.start + m.facing * 6.0, 0.2f, true, 0.05f);
     CHECK(g.talking() == m.id);
-    // A run under way sends them home; far away there are none.
+                                                                
     REQUIRE(d.start(m.id));
     g.update(d, plan, m.start, 0.0f, false, 0.1f);
     CHECK(g.talking() == -1);
@@ -92,7 +92,7 @@ TEST_CASE("missions: the next fare waits at its start for a taxi, and does not t
     Givers g(people);
     const Mission& f = d.missions()[std::size_t(d.nextFare())];
     g.update(d, plan, f.start, 0.0f, true, 0.1f);
-    CHECK(g.near(f.start, 1.0) == -1);  // not without a taxi
+    CHECK(g.near(f.start, 1.0) == -1);                       
     for (int i = 0; i < 20; ++i) g.update(d, plan, f.start + f.facing * 4.0, 0.0f, true, 0.05f, true);
     CHECK(g.near(f.start, 1.0) == f.id);
     CHECK(g.talking() == -1);
@@ -111,7 +111,7 @@ TEST_CASE("missions: the trophy cup's profile rises from its plinth to a wide ri
         if (i) CHECK(p[i].y >= p[i - 1].y);
         widest = std::max(widest, p[i].x);
     }
-    CHECK(p.back().x == widest);  // the rim is the widest
+    CHECK(p.back().x == widest);                          
 }
 
 TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress file") {
@@ -135,7 +135,7 @@ TEST_CASE("missions: passing all 75 awards the trophy once, kept in the progress
         d.update(statusAt({0, 0}), 0.5f);
         CHECK(d.trophyAge() == doctest::Approx(0.5f));
     }
-    const Director again(plan, file);  // a new game of the same seed: the trophy kept, no award screen
+    const Director again(plan, file);                                                                  
     CHECK(again.progress().trophy(plan.island().seed()));
     CHECK(again.trophyAge() < 0.0f);
     std::filesystem::remove(file);

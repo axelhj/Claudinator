@@ -21,9 +21,9 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
-        for (int lod = 0; lod < 2; ++lod) {  // none at LOD 2
+        for (int lod = 0; lod < 2; ++lod) {                  
             const std::vector<Vertex> v = gen::carMesh(m, lod);
-            mesh_checks::checkValid(v, 0.3f);  // smooth normals
+            mesh_checks::checkValid(v, 0.3f);                   
             glm::vec3 lo(1e9f), hi(-1e9f);
             for (const Vertex& x : v) lo = glm::min(lo, x.pos), hi = glm::max(hi, x.pos);
             CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));
@@ -43,22 +43,22 @@ TEST_CASE("car interiors: near by behind see-through glass, inside the body; the
         };
         const std::vector<Vertex> near = gen::carMesh(m, 0), far = gen::carMesh(m, 1);
         CHECK(count(near, Material::CarGlass) > 0);
-        CHECK(count(near, Material::Glass) < count(near, Material::CarGlass));  // the screen alone
+        CHECK(count(near, Material::Glass) < count(near, Material::CarGlass));                     
         CHECK(count(far, Material::CarGlass) == 0);
-        CHECK(count(near, Material::Cloth) > 300);  // seats, lining, carpet
+        CHECK(count(near, Material::Cloth) > 300);                          
         CHECK(count(gen::carParts(m, false).body, Material::Cloth) == 0);
-        // The parts make up the parked car's mesh (less its wheels), the doors on their sides.
+                                                                                               
         const gen::CarParts parts = gen::carParts(m, true);
         for (int side = 0; side < 2; ++side) {
             CHECK(parts.doors[side].size() > 100);
             for (const Vertex& x : parts.doors[side]) CHECK((x.pos.x > 0.0f) == (side == 0));
         }
-        CHECK(count(parts.doors[0], Material::CarGlass) > 0);  // its window
+        CHECK(count(parts.doors[0], Material::CarGlass) > 0);               
         CHECK(!parts.steering.empty());
         const std::size_t whole = parts.body.size() + parts.doors[0].size() + parts.doors[1].size() + parts.steering.size();
         CHECK(whole == near.size() - 4 * gen::carWheel(m).size());
-        // The cabin's parts lie inside the body's box (the lining inside the arches' flares,
-        // 3.5 cm out), over the sill.
+                                                                                             
+                                      
         const glm::vec3 h = gen::carHalfExtents(m);
         for (const Vertex& x : near)
             if (x.material == std::uint32_t(Material::Cloth)) {
@@ -67,7 +67,7 @@ TEST_CASE("car interiors: near by behind see-through glass, inside the body; the
                 CHECK(x.pos.y > 0.25f);
             }
         const glm::vec3 eye = gen::carEye(m);
-        CHECK(eye.x > 0.2f);  // the driver sits on the left (+x)
+        CHECK(eye.x > 0.2f);                                     
         CHECK(eye.y > 1.0f);
         CHECK(eye.y < 2.0f * h.y - 0.15f);
         CHECK(std::abs(eye.z) < h.z * 0.6f);
@@ -92,14 +92,14 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
             const glm::dvec2 w = o + glm::dvec2(c.pos.x, c.pos.z);
             const float road = float(gen::roadHeight(plan.island(), w));
             if (std::abs(c.pos.y - road) < 1e-3f) ++kerbside;
-            if (c.model == Model::Taxi) {  // yellow, at a downtown kerb
+            if (c.model == Model::Taxi) {                               
                 ++taxis;
                 CHECK(c.tint == gen::kTaxiPaint);
                 CHECK(plan.zoneAt(w) == grid::Zone::Downtown);
             }
-            CHECK(c.pos.x > -20.0f);  // kerb slots are owned by the cell; yard cars by its buildings
+            CHECK(c.pos.x > -20.0f);                                                                 
             CHECK(c.pos.x < float(grid::kCellSize) + 20.0f);
-            // Cars stay clear of each other.
+                                             
             for (std::size_t j = 0; j < i; ++j)
                 CHECK(glm::length(glm::vec2(c.pos.x - cars[j].pos.x, c.pos.z - cars[j].pos.z)) > 2.5f);
         }

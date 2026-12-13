@@ -11,7 +11,7 @@ void setCommon(const gl::Program& p, const glm::mat4& invViewProj, glm::vec3 cam
     glUniform3fv(glGetUniformLocation(p.get(), "uCameraPos"), 1, glm::value_ptr(cameraPos));
 }
 
-}  // namespace
+}              
 
 void CloudPass::draw(GLuint targetFbo, glm::ivec2 size, const glm::mat4& invViewProj, glm::vec3 cameraPos,
                      glm::vec2 renderOrigin, float cloudTime, GLuint sceneDepth, GLuint cloudMap,
@@ -64,7 +64,7 @@ void CloudPass::draw(GLuint targetFbo, glm::ivec2 size, const glm::mat4& invView
     glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
     glViewport(0, 0, size.x, size.y);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_SRC_ALPHA);  // + light, behind x transmittance
+    glBlendFunc(GL_ONE, GL_SRC_ALPHA);                                    
     glUseProgram(up.get());
     setCommon(up, invViewProj, cameraPos);
     glBindTextureUnit(10, blurred_.get());

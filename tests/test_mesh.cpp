@@ -38,7 +38,7 @@ TEST_CASE("footprint walls: right x up = out, out points away, corners chain") {
 }
 
 TEST_CASE("block in a wall frame is a closed outward solid") {
-    const Frame f = footprintWalls({0, 0}, {6, 4}, 0.0f)[1].frame;  // the +x wall
+    const Frame f = footprintWalls({0, 0}, {6, 4}, 0.0f)[1].frame;                
     std::vector<Vertex> v;
     MeshBuilder m(v);
     m.block(f, {{1, 1}, {2, 3}}, -0.2f, 0.3f, kAllFaces);
@@ -49,7 +49,7 @@ TEST_CASE("block in a wall frame is a closed outward solid") {
 }
 
 TEST_CASE("insetFrame: wall area = outer - hole, reveal faces into the hole") {
-    const Frame f = footprintWalls({0, 0}, {8, 8}, 0.0f)[2].frame;  // the -z wall
+    const Frame f = footprintWalls({0, 0}, {8, 8}, 0.0f)[2].frame;                
     const Rect outer{{0, 0}, {4, 3.5f}}, hole{{1, 0.9f}, {3, 2.7f}};
     std::vector<Vertex> v;
     MeshBuilder m(v);
@@ -77,12 +77,12 @@ TEST_CASE("archedInset: wall area = outer - arched opening") {
     m.archedInset(f, outer, hole, 0.1f, 8);
     checkValid(v);
     const auto outline = MeshBuilder::archOutline(hole, 8);
-    float opening = 0.0f;  // shoelace
+    float opening = 0.0f;             
     for (std::size_t i = 0; i < outline.size(); ++i) {
         const glm::vec2 p = outline[i], q = outline[(i + 1) % outline.size()];
         opening += 0.5f * (p.x * q.y - q.x * p.y);
     }
-    CHECK(opening > 0.0f);  // counter-clockwise
+    CHECK(opening > 0.0f);                      
     float wall = 0.0f;
     forEachTriangle(v, [&](const Vertex& a, const Vertex& b, const Vertex& c) {
         if (a.normal.z > 0.999f) wall += triArea(a, b, c);
@@ -98,7 +98,7 @@ TEST_CASE("gable roofs along either axis: closed prisms") {
         m.gableRoof({0, 0}, {10, 6}, 5.0f, 3.0f, alongX, 0.5f, &siding);
         checkValid(v);
         CHECK(glm::length(netArea(v)) < 1e-3f);
-        // Overhang widens the cross-section only (eaves), not the ridge length.
+                                                                                
         const float ridge = alongX ? 10.0f : 6.0f, across = (alongX ? 6.0f : 10.0f) + 1.0f;
         CHECK(volume(v) == doctest::Approx(ridge * across * 3.0f * 0.5f));
         checkOutward(v, {5, 6, 3});
@@ -124,7 +124,7 @@ TEST_CASE("hip roofs: closed, volume = prism + end pyramid") {
 TEST_CASE("cylinder and cone: closed, polygon-exact volume, smooth normals") {
     const int n = 12;
     const float r = 1.5f, h = 4.0f;
-    const float base = 0.5f * n * r * r * std::sin(2.0f * 3.14159265f / n);  // n-gon area
+    const float base = 0.5f * n * r * r * std::sin(2.0f * 3.14159265f / n);               
     std::vector<Vertex> v;
     MeshBuilder m(v);
     m.cylinder({2, 0, 3}, r, h, n);

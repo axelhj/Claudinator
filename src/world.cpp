@@ -10,8 +10,8 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p) {
     return glm::length(p - glm::clamp(p, mn, mx));
 }
 
-// Keep all street-view rings through low flight. At cruising altitude the outer
-// ring shrinks to 1.6 km and contains only coarse cells; far tiles cover the rest.
+                                                                                
+                                                                                   
 static double flightRangeScale(double aboveGround) {
     return 1.0 - 0.68 * glm::smoothstep(175.0, 550.0, aboveGround);
 }
@@ -24,8 +24,8 @@ int chooseLod(double d, int current, double aboveGround, double terrainError) {
     if (lod > 0 && lod < gen::kLodCount) {
         const double pixels = terrainError * 935.0 / std::max(1.0, d);
         const bool retaining = current != kNone && current < lod;
-        // Limit refinement to one level near a ring. The wider departure
-        // threshold avoids repeatedly rebuilding a face at a grazing angle.
+                                                                         
+                                                                            
         const double extent = (retaining ? 1.31 : 1.23) * kLodRange[lod - 1] * scale;
         if (d < extent && pixels > (retaining ? 0.9 : 1.4)) --lod;
     }
@@ -48,7 +48,7 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
         const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
         return mx.x > -half.x && mx.y > -half.y && mn.x < half.x && mn.y < half.y;
     };
-    const auto covered = [&](const FarTile& t) {  // its far corner within the cells' reach
+    const auto covered = [&](const FarTile& t) {                                           
         const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
         const glm::dvec2 far = glm::max(glm::abs(camera - mn), glm::abs(camera - mx));
         return glm::length(far) < kLodRange.back() - grid::kCellSize;
@@ -85,9 +85,9 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     return out;
 }
 
-}  // namespace world
+}                    
 
-// A cell has at most one queued job (the requested LOD), so the cell key names it too.
+                                                                                       
 using grid::key;
 using world::kNone;
 
@@ -97,7 +97,7 @@ glm::dvec2 cellCentre(grid::CellCoord c) {
     return grid::cellOrigin(c) + glm::dvec2(grid::kCellSize * 0.5);
 }
 
-}  // namespace
+}              
 
 World::World(std::shared_ptr<const WorldContent> source, int threads, bool far)
     : source_(std::move(source)), far_(far), workers_(threads) {}
@@ -139,11 +139,11 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         if (stage) return current;
         return std::min(current, 1.10 * world::cellDistance(cell, camera + lookAhead));
     };
-    // Read before done_: once no job is busy, every finished job has already pushed its mesh.
+                                                                                              
     const bool workersBusy = workers_.busy() > 0;
     Changes out;
 
-    // 1. Target LOD of every cell in range; everything else is unwanted.
+                                                                         
     for (auto& [k, s] : cells_) s.target = kNone;
     const grid::CellCoord cc = grid::cellAt(camera.x, camera.y);
     const int reach = static_cast<int>(std::ceil(
@@ -153,7 +153,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             const grid::CellCoord c{x, z};
             if (!source_->bounds().contains(c)) continue;
             const auto it = cells_.find(key(c));
-            // Hysteresis also applies to a LOD still being generated, so it is not resubmitted.
+                                                                                                
             int current = kNone;
             if (it != cells_.end())
                 current = it->second.resident != kNone ? it->second.resident
@@ -172,15 +172,15 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         done_.clear();
     }
 
-    // 2. Evict unwanted cells, request missing LODs, forget requests that are no longer needed.
+                                                                                                
     std::vector<std::pair<double, State*>> outer;
     int outerPending = 0;
     for (auto it = cells_.begin(); it != cells_.end();) {
         State& s = it->second;
         if (s.target == kNone) {
             if (s.requested != kNone) workers_.cancel(key(s.cell)), s.requested = kNone;
-            // Past the range, still drawn till the far ground there is in (flying fast, a hole
-            // opened between them); not if the camera jumped away.
+                                                                                               
+                                                                   
             if (s.resident != kNone && far_ && !farCovers(s.cell) &&
                 world::cellDistance(s.cell, camera) < world::kFarRange[0]) {
                 ++it;
@@ -190,10 +190,10 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
             it = cells_.erase(it);
             continue;
         }
-        // The loading screen conceals the first near meshes, so build their target LOD directly.
+                                                                                                 
         const int next = s.target;
         if (s.target == s.resident && s.requested != kNone) {
-            workers_.cancel(key(s.cell));  // a running job's result is dropped
+            workers_.cancel(key(s.cell));                                      
             s.requested = kNone;
         } else if ((!stage || neededAtStartup(s)) && s.target != s.resident && next != s.requested) {
             if (coarseFirst && next == 2 && s.target == 2)
@@ -203,7 +203,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         outerPending += s.target == 2 && s.requested == 2;
         ++it;
     }
-    // Far tiles already cover these cells. Keep the queue focused as the rings expand.
+                                                                                       
     const auto count = std::min(outer.size(), std::size_t(std::max(0, 48 - outerPending)));
     if (count > 0) {
         std::partial_sort(outer.begin(), outer.begin() + std::ptrdiff_t(count), outer.end(), [](const auto& a, const auto& b) {
@@ -212,7 +212,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
         for (std::size_t i = 0; i < count; ++i) request(*outer[i].second, 2);
     }
 
-    // 3. Drop meshes nobody wants any more, then upload the nearest within budget.
+                                                                                   
     std::erase_if(ready_, [this](const CellMesh& m) {
         const auto it = cells_.find(key(m.cell));
         return it == cells_.end() || it->second.requested != m.lod || it->second.resident == m.lod;
@@ -225,7 +225,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     for (; uploadBudget != 0 && n < ready_.size(); ++n) {
         CellMesh& m = ready_[n];
         State& s = cells_.at(key(m.cell));
-        if (s.requested != m.lod) continue;  // duplicate completion after a cancelled request
+        if (s.requested != m.lod) continue;                                                   
         const std::size_t b = m.bytes();
         if (n > 0 && bytes + b > uploadBudget) break;
         bytes += b;
@@ -238,7 +238,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     }
     ready_.erase(ready_.begin(), ready_.begin() + std::ptrdiff_t(n));
 
-    // 4. Stats and the idle flag.
+                                  
     stats_ = {};
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
@@ -272,8 +272,8 @@ bool World::farCovers(grid::CellCoord c) const {
     return false;
 }
 
-// An unwanted far tile stays drawn while what replaces it is not in yet: a cell in it that is
-// wanted (the cells came nearer) or a far tile over it (small for big, or back).
+                                                                                              
+                                                                                 
 bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) const {
     const double size = world::kFarTile[std::size_t(t.level)];
     const int n = int(size / grid::kCellSize);
@@ -287,7 +287,7 @@ bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) cons
                     (covered ? !covered(cell) : it->second.resident == kNone)) return true;
             }
     for (const auto& [k, o] : farTiles_) {
-        if (o.tile.level < 0 || o.resident) continue;  // unwanted, or in
+        if (o.tile.level < 0 || o.resident) continue;                    
         const double os = world::kFarTile[std::size_t(o.tile.level)];
         const glm::dvec2 a = o.tile.origin(), b = t.origin();
         if (a.x < b.x + size && b.x < a.x + os && a.y < b.y + size && b.y < a.y + os) return true;
@@ -297,7 +297,7 @@ bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) cons
 
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage,
                       std::size_t budget, const CellCoverage& covered) {
-    for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;  // marked unwanted (level < 0)
+    for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;                                
     constexpr double kStartupDetail = 1500.0;
     for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height,
             stage ? kStartupDetail : world::kFarRange[0], stage) : std::vector<world::FarTile>{}) {
@@ -326,7 +326,7 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
             if (s.requested) workers_.cancel(it->first), s.requested = false;
             s.tile.level = -1 - s.tile.level;
             if (s.resident && world::tileDistance(s.tile, camera) < world::kFarRange.back() && farNeeded(s.tile, covered)) {
-                s.tile.level = -1 - s.tile.level;  // still unwanted: marked till the loop ends
+                s.tile.level = -1 - s.tile.level;                                              
                 ++it;
                 continue;
             }
@@ -351,11 +351,11 @@ void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillN
         stats_.far += s.resident;
         stats_.farBytes += s.bytes;
     }
-    for (auto& [k, s] : farTiles_)  // the unwanted ones kept: unmarked for the next frame
+    for (auto& [k, s] : farTiles_)                                                        
         if (s.tile.level < 0) {
             s.tile.level = -1 - s.tile.level;
-            // Startup only waits for current coverage. Older coverage may depend
-            // on detail that will enter the queue after the first scene frame.
+                                                                                 
+                                                                               
             if (!stage) settled = false;
         }
 }

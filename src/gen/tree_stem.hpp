@@ -1,4 +1,4 @@
-// Detailed bark stems: curved tapered rings, flared roots and branching joints.
+                                                                                
 #pragma once
 #include "gen/plant_parts.hpp"
 #include <cmath>
@@ -37,4 +37,4 @@ inline void detailedStem(std::vector<Vertex>& out, glm::vec3 a, glm::vec3 b,
              a + side * radius * 3.0f, radius * 0.48f, radius * 0.08f, 8, bark);
     }
 }
-}  // namespace gen::plant
+}                         

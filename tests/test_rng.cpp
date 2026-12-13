@@ -24,7 +24,7 @@ TEST_CASE("hash is deterministic, order-sensitive and seed-sensitive") {
     CHECK(rng::hash(7, 3, -5, 2) != rng::hash(7, -5, 3, 2));
     CHECK(rng::hash(7, 3, -5, 2) != rng::hash(8, 3, -5, 2));
     CHECK(rng::hash(7, 1) != rng::hash(7, 1, 0));
-    static_assert(rng::hash(1, 2, 3) == rng::hash(1, 2, 3));  // usable at compile time
+    static_assert(rng::hash(1, 2, 3) == rng::hash(1, 2, 3));                           
 }
 
 TEST_CASE("hash has no collisions over every cell and a few indices") {
@@ -60,7 +60,7 @@ TEST_CASE("range is inclusive and hits every value") {
         REQUIRE(v <= 3);
         ++hits[static_cast<std::size_t>(v + 3)];
     }
-    for (int h : hits) CHECK(h > 800);  // ~1000 each
+    for (int h : hits) CHECK(h > 800);               
 }
 
 TEST_CASE("chance and pick") {

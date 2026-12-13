@@ -14,7 +14,7 @@ ShaderLoader fakeFiles(std::map<std::string, std::string> files) {
     };
 }
 
-}  // namespace
+}              
 
 TEST_CASE("file without includes passes through unchanged") {
     std::string err;

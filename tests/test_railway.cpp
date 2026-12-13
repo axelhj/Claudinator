@@ -25,8 +25,8 @@ TEST_CASE("railway: a closed, graded loop round the mainland with stations, brid
             steepest = std::max(steepest, std::abs(double(rail.height[j] - rail.height[i])) / rail.step);
             bridged += rail.bridge[i] ? rail.step : 0.0;
             if (!rail.bridge[i] && !rail.tunnel[i] && std::abs(float(plan.island().ground(rail.pts[i])) - (rail.height[i] - float(town::kRailFloor))) > 0.05f &&
-                plan.island().ground(rail.pts[i]) > rail.height[i] - town::kRailFloor) ++low;  // cut to the formation
-            // Curvature from three points 100 m apart.
+                plan.island().ground(rail.pts[i]) > rail.height[i] - town::kRailFloor) ++low;                         
+                                                       
             const glm::dvec2 a = rail.at(double(i) * rail.step - 100.0), b = rail.pts[i], c = rail.at(double(i) * rail.step + 100.0);
             const double turn = std::acos(std::clamp(glm::dot(glm::normalize(b - a), glm::normalize(c - b)), -1.0, 1.0));
             if (turn > 1e-6) sharpest = std::min(sharpest, 100.0 / turn);
@@ -46,10 +46,10 @@ TEST_CASE("railway: a closed, graded loop round the mainland with stations, brid
             for (double s = st.s - town::kPlatform * 0.5; s <= st.s + town::kPlatform * 0.5; s += rail.step) {
                 lo = std::min(lo, float(rail.heightAt(s))), hi = std::max(hi, float(rail.heightAt(s)));
             }
-            CHECK(hi - lo < 0.3f);  // level along the platforms
+            CHECK(hi - lo < 0.3f);                              
             if (k > 0) CHECK(st.s - rail.stations[k - 1].s > 1500.0);
         }
-        // Over every road it crosses, kRailClear up.
+                                                     
         int crossings = 0, under = 0;
         for (std::size_t r = 0; r < plan.roads().roads.size(); ++r) {
             const town::Road& road = plan.roads().roads[r];
@@ -86,7 +86,7 @@ TEST_CASE("tickets: an arrival lies on each platform in front of its machine") {
                 world.addStatic(gen::cellColliders(plan, {cell.x + dx, cell.z + dz}));
         world.step();
         const float y = world.groundBelow(float(p.arrival.x), float(p.arrival.z), float(p.arrival.y + 0.3), float(p.arrival.y - 0.3));
-        CHECK(y >= p.arrival.y - 0.03);  // platform or the ground that meets it
+        CHECK(y >= p.arrival.y - 0.03);                                         
         CHECK(y <= p.arrival.y + 0.2);
     }
 }

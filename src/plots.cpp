@@ -9,11 +9,11 @@
 namespace town {
 namespace {
 
-constexpr double kBucket = 64.0;  // m, spatial hash for roads and plots
-constexpr double kVerge = 2.0;    // m of grass between a main road and its plots
+constexpr double kBucket = 64.0;                                        
+constexpr double kVerge = 2.0;                                                   
 
-// Per zone (Downtown, Office, Residential, Industrial): plot width and depth ranges, the chance
-// two neighbours touch, the gap otherwise, and the chance a stretch stays an empty lot.
+                                                                                                
+                                                                                        
 struct Frontage {
     double w0, w1, d0, d1;
     float touch;
@@ -24,15 +24,15 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
                                    {35.0, 70.0, 35.0, 58.0, 0.2f, 4.0, 16.0, 0.15f},
                                    {16.0, 30.0, 26.0, 42.0, 0.45f, 2.0, 12.0, 0.14f},
                                    {45.0, 85.0, 45.0, 75.0, 0.1f, 6.0, 20.0, 0.2f}};
-constexpr Frontage kDense{11.0, 15.0, 22.0, 27.0, 0.75f, 1.0, 2.5, 0.04f};  // Neighbourhood::dense
-constexpr double kParkMin = 55.0, kParkMax = 90.0;  // m, a downtown park's radius
+constexpr Frontage kDense{11.0, 15.0, 22.0, 27.0, 0.75f, 1.0, 2.5, 0.04f};                         
+constexpr double kParkMin = 55.0, kParkMax = 90.0;                                
 
 std::uint64_t key(glm::dvec2 p) {
     const auto i = std::int32_t(std::floor(p.x / kBucket)), j = std::int32_t(std::floor(p.y / kBucket));
     return grid::pack(i, j);
 }
 
-// Buckets each item over the axis-aligned box [lo, hi].
+                                                        
 template <typename Map>
 void addBox(Map& m, glm::dvec2 lo, glm::dvec2 hi, std::uint32_t item) {
     for (double y = std::floor(lo.y / kBucket) * kBucket; y <= hi.y; y += kBucket)
@@ -40,7 +40,7 @@ void addBox(Map& m, glm::dvec2 lo, glm::dvec2 hi, std::uint32_t item) {
             m[key({x + 1.0, y + 1.0})].push_back(item);
 }
 
-// Separating-axis test of two plots (their lot lines, grown by `margin`).
+                                                                          
 bool overlap(const Plot& a, const Plot& b, double margin) {
     const glm::dvec2 axes[4] = {a.right(), a.front, b.right(), b.front};
     const glm::dvec2 ha = a.size * 0.5 + kPlotGap + margin, hb = b.size * 0.5 + kPlotGap + margin;
@@ -57,7 +57,7 @@ struct Builder {
     const std::vector<Neighbourhood>& hoods;
     const RoadNet& net;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> segs, plots;
-    std::vector<std::pair<std::size_t, std::size_t>> segList;  // (road, first point)
+    std::vector<std::pair<std::size_t, std::size_t>> segList;                        
     std::vector<Plot> out;
 
     Builder(const terrain::Island& i, const std::vector<Neighbourhood>& h, const RoadNet& n)
@@ -71,7 +71,7 @@ struct Builder {
             }
     }
 
-    // Clear of every road corridor (and cul-de-sac bulb) at p, by `margin`.
+                                                                            
     bool clearOfRoads(glm::dvec2 p, double margin) const {
         const auto it = segs.find(key(p));
         if (it == segs.end()) return true;
@@ -98,7 +98,7 @@ struct Builder {
                 if (p.hood == 0 && glm::length(q - grid::kTownCentre) < kPlazaClear) return false;
                 if (!clearOfRoads(q, 0.3)) return false;
             }
-        // Plots are bucketed over their whole extent, so the buckets under the corners do.
+                                                                                           
         for (int k = 0; k < 4; ++k) {
             const auto it = plots.find(key(p.corner(k)));
             if (it == plots.end()) continue;
@@ -114,8 +114,8 @@ struct Builder {
         out.push_back(p);
     }
 
-    // Clear of roads on a 10 m grid over the whole plot (fits samples only its edges' ends and
-    // middles, which a curving street can pass between on a plot this big).
+                                                                                               
+                                                                            
     bool roomy(const Plot& p) const {
         const glm::ivec2 n(glm::ceil(p.size / 10.0));
         for (int j = 0; j <= n.y; ++j)
@@ -126,8 +126,8 @@ struct Builder {
         return true;
     }
 
-    // A neighbourhood's square and its civic lot (chosen with its streets, roads.hpp), before
-    // the plots along the streets, which then keep off them.
+                                                                                              
+                                                             
     void square(const SquareSite& site) {
         const Neighbourhood& nb = hoods[std::size_t(site.hood)];
         const grid::Zone zone = nb.inCentre(site.centre, kCentreFringe) ? grid::Zone::Downtown : nb.zone;
@@ -150,9 +150,9 @@ struct Builder {
         if (fits(civic) && roomy(civic)) add(civic);
     }
 
-    // Plots along one side (s = +1 left, -1 right of the walking direction) of road ri. A
-    // street's plots belong to its neighbourhood; a main road's (the ring) to whichever
-    // neighbourhood the plot's middle lies in, behind a verge, and none in the countryside.
+                                                                                          
+                                                                                        
+                                                                                            
     void line(std::size_t ri, double s) {
         const Road& road = net.roads[ri];
         const bool main = road.hood < 0;
@@ -169,17 +169,17 @@ struct Builder {
         };
         Rng r(rng::hash(island.seed(), 0x9107, ri, s > 0.0));
         double t = r.uniform(0.0f, 6.0f);
-        bool touching = false;  // the last plot ends exactly at t
+        bool touching = false;                                    
         for (int n = 0; t < arc.back(); ++n) {
             glm::dvec2 dir;
             const glm::dvec2 here = at(t, dir);
-            // Sizes by the zone of the land here (for a street, its own neighbourhood).
+                                                                                        
             const int hood = hoodOf(here + glm::dvec2(-dir.y, dir.x) * (s * (setback + 20.0)));
             if (hood < 0) {
                 t += 8.0, touching = false;
                 continue;
             }
-            const auto zoneOf = [&](int h, glm::dvec2 at) {  // a small centre's plots are downtown's
+            const auto zoneOf = [&](int h, glm::dvec2 at) {                                          
                 const Neighbourhood& nb = hoods[std::size_t(h)];
                 return nb.inCentre(at, kCentreFringe) ? grid::Zone::Downtown : nb.zone;
             };
@@ -224,13 +224,13 @@ struct Builder {
     }
 };
 
-}  // namespace
+}              
 
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                              const RoadNet& roads, bool metro) {
     Builder b(island, hoods, roads);
     for (const SquareSite& site : roads.squares) b.square(site);
-    // The ring (roads[0]) first, so its frontage wins; arterials get none.
+                                                                           
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
         if (i == 0 || roads.roads[i].hood >= 0 || (metro && roads.roads[i].kind == RoadKind::Collector))
             for (const double s : {1.0, -1.0}) b.line(i, s);
@@ -252,8 +252,8 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         if (nearest < out.size()) out[nearest].flex = true;
         if (furthest < out.size() && rng::hash(island.seed(), 0xF1E7, h) % 2 == 0) out[furthest].flex = true;
     }
-    // Downtown parks, a block or two: the plots round a point in each city's downtown (two)
-    // and in the home town's, out past its plaza (one).
+                                                                                            
+                                                        
     for (std::size_t h = 0; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Downtown && !metro) continue;
@@ -272,4 +272,4 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     return std::move(b.out);
 }
 
-}  // namespace town
+}                   

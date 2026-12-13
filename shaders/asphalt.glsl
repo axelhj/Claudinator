@@ -1,11 +1,11 @@
-// Carriageways (Material::Asphalt), src/gen/road_parts.hpp: uv x = metres across from the
-// centre (a highway's from its median's edge), y = metres along the road, shifted per road;
-// junction pieces have x >= kJunctionUv. The road's own tone comes in the vertex colour. Here:
-// a drift in tone along it, resurfaced stretches (whole or one side) with sealed seams, utility
-// patches, cracks on the older stretches (some sealed in black), wheel tracks and an oil line
-// down each 3.5 m lane, manhole covers. Small things fade with the pixel footprint.
-// Needs windowHash / windowRand (window.glsl) and pavingLine (paving.glsl).
-const uint kAsphaltMaterial = 1u;  // src/material_id.hpp
+                                                                                          
+                                                                                            
+                                                                                               
+                                                                                                
+                                                                                              
+                                                                                    
+                                                                            
+const uint kAsphaltMaterial = 1u;                        
 const float kJunctionUv = 1000.0, kLane = 3.5;
 
 float roadHash(vec2 c, uint salt) {
@@ -20,7 +20,7 @@ float roadNoise(vec2 p, uint salt) {
                mix(roadHash(i + vec2(0, 1), salt), roadHash(i + vec2(1, 1), salt), f.x), f.y);
 }
 
-// Resurfaced 40 m stretch `cell`: 0 = no, 1 = whole width, else the side (sign) it covers.
+                                                                                           
 float resurfaced(float cell) {
     if (roadHash(vec2(cell, 0.0), 2u) > 0.22) return 0.0;
     float side = roadHash(vec2(cell, 0.0), 3u);
@@ -38,7 +38,7 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
     float x = junction ? uv.x - kJunctionUv : uv.x, y = uv.y, a = abs(x);
     base *= 0.92 + 0.16 * roadNoise(vec2(x / 9.0, y / 45.0), 1u);
 
-    // Resurfaced: fresher, blacker asphalt, a sealed seam where it meets the old.
+                                                                                  
     float cell = floor(y / 40.0), r = junction ? 0.0 : resurfaced(cell);
     bool fresh = covers(r, x);
     if (fresh) {
@@ -53,7 +53,7 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
         roughness = mix(roughness, 0.45, line);
     }
 
-    // Utility patches: a rectangle in a 12 m stretch of one side, sealed round its edge.
+                                                                                         
     float pc = floor(y / 12.0), side = x < 0.0 ? 1.0 : 0.0;
     bool patched = false;
     if (!junction && roadHash(vec2(pc, side), 4u) < 0.16) {
@@ -68,12 +68,12 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
         roughness = mix(roughness, 0.45, line);
     }
 
-    // Cracks on the older stretches: a meandering network and some across, some sealed.
+                                                                                        
     if (!fresh && !patched) {
         float old = smoothstep(0.55, 0.8, roadNoise(vec2(x / 6.0, y / 30.0), 10u));
-        old *= smoothstep(0.4, 0.55, roadNoise(vec2(x / 2.5, y / 3.0), 20u));  // broken into runs
+        old *= smoothstep(0.4, 0.55, roadNoise(vec2(x / 2.5, y / 3.0), 20u));                     
         float n = roadNoise(vec2(x / 1.7, y / 2.3), 11u) + 0.4 * roadNoise(vec2(x / 0.5, y / 0.6), 12u);
-        float d = abs(n - 0.7) * 1.4;  // ~ metres from the crack
+        float d = abs(n - 0.7) * 1.4;                            
         float tc = floor(y / 9.0);
         if (roadHash(vec2(tc, 1.0), 13u) < 0.35) {
             float at = (tc + 0.2 + 0.6 * roadHash(vec2(tc, 1.0), 14u)) * 9.0;
@@ -87,14 +87,14 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
     }
 
     if (junction) return;
-    // Wheel tracks (polished, a little lighter) and the oil line between them, per lane.
+                                                                                         
     float lc = kLane * (floor(a / kLane) + 0.5);
     float wheels = 1.0 - smoothstep(0.1, 0.35, abs(abs(a - lc) - 0.85));
     float oil = (1.0 - smoothstep(0.1, 0.45, abs(a - lc))) * (0.6 + 0.4 * roadNoise(vec2(a * 3.0, y / 4.0), 17u));
     base *= (1.0 + 0.08 * wheels) * (1.0 - 0.14 * oil);
     roughness -= 0.12 * wheels;
 
-    // Manholes: an iron cover in a lane every so often.
+                                                        
     float mc = floor(y / 37.0);
     if (roadHash(vec2(mc, 2.0), 18u) < 0.3) {
         vec2 c = vec2(kLane * 0.5 * (roadHash(vec2(mc, 2.0), 19u) < 0.5 ? -1.0 : 1.0), (mc + 0.5) * 37.0);

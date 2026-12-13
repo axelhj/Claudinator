@@ -11,14 +11,14 @@ namespace town {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kStep = kPi / 12.0;  // 15°
+constexpr double kStep = kPi / 12.0;        
 constexpr double kCandidatePitch = 480.0;
-constexpr double kMaxHoodHeight = 100.0;  // m; higher land stays countryside
+constexpr double kMaxHoodHeight = 100.0;                                     
 constexpr double kMaxFieldHeight = 160.0;
 
 double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                std::size_t i, glm::dvec2 p) {
-    if (i == 0) {  // downtown: past the ring road, so it runs through built land
+    if (i == 0) {                                                                
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return ringRadius(island, hoods, deg) + kPastRing;
     }
@@ -26,10 +26,10 @@ double reachAt(const terrain::Island& island, const std::vector<Neighbourhood>& 
            (1.0 + 0.22 * noise::fbm(rng::hash(island.seed(), 0x2EAC, i), p / 450.0, 3));
 }
 
-}  // namespace
+}              
 
-// Round the ring's arc every 4°, a suburb kSuburbOut past downtown's reach where the land is
-// dry, gentle, left over (at least 90 m from any region) and kSuburbSpacing from the last.
+                                                                                             
+                                                                                           
 static void placeSuburbs(const terrain::Island& island, std::vector<Neighbourhood>& out) {
     Rng r(rng::hash(island.seed(), 0x5B0B));
     const glm::dvec2 b = island.beachDir();
@@ -60,17 +60,17 @@ double ringRadius(const terrain::Island& island, const std::vector<Neighbourhood
                   double deg) {
     const double mid = 0.5 * (kRingMinRadius + kRingMaxRadius);
     const double swing = 0.5 * (kRingMaxRadius - kRingMinRadius);
-    // ~2.5 bends over the arc; amplified, then clamped to the band.
+                                                                    
     const double n = 1.8 * noise::fbm(rng::hash(island.seed(), 0x2146), glm::dvec2(deg / 110.0, 0.37), 2);
     double r = mid + swing * std::clamp(n, -1.0, 1.0);
-    // Downtown's border with hood j along u is where the bisector of the two centres crosses.
-    // Hoods are kDowntownSpacing from downtown, so this never goes below kDowntownSpacing / 2 -
-    // kRingClear.
+                                                                                              
+                                                                                                
+                  
     const glm::dvec2 b = island.beachDir();
     const double a = std::atan2(b.y, b.x) + deg * kPi / 180.0;
     const glm::dvec2 u(std::cos(a), std::sin(a));
     for (std::size_t j = 1; j < hoods.size(); ++j) {
-        if (hoods[j].suburb) continue;  // they take what is left: the ring ignores them
+        if (hoods[j].suburb) continue;                                                  
         const glm::dvec2 c = hoods[j].centre - grid::kTownCentre;
         const double along = glm::dot(u, c);
         if (along > 1.0) r = std::min(r, glm::dot(c, c) / (2.0 * along) - kRingClear);
@@ -92,11 +92,11 @@ double slopeAt(const terrain::Island& island, glm::dvec2 p) {
     return glm::length(g) / 6.0;
 }
 
-// The kCentres residential and office neighbourhoods with the most buildable land round their
-// centres (rings at 40-340 m) get a small centre, if the land right round the centre is
-// buildable too.
+                                                                                              
+                                                                                        
+                 
 void pickCentres(const terrain::Island& island, std::vector<Neighbourhood>& hoods) {
-    std::vector<std::pair<int, std::size_t>> sizes;  // (-buildable samples, hood)
+    std::vector<std::pair<int, std::size_t>> sizes;                               
     for (std::size_t i = 1; i < hoods.size(); ++i) {
         const Neighbourhood& h = hoods[i];
         if (h.suburb || (h.zone != grid::Zone::Residential && h.zone != grid::Zone::Office)) continue;
@@ -126,7 +126,7 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
     down.density = 0.95f;
     out.push_back(down);
 
-    // Jittered candidates over the island, tried in a seeded order.
+                                                                    
     struct Candidate {
         glm::dvec2 pos;
         std::uint64_t order;
@@ -151,10 +151,10 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
         for (const Neighbourhood& h : out)
             apart = apart && glm::length(c.pos - h.centre) >=
                                  (h.zone == grid::Zone::Downtown ? kDowntownSpacing : kHoodSpacing);
-        if (!apart || island.homeShore(c.pos) < 300.0) continue;  // the town stays on its island
+        if (!apart || island.homeShore(c.pos) < 300.0) continue;                                 
         const double h0 = island.ground(c.pos);
         if (h0 < 3.0 || h0 > kMaxHoodHeight) continue;
-        double rise = 0.0;  // flat enough across ~100 m
+        double rise = 0.0;                              
         for (const glm::dvec2 d : {glm::dvec2(90, 0), glm::dvec2(-90, 0), glm::dvec2(0, 90),
                                    glm::dvec2(0, -90)})
             rise = std::max(rise, std::abs(island.ground(c.pos + d) - h0));
@@ -180,9 +180,9 @@ std::vector<Neighbourhood> placeNeighbourhoods(const terrain::Island& island) {
 
 Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
               glm::dvec2 p) {
-    // The nearest of a group (suburbs or the others), and the distance to its region's border:
-    // inside, the nearest of the reach border and the bisectors with the group's others;
-    // outside every reach, minus the distance to the reach border.
+                                                                                               
+                                                                                         
+                                                                   
     const auto nearest = [&](bool suburbs, std::size_t& near) {
         double best = std::numeric_limits<double>::max();
         near = hoods.size();
@@ -193,8 +193,8 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
         }
         if (near == hoods.size()) return -std::numeric_limits<double>::max();
         double edge = reachAt(island, hoods, near, p) - best;
-        // A bisector is never nearer than 0 (outside the reach, edge is less already), nor
-        // than |ab| / 2 - best (so far neighbourhoods are skipped by a squared distance).
+                                                                                           
+                                                                                          
         if (edge <= 0.0) return edge;
         const glm::dvec2 a = hoods[near].centre;
         for (std::size_t j = 0; j < hoods.size(); ++j) {
@@ -209,7 +209,7 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
     };
     std::size_t near = 0;
     double edge = nearest(false, near);
-    if (edge < 0.0) {  // countryside to the others: a suburb's, if one reaches here
+    if (edge < 0.0) {                                                               
         std::size_t s = 0;
         const double se = std::min(nearest(true, s), -edge);
         if (se >= 0.0) near = s, edge = se;
@@ -230,4 +230,4 @@ Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>&
     return out;
 }
 
-}  // namespace town
+}                   

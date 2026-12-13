@@ -10,16 +10,16 @@ namespace pack {
 namespace {
 constexpr int kOctBits = 12;
 constexpr float kOctMax = float((1 << kOctBits) - 1);
-}  // namespace
+}              
 
 std::uint32_t smallFloat(float v, int mantissa) {
-    if (!(v > 0.0f)) return 0;  // also NaN
+    if (!(v > 0.0f)) return 0;             
     const std::uint32_t one = 1u << mantissa;
     const std::uint32_t largest = (30u << mantissa) | (one - 1);
     int e = 0;
-    const float m = std::frexp(v, &e);  // v = m 2^e, m in [0.5, 1)
-    int exponent = e - 1 + 15;          // v = (2m) 2^(e - 1), 2m in [1, 2)
-    if (exponent <= 0)  // denormal: v = 2^-14 M / 2^mantissa (M = 2^mantissa = smallest normal)
+    const float m = std::frexp(v, &e);                             
+    int exponent = e - 1 + 15;                                             
+    if (exponent <= 0)                                                                          
         return std::uint32_t(std::lround(std::ldexp(v, 14 + mantissa)));
     std::uint32_t frac = std::uint32_t(std::lround((2.0f * m - 1.0f) * float(one)));
     if (frac == one) {
@@ -50,7 +50,7 @@ std::uint32_t octNormal(glm::vec3 n) {
     return q(p.x) | q(p.y) << kOctBits;
 }
 
-glm::vec3 unOctNormal(std::uint32_t bits) {  // = pbr.vert's octNormal
+glm::vec3 unOctNormal(std::uint32_t bits) {                           
     const glm::vec2 f = glm::vec2(float(bits & 0xfffu), float(bits >> kOctBits & 0xfffu)) /
                             kOctMax * 2.0f - 1.0f;
     glm::vec3 n(f, 1.0f - std::abs(f.x) - std::abs(f.y));
@@ -84,7 +84,7 @@ std::vector<PackedVertex> vertices(const std::vector<Vertex>& v) {
 Mesh indexed(const std::vector<Vertex>& triangles) {
     Mesh m;
     m.indices.reserve(triangles.size());
-    // Open addressing over vertex indices; the table is at least twice the vertex count.
+                                                                                         
     constexpr std::uint32_t kEmpty = 0xffffffffu;
     const std::size_t size = std::bit_ceil(std::max<std::size_t>(16, triangles.size() * 2));
     std::vector<std::uint32_t> table(size, kEmpty);
@@ -111,7 +111,7 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
     Mesh mesh = indexed(triangles);
     std::vector<std::uint32_t> cutouts;
     for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
-        const auto material = Material(triangles[i + 2].material);  // flat provoking vertex
+        const auto material = Material(triangles[i + 2].material);                          
         const bool masked = material == Material::Fence || material == Material::CarGlass ||
                             material == Material::Leaves || material == Material::Impostor;
         if (masked) {
@@ -125,4 +125,4 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
     return mesh;
 }
 
-}  // namespace pack
+}                   

@@ -11,8 +11,8 @@
 
 namespace terrain {
 
-// Coarse footprints around existing construction. Relief fades out before
-// the protected tiles, so old pads, cuts and grades meet the surrounding land.
+                                                                          
+                                                                               
 class ReliefMask {
 public:
     void protect(glm::dvec2 lo, glm::dvec2 hi) {
@@ -43,8 +43,8 @@ private:
     std::unordered_set<std::uint64_t> protected_;
 };
 
-// One compact mainland ridge. The curve tapers at both ends. Two broad gaps
-// create saddles, and the wider flank grades into the rolling foothills.
+                                                                            
+                                                                         
 inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::dvec2 b,
                           double width, double scale) {
     const glm::dvec2 axis = b - a;
@@ -69,4 +69,4 @@ inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::d
     return 52.0 + 29.0 * foothill + glm::smoothstep(0.002, 0.018, crest) * crest * saddle * scale * top;
 }
 
-}  // namespace terrain
+}                      

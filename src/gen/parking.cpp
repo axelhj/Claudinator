@@ -19,7 +19,7 @@ Model pickModel(Rng& r, bool work) {
 }
 
 glm::vec3 pickPaint(Rng& r, Model m) {
-    static constexpr glm::vec3 kVivid[] = {  // box vans' boxes
+    static constexpr glm::vec3 kVivid[] = {                    
         {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
         {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
     if (m == Model::BoxVan) return r.pick(kVivid);
@@ -49,13 +49,13 @@ float occupancy(grid::Zone z) {
     }
 }
 
-// Plant facing world direction `dir` (xz) at world xz `p`, standing at y.
+                                                                          
 Plant car(Model m, glm::dvec2 p, glm::dvec2 dir, float y, glm::dvec2 origin, glm::vec3 paint) {
     return {m, {float(p.x - origin.x), y, float(p.y - origin.y)}, float(std::atan2(dir.x, dir.y)),
             1.0f, paint};
 }
 
-// Road points shared by two or more roads (junctions), keyed to the centimetre.
+                                                                                
 std::unordered_set<std::uint64_t> junctions(const std::vector<town::RoadRef>& roads) {
     std::unordered_map<std::uint64_t, int> seen;
     for (const auto& ref : roads) {
@@ -82,8 +82,8 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
         if (!sharedBuilt) shared = junctions(view.roads), sharedBuilt = true;
 
-        // Arc length at each point, and how much road each point keeps free round it:
-        // junctions and ends kJunctionClear (a cul-de-sac bulb more), sharp bends a little.
+                                                                                      
+                                                                                            
         const std::size_t n = road.pts.size();
         std::vector<double> at(n, 0.0), clear(n, 0.0);
         for (std::size_t i = 1; i < n; ++i) at[i] = at[i - 1] + glm::length(road.pts[i] - road.pts[i - 1]);
@@ -114,7 +114,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 const Model m = pickModel(r, false);
                 const glm::dvec2 along = p + dir * double(r.uniform(-0.6f, 0.6f));
                 const glm::vec3 paint = pickPaint(r, m);
-                // Downtown, a few are taxis waiting at the kerb (their own draw: the rest stay).
+                                                                                                 
                 const bool taxi = plan.zoneAt(p) == grid::Zone::Downtown &&
                                   rng::hash(plan.seed(), kSalt, 0x7A11, std::int64_t(ri), k, side) % 100 < 12;
                 out.push_back(car(taxi ? Model::Taxi : m, along, dir * double(side),
@@ -124,7 +124,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     }
 }
 
-// A point of a placement's lot frame (x right, z toward the street) in world xz.
+                                                                                 
 glm::dvec2 lotPoint(const Placement& p, glm::dvec2 origin, float x, float z) {
     const glm::vec2 r(p.forward.y, -p.forward.x);
     return origin + glm::dvec2(p.centre + r * x + p.forward * z);
@@ -140,7 +140,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
         const Footprint& l = b.lot;
         const glm::dvec2 street(b.forward);
         if (b.type == BuildingType::Victorian && r.chance(0.6f)) {
-            // Beside the house, nose level with its front, in the wider side gap.
+                                                                                  
             const float right = l.max.x - f.max.x, left = f.min.x - l.min.x;
             if (std::max(left, right) < 2.6f) continue;
             const float x = right >= left ? (f.max.x + l.max.x) * 0.5f : (f.min.x + l.min.x) * 0.5f;
@@ -148,7 +148,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             const Model m = pickModel(r, false);
             out.push_back(car(m, p, street, ground(p), origin, pickPaint(r, m)));
         } else if (b.type == BuildingType::Villa && r.chance(0.7f)) {
-            // On the driveway, nose to the garage (or beside the house without one).
+                                                                                     
             const std::vector<LocalBox> g = villaBoxes(randomBuilding(b.type, b.seed, l, 0).villa);
             const float x = g.empty() ? f.max.x + 1.6f : (g[0].min.x + g[0].max.x) * 0.5f;
             const float y = g.empty() ? f.max.y - 2.6f : g[0].max.z + 3.0f;
@@ -157,7 +157,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             const Model m = pickModel(r, false);
             out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
         } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
-            // Nose-in spaces along the front, 3 m apart.
+                                                         
             for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {
                 if (!r.chance(0.45f)) continue;
                 const glm::dvec2 p = lotPoint(b, origin, x, f.max.y + 3.0f);
@@ -171,7 +171,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
     }
 }
 
-}  // namespace
+}              
 
 void dropCarsInTrees(std::vector<Plant>& cars, const std::vector<Plant>& plants) {
     std::erase_if(cars, [&](const Plant& car) {
@@ -196,4 +196,4 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
     return out;
 }
 
-}  // namespace gen
+}                  

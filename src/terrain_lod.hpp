@@ -8,8 +8,8 @@
 
 namespace terrain {
 
-// World-space error measured at interior samples before a coarse cell is
-// used to select its replacement. All samples use the collision height query.
+                                                                         
+                                                                              
 inline float projectedErrorOfCell(const Island& land, grid::CellCoord cell) {
     const auto origin = grid::cellOrigin(cell);
     double error = 0.0;
@@ -27,4 +27,4 @@ inline float projectedErrorOfCell(const Island& land, grid::CellCoord cell) {
     return float(error);
 }
 
-}  // namespace terrain
+}                      

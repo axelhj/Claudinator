@@ -12,7 +12,7 @@ namespace town {
 float MetroPark::coverage(glm::dvec2 p) const {
     const glm::dvec2 offset = p - centre, across(-along.y, along.x);
     const glm::dvec2 q(glm::dot(offset, along) / radius.x, glm::dot(offset, across) / radius.y);
-    // Let the two ends of the park spread unevenly, with a tighter waist.
+                                                                          
     const double waist = 0.90 + 0.15 * q.x * q.x + 0.09 * q.x;
     return float(1.0 - glm::smoothstep(0.82, 1.0, glm::length(glm::dvec2(q.x, q.y / waist))));
 }
@@ -157,7 +157,7 @@ private:
     Showcase showcase_;
 };
 
-}  // namespace
+}              
 
 Plan::Plan(const RegionFrame& frame, Showcase showcase)
     : cityPlan_(std::make_shared<ShowcaseCityPlan>(showcase)), showcase_(showcase),
@@ -203,7 +203,7 @@ Plan::Plan(const RegionFrame& frame, Showcase showcase)
             road.layer = int(id % 8);
             addRoad(std::move(road));
         };
-        // Join nearby sites whose diameter disk is empty, leaving irregular blocks and forks.
+                                                                                              
         for (int z = 0; z < side; ++z)
             for (int x = 0; x < side; ++x) {
                 const auto a = junction(x, z);
@@ -334,4 +334,4 @@ void MetroLayout::append(MetroLayout other) {
     }
 }
 
-}  // namespace town
+}                   

@@ -58,4 +58,4 @@ float CityGround::paved(glm::dvec2 p) const {
     return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
 }
 
-}  // namespace gen
+}                  

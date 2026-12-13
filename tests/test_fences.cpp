@@ -8,7 +8,7 @@
 
 namespace {
 
-// Flat 400 x 400 m floor at y = 0 round the origin (cells -1..0).
+                                                                  
 void floor(phys::World& w) {
     for (int cx : {-1, 0})
         for (int cz : {-1, 0}) {
@@ -19,13 +19,13 @@ void floor(phys::World& w) {
         }
 }
 
-}  // namespace
+}              
 
 TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
     phys::World w;
     floor(w);
     phys::Fences fences(w);
-    // A picket fence across the road 30 m ahead, in cell (0, 0): x from -6 to 6 at z = 30.
+                                                                                           
     std::vector<gen::FencePanel> panels;
     for (int k = 0; k < 5; ++k)
         panels.push_back({{-6.0f + 2.4f * float(k), 0.0f, 30.0f}, {-3.6f + 2.4f * float(k), 0.0f, 30.0f},
@@ -42,7 +42,7 @@ TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
         return draws.size();
     };
     for (int i = 0; i < 60; ++i) w.step(), car.afterStep(), fences.update(car.position());
-    CHECK(knocked() == 0);  // standing still: none moved
+    CHECK(knocked() == 0);                               
 
     for (int i = 0; i < int(5.0f / phys::World::kStep); ++i) {
         car.drive({1.0f, 0.0f, false}, phys::World::kStep);
@@ -52,8 +52,8 @@ TEST_CASE("fences: panels stand asleep, a car knocks them over and drives on") {
     }
     MESSAGE("knocked " << knocked() << ", car at z " << car.position().z << ", " << car.forwardSpeed() << " m/s");
     CHECK(knocked() >= 1);
-    CHECK(knocked() <= 3);           // the ones in its way, not the whole fence
-    CHECK(car.position().z > 40.0f);  // through the fence
+    CHECK(knocked() <= 3);                                                      
+    CHECK(car.position().z > 40.0f);                      
     CHECK(car.forwardSpeed() > 8.0f);
 
     fences.remove({0, 0});

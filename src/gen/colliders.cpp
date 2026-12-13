@@ -25,7 +25,7 @@ namespace gen {
 
 namespace {
 
-// A box in the building's own space (y up from the pad), turned and moved as its mesh is.
+                                                                                          
 ColliderBox placeBox(const Placement& p, glm::vec3 lo, glm::vec3 hi) {
     const glm::vec3 c = (lo + hi) * 0.5f;
     const glm::vec2 r(p.forward.y, -p.forward.x);
@@ -37,7 +37,7 @@ ColliderBox placeBox(const Placement& p, glm::vec3 lo, glm::vec3 hi) {
     return b;
 }
 
-// A hedge or wall block along its panel.
+                                         
 ColliderBox wallBox(const FencePanel& f) {
     const glm::vec3 d = f.b - f.a;
     const float len = glm::length(glm::vec2(d.x, d.z));
@@ -48,7 +48,7 @@ ColliderBox wallBox(const FencePanel& f) {
     return b;
 }
 
-}  // namespace
+}              
 
 std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
@@ -62,14 +62,14 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     float top = 3.0f;
     for (const Vertex& x : v) top = std::max(top, x.pos.y);
 
-    const float footing = p.footing - p.base;  // down to the lowest ground under the building
+    const float footing = p.footing - p.base;                                                 
     std::vector<ColliderBox> out{placeBox(p, {f.min.x, footing, f.min.y}, {f.max.x, top, f.max.y})};
     if (p.type == BuildingType::Victorian)
         for (LocalBox b : porchBoxes(params.victorian)) {
-            if (b.min.y <= 0.0f) b.min.y = footing;  // the deck and steps reach the ground
+            if (b.min.y <= 0.0f) b.min.y = footing;                                        
             out.push_back(placeBox(p, b.min, b.max));
         }
-    if (p.type == BuildingType::Shed && params.shed.carport) {  // walk or drive under it
+    if (p.type == BuildingType::Shed && params.shed.carport) {                           
         out.clear();
         for (const LocalBox& b : carportBoxes(params.shed)) out.push_back(placeBox(p, b.min, b.max));
     }
@@ -87,7 +87,7 @@ bool plantPost(Model m, float& radius, float& height) {
     if (m <= Model::LiveOakB || (m >= Model::PineA && m <= Model::PineC)) radius = 0.3f, height = 3.0f;
     else if (m >= Model::PalmA && m <= Model::PalmC) radius = 0.2f, height = 4.0f;
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
-    else return false;  // palmettos, grass, cars
+    else return false;                           
     return true;
 }
 
@@ -104,7 +104,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
     c.buildings = planCell(plan, cell);
     const auto& buildings = c.buildings;
-    std::vector<ColliderBox> porches;  // after the bodies, so box i is building i's
+    std::vector<ColliderBox> porches;                                               
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);
         c.boxes.push_back(b[0]);
@@ -124,7 +124,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     }
     c.cars = parkCars(plan, cell, buildings);
 
-    // Fences as at LOD 0 (the mesh made on the way is LOD 1's, thrown away).
+                                                                             
     std::vector<FencePanel> panels;
     v.clear();
     MeshBuilder m(v);
@@ -135,7 +135,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         else c.panels.push_back(f);
 
     const Instances plants = plantCell(plan, cell, 0);
-    std::erase_if(c.cars, [&](const Plant& car) {  // as drawn: not those a tree stands in
+    std::erase_if(c.cars, [&](const Plant& car) {                                         
         for (const InstanceGroup& g : plants.groups)
             if (g.model == car.model)
                 for (std::uint32_t i = g.first; i < g.first + g.count; ++i)
@@ -159,4 +159,4 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     return c;
 }
 
-}  // namespace gen
+}                  

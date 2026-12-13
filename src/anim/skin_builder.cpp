@@ -30,8 +30,8 @@ float catmull(float p0, float p1, float p2, float p3, float t) {
                    (3.0f * p1 - p0 - 3.0f * p2 + p3) * t * t * t);
 }
 
-// Stations refined: `detail` - 1 more between each pair, on a Catmull-Rom curve; `s` gets each
-// one's place in the original stations.
+                                                                                               
+                                        
 std::vector<SkinBuilder::Station> refine(const std::vector<SkinBuilder::Station>& st, int detail, std::vector<float>& s) {
     const std::size_t n = st.size();
     std::vector<SkinBuilder::Station> out;
@@ -53,7 +53,7 @@ std::vector<SkinBuilder::Station> refine(const std::vector<SkinBuilder::Station>
     return out;
 }
 
-}  // namespace
+}              
 
 Bind mix(const Bind& a, const Bind& b, float t) {
     std::array<std::pair<float, int>, 8> w{};
@@ -123,14 +123,14 @@ void SkinBuilder::tube(const std::vector<Station>& stations, glm::vec3 A, glm::v
             rings[i].push_back(vertex(p, nr, {t * 0.5f * (s.a + s.b), along}, {}, s.bind));
         }
     }
-    if (fine)  // normals from the surface itself (shaped, squared off), away from the ring's centre
+    if (fine)                                                                                       
         for (std::size_t i = 0; i < n; ++i)
             for (int k = 0; k <= around; ++k) {
                 const int kl = k == 0 ? around - 1 : k - 1, kr = k == around ? 1 : k + 1;
                 const glm::vec3 du = rings[i][std::size_t(kr)].pos - rings[i][std::size_t(kl)].pos;
                 const glm::vec3 dv = rings[i + 1 < n ? i + 1 : i][std::size_t(k)].pos - rings[i > 0 ? i - 1 : i][std::size_t(k)].pos;
                 glm::vec3 nr = glm::cross(du, dv);
-                if (glm::dot(nr, nr) < 1e-14f) continue;  // a pinched end: keep the ellipse's
+                if (glm::dot(nr, nr) < 1e-14f) continue;                                      
                 nr = glm::normalize(nr);
                 if (glm::dot(nr, rings[i][std::size_t(k)].pos - st[i].c) < 0.0f) nr = -nr;
                 rings[i][std::size_t(k)].normal = nr;
@@ -215,4 +215,4 @@ void SkinBuilder::box(glm::vec3 c, glm::vec3 h, const glm::mat3& rot, const Pain
         }
 }
 
-}  // namespace anim
+}                   

@@ -24,10 +24,10 @@ struct Ctx {
     grid::CellCoord cell;
     glm::dvec2 origin;
     std::vector<Plant> out;
-    std::vector<const town::Road*> roads;  // roads near the cell
-    std::vector<Placement> buildings;      // the cell's (planCell)
-    bool bushes = true;                    // LOD 0 only
-    std::vector<const town::Plot*> squares;  // neighbourhood squares near the cell
+    std::vector<const town::Road*> roads;                        
+    std::vector<Placement> buildings;                              
+    bool bushes = true;                                 
+    std::vector<const town::Plot*> squares;                                        
 
     bool onSquare(glm::dvec2 p, double margin) const {
         for (const town::Plot* s : squares) {
@@ -38,7 +38,7 @@ struct Ctx {
     }
 
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
-    // A bench at p facing `dir` (unit), on the ground.
+                                                       
     void bench(glm::dvec2 p, glm::dvec2 dir) {
         out.push_back({Model::Bench, {float(p.x - origin.x), float(plan.island().ground(p)), float(p.y - origin.y)},
                        float(std::atan2(dir.x, dir.y)), 1.0f, glm::vec3(1.0f)});
@@ -56,7 +56,7 @@ struct Ctx {
                        r.uniform(0.0f, 2.0f * kPi), scale * r.uniform(0.7f, 1.15f),
                        glm::vec3(tone * r.uniform(0.95f, 1.05f), tone, tone * r.uniform(0.9f, 1.05f))});
     }
-    // Clear of every road corridor (but `except`) by `margin` and of every building by `room`.
+                                                                                               
     bool clear(glm::dvec2 p, double margin, float room = 0.8f, const town::Road* except = nullptr) const {
         for (const town::Road* road : roads)
             for (std::size_t k = 1; k < road->pts.size() && road != except; ++k)
@@ -74,7 +74,7 @@ struct Ctx {
     }
 };
 
-// A garden's bush: mostly round bushes, azaleas, palmettos nearer the coast.
+                                                                             
 Model gardenBush(Rng& r, float palmetto) {
     const float u = r.uniform();
     if (u < palmetto) return r.chance(0.5f) ? Model::PalmettoA : Model::PalmettoB;
@@ -82,8 +82,8 @@ Model gardenBush(Rng& r, float palmetto) {
     return Model(int(Model::BushA) + int(r.below(3)));
 }
 
-// A tree in town: palms and live oaks by the coast, else mostly broadleaf and live oaks, now
-// and then a pine in a garden.
+                                                                                             
+                               
 Model townTree(Rng& r, double shore, bool garden) {
     const float u = r.uniform();
     if (shore < 300.0) {
@@ -96,13 +96,13 @@ Model townTree(Rng& r, double shore, bool garden) {
                      : Model(int(Model::LiveOakA) + int(r.below(2)));
 }
 
-// Street trees: in pits on downtown and office sidewalks, in front yards along residential
-// streets, on the ring road's verge where it runs through town. None near junctions.
+                                                                                           
+                                                                                     
 void streetTrees(Ctx& c, const town::RoadView& view) {
     const town::Plan& plan = c.plan;
     for (const auto& [road, ri] : view.roads) {
         const bool ring = road->kind == town::RoadKind::Ring;
-        if (road->hood < 0 && !ring) continue;  // arterials run through the countryside
+        if (road->hood < 0 && !ring) continue;                                          
         const bool base = ri < plan.roads().roads.size();
         const grid::Zone zone = ring ? grid::Zone::Downtown : base ? plan.hoods()[std::size_t(road->hood)].zone
                                                                     : plan.zoneAt(road->pts.front());
@@ -111,7 +111,7 @@ void streetTrees(Ctx& c, const town::RoadView& view) {
         const double pitch = pits ? 11.0 : ring ? 16.0 : 17.0;
         const double off = pits ? road->width * 0.5 + 1.0
                          : ring ? road->halfCorridor() + 1.0
-                                : road->halfCorridor() + 2.4;  // in the front yard
+                                : road->halfCorridor() + 2.4;                      
         for (std::size_t k = 1; k < road->pts.size(); ++k) {
             const glm::dvec2 a = road->pts[k - 1], b = road->pts[k];
             const double len = glm::length(b - a);
@@ -126,15 +126,15 @@ void streetTrees(Ctx& c, const town::RoadView& view) {
                     if (!c.owns(p) || !r.chance(pits ? 0.85f : ring ? 0.55f : 0.6f)) continue;
                     if (ring && plan.region(p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
-                    // Off the other roads by a junction's worth, and the trunk off buildings.
+                                                                                              
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = townTree(r, plan.island().shore(p), false);
                     if (zone == grid::Zone::Office && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     c.put(m, p, r, pits ? (oak ? 0.55f : 0.72f) : (oak ? 0.7f : 0.85f));
                 }
-                // Benches on wide city sidewalks, between two trees, by the kerb, backs to the
-                // road (walkers keep to the middle of the walk).
+                                                                                               
+                                                                 
                 if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0xBE4C, int(ri), int(k), step, int(s)));
@@ -148,8 +148,8 @@ void streetTrees(Ctx& c, const town::RoadView& view) {
     }
 }
 
-// A downtown park plot (gen/city_ground.hpp): trees on a loose 10 m grid (the same at both
-// LODs), clumps of bushes inside the hedge.
+                                                                                           
+                                            
 void park(Ctx& c, const town::Plot& plot) {
     const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
     const double shore = c.plan.island().shore(plot.centre);
@@ -160,7 +160,7 @@ void park(Ctx& c, const town::Plot& plot) {
             if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, shore, false), p, t, 0.95f);
         }
     if (!c.bushes) return;
-    // Benches inside the hedge, beside the gap in the middle of each side, facing in.
+                                                                                      
     Rng b(rng::hash(plot.seed, 0x9A4B));
     for (const glm::dvec2 n : {plot.front, -plot.front, right, -right}) {
         const double reach = std::abs(glm::dot(n, plot.front)) > 0.5 ? h.y + 1.5 : h.x + 1.5;
@@ -180,7 +180,7 @@ void park(Ctx& c, const town::Plot& plot) {
     }
 }
 
-// A neighbourhood square (gen/square.hpp): a row of trees down each side, one species.
+                                                                                       
 void squareTrees(Ctx& c, const town::Plot& plot) {
     const SquareLayout l = squareLayout(plot);
     Rng t(rng::hash(plot.seed, 0x5A7E));
@@ -192,8 +192,8 @@ void squareTrees(Ctx& c, const town::Plot& plot) {
         }
 }
 
-// House gardens: a row of bushes along the house front (foundation planting), some along the
-// front lot line, a few down the sides. Offices get a planted strip along their street front.
+                                                                                             
+                                                                                              
 void gardens(Ctx& c) {
     const town::Plan& plan = c.plan;
     const auto plots = plan.plotsAt(c.cell);
@@ -217,7 +217,7 @@ void gardens(Ctx& c) {
                 if (std::abs(x) > 3.0 && c.clear(at(x, h.y - 1.2), 0.6)) c.put(m, at(x, h.y - 1.2), r);
             continue;
         }
-        // One or two trees in the back yard (their own stream: the same at LOD 0 and 1).
+                                                                                         
         Rng t(rng::hash(plot.seed, 0x7EE));
         for (int k = t.range(0, 2); k > 0; --k) {
             const glm::dvec2 p = at(t.uniform(float(-h.x + 2.5), float(h.x - 2.5)),
@@ -225,24 +225,24 @@ void gardens(Ctx& c) {
             if (c.clear(p, 2.0, 2.5f)) c.put(townTree(t, coast, true), p, t, 0.9f);
         }
         if (!c.bushes) continue;
-        // Foundation planting along the house's front.
+                                                       
         for (const Placement& b : c.buildings) {
             if (b.plot != ref.index || (b.type != BuildingType::Victorian && b.type != BuildingType::Villa)) continue;
             const Model m = gardenBush(r, palmetto * 0.5f);
             const glm::vec2 bright(b.forward.y, -b.forward.x);
             for (float x = b.footprint.min.x + 0.6f; x < b.footprint.max.x - 0.4f;
                  x += r.uniform(1.2f, 2.2f)) {
-                if (std::abs(x - b.footprint.centre().x) < 1.3f || r.chance(0.25f)) continue;  // the door
+                if (std::abs(x - b.footprint.centre().x) < 1.3f || r.chance(0.25f)) continue;             
                 const glm::vec2 q = b.centre + bright * x + b.forward * (b.footprint.max.y + 0.9f);
                 const glm::dvec2 p = c.origin + glm::dvec2(q);
                 if (c.clear(p, 0.5)) c.put(r.chance(0.75f) ? m : gardenBush(r, palmetto), p, r, 0.85f);
             }
         }
-        // Along the front lot line (a clipped row now and then), and down the sides.
+                                                                                     
         const bool row = r.chance(0.3f);
         const Model rowModel = Model(int(Model::BushA) + int(r.below(3)));
         for (double x = -h.x + 0.8; x < h.x - 0.8; x += row ? 1.2 : r.uniform(1.5f, 4.0f)) {
-            if (std::abs(x) < 1.6 || (!row && !r.chance(0.45f))) continue;  // the gate
+            if (std::abs(x) < 1.6 || (!row && !r.chance(0.45f))) continue;             
             const glm::dvec2 p = at(x, h.y - 0.9);
             if (c.clear(p, 0.5)) c.put(row ? rowModel : gardenBush(r, palmetto), p, r, row ? 0.8f : 1.0f);
         }
@@ -255,12 +255,12 @@ void gardens(Ctx& c) {
     }
 }
 
-// Bushes on the verges of the ring road and arterials: in clumps, more in the countryside.
+                                                                                           
 void verges(Ctx& c) {
     const town::Plan& plan = c.plan;
     for (std::size_t ri = 0; ri < plan.roads().roads.size(); ++ri) {
         const town::Road& road = plan.roads().roads[ri];
-        if (road.hood >= 0) continue;  // main roads
+        if (road.hood >= 0) continue;               
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const glm::dvec2 a = road.pts[k - 1], b = road.pts[k];
             const double len = glm::length(b - a);
@@ -270,7 +270,7 @@ void verges(Ctx& c) {
                 if (glm::length(mid - (c.origin + grid::kCellSize * 0.5)) > grid::kCellSize) continue;
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0x7E46E, int(ri), int(k), step, int(s)));
-                    // Clumps: 30 m stretches are planted or not.
+                                                                 
                     Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
                     const town::Region reg = plan.region(mid);
                     const bool town = reg.hood >= 0;
@@ -289,7 +289,7 @@ void verges(Ctx& c) {
     }
 }
 
-// The cell's buildings and its neighbours', in the cell's frame.
+                                                                 
 std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Placement> out;
     const glm::dvec2 origin = grid::cellOrigin(cell);
@@ -305,7 +305,7 @@ std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord c
     return out;
 }
 
-// Distance from `q` to the nearest building footprint (0 inside one).
+                                                                      
 float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     float room = 1e9f;
     for (const Placement& b : buildings) {
@@ -328,7 +328,7 @@ void pruneTrees(std::vector<Plant>& plants, const std::vector<Placement>& buildi
     });
 }
 
-}  // namespace
+}              
 
 float crownReach(Model m) {
     static const std::array<float, kModelCount> reach = [] {
@@ -352,22 +352,22 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         for (int dx = -1; dx <= 1; ++dx)
             for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz}))
                 if (plan.plots()[i].square) c.squares.push_back(&plan.plots()[i]);
-    c.bushes = lod == 0;  // bushes are only drawn near
+    c.bushes = lod < 2;                               
     gardens(c);
     streetTrees(c, roads);
     pruneTrees(c.out, buildingsAround(plan, cell));
     lotTrees(c.out, plan, cell);
-    if (lod < 2) {  // parked cars only within 1 km
+    if (lod < 2) {                                 
         std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
         dropCarsInTrees(cars, c.out);
         c.out.insert(c.out.end(), cars.begin(), cars.end());
     }
-    if (c.bushes) {
-        verges(c);
+    if (c.bushes) verges(c);
+    if (lod == 0) {
         addGrass(c.out, plan, cell, c.roads, c.buildings);
-        addCropPlants(c.out, plan, cell, c.roads);
     }
+    if (lod < 2) addCropPlants(c.out, plan, cell, c.roads);
     return packPlants(std::move(c.out));
 }
 
-}  // namespace gen
+}                  

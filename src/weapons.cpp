@@ -12,7 +12,7 @@ namespace weapons {
 namespace {
 
 constexpr std::array<Spec, kCount> kSpecs{{
-    // name, group, pickup ammo, interval, spread, kick, reach, impulse, rays, repeat, heavy, pitch
+                                                                                                   
     {"Knife",           1,   0, .48f, .00f, .02f,   1.8f,  .8f, 1, false, false, 1.5f},
     {"Pistol",          2,  45, .26f, .01f, .07f, 150.0f, 1.0f, 1, false, false, 1.0f},
     {"Heavy pistol",    2,  32, .36f, .02f, .13f, 140.0f, 1.4f, 1, false, false,  .8f},
@@ -37,7 +37,7 @@ void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, in
     }
 }
 
-}  // namespace
+}              
 
 const Spec& spec(Id id) { return kSpecs[std::size_t(id)]; }
 
@@ -155,4 +155,4 @@ void addStarterPickups(std::vector<Pickup>& out, const Starter& site) {
     addTablePickups(out, site.tables[1], int(Id::Machine), int(Id::Rocket));
 }
 
-}  // namespace weapons
+}                      

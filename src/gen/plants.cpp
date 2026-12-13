@@ -33,7 +33,7 @@ std::vector<Vertex> billboard(Model m) {
     return v;
 }
 
-}  // namespace
+}              
 
 float crownRadius(Model m) {
     static const std::array<float, kFirstBush> radii = [] {
@@ -65,7 +65,7 @@ std::vector<Vertex> treeFinish(std::vector<Vertex> mesh, Model model) {
 }
 std::vector<Vertex> plantMesh(Model m, int lod) {
     if (lod == 2) return hasImpostor(m) ? billboard(m) : std::vector<Vertex>{};
-    // Middle-distance trees retain sparse 3D leaf cards; far trees use the shared atlas.
+                                                                                         
     if (lod == 1 && hasImpostor(m)) {
         const auto detailed = plantMesh(m, 0);
         std::vector<std::size_t> cards;
@@ -91,7 +91,7 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         return medium;
     }
     if (isCar(m)) return carMesh(m, lod);
-    if (m == Model::Bench) {  // facing +z
+    if (m == Model::Bench) {              
         std::vector<Vertex> out;
         MeshBuilder b(out);
         bench(b, glm::vec3(0.0f), {0.0f, 1.0f}, lod);
@@ -152,4 +152,4 @@ Instances packPlants(std::vector<Plant> plants) {
     return out;
 }
 
-}  // namespace gen
+}                  

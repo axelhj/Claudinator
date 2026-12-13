@@ -1,7 +1,7 @@
-// GPU time per render section (GL timestamp queries). Each frame: begin(), then mark(section)
-// after each piece of work; the time since the previous mark goes to that section (a section
-// may be marked several times a frame). Results are read kLag frames late, so reading never
-// stalls the pipeline; ms() is all zeros until then.
+                                                                                              
+                                                                                             
+                                                                                            
+                                                     
 #pragma once
 
 #include <glad/gl.h>
@@ -28,7 +28,7 @@ public:
             ms_ = o.ms_;
             frame_ = o.frame_;
             ready_ = std::exchange(o.ready_, false);
-            current_ = nullptr;  // begin() picks the slot again
+            current_ = nullptr;                                 
         }
         return *this;
     }
@@ -36,7 +36,7 @@ public:
     void begin() {
         if (!ready_) return;
         Slot& s = slots_[std::size_t(frame_++ % kLag)];
-        if (s.marks > 0) {  // issued kLag frames ago: read it
+        if (s.marks > 0) {                                    
             ms_.fill(0.0f);
             GLuint64 prev = 0, t = 0;
             glGetQueryObjectui64v(s.queries[0], GL_QUERY_RESULT, &prev);

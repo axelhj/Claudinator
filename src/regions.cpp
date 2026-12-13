@@ -25,4 +25,4 @@ RegionCatalogue catalogue(std::uint64_t seed) {
     return out;
 }
 
-}  // namespace town
+}                   

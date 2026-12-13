@@ -1,5 +1,5 @@
-// Road network building blocks (pure): downtown links past the ring, ring arterials for the
-// near neighbourhoods, and junctions where main roads cross other roads (see roads.hpp).
+                                                                                            
+                                                                                         
 #include "roads.hpp"
 
 #include "airfields.hpp"
@@ -15,16 +15,16 @@ namespace town {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kLinkReach = 450.0;  // m a downtown street may carry on to another's
-constexpr double kLinkCone = 35.0;    // degrees off its own heading
-constexpr double kSnap = 3.0;         // m: a crossing this near a vertex uses it
+constexpr double kLinkReach = 450.0;                                                  
+constexpr double kLinkCone = 35.0;                                  
+constexpr double kSnap = 3.0;                                                    
 
 glm::dvec2 nearestOf(const std::vector<glm::dvec2>& pts, glm::dvec2 p) {
     return *std::min_element(pts.begin(), pts.end(), [&](glm::dvec2 a, glm::dvec2 b) { return glm::length(a - p) < glm::length(b - p); });
 }
 
-// The first proper crossing of roads a and b (from segment ka / kb on) that `skip` leaves, as
-// the shared point put into both; false if there is none.
+                                                                                              
+                                                          
 template <class Skip>
 bool nodeOne(Road& a, Road& b, const Skip& skip) {
     for (std::size_t ka = 1; ka < a.pts.size(); ++ka) {
@@ -35,10 +35,10 @@ bool nodeOne(Road& a, Road& b, const Skip& skip) {
             if (!x) continue;
             const glm::dvec2 p = a0 + (a1 - a0) * x->x;
             if (skip(p)) continue;
-            // Already sharing a vertex there (a junction): nothing to do.
+                                                                          
             const auto near = [&](glm::dvec2 q) { return glm::length(q - p) < 1e-6; };
             if ((near(a0) || near(a1)) && (near(b0) || near(b1))) continue;
-            // A vertex of either within kSnap: both meet on it.
+                                                                
             glm::dvec2 at = p;
             for (const glm::dvec2 q : {b0, b1, a0, a1})
                 if (glm::length(q - p) < kSnap) {
@@ -57,7 +57,7 @@ bool nodeOne(Road& a, Road& b, const Skip& skip) {
     return false;
 }
 
-}  // namespace
+}              
 
 void linkDowntown(RoadNet& net, const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                   const std::vector<std::vector<glm::dvec2>>& verts) {
@@ -71,9 +71,9 @@ void linkDowntown(RoadNet& net, const terrain::Island& island, const std::vector
             const glm::dvec2 e = back ? r.pts.back() : r.pts.front(), prev = back ? r.pts[r.pts.size() - 2] : r.pts[1];
             const glm::dvec2 out = e - grid::kTownCentre;
             const double deg = std::clamp(ringDegrees(island, e), kRingArc0, kRingArc1);
-            if (glm::length(out) < ringRadius(island, hoods, deg) - 5.0) continue;  // inside the ring
+            if (glm::length(out) < ringRadius(island, hoods, deg) - 5.0) continue;                    
             const glm::dvec2 dir = glm::normalize(e - prev);
-            if (glm::dot(dir, glm::normalize(out)) < 0.5) continue;  // not heading out
+            if (glm::dot(dir, glm::normalize(out)) < 0.5) continue;                    
             if (std::any_of(starts.begin(), starts.end(), [&](glm::dvec2 s) { return glm::length(s - e) < 120.0; })) continue;
             double best = kLinkReach;
             std::size_t bh = 0;
@@ -116,14 +116,14 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
     };
     const std::size_t first = startsWithRing ? 1 : 0;
     for (std::size_t i = first; i < roads.size(); ++i) {
-        if (roads[i].hood >= 0) continue;  // main roads (not the ring) against every other road
+        if (roads[i].hood >= 0) continue;                                                       
         for (std::size_t j = 0; j < roads.size(); ++j) {
-            if (j == i || (roads[j].hood < 0 && j >= first && j < i)) continue;  // main pairs once
+            if (j == i || (roads[j].hood < 0 && j >= first && j < i)) continue;                    
             glm::dvec2 alo, ahi, blo, bhi;
             box(roads[i], alo, ahi);
             box(roads[j], blo, bhi);
             if (alo.x > bhi.x || blo.x > ahi.x || alo.y > bhi.y || blo.y > ahi.y) continue;
-            // Streets under a viaduct stay apart.
+                                                  
             const Viaduct* v = nullptr;
             for (const Viaduct& w : net.viaducts)
                 if (w.road == i || w.road == j) v = &w;
@@ -216,4 +216,4 @@ double distanceToMainRoad(const RoadNet& net, glm::dvec2 p) {
     return d;
 }
 
-}  // namespace town
+}                   

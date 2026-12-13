@@ -9,7 +9,7 @@ namespace {
 constexpr std::array<const char*, kBuildingTypes> kNames{"office", "highrise", "victorian",
                                                          "barn", "warehouse", "shed", "civic", "loft", "villa", "flex"};
 
-// Four boxes round the edge of f between y0 and y1, `t` thick, `out` proud of the walls.
+                                                                                         
 void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float out) {
     const glm::vec2 lo = f.min - out, hi = f.max + out;
     const float cy = (y0 + y1) * 0.5f, hy = (y1 - y0) * 0.5f, w = t + out;
@@ -21,7 +21,7 @@ void ring(MeshBuilder& m, const Footprint& f, float y0, float y1, float t, float
     m.box({hi.x - w * 0.5f, cy, cz}, {w * 0.5f, hy, hz}, kNoBottom);
 }
 
-}  // namespace
+}              
 
 const char* buildingTypeName(BuildingType t) { return kNames[static_cast<std::size_t>(t)]; }
 
@@ -71,9 +71,9 @@ void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
     float x = 0.0f;
     for (const Opening& o : openings) {
         m.surface = wall;
-        m.face(f, {{x, 0}, {o.cell.min.x, height}});                      // gap to the left
-        m.face(f, {{o.cell.min.x, 0}, {o.cell.max.x, o.cell.min.y}});     // below
-        m.face(f, {{o.cell.min.x, o.cell.max.y}, {o.cell.max.x, height}});  // above
+        m.face(f, {{x, 0}, {o.cell.min.x, height}});                                        
+        m.face(f, {{o.cell.min.x, 0}, {o.cell.max.x, o.cell.min.y}});             
+        m.face(f, {{o.cell.min.x, o.cell.max.y}, {o.cell.max.x, height}});          
         addWindowModule(m, f, o.cell, o.spec, wall, o.id, lod);
         x = o.cell.max.x;
     }
@@ -85,7 +85,7 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
               int lod) {
     const glm::vec2 c = f.centre(), h = f.size() * 0.5f;
     const Surface roof{Material::Concrete, {0.6f, 0.6f, 0.58f}};
-    if (lod >= 2) {  // outer band + lid
+    if (lod >= 2) {                     
         m.surface = wall;
         for (const Wall& w : footprintWalls(f.min, f.max, y)) m.face(w.frame, {{0, 0}, {w.width, parapet}});
         m.surface = roof;
@@ -96,7 +96,7 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
     m.quad({c.x, y, c.y}, {0, 0, h.y}, {h.x, 0, 0});
     m.surface = wall;
     ring(m, f, y, y + parapet, 0.3f, 0.0f);
-    m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};  // coping
+    m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};           
     ring(m, f, y + parapet, y + parapet + 0.08f, 0.3f, 0.05f);
 }
 
@@ -168,4 +168,4 @@ void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Foo
     generateBuilding(m, randomBuilding(type, seed, lot, front), lod);
 }
 
-}  // namespace gen
+}                  

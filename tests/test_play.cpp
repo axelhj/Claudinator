@@ -19,7 +19,7 @@ using phys::Player;
 
 namespace {
 
-// Flat 100 x 100 m floor at y = 0 in cell (0, 0), plus extra triangles and boxes.
+                                                                                  
 gen::CellColliders ground(std::vector<glm::vec3> extra = {}, std::vector<gen::ColliderBox> boxes = {}) {
     gen::CellColliders c;
     c.triangles = {{0, 0, 0}, {0, 0, 100}, {100, 0, 0}, {100, 0, 0}, {0, 0, 100}, {100, 0, 100}};
@@ -28,7 +28,7 @@ gen::CellColliders ground(std::vector<glm::vec3> extra = {}, std::vector<gen::Co
     return c;
 }
 
-// A ramp rising toward -z from z = 50 at `degrees`, 20 m wide round x = 50.
+                                                                            
 std::vector<glm::vec3> ramp(float degrees) {
     const float run = 20.0f, rise = run * std::tan(degrees * std::numbers::pi_v<float> / 180.0f);
     const glm::vec3 a{40, 0, 50}, b{60, 0, 50}, c{60, rise, 30}, d{40, rise, 30};
@@ -42,7 +42,7 @@ void run(phys::World& w, Player& p, const phys::PlayerInput& in, float seconds) 
     }
 }
 
-}  // namespace
+}              
 
 TEST_CASE("player: runs where asked, faces it, jumps") {
     phys::World w;
@@ -53,13 +53,13 @@ TEST_CASE("player: runs where asked, faces it, jumps") {
     CHECK(p.onGround());
     CHECK(p.feet().y == doctest::Approx(0.0f).epsilon(0.05));
 
-    run(w, p, {{0.0f, -1.0f}}, 2.0f);  // toward -z
+    run(w, p, {{0.0f, -1.0f}}, 2.0f);              
     CHECK(p.feet().z < 50.0f - 7.0f);
     CHECK(std::abs(p.feet().x - 50.0f) < 0.1f);
     CHECK(p.yaw() == doctest::Approx(0.0f).epsilon(0.01));
     CHECK(glm::length(p.velocity()) == doctest::Approx(Player::kRunSpeed).epsilon(0.05));
 
-    run(w, p, {{1.0f, 0.0f}}, 1.0f);  // toward +x: yaw turns to +90 degrees
+    run(w, p, {{1.0f, 0.0f}}, 1.0f);                                        
     CHECK(p.yaw() == doctest::Approx(std::numbers::pi_v<float> * 0.5f).epsilon(0.02));
 
     phys::PlayerInput jump;
@@ -73,7 +73,7 @@ TEST_CASE("player: runs where asked, faces it, jumps") {
 
 TEST_CASE("player: steps up a kerb, climbs 30 degrees, stopped by 60") {
     SUBCASE("kerb") {
-        gen::ColliderBox kerb;  // 15 cm high, from z = 40 to 30
+        gen::ColliderBox kerb;                                  
         kerb.centre = {50, 0.075f, 35};
         kerb.half = {10, 0.075f, 5};
         phys::World w;
@@ -97,7 +97,7 @@ TEST_CASE("player: steps up a kerb, climbs 30 degrees, stopped by 60") {
 }
 
 TEST_CASE("porch: the player walks up the steps onto the deck, and the rails stop them") {
-    // A Victorian with room on the deck right of the steps (so a front rail runs there).
+                                                                                         
     gen::Placement pl;
     pl.type = gen::BuildingType::Victorian;
     pl.lot = {{-8.0f, -20.0f}, {8.0f, 20.0f}};
@@ -112,7 +112,7 @@ TEST_CASE("porch: the player walks up the steps onto the deck, and the rails sto
     REQUIRE(porch.size() > 2);
     const gen::LocalBox deck = porch[0], top = porch[1];
     REQUIRE(deck.max.y > 0.4f);
-    for (std::size_t i = 1; i < porch.size() && porch[i].min.y <= 0.0f; ++i)  // the risers
+    for (std::size_t i = 1; i < porch.size() && porch[i].min.y <= 0.0f; ++i)               
         CHECK(porch[i - 1].max.y - porch[i].max.y < Player::kStepUp);
 
     const std::vector<gen::ColliderBox> boxes = gen::buildingBoxes(pl);
@@ -122,12 +122,12 @@ TEST_CASE("porch: the player walks up the steps onto the deck, and the rails sto
     w.step();
     const float x = 50.0f + (top.min.x + top.max.x) * 0.5f;
     Player p(w, {x, 0.05f, 50.0f + deck.max.z + 2.5f});
-    run(w, p, {{0.0f, -1.0f}}, 2.0f);  // up the steps to the door
+    run(w, p, {{0.0f, -1.0f}}, 2.0f);                             
     CHECK(p.feet().y == doctest::Approx(deck.max.y).epsilon(0.05));
     CHECK(p.feet().z < 50.0f + deck.max.z - 0.3f);
-    run(w, p, {{1.0f, 0.0f}}, 2.0f);  // along the deck to the side rail
+    run(w, p, {{1.0f, 0.0f}}, 2.0f);                                    
     CHECK(p.feet().x < 50.0f + deck.max.x - 0.3f);
-    run(w, p, {{0.0f, 1.0f}}, 2.0f);  // out to the street: the front rail
+    run(w, p, {{0.0f, 1.0f}}, 2.0f);                                      
     CHECK(p.feet().z < 50.0f + deck.max.z - 0.3f);
     CHECK(p.feet().y == doctest::Approx(deck.max.y).epsilon(0.05));
 }
@@ -144,7 +144,7 @@ TEST_CASE("follow camera: swings behind the run, not when running at it") {
     for (int i = 0; i < 300; ++i) toward.update({0, 0, 0}, {0, 0, 5}, 0.0f, {}, 1.0f / 60.0f, {});
     CHECK(toward.yaw == doctest::Approx(0.0f));
 
-    // The mouse wins: right after looking there is no swing.
+                                                             
     FollowCamera looked;
     looked.snap({0, 0, 0}, 0.0f);
     looked.update({0, 0, 0}, {5, 0, 0}, half, {100, 0}, 1.0f / 60.0f, {});
@@ -156,9 +156,9 @@ TEST_CASE("follow camera: swings behind the run, not when running at it") {
 TEST_CASE("follow camera: re-centres after standing still, focus leads and lags") {
     FollowCamera cam;
     cam.snap({0, 0, 0}, 0.0f);
-    cam.update({0, 0, 0}, {}, 0.0f, {0, -200}, 1.0f / 60.0f, {});  // look up
+    cam.update({0, 0, 0}, {}, 0.0f, {0, -200}, 1.0f / 60.0f, {});            
     for (int i = 0; i < 60; ++i) cam.update({0, 0, 0}, {}, 1.0f, {}, 1.0f / 60.0f, {});
-    CHECK(cam.yaw == doctest::Approx(0.0f));  // not yet
+    CHECK(cam.yaw == doctest::Approx(0.0f));            
     for (int i = 0; i < 900; ++i) cam.update({0, 0, 0}, {}, 1.0f, {}, 1.0f / 60.0f, {});
     CHECK(cam.yaw == doctest::Approx(1.0f).epsilon(0.02));
     CHECK(cam.pitch == doctest::Approx(FollowCamera::kPitch).epsilon(0.02));
@@ -167,9 +167,9 @@ TEST_CASE("follow camera: re-centres after standing still, focus leads and lags"
     lag.snap({0, 0, 0}, 0.0f);
     lag.update({0, 0, -5}, {0, 0, -5}, 0.0f, {}, 0.1f, {});
     CHECK(lag.focus.z < 0.0f);
-    CHECK(lag.focus.z > -5.0f);  // springs, not fixed
+    CHECK(lag.focus.z > -5.0f);                       
     for (int i = 0; i < 120; ++i) lag.update({0, 0, -5}, {0, 0, -5}, 0.0f, {}, 1.0f / 60.0f, {});
-    CHECK(lag.focus.z < -5.0f - 0.5f * FollowCamera::kLead * 5.0f);  // ahead of the player
+    CHECK(lag.focus.z < -5.0f - 0.5f * FollowCamera::kLead * 5.0f);                        
 }
 
 TEST_CASE("follow camera: pulls in at once, eases back out") {
@@ -194,9 +194,9 @@ TEST_CASE("follow camera: aiming moves in over the right shoulder and holds the 
     cam.aiming = true;
     const float half = std::numbers::pi_v<float> * 0.5f;
     for (int i = 0; i < 120; ++i) cam.update({0, 0, 0}, {5, 0, 0}, half, {}, 1.0f / 60.0f, {});
-    CHECK(cam.yaw == doctest::Approx(0.0f));  // no swing toward the run
+    CHECK(cam.yaw == doctest::Approx(0.0f));                            
     CHECK(cam.distance == doctest::Approx(FollowCamera::kAimDistance).epsilon(0.05));
-    CHECK(cam.eye().x > 0.4f);  // right of the player (yaw 0 looks along -z)
+    CHECK(cam.eye().x > 0.4f);                                               
     cam.aiming = false;
     for (int i = 0; i < 600; ++i) cam.update({0, 0, 0}, {}, 0.0f, {}, 1.0f / 60.0f, {});
     CHECK(cam.distance == doctest::Approx(FollowCamera::kDistance).epsilon(0.02));
@@ -207,17 +207,17 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     Play play(plan, nullptr);
     Camera camera;
     const auto settle = [&] {
-        // The colliders come from worker threads: give them time (debug builds are slow).
+                                                                                          
         for (int i = 0; i < 6000 && !play.settled(); ++i) {
             play.update({}, glm::vec2(0.0f), 1.0f / 60.0f, camera);
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         return play.settled();
     };
-    play.spawn({-1612.0, -823.0}, 0.0f);  // a front yard in the suburbs
+    play.spawn({-1612.0, -823.0}, 0.0f);                                
     REQUIRE(settle());
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(-1612.0f, -823.0f)) < 1.0f);
-    play.spawn({0.0, 30.0}, 1.0f);  // the plaza, 1.8 km away
+    play.spawn({0.0, 30.0}, 1.0f);                           
     REQUIRE(settle());
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(0.0f, 30.0f)) < 1.0f);
     CHECK(play.yaw() == doctest::Approx(1.0f).epsilon(0.05));
@@ -324,7 +324,7 @@ TEST_CASE("start: the player is put on the sidewalk nearest the plaza, off every
     for (const glm::dvec2 from : {glm::dvec2(0.0), glm::dvec2(-800.0, -530.0)}) {
         float yaw = 0.5f;
         const glm::dvec2 p = Play::onSidewalk(plan, from, yaw);
-        CHECK(std::cos(yaw - 0.5f) > 0.0f);  // along the walk, the way nearer the yaw given
+        CHECK(std::cos(yaw - 0.5f) > 0.0f);                                                 
         CHECK(glm::length(p - from) > 1.0);
         CHECK(glm::length(p - from) < 400.0);
         bool onWalk = false;

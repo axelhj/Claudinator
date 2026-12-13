@@ -18,7 +18,7 @@ const Surface kGlass{Material::Glass, {0.25f, 0.3f, 0.36f}};
 const Surface kDark{Material::Rubber, {0.12f, 0.12f, 0.12f}};
 const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
 
-}  // namespace
+}              
 
 CraftSpec craftSpec(Craft c) {
     CraftSpec s;
@@ -41,7 +41,7 @@ CraftSpec craftSpec(Craft c) {
             s.door = {2.0f, 0.0f, 3.5f}, s.eye = {0.0f, 2.75f, 3.4f};
             s.probes = {{0, 1.9f, 7.6f}, {0, 1.4f, -7.4f}, {4.75f, 1.8f, -3.3f}, {-4.75f, 1.8f, -3.3f}, {0, 1.0f, 1.5f}, {2.8f, 1.85f, -6.8f}, {-2.8f, 1.85f, -6.8f}};
             return s;
-        case Craft::Heli:  // vTakeoff: the speed its controls are fully effective at
+        case Craft::Heli:                                                            
             s.mass = 2200.0f, s.vMax = 67.0f, s.vTakeoff = 20.0f, s.accel = 0.0f;
             s.rollRate = 1.5f, s.pitchRate = 1.2f, s.yawRate = 1.3f;
             s.nose = {0.0f, 0.0f, 1.5f}, s.mainL = {1.0f, 0.0f, -0.9f}, s.strut = 0.25f, s.wheelR = 0.05f;
@@ -51,7 +51,7 @@ CraftSpec craftSpec(Craft c) {
             s.door = {1.9f, 0.0f, 0.8f}, s.eye = {0.35f, 1.8f, 1.1f};
             s.probes = {{0, 1.0f, 2.6f}, {0, 1.75f, -7.0f}, {0.85f, 1.4f, 0.2f}, {-0.85f, 1.4f, 0.2f}, {0, 0.5f, 0.2f}};
             return s;
-        default:  // Cessna
+        default:           
             s.nose = {0.0f, 0.0f, 2.5f}, s.mainL = {1.2f, 0.0f, -0.25f}, s.strut = 0.5f, s.wheelR = 0.28f;
             s.hullCentre = {0.0f, 1.45f, -0.5f}, s.hullHalf = {0.55f, 0.6f, 4.0f};
             s.wingCentre = {0.0f, 2.2f, 0.05f}, s.wingHalf = {5.5f, 0.08f, 0.8f};
@@ -103,29 +103,29 @@ std::vector<Vertex> craftBody(Craft c) {
                        {1.9f, 1.2f, 0.68f, 0.7f}, {2.5f, 1.05f, 0.4f, 0.42f}, {2.75f, 1.0f, 0.08f, 0.1f}}, kWhite, 16);
             hexa(out, {glm::vec3(0.72f, 0.75f, 2.45f), {0.84f, 1.2f, 1.6f}, {-0.84f, 1.2f, 1.6f}, {-0.72f, 0.75f, 2.45f},
                        {0.62f, 1.55f, 2.35f}, {0.7f, 2.05f, 1.2f}, {-0.7f, 2.05f, 1.2f}, {-0.62f, 1.55f, 2.35f}}, kGlass);
-            for (const float x : {0.86f, -0.86f})  // side windows and a blue stripe
+            for (const float x : {0.86f, -0.86f})                                   
                 hexa(out, {glm::vec3(x - 0.05f, 1.45f, 1.2f), {x - 0.05f, 1.45f, -0.6f}, {x + 0.05f, 1.45f, -0.6f}, {x + 0.05f, 1.45f, 1.2f},
                            {x * 0.95f - 0.05f, 2.0f, 1.0f}, {x * 0.95f - 0.05f, 2.0f, -0.5f}, {x * 0.95f + 0.05f, 2.0f, -0.5f}, {x * 0.95f + 0.05f, 2.0f, 1.0f}}, kGlass);
             tube(out, {{-1.6f, 1.05f, 0.72f, 0.12f}, {1.3f, 1.05f, 0.72f, 0.12f}}, blue, 12);
             tube(out, {{-7.0f, 1.75f, 0.1f, 0.12f}, {-4.0f, 1.65f, 0.18f, 0.2f}, {-2.2f, 1.6f, 0.3f, 0.3f}}, blue, 12);
             hexa(out, {glm::vec3(0.5f, 2.0f, 0.9f), {0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, 0.9f},
-                       {0.4f, 2.45f, 0.6f}, {0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, 0.6f}}, kWhite);  // the engine cowl
-            rod(out, {0.0f, 2.4f, 0.2f}, {0.0f, 2.62f, 0.2f}, 0.08f, kMetal);  // the mast
+                       {0.4f, 2.45f, 0.6f}, {0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, -1.2f}, {-0.4f, 2.45f, 0.6f}}, kWhite);                    
+            rod(out, {0.0f, 2.4f, 0.2f}, {0.0f, 2.62f, 0.2f}, 0.08f, kMetal);             
             panel(out, {{0.0f, 1.7f}, {0.0f, 2.7f}, {-6.3f, -7.1f}, {-6.8f, -7.25f}, 0.1f, 0.06f, true}, blue, false);
             panel(out, {{0.0f, 1.7f}, {1.0f, 1.7f}, {-5.6f, -6.2f}, {-5.7f, -6.1f}, 0.06f, 0.05f}, blue);
-            for (const float a : {0.0f, 1.5708f}) {  // the tail rotor, still (too fast to see)
+            for (const float a : {0.0f, 1.5708f}) {                                            
                 const glm::vec3 c(-0.14f, 2.3f, -6.9f), d(0.0f, 0.65f * std::cos(a), 0.65f * std::sin(a));
                 rod(out, c - d, c + d, 0.035f, kDark);
             }
             break;
         }
-        default:  // Cessna
+        default:           
             tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-1.0f, 1.42f, 0.48f, 0.55f}, {0.2f, 1.45f, 0.6f, 0.65f},
                        {1.6f, 1.45f, 0.6f, 0.65f}, {2.6f, 1.3f, 0.55f, 0.55f}, {3.3f, 1.25f, 0.42f, 0.4f}}, kWhite, 14);
             hexa(out, {glm::vec3(0.58f, 1.7f, 1.5f), {0.58f, 1.7f, -0.6f}, {-0.58f, 1.7f, -0.6f}, {-0.58f, 1.7f, 1.5f},
                        {0.52f, 2.16f, 0.85f}, {0.52f, 2.16f, -0.35f}, {-0.52f, 2.16f, -0.35f}, {-0.52f, 2.16f, 0.85f}}, kGlass);
             panel(out, {{0.0f, 2.2f}, {5.5f, 2.25f}, {0.85f, -0.75f}, {0.75f, -0.55f}, 0.16f, 0.1f}, kWhite);
-            panel(out, {{5.0f, 2.22f}, {5.5f, 2.25f}, {0.8f, -0.68f}, {0.75f, -0.55f}, 0.18f, 0.12f}, kRed);  // wing tips
+            panel(out, {{5.0f, 2.22f}, {5.5f, 2.25f}, {0.8f, -0.68f}, {0.75f, -0.55f}, 0.18f, 0.12f}, kRed);              
             for (const float x : {1.0f, -1.0f}) rod(out, {x * 0.5f, 1.0f, 0.1f}, {x * 2.7f, 2.12f, 0.1f}, 0.04f, kWhite);
             panel(out, {{0.0f, 1.6f}, {1.7f, 1.6f}, {-3.6f, -4.6f}, {-3.8f, -4.5f}, 0.08f, 0.06f}, kWhite);
             panel(out, {{0.0f, 1.75f}, {0.0f, 2.85f}, {-3.3f, -4.65f}, {-4.1f, -4.75f}, 0.1f, 0.08f, true}, kRed, false);
@@ -136,7 +136,7 @@ std::vector<Vertex> craftBody(Craft c) {
 
 std::vector<Vertex> craftProp(Craft c) {
     Out out;
-    if (c == Craft::Heli) {  // the main rotor: a hub and two long blades, turned about y
+    if (c == Craft::Heli) {                                                              
         const glm::vec3 hub = craftSpec(c).prop;
         tube(out, {{hub.z - 0.25f, hub.y, 0.25f, 0.1f}, {hub.z + 0.25f, hub.y, 0.25f, 0.1f}}, kMetal, 10);
         for (const float s : {1.0f, -1.0f})
@@ -160,7 +160,7 @@ std::vector<Vertex> craftProp(Craft c) {
 std::vector<Vertex> craftGear(Craft c) {
     Out out;
     const CraftSpec s = craftSpec(c);
-    if (c == Craft::Heli) {  // two skids on bent cross tubes
+    if (c == Craft::Heli) {                                  
         for (const float side : {1.0f, -1.0f}) {
             const float x = side * s.mainL.x;
             rod(out, {x, 0.05f, -1.4f}, {x, 0.05f, 1.6f}, 0.05f, kMetal);
@@ -191,4 +191,4 @@ std::vector<Vertex> craftTyre(const CraftWheel& tyre) {
     return out;
 }
 
-}  // namespace gen
+}                  

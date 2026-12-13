@@ -8,7 +8,7 @@
 void ParticlePass::draw(const glm::mat4& view, const glm::mat4& viewProj, glm::dvec3 renderOrigin, glm::vec3 eye,
                         float near, float far, GLuint sceneDepth, GLuint emptyVao) {
     if (!program || particles_.empty()) return;
-    // Back to front from the eye.
+                                  
     std::vector<std::pair<float, std::size_t>> order(particles_.size());
     for (std::size_t i = 0; i < particles_.size(); ++i)
         order[i] = {-glm::length(glm::vec3(particles_[i].pos - renderOrigin) - eye), i};
@@ -32,7 +32,7 @@ void ParticlePass::draw(const glm::mat4& view, const glm::mat4& viewProj, glm::d
     const GLuint p = program.get();
     glUseProgram(p);
     glUniformMatrix4fv(glGetUniformLocation(p, "uViewProj"), 1, GL_FALSE, glm::value_ptr(viewProj));
-    // The camera's right and up in render space (the rows of the view's rotation).
+                                                                                   
     glUniform3f(glGetUniformLocation(p, "uRight"), view[0][0], view[1][0], view[2][0]);
     glUniform3f(glGetUniformLocation(p, "uUp"), view[0][1], view[1][1], view[2][1]);
     glUniform3fv(glGetUniformLocation(p, "uEye"), 1, glm::value_ptr(eye));
@@ -42,7 +42,7 @@ void ParticlePass::draw(const glm::mat4& view, const glm::mat4& viewProj, glm::d
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);  // premultiplied: smoke covers, fire (alpha 0) adds
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);                                                     
     glBindVertexArray(emptyVao);
     glDrawArrays(GL_TRIANGLES, 0, GLsizei(particles_.size() * 6));
     glDisable(GL_BLEND);

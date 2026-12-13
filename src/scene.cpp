@@ -6,7 +6,7 @@ Vertex vert(glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& s) {
     return {p, n, uv, s.tint, static_cast<std::uint32_t>(s.material), 0};
 }
 
-}  // namespace
+}              
 
 void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, const Surface& s) {
     const glm::vec3 n = glm::normalize(glm::cross(u, v));
@@ -18,10 +18,10 @@ void addQuad(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 u, glm::vec3 v, co
 
 void addBox(std::vector<Vertex>& out, glm::vec3 c, glm::vec3 h, const Surface& s, bool bottom) {
     const glm::vec3 x{h.x, 0, 0}, y{0, h.y, 0}, z{0, 0, h.z};
-    addQuad(out, c + x, -z, y, s);  // +X
-    addQuad(out, c - x, z, y, s);   // -X
-    addQuad(out, c + y, z, x, s);   // +Y
-    if (bottom) addQuad(out, c - y, x, z, s);  // -Y
-    addQuad(out, c + z, x, y, s);   // +Z
-    addQuad(out, c - z, -x, y, s);  // -Z
+    addQuad(out, c + x, -z, y, s);       
+    addQuad(out, c - x, z, y, s);        
+    addQuad(out, c + y, z, x, s);        
+    if (bottom) addQuad(out, c - y, x, z, s);       
+    addQuad(out, c + z, x, y, s);        
+    addQuad(out, c - z, -x, y, s);       
 }

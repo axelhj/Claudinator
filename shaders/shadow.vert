@@ -1,21 +1,21 @@
 #version 460 core
-// Depth-only pass into one sun shadow cascade (same vertex layout and offset as pbr.vert).
-// uv, material and windowId go along for the cut-out fence panels.
+                                                                                           
+                                                                   
 
 layout(location = 0) in vec3 aPos;
 layout(location = 2) in vec2 aUv;
-layout(location = 1) in uint aNormalMaterial;  // material in the top 8 bits
+layout(location = 1) in uint aNormalMaterial;                               
 layout(location = 5) in uint aWindowId;
-layout(location = 6) in vec4 iPosYaw;     // instanced plants, as in pbr.vert
+layout(location = 6) in vec4 iPosYaw;                                        
 layout(location = 7) in vec4 iTintScale;
 #include "skin.glsl"
 
 uniform mat4 uLightViewProj;
-uniform vec3 uOffset;  // mesh origin in render space
+uniform vec3 uOffset;                                
 uniform bool uInstanced;
-uniform vec3 uFacing;  // side billboards turn to face this direction (the sun)
-uniform vec3 uEye;     // camera, render space: plant LODs follow it here too
-uniform int uDither;   // LOD fade, as in pbr.vert
+uniform vec3 uFacing;                                                          
+uniform vec3 uEye;                                                           
+uniform int uDither;                              
 uniform float uFade;
 uniform vec2 uFadeRange;
 #include "bend.glsl"
@@ -46,7 +46,7 @@ void main() {
             }
         }
         float yaw = iPosYaw.w;
-        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {  // Material::Impostor, side view
+        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {                                  
             vec2 d = normalize(uFacing.xz + vec2(1e-6, 0.0));
             yaw = atan(d.x, d.y);
         }

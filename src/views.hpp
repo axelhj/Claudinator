@@ -1,4 +1,4 @@
-// Named camera poses for --view. Zone views are placed for seed 42.
+                                                                    
 #pragma once
 
 #include "camera.hpp"
@@ -17,7 +17,7 @@
 
 namespace views {
 
-// Heights are above the ground under each point (see placeView).
+                                                                 
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
@@ -46,80 +46,80 @@ constexpr View kViews[] = {
     {"megacity-parks-1000km", {}, {}, 2.5f},
     {"megacity-boundary", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
-    {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},  // above the megacity suburbs
-    {"megacity", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},  // add the active megacity centre
+    {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},                               
+    {"megacity", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},                                   
     {"default", {-22.0f, 14.0f, 28.0f}, {0.0f, 4.0f, 0.0f}},
-    {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},  // cube base: shadows
-    {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},  // material panel + sphere row
-    {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},  // its left third
-    {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},    // its right third
+    {"closeup", {-8.0f, 3.0f, 16.0f}, {-4.0f, 0.5f, 6.0f}},                       
+    {"materials", {0.0f, 2.5f, 30.0f}, {0.0f, 1.0f, 14.0f}},                                
+    {"windows-close", {-17.0f, 2.5f, -27.0f}, {-17.0f, 3.0f, -34.0f}},                   
+    {"windows-right", {17.0f, 3.5f, -24.0f}, {17.0f, 3.5f, -34.0f}},                      
     {"house-doorway", {-1612.0f, 1.7f, -823.0f}, {-1610.0f, 1.6f, -804.0f}},
-    {"doorway", {0.0f, 1.6f, 0.0f}, {0.0f, 1.6f, -1.0f}},  // nearest office entrance
-    {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},  // its east face up close: rooms
-    {"plants", {0.0f, 16.0f, -4.0f}, {0.0f, 3.0f, 44.0f}},  // every plant model in a row
-    {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},  // palms and pines
-    {"bushes", {0.0f, 1.5f, 18.0f}, {0.0f, 0.7f, 24.0f}},  // the bush row
-    {"cars", {4.0f, 2.2f, -5.5f}, {-1.0f, 0.6f, -14.0f}},  // sedan, coupe, SUV side on
-    {"vans", {20.0f, 2.4f, -4.5f}, {13.0f, 0.8f, -14.0f}},  // SUV, van, box van, taxi
-    {"car-rear", {-15.2f, 1.0f, -12.6f}, {-12.9f, 0.62f, -14.0f}},  // the sedan's back: lamps, plate
-    {"sign", {-158.0f, 1.9f, -213.3f}, {-162.3f, 2.4f, -211.0f}},  // a traffic sign by a street
-    {"business-jet", {0.0f, 1.65f, 0.0f}, {0.0f, 1.9f, 0.0f}},  // positioned by the jet's hangar
-    {"base-barracks", {32.0f, 15.0f, -55.0f}, {-16.0f, 3.5f, -9.0f}},  // relative to apron edge
+    {"doorway", {0.0f, 1.6f, 0.0f}, {0.0f, 1.6f, -1.0f}},                            
+    {"interior", {-28.0f, 7.0f, 9.0f}, {-37.0f, 7.5f, -1.0f}},                                  
+    {"plants", {0.0f, 16.0f, -4.0f}, {0.0f, 3.0f, 44.0f}},                               
+    {"plants-back", {-7.0f, 2.5f, 36.0f}, {-7.0f, 7.0f, 54.0f}},                    
+    {"bushes", {0.0f, 1.5f, 18.0f}, {0.0f, 0.7f, 24.0f}},                 
+    {"cars", {4.0f, 2.2f, -5.5f}, {-1.0f, 0.6f, -14.0f}},                              
+    {"vans", {20.0f, 2.4f, -4.5f}, {13.0f, 0.8f, -14.0f}},                            
+    {"car-rear", {-15.2f, 1.0f, -12.6f}, {-12.9f, 0.62f, -14.0f}},                                   
+    {"sign", {-158.0f, 1.9f, -213.3f}, {-162.3f, 2.4f, -211.0f}},                               
+    {"business-jet", {0.0f, 1.65f, 0.0f}, {0.0f, 1.9f, 0.0f}},                                   
+    {"base-barracks", {32.0f, 15.0f, -55.0f}, {-16.0f, 3.5f, -9.0f}},                           
     {"base-equipment", {}, {}, 55.0f},
-    {"airstrip", {-10207.0f, 70.0f, 5852.0f}, {-9989.0f, 8.0f, 6077.0f}},  // the airstrip's hangar over the runway (66a)
-    {"airbase", {-19595.0f, 90.0f, 34848.0f}, {-19880.0f, 10.0f, 34337.0f}},  // the air force base (66a)
-    {"hangar", {-9998.2f, 4.0f, 5972.2f}, {-10055.6f, 2.0f, 5939.2f}},  // into the airstrip's hangar, its plane (66b)
-    {"pilot", {-19769.8f, 1.7f, 34307.0f}, {-19771.3f, 2.0f, 34309.7f}},  // by the base fighter's door (--act fly)
-    {"news", {-218.0f, 9.0f, 287.0f}, {-240.0f, 14.0f, 251.7f}},  // the news station, its helicopter on the roof (66c)
-    {"newsroof", {-238.2f, 10.1f, 251.0f}, {-240.3f, 10.0f, 251.2f}},  // by the helicopter's door (--act fly)
-    {"railway", {-2040.0f, 25.0f, 1990.0f}, {-1979.0f, 2.0f, 1933.0f}},  // the home town's station by a tunnel (67)
-    {"railbridge", {-1790.0f, 12.0f, 2270.0f}, {-1676.0f, 40.0f, 2189.0f}},  // the railway over a road
-    {"station", {-1993.0f, 4.0f, 1946.0f}, {-1950.0f, 1.0f, 1946.0f}},  // the home town's platforms (--act train)
-    {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},  // --lineup: every person variant
-    {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},  // ... three of them up close
+    {"airstrip", {-10207.0f, 70.0f, 5852.0f}, {-9989.0f, 8.0f, 6077.0f}},                                                
+    {"airbase", {-19595.0f, 90.0f, 34848.0f}, {-19880.0f, 10.0f, 34337.0f}},                             
+    {"hangar", {-9998.2f, 4.0f, 5972.2f}, {-10055.6f, 2.0f, 5939.2f}},                                                
+    {"pilot", {-19769.8f, 1.7f, 34307.0f}, {-19771.3f, 2.0f, 34309.7f}},                                           
+    {"news", {-218.0f, 9.0f, 287.0f}, {-240.0f, 14.0f, 251.7f}},                                                       
+    {"newsroof", {-238.2f, 10.1f, 251.0f}, {-240.3f, 10.0f, 251.2f}},                                         
+    {"railway", {-2040.0f, 25.0f, 1990.0f}, {-1979.0f, 2.0f, 1933.0f}},                                             
+    {"railbridge", {-1790.0f, 12.0f, 2270.0f}, {-1676.0f, 40.0f, 2189.0f}},                            
+    {"station", {-1993.0f, 4.0f, 1946.0f}, {-1950.0f, 1.0f, 1946.0f}},                                            
+    {"people", {0.0f, 1.6f, 40.0f}, {0.0f, 1.2f, 46.0f}},                                   
+    {"people-close", {-1.2f, 1.5f, 43.8f}, {-1.2f, 1.25f, 46.0f}},                               
     {"player-face", {0.0f, 1.66f, 45.0f}, {0.0f, 1.66f, 46.0f}},
     {"player-face-left", {-0.9f, 1.66f, 45.6f}, {0.0f, 1.66f, 46.0f}},
     {"player-face-right", {0.9f, 1.66f, 45.6f}, {0.0f, 1.66f, 46.0f}},
-    {"people-face", {-1.2f, 1.66f, 45.0f}, {-1.2f, 1.6f, 46.0f}},  // ... one face (detailed bodies)
+    {"people-face", {-1.2f, 1.66f, 45.0f}, {-1.2f, 1.6f, 46.0f}},                                   
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
-    {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},  // one facade at LOD 0, 1, 2
-    // Zones (seed 42: neighbourhood positions from the --map).
+    {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},                              
+                                                               
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},
     {"suburb", {-1690.0f, 40.0f, -890.0f}, {-1600.0f, 0.0f, -790.0f}},
-    {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},  // a neighbourhood square, eye level
+    {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},                                      
     {"industry", {2000.0f, 60.0f, 1700.0f}, {2150.0f, 0.0f, 1850.0f}},
     kWarehouseSeam,
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
-    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},       // the beach east of town
-    {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},  // mountain face, terraces
-    {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},  // houses on a slope
-    {"field", {-1862.0f, 5.9f, -1507.0f}, {-1811.0f, 3.0f, -1462.0f}},  // greens in rows up close
-    {"wheat", {-327.0f, 13.6f, 456.0f}, {-299.0f, 11.0f, 519.0f}},  // a wheat field
-    {"rock", {-3870.0f, 30.0f, 420.0f}, {-3900.0f, 75.0f, 600.0f}},      // a mountain face up close
-    {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},  // junctions from above
-    {"lane", {-29697.0f, 240.0f, 3916.0f}, {-29697.0f, 11.0f, 4136.0f}},  // a winding country road from above
-    {"twin-cities", {-27000.0f, 900.0f, 26900.0f}, {-27900.0f, 30.0f, 28400.0f}},  // the twin cities grown into one
+    {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},                                
+    {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},                            
+    {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},                      
+    {"field", {-1862.0f, 5.9f, -1507.0f}, {-1811.0f, 3.0f, -1462.0f}},                            
+    {"wheat", {-327.0f, 13.6f, 456.0f}, {-299.0f, 11.0f, 519.0f}},                  
+    {"rock", {-3870.0f, 30.0f, 420.0f}, {-3900.0f, 75.0f, 600.0f}},                                 
+    {"streets", {-150.0f, 70.0f, -230.0f}, {-150.0f, 0.0f, -170.0f}},                         
+    {"lane", {-29697.0f, 240.0f, 3916.0f}, {-29697.0f, 11.0f, 4136.0f}},                                      
+    {"twin-cities", {-27000.0f, 900.0f, 26900.0f}, {-27900.0f, 30.0f, 28400.0f}},                                   
     {"trunk-detail", {-14160.0f, 1.7f, -8665.0f}, {-14156.0f, 2.4f, -8661.0f}},
-    {"ancient", {-14200.0f, 20.0f, -8700.0f}, {-14156.0f, 26.0f, -8661.0f}},  // an ancient tree (seed 42)
-    {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},  // a park bench by the hedge's gap
-    {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},  // a downtown sidewalk, eye level
-    {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},  // a downtown junction, from above
-    {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},  // another town (53c), from the south-east
-    {"graded", {-760.0f, 75.0f, 1400.0f}, {-830.0f, 42.0f, 1500.0f}},  // the highway graded along a hillside (53h)
-    {"hillside", {-6200.0f, 60.0f, 2040.0f}, {-6160.0f, 45.0f, 2075.0f}},  // rock faces among hills, heath
-    {"skyline", {6000.0f, 500.0f, 3000.0f}, {0.0f, 40.0f, 0.0f}},  // downtown 6.7 km off: far tiles' buildings (53f)
-    {"junctions", {-1638.0f, 18.0f, -826.0f}, {-1672.0f, 0.0f, -836.0f}},  // shallow junctions, end-to-end roads (48a)
-    {"mouth", {-125.0f, 14.0f, -83.0f}, {-106.0f, 0.0f, -86.0f}},  // a downtown T-junction: the far sidewalk runs on
-    {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},  // a sharp street bend: sidewalks
-    {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},  // streets meeting the ring road
-    {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},  // a cul-de-sac on a slope
+    {"ancient", {-14200.0f, 20.0f, -8700.0f}, {-14156.0f, 26.0f, -8661.0f}},                              
+    {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},                                    
+    {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},                                   
+    {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},                                    
+    {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},                                            
+    {"graded", {-760.0f, 75.0f, 1400.0f}, {-830.0f, 42.0f, 1500.0f}},                                              
+    {"hillside", {-6200.0f, 60.0f, 2040.0f}, {-6160.0f, 45.0f, 2075.0f}},                                  
+    {"skyline", {6000.0f, 500.0f, 3000.0f}, {0.0f, 40.0f, 0.0f}},                                                    
+    {"junctions", {-1638.0f, 18.0f, -826.0f}, {-1672.0f, 0.0f, -836.0f}},                                              
+    {"mouth", {-125.0f, 14.0f, -83.0f}, {-106.0f, 0.0f, -86.0f}},                                                    
+    {"bend", {-2203.0f, 16.0f, -622.0f}, {-2220.0f, 0.0f, -638.0f}},                                   
+    {"ring", {-540.0f, 170.0f, 10.0f}, {-610.0f, 0.0f, -90.0f}},                                  
+    {"bulb", {-804.0f, 6.0f, 2390.0f}, {-822.7f, 0.0f, 2399.6f}},                            
     {"farm-track", {-1470.0f, 1.8f, -450.0f}, {-1380.0f, 0.4f, -310.0f}},
     {"crop-rows", {-1470.0f, 1.7f, -450.0f}, {-1380.0f, 0.7f, -310.0f}, 62.0f},
-    {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},  // a farmstead and its track
-    {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},  // a suburb's greenbelt woods from above
+    {"farm", {-1470.0f, 45.0f, -450.0f}, {-1380.0f, 0.0f, -310.0f}},                              
+    {"forest", {-1250.0f, 420.0f, -350.0f}, {-1600.0f, 0.0f, -820.0f}},                                          
     {"grass-dense", {-700.0f, 1.72f, -560.0f}, {-680.0f, 0.4f, -580.0f}},
-    {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},  // open grass from 3 m up, out to 200 m
-    {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},  // over the island's back to the mainland
+    {"meadow", {-700.0f, 15.5f, -560.0f}, {-560.0f, 9.0f, -700.0f}},                                         
+    {"inland", {-3200.0f, 500.0f, 2600.0f}, {-14000.0f, 200.0f, 9000.0f}},                                           
     {"ridge-country", {}, {}, 62.0f},
     {"mountain-valley", {}, {}, 54.0f},
     {"mountain-face", {}, {}, 65.0f},
@@ -129,25 +129,25 @@ constexpr View kViews[] = {
     {"river-outlet", {}, {}, 61.0f},
     {"river-crossing", {}, {}, 62.0f},
     {"lake-country", {}, {}, 58.0f},
-    {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},  // inside a grove, eye level
-    {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},  // a neighbourhood square and its civic building
-    {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},  // a low downtown patch: lofts, old offices
-    {"centre", {-520.0f, 160.0f, 2760.0f}, {-691.0f, 20.0f, 2555.0f}},  // a small centre: a short-block grid, built low
-    {"city", {-17256.0f, 290.0f, 14366.0f}, {-17616.0f, 58.0f, 14743.0f}},  // the nearest other city's downtown
-    {"bridge", {-35000.0f, 140.0f, -12620.0f}, {-35310.0f, 150.0f, -12330.0f}},  // the strait's bridge: a pylon and its stays
-    {"dense", {-1570.0f, 35.0f, -770.0f}, {-1640.0f, 2.0f, -840.0f}},  // a dense neighbourhood: narrow streets, houses on the pavement
-    {"village", {-16071.0f, 125.0f, -226.0f}, {-16184.0f, 65.0f, -105.0f}},  // the nearest village: narrow streets, no parking
-    {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},  // villas in a suburb past the ring
-    {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},  // downtown streets carrying on past the ring
-    {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},  // the highway over a street
-    {"viaduct-under", {-786.0f, 1.7f, 244.0f}, {-812.0f, 5.0f, 196.0f}},  // the street beneath it
-    {"giver", {-316.8f, 1.8f, -121.5f}, {-317.8f, 1.3f, -123.2f}},  // Red's first giver, 2 m off (--play --act talk)
-    {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},  // downtown and the LOD rings
-    {"sky", {0.0f, 2.0f, 60.0f}, {300.0f, 900.0f, -900.0f}},          // the clouds from below
-    {"clouds-in", {0.0f, 1500.0f, 0.0f}, {2000.0f, 1400.0f, -1000.0f}},  // among the clouds
-    {"clouds-above", {0.0f, 3200.0f, 1500.0f}, {0.0f, 0.0f, -1500.0f}},  // over them, the town below
+    {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
+    {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},                                                  
+    {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},                                             
+    {"centre", {-520.0f, 160.0f, 2760.0f}, {-691.0f, 20.0f, 2555.0f}},                                                  
+    {"city", {-17256.0f, 290.0f, 14366.0f}, {-17616.0f, 58.0f, 14743.0f}},                                      
+    {"bridge", {-35000.0f, 140.0f, -12620.0f}, {-35310.0f, 150.0f, -12330.0f}},                                               
+    {"dense", {-1570.0f, 35.0f, -770.0f}, {-1640.0f, 2.0f, -840.0f}},                                                                  
+    {"village", {-16071.0f, 125.0f, -226.0f}, {-16184.0f, 65.0f, -105.0f}},                                                    
+    {"villas", {-700.0f, 150.0f, 60.0f}, {-805.0f, 10.0f, -40.0f}},                                     
+    {"links", {-380.0f, 160.0f, 0.0f}, {-640.0f, 0.0f, -230.0f}},                                               
+    {"viaduct", {-717.0f, 12.0f, 241.0f}, {-805.0f, 6.0f, 215.0f}},                              
+    {"viaduct-under", {-786.0f, 1.7f, 244.0f}, {-812.0f, 5.0f, 196.0f}},                          
+    {"giver", {-316.8f, 1.8f, -121.5f}, {-317.8f, 1.3f, -123.2f}},                                                   
+    {"aerial", {-700.0f, 450.0f, 900.0f}, {0.0f, 0.0f, 0.0f}},                               
+    {"sky", {0.0f, 2.0f, 60.0f}, {300.0f, 900.0f, -900.0f}},                                  
+    {"clouds-in", {0.0f, 1500.0f, 0.0f}, {2000.0f, 1400.0f, -1000.0f}},                     
+    {"clouds-above", {0.0f, 3200.0f, 1500.0f}, {0.0f, 0.0f, -1500.0f}},                              
     {"top", {0.0f, 2600.0f, 1.0f}, {0.0f, 0.0f, 0.0f}},
-    {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},  // the cloud layer from the beach          // straight down on the town
+    {"clouds", {590.0f, 1.8f, -60.0f}, {1400.0f, 700.0f, 500.0f}},                                                                         
 };
 
 inline bool isMegacity(std::string_view name) { return name == "megacity" || name.starts_with("megacity-"); }
@@ -347,7 +347,7 @@ inline View equipmentView(View view, const weapons::Table& table, const terrain:
     return view;
 }
 
-// A view's heights are above the ground below pos and target, so views survive terrain changes.
+                                                                                                
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {
     const auto lift = [&](glm::vec3 p) {
         return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);
@@ -357,4 +357,4 @@ inline void placeView(Camera& cam, const View& v, const terrain::Island& island)
     cam.lookAt(lift(v.target));
 }
 
-}  // namespace views
+}                    

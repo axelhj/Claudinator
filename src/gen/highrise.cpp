@@ -1,5 +1,5 @@
-// High-rise: optional masonry podium, a tower of 1-3 setback tiers (curtain wall, ribbon or
-// punched grid), and a crown (flat with plant, spire, pyramid, stepped, mast).
+                                                                                            
+                                                                               
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -9,7 +9,7 @@
 namespace gen {
 namespace {
 
-constexpr float kMinTower = 9.0f;  // narrowest tier side (m)
+constexpr float kMinTower = 9.0f;                            
 
 const Surface kPlant{Material::CorrugatedSteel, {0.75f, 0.76f, 0.78f}};
 const Surface kMetal{Material::Aluminum, {0.8f, 0.82f, 0.85f}};
@@ -25,7 +25,7 @@ void plantBox(MeshBuilder& m, const Footprint& f, float y, float h) {
 void crown(MeshBuilder& m, const HighRiseParams& p, Footprint top, float y, int lod) {
     const glm::vec2 c = top.centre(), size = top.size();
     const float small = std::min(size.x, size.y);
-    // Glass towers get metal crowns (a spandrel-glass box would read as a black block).
+                                                                                        
     const Surface wall = p.tower.wall.material == Material::Glass ? kMetal : p.tower.wall;
     switch (p.crown) {
         case Crown::Flat:
@@ -39,10 +39,10 @@ void crown(MeshBuilder& m, const HighRiseParams& p, Footprint top, float y, int 
             m.cone({c.x, y + 4.0f, c.y}, small * 0.12f, p.crownHeight, segmentsFor(lod), false);
             break;
         case Crown::Pyramid:
-            m.surface = {Material::StandingSeam, {0.45f, 0.62f, 0.55f}};  // weathered copper
+            m.surface = {Material::StandingSeam, {0.45f, 0.62f, 0.55f}};                     
             m.hipRoof(top.min, top.max, y, std::min(p.crownHeight, small * 0.9f), 0.3f);
             break;
-        case Crown::Stepped: {  // art-deco steps, the tower wall continuing
+        case Crown::Stepped: {                                              
             Footprint f = top;
             float h = y;
             m.surface = wall;
@@ -65,7 +65,7 @@ void crown(MeshBuilder& m, const HighRiseParams& p, Footprint top, float y, int 
     }
 }
 
-}  // namespace
+}              
 
 HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     static constexpr std::array<Surface, 4> kPodium{{{Material::Brick},
@@ -97,7 +97,7 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
 
     FacadeSpec& t = p.tower;
     t.floorHeight = r.uniform(3.6f, 4.0f);
-    t.detailFloors = 8;  // about 30 m up: flat glass above (vertex budget); fins stay
+    t.detailFloors = 8;                                                               
     const float u = r.uniform();
     if (u < 0.55f) {
         t.a = t.b = randomWindow(r, WindowKind::CurtainWall);
@@ -114,7 +114,7 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
         t.wall = t.groundWall = r.pick(kPodium);
         t.detailFloors = 4;
     }
-    // Without a podium the tower meets the street with a tall glass lobby.
+                                                                           
     t.ground = defaultWindow(WindowKind::CurtainWall);
     t.ground.sill = 0.0f;
     t.doorSpec = defaultWindow(WindowKind::Storefront);
@@ -129,7 +129,7 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
 
 void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
     float y = 0.0f;
-    int below = 0;  // storeys under the current tier (detailFloors counts from the street)
+    int below = 0;                                                                         
     Footprint tb = p.box;
     if (p.podium) {
         below = p.podiumFacade.floors;
@@ -138,7 +138,7 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
         flatRoof(m, p.box, y, 0.9f, p.podiumFacade.wall, lod);
         tb = p.box.inset(p.towerInset);
     }
-    // Tiers that stay at least kMinTower wide; they get 60 % / 25 % / 15 % of the floors.
+                                                                                          
     int tiers = 1;
     for (Footprint f = tb.inset(p.setback); tiers < p.tiers && std::min(f.size().x, f.size().y) >= kMinTower;
          f = f.inset(p.setback))
@@ -170,4 +170,4 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
     }
 }
 
-}  // namespace gen
+}                  

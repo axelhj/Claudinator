@@ -212,7 +212,7 @@ void drawLot(const Draw& d, int lod) {
     else surface(d, lod);
 }
 
-}  // namespace
+}              
 
 void addParkingLots(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     MeshBuilder mesh(out);
@@ -274,4 +274,4 @@ void lotTrees(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCoor
     });
 }
 
-}  // namespace gen
+}                  

@@ -33,4 +33,4 @@ double Cut::apply(glm::dvec2 p, double h) const {
     return h;
 }
 
-}  // namespace terrain
+}                      

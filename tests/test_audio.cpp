@@ -26,14 +26,14 @@ double rms(const std::vector<float>& s, std::size_t from, std::size_t n) {
     return std::sqrt(e / double(n));
 }
 
-}  // namespace
+}              
 
 TEST_CASE("babble: a deterministic, bounded voice in phrases, with the jaw in step") {
     const std::vector<float> a = speak(5, 180.0f, 4.0), b = speak(5, 180.0f, 4.0), c = speak(6, 180.0f, 4.0);
     CHECK(a == b);
     CHECK(a != c);
     double loud = 0.0, quiet = 1.0;
-    for (std::size_t w = 0; w + 2400 <= a.size(); w += 2400) {  // 50 ms windows
+    for (std::size_t w = 0; w + 2400 <= a.size(); w += 2400) {                  
         const double e = rms(a, w, 2400);
         loud = std::max(loud, e), quiet = std::min(quiet, e);
         for (std::size_t i = w; i < w + 2400; ++i) REQUIRE(std::abs(a[i]) <= 1.0f);
@@ -41,14 +41,14 @@ TEST_CASE("babble: a deterministic, bounded voice in phrases, with the jaw in st
     MESSAGE("loudest window rms ", loud);
     CHECK(loud > 0.08);
     CHECK(loud < 0.5);
-    CHECK(quiet < 0.01);  // pauses between phrases
+    CHECK(quiet < 0.01);                           
 
     Babble jaw(5, 180.0f);
     float open = 0.0f, shut = 1.0f;
     for (double t = 0.0; t < 4.0; t += 0.01) {
         const float o = jaw.openness(t);
         open = std::max(open, o), shut = std::min(shut, o);
-        // Loud where the jaw is open (the same syllables).
+                                                           
         const std::size_t i = std::size_t(t * audio::kRate);
         if (o > 0.5f && i + 480 < a.size()) CHECK(rms(a, i, 480) > 0.01);
     }
@@ -76,7 +76,7 @@ TEST_CASE("babble: a higher pitch crosses zero more often") {
         for (std::size_t i = 1; i < s.size(); ++i) n += (s[i - 1] < 0.0f) != (s[i] < 0.0f);
         return n;
     };
-    // Formants dominate the waveform, so compare the fundamental by autocorrelation instead.
+                                                                                             
     const auto period = [](const std::vector<float>& s) {
         std::size_t from = 0;
         double best = 0.0;
@@ -98,7 +98,7 @@ TEST_CASE("babble: a higher pitch crosses zero more often") {
 
 namespace {
 
-struct Tone : audio::Source {  // a steady sine, or a set number of samples of it
+struct Tone : audio::Source {                                                    
     float hz;
     int left;
     explicit Tone(float f, int samples = -1) : hz(f), left(samples) {}
@@ -112,11 +112,11 @@ struct Tone : audio::Source {  // a steady sine, or a set number of samples of i
     }
     bool done() const override { return left == 0; }
 };
-struct Level : audio::Source {  // a constant 1
+struct Level : audio::Source {                 
     void render(float* out, int n) override { std::fill(out, out + n, 1.0f); }
 };
 
-// RMS of the left and right channels over n frames.
+                                                    
 glm::vec2 rms(audio::Mixer& m, int n = 4800) {
     std::vector<float> s(std::size_t(2 * n));
     m.render(s.data(), n);
@@ -125,29 +125,29 @@ glm::vec2 rms(audio::Mixer& m, int n = 4800) {
     return {float(std::sqrt(l / n)), float(std::sqrt(r / n))};
 }
 
-}  // namespace
+}              
 
 TEST_CASE("mixer: silence, panning by the listener's right, quieter with distance") {
     audio::Mixer m;
     CHECK(rms(m) == glm::vec2(0.0f));
     m.setListener({{0, 0, 0}, {1, 0, 0}});
-    const int id = m.play(std::make_unique<Tone>(440.0f), {20, 0, 0}, 1.0f);  // on the right
-    rms(m);  // settle the glide
+    const int id = m.play(std::make_unique<Tone>(440.0f), {20, 0, 0}, 1.0f);                 
+    rms(m);                     
     glm::vec2 right = rms(m);
     CHECK(right.y > 4.0f * right.x);
     m.move(id, {-20, 0, 0});
     rms(m);
     const glm::vec2 left = rms(m);
     CHECK(left.x > 4.0f * left.y);
-    m.move(id, {0, 0, -20});  // ahead: centred
+    m.move(id, {0, 0, -20});                   
     rms(m);
     const glm::vec2 ahead = rms(m);
     CHECK(ahead.x == doctest::Approx(ahead.y).epsilon(0.01));
     m.move(id, {0, 0, -80});
     rms(m);
     const glm::vec2 far = rms(m);
-    CHECK(far.x == doctest::Approx(ahead.x / 4.0f).epsilon(0.05));  // kNear / d
-    m.move(id, {0, 0, -200});  // past its reach
+    CHECK(far.x == doctest::Approx(ahead.x / 4.0f).epsilon(0.05));              
+    m.move(id, {0, 0, -200});                   
     rms(m);
     CHECK(rms(m).x < 1e-6f);
     CHECK(audio::distanceGain(1.0f, 150.0f) == 1.0f);
@@ -182,9 +182,9 @@ TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter 
     m.play(std::make_unique<Tone>(500.0f));
     CHECK(m.voices() == 2);
     rms(m, 2000);
-    CHECK(m.voices() == 1);  // the short one is done
+    CHECK(m.voices() == 1);                          
     m.stopAll();
-    // A constant level jumping from the far left to the far right between blocks.
+                                                                                  
     const int id = m.play(std::make_unique<Level>(), {-10, 0, 0}, 1.0f);
     std::vector<float> s(2048);
     m.render(s.data(), 1024);
@@ -193,9 +193,9 @@ TEST_CASE("mixer: one-shots end and go, gains glide without clicks, the limiter 
     float jump = 0.0f;
     for (std::size_t i = 2; i < s.size(); i += 2) jump = std::max(jump, std::abs(s[i] - s[i - 2]));
     CHECK(jump < 0.01f);
-    CHECK(s[2046] < 0.05f);  // the left has glided to silence by the end of the block
+    CHECK(s[2046] < 0.05f);                                                           
     m.stop(id);
-    for (int k = 0; k < 8; ++k) m.play(std::make_unique<Level>(), 1.0f);  // 8x full scale
+    for (int k = 0; k < 8; ++k) m.play(std::make_unique<Level>(), 1.0f);                  
     m.render(s.data(), 1024);
     for (const float x : s) CHECK(std::abs(x) <= 1.0f);
 }
@@ -212,7 +212,7 @@ float rmsOf(const std::vector<float>& x) {
     for (const float v : x) e += double(v) * v;
     return float(std::sqrt(e / double(x.size())));
 }
-// How bright: the RMS of the first difference over the RMS (higher for higher frequencies).
+                                                                                            
 float brightness(const std::vector<float>& x) {
     std::vector<float> d(x.size() - 1);
     for (std::size_t i = 1; i < x.size(); ++i) d[i - 1] = x[i] - x[i - 1];
@@ -224,7 +224,7 @@ int crossings(const std::vector<float>& x) {
     return n;
 }
 
-}  // namespace
+}              
 
 TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") {
     std::vector<std::unique_ptr<audio::Source>> shots;
@@ -234,23 +234,23 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
     shots.push_back(std::make_unique<audio::Step>(1, 1.5f));
     shots.push_back(std::make_unique<audio::Knock>(1));
     for (auto& s : shots) {
-        const std::vector<float> a = take(*s, audio::kRate);  // a second
+        const std::vector<float> a = take(*s, audio::kRate);             
         CHECK(s->done());
         float peak = 0.0f;
         for (const float x : a) peak = std::max(peak, std::abs(x));
         CHECK(peak > 0.05f);
         CHECK(peak <= 1.0f);
-        CHECK(rmsOf(std::vector<float>(a.end() - 100, a.end())) == 0.0f);  // silent once done
+        CHECK(rmsOf(std::vector<float>(a.end() - 100, a.end())) == 0.0f);                     
     }
     audio::Gunshot g1(7), g2(7), g3(8);
     const auto a = take(g1, 4000), b = take(g2, 4000), c = take(g3, 4000);
     CHECK(a == b);
     CHECK(a != c);
-    // A harder crash is louder.
+                                
     audio::Thump soft(3, 0.1f), hard(3, 1.0f);
     CHECK(rmsOf(take(hard, 20000)) > 1.5f * rmsOf(take(soft, 20000)));
-    // A footstep is soft and low: much less bright than the knock (the fence hit) and no
-    // louder; a run louder than a walk.
+                                                                                         
+                                        
     for (std::uint64_t seed = 1; seed < 6; ++seed) {
         audio::Step walk(seed, 0.0f), run(seed, 1.0f);
         audio::Knock knock(seed);
@@ -259,7 +259,7 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
         CHECK(rmsOf(w) < 1.2f * rmsOf(k));
         CHECK(rmsOf(take(run, 4800)) > 1.3f * rmsOf(w));
     }
-    // An explosion: louder and lower than the hardest crash, rumbling on for seconds, bounded.
+                                                                                               
     audio::Blast blast(5);
     audio::Thump crash(5, 1.0f);
     const auto bl = take(blast, 4 * audio::kRate), th = take(crash, audio::kRate / 2);
@@ -268,7 +268,7 @@ TEST_CASE("effects: one-shots sound, stay bounded, end, and follow their seed") 
     for (const float x : bl) peak = std::max(peak, std::abs(x));
     MESSAGE("blast rms " << rmsOf(start) << " late " << rmsOf(late) << " crash " << rmsOf(th));
     CHECK(rmsOf(start) > 1.3f * rmsOf(th));
-    CHECK(brightness(std::vector<float>(start.begin() + audio::kRate / 20, start.end())) < brightness(th));  // after the crack
+    CHECK(brightness(std::vector<float>(start.begin() + audio::kRate / 20, start.end())) < brightness(th));                    
     CHECK(rmsOf(late) > 0.005f);
     CHECK(peak <= 1.0f);
     CHECK(blast.done());
@@ -278,11 +278,11 @@ TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal 
     audio::Engine idle(5), high(5);
     idle.set(800.0f, 0.0f);
     high.set(5000.0f, 1.0f);
-    take(idle, 3 * audio::kRate), take(high, 3 * audio::kRate);  // let the glides settle
+    take(idle, 3 * audio::kRate), take(high, 3 * audio::kRate);                          
     const auto i = take(idle, audio::kRate), h = take(high, audio::kRate);
     CHECK(crossings(h) > 2 * crossings(i));
     CHECK(rmsOf(h) > 1.5f * rmsOf(i));
-    CHECK(rmsOf(i) > 0.01f);  // idling still sounds
+    CHECK(rmsOf(i) > 0.01f);                        
     audio::Squeal still(2), slide(2);
     slide.set(1.0f);
     take(still, audio::kRate), take(slide, audio::kRate);
@@ -304,7 +304,7 @@ TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wi
     CHECK(farm.hum < 0.2f);
     CHECK(high.wind > 2.0f * farm.wind);
     CHECK(high.birds < 0.05f);
-    // Each voice: silent at level 0, sounding and bounded at 1.
+                                                                
     std::vector<std::unique_ptr<audio::Ambient>> voices;
     voices.push_back(std::make_unique<audio::Wind>(1));
     voices.push_back(std::make_unique<audio::Surf>(1));
@@ -313,10 +313,10 @@ TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wi
     for (auto& v : voices) {
         CHECK(rmsOf(take(*v, 4800)) == 0.0f);
         v->set(1.0f);
-        const std::vector<float> a = take(*v, 10 * audio::kRate);  // ten seconds: a wave, a song
+        const std::vector<float> a = take(*v, 10 * audio::kRate);                                
         CHECK(rmsOf(std::vector<float>(a.begin() + 2 * audio::kRate, a.end())) > 0.01f);
         float peak = 0.0f;
         for (const float x : a) peak = std::max(peak, std::abs(x));
-        CHECK(peak < 0.6f);  // a background
+        CHECK(peak < 0.6f);                 
     }
 }

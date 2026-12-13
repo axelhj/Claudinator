@@ -15,26 +15,26 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
         for (const Mission& m : d.missions())
             if ((m.series != Series::Taxi || taxi) && d.offered(m) && glm::length(m.start - player) < kRange)
                 wanted.push_back(m.id);
-    // Drop those no longer wanted, add the new ones.
+                                                     
     std::erase_if(givers_, [&](const Giver& g) { return std::find(wanted.begin(), wanted.end(), g.id) == wanted.end(); });
     for (const int id : wanted) {
         if (std::any_of(givers_.begin(), givers_.end(), [&](const Giver& g) { return g.id == id; })) continue;
         const Mission& m = d.missions()[std::size_t(id)];
-        // A fare is a passer-by.
+                                 
         const int variant = m.series == Series::Taxi ? 1 + int(rng::hash(std::uint64_t(id), 0xFA2E) % (People::kVariants - 1))
                                                      : People::giver(int(m.series));
         const double y = gen::roadHeight(plan.island(), m.start) + gen::kKerbHeight;
-        // Even series have a man (a low voice), odd a woman.
+                                                             
         const float u = float(rng::hash(std::uint64_t(id), 0x701CE) % 1000) / 1000.0f;
         const float pitch = int(m.series) % 2 ? 195.0f + 40.0f * u : 100.0f + 35.0f * u;
         givers_.push_back({id, variant, {m.start.x, y, m.start.y}, float(std::atan2(m.facing.x, -m.facing.y)), pitch,
                            anim::Animator(people_.rig(variant)), m.series == Series::Taxi});
     }
-    // Talks: begin after standing still close by; end on moving off (or a run starting).
+                                                                                         
     time_ += dt;
     stopped_ = speed < 1.0f ? stopped_ + dt : 0.0f;
     int close = near(player, driving ? kCarReach : kTalkReach);
-    if (close >= 0 && d.missions()[std::size_t(close)].series == Series::Taxi) close = -1;  // fares get in
+    if (close >= 0 && d.missions()[std::size_t(close)].series == Series::Taxi) close = -1;                 
     if (talking_ < 0 && close >= 0 && stopped_ > kStop) {
         talking_ = close, time_ = 0.0f;
         std::uint64_t seed = 0;
@@ -48,7 +48,7 @@ void Givers::update(const Director& d, const town::Plan& plan, glm::dvec2 player
         talking_ = -1;
     if (talking_ < 0) babble_.reset();
     jaw_ = babble_ ? babble_->openness(time_) : 0.0f;
-    const int beat = int(time_ / 1.1f);  // gestures change every 1.1 s
+    const int beat = int(time_ / 1.1f);                                
     for (Giver& g : givers_) {
         anim::Talk t;
         if (g.id == talking_) {
@@ -64,8 +64,8 @@ bool Givers::shot(glm::dvec3& eye, glm::dvec3& target) const {
     glm::dvec3 feet;
     float yaw = 0.0f;
     if (talking_ < 0 || !where(talking_, feet, yaw)) return false;
-    // In front of the giver at chest height; looking a little to their left of them, so they
-    // stand in the left part of the picture.
+                                                                                             
+                                             
     const glm::dvec3 ahead(std::sin(yaw), 0.0, -std::cos(yaw)), right(std::cos(yaw), 0.0, std::sin(yaw));
     eye = feet + ahead * 2.1 + glm::dvec3(0.0, 1.55, 0.0);
     target = feet + glm::dvec3(0.0, 1.5, 0.0) - right * 0.45;
@@ -102,14 +102,14 @@ bool Givers::where(int id, glm::dvec3& feet, float& yaw) const {
 void Givers::draws(std::vector<int>& variants, std::vector<glm::dvec3>& feet, std::vector<glm::mat4>& joints) const {
     std::vector<glm::mat4> one;
     for (const Giver& g : givers_) {
-        if (g.id != talking_ && !g.fare) continue;  // unseen till the cutscene
+        if (g.id != talking_ && !g.fare) continue;                             
         one.clear();
         g.animator.skin(g.yaw, one);
-        one.back() = glm::mat4(0.0f);  // no item
+        one.back() = glm::mat4(0.0f);            
         joints.insert(joints.end(), one.begin(), one.end());
         feet.push_back(g.feet);
         variants.push_back(g.variant);
     }
 }
 
-}  // namespace missions
+}                       

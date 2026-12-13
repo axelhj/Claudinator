@@ -10,7 +10,7 @@
 
 namespace town {
 
-// Inspect the whole catchment graph before shaping banks or placing crossings.
+                                                                               
 inline std::vector<std::uint8_t> watershedMap(const terrain::Island& land, int pixels) {
     constexpr int side = 384;
     const glm::dvec2 centre = land.mainCentre();
@@ -55,7 +55,7 @@ inline std::vector<std::uint8_t> watershedMap(const terrain::Island& land, int p
                 visited[next] = true;
             }
         }
-        if (basin.size() < 7 || basin.size() > 150) continue;  // viable inland basins, not tiny dips or regional sinks
+        if (basin.size() < 7 || basin.size() > 150) continue;                                                          
         for (const auto j : basin) {
             const auto p = toPixel(at(j));
             const auto lo = glm::ivec2(glm::floor(p - 0.5 * pixels / side));
@@ -74,7 +74,7 @@ inline std::vector<std::uint8_t> watershedMap(const terrain::Island& land, int p
             paint(glm::ivec2(glm::floor(glm::mix(a, b, double(k) / steps))),
                   glm::mix(glm::vec3(48.0f, 157.0f, 184.0f), glm::vec3(14.0f, 94.0f, 166.0f), strong), 0.9f);
     }
-    // Overlay the actual indexed wet channel over the priority-flood preview.
+                                                                              
     for (const auto& r : land.watershed().reaches()) {
         const auto a = toPixel(r.from.position), b = toPixel(r.to.position);
         const int steps = std::max(1, int(glm::ceil(glm::distance(a, b))));
@@ -84,4 +84,4 @@ inline std::vector<std::uint8_t> watershedMap(const terrain::Island& land, int p
     return rgb;
 }
 
-}  // namespace town
+}                   

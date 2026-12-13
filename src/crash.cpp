@@ -15,9 +15,9 @@ void CrashKicks::apply(World& world, float dt) {
     }
 }
 
-// Up, to the side of the normal (a head-on pair has opposite normals, so they part) and a
-// spin about the normal and about up; a hard hit also rolls it (about the horizontal axis
-// across the normal: hit from the side, a car rolls away from the blow) and may roll it over.
+                                                                                          
+                                                                                          
+                                                                                              
 void CrashKicks::kick(World& world, JPH::BodyID id, glm::vec3 normal, float speed) {
     const auto it = kicked_.find(id.GetIndex());
     if (it != kicked_.end() && clock_ - it->second < kCooldown) return;
@@ -33,4 +33,4 @@ void CrashKicks::kick(World& world, JPH::BodyID id, glm::vec3 normal, float spee
     world.bodies().AddLinearAndAngularVelocity(id, toJolt(dv), toJolt(spin));
 }
 
-}  // namespace phys
+}                   
