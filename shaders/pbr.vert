@@ -92,7 +92,9 @@ void main() {
         if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
-        if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))                                          
+        if (aMaterial == 16u && (aWindowId & 15u) == 11u)
+            scale *= 1.0 - smoothstep(24.0, 36.0, length((uEye - iPosYaw.xyz - uOffset).xz));
+        else if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;

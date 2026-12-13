@@ -55,7 +55,12 @@ TEST_CASE("every plant model has a near mesh standing on the origin") {
         const bool tuft = Model(m) == Model::GrassA || Model(m) == Model::GrassB;
         CHECK(hi > (Model(m) == Model::CropHead ? 0.12f : tuft ? 0.22f : 0.3f));
         CHECK(v.size() % 3 == 0);
-        if (tuft) CHECK(gen::plantMesh(Model(m), 1).size() == 6);
+        if (tuft) {
+            REQUIRE(v.size() == 18);
+            CHECK(v[6].pos.z - v[0].pos.z == doctest::Approx(0.08f));
+            CHECK(v[12].pos.z - v[6].pos.z == doctest::Approx(0.08f));
+            CHECK(gen::plantMesh(Model(m), 1).size() == 6);
+        }
     }
 }
 

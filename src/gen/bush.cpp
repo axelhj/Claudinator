@@ -107,15 +107,17 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
                                                                               
     constexpr std::uint32_t kFaceEye = 64u;
     const bool billboard = lod == 1;
-    const float h = r.uniform(0.23f, 0.36f), w = billboard ? 0.82f : 0.64f;
-    const glm::vec3 root(0, -0.05f, 0), tip(0, h, 0);
+    const float h = r.uniform(0.23f, 0.32f), w = r.uniform(0.78f, 0.96f);
     const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    for (int k = 0; k < (billboard ? 1 : 3); ++k) {
-        const float angle = float(k) * kPi / 3.0f;
-        const glm::vec3 side(w * std::cos(angle), 0.0f, w * std::sin(angle));
+    const int layers = billboard ? 1 : 3;
+    for (int k = 0; k < layers; ++k) {
+        const float z = (float(k) - 0.5f * float(layers - 1)) * 0.08f;
+        const float x = r.uniform(-0.09f, 0.09f);
+        const float tip = h * r.uniform(0.95f, 1.12f);
         const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
-                          kBlades | (billboard ? kFaceEye : 0u) | (r.below(1u << 20) << 8)};
-        const glm::vec3 q[4] = {root - side, root + side, tip + side, tip - side};
+                          kGrassStrands | kFaceEye | (r.below(1u << 20) << 8)};
+        const glm::vec3 q[4] = {{x-w, -0.035f, z}, {x+w, -0.035f, z},
+                                {x+w, tip, z}, {x-w, tip, z}};
         for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], {0, 1, 0}, t[i], brush);
     }
     return v;
@@ -127,7 +129,20 @@ constexpr std::uint32_t kNearOnly = 128u;
 std::vector<Vertex> reedClump(std::uint64_t seed, int lod) {
     if (lod > 0) return {};
     Rng r(seed);
-    auto reeds = grassTuft(seed, lod);
+    std::vector<Vertex> reeds;
+    Rng bladeRng(seed);
+    const float h = bladeRng.uniform(0.23f, 0.36f), w = 0.64f;
+    const glm::vec3 root(0, -0.05f, 0), tip(0, h, 0);
+    const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int k = 0; k < 3; ++k) {
+        const float angle = float(k) * kPi / 3.0f;
+        const glm::vec3 side(w * std::cos(angle), 0.0f, w * std::sin(angle));
+        const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
+                          kBlades | (bladeRng.below(1u << 20) << 8)};
+        const glm::vec3 q[4] = {root - side, root + side, tip + side, tip - side};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(reeds, q[i], {0, 1, 0}, t[i], brush);
+    }
+
     for (Vertex& v : reeds) {
         v.pos *= glm::vec3(0.52f, 2.5f, 0.52f);
         v.color *= glm::vec3(0.71f, 0.99f, 0.69f);

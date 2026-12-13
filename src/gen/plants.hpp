@@ -70,7 +70,7 @@ inline bool isCutout(const Vertex& v) {
 }
                                                                        
 bool castsShadow(Model m);
-inline constexpr float kGrassFar = 18.0f;
+inline constexpr float kGrassFar = 36.0f;
 inline bool isGrass(Model m) { return m >= Model::GrassA && m <= Model::CropHead; }              
 
                                                              

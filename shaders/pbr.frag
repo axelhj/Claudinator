@@ -204,7 +204,13 @@ void shadeMain() {
     alphaPartition();
     bool leaf = vMaterial == kLeavesMaterial;
     bool moss = leaf && (vWindowId & 15u) == 5u;
-    float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
+    vec2 leafUv = vUv;
+    if (leaf && (vWindowId & 15u) == 11u) {
+        float phase = float((vWindowId >> 8u) & 255u) + leafUv.x * 17.0;
+        float breeze = sin(uCloudTime * 1.7 + phase) + 0.32 * sin(uCloudTime * 2.3 + leafUv.x * 81.0 + phase);
+        leafUv.x = clamp(leafUv.x + 0.006 * leafUv.y * leafUv.y * breeze, 0.0, 1.0);
+    }
+    float leafShade = leaf ? foliageLeaf(vWindowId, leafUv) : 1.0;
     if (leafShade <= 0.0) discard;
     // Leaves are opaque cutouts, not translucent layers of green mist.
     if (leaf && foliageAlpha < 0.5) discard;

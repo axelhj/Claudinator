@@ -132,16 +132,17 @@ float fanCard(uint seed, vec2 uv, float pixel) {
 
                                                                                              
                                                                    
-float bladesCard(uint seed, vec2 uv, float pixel) {
-    const float n = 24.0;
+float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
+    float n = dense ? 160.0 : 24.0;
     float edge = abs(uv.x * 2.0 - 1.0);
-    float dome = 1.0 - 0.6 * edge * edge;
+    float dome = 1.0 - (dense ? 0.28 : 0.6) * edge * edge;
     if (pixel * n > 1.5) return 0.8 * leafCoverage(0.68 * (1.0 - uv.y / dome));
     float col = floor(uv.x * n), best = 0.0;
     for (int k = -1; k <= 1; ++k) {
         float c = col + float(k);
         uint h = foliageHash(seed * 31u + uint(c + 32.0));
-        float height = (0.45 + 0.55 * foliageRand(h, 1u)) * dome;
+        if (dense && foliageRand(h, 5u) < 0.12) continue;
+        float height = mix(dense ? 0.25 : 0.45, 1.0, foliageRand(h, 1u)) * dome;
         float y = uv.y / height;
         if (y > 1.0) continue;
         float lean = (foliageRand(h, 2u) - 0.5) * 2.0;                       
@@ -187,9 +188,9 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.62);              
     if (kind == 2u) return frondCard(uv, pixel);
     if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.5);             
-    if (kind == 4u) {
+    if (kind == 4u || kind == 11u) {
         if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
-        vec2 blade = texture(uLeaves, vec3(uv, float(2 + 4 * kLeafVariants + int(seed & 3u)))).rg;
+        vec2 blade = texture(uLeaves, vec3(uv, float(2 + (kind == 11u ? 6 : 4) * kLeafVariants + int(seed & 3u)))).rg;
         foliageAlpha *= smoothstep(0.12, 0.55, blade.g);
         return 1.5 * blade.r / max(blade.g, 1e-3);
     }

@@ -21,7 +21,7 @@ enum Pattern : std::uint32_t {
     kFlowers = 7,                                                                  
     kFan = 8,                                                                                
                                                                                            
-    kLeafShell = 9, kNeedleShell = 10,
+    kLeafShell = 9, kNeedleShell = 10, kGrassStrands = 11,
 };
                                                                
 inline constexpr float kShellCells = 3.5f;
