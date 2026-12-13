@@ -48,7 +48,10 @@ public:
                                                           
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
-        if (open_) centre_ = player, mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
+        if (open_) {
+            centre_ = player;
+            if (mpp_ == 0.0) mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
+        }
     }
 
                                                                                     
@@ -330,7 +333,7 @@ private:
 
     void request(int i) {
         Layer& layer = layers_[i];
-        const int size = i == 0 ? 512 : 1024;
+        const int size = i == 0 ? 1024 : kSize;
         if (!layer.tex && !layer.pending.valid())
             layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i], origin = origins_[i], size] {
                 return town::mapImage(*plan, size, half, origin);
@@ -357,5 +360,5 @@ private:
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};
-    double mpp_ = 4.0;                            
+    double mpp_ = 0.0;
 };
