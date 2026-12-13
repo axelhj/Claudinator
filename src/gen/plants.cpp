@@ -83,10 +83,23 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         const plant::Brush bark{Material::Bark, {1, 1, 1}, m >= Model::PineA ? 1u : m >= Model::PalmA ? 2u : 0u};
         const float radius = m == Model::LiveOakA || m == Model::LiveOakB ? 0.25f : 0.23f;
         plant::tube(medium, {0, -0.4f, 0}, top, radius, radius * 0.2f, 8, bark);
-        const std::size_t count = std::min(cards.size(), std::size_t(48));
+        const std::size_t count = std::min(cards.size(), std::size_t(60));
         for (std::size_t k = 0; k < count; ++k) {
             const auto i = cards[k * cards.size() / count];
-            medium.insert(medium.end(), detailed.begin() + i, detailed.begin() + i + 6);
+            const glm::vec3 centre = (detailed[i].pos + detailed[i + 2].pos) * 0.5f;
+            float low = 1e9f, high = -1e9f;
+            for (std::size_t j = 0; j < 6; ++j) {
+                low = std::min(low, detailed[i + j].pos.y);
+                high = std::max(high, detailed[i + j].pos.y);
+            }
+            for (std::size_t j = 0; j < 6; ++j) {
+                Vertex v = detailed[i + j];
+                // Slight overlap joins sparse crown cards; the lower edge implies canopy shade.
+                const float height = (v.pos.y - low) / std::max(high - low, 0.01f);
+                v.color *= glm::mix(0.28f, 1.0f, glm::smoothstep(0.0f, 0.85f, height));
+                v.pos = centre + (v.pos - centre) * 1.12f;
+                medium.push_back(v);
+            }
         }
         return medium;
     }

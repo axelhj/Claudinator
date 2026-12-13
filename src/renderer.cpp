@@ -371,19 +371,19 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
                 skyBake_.envMap(), emptyVao_.get(), boatWake_);
-    drawAlpha(viewProj, renderOrigin, lodTint);
-    const auto lowLights = [&] {
+    const auto drawTransparent = [&] {
+        drawAlpha(viewProj, renderOrigin, lodTint);
         markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
         particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
     };
     constexpr float kCloudBase = 1200.0f;                  
     const bool underClouds = camera.pos.y < kCloudBase;
-    if (!underClouds) lowLights();
+    if (!underClouds) drawTransparent();
     gpuTimer_.mark(kGpuOcean);
 
     clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
                  cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
-    if (underClouds) lowLights();
+    if (underClouds) drawTransparent();
     gpuTimer_.mark(kGpuClouds);
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
