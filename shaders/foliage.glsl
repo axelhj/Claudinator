@@ -193,7 +193,11 @@ float foliageLeaf(uint id, vec2 uv) {
         foliageAlpha *= smoothstep(0.12, 0.55, blade.g);
         return 1.5 * blade.r / max(blade.g, 1e-3);
     }
-    if (kind == 5u) return mossCard(seed, uv, pixel);
+    if (kind == 5u) {
+        vec2 strand = texture(uLeaves, vec3(uv, float(2 + 5 * kLeafVariants + int(seed & 3u)))).rg;
+        float cutoff = mix(0.5, 0.27, smoothstep(0.008, 0.05, pixel));
+        return strand.g >= cutoff ? 1.5 * strand.r / max(strand.g, 0.001) : 0.0;
+    }
     if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.6);                 
     if (kind == 7u) return bakedCard(3, seed, uv, pixel, 5.0, 0.4, 0.5);               
     if (kind == 8u) return fanCard(seed, uv, pixel);

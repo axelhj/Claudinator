@@ -51,13 +51,13 @@ float sampleCascade(int i, vec3 pos, vec3 n) {
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
     float lit = 0.0;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x) {
-            vec2 uv = p.xy + vec2(x, y) * texel;
+    for (int y = -1; y <= 1; y += 2)
+        for (int x = -1; x <= 1; x += 2) {
+            vec2 uv = p.xy + vec2(x, y) * (0.75 * texel);
             float opacity = texture(uShadowOpacity, vec3(uv, float(i))).r;
             lit += mix(1.0, texture(uShadowMap, vec4(uv, float(i), p.z)), opacity);
         }
-    return lit / 9.0;
+    return lit * 0.25;
 }
 float sunShadow(vec3 pos, vec3 n) {
     float depth = dot(pos - uCameraPos, uCameraForward);
@@ -149,6 +149,8 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "bark.glsl"
 #include "window_shading.glsl"
 uniform bool uGroundOnly = false;
+uniform bool uGroundBackup = false;
+uniform vec3 uOffset;
 void shadeMain() {
     if (uGroundOnly && vMaterial != kGroundMaterial) discard;
 #ifndef EARLY_DEPTH
@@ -165,16 +167,23 @@ void shadeMain() {
         return;
     }
 #endif
-    fragmentAlpha *= farTileOpacity(vWorldPos.xz + uRenderOrigin, vMaterial == kGroundMaterial);
+    vec2 sampleAt = vWorldPos.xz;
+    if (uFarMask.z > 0 && vMaterial == kGroundMaterial) {
+        float side = 2048.0 * exp2(2.0 * float(uFarMask.z - 1));
+        sampleAt = clamp(sampleAt, uOffset.xz + 0.125, uOffset.xz + side - 0.125);
+    }
+    if (uGroundBackup) {
+        if (vMaterial != kGroundMaterial || texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard;
+    } else fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, vMaterial == kGroundMaterial);
     fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
     if (vMaterial == kGroundMaterial) {
         if (uFadeMode == 2 || uFadeMode == 4) discard;
     } else fragmentAlpha *= lodOpacity(vFade) * uCellOpacity;
-    if (uFarMask.z != 0) {
-        ivec2 c = ivec2(floor(vWorldPos.xz / 256.0)) - uFarMask.xy;
+    if (uFarMask.z != 0 && !uGroundBackup) {
+        ivec2 c = ivec2(floor(sampleAt / 256.0)) - uFarMask.xy;
         if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {
             uint cover = texelFetch(uFarCells, c, 0).r;
-            if (vMaterial == kGroundMaterial && cover != 0u) discard;
+            if (vMaterial == kGroundMaterial && (cover & 256u) != 0u) discard;
             cover &= 255u;
             fragmentAlpha *= 1.0 - float(cover) / 255.0;
             if (cover != 0u) fragmentPhase = 1 + max(farTilePhase, 0);
@@ -192,13 +201,13 @@ void shadeMain() {
         fragmentPhase += int(vWindowId & 1u);
         if (!impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     }
+    alphaPartition();
     bool leaf = vMaterial == kLeavesMaterial;
     bool moss = leaf && (vWindowId & 15u) == 5u;
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
     // Leaves are opaque cutouts, not translucent layers of green mist.
     if (leaf && foliageAlpha < 0.5) discard;
-    alphaPartition();
     if (leaf && uMidTree) {
         // Approximate canopy contrast; brightness is established by the cheap material below.
         leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4);
@@ -215,7 +224,7 @@ void shadeMain() {
         if (leaf && !moss) colour *= 1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y);
         vec3 ray = vWorldPos - uCameraPos;
         float fog = fogAmount(uCameraPos, vWorldPos);
-        oColor = vec4(nightLight(mix(colour, fogRadiance(normalize(ray), length(ray)), fog)), 1.0);
+        oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(normalize(ray), length(ray)), fog) : colour), 1.0);
         return;
     }
     vec3 geomN = normalize(vNormal);
@@ -226,7 +235,7 @@ void shadeMain() {
         vec3 colour = vColor * impostorAlbedo.rgb * (1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y));
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
-        oColor = vec4(nightLight(mix(colour, fogRadiance(-v, distanceToCamera), fog)), 1.0);
+        oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
         return;
     }
     if (vMaterial == 33u) {                        
@@ -361,7 +370,7 @@ void shadeMain() {
     if (vMaterial == kLampMaterial) glow += vColor * (kLampGlow * uDaylight.z);
     vec3 fogRay = vWorldPos - uCameraPos;
     float fog = fogAmount(uCameraPos, vWorldPos);
-    vec3 lit = mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog);
+    vec3 lit = fog > 0.0 ? mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog) : color;
     float transmission = (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;
     oColor = vec4(nightLight(lit) + transmission * glow, 1.0);
 }

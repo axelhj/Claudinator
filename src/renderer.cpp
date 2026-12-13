@@ -40,7 +40,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
     const GLint fadeModeLoc = glGetUniformLocation(program.get(), "uFadeMode");
     const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
-    const GLint morphLoc = glGetUniformLocation(program.get(), "uTerrainMorph");
     const GLint groundOnlyLoc = glGetUniformLocation(program.get(), "uGroundOnly");
     const GLint skipGroundLoc = glGetUniformLocation(program.get(), "uSkipGround");
     const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");                 
@@ -65,7 +64,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             m.lod > std::min(old->second.lod, cells_.cells().at(old->first).lod);
         glUniform1f(slackLoc, differentCaster ? kFadeSlack : 0.0f);
         glUniform1f(fadeLoc, weight);
-        glUniform1f(morphLoc, skipGround ? 1.0f : weight);
         glUniform1i(groundOnlyLoc, groundOnly);
         glUniform1i(skipGroundLoc, skipGround);
         glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
@@ -75,10 +73,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     };
     const bool earlyCells = pass == 0 && !interior_ && alphaPhase_ < 0;
     if (earlyCells) {
-        const GLuint early = pbrSolid_.get();
-        glUseProgram(early);
-        const GLint offset = glGetUniformLocation(early, "uOffset");
-        const GLint color = glGetUniformLocation(early, "uTint");
         std::vector<std::pair<float, const GpuMesh*>> visible;
         for (const auto& [key, m] : cells_.cells()) {
             if (m.opaqueCount == 0 || m.fadeStart >= 0.0) continue;
@@ -88,21 +82,35 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             visible.emplace_back(glm::dot(delta, delta), &m);
         }
         std::stable_sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (const auto& [distance, mesh] : visible) {
-            const GpuMesh& m = *mesh;
-            const glm::vec3 local(m.origin - renderOrigin);
-            if (m.count == m.opaqueCount) {
-                ++drawn;
-                triangles += m.count / 3;
+        const auto batch = [&](GLuint p, bool shade) {
+            glUseProgram(p);
+            const GLint offset = glGetUniformLocation(p, "uOffset"), color = glGetUniformLocation(p, "uTint");
+            for (const auto& [distance, mesh] : visible) {
+                const GpuMesh& m = *mesh;
+                const glm::vec3 local(m.origin - renderOrigin);
+                if (shade && m.count == m.opaqueCount) {
+                    ++drawn;
+                    triangles += m.count / 3;
+                }
+                glUniform3fv(offset, 1, glm::value_ptr(local));
+                const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
+                glUniform3fv(color, 1, glm::value_ptr(t));
+                glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
+                glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
+                glDrawElements(GL_TRIANGLES, m.opaqueCount, GL_UNSIGNED_INT,
+                               reinterpret_cast<const void*>(m.indexOffset));
             }
-            glUniform3fv(offset, 1, glm::value_ptr(local));
-            const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
-            glUniform3fv(color, 1, glm::value_ptr(t));
-            glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
-            glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
-            glDrawElements(GL_TRIANGLES, m.opaqueCount, GL_UNSIGNED_INT,
-                           reinterpret_cast<const void*>(m.indexOffset));
-        }
+        };
+        glUseProgram(opaqueDepth_.get());
+        setMat4(opaqueDepth_, "uViewProj", viewProj);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        batch(opaqueDepth_.get(), false);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_FALSE);
+        glDepthFunc(GL_EQUAL);
+        batch(pbrSolid_.get(), true);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_GREATER);
         glUseProgram(program.get());
     }
     if (pass == 0 && (earlyCells || !cells_.retiring().empty())) {
@@ -130,7 +138,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glUseProgram(program.get());
     }
     glUniform1i(fadeModeLoc, 0), glUniform1f(slackLoc, 0.0f);
-    glUniform1f(morphLoc, -1.0f);
     glUniform1i(groundOnlyLoc, 0);
     glUniform1i(skipGroundLoc, 0);
     if (pass == 0) {
@@ -161,7 +168,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glUseProgram(pbrDepth_.get());
         plants_.draw(pbrDepth_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glDepthFunc(GL_GEQUAL);
+        glDepthFunc(GL_EQUAL);
         glDepthMask(GL_FALSE);
         glUseProgram(pbrSolid_.get());
         const Instancing::Counts rest =
@@ -190,7 +197,7 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     pump_ = std::move(pump);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);                                             
     reloadShaders();
-    if (!boundsProgram_ || !alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!opaqueDepth_ || !boundsProgram_ || !alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -225,6 +232,7 @@ void Renderer::reloadShaders() {
     };
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
                              {boundsProgram_, "tile_bounds.vert", "tile_bounds.frag"},
+                             {opaqueDepth_, "pbr.vert", "tile_bounds.frag"},
                              {alphaComposite_, "fullscreen.vert", "alpha_composite.frag"},
                              {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
                              {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
@@ -289,9 +297,6 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
                     double seconds, double cloudSeconds) {
     if (width <= 0 || height <= 0) return;              
-    const glm::ivec2 output(width, height);
-    width = std::max(1, width * sceneScale_ / 8);
-    height = std::max(1, height * sceneScale_ / 8);
     resizeTarget({width, height});
     gpuTimer_.begin();
     plants_.setTreeDetail(treeDetail_.nearDistance(), treeDetail_.farDistance());
@@ -324,12 +329,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
     for (auto& [key, f] : fences_) f.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
-    const glm::mat4 stable = camera.proj(aspect) * camera.view();
-    constexpr glm::vec2 pattern[] = {{-.25f,-.25f}, {.25f,.25f}, {.25f,-.25f}, {-.25f,.25f}};
-    const glm::vec2 jitter = output == targetSize_ ? glm::vec2(0) : pattern[historyFrame_ % 4];
-    glm::mat4 shift(1);
-    shift[3] = glm::vec4(2.f * jitter / glm::vec2(targetSize_), 0, 1);
-    const glm::mat4 viewProj = shift * stable;
+    const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
@@ -388,6 +388,12 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
-    presentScene(output, stable, jitter, renderOrigin);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glUseProgram(tonemap_.get());
+    glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);
+    glBindTextureUnit(0, hdrColor_.get());
+    glBindVertexArray(emptyVao_.get());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
     gpuTimer_.mark(kGpuTonemap);
 }

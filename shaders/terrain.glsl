@@ -83,12 +83,29 @@ float treeCanopyBlend(float distanceToCamera) {
 
                                                                                             
                                                                                                    
+TerrainSurface pavedSlab(vec2 world, vec2 uv, mat3 frame) {
+    vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));
+    vec4 cD = texture(uDetail, vec3(uv, float(kConcreteLayer)));
+    vec2 g = abs(fract(world / 4.0) - 0.5);
+    float edge = max(g.x, g.y), fw = max(fwidth(edge), 1e-4);
+    float joint = smoothstep(0.494 - fw, 0.494, edge) * (1.0 - smoothstep(0.0, 0.08, fw));
+    float tone = 0.88 + 0.22 * terrainHash(ivec2(floor(world / 4.0)) + 7919);
+    TerrainSurface slab;
+    slab.albedo = cA.rgb * 0.72 * tone * (1.0 - 0.5 * joint);
+    slab.roughness = cA.a;
+    slab.occlusion = cD.b;
+    slab.n = normalize(frame * tangentNormal(cD));
+    return slab;
+}
+
 TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int farLayer) {
     bool farTile = farLayer > 0;
     float fineSlope = farTile ? 0.0 : ground.x;
     float paved = farTile ? ground.y : max(ground.y, 0.0);
     float forest = farTile ? ground.x : max(-ground.y, 0.0);
     vec2 world = pos.xz + uRenderOrigin;
+    if (!farTile && paved >= 0.71 && pos.y < 980.0)
+        return pavedSlab(world, pos.xz / kMaterialTile, cotangentFrame(geomN, pos, pos.xz));
     float noiseSpan = max(length(dFdx(world)), length(dFdy(world)));
     float heightSpan = max(abs(dFdx(pos.y)), abs(dFdy(pos.y)));
                                                                                             
@@ -152,9 +169,10 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float m = groundMottle(fp, float[5](n0, n2, n5, n1, n4));
     const mat2 turn7 = mat2(0.96, -0.28, 0.28, 0.96), turn23 = mat2(0.42, 0.91, -0.91, 0.42);
     float mean = max(luma(textureLod(uAlbedo, vec3(uv, 0.0), 12.0).rgb), 1e-3);
-    float c7 = luma(texture(uAlbedo, vec3(turn7 * world / 7.1, 0.0)).rgb) / mean;
-    float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0, 0.0)).rgb) / mean;
-    grass *= pow(c7, 3.0 * faded) * pow(c23, 3.0 * faded7);                                      
+    vec2 warp = vec2(n3, n4) * 0.76;
+    float c7 = luma(texture(uAlbedo, vec3(turn7 * world / 7.1 + warp, 0.0)).rgb) / mean;
+    float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0 - warp.yx, 0.0)).rgb) / mean;
+    grass *= pow(c7, 0.85 * faded) * pow(c23, 0.65 * faded7);
     grass *= 1.0 + m * (0.08 + 0.1 * faded);
                                                                             
                                                                              
@@ -245,8 +263,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         // repeated mineral patches and preserve the relief of the actual ridge.
         float distantRock = upland * smoothstep(0.7, 5.0, noiseSpan);
         vec3 stone = rockMean * vec3(0.94, 0.98, 1.02) * mix(0.88, 1.10, n3);
-        a.rgb = mix(a.rgb, stone, 0.62 * distantRock);
-        rn = normalize(mix(rn, geomN, 0.6 * distantRock));
+        a.rgb = mix(a.rgb, stone, 0.22 * distantRock);
+        rn = normalize(mix(rn, geomN, 0.2 * distantRock));
         t.albedo = mix(t.albedo, a.rgb, rock);
         t.roughness = mix(t.roughness, a.a, rock);
         t.occlusion = mix(t.occlusion, ao, rock);
@@ -265,16 +283,11 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         t.n = normalize(mix(t.n, frame * tangentNormal(detail), urban));
     } else if (paved > 0.0) {                                                         
         float p = smoothstep(0.4, 0.6, paved + 0.2 * (n2 - 0.5));
-        vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));
-        vec4 cD = texture(uDetail, vec3(uv, float(kConcreteLayer)));
-        vec2 g = abs(fract(world / 4.0) - 0.5);
-        float edge = max(g.x, g.y), fw = max(fwidth(edge), 1e-4);
-        float joint = smoothstep(0.494 - fw, 0.494, edge) * (1.0 - smoothstep(0.0, 0.08, fw));
-        float tone = 0.88 + 0.22 * terrainHash(ivec2(floor(world / 4.0)) + 7919);
-        t.albedo = mix(t.albedo, cA.rgb * 0.72 * tone * (1.0 - 0.5 * joint), p);
-        t.roughness = mix(t.roughness, cA.a, p);
-        t.occlusion = mix(t.occlusion, cD.b, p);
-        t.n = normalize(mix(t.n, frame * tangentNormal(cD), p));
+        TerrainSurface slab = pavedSlab(world, uv, frame);
+        t.albedo = mix(t.albedo, slab.albedo, p);
+        t.roughness = mix(t.roughness, slab.roughness, p);
+        t.occlusion = mix(t.occlusion, slab.occlusion, p);
+        t.n = normalize(mix(t.n, slab.n, p));
     }
                                                                        
                                                                            

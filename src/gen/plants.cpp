@@ -78,14 +78,13 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
                  pattern == plant::kNeedles || pattern == plant::kFrond)) cards.push_back(i);
         }
         std::vector<Vertex> medium;
-        // Keep the species' low-poly limbs and inner canopy, registered to the detailed crown.
+        // Keep the species' low-poly limbs, registered to the detailed crown.
         const auto coarse = m <= Model::BroadleafC ? broadleafTree(11 + int(m), 1) :
             m <= Model::LiveOakB ? liveOak(21 + int(m) - int(Model::LiveOakA), 1) :
             m <= Model::PalmC ? palmTree(31 + int(m) - int(Model::PalmA), 1) :
                                 pineTree(41 + int(m) - int(Model::PineA), 1);
         for (const Vertex& v : treeFinish(coarse, m)) {
-            if (v.material == std::uint32_t(Material::Bark) ||
-                (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == plant::kSolid))
+            if (v.material == std::uint32_t(Material::Bark))
                 medium.push_back(v);
         }
         for (const Vertex& v : detailed)

@@ -22,6 +22,7 @@ void main() {
         if (kind == 0) s = leafCard(seed, uv, 0.0, 7.0, 0.62, 0.26, 2u, 0.62);                   
         else if (kind == 1) s = leafCard(seed, uv, 0.0, 8.0, 0.95, 0.07, 4u, 0.5);             
         else if (kind == 2) s = leafCard(seed, uv, 0.0, 10.0, 0.55, 0.24, 2u, 0.6);                
+        else if (kind == 5) s = mossCard(seed, uv, 0.0);
         else if (kind == 4) s = bladesCard(seed, uv, 0.0);
         else s = leafCard(seed, uv, 0.0, 5.0, 0.4, 0.36, 2u, 0.5);                              
     }

@@ -1,4 +1,5 @@
 // Leaf masks and transition opacity are independent. Each representation resolves depth first.
+layout(binding = 11) uniform sampler2D uOccupiedDepth;
 uniform bool uAlphaPass = false;
 uniform int uAlphaPhase = 0;
 float fragmentAlpha = 1.0;
@@ -13,7 +14,8 @@ layout(location = 1) out uint oIdentity;
 void alphaPartition() {
     fragmentAlpha = clamp(fragmentAlpha, 0.0, 1.0);
     if (fragmentAlpha <= 0.001 || (uAlphaPass ? fragmentAlpha >= 0.999 : fragmentAlpha < 0.999)) discard;
-    if (uAlphaPass && fragmentPhase != uAlphaPhase) discard;
+    if (uAlphaPass && (fragmentPhase != uAlphaPhase ||
+        gl_FragCoord.z < texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
 }
 void alphaOutput() {
     alphaPartition();

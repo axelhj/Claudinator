@@ -39,8 +39,9 @@ GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fil
     g.lod = lod;
     if (mesh.empty()) return g;
     g.bounds = cull::bounds(mesh.vertices);
-    g.groundPatch = std::make_unique<terrain::GroundPatch>(mesh);
-    g.ground = std::make_shared<terrain::GroundSurface>(g.groundPatch->mesh);
+    g.groundIndices = GLsizei(std::count_if(mesh.indices.begin(), mesh.indices.end(), [&](std::uint32_t i) {
+        return (mesh.vertices[i].normalMaterial >> 24) == std::uint32_t(Material::Ground);
+    }));
     g.indexOffset = mesh.vertices.size() * sizeof(PackedVertex);
     GLuint id = 0;
     glCreateBuffers(1, &id);
@@ -48,36 +49,6 @@ GpuMesh makeGpuMesh(const pack::Mesh& mesh, glm::dvec3 origin, int lod, bool fil
     glNamedBufferStorage(id, GLsizeiptr(mesh.bytes()), nullptr, GL_DYNAMIC_STORAGE_BIT);
     if (fill) uploadRange(g, mesh, 0, mesh.bytes());
     return g;
-}
-
-std::size_t morphGpuGround(GpuMesh& mesh, const terrain::GroundSource& from, const terrain::GroundSource& to) {
-    if (!mesh.groundPatch || mesh.groundPatch->mesh.empty()) return 0;
-    auto ground = mesh.groundPatch->mesh;
-    terrain::morphGround(ground, mesh.origin, from.surface.get(), from.origin, from.weight);
-    if (to.surface) {
-        const terrain::GroundSurface original(ground);
-        const auto relative = mesh.origin - to.origin;
-        for (auto& vertex : ground.vertices) {
-            const auto point = glm::dvec2(vertex.pos.x, vertex.pos.z) + glm::dvec2(relative.x, relative.z);
-            if (const auto height = to.surface->height(glm::vec2(point), to.weight))
-                vertex.pos.y = *height - float(relative.y) + vertex.pos.y -
-                               original.height({vertex.pos.x, vertex.pos.z}).value_or(vertex.pos.y);
-        }
-    }
-    mesh.ground = std::make_shared<terrain::GroundSurface>(ground, true);
-    for (const auto& vertex : ground.vertices) {
-        mesh.bounds.min.y = std::min({mesh.bounds.min.y, vertex.pos.y, std::bit_cast<float>(vertex.windowId)});
-        mesh.bounds.max.y = std::max({mesh.bounds.max.y, vertex.pos.y, std::bit_cast<float>(vertex.windowId)});
-    }
-    const auto& indices = mesh.groundPatch->gpuIndices;
-    for (std::size_t first = 0; first < indices.size();) {
-        std::size_t end = first + 1;
-        while (end < indices.size() && indices[end] == indices[end - 1] + 1) ++end;
-        glNamedBufferSubData(mesh.buffer.get(), GLintptr(indices[first] * sizeof(PackedVertex)),
-                             GLsizeiptr((end - first) * sizeof(PackedVertex)), ground.vertices.data() + first);
-        first = end;
-    }
-    return ground.vertices.size() * sizeof(PackedVertex);
 }
 
 void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar) {
@@ -93,15 +64,14 @@ void CellMeshes::upload(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Ins
     queue_.push_back({cell, std::move(mesh), std::move(plants), std::move(g), 0});
 }
 
-void CellMeshes::evict(grid::CellCoord cell, Instancing& plants, double now, terrain::GroundSource target) {
+void CellMeshes::evict(grid::CellCoord cell, Instancing& plants, double now, bool farReady) {
     std::erase_if(queue_, [cell](const Queued& q) { return q.cell == cell; });
     const auto key = grid::key(cell);
     if (const auto it = cells_.find(key); it != cells_.end()) {
         auto& mesh = it->second;
-        if (target.surface && mesh.groundPatch && !mesh.groundPatch->mesh.empty()) {
-            const float weight = mesh.fadeWeight(now);
+        if (mesh.groundIndices && !farReady) {
             retiring_.erase(key);
-            retiring_.emplace(key, Retiring{std::move(mesh), std::move(target), weight});
+            retiring_.emplace(key, std::move(mesh));
         }
         cells_.erase(it);
     }
@@ -109,16 +79,12 @@ void CellMeshes::evict(grid::CellCoord cell, Instancing& plants, double now, ter
     plants.evictCell(cell, now);
 }
 
-std::size_t CellMeshes::install(Queued& q, Instancing& plants, double now, const GroundLookup& farGround) {
+void CellMeshes::install(Queued& q, Instancing& plants, double now) {
     const std::uint64_t key = grid::key(q.cell);
     const int lod = q.mesh.lod;
     const auto it = cells_.find(key);
     const bool had = it != cells_.end();
     const auto retired = retiring_.find(key);
-    const auto source = had ? terrain::GroundSource{it->second.ground, it->second.origin, it->second.fadeWeight(now)}
-        : retired != retiring_.end() ? terrain::GroundSource{retired->second.mesh.ground, retired->second.mesh.origin, retired->second.weight(now)}
-        : farGround ? farGround(q.mesh.origin) : terrain::GroundSource{};
-    const auto morphBytes = morphGpuGround(q.mesh, source);
     const bool replacingRetirement = retired != retiring_.end();
     retiring_.erase(key);
     leaving_.erase(key);
@@ -134,31 +100,18 @@ std::size_t CellMeshes::install(Queued& q, Instancing& plants, double now, const
     const bool fade = had || q.mesh.replacesFar;
     cells_[key] = std::move(q.mesh);
     plants.uploadCell(q.cell, lod, q.plants, now, fade);
-    return morphBytes;
 }
 
 std::size_t CellMeshes::stream(std::size_t budget, Instancing& plants, double now, glm::dvec2 camera,
                                 const GroundLookup& farGround) {
     std::size_t uploaded = 0;
-    for (auto& [key, retired] : retiring_) {
-        if (!retired.pending) continue;
-        const auto bytes = retired.mesh.groundPatch->mesh.vertices.size() * sizeof(PackedVertex);
-        if (budget == 0 || (uploaded > 0 && bytes > budget)) continue;
-        auto target = farGround ? farGround(retired.mesh.origin) : retired.target;
-        if (!target.surface) target = retired.target;
-        target.weight = 1.0f;
-        const auto patched = morphGpuGround(retired.mesh,
-            {retired.mesh.ground, retired.mesh.origin, retired.initialWeight}, target);
-        budget -= std::min(budget, patched);
-        uploaded += patched;
-        retired.mesh.fadeStart = now;
-        retired.pending = false;
-    }
-    std::erase_if(retiring_, [now](const auto& entry) {
-        return !entry.second.pending && now - entry.second.mesh.fadeStart >= 0.65;
+    // Keep retired ground drawable until its GPU-resident replacement exists.
+    std::erase_if(retiring_, [&](const auto& entry) {
+        const auto& retired = entry.second;
+        const auto o = retired.origin;
+        return (farGround && farGround(o)) ||
+               glm::distance(camera, glm::dvec2(o.x, o.z)) > 12000.0;
     });
-                                                                                  
-                                                                                    
     const auto distance = [&](grid::CellCoord c) {
         const glm::dvec2 lo = grid::cellOrigin(c);
         const glm::dvec2 delta = glm::clamp(camera, lo, lo + grid::kCellSize) - camera;
@@ -182,11 +135,8 @@ std::size_t CellMeshes::stream(std::size_t budget, Instancing& plants, double no
                                                                                
         if (old != cells_.end() && old->second.fadeStart >= 0.0 &&
             now - old->second.fadeStart < kLodFadeSeconds) return false;
-        const std::size_t patch = q.mesh.groundPatch ? q.mesh.groundPatch->mesh.vertices.size() * sizeof(PackedVertex) : 0;
-        if (patch > 0 && (budget == 0 || (uploaded > 0 && patch > budget))) return false;
-        const auto patched = install(q, plants, now, farGround);
-        budget -= std::min(budget, patched);
-        uploaded += patched + q.plants.bytes();
+        install(q, plants, now);
+        uploaded += q.plants.bytes();
         return true;
     });
 

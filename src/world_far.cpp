@@ -131,7 +131,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
     // Spend geometry on regional ridgelines while keeping land-use sampling at its usual pitch.
     int quads = kFarQuads;
-    if (t.level == 1) {
+    if (t.level <= 1) {
         const auto& land = plan.island();
         const auto lo = t.origin(), hi = lo + size;
         const auto& mountain = land.massif();
@@ -145,7 +145,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     }
     gen::TerrainSurface surface(out, quads, size);
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.0f : 60.0f,
-                         0.0, nullptr, t.level == 0, &surface, quads / kFarQuads);
+                         0.0, nullptr, t.level == 0, &surface, t.level == 0 ? 1 : quads / kFarQuads);
     if (out.empty()) return out;
                                                                       
     struct Look {

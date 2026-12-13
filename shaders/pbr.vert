@@ -26,7 +26,6 @@ uniform vec3 uEye;
                                     
 uniform int uFadeMode;
 uniform float uFade;
-uniform float uTerrainMorph = -1.0;
 uniform vec2 uFadeRange;
 uniform vec2 uNearTreeFade;
 flat out int vMiddlePhase;
@@ -57,9 +56,6 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
-        float morph = uTerrainMorph >= 0.0 ? uTerrainMorph :
-                      (uFadeMode == 1 || uFadeMode == 3) ? uFade : 1.0;
-        pos.y = mix(uintBitsToFloat(aWindowId), pos.y, morph);
         vWindowId = 0u;
     }
     vFade = uFade;

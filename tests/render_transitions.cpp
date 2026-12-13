@@ -73,20 +73,19 @@ int main(int, char **) {
   };
   GLuint surface = compile("pixel_transition.vert", "pixel_transition.frag"),
          composite = compile("fullscreen.vert", "alpha_composite.frag");
-  auto texture = [&](GLenum format, bool msaa) {
+  auto texture = [&](GLenum format) {
     GLuint id;
-    glCreateTextures(msaa ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D, 1, &id);
-    if (msaa)
-      glTextureStorage2DMultisample(id, 4, format, 2, 2, GL_TRUE);
-    else
-      glTextureStorage2D(id, 1, format, 2, 2);
+    glCreateTextures(GL_TEXTURE_2D, 1, &id);
+    glTextureStorage2D(id, 1, format, 2, 2);
+    glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     return id;
   };
   std::array<GLuint, 3> color, id, depth, fbo;
   for (int i = 0; i < 3; ++i) {
-    color[i] = texture(GL_RGBA32F, true);
-    id[i] = texture(GL_R32UI, true);
-    depth[i] = texture(GL_DEPTH_COMPONENT32F, true);
+    color[i] = texture(GL_RGBA32F);
+    id[i] = texture(GL_R32UI);
+    depth[i] = texture(GL_DEPTH_COMPONENT32F);
     glCreateFramebuffers(1, &fbo[i]);
     glNamedFramebufferTexture(fbo[i], GL_COLOR_ATTACHMENT0, color[i], 0);
     glNamedFramebufferTexture(fbo[i], GL_COLOR_ATTACHMENT1, id[i], 0);
@@ -94,9 +93,9 @@ int main(int, char **) {
     GLenum buffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     glNamedFramebufferDrawBuffers(fbo[i], 2, buffers);
   }
-  GLuint base, final, baseColor = texture(GL_RGBA32F, true),
-                      baseDepth = texture(GL_DEPTH_COMPONENT32F, true),
-                      finalColor = texture(GL_RGBA32F, false);
+  GLuint base, final, baseColor = texture(GL_RGBA32F),
+                      baseDepth = texture(GL_DEPTH_COMPONENT32F),
+                      finalColor = texture(GL_RGBA32F);
   glCreateFramebuffers(1, &base);
   glNamedFramebufferTexture(base, GL_COLOR_ATTACHMENT0, baseColor, 0);
   glNamedFramebufferTexture(base, GL_DEPTH_ATTACHMENT, baseDepth, 0);
@@ -138,6 +137,7 @@ int main(int, char **) {
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_GEQUAL);
+    glBindTextureUnit(11, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, base);
     glClearNamedFramebufferfv(base, GL_COLOR, 0, green);
     glClearNamedFramebufferfv(base, GL_DEPTH, 0, zero);
@@ -150,9 +150,8 @@ int main(int, char **) {
       glBindFramebuffer(GL_FRAMEBUFFER, fbo[p]);
       glClearNamedFramebufferfv(fbo[p], GL_COLOR, 0, zero);
       glClearNamedFramebufferuiv(fbo[p], GL_COLOR, 1, empty);
-      glCopyImageSubData(baseDepth, GL_TEXTURE_2D_MULTISAMPLE, 0, 0, 0, 0,
-                         depth[p], GL_TEXTURE_2D_MULTISAMPLE, 0, 0, 0, 0, 2, 2,
-                         1);
+      glClearNamedFramebufferfv(fbo[p], GL_DEPTH, 0, zero);
+      glBindTextureUnit(11, baseDepth);
       glUniform1i(glGetUniformLocation(surface, "uAlphaPhase"), p);
       for (const auto &l : layers)
         draw(l);

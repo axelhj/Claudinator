@@ -10,6 +10,9 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
     for (int model = 0; model < gen::kFirstBush; ++model) {
         CAPTURE(model);
         const auto middle = gen::plantMesh(gen::Model(model), 1);
+        CHECK(std::none_of(middle.begin(), middle.end(), [](const Vertex& v) {
+            return v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == gen::plant::kSolid;
+        }));
         std::vector<std::pair<float, float>> spans;
         for (std::size_t i = 0; i + 5 < middle.size(); i += 6) {
             if (middle[i].material != std::uint32_t(Material::Leaves)) continue;

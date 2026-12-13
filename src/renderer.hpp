@@ -50,7 +50,6 @@ namespace town { class Plan; }
 
 class Renderer {
 public:
-    static constexpr int kMsaaSamples = 2;
 
                                                                        
                                                                                          
@@ -66,7 +65,7 @@ public:
     }
     void evictCell(grid::CellCoord cell) {
         const auto at = grid::cellOrigin(cell);
-        cells_.evict(cell, plants_, now_, groundAt({at.x, 0.0, at.y}));
+        cells_.evict(cell, plants_, now_, hasFarGround({at.x, 0.0, at.y}));
     }
     bool cellCoverageComplete(grid::CellCoord cell) const {
         const auto it = cells_.cells().find(grid::key(cell));
@@ -78,7 +77,7 @@ public:
     void evictFar(std::uint64_t key);
     void stream(std::size_t budget, double seconds, glm::dvec2 camera) {
         now_ = seconds;
-        stats_.streamedBytes = farUploads_ + cells_.stream(budget, plants_, now_, camera, [this](glm::dvec3 at) { return groundAt(at); });
+        stats_.streamedBytes = farUploads_ + cells_.stream(budget, plants_, now_, camera, [this](glm::dvec3 at) { return hasFarGround(at); });
         farUploads_ = 0;
     }
     bool fadingCells() const { return cells_.fading() || farFading_; }
@@ -172,7 +171,7 @@ private:
     std::function<void()> pump_;                     
                                                                                                
     float healthGrade_ = 1.0f, deathFade_ = 0.0f;
-    gl::Program pbr_, pbrSolid_, pbrDepth_, sky_, tonemap_, shadow_;
+    gl::Program pbr_, pbrSolid_, pbrDepth_, opaqueDepth_, sky_, tonemap_, shadow_;
     CloudPass clouds_;
     Sky skyBake_;                                        
     Materials materials_;
@@ -222,7 +221,7 @@ private:
     gl::Texture farHierarchy_;
     bool farCoverageChanged_ = false, farFading_ = false;
     std::array<glm::ivec2, world::kFarTile.size()> prepareFarCoverage();
-    terrain::GroundSource groundAt(glm::dvec3 at, int minimumLevel = 0) const;
+    bool hasFarGround(glm::dvec3 at) const;
     glm::ivec2 farMaskOrigin_{};
     std::array<glm::ivec2, world::kFarTile.size()> farOrigins_{};
     bool farAlphaOnly_ = false;
@@ -234,8 +233,6 @@ private:
     double envRefreshed_ = -1e9;                                                            
     static constexpr double kEnvRefreshSeconds = 0.5;
     TreeDetail treeDetail_;
-    int sceneScale_ = 8;
-    float scaleClock_ = 0, scaleMean_ = 10;
     Instancing plants_;
     Impostors impostors_;                                                        
     bool plantsReady_ = false;
@@ -245,13 +242,6 @@ private:
     gl::VertexArray emptyVao_;                                                           
 
                                               
-    void presentScene(glm::ivec2 output, const glm::mat4& viewProj, glm::vec2 jitter, glm::dvec3 origin);
-    std::array<gl::Texture, 2> history_;
-    std::array<gl::Framebuffer, 2> historyFbo_;
-    glm::ivec2 historySize_{}, historyInput_{};
-    glm::mat4 historyView_{1};
-    glm::dvec3 historyOrigin_{};
-    unsigned historyFrame_ = 0;
     gl::Texture hdrColor_, hdrDepth_;
     gl::Framebuffer hdrFbo_;
     glm::ivec2 targetSize_{0, 0};

@@ -34,10 +34,10 @@ public:
         const auto mark = [&](const GpuMesh& m, bool retiring = false) {
             const glm::ivec2 at = glm::ivec2(int(std::floor(m.origin.x / grid::kCellSize)),
                                              int(std::floor(m.origin.z / grid::kCellSize))) - lo;
-            if (at.x >= 0 && at.y >= 0 && at.x < kSize && at.y < kSize) bits_[std::size_t(at.y * kSize + at.x)] = retiring ? 0x100u : (0x100u | m.farMask(now));
+            if (at.x >= 0 && at.y >= 0 && at.x < kSize && at.y < kSize) bits_[std::size_t(at.y * kSize + at.x)] = (m.groundIndices != 0 ? 0x100u : 0u) | (retiring ? 0u : m.farMask(now));
         };
         for (const auto& [key, m] : cells.leaving()) mark(m);
-        for (const auto& [key, retired] : cells.retiring()) mark(retired.mesh, true);
+        for (const auto& [key, retired] : cells.retiring()) mark(retired, true);
         for (const auto& [key, m] : cells.cells()) mark(m);
         glTextureSubImage2D(texture_.get(), 0, 0, 0, kSize, kSize, GL_RED_INTEGER, GL_UNSIGNED_SHORT, bits_.data());
         glBindTextureUnit(kUnit, texture_.get());

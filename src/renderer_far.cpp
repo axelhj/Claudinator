@@ -28,13 +28,17 @@ void Renderer::resizeTarget(glm::ivec2 size) {
     targetSize_ = size;
 
     GLuint id = 0;
-    glCreateTextures(GL_TEXTURE_2D_MULTISAMPLE, 1, &id);
+    glCreateTextures(GL_TEXTURE_2D, 1, &id);
     hdrColor_ = gl::Texture(id);
-    glTextureStorage2DMultisample(id, kMsaaSamples, GL_RGBA16F, size.x, size.y, GL_TRUE);
+    glTextureStorage2D(id, 1, GL_R11F_G11F_B10F, size.x, size.y);
+    glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    glCreateTextures(GL_TEXTURE_2D_MULTISAMPLE, 1, &id);
+    glCreateTextures(GL_TEXTURE_2D, 1, &id);
     hdrDepth_ = gl::Texture(id);
-    glTextureStorage2DMultisample(id, kMsaaSamples, GL_DEPTH_COMPONENT32F, size.x, size.y, GL_TRUE);
+    glTextureStorage2D(id, 1, GL_DEPTH_COMPONENT32F, size.x, size.y);
+    glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
     glCreateFramebuffers(1, &id);
     hdrFbo_ = gl::Framebuffer(id);
@@ -51,17 +55,13 @@ float Renderer::FarVisual::weight(double now) const {
     return float(glm::smoothstep(0.0, kFarFadeSeconds, now - changedAt));
 }
 
-terrain::GroundSource Renderer::groundAt(glm::dvec3 at, int minimumLevel) const {
-    const FarVisual* finest = nullptr;
-    for (const auto& [key, visual] : far_) {
-        if (visual.tile.level < minimumLevel || (finest && finest->tile.level <= visual.tile.level)) continue;
-        const auto relative = glm::dvec2(at.x, at.z) - visual.tile.origin();
-        const double size = world::kFarTile[std::size_t(visual.tile.level)];
-        if (relative.x >= 0.0 && relative.y >= 0.0 && relative.x < size && relative.y < size)
-            finest = &visual;
+bool Renderer::hasFarGround(glm::dvec3 at) const {
+    for (int level = 0; level < int(world::kFarTile.size()); ++level) {
+        const auto xy = tileAt({at.x, at.z}, level);
+        const auto tile = far_.find(world::FarTile{level, xy.x, xy.y}.key());
+        if (tile != far_.end() && !tile->second.leaving && tile->second.mesh.groundIndices) return true;
     }
-    return finest ? terrain::GroundSource{finest->mesh.ground, finest->mesh.origin, finest->weight(now_)}
-                  : terrain::GroundSource{};
+    return false;
 }
 
 void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
@@ -69,7 +69,6 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
     if (const auto it = far_.find(tile.key()); it != far_.end()) {
         auto& current = it->second;
         if (current.leaving) {
-            farUploads_ += morphGpuGround(current.mesh, {current.mesh.ground, current.mesh.origin, current.weight(now_)});
             current.changedAt = now_;
             current.leaving = false;
         }
@@ -77,9 +76,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
     }
     const auto o = tile.origin();
     const glm::dvec3 origin{o.x, 0.0, o.y};
-    const auto source = groundAt(origin, tile.level + 1);
     auto gpu = makeGpuMesh(mesh, origin, tile.level, true);
-    const auto morphBytes = morphGpuGround(gpu, source);
     GLuint query;
     glCreateQueries(GL_ANY_SAMPLES_PASSED_CONSERVATIVE, 1, &query);
     const bool translucent = std::any_of(mesh.vertices.begin(), mesh.vertices.end(), [](const PackedVertex& v) {
@@ -87,7 +84,7 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
         return m == Material::Fence || m == Material::CarGlass || m == Material::Impostor;
     });
     far_.emplace(tile.key(), FarVisual{tile, std::move(gpu), now_, gl::Query(query), translucent});
-    farUploads_ += mesh.bytes() + morphBytes;
+    farUploads_ += mesh.bytes();
     farCoverageChanged_ = true;
 }
 
@@ -95,11 +92,6 @@ void Renderer::evictFar(std::uint64_t key) {
     const auto it = far_.find(key);
     if (it == far_.end() || it->second.leaving) return;
     auto& current = it->second;
-    const terrain::GroundSource from{current.mesh.ground, current.mesh.origin, current.weight(now_)};
-    auto parent = groundAt(current.mesh.origin, current.tile.level + 1);
-    parent.weight = 1.0f;
-    if (parent.surface) farUploads_ += morphGpuGround(current.mesh, from, parent);
-    else farUploads_ += morphGpuGround(current.mesh, from);
     current.changedAt = now_;
     current.leaving = true;
 }
@@ -208,12 +200,11 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         gather(cells_.cells(), 1);
         gather(cells_.leaving(), 2);
     }
-    for (const auto& [key, retired] : cells_.retiring()) {
-        const auto& mesh = retired.mesh;
+    for (const auto& [key, mesh] : cells_.retiring()) {
         if (cull::visible(frustum, mesh.bounds.offset(glm::vec3(mesh.origin - origin)))) {
-            fading.push_back({1, &mesh, retired.weight(now_), true});
+            fading.push_back({1, &mesh, 1.0f, true});
             ++drawn;
-            triangles += mesh.groundPatch->mesh.indices.size() / 3;
+            triangles += mesh.groundIndices / 3;
         }
     }
     if (fading.empty()) return;
@@ -313,13 +304,11 @@ void Renderer::drawFar(const glm::mat4& viewProj, const cull::Frustum& frustum, 
         const GLint farMask = glGetUniformLocation(program, "uFarMask");
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint farLevel = glGetUniformLocation(program, "uFarTileLevel");
-        const GLint morph = glGetUniformLocation(program, "uTerrainMorph");
         glUniform2iv(glGetUniformLocation(program, "uFarTileOrigins"), GLsizei(farOrigins_.size()), glm::value_ptr(farOrigins_[0]));
         for (const auto& [distance, visual] : visible) {
             const auto& mesh = visual->mesh;
             glUniform3i(farMask, mask.x, mask.y, visual->tile.level + 1);
             glUniform1i(farLevel, visual->overlapping ? visual->tile.level : -1);
-            glUniform1f(morph, visual->weight(now_));
             glUniform1f(glGetUniformLocation(program, "uFarOpacity"),
                         visual->leaving ? 1.0f - visual->weight(now_) : visual->weight(now_));
             glUniform1i(glGetUniformLocation(program, "uTransitionSide"), visual->leaving ? 1 : 0);
@@ -334,7 +323,6 @@ void Renderer::drawFar(const glm::mat4& viewProj, const cull::Frustum& frustum, 
         glUniform1i(farLevel, -1);
         glUniform1f(glGetUniformLocation(program, "uFarOpacity"), 1.0f);
         glUniform1i(glGetUniformLocation(program, "uTransitionSide"), -1);
-        glUniform1f(morph, -1.0f);
     };
                                                                                            
     if (alphaPhase_ >= 0) { draw(pbr_.get()); return; }
@@ -350,4 +338,16 @@ void Renderer::drawFar(const glm::mat4& viewProj, const cull::Frustum& frustum, 
     draw(solid);
     glDepthFunc(GL_GREATER);
     glDepthMask(GL_TRUE);
+    if (!farAlphaOnly_) {
+        // Only fill pixels that still have clear depth after drawing the current terrain.
+        // Old hills cannot poke through the incoming surface, regardless of height error.
+        ocean_.copyDepth(hdrFbo_.get(), targetSize_);
+        glBindTextureUnit(11, ocean_.depth());
+        const GLuint backup = pbr_.get();
+        glUseProgram(backup);
+        glUniform3fv(glGetUniformLocation(backup, "uTint"), 1, glm::value_ptr(tint));
+        glUniform1i(glGetUniformLocation(backup, "uGroundBackup"), 1);
+        draw(backup);
+        glUniform1i(glGetUniformLocation(backup, "uGroundBackup"), 0);
+    }
 }

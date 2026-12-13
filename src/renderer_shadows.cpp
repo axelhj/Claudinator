@@ -62,7 +62,7 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
                                                                glm::dvec3 renderOrigin) {
     // At a steady view only caster animation changes. Keep the matching matrix and map
     // together between refreshes; turns, translations and origin rebases refresh immediately.
-    if (sceneScale_ < 8 && now_ >= shadowTime_ && now_ - shadowTime_ < 1.0 / 30.0 &&
+    if (treeDetail_.farDistance() < gen::kTreeFar * .98f && now_ >= shadowTime_ && now_ - shadowTime_ < 1.0 / 30.0 &&
         shadowLens_ == glm::vec2(aspect, camera.fovY) && renderOrigin == shadowOrigin_ && glm::distance(eye_, shadowEye_) < .3f &&
         glm::dot(camera.forward(), shadowForward_) > .9999f) return cachedShadow_;
     shadowLens_ = {aspect, camera.fovY};

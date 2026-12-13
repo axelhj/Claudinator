@@ -1,18 +1,18 @@
 #version 460 core
-layout(binding = 0) uniform sampler2DMS uRepresentation[3];
-layout(binding = 3) uniform usampler2DMS uIdentity[3];
-layout(binding = 6) uniform sampler2DMS uRepresentationDepth[3];
+layout(binding = 0) uniform sampler2D uRepresentation[3];
+layout(binding = 3) uniform usampler2D uIdentity[3];
+layout(binding = 6) uniform sampler2D uRepresentationDepth[3];
 layout(location = 0) out vec4 oColor;
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     vec4 colour[3];
     float depth[3];
     uint id[3];
-    for (int i = 0; i < 3; ++i) id[i] = texelFetch(uIdentity[i], pixel, gl_SampleID).r;
+    for (int i = 0; i < 3; ++i) id[i] = texelFetch(uIdentity[i], pixel, 0).r;
     if ((id[0] | id[1] | id[2]) == 0u) discard;
     for (int i = 0; i < 3; ++i) {
-        colour[i] = texelFetch(uRepresentation[i], pixel, gl_SampleID);
-        depth[i] = texelFetch(uRepresentationDepth[i], pixel, gl_SampleID).r;
+        colour[i] = texelFetch(uRepresentation[i], pixel, 0);
+        depth[i] = texelFetch(uRepresentationDepth[i], pixel, 0).r;
     }
     // Complementary representations share coverage but keep their own surface depths.
     float weight[3];

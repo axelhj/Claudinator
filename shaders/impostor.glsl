@@ -9,7 +9,7 @@ layout(binding = 6) uniform sampler2DArray uImpostorAlbedo;
 layout(binding = 7) uniform sampler2DArray uImpostorNormal;                      
 
 bool impostorKeep(uint layer, vec2 uv, out vec4 albedo) {
-    albedo = texture(uImpostorAlbedo, vec3(uv, float(layer)));
+    albedo = texture(uImpostorAlbedo, vec3(uv, float(layer)), -0.35);
     albedo.rgb /= max(albedo.a, 1e-3);
     float lod = textureQueryLod(uImpostorAlbedo, uv).x;
     return albedo.a >= max(0.5 - 0.05 * lod, 0.38);

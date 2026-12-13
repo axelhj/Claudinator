@@ -16,7 +16,7 @@ class Materials {
 public:
     static constexpr int kSize = 512;                                                    
     static constexpr int kLevels = 10;
-    static constexpr int kLeafVariants = 4, kLeafLayers = 2 + 5 * kLeafVariants;
+    static constexpr int kLeafVariants = 4, kLeafLayers = 2 + 6 * kLeafVariants;
     static constexpr int kLeafSize = 1024, kLeafLevels = 11;                                       
 
                                                                    
