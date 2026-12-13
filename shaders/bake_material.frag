@@ -99,7 +99,13 @@ Surface material(int id, vec2 p) {
         vec3 grass = vec3(0.10, 0.16, 0.05), dirt = vec3(0.15, 0.14, 0.08);
         s.albedo = mix(grass, dirt, 0.4 * smoothstep(0.3, 0.8, patches)) * (0.8 + 0.4 * fine);
         s.roughness = 0.95;
-        s.height = 0.006 * fine;
+        // Periodic, overlapping blade ridges share height, pigment and root occlusion.
+        vec2 bent = p + vec2(0.16 * patches, 0.11 * fine);
+        float blades = max(noise(bent, ivec2(130, 23), 12), noise(bent.yx, ivec2(97, 19), 13));
+        float crown = smoothstep(0.36, 0.83, blades);
+        s.height = 0.036 * patches + 0.026 * crown + 0.008 * fine;
+        s.ao = mix(0.57, 1.0, 0.72 * crown + 0.28 * patches);
+        s.albedo *= mix(vec3(0.61, 0.76, 0.64), vec3(1.09, 1.14, 0.92), crown);
     } else if (id == ASPHALT) {
         float binder = fbm(p, 16, 20), grit = noise(p, 512, 30);
         float stone = smoothstep(0.62, 0.88, noise(p, 192, 31));

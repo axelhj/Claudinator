@@ -161,7 +161,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float dry = smoothstep(0.45, 0.74, moisture);
     float lush = 1.0 - smoothstep(0.29, 0.55, moisture);
     grass *= mix(vec3(1.0), vec3(0.83, 1.16, 0.85), lush);
-    grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.63 * dry);
+    grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.63 * dry * (1.0 - park));
                                                                                
     float span = max(pixelSpan.x, pixelSpan.y);
     float belt = terrainNoise(r2 * world / 1100.0 + 15.0, noiseSpan / 1100.0);
@@ -185,7 +185,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     grass = mix(grass, aerialPark, park * smoothstep(5.0, 40.0, span));
     float bare = smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
-    grass = mix(grass, earth, bare);
+    grass = mix(grass, earth, bare * (1.0 - park));
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
                                                                                          

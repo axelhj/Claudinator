@@ -208,7 +208,7 @@ void shadeMain() {
 #endif
     if (uMidTree) {
         // Vertex colours already contain the lower-card canopy shadow. No calculated lighting.
-        vec3 pigment = leaf ? vec3(0.32, 0.40, 0.21) : vec3(0.24, 0.18, 0.12);
+        vec3 pigment = leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
         vec3 colour = vColor * pigment * leafShade;
         vec3 ray = vWorldPos - uCameraPos;
         float fog = fogAmount(uCameraPos, vWorldPos);
@@ -321,6 +321,8 @@ void shadeMain() {
     const vec3 kWrap = vec3(0.5, 0.25, 0.18);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     float shadow = leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
+    // Sunlight scattered through the crown softens self-shadow on leaves.
+    if (leaf && (vWindowId & 15u) != 4u) shadow = mix(0.26, 1.0, shadow);
     if ((uDebugOff & 1u) != 0u) shadow = 1.0;
     shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;

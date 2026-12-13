@@ -107,7 +107,7 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
                                                                               
     constexpr std::uint32_t kFaceEye = 64u;
     const bool billboard = lod == 1;
-    const float h = r.uniform(0.34f, 0.5f), w = billboard ? 0.82f : 0.64f;
+    const float h = r.uniform(0.23f, 0.36f), w = billboard ? 0.82f : 0.64f;
     const glm::vec3 root(0, -0.05f, 0), tip(0, h, 0);
     const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
     for (int k = 0; k < (billboard ? 1 : 3); ++k) {

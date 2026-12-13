@@ -22,7 +22,7 @@ void main() {
     float shade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (shade <= 0.0 || foliageAlpha < 0.5) discard;
     // Match the inexpensive middle-tree palette, independent of edge-facing normals.
-    vec3 pigment = leaf ? vec3(0.32, 0.40, 0.21) : vec3(0.24, 0.18, 0.12);
+    vec3 pigment = leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
     float canopy = leaf ? mix(0.65, 1.0, smoothstep(-0.4, 0.6, vNormal.y)) : 1.0;
     vec3 base = vColor * pigment * shade * canopy;
     vec3 n = normalize(uBakeView * normalize(vNormal));

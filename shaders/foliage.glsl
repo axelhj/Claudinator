@@ -19,6 +19,7 @@ uint foliageHash(uint x) {
     return x;
 }
 float foliageRand(uint h, uint salt) { return float(foliageHash(h ^ (salt * 0x9e3779b9u))) / 4294967296.0; }
+const vec3 kCanopyPigment = vec3(0.25, 0.32, 0.16);
 uniform bool uMidTree = false;
 float foliageAlpha = 1.0;
 float leafCoverage(float opacity) { foliageAlpha *= clamp(opacity, 0.0, 1.0); return 1.0; }
@@ -186,7 +187,12 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.62);              
     if (kind == 2u) return frondCard(uv, pixel);
     if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.5);             
-    if (kind == 4u) return bladesCard(seed, uv, pixel);
+    if (kind == 4u) {
+        if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
+        vec2 blade = texture(uLeaves, vec3(uv, float(2 + 4 * kLeafVariants + int(seed & 3u)))).rg;
+        foliageAlpha *= smoothstep(0.12, 0.55, blade.g);
+        return 1.5 * blade.r / max(blade.g, 1e-3);
+    }
     if (kind == 5u) return mossCard(seed, uv, pixel);
     if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.6);                 
     if (kind == 7u) return bakedCard(3, seed, uv, pixel, 5.0, 0.4, 0.5);               
