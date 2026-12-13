@@ -82,7 +82,7 @@ float fogAmount(vec3 camPos, vec3 worldPos) {
                                                                                           
     float mean = dy < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
     float low = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean;
-    float high = 7.0e-5 * exp(-max(0.5 * (camPos.y + worldPos.y), 0.0) / 1700.0);
+    float high = 7.3e-5 * exp(-max(0.5 * (camPos.y + worldPos.y), 0.0) / 1700.0);
     float optical = (low + high) * max(dist - 220.0, 0.0);
     return 1.0 - exp(-optical);
 }
