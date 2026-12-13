@@ -102,7 +102,17 @@ std::array<glm::ivec2, world::kFarTile.size()> Renderer::prepareFarCoverage() {
     constexpr int levels = int(world::kFarTile.size());
     if (std::erase_if(far_, [&](const auto& entry) {
             const auto& tile = entry.second;
-            return tile.leaving && now_ - tile.changedAt >= kFarFadeSeconds;
+            if (!tile.leaving || now_ - tile.changedAt < kFarFadeSeconds) return false;
+            const auto lo = tile.tile.origin();
+            const auto hi = lo + world::kFarTile[std::size_t(tile.tile.level)];
+            for (const auto& [key, replacement] : far_) {
+                const auto at = replacement.tile.origin();
+                if (replacement.tile.level < tile.tile.level && !replacement.leaving &&
+                    replacement.weight(now_) < 1.0f &&
+                    glm::all(glm::greaterThanEqual(at, lo)) && glm::all(glm::lessThan(at, hi)))
+                    return false;
+            }
+            return true;
         }) > 0) farCoverageChanged_ = true;
 
     if (farCoverageChanged_) {
@@ -262,6 +272,9 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
     std::sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     const auto draw = [&](GLuint program) {
         glUseProgram(program);
+        glUniform1i(glGetUniformLocation(program, "uFadeMode"), 0);
+        glUniform1f(glGetUniformLocation(program, "uCellOpacity"), 1.0f);
+        glUniform1i(glGetUniformLocation(program, "uTransitionSide"), -1);
         const GLint farMask = glGetUniformLocation(program, "uFarMask");
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint farLevel = glGetUniformLocation(program, "uFarTileLevel");
@@ -272,6 +285,9 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
             glUniform3i(farMask, mask.x, mask.y, visual->tile.level + 1);
             glUniform1i(farLevel, visual->overlapping ? visual->tile.level : -1);
             glUniform1f(morph, visual->weight(now_));
+            glUniform1f(glGetUniformLocation(program, "uFarOpacity"),
+                        visual->leaving ? 1.0f - visual->weight(now_) : visual->weight(now_));
+            glUniform1i(glGetUniformLocation(program, "uTransitionSide"), visual->leaving ? 1 : 0);
             glUniform3fv(offset, 1, glm::value_ptr(glm::vec3(mesh.origin - origin)));
             glVertexArrayVertexBuffer(vao_.get(), 0, mesh.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mesh.buffer.get());
@@ -279,6 +295,8 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         }
         glUniform3i(farMask, 0, 0, 0);
         glUniform1i(farLevel, -1);
+        glUniform1f(glGetUniformLocation(program, "uFarOpacity"), 1.0f);
+        glUniform1i(glGetUniformLocation(program, "uTransitionSide"), -1);
         glUniform1f(morph, -1.0f);
     };
                                                                                            

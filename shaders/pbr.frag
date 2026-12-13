@@ -46,7 +46,6 @@ uniform mat4 uShadowMatrix[kCascades];
 uniform float uShadowFar[kCascades];                                          
 uniform float uShadowTexel[kCascades];                             
 layout(location = 0) out vec4 oColor;
-#include "alpha.glsl"
 float sampleCascade(int i, vec3 pos, vec3 n) {
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
     vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
@@ -84,6 +83,7 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     return mat3(t * invMax, b * invMax, n);
 }
 #include "terrain.glsl"
+#include "alpha.glsl"
 void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     vec3 dp1 = dFdx(p), dp2 = dFdy(p);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
@@ -165,6 +165,7 @@ void shadeMain() {
     }
 #endif
     fragmentAlpha *= farTileOpacity(vWorldPos.xz + uRenderOrigin, vMaterial == kGroundMaterial);
+    fragmentPhase = transitionPhase();
     if (vMaterial == kGroundMaterial) {
         if (uFadeMode == 2 || uFadeMode == 4) discard;
     } else fragmentAlpha *= lodOpacity(vFade) * uCellOpacity;
@@ -175,6 +176,7 @@ void shadeMain() {
             if (vMaterial == kGroundMaterial && cover != 0u) discard;
             cover &= 255u;
             fragmentAlpha *= 1.0 - float(cover) / 255.0;
+            if (cover != 0u) fragmentPhase = 1 + max(farTilePhase, 0);
         }
     }
     if (vMaterial == kFenceMaterial) {
@@ -186,12 +188,14 @@ void shadeMain() {
     if (impostor) {
         vec3 ray = uCameraPos - vWorldPos;
         fragmentAlpha *= (1.0 - treeCanopyBlend(length(ray))) * impostorOpacity(vWindowId, normalize(ray));
+        fragmentPhase += int(vWindowId & 1u);
         if (!impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     }
     bool leaf = vMaterial == kLeavesMaterial;
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
-    fragmentAlpha *= foliageAlpha;
+    // Leaves are opaque cutouts, not translucent layers of green mist.
+    if (leaf && foliageAlpha < 0.5) discard;
     alphaPartition();
     if (leaf && uMidTree) {
         // Sparse cards lack the detailed canopy's self-shadowing. Keep cluster contrast.

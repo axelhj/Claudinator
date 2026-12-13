@@ -227,6 +227,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             const bool glass = part == 2;
             if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
                 continue;
+            glUniform1i(loc.transitionSide, fadeMode == 2 ? 1 : fadeMode == 1 ? 0 : -1);
             glUniform1f(loc.cellOpacity, cellOpacity);
             glUniform1i(loc.midTree, tree && lod == 1);
             glUniform1i(loc.fadeMode, mode);
@@ -253,7 +254,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uFadeMode"),
                         glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange"),
                         glGetUniformLocation(p, "uPlantVisibility"), glGetUniformLocation(p, "uMidTree"),
-                        glGetUniformLocation(p, "uCellOpacity")};
+                        glGetUniformLocation(p, "uCellOpacity"), glGetUniformLocation(p, "uTransitionSide")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
     const std::size_t bends = std::min(bends_.size(), kBends);
@@ -279,6 +280,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     glUniform1i(loc.fadeMode, 0);
     glUniform1i(loc.midTree, 0);
     glUniform1f(loc.cellOpacity, 1.0f);
+    glUniform1i(loc.transitionSide, -1);
     glUniform2f(loc.visibility, 0, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;

@@ -38,6 +38,7 @@ out vec3 vColor;
 flat out uint vMaterial;
 flat out uint vWindowId;
 flat out float vFade;
+flat out uint vTransitionId;
 
                                               
 vec3 octNormal(uint bits) {
@@ -49,6 +50,7 @@ vec3 octNormal(uint bits) {
 }
 
 void main() {
+    vTransitionId = 0u;
     vWindowId = aWindowId;
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
@@ -64,6 +66,9 @@ void main() {
         if (aMaterial == 19u) color *= skinTint();                       
     }
     if (uInstanced) {
+        uvec3 key = floatBitsToUint(iPosYaw.xyz + uOffset);
+        uint id = key.x * 0x9e3779b9u ^ key.z * 0x85ebca6bu ^ key.y;
+        vTransitionId = (id & 0x7fffffffu) | 1u;
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);

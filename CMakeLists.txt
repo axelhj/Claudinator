@@ -200,3 +200,20 @@ foreach(file IN LISTS TOWN_TEST_FILES)
 endforeach()
 add_test(NAME plan_benchmark COMMAND town_tests --test-suite=benchmark --duration)
 set_tests_properties(plan_benchmark PROPERTIES LABELS "benchmark" RUN_SERIAL TRUE)
+
+# Optional graphics regression; requires an OpenGL 4.6 context, no benchmark or visible window.
+option(TOWN_GPU_TESTS "Build GPU compositing regression checks" OFF)
+if(TOWN_GPU_TESTS)
+  add_executable(town_render_tests tests/render_transitions.cpp)
+  target_link_libraries(town_render_tests PRIVATE town_shader_source glad SDL3::SDL3-static)
+  target_compile_options(town_render_tests PRIVATE -Wall -Wextra -Werror
+    $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
+    "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
+  target_compile_definitions(town_render_tests PRIVATE
+    TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
+    TOWN_TEST_SHADER_DIR="${CMAKE_SOURCE_DIR}/tests/shaders"
+    $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+  target_link_options(town_render_tests PRIVATE -static)
+  add_test(NAME render_transitions COMMAND town_render_tests)
+  set_tests_properties(render_transitions PROPERTIES LABELS "gpu" RUN_SERIAL TRUE)
+endif()

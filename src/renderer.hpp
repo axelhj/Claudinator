@@ -157,8 +157,9 @@ private:
     void drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodTint);
     bool alphaPass_ = false;
     gl::Program alphaComposite_;
-    gl::Texture alphaColor_, alphaReveal_;
-    gl::Framebuffer alphaFbo_;
+    static constexpr int kAlphaPhases = 3;
+    std::array<gl::Texture, kAlphaPhases> alphaColor_, alphaIdentity_, alphaDepth_;
+    std::array<gl::Framebuffer, kAlphaPhases> alphaFbo_;
     void createShadowMap();
                                                                                                
     std::array<glm::mat4, shadow::kCascades> drawShadows(const Camera& camera, float aspect,
