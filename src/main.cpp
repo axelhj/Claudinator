@@ -125,6 +125,7 @@ bool run(const Options& opt) {
     auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
     for (long frame = 0; running && frame != opt.frames; frame += sceneVisible) {
+        const auto workStarted = std::chrono::steady_clock::now();
         World& world = game->world;
         Play& play = game->play;
         glm::vec2 mouseDelta{0.0f};
@@ -370,6 +371,9 @@ bool run(const Options& opt) {
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (sceneVisible && !menu.open && (opt.shot.empty() || street))
+            renderer.updateTreeDetail(std::chrono::duration<float, std::milli>(
+                std::chrono::steady_clock::now() - workStarted).count(), dt);
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);                          
         const bool streetDone = street && street->done();
         const bool mapReady = opt.act != "map" || game->map.captureReady();

@@ -191,18 +191,18 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const bool tree = gen::hasImpostor(g.model);
         const float cellOpacity = s.initialOpacity * (fadeMode == 1 ? weight : fadeMode == 2 ? 1.0f - weight : 1.0f);
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
-        if (shadowPass && tree && d > gen::kTreeFar) continue;
+        if (shadowPass && tree && d > 1000.0f) continue;
         if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
             continue;
         const float band = grassTuft ? 2.0f : shadowPass ? gen::kShadowFade : tree ? 35.0f : gen::kPlantFade;
-        const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : gen::kTreeNear) : gen::kPlantNear;
+        const float nearMesh = grassTuft ? 10.0f : tree ? (shadowPass ? gen::kShadowNear : treeNear_) : gen::kPlantNear;
         const bool thinTrees = tree && !shadowPass;
                                                                                         
                                                                                   
         const bool wantNear = !(shadowPass && tree) && (tree || s.lod == 0) && d < nearMesh + band;
-        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && far > gen::kTreeFar - band);
+        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && far > treeFar_ - band);
         const bool wantMid = (tree || s.lod < 2) && (s.lod > 0 || far > nearMesh - band || (shadowPass && tree)) &&
-                             (!thinTrees || d < gen::kTreeFar + band);
+                             (!thinTrees || d < treeFar_ + band);
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;                                               
@@ -232,7 +232,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             glUniform1i(loc.midTree, tree && lod == 1);
             glUniform1i(loc.fadeMode, mode);
             glUniform1f(loc.fade, weight);
-            const float edge = crossFar ? gen::kTreeFar : nearMesh;
+            const float edge = crossFar ? treeFar_ : nearMesh;
             glUniform2f(loc.fadeRange, edge - band, mode == 0 ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());

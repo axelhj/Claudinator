@@ -75,3 +75,9 @@ void Renderer::drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodT
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_GREATER);
 }
+
+void Renderer::updateTreeDetail(float cpuMs, float seconds) {
+    float gpuMs = 0;
+    for (float section : gpuTimer_.ms()) gpuMs += section;
+    treeDetail_.sample(std::max(cpuMs, gpuMs), seconds);
+}

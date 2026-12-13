@@ -198,14 +198,23 @@ void shadeMain() {
     if (leaf && foliageAlpha < 0.5) discard;
     alphaPartition();
     if (leaf && uMidTree) {
-        // Sparse cards lack the detailed canopy's self-shadowing. Keep cluster contrast.
-        leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4) * 0.78;
+        // Approximate canopy contrast; brightness is established by the cheap material below.
+        leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4);
     }
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
 #ifdef DEPTH_ONLY
     oColor = vec4(0.0);
     return;
 #endif
+    if (uMidTree) {
+        // Vertex colours already contain the lower-card canopy shadow. No calculated lighting.
+        vec3 pigment = leaf ? vec3(0.32, 0.40, 0.21) : vec3(0.24, 0.18, 0.12);
+        vec3 colour = vColor * pigment * leafShade;
+        vec3 ray = vWorldPos - uCameraPos;
+        float fog = fogAmount(uCameraPos, vWorldPos);
+        oColor = vec4(nightLight(mix(colour, fogRadiance(normalize(ray), length(ray)), fog)), 1.0);
+        return;
+    }
     vec3 geomN = normalize(vNormal);
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);

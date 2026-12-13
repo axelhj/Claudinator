@@ -1,4 +1,5 @@
 #include "gen/plants.hpp"
+#include "tree_detail.hpp"
 #include <doctest.h>
 #include <algorithm>
 #include <utility>
@@ -32,4 +33,28 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
         CAPTURE(largestGap);
         CHECK(largestGap < 0.25f);
     }
+}
+
+TEST_CASE("tree quality responds to sustained work time and recovers without threshold jumps") {
+    TreeDetail detail;
+    CHECK(detail.farDistance() == 850);
+    detail.sample(80, 1.f / 60);
+    CHECK(detail.farDistance() > 840);
+    for (int i = 0; i < 1200; ++i) detail.sample(40, 1.f / 60);
+    const float stressed = detail.farDistance();
+    CHECK(stressed >= 297);
+    CHECK(stressed < 500);
+    CHECK(detail.nearDistance() >= 51);
+    detail.sample(5, 1.f / 60);
+    CHECK(detail.farDistance() < stressed + 1);
+    for (int i = 0; i < 3600; ++i) detail.sample(5, 1.f / 60);
+    CHECK(detail.farDistance() > 849);
+}
+TEST_CASE("tree quality ignores stalls and holds its hysteresis band") {
+    TreeDetail detail;
+    detail.sample(1000, 1);
+    detail.sample(-1, .01f);
+    CHECK(detail.farDistance() == 850);
+    for (int i = 0; i < 600; ++i) detail.sample(10, 1.f / 60);
+    CHECK(detail.farDistance() == 850);
 }

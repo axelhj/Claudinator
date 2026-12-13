@@ -87,7 +87,6 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             const glm::vec3 delta = glm::clamp(eye_, bounds.min, bounds.max) - eye_;
             visible.emplace_back(glm::dot(delta, delta), &m);
         }
-                                                            
         std::stable_sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         for (const auto& [distance, mesh] : visible) {
             const GpuMesh& m = *mesh;
@@ -293,6 +292,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     if (width <= 0 || height <= 0) return;              
     resizeTarget({width, height});
     gpuTimer_.begin();
+    plants_.setTreeDetail(treeDetail_.nearDistance(), treeDetail_.farDistance());
     std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
     const glm::vec4 day(daylight_.light, daylight_.night, daylight_.glow, 0.0f);
     glNamedBufferSubData(daylightBlock_.get(), 0, sizeof(day), &day);

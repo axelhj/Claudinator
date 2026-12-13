@@ -29,6 +29,7 @@ inline constexpr double kLodFadeSeconds = 0.6;
 
 class Instancing {
 public:
+    void setTreeDetail(float near, float far) { treeNear_ = near; treeFar_ = far; }
     void init();                                        
                                                                                             
                                                                                            
@@ -64,6 +65,7 @@ public:
     void drawModel(gen::Model m, int lod, const gl::Program& program) const;
 
 private:
+    float treeNear_ = gen::kTreeNear, treeFar_ = gen::kTreeFar;
     std::vector<glm::dvec3> hidden_;
     std::vector<phys::BushBend> bends_;
     struct Set {

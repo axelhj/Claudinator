@@ -36,7 +36,9 @@ public:
     void begin() {
         if (!ready_) return;
         Slot& s = slots_[std::size_t(frame_++ % kLag)];
-        if (s.marks > 0) {                                    
+        GLint available = GL_FALSE;
+        if (s.marks > 0) glGetQueryObjectiv(s.queries[std::size_t(s.marks)], GL_QUERY_RESULT_AVAILABLE, &available);
+        if (s.marks > 0 && available) {
             ms_.fill(0.0f);
             GLuint64 prev = 0, t = 0;
             glGetQueryObjectui64v(s.queries[0], GL_QUERY_RESULT, &prev);

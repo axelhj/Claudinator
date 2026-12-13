@@ -10,6 +10,7 @@
 #pragma once
 
 #include "camera.hpp"
+#include "tree_detail.hpp"
 #include "cell_meshes.hpp"
 #include "cull.hpp"
 #include "daylight.hpp"
@@ -109,6 +110,7 @@ public:
     void setParticles(const std::vector<fx::Particle>& p) { particles_.set(p); }
                                      
     void setPlazaHeight(double y);
+    void updateTreeDetail(float cpuMs, float seconds);
                                                                              
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8 };
     void setDebugOff(unsigned mask) { debugOff_ = mask; }
@@ -220,6 +222,7 @@ private:
     double now_ = 0.0;                                  
     double envRefreshed_ = -1e9;                                                            
     static constexpr double kEnvRefreshSeconds = 0.5;
+    TreeDetail treeDetail_;
     Instancing plants_;
     Impostors impostors_;                                                        
     bool plantsReady_ = false;
