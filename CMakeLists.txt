@@ -143,7 +143,7 @@ target_link_libraries(townlib PUBLIC town_stream Jolt)
 town_options(townlib)
 
 add_library(town_render STATIC
-    src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
+    src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_alpha.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
     src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp
     src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp src/skinned.cpp)
 target_link_libraries(town_render PUBLIC town_generation glad stb PRIVATE town_shader_source)

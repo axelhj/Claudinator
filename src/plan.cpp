@@ -120,11 +120,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
             if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
-    station_ = placeStation(island_, plots_);
-    if (station_) plots_[std::size_t(station_->plot)].news = true;
-    reserveParking(plots_, island_, &rail_, &roads_);
-    for (std::uint32_t i = 0; i < plots_.size(); ++i)
-        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     std::erase_if(tracks_, [&](const Track& t) {                                               
         return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0); });
     });
@@ -142,6 +137,12 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     nodeCrossings(roads_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
+    std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfHighways(p, roads_); });
+    station_ = placeStation(island_, plots_);
+    if (station_) plots_[std::size_t(station_->plot)].news = true;
+    reserveParking(plots_, island_, &rail_, &roads_);
+    for (std::uint32_t i = 0; i < plots_.size(); ++i)
+        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
                                                                                         

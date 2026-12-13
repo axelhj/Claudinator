@@ -24,7 +24,7 @@ uniform vec3 uEye;
                                                                                                
                                                                                              
                                     
-uniform int uDither;
+uniform int uFadeMode;
 uniform float uFade;
 uniform float uTerrainMorph = -1.0;
 uniform vec2 uFadeRange;
@@ -54,7 +54,7 @@ void main() {
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
         float morph = uTerrainMorph >= 0.0 ? uTerrainMorph :
-                      (uDither == 1 || uDither == 3) ? uFade : 1.0;
+                      (uFadeMode == 1 || uFadeMode == 3) ? uFade : 1.0;
         pos.y = mix(uintBitsToFloat(aWindowId), pos.y, morph);
         vWindowId = 0u;
     }
@@ -67,7 +67,7 @@ void main() {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
-            if (((uDither == 1 || uDither == 3) && vFade <= 0.0) || ((uDither == 2 || uDither == 4) && vFade >= 1.0)) {
+            if (((uFadeMode == 1 || uFadeMode == 3) && vFade <= 0.0) || ((uFadeMode == 2 || uFadeMode == 4) && vFade >= 1.0)) {
                 gl_Position = vec4(0.0);
                 return;
             }

@@ -36,25 +36,40 @@ bool usable(const terrain::Island& land, const Plot& p) {
 
 }              
 
-bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
-    const auto half = parkingHalf(p);
-    for (const auto& road : net.roads) for (std::size_t k = 1; k < road.pts.size(); ++k) {
-        const auto a = road.pts[k-1], b = road.pts[k];
-        if (segmentDistance(p.centre, a, b) > glm::length(half) + road.halfCorridor() + 1) continue;
-        const auto local = [&](glm::dvec2 q) { const auto d = q - p.centre;
-            return glm::dvec2(glm::dot(d, p.right()), glm::dot(d, p.front)); };
-        const auto first = local(a), delta = local(b) - first;
-        const auto bound = half + road.halfCorridor() + .25;
-        double lo = 0, hi = 1;
-        bool overlap = true;
-        for (int axis = 0; axis < 2; ++axis) {
-            if (std::abs(delta[axis]) < 1e-9) { overlap = overlap && std::abs(first[axis]) <= bound[axis]; continue; }
-            const double u = (-bound[axis] - first[axis]) / delta[axis], v = (bound[axis] - first[axis]) / delta[axis];
-            lo = std::max(lo, std::min(u,v)); hi = std::min(hi, std::max(u,v));
+static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, bool highwaysOnly) {
+    for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
+        const auto& road = net.roads[ri];
+        if (highwaysOnly && road.kind != RoadKind::Highway) continue;
+        const double reach = glm::length(half) + road.halfCorridor() + 1.0;
+        if (ri < net.bounds.size()) {
+            const auto& box = net.bounds[ri];
+            if (glm::any(glm::lessThan(p.centre + reach, box.lo)) ||
+                glm::any(glm::greaterThan(p.centre - reach, box.hi))) continue;
         }
-        if (overlap && lo <= hi) return false;
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const auto a = road.pts[k-1], b = road.pts[k];
+            if (segmentDistance(p.centre, a, b) > glm::length(half) + road.halfCorridor() + 1) continue;
+            const auto local = [&](glm::dvec2 q) { const auto d = q - p.centre;
+                return glm::dvec2(glm::dot(d, p.right()), glm::dot(d, p.front)); };
+            const auto first = local(a), delta = local(b) - first;
+            const auto bound = half + road.halfCorridor() + .25;
+            double lo = 0, hi = 1;
+            bool overlap = true;
+            for (int axis = 0; axis < 2; ++axis) {
+                if (std::abs(delta[axis]) < 1e-9) { overlap = overlap && std::abs(first[axis]) <= bound[axis]; continue; }
+                const double u = (-bound[axis] - first[axis]) / delta[axis], v = (bound[axis] - first[axis]) / delta[axis];
+                lo = std::max(lo, std::min(u,v)); hi = std::min(hi, std::max(u,v));
+            }
+            if (overlap && lo <= hi) return false;
+        }
     }
     return true;
+}
+bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
+    return clearOfRoads(p, net, parkingHalf(p), false);
+}
+bool plotClearOfHighways(const Plot& p, const RoadNet& net) {
+    return clearOfRoads(p, net, p.size * 0.5, true);
 }
 void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const Railway* rail, const RoadNet* roads) {
     std::unordered_map<int, glm::dvec2> squares;

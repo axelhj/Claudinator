@@ -4,6 +4,6 @@
                                                                                               
                                                                                   
                                                                                  
-layout(early_fragment_tests) in;
+// Alpha fragments must be rejected before depth writes.
 #define EARLY_DEPTH
 #include "pbr.frag"

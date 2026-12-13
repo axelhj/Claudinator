@@ -76,7 +76,7 @@ private:
     };
     void applyHidden(Set& s) const;
     struct Locations {
-        GLint offset, dither, fade, fadeRange, visibility;
+        GLint offset, fadeMode, fade, fadeRange, visibility;
     };
     struct ModelMesh {
         gl::Buffer buffer;                                                
@@ -88,7 +88,7 @@ private:
     static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
                                                                                              
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
-                 bool shadowPass, const Locations& loc, int dither, float weight, Only only,
+                 bool shadowPass, const Locations& loc, int fadeMode, float weight, Only only,
                  Counts& counts) const;
 
                                                      

@@ -246,6 +246,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         const auto spans = bridgeReservations(plan, lo, hi);
         std::erase_if(out.plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
+            if (!plotClearOfHighways(p, plan.roads())) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);

@@ -19,9 +19,8 @@ uint foliageHash(uint x) {
     return x;
 }
 float foliageRand(uint h, uint salt) { return float(foliageHash(h ^ (salt * 0x9e3779b9u))) / 4294967296.0; }
-float foliageDither() {                               
-    return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-}
+float foliageAlpha = 1.0;
+float leafCoverage(float opacity) { foliageAlpha *= clamp(opacity, 0.0, 1.0); return 1.0; }
 
                                                                                               
                                                                                        
@@ -30,7 +29,7 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
     vec2 p = uv * 2.0 - 1.0;
     float disc = 1.0 - smoothstep(0.75, 1.0, length(p));
     float far = smoothstep(0.35, 0.7, pixel * cells / len * 0.62);                               
-    if (far >= 1.0) return foliageDither() < cover * disc ? 1.0 : 0.0;
+    if (far >= 1.0) return leafCoverage(cover * disc);
                                                                                             
     if (length(p) > 0.88 + 2.0 * len / cells) return 0.0;
     vec2 q = uv * cells, base = floor(q), f = q - base;
@@ -55,15 +54,15 @@ float leafCard(uint seed, vec2 uv, float pixel, float cells, float len, float wi
                 }
             }
         }
-    if (far > 0.0 && foliageDither() < far) return foliageDither() < cover * disc ? 1.0 : 0.0;
-    return shade;
+    foliageAlpha *= mix(shade > 0.0 ? 1.0 : 0.0, cover * disc, far);
+    return mix(max(shade, 0.01), 1.0, far);
 }
 
                                                                                          
                                                                                         
 float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per, float cover, float wrap) {
     float far = smoothstep(0.35, 0.7, pixel / len * 0.62);
-    if (far >= 1.0) return foliageDither() < cover ? 1.0 : 0.0;
+    if (far >= 1.0) return leafCoverage(cover);
     vec2 base = floor(q), f = q - base;
     float shade = 0.0;
     for (int j = -1; j <= 1; ++j)
@@ -84,8 +83,8 @@ float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per,
                 }
             }
         }
-    if (far > 0.0 && foliageDither() < far) return foliageDither() < cover ? 1.0 : 0.0;
-    return shade;
+    foliageAlpha *= mix(shade > 0.0 ? 1.0 : 0.0, cover, far);
+    return mix(max(shade, 0.01), 1.0, far);
 }
 
                                                                                           
@@ -122,7 +121,7 @@ float fanCard(uint seed, vec2 uv, float pixel) {
     if (r > 1.0 || r < 0.05 || abs(ang) > 1.25) return 0.0;
     const float n = 20.0;
     float s = (ang + 1.25) / 2.5 * n;
-    if (pixel * n > 1.2) return foliageDither() < 0.55 ? 1.0 : 0.0;
+    if (pixel * n > 1.2) return leafCoverage(0.55);
     float f = fract(s), split = smoothstep(0.65, 1.0, r);
     float keep = 0.82 - 0.25 * split;
     if (f > keep || (split > 0.0 && abs(f - 0.5 * keep) < 0.08 * split)) return 0.0;
@@ -135,7 +134,7 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
     const float n = 24.0;
     float edge = abs(uv.x * 2.0 - 1.0);
     float dome = 1.0 - 0.6 * edge * edge;
-    if (pixel * n > 1.5) return foliageDither() < 0.68 * (1.0 - uv.y / dome) ? 0.8 : 0.0;
+    if (pixel * n > 1.5) return 0.8 * leafCoverage(0.68 * (1.0 - uv.y / dome));
     float col = floor(uv.x * n), best = 0.0;
     for (int k = -1; k <= 1; ++k) {
         float c = col + float(k);
@@ -155,7 +154,8 @@ float bladesCard(uint seed, vec2 uv, float pixel) {
 float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
     vec2 s = texture(uLeaves, vec3(t, float(layer))).rg;
     float threshold = mix(0.5, max(0.08, cover * 0.4), far);
-    return s.g * disc > threshold ? 1.5 * s.r / max(s.g, 1e-3) : 0.0;
+    foliageAlpha *= mix(s.g * disc > threshold ? 1.0 : 0.0, s.g * disc, far);
+    return 1.5 * s.r / max(s.g, 1e-3);
 }
 
                                                                                

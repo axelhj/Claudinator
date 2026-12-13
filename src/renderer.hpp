@@ -153,6 +153,12 @@ private:
     void drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                  bool lodTint, int& drawn, long long& triangles);
     void resizeTarget(glm::ivec2 size);
+    void resizeAlpha(glm::ivec2 size);
+    void drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodTint);
+    bool alphaPass_ = false;
+    gl::Program alphaComposite_;
+    gl::Texture alphaColor_, alphaReveal_;
+    gl::Framebuffer alphaFbo_;
     void createShadowMap();
                                                                                                
     std::array<glm::mat4, shadow::kCascades> drawShadows(const Camera& camera, float aspect,

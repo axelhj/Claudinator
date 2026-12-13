@@ -5,38 +5,34 @@
 
 const uint kFenceMaterial = 13u;                                           
 
-float fenceDither() {                               
-    return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-}
-
-bool fenceKeep(uint id, vec2 uv) {
+float fenceOpacity(uint id, vec2 uv) {
     uint kind = id & 15u;
-    if (kind == 0u) return true;
+    if (kind == 0u) return 1.0;
     float h = float((id >> 8) & 4095u) / 100.0;
     float x = uv.x, y = uv.y;
     float pixel = max(fwidth(x), fwidth(y));                     
     if (kind == 1u) {                                                             
-        if (pixel > 0.05) return fenceDither() < 0.6;
+        if (pixel > 0.05) return 0.6;
         float c = abs(fract(x / 0.14) - 0.5) * 0.14;                                    
         bool picket = c < 0.042 && y < h - 1.2 * c;
-        return picket || abs(y - 0.2 * h) < 0.035 || abs(y - 0.72 * h) < 0.035;
+        return picket || abs(y - 0.2 * h) < 0.035 || abs(y - 0.72 * h) < 0.035 ? 1.0 : 0.0;
     }
-    if (kind == 2u) return fract(x / 0.15) < 0.96 || pixel > 0.01;                          
+    if (kind == 2u) return fract(x / 0.15) < 0.96 || pixel > 0.01 ? 1.0 : 0.0;
     if (kind == 3u) {                                           
-        if (pixel > 0.012) return fenceDither() < 0.18;
+        if (pixel > 0.012) return 0.18;
         vec2 d = abs(fract(vec2(x + y, x - y) / 0.085) - 0.5);
-        return max(d.x, d.y) > 0.44;
+        return max(d.x, d.y) > 0.44 ? 1.0 : 0.0;
     }
     if (kind == 4u) {                                                                         
-        if (pixel > 0.03) return fenceDither() < 0.25;
+        if (pixel > 0.03) return 0.25;
         float c = abs(fract(x / 0.12) - 0.5) * 0.12;
         bool bar = c < 0.011 && y < h - 0.02 + 0.06 * (1.0 - c / 0.011) * step(h - 0.06, y);
-        return bar || abs(y - 0.1) < 0.02 || abs(y - (h - 0.12)) < 0.02;
+        return bar || abs(y - 0.1) < 0.02 || abs(y - (h - 0.12)) < 0.02 ? 1.0 : 0.0;
     }
                            
     float rails = min(abs(y - 0.3 * h), min(abs(y - 0.62 * h), abs(y - 0.92 * h)));
-    if (pixel > 0.05) return fenceDither() < 0.3;
-    return rails < 0.06;
+    if (pixel > 0.05) return 0.3;
+    return rails < 0.06 ? 1.0 : 0.0;
 }
 
                                                                                               

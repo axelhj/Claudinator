@@ -155,7 +155,7 @@ void Instancing::setHiddenCars(const std::vector<glm::dvec3>& slots) {
 }
 
 void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin,
-                         glm::vec3 eye, bool shadowPass, const Locations& loc, int dither,
+                         glm::vec3 eye, bool shadowPass, const Locations& loc, int fadeMode,
                          float weight, Only only, Counts& counts) const {
     if (s.instances.groups.empty() || (shadowPass && s.lod >= 2)) return;                         
     const glm::vec3 offset(s.origin - renderOrigin);
@@ -173,7 +173,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         if (shrub && d > 450.0f) continue;
         glUniform2f(loc.visibility, shrub ? 320.0f : 0.0f, shrub ? 450.0f : 0.0f);
         const bool tree = gen::hasImpostor(g.model);
-        const int cellDither = dither;
+        const int cellFadeMode = fadeMode;
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
         if (shadowPass && tree && d > gen::kTreeFar) continue;
         if (tree && !shadowPass && glm::distance(eye, glm::clamp(eye, g.lo + offset, g.hi + offset)) >= gen::kTreeCanopyEnd)
@@ -183,10 +183,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const bool thinTrees = tree && !shadowPass;
                                                                                         
                                                                                   
-        const bool wantNear = cellDither == 0 && s.lod == 0 && d < nearMesh + band;
-        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && (cellDither ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
-        const bool wantMid = (tree || s.lod < 2) && (cellDither != 0 || s.lod > 0 || far > nearMesh - band) &&
-                             (!thinTrees || (cellDither ? !wantCoarse : d < gen::kTreeFar + band));
+        const bool wantNear = cellFadeMode == 0 && s.lod == 0 && d < nearMesh + band;
+        const bool wantCoarse = (!tree && s.lod >= 2) || (thinTrees && (cellFadeMode ? d >= gen::kTreeFar : far > gen::kTreeFar - band));
+        const bool wantMid = (tree || s.lod < 2) && (cellFadeMode != 0 || s.lod > 0 || far > nearMesh - band) &&
+                             (!thinTrees || (cellFadeMode ? !wantCoarse : d < gen::kTreeFar + band));
         const bool crossNear = wantNear && wantMid, crossFar = wantMid && wantCoarse;
         for (int k = 0; k < kParts * gen::kPlantLods; ++k) {
             const int lod = k / kParts, part = k % kParts;                                               
@@ -205,16 +205,16 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const int mode = cellDither != 0 ? cellDither : crossNear ? 1 + lod : crossFar ? lod : 0;
+            const int mode = cellFadeMode != 0 ? cellFadeMode : crossNear ? 1 + lod : crossFar ? lod : 0;
             const bool solid = !shadowPass && mode == 0 && part == 0;
             if (part == 2 && shadowPass) continue;                                     
             const bool glass = part == 2;
             if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
                 continue;
-            glUniform1i(loc.dither, mode);
+            glUniform1i(loc.fadeMode, mode);
             glUniform1f(loc.fade, weight);
             const float edge = crossFar ? gen::kTreeFar : nearMesh;
-            glUniform2f(loc.fadeRange, edge - band, (cellDither != 0 || mode == 0) ? 0.0f : edge + band);
+            glUniform2f(loc.fadeRange, edge - band, (cellFadeMode != 0 || mode == 0) ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
             glDrawElementsInstancedBaseInstance(GL_TRIANGLES, mm.count, GL_UNSIGNED_INT,
@@ -232,7 +232,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
     Counts counts;
     const cull::Frustum f = cull::frustum(viewProj);
     const GLuint p = program.get();
-    const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uDither"),
+    const Locations loc{glGetUniformLocation(p, "uOffset"), glGetUniformLocation(p, "uFadeMode"),
                         glGetUniformLocation(p, "uFade"), glGetUniformLocation(p, "uFadeRange"),
                         glGetUniformLocation(p, "uPlantVisibility")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
@@ -258,7 +258,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
             drawSet(s, f, renderOrigin, eye, shadowPass, loc, 2, weight(s), only, counts);
     glUniform1i(instancedLoc, 0);
     glUniform1i(bendCount, 0);
-    glUniform1i(loc.dither, 0);
+    glUniform1i(loc.fadeMode, 0);
     glUniform2f(loc.visibility, 0, 0);
     glUniform2f(loc.fadeRange, 0.0f, 0.0f);
     return counts;

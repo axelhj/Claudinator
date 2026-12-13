@@ -18,7 +18,7 @@ bool impostorKeep(uint layer, vec2 uv, out vec4 albedo) {
                                                                                             
                                                                                              
                                
-bool impostorFacing(uint layer, vec3 view, float threshold) {
+float impostorOpacity(uint layer, vec3 view) {
     float overhead = smoothstep(0.50, 0.82, view.y);
-    return (layer & 1u) == 0u ? overhead <= threshold : overhead > threshold;
+    return (layer & 1u) == 0u ? 1.0 - overhead : overhead;
 }

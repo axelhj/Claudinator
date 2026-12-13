@@ -90,7 +90,8 @@ void addSteeringWheel(MeshBuilder& m) {
     for (int i = 0; i < kRim; ++i) {
         const float a0 = 2.0f * kPi * float(i) / float(kRim), a1 = 2.0f * kPi * float(i + 1) / float(kRim);
         const glm::vec3 out = at((a0 + a1) * 0.5f) * t, deep(0.0f, 0.0f, t);
-        m.beam(at(a0) * r - (out + deep) * 0.5f, at(a1) * r - (out + deep) * 0.5f, out, deep);
+        const glm::vec3 overlap = glm::normalize(at(a1) - at(a0)) * 0.006f;
+        m.beam(at(a0) * r - overlap - (out + deep) * 0.5f, at(a1) * r + overlap - (out + deep) * 0.5f, out, deep);
     }
     for (const float a : {-0.5f * kPi, 0.0f, kPi}) {                 
         const glm::vec3 d = at(a), side = glm::vec3(-d.y, d.x, 0.0f) * 0.03f, deep(0.0f, 0.0f, 0.02f);

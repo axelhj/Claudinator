@@ -40,6 +40,7 @@ void Renderer::resizeTarget(glm::ivec2 size) {
     hdrFbo_ = gl::Framebuffer(id);
     glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, hdrColor_.get(), 0);
     glNamedFramebufferTexture(id, GL_DEPTH_ATTACHMENT, hdrDepth_.get(), 0);
+    resizeAlpha(size);
     if (glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         std::fprintf(stderr, "HDR framebuffer incomplete (%dx%d)\n", size.x, size.y);
         std::abort();
@@ -177,13 +178,13 @@ void Renderer::setLandscape(const town::Plan& plan) {
 
 void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin, bool lodTint,
                                 int& drawn, long long& triangles, bool retiringOnly) {
-    struct Fading { int dither; const GpuMesh* mesh; float weight; bool groundOnly; };
+    struct Fading { int fadeMode; const GpuMesh* mesh; float weight; bool groundOnly; };
     std::vector<Fading> fading;
-    const auto gather = [&](const auto& meshes, int dither) {
+    const auto gather = [&](const auto& meshes, int fadeMode) {
         for (const auto& [key, mesh] : meshes) {
             if (!mesh.opaqueCount || mesh.fadeStart < 0.0 ||
                 !cull::visible(frustum, mesh.bounds.offset(glm::vec3(mesh.origin - origin)))) continue;
-            fading.push_back({dither, &mesh, mesh.fadeWeight(now_), false});
+            fading.push_back({fadeMode, &mesh, mesh.fadeWeight(now_), false});
             if (mesh.count == mesh.opaqueCount) ++drawn, triangles += mesh.count / 3;
         }
     };
@@ -205,10 +206,10 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint tint = glGetUniformLocation(program, "uTint");
         const GLint fade = glGetUniformLocation(program, "uFade");
-        const GLint mode = glGetUniformLocation(program, "uDither");
+        const GLint mode = glGetUniformLocation(program, "uFadeMode");
         const GLint slack = glGetUniformLocation(program, "uShadowSlack");
         const GLint groundOnlyLoc = glGetUniformLocation(program, "uGroundOnly");
-        for (const auto& [dither, mesh, weight, groundOnly] : fading) {
+        for (const auto& [fadeMode, mesh, weight, groundOnly] : fading) {
             glUniform1i(groundOnlyLoc, groundOnly);
             const auto key = grid::key(grid::cellAt(mesh->origin.x, mesh->origin.z));
             const auto old = cells_.leaving().find(key);
@@ -217,7 +218,7 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
             const glm::vec3 colour = lodTint ? kLodTints[mesh->lod] : glm::vec3(1);
             glUniform3fv(tint, 1, glm::value_ptr(colour));
             glUniform1f(fade, weight);
-            glUniform1i(mode, dither);
+            glUniform1i(mode, fadeMode);
             glUniform1f(slack, otherCaster ? 2.5f : 0.0f);
             glUniform3fv(offset, 1, glm::value_ptr(glm::vec3(mesh->origin - origin)));
             glVertexArrayVertexBuffer(vao_.get(), 0, mesh->buffer.get(), 0, sizeof(PackedVertex));
@@ -228,6 +229,7 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
         glUniform1i(groundOnlyLoc, 0);
         glUniform1f(slack, 0.0f);
     };
+    if (alphaPass_) { draw(pbr_.get()); return; }
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     draw(pbrDepth_.get());
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -241,6 +243,11 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
 void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                        bool lodTint, int& drawn, long long& triangles) {
     const auto farOrigins = prepareFarCoverage();
+    if (alphaPass_) {
+        glUseProgram(pbr_.get());
+        const glm::vec3 tint = lodTint ? kLodTints[2] : glm::vec3(1);
+        glUniform3fv(glGetUniformLocation(pbr_.get(), "uTint"), 1, glm::value_ptr(tint));
+    }
     std::vector<std::pair<float, const FarVisual*>> visible;
     for (const auto& [key, visual] : far_) {
         const auto& mesh = visual.mesh;
@@ -275,6 +282,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         glUniform1f(morph, -1.0f);
     };
                                                                                            
+    if (alphaPass_) { draw(pbr_.get()); return; }
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     draw(pbrDepth_.get());
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

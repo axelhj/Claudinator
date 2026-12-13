@@ -15,9 +15,9 @@ uniform bool uSkipGround = false;
 
 void main() {
     if ((uGroundOnly && vMaterial != 0u) || (uSkipGround && vMaterial == 0u)) discard;
-    if (!lodFadeKeep(vFade)) discard;
+    if (lodOpacity(vFade) <= 0.0) discard;
     if (vMaterial == 29u || vMaterial == 33u) discard;                                                
-    if (vMaterial == kFenceMaterial && !fenceKeep(vWindowId, vUv)) discard;
+    if (vMaterial == kFenceMaterial && fenceOpacity(vWindowId, vUv) < 0.5) discard;
     if (vMaterial == kLeavesMaterial && !foliageShadowKeep(vWindowId, vUv)) discard;
     vec4 albedo;
     if (vMaterial == kImpostorMaterial && !impostorKeep(vWindowId, vUv, albedo)) discard;

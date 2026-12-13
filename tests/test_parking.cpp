@@ -110,3 +110,29 @@ TEST_CASE("seed42 parking stays clear of the final road network") {
     }
     CHECK(lots > 0);
 }
+
+TEST_CASE("highway plot protection catches crossings even when every plot corner is clear") {
+    town::Plot plot;
+    plot.size = {60, 60};
+    town::RoadNet net;
+    net.roads.push_back({town::RoadKind::Highway, 12, 0, -1, false, {{-100, 0}, {100, 0}}});
+    CHECK_FALSE(town::plotClearOfHighways(plot, net));
+    plot.centre = {0, 60};
+    CHECK(town::plotClearOfHighways(plot, net));
+    plot.centre = {0, 0};
+    plot.front = glm::normalize(glm::dvec2(1, 1));
+    CHECK_FALSE(town::plotClearOfHighways(plot, net));
+    net.roads.front().pts = {{0, 0}, {0, 10}};
+    CHECK_FALSE(town::plotClearOfHighways(plot, net));
+    net.roads.front().kind = town::RoadKind::Street;
+    CHECK(town::plotClearOfHighways(plot, net));
+}
+TEST_CASE("final highway corridors contain no original village or city plots") {
+    const auto& plan = plan42();
+    for (const auto& plot : plan.plots()) {
+        CAPTURE(plot.centre.x);
+        CAPTURE(plot.centre.y);
+        CAPTURE(plot.hood);
+        CHECK(town::plotClearOfHighways(plot, plan.roads()));
+    }
+}

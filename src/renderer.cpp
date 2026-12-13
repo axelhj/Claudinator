@@ -38,7 +38,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     const cull::Frustum frustum = cull::frustum(viewProj);
     const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
     const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
-    const GLint ditherLoc = glGetUniformLocation(program.get(), "uDither");
+    const GLint fadeModeLoc = glGetUniformLocation(program.get(), "uFadeMode");
     const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
     const GLint morphLoc = glGetUniformLocation(program.get(), "uTerrainMorph");
     const GLint groundOnlyLoc = glGetUniformLocation(program.get(), "uGroundOnly");
@@ -48,7 +48,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     long long triangles = 0;
     glBindVertexArray(vao_.get());
                                                                                 
-    auto drawOne = [&](const GpuMesh& m, int dither = 0, GLsizei skip = 0, bool groundOnly = false, bool skipGround = false) {
+    auto drawOne = [&](const GpuMesh& m, int fadeMode = 0, GLsizei skip = 0, bool groundOnly = false, bool skipGround = false) {
         if (m.count == skip) return;
         const glm::vec3 offset(m.origin - renderOrigin);                                 
         if (!cull::visible(frustum, m.bounds.offset(offset))) return;
@@ -59,10 +59,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
             const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
             glUniform3fv(tintLoc, 1, glm::value_ptr(t));
         }
-        glUniform1i(ditherLoc, dither);
+        glUniform1i(fadeModeLoc, fadeMode);
         const float weight = m.fadeWeight(now_);
         const auto old = cells_.leaving().find(grid::key(grid::cellAt(m.origin.x, m.origin.z)));
-        const bool differentCaster = dither != 0 && old != cells_.leaving().end() &&
+        const bool differentCaster = fadeMode != 0 && old != cells_.leaving().end() &&
             m.lod > std::min(old->second.lod, cells_.cells().at(old->first).lod);
         glUniform1f(slackLoc, differentCaster ? kFadeSlack : 0.0f);
         glUniform1f(fadeLoc, weight);
@@ -74,7 +74,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
                        reinterpret_cast<const void*>(m.indexOffset + std::size_t(skip) * sizeof(std::uint32_t)));
     };
-    const bool earlyCells = pass == 0 && !interior_;
+    const bool earlyCells = pass == 0 && !interior_ && !alphaPass_;
     if (earlyCells) {
         const GLuint early = pbrSolid_.get();
         glUseProgram(early);
@@ -107,7 +107,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         }
         glUseProgram(program.get());
     }
-    if (earlyCells || !cells_.retiring().empty()) {
+    if (pass == 0 && (earlyCells || !cells_.retiring().empty())) {
         drawFadingOpaque(frustum, renderOrigin, lodTint, drawn, triangles, !earlyCells);
         glUseProgram(program.get());
     }
@@ -130,7 +130,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         drawFar(frustum, at, renderOrigin, lodTint, drawn, triangles);
         glUseProgram(program.get());
     }
-    glUniform1i(ditherLoc, 0), glUniform1f(slackLoc, 0.0f);
+    glUniform1i(fadeModeLoc, 0), glUniform1f(slackLoc, 0.0f);
     glUniform1f(morphLoc, -1.0f);
     glUniform1i(groundOnlyLoc, 0);
     glUniform1i(skipGroundLoc, 0);
@@ -148,7 +148,10 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
                                                                        
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     Instancing::Counts c;
-    if (pass == 0) {
+    if (pass == 0 && alphaPass_) {
+        glDisable(GL_CULL_FACE);
+        c = plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::All);
+    } else if (pass == 0) {
         for (const gl::Program* p : {&pbrSolid_, &pbrDepth_}) {
             glUseProgram(p->get());
             glUniform3f(glGetUniformLocation(p->get(), "uTint"), 1.0f, 1.0f, 1.0f);
@@ -178,6 +181,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     }
     if (culling) glEnable(GL_CULL_FACE);
     gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
+    if (alphaPass_) return;
     stats_.meshes[pass] = drawn;
     stats_.triangles[pass] = triangles + c.triangles;
     stats_.plants[pass] = c.instances;
@@ -188,7 +192,7 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     pump_ = std::move(pump);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);                                             
     reloadShaders();
-    if (!pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -222,6 +226,7 @@ void Renderer::reloadShaders() {
         const char* frag;
     };
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
+                             {alphaComposite_, "fullscreen.vert", "alpha_composite.frag"},
                              {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
                              {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
                              {sky_, "fullscreen.vert", "sky.frag"},
@@ -366,8 +371,7 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
                 skyBake_.envMap(), emptyVao_.get(), boatWake_);
-                                                                                             
-                                                                                                 
+    drawAlpha(viewProj, renderOrigin, lodTint);
     const auto lowLights = [&] {
         markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
         particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
@@ -377,7 +381,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     if (!underClouds) lowLights();
     gpuTimer_.mark(kGpuOcean);
 
-                                                                                                
     clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
                  cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
     if (underClouds) lowLights();
@@ -385,7 +388,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
-                             
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glUseProgram(tonemap_.get());
     glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);

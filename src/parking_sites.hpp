@@ -10,6 +10,7 @@ namespace town {
 struct Railway;
 struct RoadNet;
 bool parkingClearOfRoads(const Plot& plot, const RoadNet& roads);
+bool plotClearOfHighways(const Plot& plot, const RoadNet& roads);
 
 inline constexpr int kGarageDecks = 4;
 inline constexpr float kGarageRise = 3.35f, kGarageRamp = 3.7f, kGarageLanding = 4.65f;

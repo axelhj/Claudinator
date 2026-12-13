@@ -35,7 +35,7 @@ constexpr float kLanded = 0.3f;
                                                                                             
                                                                                               
                                                                                
-constexpr float kFrontGrip = 1.57f, kRearGrip = 1.65f;
+constexpr float kFrontGrip = 1.63f, kRearGrip = 1.65f;
 constexpr std::pair<float, float> kSlipCurve[] = {{0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}};
 
 void longitudinalGrip(JPH::WheelSettingsWV& w, bool braking) {

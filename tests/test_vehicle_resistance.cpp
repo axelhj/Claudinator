@@ -64,13 +64,13 @@ TEST_CASE("modest extra power improves overtaking without changing resistance") 
     }
 }
 
-TEST_CASE("sedan highway output broadens without extra peak torque or launch shove") {
+TEST_CASE("sedan forty percent torque boost improves highway speed with the same gearing and drag") {
     struct Result {
         float fifty, hundred, top;
     };
     const auto measure = [](bool tune) {
         auto spec = gen::carSpec(gen::Model::Sedan);
-        spec.broadTorque = tune;
+        if (!tune) spec.torqueNm /= 1.4f;
         phys::World world;
         steering_test::runway(world);
         phys::Vehicle car(world, spec, {0, .3f, 0}, 0);
@@ -89,8 +89,12 @@ TEST_CASE("sedan highway output broadens without extra peak torque or launch sho
     MESSAGE("sedan 0-50 " << old.fifty << " -> " << now.fifty << "; 0-100 " << old.hundred << " -> " << now.hundred
                           << "; 120s speed " << old.top << " -> " << now.top);
     REQUIRE(old.fifty > 0);
-    CHECK(now.fifty == doctest::Approx(old.fifty).epsilon(.05));
-    CHECK(now.hundred > old.hundred * .90f);
-    CHECK(now.top > old.top + 2);
-    CHECK(now.top < old.top * 1.12f);
+    REQUIRE(now.hundred > 0);
+    CHECK(now.fifty < old.fifty);
+    CHECK(now.fifty > old.fifty * .65f);
+    CHECK(now.hundred < old.hundred);
+    CHECK(now.hundred > old.hundred * .60f);
+    CHECK(now.top > old.top + 5);
+    CHECK(now.top >= 160);
+    CHECK(now.top < 260);
 }
