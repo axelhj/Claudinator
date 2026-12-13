@@ -70,6 +70,7 @@ private:
     std::vector<phys::BushBend> bends_;
     struct Set {
         gl::Buffer buffer;
+        cull::Aabb bounds;
         gen::Instances instances;                                          
         glm::dvec3 origin{0.0};
         int lod = 0;
@@ -88,7 +89,7 @@ private:
         cull::Aabb bounds;
     };
     static void upload(ModelMesh& mm, const std::vector<Vertex>& vertices);
-    static Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
+    Set makeSet(const gen::Instances& instances, glm::dvec3 origin, int lod);
                                                                                              
     void drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 renderOrigin, glm::vec3 eye,
                  bool shadowPass, const Locations& loc, int fadeMode, float weight, Only only, int phase,

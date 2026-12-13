@@ -19,6 +19,7 @@ layout(location = 1) out vec4 oNormal;
 
 void main() {
     bool leaf = vMaterial == kLeavesMaterial;
+    if (leaf && (vWindowId & 15u) == 5u) discard;
     float shade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (shade <= 0.0 || foliageAlpha < 0.5) discard;
     // Match the inexpensive middle-tree palette, independent of edge-facing normals.

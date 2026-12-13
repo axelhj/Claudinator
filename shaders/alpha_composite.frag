@@ -8,30 +8,25 @@ void main() {
     vec4 colour[3];
     float depth[3];
     uint id[3];
+    for (int i = 0; i < 3; ++i) id[i] = texelFetch(uIdentity[i], pixel, gl_SampleID).r;
+    if ((id[0] | id[1] | id[2]) == 0u) discard;
     for (int i = 0; i < 3; ++i) {
         colour[i] = texelFetch(uRepresentation[i], pixel, gl_SampleID);
-        id[i] = texelFetch(uIdentity[i], pixel, gl_SampleID).r;
         depth[i] = texelFetch(uRepresentationDepth[i], pixel, gl_SampleID).r;
     }
-    // Matching representations add linearly: .5 A + .5 B has full coverage.
+    // Complementary representations share coverage but keep their own surface depths.
+    float weight[3];
     for (int i = 0; i < 3; ++i) {
-        for (int j = i + 1; j < 3; ++j) {
-            if (id[i] != 0u && id[i] == id[j]) {
-                colour[i] += colour[j];
-                depth[i] = max(depth[i], depth[j]);
-                colour[j] = vec4(0.0);
-                id[j] = 0u;
-            }
-        }
-        colour[i] /= max(1.0, colour[i].a);
-    }
-    // Unrelated objects retain ordinary back-to-front alpha composition.
-    for (int i = 0; i < 3; ++i) for (int j = i + 1; j < 3; ++j) {
-        if (depth[i] > depth[j]) {
-            vec4 c = colour[i]; colour[i] = colour[j]; colour[j] = c;
-            float d = depth[i]; depth[i] = depth[j]; depth[j] = d;
-        }
+        float total = 0.0;
+        for (int j = 0; j < 3; ++j) if (id[j] == id[i]) total += colour[j].a;
+        weight[i] = 1.0 / max(1.0, total);
     }
     oColor = vec4(0.0);
-    for (int i = 0; i < 3; ++i) oColor = colour[i] + (1.0 - colour[i].a) * oColor;
+    for (int i = 0; i < 3; ++i) {
+        int a = (i + 1) % 3, b = (i + 2) % 3;
+        float fa = id[a] != id[i] && (depth[a] > depth[i] || (depth[a] == depth[i] && a > i)) ? colour[a].a * weight[a] : 0.0;
+        float fb = id[b] != id[i] && (depth[b] > depth[i] || (depth[b] == depth[i] && b > i)) ? colour[b].a * weight[b] : 0.0;
+        float visible = id[a] == id[b] ? 1.0 - fa - fb : (1.0 - fa) * (1.0 - fb);
+        oColor += colour[i] * (weight[i] * visible);
+    }
 }

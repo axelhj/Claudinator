@@ -28,6 +28,8 @@ uniform int uFadeMode;
 uniform float uFade;
 uniform float uTerrainMorph = -1.0;
 uniform vec2 uFadeRange;
+uniform vec2 uNearTreeFade;
+flat out int vMiddlePhase;
 uniform vec2 uPlantVisibility;
 #include "bend.glsl"
 
@@ -61,6 +63,7 @@ void main() {
         vWindowId = 0u;
     }
     vFade = uFade;
+    vMiddlePhase = 0;
     if (skinned()) {
         skin(pos, normal, aMaterial == 20u);                                           
         if (aMaterial == 19u) color *= skinTint();                       
@@ -72,8 +75,13 @@ void main() {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
-            if (((uFadeMode == 1 || uFadeMode == 3) && vFade <= 0.0) || ((uFadeMode == 2 || uFadeMode == 4) && vFade >= 1.0)) {
-                gl_Position = vec4(0.0);
+            if (uFadeMode == 5) {
+                float incoming = smoothstep(uNearTreeFade.x, uNearTreeFade.y, d);
+                vMiddlePhase = incoming < 1.0 ? 1 : 0;
+                vFade *= incoming;
+            }
+            if ((uFadeMode == 5 && vFade <= 0.0) || ((uFadeMode == 1 || uFadeMode == 3) && vFade <= 0.0) || ((uFadeMode == 2 || uFadeMode == 4) && vFade >= 1.0)) {
+                gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
                 return;
             }
         }
@@ -89,7 +97,7 @@ void main() {
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
         if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))                                          
-            scale *= 1.0 - smoothstep(18.0, 32.0, length((uEye - iPosYaw.xyz - uOffset).xz));
+            scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
                                                                                               

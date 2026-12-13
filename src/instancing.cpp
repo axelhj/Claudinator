@@ -92,6 +92,16 @@ Instancing::Set Instancing::makeSet(const gen::Instances& instances, glm::dvec3 
     s.origin = origin;
     s.lod = lod;
     s.instances.groups = instances.groups;
+    for (const auto& g : instances.groups) {
+        for (const auto& lodMeshes : models_[std::size_t(g.model)]) for (const auto& mesh : lodMeshes) {
+            if (!mesh.count) continue;
+            const auto extent = glm::max(glm::abs(mesh.bounds.min), glm::abs(mesh.bounds.max)) * g.maxScale;
+            const float radius = glm::length(glm::vec2(extent.x, extent.z)) + 2.0f;
+            const glm::vec3 pad(radius, extent.y + 2.0f, radius);
+            s.bounds.min = glm::min(s.bounds.min, g.lo - pad);
+            s.bounds.max = glm::max(s.bounds.max, g.hi + pad);
+        }
+    }
     if (!instances.empty())
         s.buffer = makeBuffer(instances.data.data(), instances.bytes(), GL_DYNAMIC_STORAGE_BIT);
     for (const gen::InstanceGroup& g : instances.groups)
@@ -175,8 +185,10 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                          float weight, Only only, int phase, Counts& counts) const {
     if (s.instances.groups.empty()) return;
     const glm::vec3 offset(s.origin - renderOrigin);
+    if (!cull::visible(f, s.bounds.offset(offset))) return;
     bool bound = false;
     for (const gen::InstanceGroup& g : s.instances.groups) {
+        if (only == Only::Glass && !gen::isCar(g.model)) continue;
         if (shadowPass && !gen::castsShadow(g.model)) continue;
                                                                           
         const glm::vec2 e(eye.x, eye.z), lo(g.lo.x + offset.x, g.lo.z + offset.z),
@@ -187,7 +199,6 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
         const bool shrub = g.model >= gen::Model::BushA && g.model <= gen::Model::PalmettoB;
         if (gen::isGrass(g.model) && d > (crop ? 250.0f : gen::kGrassFar)) continue;
         if (shrub && d > 450.0f) continue;
-        glUniform2f(loc.visibility, shrub ? 320.0f : 0.0f, shrub ? 450.0f : 0.0f);
         const bool tree = gen::hasImpostor(g.model);
         const float cellOpacity = s.initialOpacity * (fadeMode == 1 ? weight : fadeMode == 2 ? 1.0f - weight : 1.0f);
         const bool grassTuft = g.model == gen::Model::GrassA || g.model == gen::Model::GrassB;
@@ -216,7 +227,7 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
             const cull::Aabb box{g.lo + glm::vec3(-r, mm.bounds.min.y * g.maxScale, -r),
                                  g.hi + glm::vec3(r, mm.bounds.max.y * g.maxScale, r)};
             if (!cull::visible(f, box.offset(offset))) continue;
-            const int mode = crossNear ? 1 + lod : crossFar ? lod : 0;
+            const int mode = crossNear && crossFar ? (lod == 1 ? 5 : lod == 0 ? 1 : 2) : crossNear ? 1 + lod : crossFar ? lod : 0;
             if (phase >= 0 && (tree || grassTuft)) {
                 // Binary leaf masks resolve in the opaque pass. Only fading representations
                 // contribute to these layers. Impostors also crossfade side and top views.
@@ -228,27 +239,29 @@ void Instancing::drawSet(const Set& s, const cull::Frustum& f, glm::dvec3 render
                     const float run = std::max(d - 1.42f * r, 0.0f);
                     const auto extent = glm::max(glm::abs(eye - bounds.min), glm::abs(eye - bounds.max));
                     // Below the side/top blend and before the canopy fade, the atlas is opaque.
-                    if (3.0f * rise * rise <= run * run && glm::dot(extent, extent) < 3250.f * 3250.f) continue;
+                    if (3.0f * rise * rise <= run * run && glm::dot(extent, extent) < 1200.f * 1200.f) continue;
                 }
-                if (phase < first || phase > first + int(atlas) ||
+                if (phase < first || phase > first + int(atlas || mode == 5) ||
                     (!atlas && mode == 0 && cellOpacity >= .999f)) continue;
             }
+            const bool solid = !shadowPass && mode == 0 && part == 0;
+            const bool glass = part == 2;
+            if ((shadowPass && glass) || (only == Only::Solid && !solid) ||
+                (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass)) continue;
+            if (phase >= 0 && !tree && !grassTuft && mode == 0 && cellOpacity >= .999f && !glass) continue;
+            if (phase > 0 && !tree && mode == 0 && fadeMode != 2) continue;
             if (!bound) {
                 glUniform3fv(loc.offset, 1, glm::value_ptr(offset));
                 glVertexArrayVertexBuffer(vao_.get(), 1, s.buffer.get(), 0, sizeof(gen::Instance));
                 bound = true;
             }
-            const bool solid = !shadowPass && mode == 0 && part == 0;
-            if (part == 2 && shadowPass) continue;                                     
-            const bool glass = part == 2;
-            if ((only == Only::Solid && !solid) || (only == Only::Cutout && (solid || glass)) || (only == Only::Glass && !glass))
-                continue;
+            glUniform2f(loc.visibility, shrub ? 320.0f : 0.0f, shrub ? 450.0f : 0.0f);
             glUniform1i(loc.transitionSide, fadeMode == 2 ? 1 : fadeMode == 1 ? 0 : -1);
             glUniform1f(loc.cellOpacity, cellOpacity);
             glUniform1i(loc.midTree, tree && lod == 1);
             glUniform1i(loc.fadeMode, mode);
             glUniform1f(loc.fade, weight);
-            const float edge = crossFar ? treeFar_ : nearMesh;
+            const float edge = crossFar && !(crossNear && lod == 0) ? treeFar_ : nearMesh;
             glUniform2f(loc.fadeRange, edge - band, mode == 0 ? 0.0f : edge + band);
             glVertexArrayVertexBuffer(vao_.get(), 0, mm.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mm.buffer.get());
@@ -273,6 +286,7 @@ Instancing::Counts Instancing::draw(const gl::Program& program, const glm::mat4&
                         glGetUniformLocation(p, "uCellOpacity"), glGetUniformLocation(p, "uTransitionSide")};
     const GLint instancedLoc = glGetUniformLocation(p, "uInstanced");
     glUniform1i(instancedLoc, 1);
+    glUniform2f(glGetUniformLocation(p, "uNearTreeFade"), treeNear_ - 35.f, treeNear_ + 35.f);
     const std::size_t bends = std::min(bends_.size(), kBends);
     const GLint bendCount = glGetUniformLocation(p, "uBendCount");
     for (std::size_t i = 0; i < bends; ++i) {

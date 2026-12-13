@@ -80,5 +80,17 @@ void Renderer::drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodT
 void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     float gpuMs = 0;
     for (float section : gpuTimer_.ms()) gpuMs += section;
+    // Quantized changes avoid reallocating HDR, clouds and transition targets every frame.
+    if (gpuMs > 0 && seconds > 0 && seconds < .25f) {
+        scaleMean_ += (gpuMs - scaleMean_) * (1.f - std::exp(-seconds * 4.f));
+        scaleClock_ += seconds;
+        if (scaleClock_ >= 1.f && scaleMean_ > 10.f && sceneScale_ > 4) {
+            --sceneScale_;
+            scaleClock_ = 0;
+        } else if (scaleClock_ >= 3.f && scaleMean_ < 7.f && sceneScale_ < 8) {
+            ++sceneScale_;
+            scaleClock_ = 0;
+        }
+    }
     treeDetail_.sample(std::max(cpuMs, gpuMs), seconds);
 }

@@ -23,6 +23,7 @@ in vec3 vColor;
 flat in uint vMaterial;
 flat in uint vWindowId;
 flat in float vFade;
+flat in int vMiddlePhase;
 uniform vec3 uCameraPos;
 uniform vec3 uCameraForward;
 #ifndef EARLY_DEPTH
@@ -165,7 +166,7 @@ void shadeMain() {
     }
 #endif
     fragmentAlpha *= farTileOpacity(vWorldPos.xz + uRenderOrigin, vMaterial == kGroundMaterial);
-    fragmentPhase = transitionPhase();
+    fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
     if (vMaterial == kGroundMaterial) {
         if (uFadeMode == 2 || uFadeMode == 4) discard;
     } else fragmentAlpha *= lodOpacity(vFade) * uCellOpacity;

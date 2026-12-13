@@ -5,7 +5,7 @@ uniform int uTransitionSide = -1;
 int farTilePhase = -1;
 float lodOpacity(float weight) {
     if (uFadeMode == 0) return 1.0;
-    return clamp((uFadeMode == 1 || uFadeMode == 3) ? weight : 1.0 - weight, 0.0, 1.0);
+    return clamp((uFadeMode == 1 || uFadeMode == 3 || uFadeMode == 5) ? weight : 1.0 - weight, 0.0, 1.0);
 }
 layout(binding = 14) uniform usampler2DArray uFarTileCoverage;
 uniform int uFarTileLevel = -1;

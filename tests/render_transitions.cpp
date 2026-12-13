@@ -197,6 +197,11 @@ int main(int, char **) {
   check("unrelated objects",
         {{{1, 0, 0}, .5f, .6f, 7, 0}, {{0, 0, 1}, .5f, .5f, 9, 1}},
         {.5f, .25f, .25f});
+  check("unrelated object between two tree surfaces",
+        {{{1, 0, 0}, .5f, .7f, 7, 0},
+         {{0, 1, 0}, .5f, .5f, 9, 2},
+         {{0, 0, 1}, .5f, .3f, 7, 1}},
+        {.5f, .25f, .25f});
   check("three representations",
         {{{1, 0, 0}, .5f, .6f, 7, 0},
          {{0, 0, 1}, .25f, .5f, 7, 1},

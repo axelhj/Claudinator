@@ -1,6 +1,3 @@
-                                                                                          
-                                                                                              
-                                                                                                             
 #include "app_window.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
@@ -34,7 +31,6 @@
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
-                                                                   
 extern "C" {
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
@@ -62,7 +58,6 @@ bool run(const Options& opt) {
     if (!window) return false;
     startUi(window, teardown.context);
     teardown.imgui = true;
-                                                                                        
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;
@@ -121,6 +116,7 @@ bool run(const Options& opt) {
     long shotFrom = 0;                                         
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
+    FrameTimeReport gameplay;
     FadeCapture fadeCapture;
     auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
@@ -166,7 +162,6 @@ bool run(const Options& opt) {
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (event.key.key == SDLK_TAB && fly == Fly::Off) {
                         playing = !playing;
-                                                                                              
                         if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.precisePosition().x, camera.precisePosition().z}, camera.yaw);
                     }
                     break;
@@ -174,8 +169,6 @@ bool run(const Options& opt) {
                     if ((uiMouse && !captured) || menu.open || tickets.open() || game->map.open()) break;
                     if (event.button.button == SDL_BUTTON_LEFT && captured && playing) play.shoot(camera);
                     if (event.button.button == SDL_BUTTON_LEFT) captured = true;
-                                                                                               
-                                         
                     if (event.button.button == SDL_BUTTON_RIGHT && captured && playing) aimOn = !aimOn;
                     else if (event.button.button == SDL_BUTTON_RIGHT) rightHeld = true;
                     break;
@@ -225,6 +218,7 @@ bool run(const Options& opt) {
         const double now = double(SDL_GetTicks()) / 1000.0;
         play.setWaterTime(float(now));
         if (sceneVisible) stats.add(dt * 1000.0f);
+        if (opt.play && opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible) gameplay.add(dt * 1000, renderer.stats(), world.stats());
         if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),
                                     renderer, world, play);
         if (fly == Fly::Warmup) {
@@ -356,7 +350,6 @@ bool run(const Options& opt) {
             case MenuAction::Quit: running = false; break;
             case MenuAction::None: break;
         }
-                                                                                              
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
         if (opt.shot.empty() || kmh) drawFps(stats, kmh, opt.shot.empty());
         ImGui::Render();
@@ -387,6 +380,11 @@ bool run(const Options& opt) {
         if (loadingInitialFrame) boot.scenePresented(playing && !menu.open, launched, initialStreaming);
         if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
+    }
+    if (opt.play && opt.frames > 0) {
+        const auto size = renderer.sceneSize();
+        std::printf("final scene %dx%d%c", size.x, size.y, 10);
+        gameplay.print("gameplay second half");
     }
     return shotOk && (!street || street->done());                                
 }

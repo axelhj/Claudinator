@@ -1,4 +1,5 @@
 #include "gen/plants.hpp"
+#include "gen/plant_parts.hpp"
 #include "tree_detail.hpp"
 #include <doctest.h>
 #include <algorithm>
@@ -12,6 +13,8 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
         std::vector<std::pair<float, float>> spans;
         for (std::size_t i = 0; i + 5 < middle.size(); i += 6) {
             if (middle[i].material != std::uint32_t(Material::Leaves)) continue;
+            const auto pattern = middle[i].windowId & 15u;
+            if (pattern == 0u || pattern == 5u) continue;
             const Vertex* low = &middle[i];
             const Vertex* high = &middle[i];
             for (std::size_t j = 1; j < 6; ++j) {
@@ -32,6 +35,20 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
         }
         CAPTURE(largestGap);
         CHECK(largestGap < 0.25f);
+    }
+}
+
+TEST_CASE("middle live oaks carry lateral limbs and the close tree's hanging moss") {
+    for (auto model : {gen::Model::LiveOakA, gen::Model::LiveOakB}) {
+        const auto near = gen::plantMesh(model, 0), middle = gen::plantMesh(model, 1);
+        const auto moss = [](const Vertex& v) {
+            return v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == gen::plant::kMoss;
+        };
+        REQUIRE(std::count_if(near.begin(), near.end(), moss) > 0);
+        CHECK(std::count_if(near.begin(), near.end(), moss) == std::count_if(middle.begin(), middle.end(), moss));
+        CHECK(std::any_of(middle.begin(), middle.end(), [](const Vertex& v) {
+            return v.material == std::uint32_t(Material::Bark) && glm::length(glm::vec2(v.pos.x, v.pos.z)) > 2.f;
+        }));
     }
 }
 

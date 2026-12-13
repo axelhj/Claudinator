@@ -57,6 +57,6 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     std::printf("OpenGL %d.%d  %s  seed %u\n", GLAD_VERSION_MAJOR(version),
                 GLAD_VERSION_MINOR(version), gl::rendererName(), unsigned(opt.seed));
     std::fflush(stdout);
-    if (!SDL_GL_SetSwapInterval(benchmark ? 0 : 1) && opt.streetBenchmark) return fail("SDL_GL_SetSwapInterval");
+    if (!SDL_GL_SetSwapInterval(0) && opt.streetBenchmark) return fail("SDL_GL_SetSwapInterval");
     return window;
 }

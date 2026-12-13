@@ -60,6 +60,16 @@ void Renderer::createShadowMap() {
 std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& camera,
                                                                float aspect,
                                                                glm::dvec3 renderOrigin) {
+    // At a steady view only caster animation changes. Keep the matching matrix and map
+    // together between refreshes; turns, translations and origin rebases refresh immediately.
+    if (sceneScale_ < 8 && now_ >= shadowTime_ && now_ - shadowTime_ < 1.0 / 30.0 &&
+        shadowLens_ == glm::vec2(aspect, camera.fovY) && renderOrigin == shadowOrigin_ && glm::distance(eye_, shadowEye_) < .3f &&
+        glm::dot(camera.forward(), shadowForward_) > .9999f) return cachedShadow_;
+    shadowLens_ = {aspect, camera.fovY};
+    shadowOrigin_ = renderOrigin;
+    shadowEye_ = eye_;
+    shadowForward_ = camera.forward();
+    shadowTime_ = now_;
     const auto cascades = shadow::fitCascades(camera.pos, camera.forward(), camera.fovY, aspect);
     std::array<glm::mat4, shadow::kCascades> toTexture{};
 
@@ -86,5 +96,6 @@ std::array<glm::mat4, shadow::kCascades> Renderer::drawShadows(const Camera& cam
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     glDisable(GL_DEPTH_TEST);
+    cachedShadow_ = toTexture;
     return toTexture;
 }

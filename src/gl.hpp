@@ -10,7 +10,7 @@
 namespace gl {
 
                                                                     
-enum class Kind { Buffer, VertexArray, Program, Texture, Framebuffer };
+enum class Kind { Buffer, VertexArray, Program, Texture, Framebuffer, Query };
 
 template <Kind K>
 class Handle {
@@ -39,6 +39,7 @@ public:
         if constexpr (K == Kind::Program) glDeleteProgram(id_);
         if constexpr (K == Kind::Texture) glDeleteTextures(1, &id_);
         if constexpr (K == Kind::Framebuffer) glDeleteFramebuffers(1, &id_);
+        if constexpr (K == Kind::Query) glDeleteQueries(1, &id_);
         id_ = 0;
     }
 
@@ -50,6 +51,7 @@ using Buffer = Handle<Kind::Buffer>;
 using VertexArray = Handle<Kind::VertexArray>;
 using Program = Handle<Kind::Program>;
 using Texture = Handle<Kind::Texture>;
+using Query = Handle<Kind::Query>;
 using Framebuffer = Handle<Kind::Framebuffer>;
 
                                                                                

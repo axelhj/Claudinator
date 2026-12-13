@@ -80,7 +80,13 @@ void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
     const auto source = groundAt(origin, tile.level + 1);
     auto gpu = makeGpuMesh(mesh, origin, tile.level, true);
     const auto morphBytes = morphGpuGround(gpu, source);
-    far_.emplace(tile.key(), FarVisual{tile, std::move(gpu), now_});
+    GLuint query;
+    glCreateQueries(GL_ANY_SAMPLES_PASSED_CONSERVATIVE, 1, &query);
+    const bool translucent = std::any_of(mesh.vertices.begin(), mesh.vertices.end(), [](const PackedVertex& v) {
+        const auto m = Material(v.normalMaterial >> 24);
+        return m == Material::Fence || m == Material::CarGlass || m == Material::Impostor;
+    });
+    far_.emplace(tile.key(), FarVisual{tile, std::move(gpu), now_, gl::Query(query), translucent});
     farUploads_ += mesh.bytes() + morphBytes;
     farCoverageChanged_ = true;
 }
@@ -250,9 +256,13 @@ void Renderer::drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin,
     glDepthMask(GL_TRUE);
 }
 
-void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
+void Renderer::drawFar(const glm::mat4& viewProj, const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                        bool lodTint, int& drawn, long long& triangles) {
-    const auto farOrigins = prepareFarCoverage();
+    if (alphaPhase_ < 0) {
+        farOrigins_ = prepareFarCoverage();
+        farAlphaOnly_ = !fadingCells() && std::none_of(far_.begin(), far_.end(),
+            [&](const auto& entry) { return entry.second.weight(now_) < 1.f; });
+    }
     if (alphaPhase_ >= 0) {
         glUseProgram(pbr_.get());
         const glm::vec3 tint = lodTint ? kLodTints[2] : glm::vec3(1);
@@ -260,6 +270,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
     }
     std::vector<std::pair<float, const FarVisual*>> visible;
     for (const auto& [key, visual] : far_) {
+        if (alphaPhase_ >= 0 && farAlphaOnly_ && !visual.translucent) continue;
         const auto& mesh = visual.mesh;
         const auto bounds = mesh.bounds.offset(glm::vec3(mesh.origin - origin));
         if (!mesh.count || !cull::visible(frustum, bounds)) continue;
@@ -270,6 +281,30 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
     }
     if (visible.empty()) return;
     std::sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    // Test conservative bounds against this frame's nearby opaque depth. The driver
+    // consumes the result directly, so a moving camera never uses stale visibility.
+    if (alphaPhase_ < 0) {
+        const GLuint p = boundsProgram_.get();
+        glUseProgram(p);
+        glUniformMatrix4fv(glGetUniformLocation(p, "uViewProj"), 1, GL_FALSE, glm::value_ptr(viewProj));
+        const GLint lo = glGetUniformLocation(p, "uMin"), hi = glGetUniformLocation(p, "uMax");
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        glBindVertexArray(emptyVao_.get());
+        for (const auto& [distance, visual] : visible) {
+            if (distance < 1.f) continue;
+            const auto box = visual->mesh.bounds.offset(glm::vec3(visual->mesh.origin - origin));
+            glUniform3fv(lo, 1, glm::value_ptr(box.min - .5f));
+            glUniform3fv(hi, 1, glm::value_ptr(box.max + .5f));
+            glBeginQuery(GL_ANY_SAMPLES_PASSED_CONSERVATIVE, visual->visibility.get());
+            glDrawArrays(GL_TRIANGLES, 0, 36);
+            glEndQuery(GL_ANY_SAMPLES_PASSED_CONSERVATIVE);
+        }
+        glBindVertexArray(vao_.get());
+        glEnable(GL_CULL_FACE);
+        glDepthMask(GL_TRUE);
+    }
     const auto draw = [&](GLuint program) {
         glUseProgram(program);
         glUniform1i(glGetUniformLocation(program, "uFadeMode"), 0);
@@ -279,7 +314,7 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
         const GLint offset = glGetUniformLocation(program, "uOffset");
         const GLint farLevel = glGetUniformLocation(program, "uFarTileLevel");
         const GLint morph = glGetUniformLocation(program, "uTerrainMorph");
-        glUniform2iv(glGetUniformLocation(program, "uFarTileOrigins"), GLsizei(farOrigins.size()), glm::value_ptr(farOrigins[0]));
+        glUniform2iv(glGetUniformLocation(program, "uFarTileOrigins"), GLsizei(farOrigins_.size()), glm::value_ptr(farOrigins_[0]));
         for (const auto& [distance, visual] : visible) {
             const auto& mesh = visual->mesh;
             glUniform3i(farMask, mask.x, mask.y, visual->tile.level + 1);
@@ -291,7 +326,9 @@ void Renderer::drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3
             glUniform3fv(offset, 1, glm::value_ptr(glm::vec3(mesh.origin - origin)));
             glVertexArrayVertexBuffer(vao_.get(), 0, mesh.buffer.get(), 0, sizeof(PackedVertex));
             glVertexArrayElementBuffer(vao_.get(), mesh.buffer.get());
+            if (distance >= 1.f) glBeginConditionalRender(visual->visibility.get(), GL_QUERY_BY_REGION_WAIT);
             glDrawElements(GL_TRIANGLES, mesh.count, GL_UNSIGNED_INT, reinterpret_cast<const void*>(mesh.indexOffset));
+            if (distance >= 1.f) glEndConditionalRender();
         }
         glUniform3i(farMask, 0, 0, 0);
         glUniform1i(farLevel, -1);

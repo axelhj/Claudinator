@@ -112,6 +112,7 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     if (pass == 0) interiorDoor(program, renderOrigin, true);
     for (const auto& [key, m] : cells_.cells()) {
         const bool fading = m.fadeStart >= 0.0;
+        if (alphaPhase_ > 0) continue;  // Current cell geometry always occupies phase zero.
         if (pass > 0 && fading) {
             const auto old = cells_.leaving().find(key);
             if (old != cells_.leaving().end() && old->second.lod < m.lod) {
@@ -123,9 +124,9 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
         drawOne(m, pass == 0 && fading ? 1 : 0, (earlyCells || (alphaPhase_ >= 0 && !fading)) ? m.opaqueCount : 0);
     }
     if (pass == 0) {
-        for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2, earlyCells ? m.opaqueCount : 0);
-        const glm::ivec2 at = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);
-        drawFar(frustum, at, renderOrigin, lodTint, drawn, triangles);
+        if (alphaPhase_ < 0 || alphaPhase_ == 1) for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2, earlyCells ? m.opaqueCount : 0);
+        if (alphaPhase_ < 0) farMaskOrigin_ = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);
+        drawFar(viewProj, frustum, farMaskOrigin_, renderOrigin, lodTint, drawn, triangles);
         glUseProgram(program.get());
     }
     glUniform1i(fadeModeLoc, 0), glUniform1f(slackLoc, 0.0f);
@@ -134,16 +135,15 @@ void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj,
     glUniform1i(skipGroundLoc, 0);
     if (pass == 0) {
         interiorDoor(program, renderOrigin, false);
-        if (interior_) triangles += interiorMesh_.draw(program);
+        if (interior_ && alphaPhase_ <= 0) triangles += interiorMesh_.draw(program);
     }
-    for (const Skinned& c : characters_) triangles += c.draw(program);
-    for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
-    for (const auto& [key, f] : fences_) triangles += f.draw(program);
+    if (alphaPhase_ <= 0) {
+        if (alphaPhase_ < 0) for (const Skinned& c : characters_) triangles += c.draw(program);
+        for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
+        for (const auto& [key, f] : fences_) triangles += f.draw(program);
+    }
     glBindVertexArray(vao_.get());
     gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
-                                                                                          
-                                                                                               
-                                                                       
     const GLboolean culling = glIsEnabled(GL_CULL_FACE);
     Instancing::Counts c;
     if (pass == 0 && alphaPhase_ >= 0) {
@@ -190,7 +190,7 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
     pump_ = std::move(pump);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);                                             
     reloadShaders();
-    if (!alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
+    if (!boundsProgram_ || !alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
         !materials_.ready())
         return false;
     createShadowMap();
@@ -224,6 +224,7 @@ void Renderer::reloadShaders() {
         const char* frag;
     };
     const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
+                             {boundsProgram_, "tile_bounds.vert", "tile_bounds.frag"},
                              {alphaComposite_, "fullscreen.vert", "alpha_composite.frag"},
                              {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
                              {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
@@ -247,7 +248,6 @@ void Renderer::reloadShaders() {
         e.program = std::move(p);
         if (pump_) pump_();
     }
-                                                                    
     skyBake_.bake(shaderDir_);
     if (pump_) pump_();
     materials_.bake(shaderDir_);
@@ -275,7 +275,6 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
     setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
     setFloats(p, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
     glUniform3fv(glGetUniformLocation(p.get(), "uSkySH"), 9, glm::value_ptr(skyBake_.irradiance()[0]));
-                                                                   
     std::vector<glm::vec4> holes;
     const glm::dvec3 o(origin.x, 0.0, origin.y);
     for (const phys::FenceHole& h : fenceHoles_) {
@@ -290,6 +289,9 @@ void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm
 void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
                     double seconds, double cloudSeconds) {
     if (width <= 0 || height <= 0) return;              
+    const glm::ivec2 output(width, height);
+    width = std::max(1, width * sceneScale_ / 8);
+    height = std::max(1, height * sceneScale_ / 8);
     resizeTarget({width, height});
     gpuTimer_.begin();
     plants_.setTreeDetail(treeDetail_.nearDistance(), treeDetail_.farDistance());
@@ -300,8 +302,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, parkAtlasBounds_.get());
     glBindTextureUnit(13, parkAtlas_.get());
 
-                                                                                              
-                                                                                        
     const glm::dvec3 cameraAt = worldCamera.precisePosition();
     const glm::dvec2 o = grid::cellOrigin(grid::cellAt(cameraAt.x, cameraAt.z));
     const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
@@ -313,7 +313,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     stats_.total = 0;
     for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
 
-                                                                                          
     const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
     if (std::abs(seconds - envRefreshed_) >= kEnvRefreshSeconds) {
         skyBake_.refresh(worldCamera.pos, cloudTime);
@@ -330,8 +329,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
 
-                                                                                           
-                      
     glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
     glDepthFunc(GL_GREATER);
@@ -354,7 +351,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
     glDisable(GL_CULL_FACE);                                      
 
-                                                                                            
     glDepthFunc(GL_GEQUAL);
     glDepthMask(GL_FALSE);
     glUseProgram(sky_.get());
@@ -367,7 +363,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDisable(GL_DEPTH_TEST);
     gpuTimer_.mark(kGpuSky);
 
-                                                                    
     ocean_.copyDepth(hdrFbo_.get(), {width, height});
     ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
                 skyBake_.envMap(), emptyVao_.get(), boatWake_);
@@ -389,7 +384,9 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, output.x, output.y);
     glUseProgram(tonemap_.get());
+    glUniform2f(glGetUniformLocation(tonemap_.get(), "uOutputSize"), float(output.x), float(output.y));
     glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);
     glBindTextureUnit(0, hdrColor_.get());
     glBindVertexArray(emptyVao_.get());

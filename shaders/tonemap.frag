@@ -7,6 +7,7 @@ layout(binding = 0) uniform sampler2DMS uHdr;
 
 out vec4 oColor;
 uniform vec2 uHealth;
+uniform vec2 uOutputSize;
 
                                                           
 vec3 acesFitted(vec3 c) {
@@ -49,13 +50,25 @@ vec3 linearToSrgb(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-void main() {
-    ivec2 p = ivec2(gl_FragCoord.xy);
+vec3 resolve(ivec2 p) {
+    p = clamp(p, ivec2(0), textureSize(uHdr) - 1);
     int n = textureSamples(uHdr);
     vec3 sum = vec3(0.0);
     for (int i = 0; i < n; ++i) sum += acesFitted(texelFetch(uHdr, p, i).rgb * kExposure);
-    vec3 c = grade(sum / float(n));
-    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uHdr));
+    return sum / float(n);
+}
+void main() {
+    vec2 uv = gl_FragCoord.xy / uOutputSize;
+    vec2 texel = uv * vec2(textureSize(uHdr)) - 0.5;
+    ivec2 base = ivec2(floor(texel));
+    vec3 c;
+    if (all(equal(ivec2(uOutputSize), textureSize(uHdr)))) c = resolve(ivec2(gl_FragCoord.xy));
+    else {
+        vec2 f = fract(texel);
+        c = mix(mix(resolve(base), resolve(base + ivec2(1,0)), f.x),
+                mix(resolve(base + ivec2(0,1)), resolve(base + ivec2(1)), f.x), f.y);
+    }
+    c = grade(c);
     c *= 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 2.0;             
     float low = 1.0 - smoothstep(0.0, 0.4, uHealth.x);
     c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.82 * low);

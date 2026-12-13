@@ -50,7 +50,7 @@ namespace town { class Plan; }
 
 class Renderer {
 public:
-    static constexpr int kMsaaSamples = 4;
+    static constexpr int kMsaaSamples = 2;
 
                                                                        
                                                                                          
@@ -136,6 +136,7 @@ public:
         std::size_t streamedBytes = 0;                                                            
         std::array<float, kGpuSections> gpuMs{};                                               
     };
+    glm::ivec2 sceneSize() const { return targetSize_; }
     const Stats& stats() const { return stats_; }
                                                                             
     bool busy() const { return cells_.busy(); }
@@ -152,13 +153,13 @@ private:
 
     void drawFadingOpaque(const cull::Frustum& frustum, glm::dvec3 origin, bool lodTint,
                           int& drawn, long long& triangles, bool retiringOnly = false);
-    void drawFar(const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
+    void drawFar(const glm::mat4& viewProj, const cull::Frustum& frustum, glm::ivec2 mask, glm::dvec3 origin,
                  bool lodTint, int& drawn, long long& triangles);
     void resizeTarget(glm::ivec2 size);
     void resizeAlpha(glm::ivec2 size);
     void drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodTint);
     int alphaPhase_ = -1;
-    gl::Program alphaComposite_;
+    gl::Program alphaComposite_, boundsProgram_;
     static constexpr int kAlphaPhases = 3;
     std::array<gl::Texture, kAlphaPhases> alphaColor_, alphaIdentity_, alphaDepth_;
     std::array<gl::Framebuffer, kAlphaPhases> alphaFbo_;
@@ -183,6 +184,11 @@ private:
                                                                                
     gl::Texture shadowMap_, shadowOpacity_;
     std::array<gl::Framebuffer, shadow::kCascades> shadowFbos_;
+    std::array<glm::mat4, shadow::kCascades> cachedShadow_{};
+    glm::dvec3 shadowOrigin_{};
+    glm::vec2 shadowLens_{};
+    glm::vec3 shadowEye_{}, shadowForward_{};
+    double shadowTime_ = -1;
     std::array<float, shadow::kCascades> shadowTexel_{};
     Stats stats_;
     GpuTimer<kGpuSections> gpuTimer_;
@@ -207,6 +213,8 @@ private:
         world::FarTile tile;
         GpuMesh mesh;
         double changedAt;
+        gl::Query visibility;
+        bool translucent;
         bool leaving = false, overlapping = false;
         float weight(double now) const;
     };
@@ -215,6 +223,9 @@ private:
     bool farCoverageChanged_ = false, farFading_ = false;
     std::array<glm::ivec2, world::kFarTile.size()> prepareFarCoverage();
     terrain::GroundSource groundAt(glm::dvec3 at, int minimumLevel = 0) const;
+    glm::ivec2 farMaskOrigin_{};
+    std::array<glm::ivec2, world::kFarTile.size()> farOrigins_{};
+    bool farAlphaOnly_ = false;
     FarMask farMask_;                                                      
     gl::Texture parkAtlas_;
     gl::Buffer parkAtlasBounds_;
@@ -223,6 +234,8 @@ private:
     double envRefreshed_ = -1e9;                                                            
     static constexpr double kEnvRefreshSeconds = 0.5;
     TreeDetail treeDetail_;
+    int sceneScale_ = 8;
+    float scaleClock_ = 0, scaleMean_ = 10;
     Instancing plants_;
     Impostors impostors_;                                                        
     bool plantsReady_ = false;
