@@ -28,6 +28,7 @@ struct CarSpec {
     float length, width, wheelR, wheelbase, track, wheelHalfWidth, mass;
     glm::vec3 half;                   
     float torqueNm = 220.0f, maxRpm = 6500.0f, dragArea = .72f, rolling = .012f;
+    bool broadTorque = false;
 };
 CarSpec carSpec(Model m);
                                                                                             

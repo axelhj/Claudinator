@@ -47,6 +47,7 @@ public:
 
     Walker(const traffic::Lanes& walks, int lane, double s, std::uint64_t seed);
     void update(const Threats& t, float dt);
+    bool impact(const Threats& t);
     void fleeFrom(glm::vec2 threat);
                                                       
     void keepOutOfCars(const Threats& t);

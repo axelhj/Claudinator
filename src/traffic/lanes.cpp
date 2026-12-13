@@ -1,4 +1,5 @@
 #include "traffic/lanes.hpp"
+#include "traffic/lane_sampling.hpp"
 
 #include "grid.hpp"
 
@@ -214,8 +215,7 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
             arriving[std::size_t(to)].push_back(id);
             leaving[std::size_t(from)].push_back(id);
             edgeOf.push_back(ei);
-            for (const glm::dvec2& q : l.pts) {
-                const grid::CellCoord c = grid::cellAt(q.x, q.y);
+            for (const grid::CellCoord c : laneCells(l)) {
                 std::vector<int>& list = out.byCell[grid::key(c)];
                 if (list.empty() || list.back() != id) list.push_back(id);
                 if (!out.cars.contains(grid::key(c)))

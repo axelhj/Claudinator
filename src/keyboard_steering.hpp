@@ -21,7 +21,12 @@ class KeyboardSteering {
         input = std::clamp(input, -1.0f, 1.0f);
         dt = std::max(dt, 0.0f);
         const float side = input > 0.0f ? 1.0f : input < 0.0f ? -1.0f : 0.0f;
-        held_ = side == 0.0f ? 0.0f : (side == side_ ? held_ : 0.0f) + dt;
+        // Preserve a committed gesture through countersteer; neutral rearms precision in 150 ms.
+        constexpr float commit = .125f, full = .3f, rearm = .15f;
+        if (side == 0.0f)
+            held_ = std::max(0.0f, held_ - (full - commit) * dt / rearm);
+        else
+            held_ = std::min(full, (side == side_ || held_ >= commit ? held_ : 0.0f) + dt);
         side_ = side;
         const float t = std::clamp((held_ - 0.1f) / 0.2f, 0.0f, 1.0f);
         const float precision = tapSteering(speed, wheelbase, maxAngle);

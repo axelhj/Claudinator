@@ -286,6 +286,8 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             const boarding::Person p = boardPose(cars_.driven()->body(world_.alpha()));
             m = {.speed = p.speed, .act = p.act, .phase = p.phase, .steer = cars_.driven()->steering()};
         }
+        if (const auto* assault = carAssault(); assault && assault->driver)
+            m = {.act = assault->driver->act, .phase = assault->driver->phase};
         animator_->update(m, dt);
     }
     lastYaw_ = player_->yaw();

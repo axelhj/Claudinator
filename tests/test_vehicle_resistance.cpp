@@ -63,3 +63,34 @@ TEST_CASE("modest extra power improves overtaking without changing resistance") 
         CHECK(after > before * .70f);
     }
 }
+
+TEST_CASE("sedan highway output broadens without extra peak torque or launch shove") {
+    struct Result {
+        float fifty, hundred, top;
+    };
+    const auto measure = [](bool tune) {
+        auto spec = gen::carSpec(gen::Model::Sedan);
+        spec.broadTorque = tune;
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, spec, {0, .3f, 0}, 0);
+        Result out{};
+        for (int i = 0; i < 60; ++i)
+            steering_test::step(world, car, {});
+        for (int tick = 1; tick <= 7200; ++tick) {
+            steering_test::step(world, car, {1});
+            if (!out.fifty && car.forwardSpeed() >= 50 / 3.6f) out.fifty = tick / 60.f;
+            if (!out.hundred && car.forwardSpeed() >= 100 / 3.6f) out.hundred = tick / 60.f;
+        }
+        out.top = car.forwardSpeed() * 3.6f;
+        return out;
+    };
+    const auto old = measure(false), now = measure(true);
+    MESSAGE("sedan 0-50 " << old.fifty << " -> " << now.fifty << "; 0-100 " << old.hundred << " -> " << now.hundred
+                          << "; 120s speed " << old.top << " -> " << now.top);
+    REQUIRE(old.fifty > 0);
+    CHECK(now.fifty == doctest::Approx(old.fifty).epsilon(.05));
+    CHECK(now.hundred > old.hundred * .90f);
+    CHECK(now.top > old.top + 2);
+    CHECK(now.top < old.top * 1.12f);
+}

@@ -237,6 +237,7 @@ private:
     const SittingPose& sitting(int variant) const;
     void atWheel(gen::Model model, float steer, int variant, const glm::mat4& body,
                  glm::dvec3& feet, std::vector<glm::mat4>& out) const;
+    const crowd::CarInteraction* carAssault() const;
     boarding::Person boardPose(const glm::mat4& body) const;
     void boardingSkin(const boarding::Person& person, std::vector<glm::mat4>& skin) const;
     static int driverLook(int car);                                     

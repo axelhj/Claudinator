@@ -8,6 +8,12 @@
 
 #include <cmath>
 
+const crowd::CarInteraction* Play::carAssault() const {
+    if (!driving() || !crowd_ || boarding() || glm::length(cars_.driven()->velocity()) > 1.0f) return nullptr;
+    const auto& assault = crowd_->carInteraction();
+    return assault && assault->target.id == cars_.drivenId() ? &*assault : nullptr;
+}
+
 bool Play::toggleCar(float reach) {
     if (!player_ || down() || boarding()) return false;
     if (riding_ >= 0) {
@@ -277,6 +283,7 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
     const std::size_t start = out.size();
     cars_.draws(world_.alpha(), out);
     if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
+    if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
     traffic_.draws(world_.alpha(), out);
 }
 
@@ -284,6 +291,12 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
     if (boating()) return boatHelm(feet, joints);
+    if (const auto* assault = carAssault(); assault && assault->driver) {
+        std::vector<glm::mat4> pose;
+        boardingSkin(*assault->driver, pose);
+        inCar(cars_.driven()->body(world_.alpha()), *assault->driver, pose, feet, joints);
+        return true;
+    }
     if (board_) {
         if (driving() && carCam_.view == CarCamera::View::FirstPerson) return false;
         const auto& car = *cars_.driven();

@@ -1,0 +1,184 @@
+#include "crowd/car_response.hpp"
+#include "crowd/crowd.hpp"
+#include "gen/car.hpp"
+#include <doctest.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+
+namespace {
+crowd::CarTarget target() {
+    return {7, gen::Model::Sedan, glm::mat4(1), {0, 0, 0}};
+}
+traffic::Lanes walk() {
+    traffic::Lanes graph;
+    traffic::Lane lane;
+    lane.pts = {{0, 0}, {30, 0}};
+    lane.next = {0};
+    lane.halfWidth = 2;
+    traffic::measure(lane);
+    graph.lanes.push_back(lane);
+    graph.byCell[grid::key({0, 0})] = {0};
+    return graph;
+}
+} // namespace
+TEST_CASE("hostile door arrival has hysteresis and punch cooldown") {
+    auto car = target();
+    crowd::CarResponse response;
+    const auto at = car.door();
+    response.update(&car, at + glm::vec3(.6f, 0, 0), .1f, false);
+    REQUIRE(response.arrived());
+    CHECK(response.punch());
+    for (int i = 0; i < 6; ++i) {
+        response.update(&car, at + glm::vec3(i % 2 ? .8f : .6f, 0, 0), .1f, false);
+        CHECK(response.arrived());
+        CHECK_FALSE(response.punch());
+    }
+    response.update(&car, at + glm::vec3(2, 0, 0), .1f, false);
+    CHECK_FALSE(response.arrived());
+}
+TEST_CASE("hostile slow-car assault opens the door and ejects exactly once") {
+    auto car = target();
+    crowd::CarResponse response;
+    int exits = 0;
+    bool open = false, pulling = false;
+    for (int i = 0; i < 300; ++i) {
+        response.update(&car, car.door(), .02f, true);
+        if (response.sequence()) {
+            open |= response.sequence()->door() > .5f;
+            pulling |= response.sequence()->driver().has_value();
+        }
+        exits += response.exit().has_value();
+    }
+    CHECK(open);
+    CHECK(pulling);
+    CHECK(exits == 1);
+}
+TEST_CASE("hostile assault cancels on acceleration removal or lost reach") {
+    auto car = target();
+    crowd::CarResponse response;
+    response.update(&car, car.door(), 1, true);
+    REQUIRE(response.sequence());
+    SUBCASE("car accelerates") {
+        car.velocity = {2, 0, 0};
+        response.update(&car, car.door(), 1, true);
+    }
+    SUBCASE("attacker or car removed") {
+        response.update(nullptr, car.door(), 1, true);
+    }
+    SUBCASE("attacker knocked away") {
+        response.update(&car, car.door() + glm::vec3(3, 0, 0), 1, true);
+    }
+    CHECK_FALSE(response.sequence());
+    CHECK_FALSE(response.exit());
+    CHECK_FALSE(response.arrived());
+}
+TEST_CASE("car impact keeps the contact position and wins over pursuit") {
+    const auto graph = walk();
+    crowd::Walker walker(graph, 0, 5, 42);
+    const auto at = walker.pos();
+    std::vector<traffic::Obstacle> cars{{at, {0, 1}, {0, 45}, 2, 1, 0}};
+    crowd::Threats threats;
+    threats.cars = &cars;
+    threats.pursuit = at + glm::vec2(20, 0);
+    walker.update(threats, .1f);
+    CHECK(walker.state() == crowd::WalkerState::Down);
+    CHECK(walker.knockedThisFrame());
+    CHECK(walker.pos() == at);
+}
+TEST_CASE("crowd creates the car-impact ragdoll at contact in the same update") {
+    static const People variants(42);
+    phys::World world;
+    JPH::BodyCreationSettings floor(new JPH::BoxShape(JPH::Vec3(50, 1, 50)), JPH::RVec3(0, -1, 0),
+                                    JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(floor, JPH::EActivation::DontActivate);
+    crowd::Crowd people(variants, world, 42);
+    people.setWalks(std::make_shared<traffic::Lanes>(walk()));
+    people.stepOut({5, 0, 1}, 0, 1);
+    REQUIRE(people.count() == 1);
+    const auto at = people.walker(0).pos();
+    std::vector<traffic::Obstacle> cars{{at, {0, 1}, {0, 45}, 2, 1, 0}};
+    people.update({50, 0, 50}, {}, {}, [](glm::dvec2) { return true; }, cars, .1f, true);
+    CHECK(people.ragdolls() == 1);
+    CHECK(people.walker(0).pos() == at);
+    std::vector<int> looks;
+    std::vector<glm::dvec3> feet;
+    std::vector<glm::mat4> joints;
+    people.draws(looks, feet, joints);
+    REQUIRE(feet.size() == 1);
+    const double height = feet.front().y;
+    world.step();
+    world.step();
+    looks.clear();
+    feet.clear();
+    joints.clear();
+    people.draws(looks, feet, joints);
+    CHECK(feet.front().y - height < .15);
+}
+
+TEST_CASE("hostile crowd approaches a car door steadily and impact cancels its assault") {
+    static const People variants(42);
+    phys::World world;
+    JPH::BodyCreationSettings floor(new JPH::BoxShape(JPH::Vec3(50, 1, 50)), JPH::RVec3(0, -1, 0),
+                                    JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(floor, JPH::EActivation::DontActivate);
+    std::uint64_t seed = 0;
+    while (rng::hash(seed, std::uint64_t(1), 0xA60) % 100 >= 24)
+        ++seed;
+    crowd::Crowd people(variants, world, seed);
+    people.setWalks(std::make_shared<traffic::Lanes>(walk()));
+    auto car = target();
+    car.body = glm::translate(glm::mat4(1), {8, .25f, 8}) * glm::rotate(glm::mat4(1), .4f, glm::vec3(0, 1, 0));
+    const auto outward = glm::vec3(car.body[0]);
+    auto start = car.door() + outward * 2.0f;
+    start.y = 0;
+    people.stepOut(start, 0, 1);
+    REQUIRE(people.count() == 1);
+    const auto focus = glm::vec3(car.body[3]);
+    people.provoke(focus);
+    REQUIRE(people.hostiles() == 1);
+    const auto half = gen::carHalfExtents(car.model);
+    const auto forward = glm::vec3(car.body[2]);
+    std::vector<traffic::Obstacle> cars{{{focus.x, focus.z}, {forward.x, forward.z}, {}, half.z, half.x, 0}};
+    const auto update = [&] {
+        people.update(focus, {}, {}, [](glm::dvec2) { return true; }, cars, 1.0f / 60.0f, true, nullptr, &car);
+        world.step();
+    };
+    int exits = 0, stationaryFrames = 0;
+    bool opened = false, pulling = false;
+    std::optional<glm::vec2> stopped;
+    float jitter = 0, speed = 0;
+    for (int i = 0; i < 300; ++i) {
+        update();
+        if (const auto &interaction = people.carInteraction()) {
+            opened = opened || interaction->door > .5f;
+            pulling = pulling || interaction->driver.has_value();
+            exits += interaction->exit.has_value();
+            if (opened && !stopped) stopped = people.walker(0).pos();
+        }
+        if (stopped) {
+            ++stationaryFrames;
+            jitter = std::max(jitter, glm::distance(*stopped, people.walker(0).pos()));
+            speed = std::max(speed, glm::length(people.walker(0).velocity()));
+        }
+    }
+    CHECK(opened);
+    CHECK(pulling);
+    CHECK(exits == 1);
+    CHECK(stationaryFrames > 120);
+    CHECK(jitter < .05f);
+    CHECK(speed < .05f);
+    CHECK(glm::distance(people.walker(0).pos(), glm::vec2(car.door().x, car.door().z)) < 1.0f);
+    ++car.id;
+    for (int i = 0; i < 120 && (!people.carInteraction() || !people.carInteraction()->driver); ++i)
+        update();
+    REQUIRE(people.carInteraction());
+    REQUIRE(people.carInteraction()->driver);
+    const auto contact = people.walker(0).pos();
+    cars.front().pos = contact;
+    cars.front().vel = glm::vec2(forward.x, forward.z) * 10.0f;
+    car.velocity = forward * 10.0f;
+    people.update(focus, {}, {}, [](glm::dvec2) { return true; }, cars, 1.0f / 60.0f, true, nullptr, &car);
+    CHECK(people.ragdolls() == 1);
+    CHECK(people.walker(0).pos() == contact);
+    CHECK_FALSE(people.carInteraction());
+}

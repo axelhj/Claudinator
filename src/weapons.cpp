@@ -14,8 +14,8 @@ namespace {
 constexpr std::array<Spec, kCount> kSpecs{{
                                                                                                    
     {"Knife",           1,   0, .48f, .00f, .02f,   1.8f,  .8f, 1, false, false, 1.5f},
-    {"Pistol",          2,  45, .26f, .01f, .07f, 150.0f, 1.0f, 1, false, false, 1.0f},
-    {"Heavy pistol",    2,  32, .36f, .02f, .13f, 140.0f, 1.4f, 1, false, false,  .8f},
+    {"Pistol",          2,  45, .26f, .002f, .07f, 150.0f, 1.0f, 1, false, false, 1.0f},
+    {"Heavy pistol",    2,  32, .36f, .003f, .13f, 140.0f, 1.4f, 1, false, false,  .8f},
     {"Compact SMG",     3,  90, .10f, .04f, .05f,  90.0f,  .8f, 1, true,  false, 1.2f},
     {"Machine gun",     3, 100, .13f, .03f, .08f, 160.0f, 1.1f, 1, true,  true,   .9f},
     {"Pump shotgun",    4,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f},
@@ -38,6 +38,14 @@ void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, in
 }
 
 }              
+
+glm::vec3 spreadRay(glm::vec3 direction, float spread, Rng& random) {
+    const glm::vec3 axis = std::abs(direction.y) < .99f ? glm::vec3(0,1,0) : glm::vec3(1,0,0);
+    const auto right = glm::normalize(glm::cross(direction, axis));
+    const auto up = glm::cross(right, direction);
+    const float x = random.uniform(-1,1), y = random.uniform(-1,1);
+    return glm::normalize(direction + spread * (right * x + up * y));
+}
 
 const Spec& spec(Id id) { return kSpecs[std::size_t(id)]; }
 

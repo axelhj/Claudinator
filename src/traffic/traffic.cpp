@@ -3,6 +3,7 @@
 #include "gen/parking.hpp"
 #include "rng.hpp"
 #include "spawn_view.hpp"
+#include "traffic/lane_sampling.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -130,17 +131,17 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 }
 
 void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                       std::vector<Obstacle> all, const SpawnView& view, int budget) {
+                       std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving) {
     if (!lanes_) return;
     obstacles(all);
     if (chase_ && lost_ > kChaserRespawn) {
         const std::size_t before = cars_.size();
-        spawn(player, loaded, all, true, &view);
+        spawn(player, loaded, all, true, &view, driving);
         if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
     }
     for (int i = 0; i < budget; ++i) {
         const std::size_t before = cars_.size();
-        spawn(player, loaded, all, false, &view);
+        spawn(player, loaded, all, false, &view, driving);
         if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
     }
 }
@@ -161,7 +162,7 @@ std::optional<glm::vec2> Traffic::chaser() const {
 }
 
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                    const std::vector<Obstacle>& all, bool chaser, const SpawnView* view) {
+                    const std::vector<Obstacle>& all, bool chaser, const SpawnView* view, bool driving) {
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     const int want = lanes_->carsAt(centre);
     if (int(cars_.size()) >= (want < 0 ? kCars : std::min(want, kCars)) && !chaser) return;
@@ -173,7 +174,10 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const int lane = it->second[r.below(std::uint32_t(it->second.size()))];
         const Lane& l = lanes_->lanes[std::size_t(lane)];
         if (l.length() < 12.0) continue;
-        const double s = double(r.uniform(4.0f, float(l.length()) - 4.0f));
+        const auto origin = grid::cellOrigin(cell);
+        const auto arc = localLaneArc(l, origin, origin + grid::kCellSize, r.uniform());
+        if (!arc) continue;
+        const double s = *arc;
         const glm::dvec2 p = l.point(s);
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
         if (dist < kSpawnNear || dist > kSpawnFar || !loaded(p)) continue;
@@ -183,7 +187,30 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const auto h = lanes_->height(lane, p);                                      
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
-        if (view && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) continue;
+        if (view && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) {
+            // Distant road traffic is small enough to introduce while driving.
+            // Nearer visible candidates require a real opaque obstruction.
+            if (!driving) continue;
+            if (dist < 170.0f) {
+                const auto eye = view->eye();
+                const glm::vec3 horizontal(float(p.x)-eye.x, 0, float(p.y)-eye.z);
+                const float span = glm::length(horizontal);
+                const glm::vec3 across = span > .001f ? glm::vec3(-horizontal.z,0,horizontal.x)/span : glm::vec3(1,0,0);
+                bool concealed = true;
+                for (const float height : {0.5f, 2.5f, 4.0f})
+                  for (const float side : {-4.0f, 0.0f, 4.0f}) {
+                    const glm::vec3 target = glm::vec3(float(p.x), y + height, float(p.y)) + across * side;
+                    const auto delta = target - eye;
+                    const float length = glm::length(delta);
+                    JPH::BodyID body;
+                    glm::vec3 hit;
+                    concealed = concealed && length > 1.0f &&
+                        world_.castRay(eye, delta / length, length - 1.0f, body, hit) &&
+                        world_.bodies().GetObjectLayer(body) == phys::layers::kStatic;
+                }
+                if (!concealed) continue;
+            }
+        }
         const glm::dvec2 d = l.dir(s);
         gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);

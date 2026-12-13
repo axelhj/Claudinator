@@ -62,12 +62,9 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
         return true;
     }
     const bool flame = lastWeapon_ == weapons::Id::Flame;
-    const glm::vec3 axis = std::abs(dir.y) < .99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
-    const glm::vec3 right = glm::normalize(glm::cross(dir, axis));
-    const glm::vec3 up = glm::cross(right, dir);
     Rng spread(rng::hash(plan_.seed(), shots_, int(lastWeapon_)));
     for (int i = 0; i < spec.rays; ++i) {
-        const glm::vec3 ray = glm::normalize(dir + spec.spread * (right * spread.uniform(-1, 1) + up * spread.uniform(-1, 1)));
+        const glm::vec3 ray = weapons::spreadRay(dir, spec.spread, spread);
         strike(from, flame && i == 0 ? dir : ray, spec, flame);
     }
     return true;
@@ -218,7 +215,25 @@ void Play::updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic
                 crowd_->provoke(focus);
                 break;
             }
-    crowd_->update(focus, motion, aim, isLoaded, cars, dt, true, driving() ? &traffic_ : nullptr);
+    std::optional<crowd::CarTarget> target;
+    if (const auto* car = cars_.driven(); car && !boarding() && health_ > 0)
+        target = crowd::CarTarget{cars_.drivenId(), cars_.drivenModel(), car->body(1.0f), car->velocity()};
+    crowd_->update(focus, motion, aim, isLoaded, cars, dt, true, driving() ? &traffic_ : nullptr,
+                   target ? &*target : nullptr);
+    if (!driving()) hurtPlayer(crowd_->takeMeleeDamage());
+    else crowd_->takeMeleeDamage();
+    if (const auto* assault = carAssault(); assault && assault->exit) {
+        const auto victim = *assault->exit;
+        const glm::mat4 body = cars_.driven()->body(1.0f);
+        const auto at = glm::vec3(body * glm::vec4(victim.at, 1));
+        const auto facing = glm::mat3(body) * glm::vec3(-std::sin(victim.yaw), 0, -std::cos(victim.yaw));
+        const float floor = world_.groundBelow(at.x, at.z, at.y + .5f, at.y - 2);
+        cars_.leave();
+        clearBoarding();
+        player_->teleport({at.x, floor + .05f, at.z});
+        player_->face(std::atan2(facing.x, -facing.z));
+        aiming_ = false;
+    }
     for (const auto& shot : crowd_->takeShots()) {
         if (hostileShots_.size() < 32) hostileShots_.push_back(shot);
         const float damage = shot.id == weapons::Id::HeavyPistol ? .24f : shot.id == weapons::Id::Compact ? .12f : .16f;

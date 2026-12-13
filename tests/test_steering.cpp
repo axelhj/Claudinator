@@ -62,30 +62,52 @@ TEST_CASE("precision and full steering remain usable across car classes") {
     }
 }
 
-TEST_CASE("keyboard release and brief opposite taps do not inherit held authority") {
+TEST_CASE("committed direct countersteer crosses neutral without a precision pause") {
     phys::KeyboardSteering control;
     float steer = 0;
     for (int i = 0; i < 24; ++i)
         steer = control.update(1, 40, 2.8f, .6f, phys::World::kStep, steer);
     REQUIRE(steer == doctest::Approx(1));
-    // Unload the old lock promptly without promoting a new opposite tap to a hold.
-    for (int i = 0; i < 6; ++i)
+    for (int tick = 1; tick <= 12; ++tick) {
+        const float previous = steer;
         steer = control.update(-1, 40, 2.8f, .6f, phys::World::kStep, steer);
-    CHECK(steer < .01f);
-    CHECK(steer > -.02f);
-    for (int i = 0; i < 18; ++i)
-        steer = control.update(-1, 40, 2.8f, .6f, phys::World::kStep, steer);
+        CHECK(steer < previous - .1f);
+        if (tick == 7) CHECK(steer < -.1f);
+    }
     CHECK(steer == doctest::Approx(-1));
-    for (int i = 0; i < 4; ++i)
+}
+
+TEST_CASE("released steering rearms precision and weak alternating taps never commit") {
+    phys::KeyboardSteering control;
+    float steer = 0;
+    for (int i = 0; i < 24; ++i)
+        steer = control.update(1, 40, 2.8f, .6f, phys::World::kStep, steer);
+    for (int i = 0; i < 12; ++i)
         steer = control.update(0, 40, 2.8f, .6f, phys::World::kStep, steer);
     CHECK(steer == doctest::Approx(0));
-    for (int repeat = 0; repeat < 4; ++repeat) {
+    for (int repeat = 0; repeat < 6; ++repeat) {
+        const float side = repeat % 2 ? -1.f : 1.f;
         for (int i = 0; i < 5; ++i)
+            steer = control.update(side, 40, 2.8f, .6f, phys::World::kStep, steer);
+        CHECK(std::abs(steer) < .02f);
+    }
+}
+
+TEST_CASE("a brief neutral gap retains recovery authority but 200ms rearms road taps") {
+    for (int gap : {2, 12}) {
+        phys::KeyboardSteering control;
+        float steer = 0;
+        for (int i = 0; i < 24; ++i)
             steer = control.update(1, 40, 2.8f, .6f, phys::World::kStep, steer);
-        CHECK(steer > 0);
-        CHECK(steer < .02f);
-        steer = control.update(0, 40, 2.8f, .6f, phys::World::kStep, steer);
-        CHECK(steer == doctest::Approx(0));
+        for (int i = 0; i < gap; ++i)
+            steer = control.update(0, 40, 2.8f, .6f, phys::World::kStep, steer);
+        for (int i = 0; i < 5; ++i)
+            steer = control.update(-1, 40, 2.8f, .6f, phys::World::kStep, steer);
+        CAPTURE(gap);
+        if (gap == 2)
+            CHECK(steer < -.3f);
+        else
+            CHECK(steer > -.02f);
     }
 }
 

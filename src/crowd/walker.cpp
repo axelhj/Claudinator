@@ -195,16 +195,22 @@ void Walker::walk(const Threats& t, float dt) {
     if (glm::length(vel_) > 0.1f) yaw_ = yawOf(vel_);
 }
 
+bool Walker::impact(const Threats& t) {
+    if (state_ == WalkerState::Down) return false;
+    if (const auto* car = hitBy(t)) {
+        enter(WalkerState::Down);
+        knocked_ = true;
+        vel_ = car->vel * .8f;
+        return true;
+    }
+    return false;
+}
+
 void Walker::update(const Threats& t, float dt) {
     timer_ += dt;
     knocked_ = false;
     offset_ *= std::exp(-0.6f * dt);
-    if (state_ != WalkerState::Down && state_ != WalkerState::GetUp)
-        if (const traffic::Obstacle* car = hitBy(t)) {
-            enter(WalkerState::Down);
-            knocked_ = true;
-            vel_ = car->vel * 0.8f + rightOf(car->forward) * (glm::dot(pos_ - car->pos, rightOf(car->forward)) > 0.0f ? 2.0f : -2.0f);
-        }
+    if (impact(t)) return;
 
     if (!down()) {
         if (t.pursuit.x < 1e8f) {

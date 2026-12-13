@@ -12,6 +12,7 @@
 
 #include "anim/animator.hpp"
 #include "crowd/walker.hpp"
+#include "crowd/car_response.hpp"
 #include "fx/particles.hpp"
 #include "people.hpp"
 #include "physics.hpp"
@@ -56,7 +57,7 @@ public:
 
                                                                                            
     void update(glm::vec3 player, glm::vec3 playerVel, glm::vec2 aim, const std::function<bool(glm::dvec2)>& loaded,
-                const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn = false, traffic::Traffic* chase = nullptr);
+                const std::vector<traffic::Obstacle>& cars, float dt, bool deferSpawn = false, traffic::Traffic* chase = nullptr, const CarTarget* target = nullptr);
     void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                   const SpawnView* view, int budget);
                                                                                             
@@ -66,6 +67,8 @@ public:
     std::vector<weapons::Fired> takeShots() { return std::exchange(shots_, {}); }
     void weaponsDraws(std::vector<weapons::Draw>& out) const;
     int hostiles() const;
+    float takeMeleeDamage() { return std::exchange(meleeDamage_, 0.0f); }
+    const std::optional<CarInteraction>& carInteraction() const { return carInteraction_; }
     void ignite(JPH::BodyID id, glm::vec3 source);
     void blast(glm::vec3 at, float radius);
     void fires(std::vector<fx::Source>& out) const;
@@ -96,14 +99,19 @@ private:
         weapons::Id weapon = weapons::Id::Count;
         float hostility = 0.0f, nextShot = 0.0f, recoil = 0.0f;
         bool tookCar = false, incapacitated = false;
+        CarResponse carResponse{};
+        float punch = 0;
         glm::vec3 blow{0.0f}, blowAt{0.0f};                                               
     };
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view);
     void add(int lane, double s, glm::dvec2 p, float y, int variant);                             
     void separate(glm::vec3 player, glm::vec3 playerVel);
-    void updateHostility(Person& person, Threats& t, glm::vec3 player, float dt, traffic::Traffic* chase);
+    void updateHostility(Person& person, Threats& t, glm::vec3 player, float dt, traffic::Traffic* chase, const CarTarget* carTarget);
     std::vector<weapons::Fired> shots_;
     unsigned shotSerial_ = 0;
+    float meleeDamage_ = 0;
+    std::optional<CarInteraction> carInteraction_;
+    std::optional<std::uint64_t> assaultOwner_;
     void fall(Person& p);
     void rise(Person& p);
     void remove(Person& p);

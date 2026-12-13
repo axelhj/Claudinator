@@ -37,6 +37,6 @@ void Play::populate(const Camera& camera, float aspect, float dt) {
     std::vector<traffic::Obstacle> others;
     cars_.obstacles(others);
     if (crowd_) crowd_->obstacles(others);
-    traffic_.populate(focus_, isLoaded, std::move(others), view, budget);
+    traffic_.populate(focus_, isLoaded, std::move(others), view, budget, driving());
 }
 

@@ -35,7 +35,7 @@ constexpr float kLanded = 0.3f;
                                                                                             
                                                                                               
                                                                                
-constexpr float kFrontGrip = 1.45f, kRearGrip = 1.6f;
+constexpr float kFrontGrip = 1.57f, kRearGrip = 1.65f;
 constexpr std::pair<float, float> kSlipCurve[] = {{0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}};
 
 void longitudinalGrip(JPH::WheelSettingsWV& w, bool braking) {
@@ -96,6 +96,15 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float ya
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
     controller->mEngine.mMaxTorque = spec.torqueNm;
     controller->mEngine.mMaxRPM = spec.maxRpm;
+    if (spec.broadTorque) {
+        auto& curve = controller->mEngine.mNormalizedTorque;
+        curve.Clear();
+        curve.AddPoint(0.0f, .8f);
+        curve.AddPoint(.33f, .9f);
+        curve.AddPoint(.55f, 1.0f);
+        curve.AddPoint(.85f, 1.0f);
+        curve.AddPoint(1.0f, .9f);
+    }
     controller->mTransmission.mClutchStrength = 40.0f;
     controller->mDifferentials.resize(2);                                              
     for (int d = 0; d < 2; ++d) {

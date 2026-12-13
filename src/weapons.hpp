@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+class Rng;
 namespace town { class Plan; }
 
 namespace weapons {
@@ -26,6 +27,7 @@ struct Spec {
 };
 
 const Spec& spec(Id id);
+glm::vec3 spreadRay(glm::vec3 direction, float spread, Rng& random);
 const char* category(int group);
 
 class Inventory {
