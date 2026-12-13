@@ -7,7 +7,15 @@ layout(binding = 0) uniform sampler2DMS uHdr;
 
 out vec4 oColor;
 uniform vec2 uHealth;
-uniform vec2 uOutputSize;
+uniform vec2 uOutputSize, uJitter;
+uniform bool uHistoryReady;
+uniform mat4 uPreviousClip;
+layout(binding = 1) uniform sampler2DMS uDepth;
+layout(binding = 2) uniform sampler2D uHistory;
+
+float depthCode(float z) {
+    return clamp(1.0 + log2(max(z, 1e-8)) / 25.0, 0.0, 1.0);
+}
 
                                                           
 vec3 acesFitted(vec3 c) {
@@ -59,12 +67,16 @@ vec3 resolve(ivec2 p) {
 }
 void main() {
     vec2 uv = gl_FragCoord.xy / uOutputSize;
-    vec2 texel = uv * vec2(textureSize(uHdr)) - 0.5;
+    vec2 texel = uv * vec2(textureSize(uHdr)) + uJitter - 0.5;
+    ivec2 nearest = clamp(ivec2(floor(texel + 0.5)), ivec2(0), textureSize(uHdr) - 1);
+    bool scaled = any(notEqual(ivec2(uOutputSize), textureSize(uHdr)));
+    float depth = scaled ? texelFetch(uDepth, nearest, 0).r : 1.0;
     ivec2 base = ivec2(floor(texel));
     vec3 c;
-    if (all(equal(ivec2(uOutputSize), textureSize(uHdr)))) c = resolve(ivec2(gl_FragCoord.xy));
+    if (!scaled) c = resolve(ivec2(gl_FragCoord.xy));
     else {
         vec2 f = fract(texel);
+        f = mix(f, smoothstep(vec2(0), vec2(1), f), 0.75);
         c = mix(mix(resolve(base), resolve(base + ivec2(1,0)), f.x),
                 mix(resolve(base + ivec2(0,1)), resolve(base + ivec2(1)), f.x), f.y);
     }
@@ -73,5 +85,18 @@ void main() {
     float low = 1.0 - smoothstep(0.0, 0.4, uHealth.x);
     c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.82 * low);
     c *= (1.0 - low * smoothstep(0.14, 0.66, length(uv - 0.5)) * 0.65) * (1.0 - uHealth.y);
-    oColor = vec4(linearToSrgb(c), 1.0);
+    c = linearToSrgb(c);
+    // Reproject only distant opaque surfaces. Depth rejection protects revealed silhouettes.
+    if (uHistoryReady && depth > 0.0 && depth < 0.0015) {
+        vec4 prev = uPreviousClip * vec4(uv * 2.0 - 1.0, depth, 1.0);
+        vec2 at = prev.xy / prev.w * 0.5 + 0.5;
+        if (prev.w > 0.0 && all(greaterThan(at, vec2(0))) && all(lessThan(at, vec2(1)))) {
+            vec4 old = texture(uHistory, at);
+            float match = 1.0 - smoothstep(0.004, 0.009, abs(old.a - depthCode(prev.z / prev.w)));
+            float error = max(abs(texel.x - nearest.x), abs(texel.y - nearest.y));
+            float reuse = mix(0.08, 0.82, smoothstep(0.06, 0.45, error));
+            c = mix(c, clamp(old.rgb, c - 0.20, c + 0.20), match * reuse);
+        }
+    }
+    oColor = vec4(c, depthCode(depth));
 }

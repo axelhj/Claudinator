@@ -120,7 +120,9 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     rock = max(rock, smoothstep(980.0, 1310.0, h));
                                                                                              
     float edgeN = terrainNoise(r1 * world / 1.3 + 9.0, noiseSpan / 1.3) - 0.5;
-    rock = smoothstep(0.38, 0.62, rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, length(dFdx(world)) + length(dFdy(world)))));
+    float upland = smoothstep(300.0, 900.0, h);
+    float rockEdge = rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, noiseSpan));
+    rock = mix(smoothstep(0.38, 0.62, rockEdge), smoothstep(0.04, 0.96, rockEdge), upland);
 
                                                                                                  
     vec2 uv = pos.xz / kMaterialTile;
@@ -171,6 +173,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float cover = smoothstep(0.24, 0.78, 0.54 * belt + 0.36 * meadowPatch + 0.10 * n3);
     float inland = smoothstep(3.0, 27.0, h);
     vec3 hillGrass = mix(vec3(0.56, 0.83, 0.71), vec3(1.56, 1.23, 0.69), cover);
+    hillGrass = mix(hillGrass, mix(vec3(0.82, 0.92, 0.79), vec3(1.08, 1.02, 0.84), cover), upland);
     grass *= mix(vec3(1.0), hillGrass, inland * (1.0 - 0.76 * abs(paved)));
                                                                                                    
                     
@@ -238,6 +241,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         vec3 rn = normalize(geomN + w.x * vec3(0.0, tx.y, tx.x) + w.y * vec3(ty.x, 0.0, ty.y) +
                             w.z * vec3(tz.x, tz.y, 0.0));
         float ao = w.x * dx.b + w.y * dy.b + w.z * dz.b;
+        // At map-scale footprints the broad rock face carries the lighting; suppress
+        // repeated mineral patches and preserve the relief of the actual ridge.
+        float distantRock = upland * smoothstep(0.7, 5.0, noiseSpan);
+        vec3 stone = rockMean * vec3(0.94, 0.98, 1.02) * mix(0.88, 1.10, n3);
+        a.rgb = mix(a.rgb, stone, 0.62 * distantRock);
+        rn = normalize(mix(rn, geomN, 0.6 * distantRock));
         t.albedo = mix(t.albedo, a.rgb, rock);
         t.roughness = mix(t.roughness, a.a, rock);
         t.occlusion = mix(t.occlusion, ao, rock);
@@ -292,7 +301,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float weight = smoothstep(0.08, 0.62, forest) * (1.0 - sand);
         float handoff = farTile ? 1.0 : treeCanopyBlend(length(uCameraPos - pos));
         float crowns = mix(0.60 * n1 + 0.40 * n4, meadowPatch, smoothstep(2.0, 14.0, span));
-        vec3 canopy = mix(vec3(0.009, 0.024, 0.013), vec3(0.030, 0.058, 0.027), crowns);
+        vec3 canopy = mix(vec3(0.032, 0.057, 0.031), vec3(0.074, 0.111, 0.054), crowns);
+        weight *= (1.0 - smoothstep(980.0, 1260.0, h)) * smoothstep(0.39, 0.77, geomN.y);
         t.albedo = mix(t.albedo, canopy, weight * handoff);
     }
     return t;

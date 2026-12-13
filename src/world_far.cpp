@@ -129,9 +129,23 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
-    gen::TerrainSurface surface(out, kFarQuads, size);
-    gen::addTerrainPatch(out, plan.island(), t.origin(), size, kFarQuads, t.level ? 200.0f : 60.0f,
-                         0.0, nullptr, t.level == 0, &surface);
+    // Spend geometry on regional ridgelines while keeping land-use sampling at its usual pitch.
+    int quads = kFarQuads;
+    if (t.level == 1) {
+        const auto& land = plan.island();
+        const auto lo = t.origin(), hi = lo + size;
+        const auto& mountain = land.massif();
+        bool highland = mountain.placed &&
+            glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi)) < terrain::Massif::kReach;
+        const bool alpine = highland;
+        for (int j = 0; j < 3 && !highland; ++j)
+            for (int i = 0; i < 3 && !highland; ++i)
+                highland = land.ground(lo + glm::dvec2(i, j) * (size * .5)) > 450.0;
+        if (highland) quads *= alpine ? 4 : 2;
+    }
+    gen::TerrainSurface surface(out, quads, size);
+    gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.0f : 60.0f,
+                         0.0, nullptr, t.level == 0, &surface, quads / kFarQuads);
     if (out.empty()) return out;
                                                                       
     struct Look {

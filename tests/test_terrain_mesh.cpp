@@ -26,6 +26,22 @@ std::map<float, float> edgeHeights(const std::vector<Vertex>& v, float edgeX) {
 
 }              
 
+TEST_CASE("refined mountain edges follow the adjacent coarse tile") {
+    terrain::Island island(42);
+    island.placeMassif();
+    const auto origin = island.massif().summit;
+    std::vector<Vertex> fine, coarse;
+    addTerrainPatch(fine, island, origin, 1024, 16, 20, 0, nullptr, false, nullptr, 4);
+    addTerrainPatch(coarse, island, origin + glm::dvec2(1024, 0), 1024, 4, 20, 0);
+    const auto edge = edgeHeights(fine, 1024), neighbour = edgeHeights(coarse, 0);
+    REQUIRE(edge.size() == 17);
+    REQUIRE(neighbour.size() == 5);
+    for (const auto& [z, y] : edge) {
+        const float base = std::min(768.f, 256.f * std::floor(z / 256.f));
+        CHECK(y == doctest::Approx(glm::mix(neighbour.at(base), neighbour.at(base + 256.f), (z - base) / 256.f)));
+    }
+}
+
 TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitched quad") {
     const terrain::Island island(42);
     std::vector<Vertex> v;

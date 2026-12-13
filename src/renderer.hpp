@@ -245,6 +245,13 @@ private:
     gl::VertexArray emptyVao_;                                                           
 
                                               
+    void presentScene(glm::ivec2 output, const glm::mat4& viewProj, glm::vec2 jitter, glm::dvec3 origin);
+    std::array<gl::Texture, 2> history_;
+    std::array<gl::Framebuffer, 2> historyFbo_;
+    glm::ivec2 historySize_{}, historyInput_{};
+    glm::mat4 historyView_{1};
+    glm::dvec3 historyOrigin_{};
+    unsigned historyFrame_ = 0;
     gl::Texture hdrColor_, hdrDepth_;
     gl::Framebuffer hdrFbo_;
     glm::ivec2 targetSize_{0, 0};

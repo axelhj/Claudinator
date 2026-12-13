@@ -193,6 +193,7 @@ void shadeMain() {
         if (!impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     }
     bool leaf = vMaterial == kLeavesMaterial;
+    bool moss = leaf && (vWindowId & 15u) == 5u;
     float leafShade = vMaterial == kLeavesMaterial ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (leafShade <= 0.0) discard;
     // Leaves are opaque cutouts, not translucent layers of green mist.
@@ -209,8 +210,9 @@ void shadeMain() {
 #endif
     if (uMidTree) {
         // Vertex colours already contain the lower-card canopy shadow. No calculated lighting.
-        vec3 pigment = leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
+        vec3 pigment = moss ? vec3(0.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
         vec3 colour = vColor * pigment * leafShade;
+        if (leaf && !moss) colour *= 1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y);
         vec3 ray = vWorldPos - uCameraPos;
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(mix(colour, fogRadiance(normalize(ray), length(ray)), fog)), 1.0);
@@ -221,7 +223,7 @@ void shadeMain() {
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
         // The atlas stores approximate canopy shade; filtered edge normals must not dim it again.
-        vec3 colour = vColor * impostorAlbedo.rgb;
+        vec3 colour = vColor * impostorAlbedo.rgb * (1.0 + 0.19 * smoothstep(45.0, 330.0, vWorldPos.y));
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(mix(colour, fogRadiance(-v, distanceToCamera), fog)), 1.0);
@@ -257,6 +259,7 @@ void shadeMain() {
     float metallic = detail.a;
     float occlusion = detail.b;
     vec3 base = vColor * albedoRough.rgb * leafShade;
+    if (moss) base = vColor * leafShade;
     if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);
     if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;                         
     if (vMaterial == kCropMaterial) {

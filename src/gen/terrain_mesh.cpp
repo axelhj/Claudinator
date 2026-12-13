@@ -36,7 +36,7 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
                      int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
-                     TerrainSurface* surface) {
+                     TerrainSurface* surface, int edgeStride) {
     const int m = n + 3;                                            
     const double step = size / n;
     std::vector<double> h(std::size_t(m) * m);
@@ -48,6 +48,20 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             if (i >= 1 && j >= 1 && i <= n + 1 && j <= n + 1) top = std::max(top, g);
         }
     if (top < -kTerrainSkipDepth) return;
+    // Refined regional tiles share the coarse edge polyline with their neighbours.
+    if (edgeStride > 1) {
+        const auto edge = [&](int side, int k) -> double& {
+            const int i = side < 2 ? k : (side == 2 ? 0 : n);
+            const int j = side >= 2 ? k : (side == 0 ? 0 : n);
+            return h[std::size_t(j + 1) * m + i + 1];
+        };
+        for (int side = 0; side < 4; ++side)
+            for (int k = 1; k < n; ++k) {
+                const int start = k - k % edgeStride;
+                if (start != k) edge(side, k) = glm::mix(edge(side, start), edge(side, start + edgeStride),
+                                                         double(k - start) / edgeStride);
+            }
+    }
 
                            
     const auto H = [&](int i, int j) { return h[std::size_t(j + 1) * m + std::size_t(i + 1)]; };

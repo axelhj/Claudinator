@@ -324,7 +324,12 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
     for (auto& [key, f] : fences_) f.prepare(renderOrigin);
     const float aspect = float(width) / float(height);
-    const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
+    const glm::mat4 stable = camera.proj(aspect) * camera.view();
+    constexpr glm::vec2 pattern[] = {{-.25f,-.25f}, {.25f,.25f}, {.25f,-.25f}, {-.25f,.25f}};
+    const glm::vec2 jitter = output == targetSize_ ? glm::vec2(0) : pattern[historyFrame_ % 4];
+    glm::mat4 shift(1);
+    shift[3] = glm::vec4(2.f * jitter / glm::vec2(targetSize_), 0, 1);
+    const glm::mat4 viewProj = shift * stable;
     const std::array<glm::mat4, shadow::kCascades> shadowMatrix =
         drawShadows(camera, aspect, renderOrigin);
     glViewport(0, 0, width, height);
@@ -383,14 +388,6 @@ void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTi
     glDepthFunc(GL_LESS);
     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, output.x, output.y);
-    glUseProgram(tonemap_.get());
-    glUniform2f(glGetUniformLocation(tonemap_.get(), "uOutputSize"), float(output.x), float(output.y));
-    glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);
-    glBindTextureUnit(0, hdrColor_.get());
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glBindVertexArray(0);
+    presentScene(output, stable, jitter, renderOrigin);
     gpuTimer_.mark(kGpuTonemap);
 }

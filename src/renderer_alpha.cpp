@@ -1,4 +1,5 @@
 #include "renderer.hpp"
+#include <glm/gtc/type_ptr.hpp>
 #include <cstdio>
 #include <cstdlib>
 
@@ -93,4 +94,52 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds) {
         }
     }
     treeDetail_.sample(std::max(cpuMs, gpuMs), seconds);
+}
+
+void Renderer::presentScene(glm::ivec2 output, const glm::mat4& viewProj, glm::vec2 jitter, glm::dvec3 origin) {
+    const bool scaled = output != targetSize_;
+    if (scaled && output != historySize_) {
+        historySize_ = output;
+        historyInput_ = {};
+        for (int i = 0; i < 2; ++i) {
+            GLuint texture, fbo;
+            glCreateTextures(GL_TEXTURE_2D, 1, &texture);
+            history_[i] = gl::Texture(texture);
+            glTextureStorage2D(texture, 1, GL_RGBA8, output.x, output.y);
+            glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glCreateFramebuffers(1, &fbo);
+            historyFbo_[i] = gl::Framebuffer(fbo);
+            glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT0, texture, 0);
+        }
+    }
+    const unsigned slot = historyFrame_ % 2;
+    const GLuint p = tonemap_.get();
+    glBindFramebuffer(GL_FRAMEBUFFER, scaled ? historyFbo_[slot].get() : 0);
+    glViewport(0, 0, output.x, output.y);
+    glUseProgram(p);
+    glUniform2f(glGetUniformLocation(p, "uOutputSize"), float(output.x), float(output.y));
+    glUniform2f(glGetUniformLocation(p, "uHealth"), healthGrade_, deathFade_);
+    glUniform2fv(glGetUniformLocation(p, "uJitter"), 1, glm::value_ptr(jitter));
+    const bool reuse = scaled && historyInput_ == targetSize_ && origin == historyOrigin_;
+    glUniform1i(glGetUniformLocation(p, "uHistoryReady"), reuse);
+    const auto previousClip = historyView_ * glm::inverse(viewProj);
+    glUniformMatrix4fv(glGetUniformLocation(p, "uPreviousClip"), 1, GL_FALSE, glm::value_ptr(previousClip));
+    glBindTextureUnit(0, hdrColor_.get());
+    glBindTextureUnit(1, hdrDepth_.get());
+    glBindTextureUnit(2, scaled ? history_[slot ^ 1].get() : 0);
+    glBindVertexArray(emptyVao_.get());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    if (scaled) {
+        glBlitNamedFramebuffer(historyFbo_[slot].get(), 0, 0, 0, output.x, output.y,
+                               0, 0, output.x, output.y, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+    historyView_ = viewProj;
+    historyOrigin_ = origin;
+    historyInput_ = scaled ? targetSize_ : glm::ivec2(0);
+    ++historyFrame_;
 }

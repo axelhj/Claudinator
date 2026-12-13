@@ -40,6 +40,6 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
                                                        
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
                      int n, float skirt, double fine, const CityGround* city = nullptr, bool stitchCells = false,
-                     TerrainSurface* surface = nullptr);
+                     TerrainSurface* surface = nullptr, int edgeStride = 1);
 
 }                  

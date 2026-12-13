@@ -108,7 +108,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
             const float len = moss.uniform(1.0f, 2.2f), w = moss.uniform(0.5f, 0.8f);
             const glm::vec3 side = horizontal(moss.uniform(0.0f, 2.0f * kPi)) * w;
             const glm::vec3 n = glm::normalize(glm::cross(side, glm::vec3(0, 1, 0)) + glm::vec3(0, 0.6f, 0));
-            const Brush b{Material::Leaves, {4.0f, 2.4f, 7.0f},
+            const Brush b{Material::Leaves, {0.42f, 0.46f, 0.39f},
                           kMoss | (std::uint32_t(moss.below(1u << 20)) << 8)};
             const glm::vec3 q[4] = {at - side - glm::vec3(0, len, 0), at + side - glm::vec3(0, len, 0),
                                     at + side, at - side};
