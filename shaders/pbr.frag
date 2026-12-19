@@ -248,11 +248,13 @@ void shadeMain() {
         float fp = max(length(dFdx(p)), length(dFdy(p)));
         float ripples = 1.0 - smoothstep(0.25, 2.2, fp);
         float river = step(0.5, vUv.y);
-        vec2 drift = vNormal.xz * (9.0 * uCloudTime * river);
-        p -= drift;
-        float a = sin(dot(p, vec2(0.63, 1.84)) - uCloudTime * 1.7);
-        float b = sin(dot(p, vec2(-1.16, 0.38)) + uCloudTime * 1.3);
-        vec3 n = normalize(vec3(0.034 * a * ripples, 1.0, 0.047 * b * ripples));
+        vec2 flow = vNormal.xz * (2.1 * river);
+        vec2 q = p - flow * uCloudTime;
+        vec2 warp = vec2(terrainNoise(p / 23.0, fp / 23.0),
+                         terrainNoise(p / 31.0 + 19.0, fp / 31.0)) - 0.5;
+        float a = terrainNoise(q / 2.4 + 1.4 * warp + vec2(0.04, 0.13) * uCloudTime, fp / 2.4) - 0.5;
+        float b = terrainNoise(vec2(q.y, -q.x) / 3.8 - warp + vec2(-0.09, 0.05) * uCloudTime, fp / 3.8) - 0.5;
+        vec3 n = normalize(vec3(0.11 * a * ripples, 1.0, 0.14 * b * ripples));
         float fresnel = 0.023 + 0.977 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         vec3 shallow = vec3(0.085, 0.23, 0.19), deep = vec3(0.019, 0.078, 0.105);
         shallow = mix(shallow, vec3(0.12, 0.24, 0.19), river);

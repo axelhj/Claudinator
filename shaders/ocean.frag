@@ -54,7 +54,8 @@ float valueNoise(vec2 p) {
 vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
     vec2 slope = vec2(0.0);
     lost = uChopTotal;
-    vec2 drift = 17.0 * (vec2(valueNoise(p / 97.0), valueNoise(p / 89.0 + vec2(71.0, 37.0))) - 0.5);
+    vec2 drift = 26.0 * (vec2(valueNoise(p / 97.0), valueNoise(p / 89.0 + vec2(71.0, 37.0))) - 0.5);
+    float gust = mix(0.65, 1.28, valueNoise((p - vec2(1.7, 0.4) * uTime) / 58.0));
     for (int i = 0; i < kWaves; ++i) {
         vec4 w = uChop[i];
         float len = 2.0 * PI * 9.81 / (w.z * w.z);
@@ -79,7 +80,7 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
         slope += 0.05 * fade * g;
         lost += 0.05 * (1.0 - fade);
     }
-    return slope;
+    return slope * gust;
 }
 
 float wakeFoam(vec2 xz, float footprint) {
