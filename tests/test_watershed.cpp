@@ -56,7 +56,7 @@ TEST_CASE("river bed and surface match across a cell seam") {
     CHECK(channel.shapeGround(across + glm::dvec2(0.0, 150.0), 23.0) == 23.0);
 
     std::vector<Vertex> left, right;
-    gen::addRiverSurface(left, channel, {0.0, 0.0}, 256.0);
+    gen::addRiverSurface(left, channel, {0.0, 0.0}, 256.0, true);
     gen::addRiverSurface(right, channel, {256.0, 0.0}, 256.0);
     REQUIRE_FALSE(left.empty());
     REQUIRE_FALSE(right.empty());

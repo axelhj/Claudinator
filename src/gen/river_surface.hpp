@@ -37,7 +37,7 @@ inline std::size_t clip(const std::array<Vertex, 8>& in, std::size_t n, std::arr
         const auto a = in[i], b = in[(i + 1) % n];
         const double da = side * (a.position[axis] - edge), db = side * (b.position[axis] - edge);
         if (da >= 0.0) out[count++] = a;
-        if ((da < 0.0) == (db < 0.0)) continue;
+        if (da == 0.0 || db == 0.0 || (da < 0.0) == (db < 0.0)) continue;
         const double t = da / (da - db);
         out[count] = {glm::mix(a.position, b.position, t), glm::mix(a.depth, b.depth, t)};
         out[count++].position[axis] = edge;
@@ -57,11 +57,12 @@ inline glm::dvec2 bankOffset(glm::dvec2 incoming, glm::dvec2 outgoing, double wi
 }
 
 inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverReach> reaches,
-                     std::size_t i, glm::dvec2 origin, double size) {
+                     std::size_t i, glm::dvec2 origin, double size, bool fine) {
     const auto& r = reaches[i];
     const auto end = origin + size;
     const auto d = r.to.position - r.from.position;
-    const double extent = 1.6 * std::max(r.from.halfWidth, r.to.halfWidth);
+    if (glm::dot(d, d) < 1e-8) return;
+    const double extent = 5.0 + 1.6 * std::max(r.from.halfWidth, r.to.halfWidth);
     const auto lo = glm::min(r.from.position, r.to.position) - extent;
     const auto hi = glm::max(r.from.position, r.to.position) + extent;
     if (glm::any(glm::greaterThanEqual(lo, end)) || glm::any(glm::lessThanEqual(hi, origin))) return;
@@ -77,15 +78,27 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
     };
                                                                                 
     const auto direction = glm::normalize(d);
-    const auto emit = [&](glm::dvec2 a, glm::dvec2 b, double depthFactor) {
-        const double da = depthFactor * (0.65 + 0.045 * r.from.halfWidth);
-        const double db = depthFactor * (0.65 + 0.045 * r.to.halfWidth);
-        std::array<Vertex, 8> face{
-            vertex(r.from.position + a, r.from.surface, da),
-            vertex(r.from.position - a, r.from.surface, da),
-            vertex(r.to.position - b, r.to.surface, db),
-            vertex(r.to.position + b, r.to.surface, db),
+    const double length = glm::length(d);
+    const auto side = sideOf(d);
+    const double lead = glm::dot(glm::normalize(before), side);
+    const double trail = glm::dot(glm::normalize(after), side);
+    const auto section = [&](double t) {
+        const auto centre = glm::mix(r.from.position, r.to.position, t);
+        const double width = glm::mix(r.from.halfWidth, r.to.halfWidth, t);
+        const auto offset = glm::mix(fromOffset, toOffset, t);
+        const double curve = std::clamp(length * ((1.0 - t) * lead - t * trail), -9.0, 9.0) * t * (1.0 - t);
+        const double height = glm::mix(r.from.surface, r.to.surface, t);
+        const double depth = (r.kind == terrain::Watercourse::Wetland ? 0.3 : 0.7) * (0.65 + 0.045 * width);
+        const auto bank = [&](double sign) {
+            const auto p = centre + sign * offset;
+            const double undulation = std::sin(0.083 * p.x + 0.037 * p.y) + 0.54 * std::sin(0.041 * p.x - 0.13 * p.y);
+            return vertex(p + side * (curve + t * (1.0 - t) * std::min(3.0, 0.28 * width) * undulation), height, depth * 0.18);
         };
+        const auto left = bank(1.0), right = bank(-1.0);
+        return std::array<Vertex, 3>{left, {(left.position + right.position) * 0.5, depth}, right};
+    };
+    const auto emit = [&](Vertex al, Vertex ar, Vertex bl, Vertex br) {
+        std::array<Vertex, 8> face{al, ar, br, bl};
         std::array<Vertex, 8> scratch;
         auto n = clip(face, 4, scratch, 0, origin.x, 1.0);
         n = clip(scratch, n, face, 0, end.x, -1.0);
@@ -107,18 +120,33 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
             append(face[k]);
         }
     };
-    emit(fromOffset, toOffset, r.kind == terrain::Watercourse::Wetland ? 0.3 : 0.7);
+    const int steps = std::max(1, int(std::ceil(length / 6.0)));
+    auto from = section(0.0);
+    for (int k = 1; k <= steps; ++k) {
+        const auto to = section(double(k) / steps);
+        // Keep the canonical fine polyline where a strip can intersect a tile boundary.
+        // Interior coarse chords span at most four fine intervals.
+        const auto centre = glm::mix(r.from.position, r.to.position, double(k) / steps);
+        const auto margin = glm::min(centre - origin, end - centre);
+        const auto cell = centre / grid::kCellSize;
+        const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
+        if (!fine && k != steps && k % 4 && glm::min(margin, cellMargin).x > extent + 24.0 &&
+            glm::min(margin, cellMargin).y > extent + 24.0) continue;
+        emit(from[0], from[1], to[0], to[1]);
+        emit(from[1], from[2], to[1], to[2]);
+        from = to;
+    }
 }
 
 }                    
 
-inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size) {
+inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size, bool fine = false) {
     const auto reaches = water.reaches();
     if (size <= terrain::Watershed::kLookupPitch) {
-        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, reaches, i, origin, size);
+        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, reaches, i, origin, size, fine);
         return;
     }
-    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, reaches, i, origin, size);
+    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, reaches, i, origin, size, fine);
 }
 
 }                  
