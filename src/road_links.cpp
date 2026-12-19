@@ -138,6 +138,7 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
 
 bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vector<Town>& towns,
                        const std::vector<Airfield>& airfields) {
+    if (net.roads.empty()) return false;
     std::vector<std::size_t> parent(net.roads.size());
     std::iota(parent.begin(), parent.end(), 0);
     const auto root = [&](std::size_t road) {
@@ -171,16 +172,41 @@ bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vec
     bool added = false;
     for (const auto& a : access) {
         if (a.road >= parent.size() || root(a.road) == root(0)) continue;
-        std::vector<std::pair<double, std::size_t>> targets;
-        for (std::size_t i = 0; i < access.size(); ++i) {
-            const auto& b = access[i];
+        struct Join { double distance; std::size_t road, segment; glm::dvec2 point; };
+        std::vector<Join> targets;
+        for (const auto& b : access) {
             if (b.road >= parent.size() || root(b.road) != root(0)) continue;
             const double distance = glm::distance(a.point, b.point);
-            if (distance <= kRegionalRoadReach) targets.emplace_back(distance, i);
+            if (distance <= kRegionalRoadReach) targets.push_back({distance, b.road, 0, b.point});
         }
-        std::sort(targets.begin(), targets.end());
-        for (std::size_t i = 0; i < targets.size() && i < 4; ++i) {
-            const auto& b = access[targets[i].second];
+        const auto nearer = [](const Join& a, const Join& b) { return a.distance < b.distance; };
+        std::stable_sort(targets.begin(), targets.end(), nearer);
+        targets.resize(std::min(std::size_t(4), targets.size()));
+
+        // Try the through roads as well as settlement centres. Split the chosen
+        // road at the actual junction so routing can use the new connection.
+        std::vector<Join> corridors;
+        for (std::size_t i = 0; i < parent.size(); ++i) {
+            const Road& road = net.roads[i];
+            if (road.kind == RoadKind::Street || root(i) != root(0) ||
+                std::any_of(net.viaducts.begin(), net.viaducts.end(), [i](const Viaduct& v) { return v.road == i; }))
+                continue;
+            Join best{kRegionalRoadReach, i, 0, {}};
+            for (std::size_t k = 1; k < road.pts.size(); ++k) {
+                const auto from = road.pts[k - 1], to = road.pts[k], d = to - from;
+                const double lengthSquared = glm::dot(d, d);
+                if (lengthSquared <= 0.0) continue;
+                auto point = from + d * std::clamp(glm::dot(a.point - from, d) / lengthSquared, 0.0, 1.0);
+                if (glm::distance(point, from) < 1.0) point = from;
+                else if (glm::distance(point, to) < 1.0) point = to;
+                const double distance = glm::distance(point, a.point);
+                if (distance < best.distance && !reserved(point)) best = {distance, i, k, point};
+            }
+            if (best.segment) corridors.push_back(best);
+        }
+        std::stable_sort(corridors.begin(), corridors.end(), nearer);
+        targets.insert(targets.end(), corridors.begin(), corridors.begin() + std::min(std::size_t(6), corridors.size()));
+        for (const auto& b : targets) {
             auto path = routeOverLand(land, a.point, b.point, [&](glm::dvec2 p) { return reserved(p) ? 1e6 : 0.0; });
             if (path.size() < 2) continue;
             bool clear = true;
@@ -190,6 +216,9 @@ bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vec
                     clear = !reserved(glm::mix(path[k - 1], path[k], double(j) / steps));
             }
             if (!clear) continue;
+            auto& points = net.roads[b.road].pts;
+            if (b.segment && b.point != points[b.segment - 1] && b.point != points[b.segment])
+                points.insert(points.begin() + std::ptrdiff_t(b.segment), b.point);
             net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)});
             parent[root(a.road)] = root(b.road);
             added = true;

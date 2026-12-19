@@ -55,6 +55,28 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
     CHECK(dirs.size() >= 12);
 }
 
+TEST_CASE("an isolated village can join a through road between towns") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.0; });
+    const auto centre = land.mainCentre();
+    const auto home = centre - glm::dvec2(18000.0, 0.0);
+    const auto village = centre + glm::dvec2(0.0, 750.0);
+    std::vector<town::Town> towns(2);
+    towns[0].centre = home;
+    towns[1].centre = village;
+    towns[1].village = true;
+    town::RoadNet net;
+    net.roads.push_back({RoadKind::Ring, kRingWidth, 0.0, -1, false, {home, centre + glm::dvec2(2000.0, 0.0)}});
+    net.roads.push_back({RoadKind::Street, 5.0, 0.0, 0, false, {village, village + glm::dvec2(0.0, 40.0)}});
+    net.roads.back().town = 1;
+
+    REQUIRE(town::linkIsolatedTowns(net, land, towns, {}));
+    REQUIRE(net.roads.size() == 3);
+    CHECK(net.roads.back().pts.front() == village);
+    CHECK(net.roads.back().pts.back() == centre);
+    CHECK(net.roads.front().pts[1] == centre);
+}
+
 TEST_CASE("road network: ring round downtown to the shore, everything connected") {
     for (std::uint64_t seed : {42ull, 7ull}) {
         CAPTURE(seed);
