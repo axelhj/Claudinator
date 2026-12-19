@@ -360,7 +360,7 @@ bool run(const Options& opt) {
         renderer.setDaylight(dayclock::at(dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         if (opt.captureFades && fly == Fly::Flying) {
-            if (opt.view == "warehouse-seam") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
+            if (opt.view == "warehouse-seam" || opt.view == "clouds-in") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
