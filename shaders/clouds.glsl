@@ -9,6 +9,7 @@ const float kCloudTile = 24000.0;
 const vec2 kCloudWind = vec2(7.0, 2.5);        
 const float kCloudExtinction = 0.012;                                
 const float kCloudMarch = 5000.0;                                                            
+const float kCloudFarMarch = 17000.0;
 const float kCloudStep = 100.0;                                
 const int kCloudSteps = 32;                          
 const float kCloudFine = 30.0;                                      
@@ -78,6 +79,8 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     } else if (origin.y < kCloudBase || origin.y > kCloudTop) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
+    float farStart = t0 + kCloudMarch - 700.0;
+    float farEnd = min(t1, t0 + kCloudFarMarch);
     t1 = min(t1, t0 + kCloudMarch);
     if (t1 <= t0) return vec4(0.0, 0.0, 0.0, 1.0);
                                              
@@ -148,6 +151,27 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
         float stepT = exp(-sigma * dt);
         light += transmittance * source * (1.0 - stepT);                             
         transmittance *= stepT;
+    }
+    // Continue through the distant layer with filtered density and cheaper lighting.
+    // The overlap fades between the two marches at the original 5 km boundary.
+    if (farEnd > farStart && transmittance > 0.05) {
+        const int steps = 32;
+        float dt = (farEnd - farStart) / float(steps);
+        for (int i = 0; i < steps && transmittance > 0.05; ++i) {
+            float at = farStart + (float(i) + offset) * dt;
+            float distanceInLayer = at - t0;
+            float fade = smoothstep(kCloudMarch - 700.0, kCloudMarch, distanceInLayer) *
+                         (1.0 - smoothstep(kCloudFarMarch - 2500.0, kCloudFarMarch, distanceInLayer));
+            float dark;
+            vec3 p = origin + dir * at;
+            float density = cloudDensity(p, seconds, true, max(dt * 0.6, 0.004 * at), dark);
+            if (density <= 0.0) continue;
+            float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
+            float stepT = exp(-extinction * density * fade * dt);
+            vec3 source = sun * phase * mix(0.65, 0.18, dark) + sky * 0.18;
+            light += transmittance * source * (1.0 - stepT);
+            transmittance *= stepT;
+        }
     }
     return vec4(light * haze, 1.0 - haze * (1.0 - transmittance));
 }
