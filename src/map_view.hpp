@@ -199,7 +199,7 @@ public:
         const bool fineArea = std::abs(player.x) + range < half_[1] && std::abs(player.y) + range < half_[1];
                                                                                         
                                                                              
-        if (fineArea) request(1);
+        request(fineArea ? 1 : 0);
         if (range <= kStreetRange) updateRoads(player, glm::dvec2(range));
         const glm::dvec2 fwd(std::sin(yaw), -std::cos(yaw)), right(std::cos(yaw), std::sin(yaw));
         const auto world = [&](glm::dvec2 s) { return player + (right * s.x - fwd * s.y) * (range / r); };                        
@@ -258,9 +258,18 @@ public:
                 landmark(dl, screen(at), colour);
         };
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), IM_COL32(109, 225, 233, 255));
-        for (const auto& field : plan_.airfields())
-            if (!field.military && glm::distance(field.gate(), player) <= range * (1.0 - 8.0 / r))
-                airportMarker(dl, screen(field.gate()));
+        const double edge = range * (1.0 - 8.0 / r);
+        double nearest = kLandmarkRange;
+        glm::dvec2 direction{};
+        for (const auto& field : plan_.airfields()) {
+            if (field.military) continue;
+            const auto delta = field.gate() - player;
+            const double distance = glm::length(delta);
+            if (distance <= edge) airportMarker(dl, screen(field.gate()));
+            if (distance < nearest) { nearest = distance; direction = delta; }
+        }
+        if (nearest > edge && nearest < kLandmarkRange)
+            airportMarker(dl, screen(player + direction * (edge / nearest)));
     }
 
 private:
@@ -333,7 +342,7 @@ private:
 
     void request(int i) {
         Layer& layer = layers_[i];
-        const int size = i == 0 ? 1024 : kSize;
+        const int size = i == 0 ? 2048 : i == 1 ? 4096 : 8192;
         if (!layer.tex && !layer.pending.valid())
             layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i], origin = origins_[i], size] {
                 return town::mapImage(*plan, size, half, origin);

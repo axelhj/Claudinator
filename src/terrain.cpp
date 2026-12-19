@@ -24,19 +24,14 @@ double segmentDistance(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
     return glm::length(p - (a + ab * t));
 }
 
-                                                   
 double terrace(double h, double step) {
     const double t = h / step, fl = std::floor(t), f = t - fl;
     return step * (fl + 0.55 * f + 0.45 * glm::smoothstep(0.48, 0.88, f));
 }
 
-                                                               
 double shoreRelative(std::uint64_t seed, glm::dvec2 q) {
-                                                                                           
     const double bound = kIslandRadius * (1.0 + kCoastNoise) - glm::length(q);
     if (bound < kFarBound) return bound;
-                                                                                               
-                                                               
     const double wobble = 0.6 * noise::fbm(rng::hash(seed, 1), q / 2200.0, 3) +
                           0.4 * noise::fbm(rng::hash(seed, 4), q / 700.0, 4);
     return kIslandRadius * (1.0 + kCoastNoise * std::clamp(1.8 * wobble, -1.0, 1.0)) - glm::length(q);
@@ -46,8 +41,6 @@ double smax(double a, double b, double k, double& t) {
     t = std::clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return glm::mix(a, b, t) + k * t * (1.0 - t);
 }
-                                                                                           
-                                                                          
 constexpr double kFarSea = -2500.0;
 double seaFloor(double shore, double slope) {
     slope = glm::mix(slope, 0.05, glm::smoothstep(-1500.0, kFarSea, shore));
@@ -62,7 +55,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
 
-                                                                                              
                                     
     const auto coast = [&](glm::dvec2 dir) {
         double lo = 0.0, hi = 0.0;
@@ -114,7 +106,8 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
                                                                                                    
                                                                                 
             const double u = 0.5 + 0.8 * noise::fbm(rng::hash(seed, 40), s.pos / 20000.0, 2) + 0.15 * (m.uniform() - 0.5);
-            s.type = u < 0.38 ? Landscape::Plain : u < 0.6 ? Landscape::Hills : Landscape::Mountains;
+            const double ridgeThreshold = 0.60 - 0.045 * glm::smoothstep(30000.0, 65000.0, glm::length(s.pos - grid::kTownCentre));
+            s.type = u < 0.38 ? Landscape::Plain : u < ridgeThreshold ? Landscape::Hills : Landscape::Mountains;
             if (s.type == Landscape::Mountains && glm::length(s.pos - grid::kTownCentre) < 12000.0) s.type = Landscape::Hills;
             const double a = kPi * (1.5 * noise::fbm(rng::hash(seed, 41), s.pos / 40000.0, 2) + 0.2 * m.uniform());
             const double half = m.uniform(0.6f, 1.3f) * kSitePitch;
@@ -357,21 +350,25 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
     if (half <= 0.0) half = grid::kWorldHalf;
     const double texel = 2.0 * half / size;
     const auto at = [&](int x, int y) { return origin + glm::dvec2(-half + (x + 0.5) * texel, -half + (y + 0.5) * texel); };
-    std::vector<Sample> samples(static_cast<std::size_t>(size) * size);
-    for (int y = 0; y < size; ++y)
-        for (int x = 0; x < size; ++x) samples[std::size_t(y) * size + x] = island.sample(at(x, y));
+    std::vector<Sample> samples(std::size_t(size) * 3);
+    const auto row = [&](int y) { return std::size_t(y % 3) * size; };
+    const auto load = [&](int y) {
+        for (int x = 0; x < size; ++x) samples[row(y) + x] = island.sample(at(x, y));
+    };
+    if (size > 0) load(0);
     const auto h = [&](int x, int y) {
         x = std::clamp(x, 0, size - 1), y = std::clamp(y, 0, size - 1);
-        return samples[std::size_t(y) * size + x].height;
+        return samples[row(y) + x].height;
     };
 
     constexpr std::array<glm::dvec3, kLandscapes> kLand{
         {{0.60, 0.70, 0.38}, {0.36, 0.55, 0.28}, {0.52, 0.45, 0.38}}};
     const glm::dvec3 light = glm::normalize(glm::dvec3(-1.0, 1.5, -1.0));
-    std::vector<std::uint8_t> rgb(samples.size() * 3);
+    std::vector<std::uint8_t> rgb(std::size_t(size) * size * 3);
     for (int y = 0; y < size; ++y) {
+        if (y + 1 < size) load(y + 1);
         for (int x = 0; x < size; ++x) {
-            const Sample& s = samples[std::size_t(y) * size + x];
+            const Sample& s = samples[row(y) + x];
             const double gx = (h(x + 1, y) - h(x - 1, y)) / (2.0 * texel);
             const double gz = (h(x, y + 1) - h(x, y - 1)) / (2.0 * texel);
             glm::dvec3 c;
