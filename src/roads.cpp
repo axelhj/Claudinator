@@ -213,7 +213,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
                                                                                                
                                                                                              
         std::size_t onto = 0, seg = 0;
-        for (std::size_t k = s; k + 1 < e; ++k)
+        for (std::size_t k = s; !to.bridged && k + 1 < e; ++k)
             for (std::size_t o = first; o < net.roads.size(); ++o) {
                 const auto [lo, hi] = boxes[o - first];
                 if (glm::any(glm::lessThan(to.route[k], lo)) || glm::any(glm::greaterThan(to.route[k], hi))) continue;
@@ -233,8 +233,9 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
             const glm::dvec2 a = o[seg - 1], d = o[seg] - a;
             const glm::dvec2 q = a + d * std::clamp(glm::dot(to.route[s] - a, d) / glm::dot(d, d), 0.0, 1.0);
             if (clearsAirfields(q, to.route[s])) {
-                if (glm::length(q - a) > 1.0 && glm::length(q - o[seg]) > 1.0) o.insert(o.begin() + std::ptrdiff_t(seg), q);
-                add(q);
+                if (glm::length(q - a) <= 1.0) add(a);
+                else if (glm::length(q - o[seg]) <= 1.0) add(o[seg]);
+                else { o.insert(o.begin() + std::ptrdiff_t(seg), q); add(q); }
                                                                                      
                 while (s + 1 < e && std::abs(glm::dot(glm::normalize(to.route[s] - q), glm::normalize(d))) > kBranchCos &&
                        clearsAirfields(q, to.route[s + 1])) ++s;
@@ -361,6 +362,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     linkAirfields(net, island, airfields);
     if (harbours) linkHarbours(net, island, *harbours);
     nodeCrossings(net);
+    if (linkIsolatedTowns(net, island, towns, airfields)) nodeCrossings(net);
     net.bounds.assign(net.roads.size(), {});
     for (std::size_t i = 0; i < net.roads.size(); ++i)
         for (const auto p : net.roads[i].pts) {

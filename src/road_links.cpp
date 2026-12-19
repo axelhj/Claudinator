@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
+#include <unordered_map>
 
 namespace town {
 namespace {
@@ -134,6 +136,69 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
     }
 }
 
+bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vector<Town>& towns,
+                       const std::vector<Airfield>& airfields) {
+    std::vector<std::size_t> parent(net.roads.size());
+    std::iota(parent.begin(), parent.end(), 0);
+    const auto root = [&](std::size_t road) {
+        while (parent[road] != road) {
+            parent[road] = parent[parent[road]];
+            road = parent[road];
+        }
+        return road;
+    };
+    struct Access {
+        std::size_t road;
+        glm::dvec2 point{};
+        double distance = std::numeric_limits<double>::infinity();
+    };
+    std::vector<Access> access(towns.size(), {net.roads.size()});
+    std::unordered_map<std::uint64_t, std::size_t> junctions;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const Road& r = net.roads[i];
+        for (const glm::dvec2 p : r.pts) {
+            const auto key = grid::pack(std::int32_t(std::llround(p.x * 100)), std::int32_t(std::llround(p.y * 100)));
+            const auto [it, inserted] = junctions.emplace(key, i);
+            if (!inserted) parent[root(i)] = root(it->second);
+            if (r.town < 0 || std::size_t(r.town) >= towns.size() || r.kind == RoadKind::Highway) continue;
+            const double distance = glm::distance(p, towns[r.town].centre);
+            if (distance < access[r.town].distance) access[r.town] = {i, p, distance};
+        }
+    }
+    const auto reserved = [&](glm::dvec2 p) {
+        return std::any_of(airfields.begin(), airfields.end(), [&](const Airfield& a) { return a.covers(p, 32.0); });
+    };
+    bool added = false;
+    for (const auto& a : access) {
+        if (a.road >= parent.size() || root(a.road) == root(0)) continue;
+        std::vector<std::pair<double, std::size_t>> targets;
+        for (std::size_t i = 0; i < access.size(); ++i) {
+            const auto& b = access[i];
+            if (b.road >= parent.size() || root(b.road) != root(0)) continue;
+            const double distance = glm::distance(a.point, b.point);
+            if (distance <= kRegionalRoadReach) targets.emplace_back(distance, i);
+        }
+        std::sort(targets.begin(), targets.end());
+        for (std::size_t i = 0; i < targets.size() && i < 4; ++i) {
+            const auto& b = access[targets[i].second];
+            auto path = routeOverLand(land, a.point, b.point, [&](glm::dvec2 p) { return reserved(p) ? 1e6 : 0.0; });
+            if (path.size() < 2) continue;
+            bool clear = true;
+            for (std::size_t k = 1; k < path.size() && clear; ++k) {
+                const int steps = std::max(1, int(std::ceil(glm::distance(path[k - 1], path[k]) / 30.0)));
+                for (int j = 0; j <= steps && clear; ++j)
+                    clear = !reserved(glm::mix(path[k - 1], path[k], double(j) / steps));
+            }
+            if (!clear) continue;
+            net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)});
+            parent[root(a.road)] = root(b.road);
+            added = true;
+            break;
+        }
+    }
+    return added;
+}
+
 void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& airfields) {
     struct Join {
         double distance;
@@ -151,14 +216,16 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
         };
         for (std::size_t i = 0; i < net.roads.size(); ++i) {
             const Road& r = net.roads[i];
-            if (r.hood >= 0 || (r.kind != RoadKind::Highway && r.kind != RoadKind::Arterial)) continue;
+            if (r.hood < 0 && r.kind != RoadKind::Highway && r.kind != RoadKind::Arterial) continue;
             if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == i; })) continue;
-            Join best{6200.0, i, 0, {}};
+            Join best{12000.0, i, 0, {}};
             for (std::size_t k = 1; k < r.pts.size(); ++k) {
                 const glm::dvec2 p = r.pts[k - 1], d = r.pts[k] - p;
                 const glm::dvec2 q = p + d * std::clamp(glm::dot(behind - p, d) / std::max(glm::dot(d, d), 1e-9), 0.0, 1.0);
-                const double distance = glm::length(q - behind) + (r.kind == RoadKind::Highway ? 420.0 : 0.0);
-                if (distance < best.distance && a.local(q).y > a.apronFrom() + 20.0 && penalty(q) == 0.0)
+                const double distance = glm::length(q - behind) + (r.kind == RoadKind::Highway ? 420.0 : 0.0)
+                                      + (r.hood >= 0 ? 6200.0 : 0.0)
+                                      + (a.local(q).y <= a.apronFrom() + 20.0 ? 4500.0 : 0.0);
+                if (distance < best.distance && penalty(q) == 0.0)
                     best = {distance, i, k, q};
             }
             if (best.segment) joins.push_back(best);

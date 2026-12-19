@@ -111,8 +111,22 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             town.route = routeOverLand(island, towns[std::size_t(linked)].centre, p, penalty, kRouteMaxSlope,
                                        village ? kCountryWind : kHighwayWind);
             if (town.route.empty()) {
-                if (!regional) return false;
-                town.linkedTo = -1;
+                // A headland or ridge can block the nearest parent while a neighbouring valley connects.
+                std::vector<std::pair<double, int>> alternatives;
+                for (int i = 0; i < int(towns.size()); ++i) {
+                    const double distance = glm::distance(p, towns[i].centre);
+                    if (i != linked && towns[i].far == far && distance <= kRegionalRoadReach)
+                        alternatives.emplace_back(distance, i);
+                }
+                std::sort(alternatives.begin(), alternatives.end());
+                for (std::size_t k = 0; k < std::min<std::size_t>(3, alternatives.size()); ++k) {
+                    leaving = alternatives[k].second;
+                    town.route = routeOverLand(island, towns[leaving].centre, p, penalty, kRouteMaxSlope,
+                                               village ? kCountryWind : kHighwayWind);
+                    if (!town.route.empty()) { town.linkedTo = leaving; break; }
+                }
+                if (town.route.empty() && !regional) return false;
+                if (town.route.empty()) town.linkedTo = -1;
             }
         }
         town.firstHood = int(hoods.size());
@@ -205,14 +219,24 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
                                        
     const glm::dvec2 d = glm::normalize(island.straitFar() - island.straitMain());
     const glm::dvec2 a = island.straitMain() - d * kBridgeLand, b = island.straitFar() + d * kBridgeLand;
-    const auto first = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.far && t.linkedTo < 0; });
-    if (first == towns.end() || island.shore(a) < 50.0 || island.shore(b) < 50.0) return towns;
-    leaving = -1;
-    const std::vector<glm::dvec2> out = routeOverLand(island, b + d * kBridgeLead, first->centre, penalty, kRouteMaxSlope, kHighwayWind);
-    if (out.empty()) return towns;
-    std::vector<int> near;
-    for (std::size_t t = 0; t < towns.size(); ++t)
+    if (island.shore(a) < 50.0 || island.shore(b) < 50.0) return towns;
+    std::vector<int> near, islandTowns;
+    for (std::size_t t = 0; t < towns.size(); ++t) {
         if (!towns[t].far) near.push_back(int(t));
+        else if (towns[t].linkedTo < 0) islandTowns.push_back(int(t));
+    }
+    std::stable_sort(islandTowns.begin(), islandTowns.end(), [&](int i, int j) {
+        return glm::distance(towns[i].centre, b) < glm::distance(towns[j].centre, b);
+    });
+    Town* first = nullptr;
+    std::vector<glm::dvec2> out;
+    leaving = -1;
+    for (std::size_t k = 0; k < islandTowns.size() && k < 5; ++k) {
+        Town& target = towns[islandTowns[k]];
+        out = routeOverLand(island, b + d * kBridgeLead, target.centre, penalty, kRouteMaxSlope, kHighwayWind);
+        if (!out.empty()) { first = &target; break; }
+    }
+    if (!first) return towns;
     std::sort(near.begin(), near.end(), [&](int i, int j) {
         return glm::length(towns[std::size_t(i)].centre - a) < glm::length(towns[std::size_t(j)].centre - a);
     });

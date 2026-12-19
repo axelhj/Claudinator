@@ -24,13 +24,13 @@ glm::dvec2 pointAt(const Road& road, const std::vector<double>& arcs, double at)
     return glm::mix(road.pts[i - 1], road.pts[i], (at - arcs[i - 1]) / (arcs[i] - arcs[i - 1]));
 }
 
-std::optional<RiverSpan> findSpan(const Road& road, const std::vector<double>& arcs, const terrain::Island& land) {
+std::optional<RiverSpan> findSpan(const Road& road, const std::vector<double>& arcs, const terrain::Island& land, bool fallback) {
     std::optional<RiverSpan> best;
     for (std::size_t i = 1; i < road.pts.size(); ++i) {
         const auto start = road.pts[i - 1], end = road.pts[i];
         const double length = glm::distance(start, end);
         const double arc = arcs[i - 1];
-        constexpr double ramp = 66.0;
+        const double ramp = fallback ? 145.0 : 66.0;
         if (length < 1e-6) continue;
         const auto along = (end - start) / length;
         for (const auto& stream : land.watershed().reaches()) {
@@ -39,7 +39,7 @@ std::optional<RiverSpan> findSpan(const Road& road, const std::vector<double>& a
             if (!cross) continue;
             const auto flow = glm::normalize(stream.to.position - stream.from.position);
             const double normality = std::abs(along.x * flow.y - along.y * flow.x);
-            if (normality < 0.76) continue;
+            if (normality < (fallback ? 0.48 : 0.76)) continue;
             const double half = glm::mix(stream.from.halfWidth, stream.to.halfWidth, cross->y);
             const double span = half / normality + 8.0;
             const double at = arc + cross->x * length;
@@ -76,7 +76,8 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
         if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [i](const auto& bridge) { return bridge.road == i; }))
             continue;
         const auto arcs = roadArcs(road);
-        const auto span = findSpan(road, arcs, land);
+        auto span = findSpan(road, arcs, land, false);
+        if (!span) span = findSpan(road, arcs, land, true);
         if (!span) continue;
         const auto& s = *span;
                                                                                          

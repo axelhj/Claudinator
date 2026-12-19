@@ -113,7 +113,7 @@ void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour
         for (std::size_t i = 0; i < net.roads.size(); ++i) {
             const Road& r = net.roads[i];
             if (r.kind == RoadKind::Highway) continue;
-            Join best{3750.0, i, 0, {}};
+            Join best{7000.0, i, 0, {}};
             for (std::size_t k = 1; k < r.pts.size(); ++k) {
                 const auto p = closestOnSegment(gate, r.pts[k - 1], r.pts[k]);
                 const double distance = glm::distance(p, gate);
@@ -123,7 +123,7 @@ void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour
             if (best.segment) joins.push_back(best);
         }
         std::stable_sort(joins.begin(), joins.end(), [](const Join& a, const Join& b) { return a.distance < b.distance; });
-        for (std::size_t i = 0; i < std::min(std::size_t(5), joins.size()); ++i) {
+        for (std::size_t i = 0; i < std::min(std::size_t(12), joins.size()); ++i) {
             const Join& join = joins[i];
             auto path = routeOverLand(land, gate, join.p, [](glm::dvec2) { return 0.0; });
             if (path.size() < 2) continue;

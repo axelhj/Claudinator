@@ -38,7 +38,7 @@ inline constexpr double kTownMin = 4500.0, kTownMax = 13000.0, kTownSpacing = 35
 inline constexpr double kVillageSpacing = 3000.0;                                       
 inline constexpr double kCountryWidth = 8.0;                                     
 
-inline constexpr double kRegionalRoadReach = 10000.0;
+inline constexpr double kRegionalRoadReach = 16000.0;
 
 struct Town {
     glm::dvec2 centre{0.0};

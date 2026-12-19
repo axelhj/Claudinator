@@ -96,9 +96,10 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
             const double distance = glm::distance(neighbour.centre, place.centre);
             CHECK(distance <= town::kRegionalRoadReach);
             CHECK_FALSE(place.route.empty());
-            for (std::size_t j = 0; j < i; ++j)
-                if (towns[j].far == place.far)
-                    CHECK(distance <= glm::distance(towns[j].centre, place.centre) + 1e-6);
+            // A nearby ridge can force a land route to a different neighbour.
+            CHECK(neighbour.far == place.far);
+            CHECK(glm::distance(place.route.front(), neighbour.centre) < 0.01);
+            CHECK(glm::distance(place.route.back(), place.centre) < 0.01);
         } else {
             unlinked = true;
             CHECK(place.route.empty());

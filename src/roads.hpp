@@ -185,6 +185,8 @@ void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector
                                                                                           
                                                                                             
 void nodeCrossings(RoadNet& net, bool startsWithRing = true);
+bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vector<Town>& towns,
+                       const std::vector<Airfield>& airfields);
                                                                                            
                                                                                
 void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& airfields);

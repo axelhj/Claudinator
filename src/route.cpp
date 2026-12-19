@@ -150,6 +150,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     const std::size_t n = std::size_t(g.nx) * std::size_t(g.ny);
     g.height.assign(n, kNaN), g.extra.assign(n, 0.0), g.sampled.assign(n, false);
     const int start = g.nearest(a), goal = g.nearest(b);
+    if (start == goal) return clear(island, a, b) ? std::vector<glm::dvec2>{a, b} : std::vector<glm::dvec2>{};
     for (const int e : {start, goal}) {                                                 
         g.sampled[std::size_t(e)] = true;
         g.height[std::size_t(e)] = island.height(g.at(e)), g.extra[std::size_t(e)] = 0.0;
