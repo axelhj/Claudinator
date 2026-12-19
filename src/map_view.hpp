@@ -8,7 +8,7 @@
 
 #include "gl.hpp"
 #include "hud.hpp"
-#include "map_image.hpp"
+#include "map_tiles.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -41,7 +41,7 @@ public:
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         const glm::dvec2 half = glm::dvec2(size.x, size.y) * (.5 * mpp_);
         const bool backdrop = metroCovers(half) ? bool(layers_[2].tex) : bool(layers_[0].tex);
-        return backdrop && (std::max(half.x, half.y) > kMapStreetHalf ||
+        return backdrop && detail_.ready && (std::max(half.x, half.y) > kMapStreetHalf ||
                (glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
                 glm::all(glm::lessThanEqual(centre_ + half, localRoads_.hi))));
     }
@@ -110,6 +110,8 @@ public:
                          IM_COL32(255, 255, 255, int(alpha * 255.0f)));
         }
                                                                                           
+        if (useMetro) detail_.draw(plan_, dl, screen, centre_, viewHalf, origins_[2], half_[2], mpp_);
+        else detail_.ready = true;
         const bool localView = std::max(viewHalf.x, viewHalf.y) <= kMapStreetHalf;
         if (localView || compassRange <= kStreetRange) {
             updateRoads(localView ? centre_ : player, localView ? viewHalf : glm::dvec2(compassRange));
@@ -273,10 +275,8 @@ public:
     }
 
 private:
-    struct Layer {
-        std::future<std::vector<std::uint8_t>> pending;
-        gl::Texture tex;
-    };
+    using Layer = MapTiles::Layer;
+    MapTiles detail_;
     const town::Plan& plan_;
     double half_[3];
     glm::dvec2 origins_[3]{{0, 0}, {0, 0}, {0, 0}};
@@ -342,28 +342,13 @@ private:
 
     void request(int i) {
         Layer& layer = layers_[i];
-        const int size = i == 0 ? 2048 : i == 1 ? 4096 : 8192;
+        const int size = i == 0 ? 2048 : 4096;
         if (!layer.tex && !layer.pending.valid())
             layer.pending = std::async(std::launch::async, [plan = &plan_, half = half_[i], origin = origins_[i], size] {
                 return town::mapImage(*plan, size, half, origin);
             });
-        upload(layer, size);
+        MapTiles::upload(layer, size);
     }
-    static void upload(Layer& l, int size) {
-        if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        const std::vector<std::uint8_t> rgba = l.pending.get();
-        GLuint id = 0;
-        glCreateTextures(GL_TEXTURE_2D, 1, &id);
-        l.tex = gl::Texture(id);
-        glTextureStorage2D(id, 1 + int(std::log2(double(size))), GL_RGBA8, size, size);
-        glTextureSubImage2D(id, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        glGenerateTextureMipmap(id);
-        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    }
-
     Layer layers_[3];
     std::size_t nextHarbour_ = 0, nextAirport_ = 0;
     std::vector<town::MapLine> highways_;
