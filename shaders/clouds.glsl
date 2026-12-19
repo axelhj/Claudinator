@@ -122,6 +122,9 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
                 density = cloudDensity(p, seconds, true, footprint, dark);
             }
         }
+        // Taper the marching horizon so a side-on view cannot expose the
+        // hard cutoff as a moving wall across a cloud.
+        density *= 1.0 - smoothstep(kCloudMarch - 700.0, kCloudMarch, t + offset * dt - t0);
         t += dt;
         if (density <= 0.0) {
             if (fine && ++empty > 4) fine = false;
