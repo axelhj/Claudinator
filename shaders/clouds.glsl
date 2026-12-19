@@ -97,19 +97,22 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     float t = t0;
     bool fine = false;
     int empty = 0;
-    const int budget = kCloudSteps + 24;
+    bool nearLayer = origin.y > kCloudBase - 220.0 && origin.y < kCloudTop + 220.0 && t0 < 1500.0;
+    int budget = kCloudSteps + (nearLayer ? 96 : 24);
     float offset = mix(0.22, 0.78, jitter);
     for (int i = 0; i < budget && t < t1 && transmittance > 0.05; ++i) {
         float remaining = t1 - t;
         float fineStep = min(big, mix(kCloudFine, 57.0, smoothstep(500.0, 5000.0, t)));
         float samplesLeft = float(budget - i);
         float budgetStep = remaining / samplesLeft * (1.0 - smoothstep(4.0, 18.0, samplesLeft));
-        float dt = min(remaining, max(budgetStep, fine ? fineStep : big));
-        vec3 p = origin + dir * (t + offset * dt);
+        bool close = nearLayer && t < 1400.0;
+        float dt = min(remaining, close ? min(18.0, 1400.0 - t) : max(budgetStep, fine ? fineStep : big));
+        float tap = close ? mix(0.43, 0.57, jitter) : offset;
+        vec3 p = origin + dir * (t + tap * dt);
         float dark;
         float footprint = max(2.0, 0.004 * t);
         float density = cloudDensity(p, seconds, true, footprint, dark);
-        if (!fine && density > 0.0) {
+        if (!close && !fine && density > 0.0) {
             fine = true, empty = 0;
                                                                              
                                                                              

@@ -64,6 +64,8 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
         const float distance = glm::distance(from, to);
         return {from, from, 205.0f, 0.0f, 0.0f, aim, {{0.0f, from}, {distance, to}, {2.0f * distance, from}}};
     }
+    if (view == "clouds-in")
+        return {{-1700, 1510, 1500}, {400, 1510, 750}, 95.0f, 0.0f, 0.0f, glm::vec3(3000, 1510, -900)};
     if (view.starts_with("mountain-") && land.massif().placed) {
         Camera a, b;
         views::placeView(a, views::mountainView({"mountain-approach", {}, {}}, land), land);
