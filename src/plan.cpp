@@ -93,7 +93,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
-                               frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius);
+                               frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
           if (frame.home()) land.placeMassif();
           land.setWatershed(terrain::buildWatershed(land));
           if (frame.home()) land.setLake(buildLake(land));

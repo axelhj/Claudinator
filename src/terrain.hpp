@@ -65,7 +65,7 @@ struct Sample {
 
 class Island {
 public:
-    explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius);
+    explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
     Sample sample(glm::dvec2 xz) const;
     double height(glm::dvec2 xz) const { return sample(xz).height; }
@@ -150,7 +150,7 @@ private:
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;
-    bool connectedWorld_ = false;
+    bool connectedWorld_ = false, variedPlains_;
     double mainlandRadius_;
     glm::dvec2 centre_{0.0}, beachDir_{1.0, 0.0};
     std::array<Site, 4> sites_{};                                         

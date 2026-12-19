@@ -49,13 +49,12 @@ double seaFloor(double shore, double slope) {
 }
 
 }              
-Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
-    : seed_(seed), mainlandRadius_(mainlandRadius) {
+Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, bool variedPlains)
+    : seed_(seed), variedPlains_(variedPlains), mainlandRadius_(mainlandRadius) {
     Rng r(rng::hash(seed, 0x15A4D));
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
 
-                                    
     const auto coast = [&](glm::dvec2 dir) {
         double lo = 0.0, hi = 0.0;
         for (double d = 20.0; d < 2.0 * kIslandRadius; d += 20.0) {
@@ -87,8 +86,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
     sites_[3] = {mountains, Landscape::Mountains, mountains - ridgeDir * (0.45 * kIslandRadius),
                  mountains + ridgeDir * (0.45 * kIslandRadius)};
 
-                                                                                             
-                                          
     const glm::dvec2 join = centre_ - beachDir_ * (coast(-beachDir_) - kMainlandOverlap);
     mainCentre_ = join - beachDir_ * mainlandRadius_;
     for (int i = 0; i < 6; ++i) mainCentre_ -= beachDir_ * mainShore(join);
@@ -103,8 +100,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius)
             Site s;
             const double jx = m.uniform(0.2f, 0.8f), jz = m.uniform(0.2f, 0.8f);
             s.pos = (glm::dvec2(siteLo_ + glm::ivec2(i, j)) + glm::dvec2(jx, jz)) * kSitePitch;
-                                                                                                   
-                                                                                
             const double u = 0.5 + 0.8 * noise::fbm(rng::hash(seed, 40), s.pos / 20000.0, 2) + 0.15 * (m.uniform() - 0.5);
             const double ridgeThreshold = 0.60 - 0.045 * glm::smoothstep(30000.0, 65000.0, glm::length(s.pos - grid::kTownCentre));
             s.type = u < 0.38 ? Landscape::Plain : u < ridgeThreshold ? Landscape::Hills : Landscape::Mountains;
@@ -133,7 +128,6 @@ double Island::mainShore(glm::dvec2 xz) const {
            calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
 
-                                                                                    
 void Island::placeFarIsland(glm::dvec2 half) {
     Rng r(rng::hash(seed_, 0xF1A5));
     const double start = r.uniform() * 2.0 * kPi;
@@ -195,7 +189,6 @@ double Island::ground(glm::dvec2 xz) const {
     const double banks = watershed_.shapeGround(xz, h);
     return cut_.empty() ? banks : cut_.apply(xz, banks);
 }
-                                                                                           
                                                                                        
 glm::dvec2 Island::warp(Shared& s) const {
     if (!s.warped) {
@@ -267,7 +260,14 @@ double Island::landHeight(const Site& site, Shared& s) const {
                     const double knoll = glm::smoothstep(-0.05, 0.5, n);
                     const double district = noise::fbm(rng::hash(seed_, 171), xz / 5200.0, 2);
                     const double rolling = glm::smoothstep(-0.15, 0.30, district);
-                    const double rise = 32.0 * rolling * knoll * knoll * knoll * glm::smoothstep(6000.0, 12000.0, glm::length(xz));
+                    const double inland = glm::smoothstep(6000.0, 14500.0, glm::length(xz));
+                    const glm::dvec2 axis(glm::dot(xz, glm::dvec2(0.8, 0.6)), glm::dot(xz, glm::dvec2(-0.6, 0.8)));
+                    const double spine = noise::ridged(rng::hash(seed_, 172), axis / glm::dvec2(3600.0, 900.0), 3);
+                    const double ridge = glm::smoothstep(0.54, 0.94, spine);
+                    const double peak = glm::smoothstep(0.23, 0.55, n);
+                    const double upland = variedPlains_ ? glm::smoothstep(1800.0, 5500.0, mainShore(xz)) : 0.0;
+                    const double rise = variedPlains_ ? inland * upland * rolling * rolling * (34.0 * knoll * knoll + 145.0 * ridge + 78.0 * peak)
+                                                     : 32.0 * rolling * knoll * knoll * knoll * glm::smoothstep(6000.0, 12000.0, glm::length(xz));
                     s.plain += away * (kPlainHills * knoll * knoll + rise + 4.0 * noise::fbm(rng::hash(seed_, 18), xz / 450.0, 2));
                 }
             }
