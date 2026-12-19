@@ -155,7 +155,7 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
     // Continue through the distant layer with filtered density and cheaper lighting.
     // The overlap fades between the two marches at the original 5 km boundary.
     if (farEnd > farStart && transmittance > 0.05) {
-        const int steps = 32;
+        const int steps = 20;
         float dt = (farEnd - farStart) / float(steps);
         for (int i = 0; i < steps && transmittance > 0.05; ++i) {
             float at = farStart + (float(i) + offset) * dt;
@@ -164,7 +164,7 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
                          (1.0 - smoothstep(kCloudFarMarch - 2500.0, kCloudFarMarch, distanceInLayer));
             float dark;
             vec3 p = origin + dir * at;
-            float density = cloudDensity(p, seconds, true, max(dt * 0.6, 0.004 * at), dark);
+            float density = cloudDensity(p, seconds, false, max(dt * 0.42, 0.004 * at), dark);
             if (density <= 0.0) continue;
             float extinction = kCloudExtinction * (0.6 + 2.0 * dark);
             float stepT = exp(-extinction * density * fade * dt);
