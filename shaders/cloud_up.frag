@@ -22,9 +22,9 @@ void main() {
     float limit = kSkyLimit;
     if (d > 0.0) {
         vec4 p = uInvViewProj * vec4(vNdc, d, 1.0);
-        limit = min(length(p.xyz / p.w - uCameraPos), kSkyLimit);
+        limit = min(length(p.xyz - uCameraPos * p.w) / p.w, kSkyLimit);
     }
-    vec2 h = gl_FragCoord.xy * 0.5 - 0.5;                        
+    vec2 h = (0.5 * vNdc + 0.5) * vec2(textureSize(uClouds, 0)) - 0.5;
     ivec2 base = ivec2(floor(h)), top = textureSize(uClouds, 0) - 1;
     vec2 f = h - vec2(base);
     vec4 sum = vec4(0.0);
