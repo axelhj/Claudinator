@@ -32,8 +32,8 @@
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
 extern "C" {
-__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
-__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+// __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+// __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 }
 namespace {
 using views::kViews;

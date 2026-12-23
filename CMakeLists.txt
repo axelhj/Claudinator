@@ -12,7 +12,12 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++ modules: skip the scan step (and a
 set(CMAKE_C_FLAGS_DEBUG "-gline-tables-only")
 set(CMAKE_CXX_FLAGS_DEBUG "-gline-tables-only")
 set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
-set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
+set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG -fdeclspec")
+set(CMAKE_LINKER_TYPE LLD)
+
+if(APPLE)
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architecture")
+endif()
 
 # ---- Third-party (fetched) -------------------------------------------------
 include(FetchContent)
@@ -152,7 +157,11 @@ town_options(town_render)
 add_executable(town src/main.cpp src/app_window.cpp src/speaker.cpp src/sounds.cpp)
 target_link_libraries(town PRIVATE townlib town_render SDL3::SDL3-static imgui)
 target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
-target_link_options(town PRIVATE -static)
+if(APPLE)
+endif()
+if(NOT APPLE)
+    target_link_options(town PRIVATE -static)
+endif()
 town_options(town)
 
 # ---- Tests -----------------------------------------------------------------
@@ -168,7 +177,7 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
 target_link_libraries(town_tests PRIVATE townlib town_shader_source)
-target_link_options(town_tests PRIVATE -static)
+# target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
 # Related plan-heavy files share the process-local immutable fixtures. Cheap suites
 # retain individual CTest names; every group has case-level fast and full selections.
@@ -213,7 +222,7 @@ if(TOWN_GPU_TESTS)
     TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
     TOWN_TEST_SHADER_DIR="${CMAKE_SOURCE_DIR}/tests/shaders"
     $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
-  target_link_options(town_render_tests PRIVATE -static)
+  # target_link_options(town_render_tests PRIVATE -static)
   add_test(NAME render_transitions COMMAND town_render_tests)
   set_tests_properties(render_transitions PROPERTIES LABELS "gpu" RUN_SERIAL TRUE)
 endif()

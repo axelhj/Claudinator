@@ -1,10 +1,10 @@
 # town — procedural coastal town (C++20 / OpenGL 4.6, no engine)
 
-Read first: `docs/README.md` (the project, tech choices, how we work, what the user wants,
+Read first: `docs/README.md` and `docs/INDEX.md` (the project, tech choices, how we work, what the user wants,
 decisions, and the index) and `docs/ROADMAP.md` (known issues and next steps, the only step
-list). Use the [docs index](docs/README.md#documentation) to find the articles a task
-touches. For gameplay, see the [overview](docs/README.md#gameplay) and the [source
-index](#where-things-are) below. Keep articles current and short, with no step history.
+list). Use the [docs index](docs/INDEX.md#documentation) to find the articles a task
+touches. Check [source
+index](#where-things-are) below.
 
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`): vendored / generated.
@@ -15,7 +15,7 @@ index](#where-things-are) below. Keep articles current and short, with no step h
 - Give a full summary before handing the turn back whenever work wraps up or stops.
   Cover completed changes, verification, and anything outstanding. An interruption is
   an exception. When resuming after an interruption, briefly say where work left off.
-- Make exactly one commit per completed numbered step or lettered substep.
+- Make one commit per each or every few completed numbered steps or lettered substeps.
   Tag `stage-N` at stage end. For Codex-assisted commits, add
   the Git trailer `Co-authored-by: Codex <codex@openai.com>`.
 

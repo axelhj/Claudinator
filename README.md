@@ -8,8 +8,6 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | Entry-point for agents |
 | [README.md](README.md) | Project-introduction for Github |
-| [docs/README.md](docs/README.md) | How the development works |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Known issues and the next steps |
 
 ## Tech stack
 - OpenGL 4.6 core (glad2), SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and

@@ -6,11 +6,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "C:/msys64/mingw64/bin/clang.exe",
-        "CMAKE_CXX_COMPILER": "C:/msys64/mingw64/bin/clang++.exe",
-        "CMAKE_MAKE_PROGRAM": "C:/msys64/mingw64/bin/ninja.exe"
-      }
+      "cacheVariables": {}
     },
     { "name": "debug",   "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
