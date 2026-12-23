@@ -1,12 +1,11 @@
 #version 460 core
+#include "draw.glsl"
                                                                                        
                                                                                       
                                                                                           
 #include "common.glsl"
 #include "noise.glsl"
 
-uniform int uMaterial;                                             
-uniform int uSize;                        
 
 layout(location = 0) out vec4 oAlbedo;                                         
 layout(location = 1) out vec4 oDetail;                                           

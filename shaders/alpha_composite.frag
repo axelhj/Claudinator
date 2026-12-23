@@ -1,4 +1,5 @@
 #version 460 core
+#include "draw.glsl"
 layout(binding = 0) uniform sampler2D uRepresentation[3];
 layout(binding = 3) uniform usampler2D uIdentity[3];
 layout(binding = 6) uniform sampler2D uRepresentationDepth[3];

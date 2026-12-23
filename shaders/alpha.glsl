@@ -1,7 +1,5 @@
 // Leaf masks and transition opacity are independent. Each representation resolves depth first.
 layout(binding = 11) uniform sampler2D uOccupiedDepth;
-uniform bool uAlphaPass = false;
-uniform int uAlphaPhase = 0;
 float fragmentAlpha = 1.0;
 int fragmentPhase = 0;
 int transitionPhase() {
@@ -9,7 +7,7 @@ int transitionPhase() {
     if (uFadeMode == 2 || uFadeMode == 4) return 1;
     return uFadeMode == 0 && uTransitionSide >= 0 ? uTransitionSide : 0;
 }
-flat in uint vTransitionId;
+layout(location = 8) flat in uint vTransitionId;
 layout(location = 1) out uint oIdentity;
 void alphaPartition() {
     fragmentAlpha = clamp(fragmentAlpha, 0.0, 1.0);

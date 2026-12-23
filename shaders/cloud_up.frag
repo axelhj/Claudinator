@@ -1,19 +1,18 @@
 #version 460 core
+#include "draw.glsl"
                                                                                            
                                                                                             
                                                                                       
 
 #include "daylight.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
 layout(binding = 5) uniform sampler2D uSceneDepth;                                       
 layout(binding = 10) uniform sampler2D uClouds;                                  
 layout(binding = 11) uniform sampler2D uLimit;                        
-uniform mat4 uInvViewProj;
-uniform vec3 uCameraPos;
 
-out vec4 oColor;
+layout(location = 0) out vec4 oColor;
 
 const float kSkyLimit = 1e6;                  
 

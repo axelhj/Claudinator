@@ -20,7 +20,6 @@ uint foliageHash(uint x) {
 }
 float foliageRand(uint h, uint salt) { return float(foliageHash(h ^ (salt * 0x9e3779b9u))) / 4294967296.0; }
 const vec3 kCanopyPigment = vec3(0.32, 0.40, 0.21);
-uniform bool uMidTree = false;
 float foliageAlpha = 1.0;
 float leafCoverage(float opacity) { foliageAlpha *= clamp(opacity, 0.0, 1.0); return 1.0; }
 

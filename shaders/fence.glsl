@@ -38,9 +38,6 @@ float fenceOpacity(uint id, vec2 uv) {
                                                                                               
                                                                                                 
                                   
-const int kFenceHoles = 48;                            
-uniform vec4 uFenceHoles[2 * kFenceHoles];
-uniform int uFenceHoleCount;
 const uint kLoosePanel = 0x80000000u;
 
 bool fenceHole(uint id, vec3 p) {

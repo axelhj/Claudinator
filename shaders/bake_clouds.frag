@@ -1,13 +1,14 @@
 #version 460 core
+#include "draw.glsl"
                                                                                                
                                                                                                  
                                                                                                   
                                                                                                  
 #include "noise.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
-out vec4 oCoverage;
+layout(location = 0) out vec4 oCoverage;
 
                                                                                
 float fbm(vec2 uv, int cells, int salt, int octaves) {

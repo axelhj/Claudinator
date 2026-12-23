@@ -3,4 +3,4 @@
                                                                                               
                                                                                               
 #define DEPTH_ONLY
-#include "pbr.frag"
+#include "pbr.glsl"

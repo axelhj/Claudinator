@@ -1,18 +1,17 @@
 #version 460 core
+#include "draw.glsl"
                                                                                                  
 #include "fence.glsl"
 #include "foliage.glsl"
 #include "impostor.glsl"
 #include "lod_fade.glsl"
 
-in vec2 vUv;
-flat in uint vMaterial;
-flat in uint vWindowId;
-flat in float vFade;
+layout(location = 2) in vec2 vUv;
+layout(location = 4) flat in uint vMaterial;
+layout(location = 5) flat in uint vWindowId;
+layout(location = 6) flat in float vFade;
 
 layout(location = 0) out float oOpacity;
-uniform bool uGroundOnly = false;
-uniform bool uSkipGround = false;
 
 void main() {
     if ((uGroundOnly && vMaterial != 0u) || (uSkipGround && vMaterial == 0u)) discard;

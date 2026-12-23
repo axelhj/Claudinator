@@ -1,7 +1,11 @@
 #include "shader_src.hpp"
+#include "vulkan_shader.hpp"
 
 #include <doctest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 
 namespace {
@@ -62,4 +66,33 @@ TEST_CASE("an included whole shader loses its #version (variants)") {
                                                          {"a.frag", "#version 460\nvoid main(){}\n"}}), err);
     REQUIRE(src);
     CHECK(src->text == "#version 460\n#define X\n#line 1 1\n\nvoid main(){}\n#line 4 0\n");
+}
+
+TEST_CASE("every Vulkan shader stage compiles through the linked compiler") {
+    const std::filesystem::path dir(TOWN_SHADER_DIR);
+    const ShaderLoader load = [&dir](const std::string& name) -> std::optional<std::string> {
+        std::ifstream input(dir / name);
+        if (!input) return std::nullopt;
+        return std::string(std::istreambuf_iterator<char>(input), {});
+    };
+
+    std::size_t count = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        const auto extension = entry.path().extension();
+        if (extension != ".vert" && extension != ".frag") continue;
+
+        ++count;
+        const auto name = entry.path().filename().string();
+        CAPTURE(name);
+        std::string log;
+        const auto source = expandIncludes(name, load, log);
+        INFO(log);
+        REQUIRE(source);
+        const auto stage = extension == ".vert" ? vk::ShaderStage::vertex : vk::ShaderStage::fragment;
+        const auto spirv = vk::compileShader(stage, *source, log);
+        INFO(log);
+        REQUIRE(spirv.size() >= 5);
+        CHECK(spirv.front() == 0x07230203u);
+    }
+    CHECK(count > 0);
 }

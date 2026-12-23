@@ -1,4 +1,5 @@
 #version 460 core
+#include "draw.glsl"
                                                                                        
                                                                                                   
                                                                                            
@@ -8,25 +9,14 @@
 #include "clouds.glsl"
 #include "sea_swell.glsl"
 
-in vec3 vWorldPos;
+layout(location = 0) in vec3 vWorldPos;
 
-uniform vec3 uCameraPos;
-uniform vec2 uRenderOrigin;                                        
-uniform float uCloudTime;                                               
-uniform mat4 uInvViewProj;
 layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 5) uniform sampler2D uSceneDepth;                          
 
 layout(location = 0, index = 0) out vec4 oColor;
 layout(location = 0, index = 1) out vec4 oOpacity;
 
-const int kWaves = 20;
-uniform vec4 uChop[kWaves];                                         
-uniform float uChopTotal;
-uniform int uWakeCount;
-uniform vec4 uWake[16];                            
-uniform vec2 uWakeData[16];                     
-uniform vec4 uWakeBounds;
 const vec3 kExtinction = vec3(0.32, 0.075, 0.06);                           
 const vec3 kScatter = vec3(0.012, 0.045, 0.05);                                               
 

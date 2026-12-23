@@ -1,6 +1,6 @@
                                                                                      
                                                                                               
-layout(std140, binding = 7) uniform Daylight {
+layout(BUFFER_SET std140, binding = 7) uniform Daylight {
     vec4 uDaylight;
 };
 

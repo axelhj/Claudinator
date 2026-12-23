@@ -1,14 +1,13 @@
 #version 460 core
+#include "draw.glsl"
                                                                                            
                                                                                           
 #include "common.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
-uniform mat4 uInvViewProj;
-uniform vec3 uCameraPos;
 
-out vec4 oColor;
+layout(location = 0) out vec4 oColor;
 
 void main() {
     vec4 far = uInvViewProj * vec4(vNdc, 1.0, 1.0);

@@ -1,13 +1,13 @@
 #version 460 core
+#include "draw.glsl"
                                                                                                 
                                                                                               
 #include "foliage.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
-uniform int uLayer;
 
-out vec4 oLeaf;
+layout(location = 0) out vec4 oLeaf;
 
 void main() {
     vec2 uv = vNdc * 0.5 + 0.5;

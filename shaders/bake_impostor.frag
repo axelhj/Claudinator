@@ -1,18 +1,18 @@
 #version 460 core
+#include "draw.glsl"
                                                                                              
                                                                                   
 #include "common.glsl"
 #include "foliage.glsl"
 
-in vec3 vWorldPos;
-in vec3 vNormal;
-in vec2 vUv;
-in vec3 vColor;
-flat in uint vMaterial;
-flat in uint vWindowId;
+layout(location = 0) in vec3 vWorldPos;
+layout(location = 1) in vec3 vNormal;
+layout(location = 2) in vec2 vUv;
+layout(location = 3) in vec3 vColor;
+layout(location = 4) flat in uint vMaterial;
+layout(location = 5) flat in uint vWindowId;
 
 layout(binding = 3) uniform sampler2DArray uAlbedo;
-uniform mat3 uBakeView;                           
 
 layout(location = 0) out vec4 oAlbedo;
 layout(location = 1) out vec4 oNormal;

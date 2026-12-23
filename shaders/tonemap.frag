@@ -1,12 +1,12 @@
 #version 460 core
+#include "draw.glsl"
                                                                                         
                                                                      
 #include "common.glsl"
 
 layout(binding = 0) uniform sampler2D uHdr;
 
-out vec4 oColor;
-uniform vec2 uHealth;
+layout(location = 0) out vec4 oColor;
 
                                                           
 vec3 acesFitted(vec3 c) {

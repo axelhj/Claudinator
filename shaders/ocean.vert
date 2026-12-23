@@ -1,13 +1,11 @@
 #version 460 core
+#include "draw.glsl"
                                                                            
 #include "sea_swell.glsl"
 
-uniform mat4 uViewProj;
-uniform vec3 uCameraPos;
-uniform vec2 uRenderOrigin;
 
 const int kSide = 32, kHalf = kSide / 2;
-out vec3 vWorldPos;                 
+layout(location = 0) out vec3 vWorldPos;
 
 float elevation(vec2 local) {
     float fade = swellFade(local);
@@ -16,17 +14,17 @@ float elevation(vec2 local) {
 }
 
 void main() {
-    int level = gl_InstanceID;
+    int level = instanceIndex;
     if (level == 4) {
                                                                                                       
-        int side = gl_VertexID / 6;
+        int side = vertexIndex / 6;
         if (side >= 4) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             vWorldPos = vec3(0.0);
             return;
         }
         const vec2 edge[4] = vec2[](vec2(-1, -1), vec2(-1, 1), vec2(1, 1), vec2(1, -1));
-        int v = gl_VertexID % 6;
+        int v = vertexIndex % 6;
         vec2 corner = edge[side];
         if (v == 1 || v >= 4) corner = edge[(side + 1) % 4];
         float radius = v < 2 || v == 4 ? 1100000.0 : 1600.0;
@@ -37,7 +35,7 @@ void main() {
     }
     const ivec2 corners[6] = ivec2[](ivec2(0, 0), ivec2(0, 1), ivec2(1, 0),
                                      ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
-    int quad = gl_VertexID / 6;
+    int quad = vertexIndex / 6;
     ivec2 cell = ivec2(quad % kSide, quad / kSide) - kHalf;
     if (level > 0 && all(greaterThanEqual(cell, ivec2(-kHalf / 2))) &&
         all(lessThan(cell, ivec2(kHalf / 2)))) {
@@ -45,7 +43,7 @@ void main() {
         vWorldPos = vec3(0.0);
         return;
     }
-    ivec2 node = cell + corners[gl_VertexID % 6];
+    ivec2 node = cell + corners[vertexIndex % 6];
     float step = 12.5 * float(1 << level);
     vec2 local = vec2(node) * step;
     float y = elevation(local);

@@ -3,20 +3,18 @@
                                                                                  
 layout(location = 8) in uvec4 aJoints;
 layout(location = 9) in vec4 aWeights;
-layout(std430, binding = 0) readonly buffer SkinJoints { mat4 uJoints[]; };
-layout(std430, binding = 1) readonly buffer SkinTints { vec4 uSkinTints[]; };                 
-uniform int uSkinBase = -1;                                                  
-uniform int uJointCount;
+layout(BUFFER_SET std430, binding = 0) readonly buffer SkinJoints { mat4 uJoints[]; };
+layout(BUFFER_SET std430, binding = 1) readonly buffer SkinTints { vec4 uSkinTints[]; };
 
 bool skinned() { return uSkinBase >= 0; }
-vec3 skinTint() { return uSkinTints[gl_InstanceID].rgb; }                                    
+vec3 skinTint() { return uSkinTints[instanceIndex].rgb; }
 
                                                                                                
                                                                                            
                                                                                               
                           
 void skin(inout vec3 pos, inout vec3 normal, bool tyre) {
-    int base = uSkinBase + gl_InstanceID * uJointCount;
+    int base = uSkinBase + instanceIndex * uJointCount;
     mat4 m = aWeights.x * uJoints[base + int(aJoints.x)] + aWeights.y * uJoints[base + int(aJoints.y)] +
              aWeights.z * uJoints[base + int(aJoints.z)] + aWeights.w * uJoints[base + int(aJoints.w)];
     pos = (m * vec4(pos, 1.0)).xyz;

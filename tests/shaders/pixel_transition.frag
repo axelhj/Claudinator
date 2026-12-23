@@ -1,8 +1,8 @@
 #version 460 core
+#include "draw.glsl"
 #include "foliage.glsl"
 #include "lod_fade.glsl"
-in vec3 vWorldPos;
-uniform vec2 uRenderOrigin;
+layout(location = 0) in vec3 vWorldPos;
 layout(location = 0) out vec4 oColor;
 #include "alpha.glsl"
 uniform vec3 uTestColor;

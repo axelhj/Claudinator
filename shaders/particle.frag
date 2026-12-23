@@ -1,17 +1,16 @@
 #version 460 core
+#include "draw.glsl"
                                                                                              
                                                                                            
                                                                     
 #include "common.glsl"
 #include "noise.glsl"
 
-in vec2 vUv;
-in vec3 vWorldPos;
-flat in vec4 vInfo;
-uniform vec3 uEye, uRight, uUp;
-uniform vec2 uNearFar;
+layout(location = 2) in vec2 vUv;
+layout(location = 0) in vec3 vWorldPos;
+layout(location = 9) flat in vec4 vInfo;
 layout(binding = 0) uniform sampler2D uSceneDepth;
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 float viewDistance(float depth) {                                        
     float n = uNearFar.x, f = uNearFar.y;

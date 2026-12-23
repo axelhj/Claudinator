@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++ modules: skip the scan step (and allow unity builds)
-# Build speed, for every target (ours and fetched): Debug keeps line tables only (backtraces and
+# Build speed, for every target (ours and vendored): Debug keeps line tables only (backtraces and
 # stepping by line, no variables: the debugger is rarely used); Release is -O2 (as fast here as
 # -O3, measured with --flyover).
 set(CMAKE_C_FLAGS_DEBUG "-gline-tables-only")
@@ -19,26 +19,21 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architecture")
 endif()
 
-# ---- Third-party (fetched) -------------------------------------------------
-include(FetchContent)
+# ---- Third-party (vendored) ------------------------------------------------
 
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(SDL3
-  URL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.2.30.tar.gz
-  SYSTEM)
+# Keep SDL’s embedded revision independent of town’s Git history.
+set(SDL_REVISION "SDL-3.2.30-f5e5f6588921" CACHE STRING "" FORCE)
+add_subdirectory(third_party/SDL SYSTEM EXCLUDE_FROM_ALL)
 
 set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(glm
-  URL https://github.com/g-truc/glm/archive/refs/tags/1.0.3.tar.gz
-  SYSTEM)
-
-FetchContent_Declare(imgui
-  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.92.9.tar.gz)
+# GLM 1.0.3
+add_subdirectory(third_party/glm SYSTEM EXCLUDE_FROM_ALL)
 
 # Jolt uses doubles for world positions in the extended travel regions.
 set(DOUBLE_PRECISION ON CACHE BOOL "" FORCE)
@@ -53,16 +48,14 @@ set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
 set(FLOATING_POINT_EXCEPTIONS_ENABLED OFF CACHE BOOL "" FORCE)
 set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
 set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(JoltPhysics
-  URL https://github.com/jrouwe/JoltPhysics/archive/refs/tags/v5.3.0.tar.gz
-  SOURCE_SUBDIR Build
-  SYSTEM)
-
-FetchContent_MakeAvailable(SDL3 glm imgui JoltPhysics)
+# JoltPhysics v5.3.0
+add_subdirectory(third_party/JoltPhysics/Build SYSTEM EXCLUDE_FROM_ALL)
 # Debug Jolt at -O1 too: unoptimised it dominates the physics tests, and we never step into it.
 target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O1>)
 
-# ImGui has no CMake build of its own: compile the core plus SDL3/OpenGL3 backends.
+# Dear ImGui v1.92.9
+set(imgui_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
+# Compile the ImGui core and platform and renderer backends.
 add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui.cpp
   ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -93,7 +86,8 @@ function(town_options target)
     $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
     "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
   target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
-  if(target STREQUAL "town_shader_source")
+  if(target STREQUAL "town_shader_source" OR target STREQUAL "town_vulkan_shaders"
+      OR target STREQUAL "town_vulkan" OR target STREQUAL "town_vulkan_window_test")
     return()
   endif()
   target_precompile_headers(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.hpp>")
@@ -147,6 +141,32 @@ add_library(townlib STATIC
 target_link_libraries(townlib PUBLIC town_stream Jolt)
 town_options(townlib)
 
+# Link glslang for in-process Vulkan shader compilation.
+set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/glslang SYSTEM EXCLUDE_FROM_ALL)
+add_subdirectory(third_party/Vulkan-Headers SYSTEM EXCLUDE_FROM_ALL)
+if(APPLE OR WIN32)
+  add_subdirectory(third_party/Vulkan-Loader SYSTEM EXCLUDE_FROM_ALL)
+  if(WIN32)
+    set_target_properties(vulkan PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  endif()
+  add_library(town_vulkan STATIC
+    src/vulkan_context.cpp src/vulkan_swapchain.cpp src/vulkan_buffer.cpp src/vulkan_pipeline.cpp)
+  target_include_directories(town_vulkan PUBLIC src)
+  target_link_libraries(town_vulkan PUBLIC Vulkan::Loader Vulkan::Headers PRIVATE SDL3::SDL3-static)
+  town_options(town_vulkan)
+endif()
+
+add_library(town_vulkan_shaders STATIC src/vulkan_shader.cpp)
+target_link_libraries(town_vulkan_shaders PRIVATE town_shader_source
+  glslang::glslang glslang::glslang-default-resource-limits)
+town_options(town_vulkan_shaders)
+
 add_library(town_render STATIC
     src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_alpha.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
     src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp
@@ -176,7 +196,8 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_traffic_sampling.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
-target_link_libraries(town_tests PRIVATE townlib town_shader_source)
+target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders)
+target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 # target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
 # Related plan-heavy files share the process-local immutable fixtures. Cheap suites
@@ -210,8 +231,42 @@ endforeach()
 add_test(NAME plan_benchmark COMMAND town_tests --test-suite=benchmark --duration)
 set_tests_properties(plan_benchmark PROPERTIES LABELS "benchmark" RUN_SERIAL TRUE)
 
-# Optional graphics regression; requires an OpenGL 4.6 context, no benchmark or visible window.
-option(TOWN_GPU_TESTS "Build GPU compositing regression checks" OFF)
+# Optional graphics regressions.
+option(TOWN_GPU_TESTS "Build GPU regression checks" OFF)
+if(TOWN_GPU_TESTS AND TARGET town_vulkan)
+  add_executable(town_vulkan_window_test tests/vulkan_window.cpp)
+  target_link_libraries(town_vulkan_window_test PRIVATE town_vulkan town_vulkan_shaders SDL3::SDL3-static)
+  if(APPLE)
+    set_target_properties(town_vulkan_window_test PROPERTIES
+      MACOSX_BUNDLE TRUE
+      BUILD_WITH_INSTALL_RPATH TRUE
+      INSTALL_RPATH "@executable_path/../Frameworks")
+    target_compile_definitions(town_vulkan_window_test PRIVATE TOWN_VULKAN_LOADER="@rpath/$<TARGET_SONAME_FILE_NAME:vulkan>")
+
+    set(driver_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/kosmickrisp")
+    set(bundle "$<TARGET_BUNDLE_CONTENT_DIR:town_vulkan_window_test>")
+    set_property(TARGET town_vulkan_window_test APPEND PROPERTY LINK_DEPENDS
+      "${driver_dir}/libvulkan_kosmickrisp.dylib"
+      "${driver_dir}/kosmickrisp_icd.json"
+      "${driver_dir}/LICENSE.txt")
+    add_custom_command(TARGET town_vulkan_window_test POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${bundle}/Frameworks" "${bundle}/Resources/vulkan/icd.d"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:vulkan>"
+        "${bundle}/Frameworks/$<TARGET_SONAME_FILE_NAME:vulkan>"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${driver_dir}/libvulkan_kosmickrisp.dylib"
+        "${bundle}/Frameworks/"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${driver_dir}/kosmickrisp_icd.json"
+        "${bundle}/Resources/vulkan/icd.d/"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${driver_dir}/LICENSE.txt"
+        "${bundle}/Resources/KosmicKrisp-LICENSE.txt"
+      VERBATIM)
+  else()
+    target_compile_definitions(town_vulkan_window_test PRIVATE TOWN_VULKAN_LOADER="$<TARGET_FILE:vulkan>")
+  endif()
+  town_options(town_vulkan_window_test)
+  add_test(NAME vulkan_window COMMAND town_vulkan_window_test)
+  set_tests_properties(vulkan_window PROPERTIES LABELS gpu)
+endif()
 if(TOWN_GPU_TESTS)
   add_executable(town_render_tests tests/render_transitions.cpp)
   target_link_libraries(town_render_tests PRIVATE town_shader_source glad SDL3::SDL3-static)

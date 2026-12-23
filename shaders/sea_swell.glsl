@@ -1,7 +1,4 @@
                                                                                   
-uniform vec4 uSwell[4];
-uniform float uSwellPhase[4];
-uniform float uTime;
 
 float swellPhase(vec4 w, vec2 local, int i) {
     return dot(w.xy, local) + uSwellPhase[i];

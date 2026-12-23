@@ -1,16 +1,10 @@
 // Continuous opacity for incoming and outgoing geometry. Terrain uses height morphing.
-uniform int uFadeMode;
-uniform float uCellOpacity = 1.0;
-uniform int uTransitionSide = -1;
 int farTilePhase = -1;
 float lodOpacity(float weight) {
     if (uFadeMode == 0) return 1.0;
     return clamp((uFadeMode == 1 || uFadeMode == 3 || uFadeMode == 5) ? weight : 1.0 - weight, 0.0, 1.0);
 }
 layout(binding = 14) uniform usampler2DArray uFarTileCoverage;
-uniform int uFarTileLevel = -1;
-uniform float uFarOpacity = 1.0;
-uniform ivec2 uFarTileOrigins[4];
 float farTileOpacity(vec2 world, bool ground) {
     if (uFarTileLevel < 0) return ground ? 1.0 : uFarOpacity;
     ivec2 size = textureSize(uFarTileCoverage, 0).xy;

@@ -1,13 +1,13 @@
 #version 460 core
+#include "draw.glsl"
                                                                                                 
                                          
 
-layout(std430, binding = 0) readonly buffer Verts { vec4 verts[]; };
-uniform mat4 uViewProj;
+layout(BUFFER_SET std430, binding = 0) readonly buffer Verts { vec4 verts[]; };
 
-out vec4 vColour;
+layout(location = 0) out vec4 vColour;
 
 void main() {
-    vColour = verts[gl_VertexID * 2 + 1];
-    gl_Position = uViewProj * vec4(verts[gl_VertexID * 2].xyz, 1.0);
+    vColour = verts[vertexIndex * 2 + 1];
+    gl_Position = uViewProj * vec4(verts[vertexIndex * 2].xyz, 1.0);
 }

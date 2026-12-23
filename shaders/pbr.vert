@@ -1,4 +1,5 @@
 #version 460 core
+#include "draw.glsl"
                                                               
 
 layout(location = 0) in vec3 aPos;
@@ -16,30 +17,20 @@ invariant gl_Position;
                                                                                           
                                                                                               
                                                                         
-uniform mat4 uViewProj;
-uniform vec3 uOffset;
-uniform vec3 uTint;                            
-uniform bool uInstanced;
-uniform vec3 uEye;                                                          
                                                                                                
                                                                                              
                                     
-uniform int uFadeMode;
-uniform float uFade;
-uniform vec2 uFadeRange;
-uniform vec2 uNearTreeFade;
-flat out int vMiddlePhase;
-uniform vec2 uPlantVisibility;
+layout(location = 7) flat out int vMiddlePhase;
 #include "bend.glsl"
 
-out vec3 vWorldPos;                 
-out vec3 vNormal;
-out vec2 vUv;
-out vec3 vColor;
-flat out uint vMaterial;
-flat out uint vWindowId;
-flat out float vFade;
-flat out uint vTransitionId;
+layout(location = 0) out vec3 vWorldPos;
+layout(location = 1) out vec3 vNormal;
+layout(location = 2) out vec2 vUv;
+layout(location = 3) out vec3 vColor;
+layout(location = 4) flat out uint vMaterial;
+layout(location = 5) flat out uint vWindowId;
+layout(location = 6) flat out float vFade;
+layout(location = 8) flat out uint vTransitionId;
 
                                               
 vec3 octNormal(uint bits) {

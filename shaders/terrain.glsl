@@ -6,10 +6,8 @@
 
 const uint kGroundMaterial = 0u, kConcreteLayer = 2u, kSandLayer = 11u, kRockLayer = 12u;                        
 
-uniform vec2 uRenderOrigin;                                                              
 layout(binding = 13) uniform sampler2DArray uParkAtlas;
-layout(std430, binding = 2) readonly buffer ParkAtlasBounds { vec4 uParkAtlasBounds[]; };
-uniform int uParkAtlasLayers;
+layout(BUFFER_SET std430, binding = 2) readonly buffer ParkAtlasBounds { vec4 uParkAtlasBounds[]; };
 
 vec3 metroCover(vec2 world, vec2 dx, vec2 dy) {
     vec3 cover = vec3(0.0);

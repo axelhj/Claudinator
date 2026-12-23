@@ -1,17 +1,14 @@
 #version 460 core
+#include "draw.glsl"
                                                                                            
                                                                                                
                                                                       
 #include "common.glsl"
 #include "clouds.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
 layout(binding = 5) uniform sampler2D uSceneDepth;                                       
-uniform mat4 uInvViewProj;
-uniform vec3 uCameraPos;
-uniform vec2 uRenderOrigin;                                        
-uniform float uCloudTime;                                 
 
 layout(location = 0) out vec4 oColor;                         
 layout(location = 1) out float oLimit;                                           

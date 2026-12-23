@@ -1,9 +1,6 @@
                                                                                              
                                                                                              
                                                                            
-uniform int uBendCount;
-uniform vec4 uBendAt[8];                                          
-uniform vec2 uBendBy[8];                             
 
                                                                                              
 vec3 bend(vec3 pos, vec3 base) {

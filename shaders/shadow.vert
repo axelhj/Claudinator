@@ -1,4 +1,5 @@
 #version 460 core
+#include "draw.glsl"
                                                                                            
                                                                    
 
@@ -10,20 +11,12 @@ layout(location = 6) in vec4 iPosYaw;
 layout(location = 7) in vec4 iTintScale;
 #include "skin.glsl"
 
-uniform mat4 uLightViewProj;
-uniform vec3 uOffset;                                
-uniform bool uInstanced;
-uniform vec3 uFacing;                                                          
-uniform vec3 uEye;                                                           
-uniform int uFadeMode;
-uniform float uFade;
-uniform vec2 uFadeRange;
 #include "bend.glsl"
 
-out vec2 vUv;
-flat out uint vMaterial;
-flat out uint vWindowId;
-flat out float vFade;
+layout(location = 2) out vec2 vUv;
+layout(location = 4) flat out uint vMaterial;
+layout(location = 5) flat out uint vWindowId;
+layout(location = 6) flat out float vFade;
 
 void main() {
     vUv = aUv;

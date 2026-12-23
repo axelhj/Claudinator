@@ -1,16 +1,14 @@
 #version 460 core
+#include "draw.glsl"
                                                                                               
                                                                                           
 #include "common.glsl"
 #include "clouds.glsl"
 
-in vec2 vNdc;
+layout(location = 0) in vec2 vNdc;
 
-uniform int uFace;                           
-uniform vec3 uEye;                                            
-uniform float uCloudTime;
 
-out vec4 oColor;
+layout(location = 0) out vec4 oColor;
 
                                                                                
 vec3 faceDir(int face, float u, float v) {
