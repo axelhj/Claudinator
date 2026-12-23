@@ -41,7 +41,7 @@ cmake --preset debug   && cmake --build --preset debug     # build/debug/town.ex
 cmake --preset release && cmake --build --preset release   # build/release/town.exe
 ctest --preset debug                                       # doctest (town_tests.exe)
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
-./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
+./build/debug/town.exe --frames 120                        # smoke run; fatal OpenGL debug messages abort the process
 ./build/release/town.exe --view car-rear --time 480 --shot out.png  # at night (day 0-420 s, night 420-540)
 ./build/debug/town.exe --no-menu                           # straight into the town (no start menu)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
@@ -63,45 +63,52 @@ ctest --preset debug                                       # doctest (town_tests
 ```
 Named views are in `src/views.hpp` (zone views placed for seed 42). Controls: click to capture
 the mouse (Esc frees it and opens the menu: `menu.hpp`) or hold RMB; WASD, Q/E down/up, Shift fast, Ctrl faster (x300; Ctrl+Shift x3000), wheel = speed,
-Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, 1–5 weapons and wheel to cycle on foot, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 cameras (any vehicle; on foot 6 first person, the rest third), I flips an upset car, Backspace give it up, M the map, flying too), F5 reloads shaders and rebakes
+Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, 1–5 weapons and wheel to cycle on foot, right click aim on / off, left click fire, E car or plane in / out (a traffic car under 8 m/s too) or take a mission, 5-8 cameras (any vehicle; on foot 6 first person, the rest third), I resets night to morning or flips an overturned car, Backspace give it up, M the map, flying too), F5 reloads shaders and rebakes
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (loop), `app_window` (window, GL context), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map; its picture: `map_image`), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `menu.hpp`, `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
+- **App:** `main.cpp` (loop), `app_window` (SDL window and OpenGL context),
+  `game_session.hpp` (startup and region transitions), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map), `map_image` (map generation), `map_tiles.hpp` (expanded map tiles), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `boot_menu.hpp` (startup menu), `menu.hpp` (pause menu), `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
   `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
-  `player` (CharacterVirtual), `follow_camera`, `car_camera` (keys 5-8, every vehicle), `vehicle` (Jolt wheeled car), `cars` (parked
-  bodies, driven cars), `play` (ties them together, collider streaming; `play_hits`: knocked over, shots), `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift), `trains` (timetabled trains on the railway, boarding),
+  `player` (CharacterVirtual), `follow_camera`, `car_camera` (vehicle views), `vehicle` (Jolt wheeled car), `cars` (parked
+  bodies, driven cars), `play` (player simulation and collider streaming), `play_hits`, `play_health`,
+  `play_weapons`, `play_interior`, `play_board`, `ragdoll`, `crash` (crash kicks), `aircraft` (flight model, helicopter too) + `planes` (the airfields' planes and the news helicopter, flying; the station lift), `trains` (timetabled trains), `boats`, `boat_physics`, `shipping` (boat traffic),
   `fences` (loose fence panels; `fence_draw.hpp`), `bushes` (soft, pushed aside; `bend.glsl`); `input` (keyboard).
 - **Traffic (pure, Jolt):** `traffic/lanes` (lane graph), `traffic/driver` (route, steering, FSM),
   `traffic/traffic` (spawn, sense, junctions).
 - **Pedestrians (pure):** `crowd/sidewalks` (walkway graph, `traffic::Lanes` form),
   `crowd/walker` (FSM), `crowd/crowd` (spawn, threats, animators, tinted draws).
-- **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (`missions.txt`), `missions/director` (the run in play, markers, blips), `missions/givers`, `missions/cup` (the trophy; drawn by `trophy_draw.hpp`).
+- **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (saved progress, with the `missions.txt` path in `game.hpp`), `missions/director` (the run in play, markers, blips), `missions/givers`, `missions/cup` (the trophy; drawn by `trophy_draw.hpp`).
 - **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/effects` (shots, engines, squeal, thumps, steps, clatter, train rumble), `audio/ambience` (wind, surf, birds, hum), `audio/babble` (a giver's gibberish voice), all synthesized.
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
-  (locomotion FSM, aim layer, item); GL side `skinned` + `skin.glsl` (also draws moving cars,
-  `vehicle_draw.hpp`).
+  (locomotion FSM, aim layer, item). Rendering uses `skinned` and `skin.glsl`. Vehicle draw data is
+  in `vehicle_draw.hpp` and rendered by `renderer_actors.cpp`.
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
-  `human_head` + `look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
+  `anim/human_head`, `anim/human_hair`, and `anim/look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
 - **Plan (pure, one per active region):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
-  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `railway` (the loop, its grade, stations) + `terrain_cut` (cuttings), `plan` (ties them together, `--map`).
-- **Streaming:** `world` (LOD choice, jobs on `workers`, uploads within a budget), `cell_meshes`
-  (GPU side, LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
+  `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `railway` (the loop, its grade, stations) + `terrain_cut` (cuttings), `harbour` (ports), `metro` and `layout` (urban layout), `plan` (regional generation).
+- **Streaming:** `world` (LOD selection and streaming), `workers` (worker pool),
+  `world_content` (generated cell and far content), `world_far` (far terrain meshes),
+  `cell_meshes` (GPU uploads and LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station), `railway` (track, bridges, portals),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
-- **Aircraft: `gen/aircraft` (models; solids from `gen/shapes`), trains: `gen/train`. Buildings (`src/gen/`):** `building` (types, params, dispatch, shared parts), one file per type
-  (`office`, `highrise`, `victorian`, `barn`, `warehouse`, `shed`), `facade`, `windows*`;
-  geometry via `mesh.hpp` (`MeshBuilder`). Plants: `plants`, `plant_parts`, `tree`, `bush`.
-  Cars: `car` (models) + `car_body` (the lofted body), `parking` (slots per cell).
-- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors`: people, moving cars; `renderer_shadows`), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
+- **Models (`src/gen/`):** `aircraft`, `boat`, `train`, `car` and `car_body`.
+  Building types dispatch through `building`. Shared building details live in `facade`,
+  `windows`, `windows_compound`, `interior`, and `interior_layout`. Plant geometry lives in
+  `plants`, `plant_parts`, `tree`, and `bush`. Shared geometry helpers live in
+  `src/mesh.hpp` and `src/gen/shapes.hpp`.
+- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors` for moving objects, `renderer_shadows`, `renderer_far`, `renderer_alpha`), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
   (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
-  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.hpp`: the vertex format, quads, boxes.
-- **Shaders:** `pbr.*` (+ `pbr_solid.frag`: plants with early depth tests, `pbr_depth.frag`: the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
+  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.hpp` defines source vertices and basic geometry.
+- **Shaders:** `pbr.vert` and `pbr.glsl` (shared PBR implementation used by
+  `pbr.frag`, `pbr_solid.frag` for early depth tests, and `pbr_depth.frag` for the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
   `daylight` (the night dim), `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
-  `bake_*.frag` (`bake_leaves`: foliage patterns, `Materials::leaves`), `tonemap.frag`.
-- **Tests:** `tests/test_<area>.cpp`; `mesh_checks.hpp` checks meshes are valid / closed / outward.
+  `bake_*.frag` (`bake_leaves.frag` creates foliage patterns), `tonemap.frag`,
+  and `draw.glsl` (shared draw parameters for OpenGL and Vulkan shader builds).
+- **Tests:** [test guide](tests/README.md), `tests/test_<area>.cpp` for unit tests,
+  `tests/mesh_checks.hpp` for geometry assertions, and `tests/render_transitions.cpp` for the optional GPU test.
 
 ## Gotchas
 - `shadow::kSunDir` = `kSunDir` in `common.glsl`.
