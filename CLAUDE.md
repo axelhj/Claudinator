@@ -1,10 +1,9 @@
 # town — procedural coastal town (C++20 / OpenGL 4.6, no engine)
 
-Read first: `docs/README.md` and `docs/INDEX.md` (the project, tech choices, how we work, what the user wants,
-decisions, and the index) and `docs/ROADMAP.md` (known issues and next steps, the only step
-list). Use the [docs index](docs/INDEX.md#documentation) to find the articles a task
-touches. Check [source
-index](#where-things-are) below.
+Read [the docs index](docs/INDEX.md) if the documentation export is present.
+The external management tool holds the plans and reference material. Use the plan the
+user identifies for the task. If a necessary plan or reference is missing, ask for
+that item. See [the source index](#where-things-are) for implementation pointers.
 
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`): vendored / generated.
@@ -31,18 +30,16 @@ index](#where-things-are) below.
 - Measure Release performance at street level with live traffic, pedestrians, detailed
   buildings and trees. Aim for at least 100 FPS, with p99 frame time very close to the average.
   Use flyovers to check streaming.
-- Documentation and plans are handled in an external tool. The current documentation and plan
-  steps are located in docs. Read the INDEX.md to get a listing. Read individual markdown files
-  initially using subagent build context for the main agent. Interview the user about next steps,
-  how the plan steps can be grouped, suggest refinements if relevant and then build + verify using
-  tests and by taking shots.
+- The user playtests the game and records changes worth making as follow-up plans.
+  Once the user gives the go-ahead, implement the plan, run the relevant tests and
+  smoke runs, and inspect captures where useful. Report what you verified and what
+  still needs a playtest. Ask for input when a decision blocks the plan.
 
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```
 cmake --preset debug   && cmake --build --preset debug     # build/debug/town.exe
 cmake --preset release && cmake --build --preset release   # build/release/town.exe
 ctest --preset debug                                       # doctest (town_tests.exe)
-./build/debug/town.exe --seed 42 --view default --shot docs/checkpoints/<step>.png   # waits for streaming idle; then Read the PNG
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
 ./build/debug/town.exe --frames 120                        # smoke run; GL errors abort (exit 3)
 ./build/release/town.exe --view car-rear --time 480 --shot out.png  # at night (day 0-420 s, night 420-540)
