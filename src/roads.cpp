@@ -145,6 +145,8 @@ void joinLooseEnds(RoadNet& net) {
                                                                                               
                                                                                              
                                                                          
+} // namespace
+
 void settleDeadEnds(RoadNet& net) {
     std::vector<Road>& roads = net.roads;
                                                                                             
@@ -175,6 +177,8 @@ void settleDeadEnds(RoadNet& net) {
     }
     roads = std::move(kept);
 }
+
+namespace {
 
 constexpr double kShareLink = 40.0;                                                 
 constexpr double kBranchCos = 0.766;                                        

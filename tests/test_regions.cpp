@@ -341,7 +341,7 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
                 return !r.pts.empty() && r.pts.back() == a.gate();
             }));
         }
-        CHECK(remoteAirports >= 18);
+        checkContinentalVillages(plan, remoteAirports);
     }
 }
 TEST_CASE("expanded travel regions have outer land and centimetre-scale camera and walking motion") {

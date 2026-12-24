@@ -141,10 +141,10 @@ std::vector<glm::dvec2> meander(const terrain::Island& island, const std::vector
 }              
 
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
-                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope, Wind wind) {
+                                      const std::function<double(glm::dvec2)>& penalty, double maxSlope, Wind wind, double margin) {
     Grid g{island, penalty, {}, 0, 0, {}, {}, {}};
-    g.lo = glm::min(a, b) - kRouteMargin;
-    const glm::dvec2 hi = glm::max(a, b) + kRouteMargin;
+    g.lo = glm::min(a, b) - margin;
+    const glm::dvec2 hi = glm::max(a, b) + margin;
     g.nx = int(std::ceil((hi.x - g.lo.x) / kRoutePitch)) + 1;
     g.ny = int(std::ceil((hi.y - g.lo.y) / kRoutePitch)) + 1;
     const std::size_t n = std::size_t(g.nx) * std::size_t(g.ny);

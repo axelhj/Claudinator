@@ -1,5 +1,6 @@
 #include "plan.hpp"
 #include "parking_sites.hpp"
+#include "continental_villages.hpp"
 #include "regional_cities.hpp"
 #include "road_finalize.hpp"
 
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <future>
+#include <iterator>
 
 namespace town {
 namespace {
@@ -134,9 +136,25 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
     }
     addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
+    const int firstOuterHood = int(hoods_.size());
+    if (frame.home()) {
+        nodeCrossings(roads_);
+        joinContinentalRoads(*this, roads_);
+        addContinentalVillages(*this, roads_, hoods_, towns_);
+    }
     nodeCrossings(roads_);
+    if (frame.home()) settleDeadEnds(roads_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
+    if (int(hoods_.size()) > firstOuterHood) {
+        RoadNet villageStreets;
+        for (const auto& road : roads_.roads)
+            if (road.hood >= firstOuterHood) villageStreets.roads.push_back(road);
+        for (const auto& square : roads_.squares)
+            if (square.hood >= firstOuterHood) villageStreets.squares.push_back(square);
+        auto villages = buildPlots(island_, hoods_, villageStreets);
+        plots_.insert(plots_.end(), std::make_move_iterator(villages.begin()), std::make_move_iterator(villages.end()));
+    }
     std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfHighways(p, roads_); });
     station_ = placeStation(island_, plots_);
     if (station_) plots_[std::size_t(station_->plot)].news = true;

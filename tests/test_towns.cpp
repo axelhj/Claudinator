@@ -13,8 +13,10 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const town::Plan& plan = planOf(seed);
         const auto& towns = plan.towns();
         const auto& hoods = plan.hoods();
-        REQUIRE(towns.size() >= 4);                                          
-        CHECK(towns.size() <= std::size_t(town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages) + 2);                   
+        const auto localCount = std::count_if(towns.begin(), towns.end(),
+                                             [](const town::Town& town) { return !town.continental; });
+        REQUIRE(localCount >= 4);
+        CHECK(localCount <= town::kCities + town::kIslandCities + town::kTowns + town::kVillages + town::kIslandVillages + 2);
         int far = 0, unlinked = 0, bridged = 0, villages = 0, farVillages = 0, cities = 0, farCities = 0, twins = 0;
         CHECK(towns[0].firstHood == 0);
         for (std::size_t t = 0; t < towns.size(); ++t) {
@@ -22,7 +24,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
             const town::Town& tw = towns[t];
             REQUIRE(tw.hoods >= 1);
             for (int h = tw.firstHood; h < tw.firstHood + tw.hoods; ++h) CHECK(hoods[std::size_t(h)].town == int(t));
-            if (t == 0) continue;
+            if (t == 0 || tw.continental) continue;
             const double d = glm::length(tw.centre - grid::kTownCentre);
             if (tw.far) {
                 ++far;
@@ -107,7 +109,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         const auto localAirfields = std::count_if(plan.airfields().begin(), plan.airfields().end(),
                                                   [](const town::Airfield& a) { return a.town >= 0; });
         const int access = int(localAirfields) + int(harbourRoads);
-        CHECK(links == int(towns.size()) - 1 - unlinked + 2 * bridged + access);                                      
+        CHECK(links == localCount - 1 - unlinked + 2 * bridged + access);
         CHECK(country == villages + farVillages + access);
         MESSAGE(cities << " cities on the mainland, " << farCities << " on the island");
         CHECK(cities == town::kCities + twins);

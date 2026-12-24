@@ -67,7 +67,7 @@ inline double continentalShore(std::uint64_t seed, glm::dvec2 at, glm::dvec2 mai
     return coast;
 }
 
-inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed) {
+inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief) {
     Sample s;
     s.shore = coast;
     s.weight[0] = 1.0;
@@ -79,6 +79,18 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
         s.height = 9.0 * glm::smoothstep(0.0, 580.0, coast) +
                    height * glm::smoothstep(40.0, 2300.0, coast);
         s.weight = {1.0 - high, high * (1.0 - high), high * high};
+        if (relief > 0.0) {
+            const auto salt = rng::hash(seed, 0xA717);
+            const double hills = glm::smoothstep(-.6, .6, noise::fbm(salt, at / 4300.0, 3));
+            const double upland = glm::smoothstep(-.27, .33, noise::fbm(salt + 1, at / 29000.0, 3));
+            const double ridge = noise::ridged(salt + 2, at / glm::dvec2(9200.0, 5400.0), 4);
+            const double crest = glm::smoothstep(.42, .90, ridge) * upland * upland;
+            const double inland = glm::smoothstep(500.0, 4400.0, coast) * relief;
+            s.height += inland * (95.0 * hills + 560.0 * crest);
+            const double rock = crest * inland;
+            s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),
+                        glm::mix(s.weight[2], 1.0, rock)};
+        }
     }
     return s;
 }

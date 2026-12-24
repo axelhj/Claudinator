@@ -71,7 +71,8 @@ TEST_CASE("map image: the world level shows the other towns") {
     REQUIRE(plan.towns().size() > 1);
     int far = 0, light = 0;
     for (const Plot& p : plan.plots()) {
-        if (std::max(std::abs(p.centre.x), std::abs(p.centre.y)) < kMapHalf) continue;                        
+        const double extent = std::max(std::abs(p.centre.x), std::abs(p.centre.y));
+        if (extent < kMapHalf || extent >= kWorldMapHalf) continue;
         const glm::ivec3 c = at(p.centre);
         ++far, light += c.x > 120 && std::abs(c.x - c.z) < 40;                       
     }

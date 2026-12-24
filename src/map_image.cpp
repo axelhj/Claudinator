@@ -81,17 +81,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     };
                                                                                 
                                                                                 
-    if (texel <= 256.0)
-        for (int rank = 0; rank < 2; ++rank)                             
-            for (const Road& road : plan.roads().roads) {
-                if (road.kind == RoadKind::Highway) continue;                                     
-                const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
-                if ((street ? 0 : 1) != rank) continue;
-                const double radius = std::max(0.5, road.width * 0.5 / texel) + (street ? 0.0 : 0.5);
-                const glm::dvec3 c = street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
-                for (std::size_t i = 1; i < road.pts.size(); ++i)
-                    stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
-            }
+    for (int rank = 0; rank < 2; ++rank)
+        for (const Road& road : plan.roads().roads) {
+            if (road.kind == RoadKind::Highway || (texel > 256.0 && !road.continental)) continue;
+            const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
+            if ((street ? 0 : 1) != rank || (street && texel > 256.0)) continue;
+            const double radius = std::max(0.5, road.width * 0.5 / texel) + (street || texel > 256.0 ? 0.0 : 0.5);
+            const glm::dvec3 c = texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
+                                               : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
+            for (std::size_t i = 1; i < road.pts.size(); ++i)
+                stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });
+        }
     if (texel <= 256.0) {
         for (const auto& [key, district] : plan.metro().districts()) {
             const auto cell = layoutCentre(district.cell);

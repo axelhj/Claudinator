@@ -31,6 +31,6 @@ inline constexpr Wind kHighwayWind{28.0, 380.0}, kCountryWind{42.0, 260.0};
                                                                            
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
                                       const std::function<double(glm::dvec2)>& penalty, double maxSlope = kRouteMaxSlope,
-                                      Wind wind = {});
+                                      Wind wind = {}, double margin = kRouteMargin);
 
 }                   
