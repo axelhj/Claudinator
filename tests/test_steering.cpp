@@ -166,9 +166,12 @@ TEST_CASE("vehicle: the service brakes can stop every body type from 100 km/h") 
         floor(w);
         phys::Vehicle car(w, gen::carSpec(model), {0.0f, .3f, -190.0f}, 0.0f);
         run(w, car, {}, 1.0f);
-        for (int i = 0; i < 200 && car.forwardSpeed() < 100.0f / 3.6f; ++i)
-            run(w, car, {1.0f}, .1f);
-        REQUIRE(car.forwardSpeed() >= 100.0f / 3.6f);
+        constexpr float brakeSpeed = 100.0f / 3.6f;
+        constexpr int accelerationSteps = int(20.0f / phys::World::kStep);
+        // Apply the brakes at the first physics tick at or above the target speed.
+        for (int i = 0; i < accelerationSteps && car.forwardSpeed() < brakeSpeed; ++i)
+            run(w, car, {1.0f}, phys::World::kStep);
+        REQUIRE(car.forwardSpeed() >= brakeSpeed);
         const float start = car.position().z;
         for (int i = 0; i < 240 && car.forwardSpeed() > .5f; ++i)
             run(w, car, {.brake = true}, phys::World::kStep);

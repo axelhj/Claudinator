@@ -7,9 +7,13 @@ layout(location = 0) in vec3 aPos;
 layout(location = 2) in vec2 aUv;
 layout(location = 1) in uint aNormalMaterial;                               
 layout(location = 5) in uint aWindowId;
+#ifdef PBR_INSTANCED
 layout(location = 6) in vec4 iPosYaw;                                        
 layout(location = 7) in vec4 iTintScale;
+#endif
+#ifdef PBR_GPU_SKIN
 #include "skin.glsl"
+#endif
 
 #include "bend.glsl"
 
@@ -28,10 +32,13 @@ void main() {
         vWindowId = 0u;
     }
     vFade = uFade;
+    #ifdef PBR_GPU_SKIN
     if (skinned()) {
         vec3 n = vec3(0.0, 1.0, 0.0);
         skin(pos, n, aMaterial == 20u);
     }
+    #endif
+    #ifdef PBR_INSTANCED
     if (uInstanced) {
         if (uFadeRange.y > 0.0) {
             float d = length((uEye - iPosYaw.xyz - uOffset).xz);
@@ -49,5 +56,6 @@ void main() {
         float c = cos(yaw), s = sin(yaw);
         pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz, iPosYaw.xyz);
     }
-    gl_Position = uLightViewProj * vec4(pos + uOffset, 1.0);
+    #endif
+    gl_Position = uLightViewProj * vec4((uModel * vec4(pos, 1.0)).xyz + uOffset, 1.0);
 }

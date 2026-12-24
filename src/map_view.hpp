@@ -6,7 +6,6 @@
                                                                                            
 #pragma once
 
-#include "gl.hpp"
 #include "hud.hpp"
 #include "map_tiles.hpp"
 #include "missions/director.hpp"

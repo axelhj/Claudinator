@@ -1,62 +1,261 @@
 #include "app_window.hpp"
 
-#include "gl.hpp"
+#include "map_tiles.hpp"
+#include "options.hpp"
+#include "vulkan_context.hpp"
+#include "vulkan_scene_target.hpp"
+#include "vulkan_swapchain.hpp"
+#include "vulkan_texture.hpp"
+#include "vulkan_tonemap.hpp"
+#include "vulkan_ui.hpp"
 #include "window_size.hpp"
 
-#include <imgui.h>
-#include <imgui_impl_opengl3.h>
-#include <imgui_impl_sdl3.h>
+#include <SDL3/SDL_vulkan.h>
+#include <imgui_impl_vulkan.h>
 
-#include <cstdio>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#include <cstdlib>
+#endif
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <stdexcept>
+#include <string_view>
 
 namespace {
 
-SDL_Window* fail(const char* what) {
-    std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
-    return nullptr;
+struct Graphics {
+    std::unique_ptr<vk::Context> context;
+    std::unique_ptr<vk::Swapchain> swapchain;
+    std::unique_ptr<vk::SceneTarget> scene;
+    std::unique_ptr<vk::TonemapPass> tonemap;
+    std::unique_ptr<vk::Ui> ui;
+    std::function<void(VkCommandBuffer)> drawScene, prepareScene, drawGroundBackup, drawOverlay, prepareOverlay;
+    std::function<void(VkCommandBuffer, bool)> timeOutput;
+    std::vector<unsigned char> capture;
+    float health = 1.0f;
+    float fade = 0.0f;
+    bool captureRequested = false;
+    bool rebuild = false;
+    bool uncapped = false;
+    VkExtent2D requestedExtent{};
+    std::array<float, 2> presentationMs{};
+};
+
+std::unique_ptr<Graphics> graphics;
+
+std::filesystem::path utf8Path(std::string_view text) {
+    return std::filesystem::path(std::u8string(text.begin(), text.end()));
 }
 
-}              
+#if defined(__APPLE__)
+void findBundledDriver() {
+    if (std::getenv("VK_DRIVER_FILES") || std::getenv("VK_ICD_FILENAMES")
+        || std::getenv("VK_ADD_DRIVER_FILES")) return;
+
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::vector<char> executable(size);
+    if (_NSGetExecutablePath(executable.data(), &size) != 0)
+        throw std::runtime_error("Could not locate the town executable");
+    const auto contents = std::filesystem::canonical(executable.data()).parent_path().parent_path();
+    const auto manifest = contents / "Resources/vulkan/icd.d/kosmickrisp_icd.json";
+    if (setenv("VK_ADD_DRIVER_FILES", manifest.c_str(), 0) != 0)
+        throw std::runtime_error("Could not register the bundled Vulkan driver");
+}
+#endif
+
+void resize(SDL_Window* window) {
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(window, &w, &h);
+    if (w <= 0 || h <= 0 || (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)) return;
+    auto& g = *graphics;
+    if (g.swapchain && !g.rebuild && g.requestedExtent.width == unsigned(w)
+        && g.requestedExtent.height == unsigned(h)) return;
+    vk::require(vkDeviceWaitIdle(g.context->device()), "vkDeviceWaitIdle");
+    g.tonemap.reset();
+    g.swapchain.reset();
+    g.swapchain = vk::Swapchain::create(*g.context, {unsigned(w), unsigned(h)}, g.uncapped);
+    const auto sceneExtent = g.swapchain->extent();
+    if (!g.scene || g.scene->extent().width != sceneExtent.width || g.scene->extent().height != sceneExtent.height)
+        g.scene = vk::SceneTarget::create(*g.context, sceneExtent, true);
+    g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
+    g.requestedExtent = {unsigned(w), unsigned(h)};
+    g.rebuild = false;
+}
+
+class VulkanMapTile : public MapTileImage {
+public:
+    VulkanMapTile(const vk::Context& context, std::span<const std::uint8_t> rgba, std::uint32_t size)
+        : context_(context), image_(vk::Texture2D::create(context, {size, size}, VK_FORMAT_R8G8B8A8_UNORM)) {
+        image_->upload(std::as_bytes(rgba));
+        descriptor_ = ImGui_ImplVulkan_AddTexture(image_->view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+    ~VulkanMapTile() override {
+        vkDeviceWaitIdle(context_.device());
+        ImGui_ImplVulkan_RemoveTexture(descriptor_);
+    }
+    ImTextureID id() const override {
+        return static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(descriptor_));
+    }
+private:
+    const vk::Context& context_;
+    std::unique_ptr<vk::Texture2D> image_;
+    VkDescriptorSet descriptor_ = VK_NULL_HANDLE;
+};
+
+} // namespace
+
+ShaderLoader appShaderLoader(const std::string& directory) {
+    return [directory](const std::string& name) -> std::optional<std::string> {
+        auto file = std::ifstream(utf8Path(directory) / name);
+        if (!file) {
+            const char* base = SDL_GetBasePath();
+            if (!base) return std::nullopt;
+            const auto root = utf8Path(base);
+            file.open(root / "shaders" / name);
+#if defined(__APPLE__)
+            if (!file) file.open(root / "../Resources/shaders" / name);
+#endif
+        }
+        if (!file) return std::nullopt;
+        return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+}
 
 Teardown::~Teardown() {
-    if (imgui) ImGui_ImplOpenGL3_Shutdown(), ImGui_ImplSDL3_Shutdown(), ImGui::DestroyContext();
-    if (context) SDL_GL_DestroyContext(context);
+    if (graphics) vkDeviceWaitIdle(graphics->context->device());
+    graphics.reset();
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
 }
 
 SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
-    if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
-
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-#ifndef NDEBUG
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
+#if defined(__APPLE__)
+    findBundledDriver();
 #endif
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-
+    if (!SDL_Init(SDL_INIT_VIDEO)) throw std::runtime_error(SDL_GetError());
+#if defined(_WIN32)
+    const char* base = SDL_GetBasePath();
+    if (!base) throw std::runtime_error(SDL_GetError());
+    const auto loader = (utf8Path(base) / TOWN_VULKAN_LOADER).u8string();
+    const auto* loaderPath = reinterpret_cast<const char*>(loader.c_str());
+#else
+    const auto* loaderPath = TOWN_VULKAN_LOADER;
+#endif
+    if (!SDL_Vulkan_LoadLibrary(loaderPath)) throw std::runtime_error(SDL_GetError());
     SDL_Rect usable{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
-    const bool benchmark = opt.flyover || opt.streetBenchmark;
-    const glm::ivec2 size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !benchmark);
-    SDL_Window* window = teardown.window =
-        SDL_CreateWindow("town", size.x, size.y, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
-    if (!window) return fail("SDL_CreateWindow");
-
-    teardown.context = SDL_GL_CreateContext(window);
-    if (!teardown.context) return fail("SDL_GL_CreateContext");
-
-    const int version = gladLoadGL(SDL_GL_GetProcAddress);
-    if (version == 0) {
-        std::fprintf(stderr, "gladLoadGL failed\n");
-        return nullptr;
+    const auto size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover && !opt.streetBenchmark);
+    SDL_WindowFlags flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
+    if (opt.shot.empty()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    teardown.window = SDL_CreateWindow("town", size.x, size.y, flags);
+    if (!teardown.window) throw std::runtime_error(SDL_GetError());
+    auto context = vk::Context::create(teardown.window);
+    graphics = std::make_unique<Graphics>();
+    graphics->context = std::move(context);
+    graphics->uncapped = opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
+    SDL_PumpEvents();
+    resize(teardown.window);
+    if (opt.streetBenchmark || opt.frames > 0) {
+        int logicalWidth = 0, logicalHeight = 0;
+        SDL_GetWindowSize(teardown.window, &logicalWidth, &logicalHeight);
+        const auto drawable = graphics->swapchain->extent(), scene = graphics->scene->extent();
+        std::printf("window %dx%d logical, Vulkan drawable %ux%u, scene %ux%u, SDL pixel density %.2f\n",
+                    logicalWidth, logicalHeight, drawable.width, drawable.height, scene.width, scene.height,
+                    SDL_GetWindowPixelDensity(teardown.window));
     }
-    gl::installDebugCallback();
-    std::printf("OpenGL %d.%d  %s  seed %u\n", GLAD_VERSION_MAJOR(version),
-                GLAD_VERSION_MINOR(version), gl::rendererName(), unsigned(opt.seed));
-    std::fflush(stdout);
-    if (!SDL_GL_SetSwapInterval(0) && opt.streetBenchmark) return fail("SDL_GL_SetSwapInterval");
-    return window;
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(graphics->context->physicalDevice(), &properties);
+    std::printf("Vulkan %u.%u  %s  seed %u\n", VK_API_VERSION_MAJOR(properties.apiVersion),
+                VK_API_VERSION_MINOR(properties.apiVersion), properties.deviceName, unsigned(opt.seed));
+    return teardown.window;
+}
+
+void startUi(SDL_Window* window) {
+    graphics->ui = vk::Ui::create(window, *graphics->context, *graphics->swapchain);
+}
+
+void beginUiFrame() { graphics->ui->newFrame(); }
+
+void presentWindow(SDL_Window* window) {
+    auto& g = *graphics;
+    g.capture.clear();
+    g.presentationMs = {};
+    int w = 0, h = 0;
+    SDL_GetWindowSizeInPixels(window, &w, &h);
+    if (w > 0 && h > 0 && !(SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)) {
+        using Clock = std::chrono::steady_clock;
+        const auto started = Clock::now();
+        const auto elapsed = [](auto start) {
+            return std::chrono::duration<float, std::milli>(Clock::now() - start).count();
+        };
+        resize(window);
+        const auto offscreen = [&](VkCommandBuffer commands) {
+            const auto recording = Clock::now();
+            if (g.prepareScene) g.prepareScene(commands);
+            g.scene->record(commands, {{0.22f, 0.42f, 0.68f, 1.0f}}, [&](VkCommandBuffer cmd) {
+                if (g.drawScene) g.drawScene(cmd);
+            });
+            if (g.drawGroundBackup) g.scene->recordOverlay(commands, g.drawGroundBackup, {});
+            if (g.drawOverlay) g.scene->recordOverlay(commands, g.drawOverlay, g.prepareOverlay);
+            g.presentationMs[0] += elapsed(recording);
+        };
+        const auto onscreen = [&](VkCommandBuffer commands) {
+            const auto recording = Clock::now();
+            if (g.timeOutput) g.timeOutput(commands, false);
+            if (g.drawScene) g.tonemap->record(commands, g.swapchain->extent(), g.health, g.fade);
+            g.ui->draw(commands);
+            if (g.timeOutput) g.timeOutput(commands, true);
+            g.presentationMs[0] += elapsed(recording);
+        };
+        g.rebuild = !g.swapchain->present({{0.05f, 0.06f, 0.08f, 1.0f}}, onscreen, offscreen,
+                                         g.captureRequested ? &g.capture : nullptr);
+        g.swapchain->finishFrame();
+        g.presentationMs[1] = elapsed(started) - g.presentationMs[0];
+    }
+    g.captureRequested = false;
+    g.drawScene = {};
+    g.prepareScene = {};
+    g.drawGroundBackup = {};
+    g.drawOverlay = {};
+    g.prepareOverlay = {};
+    g.timeOutput = {};
+}
+
+std::array<float, 2> presentationTiming() { return graphics->presentationMs; }
+
+void requestFrameCapture() { graphics->captureRequested = true; }
+
+std::vector<unsigned char> readFramePixels(int width, int height) {
+    if (width <= 0 || height <= 0 || graphics->capture.size() != std::size_t(width) * height * 3)
+        return {};
+    return graphics->capture;
+}
+
+const vk::Context& appGraphicsContext() { return *graphics->context; }
+const vk::SceneTarget& appSceneTarget() { return *graphics->scene; }
+
+void queueScene(std::function<void(VkCommandBuffer)> draw, float health, float fade,
+                std::function<void(VkCommandBuffer)> prepare,
+                std::function<void(VkCommandBuffer)> drawGroundBackup,
+                std::function<void(VkCommandBuffer)> overlay,
+                std::function<void(VkCommandBuffer)> prepareOverlay,
+                std::function<void(VkCommandBuffer, bool)> timeOutput) {
+    graphics->timeOutput = std::move(timeOutput);
+    graphics->prepareOverlay = std::move(prepareOverlay);
+    graphics->drawGroundBackup = std::move(drawGroundBackup);
+    graphics->drawOverlay = std::move(overlay);
+    graphics->prepareScene = std::move(prepare);
+    graphics->drawScene = std::move(draw);
+    graphics->health = health;
+    graphics->fade = fade;
+}
+
+std::unique_ptr<MapTileImage> uploadMapTile(std::span<const std::uint8_t> rgba, int size) {
+    return std::make_unique<VulkanMapTile>(*graphics->context, rgba, static_cast<std::uint32_t>(size));
 }

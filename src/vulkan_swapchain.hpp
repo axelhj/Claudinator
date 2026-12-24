@@ -9,11 +9,12 @@
 namespace vk {
 
 class Context;
+class UploadBuffer;
 
 class Swapchain {
 public:
     // The device and its surface must outlive the swapchain.
-    static std::unique_ptr<Swapchain> create(const Context& context, VkExtent2D pixelSize);
+    static std::unique_ptr<Swapchain> create(const Context& context, VkExtent2D pixelSize, bool uncapped = false);
     ~Swapchain();
 
     Swapchain(const Swapchain&) = delete;
@@ -21,14 +22,22 @@ public:
 
     VkRenderPass renderPass() const { return renderPass_; }
     VkExtent2D extent() const { return extent_; }
+    void finishFrame() const;
+    VkFormat format() const { return format_; }
+    std::uint32_t imageCount() const { return static_cast<std::uint32_t>(targets_.size()); }
     // Returns false when the window's swapchain needs to be recreated.
-    bool present(VkClearColorValue clear, const std::function<void(VkCommandBuffer)>& draw);
+    bool present(VkClearColorValue clear, const std::function<void(VkCommandBuffer)>& draw,
+                 const std::function<void(VkCommandBuffer)>& beforePresent = {},
+                 std::vector<unsigned char>* screenshot = nullptr);
 
 private:
-    explicit Swapchain(const Context& context) : context_(context) {}
-    void initialize(VkExtent2D pixelSize);
+    explicit Swapchain(const Context& context);
+    void initialize(VkExtent2D pixelSize, bool uncapped);
+    void recordScreenshot(VkImage image);
+    void readScreenshot(std::vector<unsigned char>& rgb) const;
 
     struct Target {
+        VkImage image = VK_NULL_HANDLE;
         VkImageView view = VK_NULL_HANDLE;
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         VkSemaphore ready = VK_NULL_HANDLE;
@@ -42,6 +51,9 @@ private:
     VkFence completed_ = VK_NULL_HANDLE;
     VkSemaphore acquired_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};
+    VkFormat format_ = VK_FORMAT_UNDEFINED;
+    bool canReadback_ = false;
+    std::unique_ptr<UploadBuffer> readback_;
     std::vector<Target> targets_;
 };
 

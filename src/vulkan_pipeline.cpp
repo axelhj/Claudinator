@@ -3,6 +3,7 @@
 #include "vulkan_context.hpp"
 
 #include <array>
+#include <vector>
 
 namespace vk {
 namespace {
@@ -51,8 +52,9 @@ GraphicsPipeline::~GraphicsPipeline() {
 void GraphicsPipeline::initialize(const PipelineInfo& info) {
     const ShaderModule vertex(device_, info.vertex);
     const ShaderModule fragment(device_, info.fragment);
-    const std::array stages{vertex.stage(VK_SHADER_STAGE_VERTEX_BIT),
-                            fragment.stage(VK_SHADER_STAGE_FRAGMENT_BIT)};
+    std::array stages{vertex.stage(VK_SHADER_STAGE_VERTEX_BIT),
+                      fragment.stage(VK_SHADER_STAGE_FRAGMENT_BIT)};
+    stages[1].pSpecializationInfo = info.fragmentConstants;
 
     VkPipelineVertexInputStateCreateInfo inputs{};
     inputs.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -73,21 +75,44 @@ void GraphicsPipeline::initialize(const PipelineInfo& info) {
     VkPipelineRasterizationStateCreateInfo rasterization{};
     rasterization.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rasterization.polygonMode = VK_POLYGON_MODE_FILL;
-    rasterization.cullMode = VK_CULL_MODE_NONE;
+    rasterization.cullMode = info.cullMode;
     rasterization.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterization.depthBiasEnable = info.depthBias.constant != 0.0f || info.depthBias.slope != 0.0f;
+    rasterization.depthBiasConstantFactor = info.depthBias.constant;
+    rasterization.depthBiasSlopeFactor = info.depthBias.slope;
     rasterization.lineWidth = 1.0f;
 
     VkPipelineMultisampleStateCreateInfo multisample{};
     multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
+    VkPipelineDepthStencilStateCreateInfo depth{};
+    depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depth.depthTestEnable = info.reversedDepth;
+    depth.depthWriteEnable = info.reversedDepth && info.writeDepth && info.blend == Blend::opaque;
+    depth.depthCompareOp = info.depthCompare;
+
     VkPipelineColorBlendAttachmentState color{};
     color.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
                           | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    if (info.blend != Blend::opaque) {
+        color.blendEnable = VK_TRUE;
+        color.srcColorBlendFactor = info.blend == Blend::alpha ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        color.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        if (info.blend == Blend::alpha || info.blend == Blend::premultiplied)
+            color.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        if (info.blend == Blend::transmittance) color.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        if (info.blend == Blend::dualSource) color.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
+        color.colorBlendOp = VK_BLEND_OP_ADD;
+        color.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        color.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        color.alphaBlendOp = VK_BLEND_OP_ADD;
+    }
     VkPipelineColorBlendStateCreateInfo blend{};
     blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    blend.attachmentCount = 1;
-    blend.pAttachments = &color;
+    const std::vector colors(info.colorAttachmentCount, color);
+    blend.attachmentCount = info.colorAttachmentCount;
+    blend.pAttachments = colors.data();
 
     constexpr std::array dynamicStates{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamic{};
@@ -104,6 +129,7 @@ void GraphicsPipeline::initialize(const PipelineInfo& info) {
     pipeline.pViewportState = &viewport;
     pipeline.pRasterizationState = &rasterization;
     pipeline.pMultisampleState = &multisample;
+    pipeline.pDepthStencilState = &depth;
     pipeline.pColorBlendState = &blend;
     pipeline.pDynamicState = &dynamic;
     pipeline.layout = info.layout;

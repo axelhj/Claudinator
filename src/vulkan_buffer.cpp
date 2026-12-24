@@ -6,22 +6,6 @@
 #include <stdexcept>
 
 namespace vk {
-namespace {
-
-std::uint32_t findUploadMemory(VkPhysicalDevice physicalDevice, std::uint32_t compatibleTypes) {
-    VkPhysicalDeviceMemoryProperties properties{};
-    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &properties);
-
-    constexpr auto required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    for (std::uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
-        const auto flags = properties.memoryTypes[i].propertyFlags;
-        if ((compatibleTypes & (1u << i)) && (flags & required) == required) return i;
-    }
-    throw std::runtime_error("No coherent host-visible Vulkan buffer memory");
-}
-
-} // namespace
-
 std::unique_ptr<UploadBuffer> UploadBuffer::create(const Context& context, VkDeviceSize size,
                                                    VkBufferUsageFlags usage) {
     if (size == 0) throw std::invalid_argument("Vulkan buffer size must be positive");
@@ -31,6 +15,7 @@ std::unique_ptr<UploadBuffer> UploadBuffer::create(const Context& context, VkDev
 }
 
 UploadBuffer::~UploadBuffer() {
+    if (mapped_) vkUnmapMemory(device_, memory_);
     if (buffer_) vkDestroyBuffer(device_, buffer_, nullptr);
     if (memory_) vkFreeMemory(device_, memory_, nullptr);
 }
@@ -49,9 +34,13 @@ void UploadBuffer::initialize(VkPhysicalDevice physicalDevice, VkBufferUsageFlag
     VkMemoryAllocateInfo allocation{};
     allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocation.allocationSize = requirements.size;
-    allocation.memoryTypeIndex = findUploadMemory(physicalDevice, requirements.memoryTypeBits);
+    allocation.memoryTypeIndex = findMemoryType(physicalDevice, requirements.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     require(vkAllocateMemory(device_, &allocation, nullptr, &memory_), "vkAllocateMemory");
     require(vkBindBufferMemory(device_, buffer_, memory_, 0), "vkBindBufferMemory");
+    void* mapped = nullptr;
+    require(vkMapMemory(device_, memory_, 0, VK_WHOLE_SIZE, 0, &mapped), "vkMapMemory");
+    mapped_ = static_cast<std::byte*>(mapped);
 }
 
 void UploadBuffer::write(std::span<const std::byte> bytes, VkDeviceSize offset) {
@@ -59,10 +48,7 @@ void UploadBuffer::write(std::span<const std::byte> bytes, VkDeviceSize offset) 
         throw std::out_of_range("Vulkan buffer upload exceeds its allocation");
     if (bytes.empty()) return;
 
-    void* destination = nullptr;
-    require(vkMapMemory(device_, memory_, offset, bytes.size(), 0, &destination), "vkMapMemory");
-    std::memcpy(destination, bytes.data(), bytes.size());
-    vkUnmapMemory(device_, memory_);
+    std::memcpy(mapped_ + offset, bytes.data(), bytes.size());
 }
 
 } // namespace vk

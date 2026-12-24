@@ -48,7 +48,8 @@ public:
         camera.lookAt({float(target.x), float(height(target) + 4.0), float(target.y)});
     }
 
-    void advance(float dt, bool ready, const Renderer& renderer, const World& world, const Play& play) {
+    void advance(float dt, bool ready, const Renderer& renderer, const World& world, const Play& play,
+                 float workMs, std::array<float, 2> presentationMs) {
         if (warmup_ < kWarmup) {
             if (ready) warmup_ += dt;
             return;
@@ -58,7 +59,7 @@ public:
             worstAt_ = route_.point(start_ + direction_ * kDistance * elapsed_ / kDuration);
         }
         elapsed_ += dt;
-        report_.add(dt * 1000.0f, renderer.stats(), world.stats());
+        report_.add(dt * 1000.0f, renderer.stats(), world.stats(), workMs, presentationMs);
         cars_ += play.traffic().count();
         pedestrians_ += play.pedestrianCount();
     }

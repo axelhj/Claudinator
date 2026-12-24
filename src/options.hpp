@@ -54,7 +54,7 @@ struct Options {
     long frames = -1;                          
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
-    bool help = false;                                             
+    bool help = false, shortDrawDistance = false;
     int mission = -1;                              
     long time = 60;                                                                               
     unsigned debugOff = 0;                            
@@ -67,7 +67,7 @@ inline constexpr const char* kUsage =
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,mullions,interior,painted\n"
+    "  --off shadows,mullions,interior,painted  --short-draw-distance\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -116,6 +116,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--watersheds") o.watersheds = true;
         else if (a == "--flyover-descent") o.flyover = o.descent = true;
         else if (a == "--flyover-fast") o.flyover = o.descent = o.fastFlyover = true;
+        else if (a == "--short-draw-distance") o.shortDrawDistance = true;
         else if (a == "--street-benchmark") o.streetBenchmark = true;
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;

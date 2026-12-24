@@ -3,7 +3,42 @@
 #include <algorithm>
 #include <cmath>
 
-// Smoothed work time excludes presentation waits. Slow recovery avoids threshold hunting.
+// Smooth CPU and GPU work time. Slow recovery avoids threshold hunting.
+class DrawDistance {
+public:
+    void reset(float maximum) { *this = DrawDistance{}; maximum_ = maximum; }
+
+    bool sample(float seconds) {
+        if (!std::isfinite(seconds) || seconds <= 0.0f) return false;
+        seconds = std::min(seconds, .25f);
+        average_ += (seconds - average_) * (1.0f - std::exp(-seconds / .65f));
+        elapsed_ += seconds;
+        if (average_ > .020f) {
+            slow_ += seconds;
+            fast_ = 0.0f;
+        } else if (average_ < .0175f) {
+            fast_ += seconds;
+            slow_ = 0.0f;
+        } else {
+            slow_ = fast_ = 0.0f;
+        }
+        if (elapsed_ < 2.0f) return false;
+        float next = quality_;
+        if (slow_ >= .65f) next = std::max(std::min(1.0f, .3f / maximum_), quality_ * .7f);
+        else if (fast_ >= 4.0f) next = std::min(1.0f, quality_ / .7f);
+        if (next == quality_) return false;
+        quality_ = next;
+        elapsed_ = slow_ = fast_ = 0.0f;
+        return true;
+    }
+
+    float scale() const { return maximum_ * quality_; }
+
+private:
+    float maximum_ = 1.0f, quality_ = 1.0f, average_ = .020f;
+    float elapsed_ = 0.0f, slow_ = 0.0f, fast_ = 0.0f;
+};
+
 class TreeDetail {
 public:
     void sample(float milliseconds, float seconds) {

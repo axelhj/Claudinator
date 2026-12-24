@@ -1,4 +1,4 @@
-# town — procedural coastal town (C++20 / OpenGL 4.6, no engine)
+# town — procedural coastal town (C++20 / Vulkan renderer migration, no engine)
 
 Read [the docs index](docs/INDEX.md) if the documentation export is present.
 The external management tool holds the plans and reference material. Use the plan the
@@ -8,7 +8,7 @@ that item. See [the source index](#where-things-are) for implementation pointers
 ## Rules
 - Never read `third_party/` or `build/` (incl. `build/*/_deps/`): vendored / generated.
 - Files stay under 400 lines. Procedural code is pure (no GL) and unit-tested.
-- Zero warnings (`-Wall -Wextra -Werror`); Debug adds UBSan trap + `_GLIBCXX_ASSERTIONS`.
+- Zero warnings (`-Wall -Wextra -Werror`); Debug adds UBSan (report and exit on first failure) and `_GLIBCXX_ASSERTIONS`.
 - Randomness only via `rng::hash` / `Rng` (`src/rng.hpp`), never std distributions (not portable).
 - Files are UTF-8 with CRLF line endings; keep both when editing.
 - Give a full summary before handing the turn back whenever work wraps up or stops.
@@ -35,13 +35,16 @@ that item. See [the source index](#where-things-are) for implementation pointers
   smoke runs, and inspect captures where useful. Report what you verified and what
   still needs a playtest. Ask for input when a decision blocks the plan.
 
+The interactive renderer uses Vulkan. See [VULKAN_PORT.md](VULKAN_PORT.md) for
+graphics integration details and the remaining work for visual parity.
+
 ## Commands (Git Bash; MSYS2 Clang 21 + Ninja in `C:\msys64\mingw64\bin`)
 ```
 cmake --preset debug   && cmake --build --preset debug     # build/debug/town.exe
 cmake --preset release && cmake --build --preset release   # build/release/town.exe
 ctest --preset debug                                       # doctest (town_tests.exe)
 ./build/debug/town.exe --view top --lod-tint --shot out.png   # LOD rings from above (red 0, green 1, blue 2)
-./build/debug/town.exe --frames 120                        # smoke run; fatal OpenGL debug messages abort the process
+./build/debug/town.exe --frames 120                        # smoke run
 ./build/release/town.exe --view car-rear --time 480 --shot out.png  # at night (day 0-420 s, night 420-540)
 ./build/debug/town.exe --no-menu                           # straight into the town (no start menu)
 ./build/debug/town.exe --view garden --play --shot out.png # third person (waits for the player to stand)
@@ -67,7 +70,7 @@ Tab fly / third person (Space jump, Shift sprint, Ctrl walk, F draw / holster, 1
 sky, materials and impostors.
 
 ## Where things are
-- **App:** `main.cpp` (loop), `app_window` (SDL window and OpenGL context),
+- **App:** `main.cpp` (loop), `app_window` (window and presentation interface),
   `game_session.hpp` (startup and region transitions), `daylight.hpp` (the day clock), `game.hpp` (`Game` per seed: world, people, play, missions, map), `hud.hpp` (compass, timer), `map_view.hpp` (the M map), `map_image` (map generation), `map_tiles.hpp` (expanded map tiles), `speaker` (SDL3 audio out), `sounds` (steers the mixer from the game), `options.hpp` (args), `boot_menu.hpp` (startup menu), `menu.hpp` (pause menu), `overlay.hpp` (FPS, crosshair), `loading.hpp` (UI font, the loading frame), `views.hpp`, `flyover.hpp`,
   `camera.hpp`.
 - **Play (pure, Jolt):** `physics` (world, layers, static cell bodies, casts), `gen/colliders`,
@@ -82,15 +85,15 @@ sky, materials and impostors.
 - **Missions (pure):** `missions/mission` (model, run state machine), `missions/generate` (75 per seed), `missions/progress` (saved progress, with the `missions.txt` path in `game.hpp`), `missions/director` (the run in play, markers, blips), `missions/givers`, `missions/cup` (the trophy; drawn by `trophy_draw.hpp`).
 - **Audio (pure):** `audio/mixer` (positioned voices, stereo), `audio/effects` (shots, engines, squeal, thumps, steps, clatter, train rumble), `audio/ambience` (wind, surf, birds, hum), `audio/babble` (a giver's gibberish voice), all synthesized.
 - **Animation (pure):** `anim/rig` (poses, sampling, blending, skin matrices), `anim/animator`
-  (locomotion FSM, aim layer, item). Rendering uses `skinned` and `skin.glsl`. Vehicle draw data is
-  in `vehicle_draw.hpp` and rendered by `renderer_actors.cpp`.
+  (locomotion FSM, aim layer, item). Skinning shaders are in `skin.glsl`. Vehicle
+  draw data is in `vehicle_draw.hpp`.
 - **People (pure):** `anim/human` (rig) + `human_clips`, `anim/human_mesh` (look, body) +
   `anim/human_head`, `anim/human_hair`, and `anim/look` (outfits), `anim/skin_builder`; `people` (the variants, `--lineup`).
 - **Plan (pure, one per active region):** `noise`, `terrain` (the island), `grid` (8 m tiles, 256 m cells),
   `neighbourhood`, `roads` + `streets` + `grade` (graded main roads), `plots`, `fields`, `tracks` (farm tracks), `wild` (farm belts, heath), `towns` (the other towns) + `route` (roads over land), `airfields`, `news` (the news station), `railway` (the loop, its grade, stations) + `terrain_cut` (cuttings), `harbour` (ports), `metro` and `layout` (urban layout), `plan` (regional generation).
 - **Streaming:** `world` (LOD selection and streaming), `workers` (worker pool),
   `world_content` (generated cell and far content), `world_far` (far terrain meshes),
-  `cell_meshes` (GPU uploads and LOD fades), `vertex_pack` (32 B GPU vertex, indexed meshes).
+  `vertex_pack` (32 B GPU vertex, indexed meshes).
 - **Cell generation (`src/gen/`, runs on workers):** `cell` (placements + `generateCell`), `news` (the station), `railway` (track, bridges, portals),
   `terrain_mesh`, `road_mesh` / `road_corner`, `field_mesh` (fields, farm tracks), `fence` / `yard` / `rural`, `city_ground` (paving, parks), `airfield`,
   `vegetation` / `forest` / `grass`.
@@ -99,16 +102,16 @@ sky, materials and impostors.
   `windows`, `windows_compound`, `interior`, and `interior_layout`. Plant geometry lives in
   `plants`, `plant_parts`, `tree`, and `bush`. Shared geometry helpers live in
   `src/mesh.hpp` and `src/gen/shapes.hpp`.
-- **Renderer:** `renderer` (passes, culling, stats; `renderer_actors` for moving objects, `renderer_shadows`, `renderer_far`, `renderer_alpha`), `markers` (mission beacons and rings), `gl` (RAII, debug callback), `shader_src`
-  (`#include`), `shadow`, `sky` + `sh`, `materials` + `material_id`, `instancing`, `impostors`,
-  `ocean`, `far_mask` (where the cells cut the far ground), `cloud_pass` (half-size clouds), `particle_pass` (smoke and fire from `fx/particles`, pure), `cull`, `gpu_timer`. `scene.hpp` defines source vertices and basic geometry.
+- **Renderer:** `renderer.hpp` retains the game-facing interface. The Vulkan
+  support code lives in `src/vulkan_*.hpp`. See [the renderer handoff](VULKAN_PORT.md)
+  for pass-level migration details. `scene.hpp` defines source vertices and basic geometry.
 - **Shaders:** `pbr.vert` and `pbr.glsl` (shared PBR implementation used by
   `pbr.frag`, `pbr_solid.frag` for early depth tests, and `pbr_depth.frag` for the cut-out pre-pass) + `common.glsl` (sun, sky, fog; tune + F5), `clouds` (+ `clouds.frag`: the cloud march, `cloud_up.frag`: its composite), `noise`, `terrain`,
   `daylight` (the night dim), `window`, `foliage`, `fence`, `impostor`, `lod_fade`, `paving`, `asphalt`, `sign` (plates, signs) (.glsl), `ocean.*`, `marker.*`, `particle.*`, `shadow.*`, `sky.frag`,
   `bake_*.frag` (`bake_leaves.frag` creates foliage patterns), `tonemap.frag`,
-  and `draw.glsl` (shared draw parameters for OpenGL and Vulkan shader builds).
+  and `draw.glsl` (shared Vulkan draw parameters).
 - **Tests:** [test guide](tests/README.md), `tests/test_<area>.cpp` for unit tests,
-  `tests/mesh_checks.hpp` for geometry assertions, and `tests/render_transitions.cpp` for the optional GPU test.
+  `tests/mesh_checks.hpp` for geometry assertions, and `tests/vulkan_window.cpp` for the optional GPU test.
 
 ## Gotchas
 - `shadow::kSunDir` = `kSunDir` in `common.glsl`.

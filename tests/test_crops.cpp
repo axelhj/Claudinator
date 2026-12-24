@@ -1,5 +1,7 @@
 #include "crop_checks.hpp"
 #include "gen/field_mesh.hpp"
+#include "gen/far_terrain.hpp"
+#include <glm/gtc/packing.hpp>
 #include "shared_plan.hpp"
 #include <doctest.h>
 #include <algorithm>
@@ -25,6 +27,32 @@ TEST_CASE("crop road filtering matches exhaustive distances across cell boundari
     CHECK_FALSE(crop_checks::clear({128, 4}, candidates));
     CHECK_FALSE(crop_checks::clear({256, 100}, candidates));
     CHECK(crop_checks::clear({128, 100}, candidates));
+}
+
+TEST_CASE("near terrain keeps the far field tint at the handoff") {
+    const auto& plan = plan42();
+    constexpr double pitch = world::kFarTile[0] / world::kFarQuads;
+    const int steps = int(grid::kCellSize / pitch);
+    for (const auto& track : plan.tracks()) {
+        const auto p = track.pts.back();
+        const auto cell = grid::cellAt(p.x, p.y);
+        const auto origin = grid::cellOrigin(cell);
+        for (int z = 0; z <= steps; ++z)
+            for (int x = 0; x <= steps; ++x) {
+                const glm::dvec2 local = glm::dvec2(x, z) * pitch;
+                const auto tint = world::farCropTint(plan, origin + local);
+                if (!tint) continue;
+                std::vector<Vertex> ground{{{float(local.x), 0.0f, float(local.y)}, {0, 1, 0}, {},
+                                             glm::vec3(1), std::uint32_t(Material::Ground), 0}};
+                gen::markFieldBackdrop(ground, plan, cell);
+                REQUIRE(ground.front().windowId != 0);
+                const auto decoded = glm::vec3(glm::unpackUnorm4x8(ground.front().windowId)) * 4.0f;
+                CHECK(glm::length(decoded - *tint) < .02f);
+                CHECK(ground.front().color == glm::vec3(1));
+                return;
+            }
+    }
+    FAIL("No farm crop sample found");
 }
 
 namespace {

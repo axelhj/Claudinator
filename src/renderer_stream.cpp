@@ -1,0 +1,164 @@
+#include "renderer_backend.hpp"
+
+#include "app_window.hpp"
+
+void Renderer::updateTreeDetail(float cpuMs, float seconds) {
+    if (!std::isfinite(seconds) || seconds <= 0.0f) return;
+    auto& b = *backend_;
+    float gpuMs = 0.0f;
+    for (float pass : b.stats.gpuMs) gpuMs += pass;
+    b.trees.sample(std::min(cpuMs + gpuMs, 250.0f), std::min(seconds, .25f));
+    if (b.drawDistance.sample(seconds)) {
+        b.distanceScale = b.drawDistance.scale();
+        b.shadowTime = -1.0;
+    }
+    const float step = std::clamp(seconds, 0.0f, .25f) * .35f;
+    b.vegetationScale += std::clamp(b.distanceScale - b.vegetationScale, -step, step);
+}
+
+namespace {
+MeshDraw upload(const pack::Mesh& mesh, glm::dvec3 origin, int lod) {
+    return {origin, cull::bounds(mesh.vertices), vk::PackedMesh::create(appGraphicsContext(), mesh), lod};
+}
+} // namespace
+
+void Renderer::uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible) {
+    std::erase_if(backend_->pending, [&](const auto& pending) { return pending.cell == cell; });
+    backend_->pending.push_back({cell, lod, std::move(mesh), std::move(plants), {}, 0, replacesFar, arrivingVisible});
+}
+
+void Renderer::evictCell(grid::CellCoord cell) {
+    auto& b = *backend_;
+    const auto key = grid::key(cell);
+    std::erase_if(b.pending, [&](const auto& pending) { return pending.cell == cell; });
+    const auto current = b.cells.find(key);
+    if (current == b.cells.end()) return;
+    current->second.fadeStart = b.now;
+    current->second.retiring = true;
+    b.leaving.insert_or_assign(key, std::move(current->second));
+    b.cells.erase(current);
+    b.leavingPlants.erase(key);
+    if (auto old = b.plants.extract(key)) b.leavingPlants.insert(std::move(old));
+    b.coverageDirty = true;
+}
+
+bool Renderer::cellCoverageComplete(grid::CellCoord cell) const {
+    const auto it = backend_->cells.find(grid::key(cell));
+    return it != backend_->cells.end() && !(it->second.replacesFar && it->second.fadeStart);
+}
+
+void Renderer::uploadFar(const world::FarTile& tile, const pack::Mesh& mesh) {
+    if (mesh.empty()) return;
+    auto& b = *backend_;
+    if (const auto it = b.far.find(tile.key()); it != b.far.end()) {
+        auto& current = it->second;
+        if (current.retiring) {
+            current.fadeStart = 2.0 * b.now - Backend::kFarFadeSeconds - *current.fadeStart;
+            current.retiring = false;
+            b.farCoverageDirty = true;
+        }
+        return;
+    }
+    const auto pos = tile.origin();
+    auto visual = upload(mesh, {pos.x, 0.0, pos.y}, tile.level);
+    visual.fadeStart = b.now;
+    b.far.emplace(tile.key(), std::move(visual));
+    b.farBytes += mesh.bytes();
+    b.farCoverageDirty = true;
+}
+
+void Renderer::evictFar(std::uint64_t key) {
+    auto& b = *backend_;
+    const auto it = b.far.find(key);
+    if (it == b.far.end() || it->second.retiring) return;
+    auto& visual = it->second;
+    const double age = visual.fadeStart ? std::clamp(b.now - *visual.fadeStart, 0.0, Backend::kFarFadeSeconds)
+                                        : Backend::kFarFadeSeconds;
+    visual.fadeStart = b.now + age - Backend::kFarFadeSeconds;
+    visual.retiring = true;
+    b.farCoverageDirty = true;
+}
+
+void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
+    auto& b = *backend_;
+    b.now = now;
+    std::erase_if(b.leaving, [&](const auto& item) {
+        if (now - *item.second.fadeStart < Backend::kFadeSeconds) return false;
+        b.leavingPlants.erase(item.first);
+        return true;
+    });
+    for (auto& [key, cell] : b.cells) {
+        if (!cell.fadeStart || b.leaving.contains(key)) continue;
+        if (now - *cell.fadeStart >= Backend::kFadeSeconds) cell.fadeStart.reset();
+    }
+    b.stats.streamedBytes = std::exchange(b.farBytes, 0);
+    std::size_t uploaded = 0, deferred = 0;
+    while (uploaded < budget && deferred < b.pending.size()) {
+        auto& item = b.pending.front();
+        const auto key = grid::key(item.cell);
+        const auto previous = b.cells.find(key);
+        if (previous != b.cells.end() && previous->second.fadeStart) {
+            b.pending.push_back(std::move(item));
+            b.pending.pop_front();
+            ++deferred;
+            continue;
+        }
+        if (!item.gpu) item.gpu = vk::PackedMesh::allocate(appGraphicsContext(), item.mesh);
+        const auto remaining = item.mesh.empty() ? 0 : item.mesh.bytes() - item.uploaded;
+        const auto uploadBytes = std::min(remaining, budget - uploaded);
+        if (uploadBytes) item.gpu->uploadRange(item.mesh, item.uploaded, item.uploaded + uploadBytes);
+        item.uploaded += uploadBytes;
+        uploaded += uploadBytes;
+        if (remaining > uploadBytes) break;
+        deferred = 0;
+        const auto pos = grid::cellOrigin(item.cell);
+        MeshDraw ready{{pos.x, 0, pos.y}, cull::bounds(item.mesh.vertices), std::move(item.gpu), item.lod};
+        if (previous != b.cells.end()) {
+            ready.fadeStart = now;
+            previous->second.fadeStart = now;
+            b.leaving.insert_or_assign(key, std::move(previous->second));
+            b.leavingPlants.erase(key);
+            if (auto old = b.plants.extract(key)) b.leavingPlants.insert(std::move(old));
+        } else if (const auto retired = b.leaving.find(key); retired != b.leaving.end()) {
+            const double age = std::clamp(now - *retired->second.fadeStart, 0.0, Backend::kFadeSeconds);
+            if (retired->second.lod == ready.lod) {
+                ready.replacesFar = true;
+                ready.fadeStart = now + age - Backend::kFadeSeconds;
+                b.leaving.erase(retired);
+                b.leavingPlants.erase(key);
+            } else {
+                ready.fadeStart = retired->second.fadeStart;
+                retired->second.retiring = false;
+            }
+        } else if (item.arrivingVisible) {
+            ready.replacesFar = item.replacesFar;
+            ready.fadeStart = now;
+        }
+        b.cells.insert_or_assign(key, std::move(ready));
+        b.coverageDirty = true;
+        const int lod = std::clamp(item.lod, 0, gen::kPlantLods - 1);
+        if (!item.plants.empty()) {
+            auto instances = vk::UploadBuffer::create(appGraphicsContext(), item.plants.bytes(),
+                                                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+            instances->write(std::as_bytes(std::span(item.plants.data)));
+            for (const auto& group : item.plants.groups) {
+                const bool tree = gen::hasImpostor(group.model);
+                for (int detail = tree ? 0 : lod; detail < (tree ? gen::kPlantLods : lod + 1); ++detail) {
+                    const auto modelKey = std::pair(group.model, detail);
+                    if (!b.plantModels.contains(modelKey)) {
+                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail));
+                        b.plantModels.emplace(modelKey, Backend::PlantModel{
+                            vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
+                    }
+                }
+            }
+            b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y},
+                item.plants.groups, std::move(instances), lod});
+        } else {
+            b.plants.erase(key);
+        }
+        uploaded += item.plants.bytes();
+        b.pending.pop_front();
+    }
+    b.stats.streamedBytes += uploaded;
+}

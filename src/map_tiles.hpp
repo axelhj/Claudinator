@@ -1,6 +1,5 @@
 #pragma once
 
-#include "gl.hpp"
 #include "map_image.hpp"
 
 #include <imgui.h>
@@ -8,26 +7,25 @@
 #include <cmath>
 #include <future>
 #include <map>
+#include <memory>
+#include <span>
+
+struct MapTileImage {
+    virtual ~MapTileImage() = default;
+    virtual ImTextureID id() const = 0;
+};
+std::unique_ptr<MapTileImage> uploadMapTile(std::span<const std::uint8_t> rgba, int size);
 
 class MapTiles {
 public:
     struct Layer {
         std::future<std::vector<std::uint8_t>> pending;
-        gl::Texture tex;
+        std::unique_ptr<MapTileImage> tex;
     };
     static void upload(Layer& l, int size) {
         if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         const std::vector<std::uint8_t> rgba = l.pending.get();
-        GLuint id = 0;
-        glCreateTextures(GL_TEXTURE_2D, 1, &id);
-        l.tex = gl::Texture(id);
-        glTextureStorage2D(id, 1 + int(std::log2(double(size))), GL_RGBA8, size, size);
-        glTextureSubImage2D(id, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        glGenerateTextureMipmap(id);
-        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        l.tex = uploadMapTile(rgba, size);
     }
 
     // Each tile covers 512 of the 16384 logical pixels, plus two border texels
@@ -67,7 +65,7 @@ public:
                 continue;
             }
             constexpr float uv = float(border) / size;
-            dl->AddImage(ImTextureID(std::uintptr_t(it->second.get())), screen(corner), screen(corner + step),
+            dl->AddImage(it->second->id(), screen(corner), screen(corner + step),
                          {uv, uv}, {1-uv, 1-uv});
         }
         if (next >= 0 && !job.pending.valid()) {
@@ -82,5 +80,5 @@ public:
 private:
     Layer job;
     int jobKey = -1;
-    std::map<int, gl::Texture> cache;
+    std::map<int, std::unique_ptr<MapTileImage>> cache;
 };

@@ -9,7 +9,7 @@
 layout(location = 2) in vec2 vUv;
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 9) flat in vec4 vInfo;
-layout(binding = 0) uniform sampler2D uSceneDepth;
+layout(binding = 5) uniform sampler2D uSceneDepth;
 layout(location = 0) out vec4 fragColor;
 
 float viewDistance(float depth) {                                        

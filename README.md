@@ -11,7 +11,7 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 | [Test guide](tests/README.md) | Test presets and targeted checks |
 
 ## Tech stack
-- OpenGL 4.6 core (glad2), SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
+- Vulkan, SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
   Ninja
 - **No assets:** uses hash noise; buildings, plants, cars, people and sounds are all generated in code.
 
@@ -31,3 +31,5 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
   - One percentage, and a trophy at 100 %.
 
 Built with Claude Code & Codex.
+
+The interactive build uses Vulkan. See [the Vulkan renderer guide](VULKAN_PORT.md) for render modes and performance checks.

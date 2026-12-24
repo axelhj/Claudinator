@@ -15,7 +15,9 @@ layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 5) uniform sampler2D uSceneDepth;                          
 
 layout(location = 0, index = 0) out vec4 oColor;
+#ifndef OCEAN_SINGLE_OUTPUT
 layout(location = 0, index = 1) out vec4 oOpacity;
+#endif
 
 const vec3 kExtinction = vec3(0.32, 0.075, 0.06);                           
 const vec3 kScatter = vec3(0.012, 0.045, 0.05);                                               
@@ -176,5 +178,9 @@ void main() {
                                            
     float fog = fogAmount(uCameraPos, vWorldPos);
     oColor = vec4(nightLight(mix(color, fogRadiance(-v, length(uCameraPos - vWorldPos)), fog)), 1.0);
+#ifdef OCEAN_SINGLE_OUTPUT
+    oColor.a = 1.0 - (1.0 - fog) * dot(through, vec3(.2126, .7152, .0722));
+#else
     oOpacity = vec4(1.0 - (1.0 - fog) * through, 1.0);
+#endif
 }

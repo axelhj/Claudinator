@@ -1,7 +1,9 @@
 #include "shader_src.hpp"
 #include "vulkan_shader.hpp"
+#include "vulkan_draw.hpp"
 
 #include <doctest.h>
+#include <SPIRV/spirv.hpp11>
 
 #include <filesystem>
 #include <fstream>
@@ -9,6 +11,12 @@
 #include <map>
 
 namespace {
+
+std::optional<std::string> loadProjectShader(const std::string& name) {
+    std::ifstream input(std::filesystem::path(TOWN_SHADER_DIR) / name);
+    if (!input) return std::nullopt;
+    return std::string(std::istreambuf_iterator<char>(input), {});
+}
 
 ShaderLoader fakeFiles(std::map<std::string, std::string> files) {
     return [files = std::move(files)](const std::string& name) -> std::optional<std::string> {
@@ -70,12 +78,6 @@ TEST_CASE("an included whole shader loses its #version (variants)") {
 
 TEST_CASE("every Vulkan shader stage compiles through the linked compiler") {
     const std::filesystem::path dir(TOWN_SHADER_DIR);
-    const ShaderLoader load = [&dir](const std::string& name) -> std::optional<std::string> {
-        std::ifstream input(dir / name);
-        if (!input) return std::nullopt;
-        return std::string(std::istreambuf_iterator<char>(input), {});
-    };
-
     std::size_t count = 0;
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
         const auto extension = entry.path().extension();
@@ -85,7 +87,7 @@ TEST_CASE("every Vulkan shader stage compiles through the linked compiler") {
         const auto name = entry.path().filename().string();
         CAPTURE(name);
         std::string log;
-        const auto source = expandIncludes(name, load, log);
+        const auto source = expandIncludes(name, loadProjectShader, log);
         INFO(log);
         REQUIRE(source);
         const auto stage = extension == ".vert" ? vk::ShaderStage::vertex : vk::ShaderStage::fragment;
@@ -95,4 +97,69 @@ TEST_CASE("every Vulkan shader stage compiles through the linked compiler") {
         CHECK(spirv.front() == 0x07230203u);
     }
     CHECK(count > 0);
+}
+
+TEST_CASE("CPU draw members match the Vulkan shader's std140 offsets") {
+    constexpr std::size_t offsets[] = {
+#define DRAW_VALUE(Type, Name) offsetof(vk::DrawUniforms, Name),
+#define DRAW_DEFAULT(Type, Name, Value) DRAW_VALUE(Type, Name)
+#define DRAW_ARRAY(Type, Name, Size) DRAW_VALUE(Type, Name)
+#include "../shaders/draw_members.glsl"
+#undef DRAW_ARRAY
+#undef DRAW_DEFAULT
+#undef DRAW_VALUE
+    };
+    std::string log;
+    const auto source = expandIncludes("tile_bounds.vert", loadProjectShader, log);
+    INFO(log);
+    REQUIRE(source);
+    const auto words = vk::compileShader(vk::ShaderStage::vertex, *source, log);
+    INFO(log);
+    REQUIRE(words.size() >= 5);
+    REQUIRE(words.front() == spv::MagicNumber);
+
+    std::size_t checked = 0;
+    for (std::size_t i = 5; i < words.size();) {
+        const auto count = words[i] >> spv::WordCountShift;
+        REQUIRE(count > 0);
+        REQUIRE(count <= words.size() - i);
+        const auto opcode = static_cast<spv::Op>(words[i] & spv::OpCodeMask);
+        if (opcode == spv::Op::OpMemberDecorate && count == 5
+            && words[i + 3] == static_cast<unsigned>(spv::Decoration::Offset)) {
+            const auto member = words[i + 2];
+            CAPTURE(member);
+            REQUIRE(member < std::size(offsets));
+            CHECK(words[i + 4] == offsets[member]);
+            ++checked;
+        }
+        i += count;
+    }
+    CHECK(checked == std::size(offsets));
+}
+
+TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
+    struct Files { const char* vertex; const char* fragment; };
+    constexpr Files programs[] = {
+        {"pbr.vert", "pbr.frag"}, {"tile_bounds.vert", "tile_bounds.frag"},
+        {"pbr.vert", "tile_bounds.frag"}, {"fullscreen.vert", "alpha_composite.frag"},
+        {"pbr.vert", "pbr_solid.frag"}, {"pbr.vert", "pbr_depth.frag"},
+        {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
+        {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},
+        {"fullscreen.vert", "tonemap.frag"}, {"shadow.vert", "shadow.frag"},
+        {"ocean.vert", "ocean.frag"}, {"marker.vert", "marker.frag"},
+        {"particle.vert", "particle.frag"}, {"fullscreen.vert", "bake_leaves.frag"},
+        {"fullscreen.vert", "bake_material.frag"}, {"fullscreen.vert", "bake_clouds.frag"},
+        {"fullscreen.vert", "bake_sky.frag"}, {"pbr.vert", "bake_impostor.frag"}
+    };
+    for (const auto& files : programs) {
+        CAPTURE(files.vertex);
+        CAPTURE(files.fragment);
+        std::string log;
+        const auto vertex = expandIncludes(files.vertex, loadProjectShader, log);
+        REQUIRE_MESSAGE(vertex, log);
+        const auto fragment = expandIncludes(files.fragment, loadProjectShader, log);
+        REQUIRE_MESSAGE(fragment, log);
+        const auto result = vk::compileProgram(*vertex, *fragment, log);
+        CHECK_MESSAGE(static_cast<bool>(result), log);
+    }
 }

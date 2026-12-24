@@ -39,14 +39,14 @@ double cellDistance(grid::CellCoord c, glm::dvec2 p);
                                                                                           
                                                                                             
                                                  
-int chooseLod(double d, int current, double aboveGround = 0.0, double terrainError = 0.0);
+int chooseLod(double d, int current, double aboveGround = 0.0, double terrainError = 0.0, double drawDistanceScale = 1.0);
 
 double tileDistance(const FarTile& t, glm::dvec2 p);
                                                                                               
                                                                                            
                                                     
 std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds = {}, bool fillNear = false, double aboveGround = 0.0,
-                              double detailRange = kFarRange[0], bool overview = false);
+                              double detailRange = kFarRange[0], bool overview = false, double drawDistanceScale = 1.0);
 }                    
 
 struct FarMesh {
@@ -106,7 +106,7 @@ public:
                                                                                
     using CellCoverage = std::function<bool(grid::CellCoord)>;
     Changes update(glm::dvec2 camera, std::size_t uploadBudget, bool warming = false, double aboveGround = 0.0,
-                   const CellCoverage& covered = {});
+                   const CellCoverage& covered = {}, double drawDistanceScale = 1.0);
     bool farReady() const { return farReady_; }
     bool startupReady() const { return startupReady_; }
                                                                                           
@@ -125,7 +125,7 @@ private:
     };
     void request(State& s, int lod);
     void updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double aboveGround, bool stage,
-                   std::size_t budget, const CellCoverage& covered);
+                   std::size_t budget, const CellCoverage& covered, double drawDistanceScale);
     bool farCovers(grid::CellCoord c) const;
     bool farNeeded(const world::FarTile& t, const CellCoverage& covered) const;
     struct FarState {

@@ -1,0 +1,210 @@
+#pragma once
+
+#include "renderer.hpp"
+#include "shader_src.hpp"
+#include "cull.hpp"
+#include "vulkan_buffer.hpp"
+#include "vulkan_bake.hpp"
+#include "sh.hpp"
+#include "vulkan_draw_bindings.hpp"
+#include "vulkan_mesh.hpp"
+#include "vulkan_pipeline.hpp"
+#include "vulkan_scene_target.hpp"
+#include "vulkan_texture.hpp"
+
+#include <deque>
+#include <map>
+#include <optional>
+#include <tuple>
+
+struct MeshDraw {
+    glm::dvec3 origin;
+    cull::Aabb bounds;
+    std::unique_ptr<vk::PackedMesh> mesh;
+    int lod = 0;
+    std::optional<double> fadeStart = std::nullopt;
+    bool retiring = false;
+    bool samplesFarFade = false;
+    bool replacesFar = false;
+    bool samplesNearFade = false;
+};
+
+struct Renderer::Backend {
+    struct PlantDraw {
+        glm::dvec3 origin;
+        std::vector<gen::InstanceGroup> groups;
+        std::unique_ptr<vk::UploadBuffer> instances;
+        int lod;
+    };
+    void drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum, glm::vec3 eye,
+                        glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase, const std::function<void()>& begin);
+    struct ActorDraw {
+        const vk::PackedMesh* mesh;
+        glm::dvec3 origin;
+        glm::mat4 transform;
+        glm::vec3 tint;
+        bool carPaintOnly = false;
+    };
+
+    struct SkinInfluence {
+        glm::u8vec4 joints;
+        glm::vec4 weights;
+        bool operator==(const SkinInfluence&) const = default;
+    };
+    static constexpr VkVertexInputBindingDescription kSkinBinding{1, sizeof(SkinInfluence), VK_VERTEX_INPUT_RATE_VERTEX};
+    static constexpr VkVertexInputAttributeDescription kSkinJoints{8, 1, VK_FORMAT_R8G8B8A8_UINT, offsetof(SkinInfluence, joints)};
+    static constexpr VkVertexInputAttributeDescription kSkinWeights{9, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(SkinInfluence, weights)};
+    struct CharacterModel {
+        std::vector<anim::SkinVertex> source;
+        std::unique_ptr<vk::PackedMesh> mesh;
+        std::unique_ptr<vk::UploadBuffer> influences;
+        void upload(int jointCount);
+    };
+    struct CharacterDraw {
+        const CharacterModel* model;
+        glm::dvec3 origin;
+        int jointBase;
+    };
+    void drawCharacters(VkCommandBuffer commands, const cull::Frustum& frustum, glm::dvec3 origin,
+                        vk::DrawUniforms& uniforms, bool shadowPass);
+
+    struct PendingCell {
+        grid::CellCoord cell;
+        int lod;
+        pack::Mesh mesh;
+        gen::Instances plants;
+        std::unique_ptr<vk::PackedMesh> gpu;
+        std::size_t uploaded = 0;
+        bool replacesFar = false;
+        bool arrivingVisible = false;
+    };
+
+    std::string shaderDir;
+    ~Backend();
+    std::unique_ptr<vk::DrawBindings> bindings;
+    std::array<std::unique_ptr<vk::SceneTarget>, shadow::kCascades> shadows;
+    std::unique_ptr<vk::GraphicsPipeline> shadowPipeline, plantShadowPipeline;
+    VkDevice shadowDevice = VK_NULL_HANDLE;
+    VkDescriptorSetLayout shadowLayout = VK_NULL_HANDLE;
+    VkDescriptorPool shadowPool = VK_NULL_HANDLE;
+    VkDescriptorSet shadowSet = VK_NULL_HANDLE;
+    VkSampler shadowSampler = VK_NULL_HANDLE, linearSampler = VK_NULL_HANDLE, clampSampler = VK_NULL_HANDLE, compareSampler = VK_NULL_HANDLE;
+    std::unique_ptr<vk::BakeTarget> materials, leaves, cloudMap, environment, impostors, parks, emptyArray;
+    std::unique_ptr<vk::UploadBuffer> parkBounds;
+    int parkLayers = 0;
+    sh::Coeffs irradiance{};
+    void bakeMaterials(const ShaderLoader& load);
+    void writeTexture(std::uint32_t binding, VkSampler sampler, VkImageView view, VkDescriptorSet set = VK_NULL_HANDLE);
+    std::unique_ptr<vk::GraphicsPipeline> oceanPipeline;
+    std::unique_ptr<vk::BakeTarget> cloudMarch, cloudBlur;
+    std::unique_ptr<vk::GraphicsPipeline> marchPipeline, blurPipeline, upPipeline;
+    VkDescriptorSet blurSet = VK_NULL_HANDLE, upSet = VK_NULL_HANDLE;
+    void prepareCloudTargets();
+    void renderCloudTargets(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye,
+                            glm::vec2 origin, float time);
+    void drawClouds(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye);
+    std::array<std::unique_ptr<vk::BakeTarget>, 3> alphaTargets;
+    std::array<bool, 3> alphaNeedsClear{};
+    std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaComposite;
+    VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
+    VkDescriptorPool alphaPool = VK_NULL_HANDLE;
+    VkPipelineLayout alphaPipelineLayout = VK_NULL_HANDLE;
+    VkDescriptorSet alphaSet = VK_NULL_HANDLE;
+    void prepareAlphaTargets();
+    void initAlpha(const ShaderLoader& load, const ShaderSource& vertex, const ShaderSource& instanced,
+                   std::span<const VkVertexInputBindingDescription> plantBindings,
+                   std::span<const VkVertexInputAttributeDescription> attributes,
+                   std::span<const VkVertexInputAttributeDescription> plantAttributes);
+    void drawAlphaComposite(VkCommandBuffer commands);
+    VkImageView lastSceneDepth = VK_NULL_HANDLE;
+    void initOcean(const ShaderLoader& load);
+    void drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 localEye,
+                   glm::dvec2 origin, double seconds, double cloudSeconds);
+    static constexpr int kCoverageSize = 160;
+    std::unique_ptr<vk::Texture2D> coverage;
+    std::unique_ptr<vk::UploadBuffer> coverageUpload;
+    bool coveragePending = false;
+    glm::ivec2 coverageOrigin{};
+    bool coverageDirty = true;
+    bool nearFading = false;
+    static constexpr int kFarCoverageSize = 64;
+    std::unique_ptr<vk::BakeTarget> farCoverage;
+    std::unique_ptr<vk::UploadBuffer> farCoverageUpload;
+    bool farCoveragePending = false;
+    static constexpr double kFarFadeSeconds = .65;
+    std::array<glm::ivec2, world::kFarTile.size()> farOrigins{};
+    bool farCoverageDirty = true;
+    void updateFarCoverage(glm::dvec2 eye);
+    void updateCoverage(glm::dvec3 eye);
+    void recordCoverage(VkCommandBuffer commands);
+    unsigned debugOff = 0;
+    DrawDistance drawDistance;
+    float distanceScale = 1.0f, vegetationScale = 1.0f;
+    void initShadow();
+    std::array<shadow::Cascade, shadow::kCascades> cachedCascades{};
+    glm::dvec3 shadowOrigin{};
+    glm::vec3 shadowEye{}, shadowForward{};
+    glm::vec2 shadowLens{};
+    double shadowTime = -1.0;
+    void drawShadows(VkCommandBuffer commands, const std::array<shadow::Cascade, shadow::kCascades>& cascades,
+                     glm::dvec3 origin, glm::vec3 localEye, glm::vec3 forward, glm::vec2 lens);
+
+    void collectGpuTimes();
+    void timestamp(VkCommandBuffer commands, Renderer::GpuSection section, bool end) const;
+    VkQueryPool gpuQueries = VK_NULL_HANDLE;
+    float timestampMs = 0.0f;
+    std::uint64_t timestampMask = 0;
+    bool queriesReady = false;
+
+    std::unique_ptr<vk::GraphicsPipeline> pipeline, groundBackupPipeline;
+    std::map<std::uint64_t, MeshDraw> cells, leaving, far;
+    double now = 0.0;
+    static constexpr double kFadeSeconds = .85;
+    std::map<std::uint64_t, PlantDraw> plants, leavingPlants;
+    struct PlantModel {
+        std::unique_ptr<vk::PackedMesh> mesh;
+        cull::Aabb bounds;
+        cull::Aabb instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend = {}) const;
+    };
+    std::map<std::pair<gen::Model, int>, PlantModel> plantModels;
+    std::map<std::tuple<gen::Model, bool, bool>, std::array<std::unique_ptr<vk::PackedMesh>, 5>> carModels;
+    std::map<gen::Craft, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
+    std::array<std::unique_ptr<vk::PackedMesh>, 3> trainModels;
+    std::map<std::tuple<gen::BoatKind, std::uint64_t>, std::unique_ptr<vk::PackedMesh>> boatModels;
+    std::map<std::tuple<std::uint32_t, float, float>, std::unique_ptr<vk::PackedMesh>> fenceModels;
+    std::map<weapons::Id, std::unique_ptr<vk::PackedMesh>> weaponModels;
+    std::unique_ptr<vk::PackedMesh> tableModel;
+    std::vector<ActorDraw> actors, fences;
+    std::vector<CharacterDraw> characters;
+    std::vector<CharacterModel> characterModels, closeCharacterModels;
+    std::unique_ptr<vk::UploadBuffer> skinJoints;
+    std::unique_ptr<vk::GraphicsPipeline> skinPipeline, skinShadowPipeline;
+    std::unique_ptr<vk::PackedMesh> interiorMesh;
+    std::optional<ActorDraw> interior;
+    std::optional<gen::InteriorPlan> interiorPlan;
+    int interiorDetail = 0;
+    int characterJoints = 0;
+    std::vector<missions::Marker> markers;
+    std::vector<fx::Particle> particles;
+    std::vector<phys::FenceHole> fenceHoles;
+    std::vector<phys::BushBend> bends;
+    std::vector<BoatWake> wake;
+    std::vector<glm::dvec3> hiddenCars;
+    struct EffectVertex { glm::vec4 position, color; };
+    std::unique_ptr<vk::UploadBuffer> effects;
+    std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline;
+    std::uint32_t markerVertices = 0, particleCount = 0;
+    void initEffects(const ShaderLoader& load);
+    void updateEffects(const Camera& camera, double seconds);
+    void drawEffects(VkCommandBuffer commands, const glm::mat4& viewProj,
+                     glm::vec3 right, glm::vec3 up, float far, bool drawParticles);
+    std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;
+    std::deque<PendingCell> pending;
+    Stats stats;
+    dayclock::Light light;
+    TreeDetail trees;
+    glm::ivec2 size{};
+    std::size_t farBytes = 0;
+    float health = 1.0f;
+    float fade = 0.0f;
+};

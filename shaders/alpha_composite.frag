@@ -9,12 +9,16 @@ void main() {
     vec4 colour[3];
     float depth[3];
     uint id[3];
-    for (int i = 0; i < 3; ++i) id[i] = texelFetch(uIdentity[i], pixel, 0).r;
+    id[0] = texelFetch(uIdentity[0], pixel, 0).r;
+    id[1] = texelFetch(uIdentity[1], pixel, 0).r;
+    id[2] = texelFetch(uIdentity[2], pixel, 0).r;
     if ((id[0] | id[1] | id[2]) == 0u) discard;
-    for (int i = 0; i < 3; ++i) {
-        colour[i] = texelFetch(uRepresentation[i], pixel, 0);
-        depth[i] = texelFetch(uRepresentationDepth[i], pixel, 0).r;
-    }
+    colour[0] = texelFetch(uRepresentation[0], pixel, 0);
+    colour[1] = texelFetch(uRepresentation[1], pixel, 0);
+    colour[2] = texelFetch(uRepresentation[2], pixel, 0);
+    depth[0] = texelFetch(uRepresentationDepth[0], pixel, 0).r;
+    depth[1] = texelFetch(uRepresentationDepth[1], pixel, 0).r;
+    depth[2] = texelFetch(uRepresentationDepth[2], pixel, 0).r;
     // Complementary representations share coverage but keep their own surface depths.
     float weight[3];
     for (int i = 0; i < 3; ++i) {

@@ -8,6 +8,8 @@
 
 namespace vk {
 
+enum class Blend { opaque, alpha, additive, premultiplied, dualSource, transmittance };
+
 struct PipelineInfo {
     VkRenderPass renderPass = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -15,6 +17,14 @@ struct PipelineInfo {
     std::span<const std::uint32_t> fragment;
     std::span<const VkVertexInputBindingDescription> bindings;
     std::span<const VkVertexInputAttributeDescription> attributes;
+    bool reversedDepth = false;
+    const VkSpecializationInfo* fragmentConstants = nullptr;
+    Blend blend = Blend::opaque;
+    std::uint32_t colorAttachmentCount = 1;
+    struct { float constant = 0.0f, slope = 0.0f; } depthBias{};
+    VkCompareOp depthCompare = VK_COMPARE_OP_GREATER;
+    bool writeDepth = true;
+    VkCullModeFlags cullMode = VK_CULL_MODE_NONE;
 };
 
 class GraphicsPipeline {

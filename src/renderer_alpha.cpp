@@ -1,83 +1,116 @@
-#include "renderer.hpp"
-#include <cstdio>
-#include <cstdlib>
+#include "renderer_backend.hpp"
 
-void Renderer::resizeAlpha(glm::ivec2 size) {
-    const auto texture = [&](GLenum format) {
-        GLuint id = 0;
-        glCreateTextures(GL_TEXTURE_2D, 1, &id);
-        glTextureStorage2D(id, 1, format, size.x, size.y);
-        glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        return gl::Texture(id);
-    };
-    for (int phase = 0; phase < kAlphaPhases; ++phase) {
-        alphaColor_[phase] = texture(GL_RGBA16F);
-        alphaIdentity_[phase] = texture(GL_R32UI);
-        alphaDepth_[phase] = texture(GL_DEPTH_COMPONENT32F);
-        GLuint id = 0;
-        glCreateFramebuffers(1, &id);
-        alphaFbo_[phase] = gl::Framebuffer(id);
-        glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, alphaColor_[phase].get(), 0);
-        glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT1, alphaIdentity_[phase].get(), 0);
-        glNamedFramebufferTexture(id, GL_DEPTH_ATTACHMENT, alphaDepth_[phase].get(), 0);
-        const GLenum outputs[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-        glNamedFramebufferDrawBuffers(id, 2, outputs);
-        if (glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            std::fprintf(stderr, "transition framebuffer incomplete%c", 10);
-            std::abort();
+#include "app_window.hpp"
+#include "vulkan_context.hpp"
+#include "vulkan_shader.hpp"
+
+#include <stdexcept>
+
+void Renderer::Backend::prepareAlphaTargets() {
+    const auto extent = appSceneTarget().extent();
+    if (alphaTargets[0] && alphaTargets[0]->extent().width == extent.width &&
+        alphaTargets[0]->extent().height == extent.height) return;
+
+    alphaNeedsClear.fill(true);
+    constexpr std::array formats{VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R32_UINT};
+    for (auto& target : alphaTargets)
+        target = vk::BakeTarget::create(appGraphicsContext(), extent, 1, 1, formats, VK_IMAGE_VIEW_TYPE_2D,
+                                       VK_FORMAT_D32_SFLOAT);
+
+    constexpr std::uint32_t phases = 3;
+    std::array<VkDescriptorSetLayoutBinding, 3> slots{};
+    for (std::uint32_t i = 0; i < slots.size(); ++i)
+        slots[i] = {i * phases, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, phases,
+                    VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+
+    if (!alphaLayout) {
+        VkDescriptorSetLayoutCreateInfo layout{};
+        layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        layout.bindingCount = std::uint32_t(slots.size());
+        layout.pBindings = slots.data();
+        vk::require(vkCreateDescriptorSetLayout(shadowDevice, &layout, nullptr, &alphaLayout),
+                    "vkCreateDescriptorSetLayout (alpha)");
+
+        const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, phases * std::uint32_t(slots.size())};
+        VkDescriptorPoolCreateInfo pool{};
+        pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        pool.maxSets = 1;
+        pool.poolSizeCount = 1;
+        pool.pPoolSizes = &size;
+        vk::require(vkCreateDescriptorPool(shadowDevice, &pool, nullptr, &alphaPool), "vkCreateDescriptorPool (alpha)");
+
+        VkDescriptorSetAllocateInfo alloc{};
+        alloc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        alloc.descriptorPool = alphaPool;
+        alloc.descriptorSetCount = 1;
+        alloc.pSetLayouts = &alphaLayout;
+        vk::require(vkAllocateDescriptorSets(shadowDevice, &alloc, &alphaSet), "vkAllocateDescriptorSets (alpha)");
+
+        VkPipelineLayoutCreateInfo pipeline{};
+        pipeline.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        pipeline.setLayoutCount = 1;
+        pipeline.pSetLayouts = &alphaLayout;
+        vk::require(vkCreatePipelineLayout(shadowDevice, &pipeline, nullptr, &alphaPipelineLayout),
+                    "vkCreatePipelineLayout (alpha)");
+    }
+
+    std::array<std::array<VkDescriptorImageInfo, phases>, 3> images{};
+    for (std::uint32_t i = 0; i < phases; ++i) {
+        constexpr auto sampled = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        images[0][i] = {shadowSampler, alphaTargets[i]->view(0), sampled};
+        images[1][i] = {shadowSampler, alphaTargets[i]->view(1), sampled};
+        images[2][i] = {shadowSampler, alphaTargets[i]->depth(), sampled};
+    }
+    std::array<VkWriteDescriptorSet, 3> writes{};
+    for (std::size_t i = 0; i < writes.size(); ++i) {
+        writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[i].dstSet = alphaSet;
+        writes[i].dstBinding = slots[i].binding;
+        writes[i].descriptorCount = phases;
+        writes[i].descriptorType = slots[i].descriptorType;
+        writes[i].pImageInfo = images[i].data();
+    }
+    vkUpdateDescriptorSets(shadowDevice, std::uint32_t(writes.size()), writes.data(), 0, nullptr);
+}
+
+void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& vertex, const ShaderSource& instanced,
+                               std::span<const VkVertexInputBindingDescription> plantBindings,
+                               std::span<const VkVertexInputAttributeDescription> attributes,
+                               std::span<const VkVertexInputAttributeDescription> plantAttributes) {
+    const ShaderLoader alphaLoad = [&](const std::string& name) -> std::optional<std::string> {
+        if (name == "pbr_alpha.frag") {
+            std::string source = "#version 460 core\n#define PBR_ALPHA_TARGET\n#define PBR_VULKAN_CASCADES\n";
+            return source + "#include \"pbr.frag\"\n";
         }
-    }
+        return load(name);
+    };
+    std::string log;
+    const auto fragment = expandIncludes("pbr_alpha.frag", alphaLoad, log);
+    if (!fragment) throw std::runtime_error(log);
+    const auto mesh = vk::compileProgram(vertex, *fragment, log);
+    if (!mesh) throw std::runtime_error(log);
+    const auto plant = vk::compileProgram(instanced, *fragment, log);
+    if (!plant) throw std::runtime_error(log);
+    const auto scene = appSceneTarget().renderPass();
+    prepareAlphaTargets();
+    const auto pass = alphaTargets[0]->renderPass();
+    alphaMesh = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
+        mesh.vertex, mesh.fragment, std::span(&vk::kPackedBinding, 1), attributes, true, nullptr, vk::Blend::opaque, 2});
+    alphaPlant = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
+        plant.vertex, plant.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
+    const auto compositeVertex = expandIncludes("fullscreen.vert", load, log);
+    if (!compositeVertex) throw std::runtime_error(log);
+    const auto compositeFragment = expandIncludes("alpha_composite.frag", load, log);
+    if (!compositeFragment) throw std::runtime_error(log);
+    const auto composite = vk::compileProgram(*compositeVertex, *compositeFragment, log);
+    if (!composite) throw std::runtime_error(log);
+    alphaComposite = vk::GraphicsPipeline::create(shadowDevice, {scene, alphaPipelineLayout,
+        composite.vertex, composite.fragment, {}, {}, false, nullptr, vk::Blend::premultiplied});
 }
 
-void Renderer::drawAlpha(const glm::mat4& viewProj, glm::dvec3 origin, bool lodTint) {
-    const float zero[4] = {0, 0, 0, 0};
-    const GLuint empty[4] = {0, 0, 0, 0};
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_GEQUAL);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-    glUseProgram(pbr_.get());
-    glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPass"), 1);
-
-    for (int phase = 0; phase < kAlphaPhases; ++phase) {
-        alphaPhase_ = phase;
-        glClearNamedFramebufferfv(alphaFbo_[phase].get(), GL_COLOR, 0, zero);
-        glClearNamedFramebufferuiv(alphaFbo_[phase].get(), GL_COLOR, 1, empty);
-        glClearNamedFramebufferfv(alphaFbo_[phase].get(), GL_DEPTH, 0, zero);
-        glBindTextureUnit(11, hdrDepth_.get());
-        glBindFramebuffer(GL_FRAMEBUFFER, alphaFbo_[phase].get());
-        glUseProgram(pbr_.get());
-        glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPhase"), phase);
-        drawMeshes(pbr_, viewProj, 0, origin, true, lodTint);
-    }
-    glBindTextureUnit(11, 0);
-    alphaPhase_ = -1;
-    glUseProgram(pbr_.get());
-    glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPass"), 0);
-    glUniform1i(glGetUniformLocation(pbr_.get(), "uAlphaPhase"), 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDepthMask(GL_FALSE);
-    glEnable(GL_BLEND);
-    glBlendEquation(GL_FUNC_ADD);
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glUseProgram(alphaComposite_.get());
-    for (int phase = 0; phase < kAlphaPhases; ++phase) {
-        glBindTextureUnit(phase, alphaColor_[phase].get());
-        glBindTextureUnit(phase + kAlphaPhases, alphaIdentity_[phase].get());
-        glBindTextureUnit(phase + 2 * kAlphaPhases, alphaDepth_[phase].get());
-    }
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glDisable(GL_BLEND);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_GREATER);
-}
-
-void Renderer::updateTreeDetail(float cpuMs, float seconds) {
-    float gpuMs = 0;
-    for (float section : gpuTimer_.ms()) gpuMs += section;
-    treeDetail_.sample(std::max(cpuMs, gpuMs), seconds);
+void Renderer::Backend::drawAlphaComposite(VkCommandBuffer commands) {
+    alphaComposite->bind(commands, appSceneTarget().extent());
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, alphaPipelineLayout, 0, 1,
+                            &alphaSet, 0, nullptr);
+    vkCmdDraw(commands, 3, 1, 0, 0);
 }

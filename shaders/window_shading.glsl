@@ -28,9 +28,12 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
                 room = windowHash(vWindowId ^ uint(k + 1.0));
                 span = (vec2(k, k + 1.0) * n - pane) * metres.x;
             }
+            float pixelSpan = max(uvFootprint.x, uvFootprint.y);
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
-                                  max(uvFootprint.x, uvFootprint.y), base, roughness, f0);
-            emissive = cityRoomLight(vWorldPos, geomN);
+                                  pixelSpan, base, roughness, f0);
+            float unresolved = smoothstep(0.15, 0.8, pixelSpan);
+            if (unresolved > 0.0)
+                emissive = mix(emissive, cityRoomLight(vWorldPos, geomN), unresolved);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
                 stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
                               base, roughness, metallic, f0, occlusion, n, emissive);

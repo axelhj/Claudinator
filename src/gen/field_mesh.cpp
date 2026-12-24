@@ -1,4 +1,6 @@
 #include "gen/field_mesh.hpp"
+#include "gen/far_terrain.hpp"
+#include <glm/gtc/packing.hpp>
 
 #include "gen/terrain_drape.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -107,6 +109,33 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     fn(CropField{poly, along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9)});
                 }
         }
+}
+
+void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid::CellCoord cell) {
+    // Match the sampling pitch of the finest far terrain under newly installed fields.
+    constexpr double pitch = world::kFarTile[0] / world::kFarQuads;
+    constexpr int quads = int(grid::kCellSize / pitch), side = quads + 1;
+    const auto origin = grid::cellOrigin(cell);
+    std::array<glm::vec3, side * side> tint;
+    bool farmland = false;
+    for (int z = 0; z < side; ++z)
+        for (int x = 0; x < side; ++x) {
+            const auto crop = world::farCropTint(plan, origin + glm::dvec2(x, z) * pitch);
+            farmland |= crop.has_value();
+            tint[std::size_t(z * side + x)] = crop.value_or(glm::vec3(1));
+        }
+    if (!farmland) return;
+
+    for (auto& vertex : ground) {
+        if (vertex.material != std::uint32_t(Material::Ground)) continue;
+        const glm::vec2 sample = glm::clamp(glm::vec2(vertex.pos.x, vertex.pos.z) / float(pitch),
+                                           glm::vec2(0), glm::vec2(quads));
+        const auto lo = glm::min(glm::ivec2(sample), glm::ivec2(quads - 1));
+        const auto f = sample - glm::vec2(lo);
+        const auto at = [&](int dx, int dz) { return tint[std::size_t((lo.y + dz) * side + lo.x + dx)]; };
+        const auto colour = glm::mix(glm::mix(at(0, 0), at(1, 0), f.x), glm::mix(at(0, 1), at(1, 1), f.x), f.y);
+        if (colour != glm::vec3(1)) vertex.windowId = glm::packUnorm4x8(glm::vec4(colour * .25f, 1.0f));
+    }
 }
 
 void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,

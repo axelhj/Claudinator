@@ -6,6 +6,7 @@
 #include "scene.hpp"
 
 #include <array>
+#include <optional>
 #include <vector>
 
 namespace world {
@@ -23,6 +24,7 @@ struct FarTile {
                                                                                              
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t);
                                                                                          
+std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p);
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch = 0.0);
 
 }                    

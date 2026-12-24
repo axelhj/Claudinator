@@ -1,6 +1,8 @@
                                                                                
 #pragma once
 
+#include "app_window.hpp"
+#include "png.hpp"
 #include "camera.hpp"
 #include "renderer.hpp"
 #include "views.hpp"
@@ -114,11 +116,16 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
 
 struct FrameTimeReport {
     std::vector<float> ms;
+    std::array<double, 3> cpu{};
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;                            
     long long cells = 0, shadowCells = 0, triangles = 0;
     int maxPending = 0;
     std::size_t peakBytes = 0, peakFar = 0, uploaded = 0, peakUpload = 0, peakGpuUpload = 0;
-    void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws) {
+    void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws, float workMs = 0.0f,
+             std::array<float, 2> presentMs = {}) {
+        cpu[0] += workMs;
+        cpu[1] += presentMs[0];
+        cpu[2] += presentMs[1];
         ms.push_back(frameMs);
         float total = 0.0f;
         for (float t : rs.gpuMs) total += t;
@@ -152,14 +159,18 @@ struct FrameTimeReport {
                     double(uploaded) / (n * (1 << 20)), double(peakUpload) / (1 << 20));
         std::printf("         GPU streaming upload %.2f MiB peak\n", double(peakGpuUpload) / (1 << 20));
                                                                                  
+        if (cpu[0] > 0.0)
+            std::printf("         CPU update %.2f ms, command recording %.2f ms, submit/present/wait %.2f ms avg\n",
+                        cpu[0] / n, cpu[1] / n, cpu[2] / n);
         for (int k = 0; k <= Renderer::kGpuSections; ++k) {
             std::vector<float>& v = gpu[std::size_t(k)];
             if (v.empty()) continue;
             double s = 0.0;
             for (float x : v) s += x;
             std::sort(v.begin(), v.end());
-            std::printf("         gpu %-14s avg %6.2f ms  p99 %6.2f ms\n",
-                        k < Renderer::kGpuSections ? Renderer::kGpuNames[k] : "total",
+            if (s == 0.0) continue;
+            std::printf("         gpu %-16s avg %6.2f ms  p99 %6.2f ms\n",
+                        k < Renderer::kGpuSections ? Renderer::kGpuNames[k] : "measured passes",
                         s / double(v.size()), v[std::size_t(double(v.size()) * 0.99)]);
         }
         std::fflush(stdout);
@@ -187,7 +198,7 @@ class FadeCapture {
 public:
     void sample(double now, int width, int height, const Renderer& renderer) {
         if (!renderer.fadingCells() || frames_.size() >= 8 || now < next_) return;
-        frames_.push_back({width, height, gl::readScreenshot(width, height)});
+        frames_.push_back({width, height, readFramePixels(width, height)});
         next_ = now + .13;
     }
 
@@ -197,7 +208,7 @@ public:
         const auto eye = camera.precisePosition();
         std::printf("motion sample %zu at %.4f, eye %.2f %.2f %.2f, yaw %.4f, pitch %.4f\n",
                     frames_.size() + 1, progress, eye.x, eye.y, eye.z, camera.yaw, camera.pitch);
-        frames_.push_back({width, height, gl::readScreenshot(width, height)});
+        frames_.push_back({width, height, readFramePixels(width, height)});
     }
 
     bool save(const std::string& output) const {
@@ -206,7 +217,7 @@ public:
         for (std::size_t i = 0; i < frames_.size(); ++i) {
             const auto& frame = frames_[i];
             const auto path = base + "-fade-" + std::to_string(i + 1) + ".png";
-            const bool saved = gl::writePng(path, frame.width, frame.height, frame.pixels.data());
+            const bool saved = writeRgbPng(path, frame.width, frame.height, frame.pixels.data());
             std::printf(saved ? "saved %s\n" : "FAILED to save %s\n", path.c_str());
             ok = ok && saved;
         }

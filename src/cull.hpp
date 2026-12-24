@@ -37,13 +37,13 @@ struct Frustum {
     std::array<glm::vec4, 6> planes;
 };
 
-inline Frustum frustum(const glm::mat4& viewProj) {
+inline Frustum frustum(const glm::mat4& viewProj, bool zeroToOne = false) {
                                                                                         
     auto row = [&](int i) {
         return glm::vec4(viewProj[0][i], viewProj[1][i], viewProj[2][i], viewProj[3][i]);
     };
     const glm::vec4 r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
-    return {{r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 + r2, r3 - r2}};
+    return {{r3 + r0, r3 - r0, r3 + r1, r3 - r1, zeroToOne ? r2 : r3 + r2, r3 - r2}};
 }
 
                                                                

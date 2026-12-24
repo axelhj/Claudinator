@@ -17,16 +17,16 @@ static double flightRangeScale(double aboveGround) {
 }
 
 // Keep forest instances in the outer ring while flight shrinks the inner rings.
-static double cellRange(int lod, double scale) {
+static double cellRange(int lod, double scale, double drawDistanceScale) {
     const double range = kLodRange[lod] * scale;
-    return lod == gen::kLodCount - 1 ? std::max(range, double(gen::kTreeCanopyEnd)) : range;
+    return lod == gen::kLodCount - 1 ? std::max(range, gen::kTreeCanopyEnd * drawDistanceScale) : range;
 }
 
-int chooseLod(double d, int current, double aboveGround, double terrainError) {
+int chooseLod(double d, int current, double aboveGround, double terrainError, double drawDistanceScale) {
     if (aboveGround > 175.0) d = std::hypot(d, aboveGround - 175.0);
-    const double scale = flightRangeScale(aboveGround);
+    const double scale = flightRangeScale(aboveGround) * drawDistanceScale;
     int lod = 0;
-    while (lod < gen::kLodCount && d > cellRange(lod, scale)) ++lod;
+    while (lod < gen::kLodCount && d > cellRange(lod, scale, drawDistanceScale)) ++lod;
     if (lod > 0 && lod < gen::kLodCount) {
         const double pixels = terrainError * 935.0 / std::max(1.0, d);
         const bool retaining = current != kNone && current < lod;
@@ -37,7 +37,7 @@ int chooseLod(double d, int current, double aboveGround, double terrainError) {
     }
     if (lod == gen::kLodCount) lod = kNone;
     const bool coarser = current != kNone && (lod == kNone || lod > current);
-    if (coarser && d <= cellRange(current, scale) + kHysteresis) return current;
+    if (coarser && d <= cellRange(current, scale, drawDistanceScale) + kHysteresis) return current;
     return lod;
 }
 
@@ -47,7 +47,7 @@ double tileDistance(const FarTile& t, glm::dvec2 p) {
 }
 
 std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillNear, double aboveGround,
-                              double detailRange, bool overview) {
+                              double detailRange, bool overview, double drawDistanceScale) {
     std::vector<FarTile> out;
     const glm::dvec2 half = bounds.half();
     const auto inWorld = [half](const FarTile& t) {
@@ -57,7 +57,7 @@ std::vector<FarTile> farTiles(glm::dvec2 camera, grid::Bounds bounds, bool fillN
     const auto covered = [&](const FarTile& t) {                                           
         const glm::dvec2 mn = t.origin(), mx = mn + glm::dvec2(kFarTile[std::size_t(t.level)]);
         const glm::dvec2 far = glm::max(glm::abs(camera - mn), glm::abs(camera - mx));
-        return glm::length(far) < kLodRange.back() - grid::kCellSize;
+        return glm::length(far) < kLodRange.back() * drawDistanceScale - grid::kCellSize;
     };
     const double skyRange = glm::mix(kFarRange[1], 125000.0, glm::smoothstep(2300.0, 7000.0, aboveGround));
     const double range = std::clamp(aboveGround * 12.0, skyRange, kFarRange.back());
@@ -125,9 +125,9 @@ void World::request(State& s, int lod) {
 }
 
 World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool warming, double aboveGround,
-                             const CellCoverage& covered) {
+                             const CellCoverage& covered, double drawDistanceScale) {
     const double height = far_ ? aboveGround : 0.0;
-    const double scale = world::flightRangeScale(height);
+    const double scale = world::flightRangeScale(height) * drawDistanceScale;
     const bool metro = source_->urban(camera);
     const bool stage = warming && far_;
     const auto motion = previousCamera_ ? camera - *previousCamera_ : glm::dvec2(0.0);
@@ -153,7 +153,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     for (auto& [k, s] : cells_) s.target = kNone;
     const grid::CellCoord cc = grid::cellAt(camera.x, camera.y);
     const int reach = static_cast<int>(std::ceil(
-                          (world::cellRange(gen::kLodCount - 1, scale) + world::kHysteresis) / grid::kCellSize)) + 1;
+                          (world::cellRange(gen::kLodCount - 1, scale, drawDistanceScale) + world::kHysteresis) / grid::kCellSize)) + 1;
     for (int z = cc.z - reach; z <= cc.z + reach; ++z)
         for (int x = cc.x - reach; x <= cc.x + reach; ++x) {
             const grid::CellCoord c{x, z};
@@ -165,7 +165,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
                 current = it->second.resident != kNone ? it->second.resident
                                                        : it->second.requested;
             const float terrainError = it == cells_.end() ? 0.0f : it->second.terrainError;
-            const int target = world::chooseLod(world::cellDistance(c, camera), current, height, terrainError);
+            const int target = world::chooseLod(world::cellDistance(c, camera), current, height, terrainError, drawDistanceScale);
             if (target == kNone) continue;
             State& s = it != cells_.end() ? it->second : cells_[key(c)];
             s.cell = c;
@@ -249,7 +249,7 @@ World::Changes World::update(glm::dvec2 camera, std::size_t uploadBudget, bool w
     bool settled = !workersBusy && ready_.empty();
     bool farReady = true;
     stats_.uploaded = bytes;
-    updateFar(camera, out, farReady, coarseFirst, height, stage, uploadBudget / 2, covered);
+    updateFar(camera, out, farReady, coarseFirst, height, stage, uploadBudget / 2, covered, drawDistanceScale);
     farReady_ = farReady;
     settled = settled && farReady;
     startupReady_ = farCovers(cc);
@@ -302,11 +302,11 @@ bool World::farNeeded(const world::FarTile& t, const CellCoverage& covered) cons
 }
 
 void World::updateFar(glm::dvec2 camera, Changes& out, bool& settled, bool fillNear, double height, bool stage,
-                      std::size_t budget, const CellCoverage& covered) {
+                      std::size_t budget, const CellCoverage& covered, double drawDistanceScale) {
     for (auto& [k, s] : farTiles_) s.tile.level = -1 - s.tile.level;                                
     constexpr double kStartupDetail = 1500.0;
     for (const world::FarTile& t : far_ ? world::farTiles(camera, source_->bounds(), fillNear, height,
-            stage ? kStartupDetail : world::kFarRange[0], stage) : std::vector<world::FarTile>{}) {
+            stage ? kStartupDetail : world::kFarRange[0] * drawDistanceScale, stage, drawDistanceScale) : std::vector<world::FarTile>{}) {
         FarState& s = farTiles_[t.key()];
         s.tile = t;
     }

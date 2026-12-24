@@ -1,0 +1,156 @@
+#include "renderer_backend.hpp"
+
+#include "app_window.hpp"
+#include "gen/aircraft.hpp"
+#include "gen/boat.hpp"
+#include "gen/car.hpp"
+#include "gen/fence.hpp"
+#include "gen/train.hpp"
+#include "mesh.hpp"
+
+namespace {
+
+std::unique_ptr<vk::PackedMesh> upload(const std::vector<Vertex>& vertices) {
+    return vk::PackedMesh::create(appGraphicsContext(), pack::indexedCell(vertices));
+}
+
+glm::mat4 cleanJoint(glm::mat4 joint) {
+    joint[0][3] = joint[1][3] = joint[2][3] = 0.0f;
+    joint[3][3] = 1.0f;
+    return joint;
+}
+
+} // namespace
+
+void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
+                           const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats,
+                           const std::vector<weapons::Draw>& items, const std::vector<weapons::Table>& tables, glm::dvec3 eye) {
+    auto& b = *backend_;
+    b.actors.clear();
+    const auto add = [&](const auto& mesh, glm::dvec3 origin, const glm::mat4& matrix,
+                         glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false) {
+        if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly});
+    };
+    for (const auto& car : vehicles) {
+        const bool cabin = !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
+        auto [it, created] = b.carModels.try_emplace({car.model, cabin, car.burnt});
+        auto& meshes = it->second;
+        if (created) {
+            auto parts = gen::carParts(car.model, cabin);
+            auto uploadPart = [&](std::vector<Vertex> vertices) {
+                if (car.burnt) {
+                    for (auto& vertex : vertices) {
+                        const auto material = Material(vertex.material);
+                        const float rust = .5f + .5f * std::sin(glm::dot(vertex.pos, glm::vec3(5.1f, 3.7f, 4.3f)));
+                        vertex.color = material == Material::Glass || material == Material::CarGlass
+                            ? glm::vec3(.02f)
+                            : glm::mix(glm::vec3(.07f, .065f, .06f), glm::vec3(.3f, .13f, .06f), rust * rust * .8f);
+                        vertex.material = std::uint32_t(Material::Rubber);
+                    }
+                }
+                return upload(vertices);
+            };
+            meshes[0] = uploadPart(std::move(parts.body));
+            meshes[1] = uploadPart(gen::carWheel(car.model));
+            for (int side = 0; side < 2; ++side) meshes[2 + side] = uploadPart(std::move(parts.doors[side]));
+            meshes[4] = uploadPart(std::move(parts.steering));
+        }
+        const auto body = sprungBody(car.joints[0], car.sway);
+        const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
+        add(meshes[0], car.origin, body, paint, true);
+        add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
+        for (int i = 1; i < 5; ++i) add(meshes[1], car.origin, car.joints[i]);
+        for (int side = 0; side < 2; ++side)
+            add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true);
+    }
+    for (const auto& plane : aircraft) {
+        auto [it, created] = b.aircraftModels.try_emplace(plane.craft);
+        auto& meshes = it->second;
+        if (created) {
+            meshes.push_back(upload(gen::craftBody(plane.craft)));
+            meshes.push_back(upload(gen::craftProp(plane.craft)));
+            meshes.push_back(upload(gen::craftGear(plane.craft)));
+            if (plane.craft != gen::Craft::Heli) {
+                const auto spec = gen::craftSpec(plane.craft);
+                for (int i = 0; i < gen::kCraftWheels; ++i)
+                    meshes.push_back(upload(gen::craftTyre(gen::craftWheel(spec, i))));
+            }
+        }
+        for (std::size_t i = 0; i < meshes.size(); ++i)
+            add(meshes[i], plane.origin, plane.joints[i], glm::vec3(plane.burnt ? 0.2f : 1.0f));
+    }
+    if (!trains.empty() && !b.trainModels[0]) {
+        b.trainModels[0] = upload(gen::trainHead());
+        b.trainModels[1] = upload(gen::trainCar(false));
+        b.trainModels[2] = upload(gen::trainCar(true));
+    }
+    for (const auto& train : trains)
+        for (int i = 0; i < gen::kTrainCars; ++i)
+            add(b.trainModels[i == 0 || i == gen::kTrainCars - 1 ? 0 : (i == 2 || i == 5 ? 2 : 1)],
+                train.origin, train.joints[i]);
+
+    for (const auto& boat : boats) {
+        auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed});
+        if (created) {
+            std::vector<Vertex> vertices;
+            MeshBuilder builder(vertices);
+            gen::addBoat(builder, boat.kind, boat.seed, 1);
+            it->second = upload(vertices);
+        }
+        add(it->second, boat.origin, boat.rotation);
+    }
+    for (const auto& item : items) {
+        auto [it, created] = b.weaponModels.try_emplace(item.id);
+        if (created) {
+            std::vector<Vertex> vertices;
+            addBox(vertices, {0.0f, 0.03f, -0.10f}, {0.025f, 0.03f, 0.18f},
+                   {Material::Aluminum, glm::vec3(0.20f)});
+            it->second = upload(vertices);
+        }
+        add(it->second, item.at, item.pose);
+    }
+    if (!tables.empty() && !b.tableModel) {
+        std::vector<Vertex> vertices;
+        for (const auto& part : weapons::kTableParts)
+            addBox(vertices, part.centre, part.half, {Material::TrimPaint, {0.32f, 0.19f, 0.10f}});
+        b.tableModel = upload(vertices);
+    }
+    for (const auto& table : tables)
+        add(b.tableModel, table.base, glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
+}
+
+void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {
+    auto& b = *backend_;
+    if (!plan) {
+        b.interior.reset();
+        b.interiorPlan.reset();
+        b.interiorMesh.reset();
+        return;
+    }
+    if (b.interiorPlan && b.interiorPlan->seed == plan->seed
+        && b.interiorPlan->origin == plan->origin && detail == b.interiorDetail) return;
+    b.interiorPlan = *plan;
+    b.interiorDetail = detail;
+    b.interiorMesh = upload(gen::interiorShell(*plan, detail).mesh);
+    const auto yaw = std::atan2(plan->front.x, plan->front.y);
+    b.interior = Backend::ActorDraw{b.interiorMesh.get(), plan->origin,
+        glm::rotate(glm::mat4(1), yaw, glm::vec3(0, 1, 0)), glm::vec3(1)};
+}
+
+void Renderer::setFences(const std::vector<phys::FenceDraw>& panels, const std::vector<phys::FenceHole>& holes) {
+    auto& b = *backend_;
+    b.fenceHoles = holes;
+    b.fences.clear();
+    for (const auto& panel : panels) {
+        auto [it, created] = b.fenceModels.try_emplace({panel.windowId, panel.length, panel.height});
+        if (created) it->second = upload(gen::fencePanelMesh(panel.length, panel.height,
+            panel.windowId | 0x80000000u, glm::vec3(1)));
+        b.fences.push_back({it->second.get(), panel.origin, panel.rot, panel.color});
+    }
+}
+
+void Renderer::setBoatWake(const std::vector<BoatWake>& wake) { backend_->wake = wake; }
+void Renderer::setHiddenCars(const std::vector<glm::dvec3>& slots) { backend_->hiddenCars = slots; }
+void Renderer::setBends(const std::vector<phys::BushBend>& bends) { backend_->bends = bends; }
+void Renderer::setMarkers(std::vector<missions::Marker> markers) { backend_->markers = std::move(markers); }
+void Renderer::setParticles(const std::vector<fx::Particle>& particles) { backend_->particles = particles; }

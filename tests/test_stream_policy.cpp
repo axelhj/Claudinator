@@ -1,4 +1,20 @@
 #include "stream_fixture.hpp"
+#include "tree_detail.hpp"
+
+TEST_CASE("draw distance responds to sustained frame times and recovers with headroom") {
+    DrawDistance distance;
+    for (int i = 0; i < 10; ++i) distance.sample(.023f);
+    CHECK(distance.scale() == 1.0f);
+    for (int i = 0; i < 100; ++i) distance.sample(.023f);
+    CHECK(distance.scale() == doctest::Approx(.7f));
+    for (int i = 0; i < 600; ++i) distance.sample(.025f);
+    CHECK(distance.scale() == doctest::Approx(.3f));
+    for (int i = 0; i < 100; ++i) distance.sample(.0185f);
+    CHECK(distance.scale() == doctest::Approx(.3f));
+    for (int i = 0; i < 1400; ++i) distance.sample(.015f);
+    CHECK(distance.scale() == 1.0f);
+}
+
 
 #include <atomic>
 #include <condition_variable>

@@ -25,6 +25,8 @@ set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL_OPENGL OFF CACHE BOOL "" FORCE)
+set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
 # Keep SDL’s embedded revision independent of town’s Git history.
 set(SDL_REVISION "SDL-3.2.30-f5e5f6588921" CACHE STRING "" FORCE)
 add_subdirectory(third_party/SDL SYSTEM EXCLUDE_FROM_ALL)
@@ -62,29 +64,32 @@ add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui_tables.cpp
   ${imgui_SOURCE_DIR}/imgui_widgets.cpp
   ${imgui_SOURCE_DIR}/imgui_demo.cpp
-  ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-  ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp)
 target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
 
 # ---- Third-party (vendored) ------------------------------------------------
-add_library(glad STATIC third_party/glad/src/gl.c)
-target_include_directories(glad SYSTEM PUBLIC third_party/glad/include)
-
 add_library(stb STATIC third_party/stb/stb_impl.c)
 target_include_directories(stb SYSTEM PUBLIC third_party/stb)
 
 # ---- Our code --------------------------------------------------------------
 # Flags for every target we write: zero warnings; Debug adds undefined-behaviour
-# checks that trap (no runtime library needed) and bounds-checked std containers, at -O1
+# checks that report to stderr and exit on the first failure, plus bounds-checked std containers at -O1
 # (the checks still run; unoptimised glm and generation code made the debug suite crawl).
 # The assertions make us instantiate std::string ourselves, and optimised clang puts its cold
 # _M_replace_cold in .text$unlikely$, which ld does not merge with libstdc++.a's copy (multiple
 # definition): no hot / cold section prefixes.
 function(town_options target)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror
-    $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
+    $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fno-sanitize-recover=undefined>
     "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
+  get_target_property(target_type ${target} TYPE)
+  if(target_type STREQUAL "EXECUTABLE")
+    target_link_options(${target} PRIVATE $<$<CONFIG:Debug>:-fsanitize=undefined>)
+    if(APPLE)
+      target_sources(${target} PRIVATE $<$<CONFIG:Debug>:${CMAKE_CURRENT_SOURCE_DIR}/src/ubsan_options.cpp>)
+    endif()
+  endif()
   target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
   if(target STREQUAL "town_shader_source" OR target STREQUAL "town_vulkan_shaders"
       OR target STREQUAL "town_vulkan" OR target STREQUAL "town_vulkan_window_test")
@@ -155,10 +160,14 @@ if(APPLE OR WIN32)
   if(WIN32)
     set_target_properties(vulkan PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+  add_library(imgui_vulkan STATIC "${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp")
+  target_link_libraries(imgui_vulkan PUBLIC imgui Vulkan::Loader Vulkan::Headers)
   add_library(town_vulkan STATIC
-    src/vulkan_context.cpp src/vulkan_swapchain.cpp src/vulkan_buffer.cpp src/vulkan_pipeline.cpp)
+    src/vulkan_context.cpp src/vulkan_swapchain.cpp src/vulkan_buffer.cpp src/vulkan_pipeline.cpp
+    src/vulkan_draw_bindings.cpp src/vulkan_scene_target.cpp src/vulkan_tonemap.cpp src/vulkan_ui.cpp src/vulkan_mesh.cpp
+    src/vulkan_texture.cpp src/vulkan_bake.cpp)
   target_include_directories(town_vulkan PUBLIC src)
-  target_link_libraries(town_vulkan PUBLIC Vulkan::Loader Vulkan::Headers PRIVATE SDL3::SDL3-static)
+  target_link_libraries(town_vulkan PUBLIC Vulkan::Loader Vulkan::Headers glm::glm PRIVATE SDL3::SDL3-static town_vulkan_shaders imgui_vulkan)
   town_options(town_vulkan)
 endif()
 
@@ -166,23 +175,6 @@ add_library(town_vulkan_shaders STATIC src/vulkan_shader.cpp)
 target_link_libraries(town_vulkan_shaders PRIVATE town_shader_source
   glslang::glslang glslang::glslang-default-resource-limits)
 town_options(town_vulkan_shaders)
-
-add_library(town_render STATIC
-    src/gl.cpp src/renderer.cpp src/renderer_far.cpp src/renderer_alpha.cpp src/renderer_actors.cpp src/renderer_shadows.cpp
-    src/cell_meshes.cpp src/instancing.cpp src/impostors.cpp src/ocean.cpp src/markers.cpp
-    src/particle_pass.cpp src/cloud_pass.cpp src/sky.cpp src/materials.cpp src/skinned.cpp)
-target_link_libraries(town_render PUBLIC town_generation glad stb PRIVATE town_shader_source)
-town_options(town_render)
-
-add_executable(town src/main.cpp src/app_window.cpp src/speaker.cpp src/sounds.cpp)
-target_link_libraries(town PRIVATE townlib town_render SDL3::SDL3-static imgui)
-target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
-if(APPLE)
-endif()
-if(NOT APPLE)
-    target_link_options(town PRIVATE -static)
-endif()
-town_options(town)
 
 # ---- Tests -----------------------------------------------------------------
 enable_testing()
@@ -196,7 +188,7 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_traffic_sampling.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
-target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders)
+target_link_libraries(town_tests PRIVATE townlib town_shader_source town_vulkan_shaders glslang::glslang)
 target_compile_definitions(town_tests PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 # target_link_options(town_tests PRIVATE -static)
 town_options(town_tests)
@@ -231,25 +223,21 @@ endforeach()
 add_test(NAME plan_benchmark COMMAND town_tests --test-suite=benchmark --duration)
 set_tests_properties(plan_benchmark PROPERTIES LABELS "benchmark" RUN_SERIAL TRUE)
 
-# Optional graphics regressions.
-option(TOWN_GPU_TESTS "Build GPU regression checks" OFF)
-if(TOWN_GPU_TESTS AND TARGET town_vulkan)
-  add_executable(town_vulkan_window_test tests/vulkan_window.cpp)
-  target_link_libraries(town_vulkan_window_test PRIVATE town_vulkan town_vulkan_shaders SDL3::SDL3-static)
+function(town_vulkan_runtime target)
   if(APPLE)
-    set_target_properties(town_vulkan_window_test PROPERTIES
+    set_target_properties(${target} PROPERTIES
       MACOSX_BUNDLE TRUE
       BUILD_WITH_INSTALL_RPATH TRUE
       INSTALL_RPATH "@executable_path/../Frameworks")
-    target_compile_definitions(town_vulkan_window_test PRIVATE TOWN_VULKAN_LOADER="@rpath/$<TARGET_SONAME_FILE_NAME:vulkan>")
+    target_compile_definitions(${target} PRIVATE TOWN_VULKAN_LOADER="@rpath/$<TARGET_SONAME_FILE_NAME:vulkan>")
 
     set(driver_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/kosmickrisp")
-    set(bundle "$<TARGET_BUNDLE_CONTENT_DIR:town_vulkan_window_test>")
-    set_property(TARGET town_vulkan_window_test APPEND PROPERTY LINK_DEPENDS
+    set(bundle "$<TARGET_BUNDLE_CONTENT_DIR:${target}>")
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
       "${driver_dir}/libvulkan_kosmickrisp.dylib"
       "${driver_dir}/kosmickrisp_icd.json"
       "${driver_dir}/LICENSE.txt")
-    add_custom_command(TARGET town_vulkan_window_test POST_BUILD
+    add_custom_command(TARGET ${target} POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E make_directory "${bundle}/Frameworks" "${bundle}/Resources/vulkan/icd.d"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:vulkan>"
         "${bundle}/Frameworks/$<TARGET_SONAME_FILE_NAME:vulkan>"
@@ -261,23 +249,46 @@ if(TOWN_GPU_TESTS AND TARGET town_vulkan)
         "${bundle}/Resources/KosmicKrisp-LICENSE.txt"
       VERBATIM)
   else()
-    target_compile_definitions(town_vulkan_window_test PRIVATE TOWN_VULKAN_LOADER="$<TARGET_FILE:vulkan>")
+    target_compile_definitions(${target} PRIVATE TOWN_VULKAN_LOADER="$<TARGET_FILE_NAME:vulkan>")
   endif()
+endfunction()
+
+if(TARGET town_vulkan)
+  add_executable(town src/main.cpp src/app_window.cpp src/renderer.cpp src/renderer_alpha.cpp src/renderer_objects.cpp src/renderer_skin.cpp src/renderer_lighting.cpp src/renderer_materials.cpp src/renderer_ocean.cpp src/renderer_clouds.cpp src/renderer_effects.cpp src/renderer_stream.cpp src/renderer_vegetation.cpp src/png.cpp src/speaker.cpp src/sounds.cpp)
+  target_link_libraries(town PRIVATE townlib town_vulkan town_vulkan_shaders SDL3::SDL3-static imgui_vulkan stb)
+  target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+  town_options(town)
+  town_vulkan_runtime(town)
+  file(GLOB town_shader_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*")
+  set_property(TARGET town APPEND PROPERTY LINK_DEPENDS "${town_shader_sources}")
+  if(APPLE)
+    set(town_shader_destination "$<TARGET_BUNDLE_CONTENT_DIR:town>/Resources/shaders")
+  else()
+    set(town_shader_destination "$<TARGET_FILE_DIR:town>/shaders")
+  endif()
+  add_custom_command(TARGET town POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${town_shader_destination}"
+    VERBATIM)
+  if(APPLE)
+    add_custom_command(TARGET town POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E create_symlink town.app/Contents/MacOS/town "$<TARGET_BUNDLE_DIR:town>/../town"
+      VERBATIM)
+  endif()
+endif()
+
+# Optional graphics regressions.
+option(TOWN_GPU_TESTS "Build GPU regression checks" OFF)
+if(TOWN_GPU_TESTS AND TARGET town_vulkan)
+  add_executable(town_vulkan_window_test tests/vulkan_window.cpp tests/vulkan_transitions.cpp)
+  target_link_libraries(town_vulkan_window_test PRIVATE town_vulkan town_vulkan_shaders SDL3::SDL3-static imgui_vulkan)
+  town_vulkan_runtime(town_vulkan_window_test)
+  target_compile_definitions(town_vulkan_window_test PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
   town_options(town_vulkan_window_test)
   add_test(NAME vulkan_window COMMAND town_vulkan_window_test)
-  set_tests_properties(vulkan_window PROPERTIES LABELS gpu)
-endif()
-if(TOWN_GPU_TESTS)
-  add_executable(town_render_tests tests/render_transitions.cpp)
-  target_link_libraries(town_render_tests PRIVATE town_shader_source glad SDL3::SDL3-static)
-  target_compile_options(town_render_tests PRIVATE -Wall -Wextra -Werror
-    $<$<CONFIG:Debug>:-O1 -fsanitize=undefined -fsanitize-trap=undefined>
-    "$<$<CONFIG:Debug>:SHELL:-mllvm -profile-guided-section-prefix=false>")
-  target_compile_definitions(town_render_tests PRIVATE
-    TOWN_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
-    TOWN_TEST_SHADER_DIR="${CMAKE_SOURCE_DIR}/tests/shaders"
-    $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
-  # target_link_options(town_render_tests PRIVATE -static)
-  add_test(NAME render_transitions COMMAND town_render_tests)
-  set_tests_properties(render_transitions PROPERTIES LABELS "gpu" RUN_SERIAL TRUE)
+  add_test(NAME vulkan_transitions COMMAND town_vulkan_window_test --transitions)
+  set_tests_properties(vulkan_window vulkan_transitions PROPERTIES LABELS gpu)
+  add_test(NAME vulkan_town_smoke
+    COMMAND town --view megacity --shot "${CMAKE_CURRENT_BINARY_DIR}/vulkan-town-smoke.png")
+  set_tests_properties(vulkan_town_smoke PROPERTIES LABELS gpu RUN_SERIAL TRUE TIMEOUT 120)
+
 endif()

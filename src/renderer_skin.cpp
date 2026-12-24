@@ -1,0 +1,104 @@
+#include "renderer_backend.hpp"
+
+#include "app_window.hpp"
+#include "vulkan_draw.hpp"
+
+void Renderer::Backend::CharacterModel::upload(int jointCount) {
+    std::vector<Vertex> vertices;
+    vertices.reserve(source.size());
+    for (const auto& vertex : source)
+        vertices.push_back({vertex.pos, vertex.normal, vertex.uv, vertex.color,
+                            std::uint32_t(vertex.material), vertex.windowId});
+    auto packed = pack::indexed(vertices);
+    std::vector<SkinInfluence> skin(packed.vertices.size());
+    std::vector<bool> assigned(packed.vertices.size());
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        SkinInfluence influence{source[i].joints, source[i].weights};
+        for (int j = 0; j < 4; ++j) {
+            if (influence.weights[j] > 0.0f && influence.joints[j] < jointCount) continue;
+            influence.joints[j] = 0;
+            influence.weights[j] = 0.0f;
+        }
+        auto& index = packed.indices[i];
+        if (!assigned[index]) {
+            assigned[index] = true;
+            skin[index] = influence;
+        } else if (skin[index] != influence) {
+            const auto vertex = packed.vertices[index];
+            index = std::uint32_t(packed.vertices.size());
+            packed.vertices.push_back(vertex);
+            skin.push_back(influence);
+        }
+    }
+    packed.opaqueIndices = packed.indices.size();
+    const auto& context = appGraphicsContext();
+    if (!skin.empty()) {
+        const auto data = std::as_bytes(std::span(skin));
+        influences = vk::UploadBuffer::create(context, data.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        influences->write(data);
+    }
+    mesh = vk::PackedMesh::create(context, packed);
+    std::vector<anim::SkinVertex>().swap(source);
+}
+
+void Renderer::initCharacters(const std::vector<anim::Rig>& variants,
+                              const std::vector<std::vector<anim::SkinVertex>>& close,
+                              const std::vector<anim::SkinVertex>& extra, int joints,
+                              const std::function<void()>&) {
+    auto& b = *backend_;
+    const auto fill = [&](auto& models, const auto& sources, auto&& vertices) {
+        models.clear();
+        models.resize(sources.size());
+        for (std::size_t i = 0; i < sources.size(); ++i) {
+            models[i].source = vertices(sources[i]);
+            models[i].source.insert(models[i].source.end(), extra.begin(), extra.end());
+        }
+    };
+    fill(b.characterModels, variants, [](const auto& rig) -> const auto& { return rig.vertices; });
+    fill(b.closeCharacterModels, close, [](const auto& vertices) -> const auto& { return vertices; });
+    b.characters.clear();
+    b.characterJoints = joints;
+}
+
+void Renderer::setCharacters(const std::vector<int>& variants, const std::vector<glm::dvec3>& origins,
+                             const std::vector<glm::mat4>& joints, glm::dvec3 eye) {
+    auto& b = *backend_;
+    b.characters.clear();
+    if (b.characterJoints <= 0) return;
+    const auto stride = std::size_t(b.characterJoints);
+    for (std::size_t i = 0; i < std::min({variants.size(), origins.size(), joints.size() / stride}); ++i) {
+        const auto variant = std::size_t(variants[i]);
+        const auto distance = glm::distance(eye, origins[i]);
+        if (variant >= b.characterModels.size() || distance > 200.0) continue;
+        auto& model = distance < kCloseRange && variant < b.closeCharacterModels.size()
+            ? b.closeCharacterModels[variant] : b.characterModels[variant];
+        if (!model.mesh) model.upload(b.characterJoints);
+        if (model.mesh->count()) b.characters.push_back({&model, origins[i], int(i * stride)});
+    }
+    if (b.characters.empty()) return;
+    const auto data = std::as_bytes(std::span(joints));
+    if (!b.skinJoints || b.skinJoints->view().size() < data.size()) {
+        b.skinJoints = vk::UploadBuffer::create(appGraphicsContext(), data.size() * 2, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        b.bindings->setSkinJoints(b.skinJoints.get());
+    }
+    b.skinJoints->write(data);
+}
+
+void Renderer::Backend::drawCharacters(VkCommandBuffer commands, const cull::Frustum& frustum,
+                                      glm::dvec3 origin, vk::DrawUniforms& uniforms, bool shadowPass) {
+    uniforms.uJointCount = characterJoints;
+    for (const auto& character : characters) {
+        uniforms.uOffset = glm::vec3(character.origin - origin);
+        const cull::Aabb bounds{uniforms.uOffset - glm::vec3(4.0f), uniforms.uOffset + glm::vec3(4.0f)};
+        if (!cull::visible(frustum, bounds)) continue;
+        uniforms.uSkinBase = character.jointBase;
+        bindings->bind(commands, uniforms);
+        const auto buffer = character.model->influences->handle();
+        constexpr VkDeviceSize offset = 0;
+        vkCmdBindVertexBuffers(commands, kSkinBinding.binding, 1, &buffer, &offset);
+        const auto& mesh = *character.model->mesh;
+        mesh.draw(commands, 0, mesh.count());
+        if (!shadowPass) stats.triangles[0] += mesh.count() / 3;
+    }
+    uniforms.uSkinBase = -1;
+}

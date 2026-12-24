@@ -8,6 +8,8 @@ layout(binding = 0) uniform sampler2D uHdr;
 
 layout(location = 0) out vec4 oColor;
 
+layout(constant_id = 0) const bool kSrgbAttachment = false;
+
                                                           
 vec3 acesFitted(vec3 c) {
     const mat3 toAces = mat3(0.59719, 0.07600, 0.02840,
@@ -57,5 +59,9 @@ void main() {
     float low = 1.0 - smoothstep(0.0, 0.4, uHealth.x);
     c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.82 * low);
     c *= (1.0 - low * smoothstep(0.14, 0.66, length(uv - 0.5)) * 0.65) * (1.0 - uHealth.y);
+    if (kSrgbAttachment) {
+        oColor = vec4(c, 1.0);
+        return;
+    }
     oColor = vec4(linearToSrgb(c), 1.0);
 }

@@ -39,6 +39,13 @@ TEST_CASE("perspective frustum keeps boxes in front and drops the rest") {
     CHECK(cull::visible(f, {{-50, -2, -50}, {50, -2, 50}}));
 }
 
+TEST_CASE("zero-to-one clip space rejects geometry beyond the reversed-Z far plane") {
+    const auto projection = glm::perspectiveRH_ZO(glm::radians(90.0f), 1.0f, 100.0f, 0.1f);
+    const auto frustum = cull::frustum(projection, true);
+    CHECK(cull::visible(frustum, box({0, 0, -99.0f}, 0.25f)));
+    CHECK(!cull::visible(frustum, box({0, 0, -101.0f}, 0.25f)));
+}
+
 TEST_CASE("shadow cascade frustum keeps casters toward the sun") {
     const glm::vec3 pos{0, 2, 0}, fwd{0, 0, -1};
     const shadow::Cascade c = shadow::fitCascade(pos, fwd, 1.0f, 1.5f, 0.1f, 30.0f);

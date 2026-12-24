@@ -4,3 +4,4 @@
 /.tmp/
 /docs/**/*
 /docs/*
+!/docs/vulkan-handoff.md

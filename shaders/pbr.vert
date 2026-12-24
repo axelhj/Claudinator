@@ -8,9 +8,13 @@ layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec3 aColor;                                     
 layout(location = 5) in uint aWindowId;                     
                                                                                                 
+#ifdef PBR_INSTANCED
 layout(location = 6) in vec4 iPosYaw;
 layout(location = 7) in vec4 iTintScale;
+#endif
+#ifdef PBR_GPU_SKIN
 #include "skin.glsl"
+#endif
 
 invariant gl_Position;                                                                    
 
@@ -47,15 +51,39 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
+        if (aWindowId != 0u && uFieldProxyWeight > 0.0)
+            color = mix(color, unpackUnorm4x8(aWindowId).rgb * 4.0, uFieldProxyWeight);
         vWindowId = 0u;
     }
     vFade = uFade;
     vMiddlePhase = 0;
+    #ifdef PBR_GPU_SKIN
     if (skinned()) {
         skin(pos, normal, aMaterial == 20u);                                           
-        if (aMaterial == 19u) color *= skinTint();                       
+        #ifndef PBR_CHARACTER_SKIN
+        if (aMaterial == 19u) color *= skinTint();
+        #endif
     }
+    #endif
+    #ifdef PBR_INSTANCED
     if (uInstanced) {
+        if (uTreeStream.y != 0.0) {
+            uvec2 seed = floatBitsToUint(iPosYaw.xz);
+            uint hash = seed.x * 0x9e3779b9u ^ seed.y * 0x85ebca6bu;
+            hash ^= hash >> 16;
+            hash *= 0x7feb352du;
+            float rank = float(hash >> 8) * (1.0 / 16777216.0);
+            if ((uTreeStream.y > 0.0) != (rank < uTreeStream.x)) {
+                gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+                return;
+            }
+        }
+        for (int i = 0; i < uHiddenSlotCount; ++i) {
+            if (distance(iPosYaw.xyz + uOffset, uHiddenSlots[i].xyz) < 0.4) {
+                gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+                return;
+            }
+        }
         uvec3 key = floatBitsToUint(iPosYaw.xyz + uOffset);
         uint id = key.x * 0x9e3779b9u ^ key.z * 0x85ebca6bu ^ key.y;
         vTransitionId = (id & 0x7fffffffu) | 1u;
@@ -98,10 +126,11 @@ void main() {
             vWindowId ^= ((b.x * 0x9E3779B1u) ^ (b.z * 0x85EBCA77u) ^ b.y) & ~15u;
         }
     }
-    vWorldPos = pos + uOffset;
-    vNormal = normal;
+    #endif
+    vWorldPos = (uModel * vec4(pos, 1.0)).xyz + uOffset;
+    vNormal = normalize(mat3(uModel) * normal);
     vUv = aUv;
-    vColor = color * uTint;
+    vColor = uTintCarPaintOnly && aMaterial != 19u ? color : color * uTint;
     vMaterial = aMaterial;
     gl_Position = uViewProj * vec4(vWorldPos, 1.0);
 }

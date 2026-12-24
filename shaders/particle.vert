@@ -4,7 +4,8 @@
                                                                                        
                                                                          
 
-layout(BUFFER_SET std430, binding = 0) readonly buffer Particles { vec4 parts[]; };
+layout(location = 0) in vec4 aPositionSize;
+layout(location = 1) in vec4 aKindFadeShadePhase;
 
 layout(location = 2) out vec2 vUv;
 layout(location = 0) out vec3 vWorldPos;
@@ -12,9 +13,8 @@ layout(location = 9) flat out vec4 vInfo;
 
 void main() {
     const vec2 corners[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1));
-    int i = vertexIndex / 6;
-    vec4 a = parts[i * 2];
-    vInfo = parts[i * 2 + 1];
+    vec4 a = aPositionSize;
+    vInfo = aKindFadeShadePhase;
     vUv = corners[vertexIndex % 6];
                                                                        
     float t = vInfo.w + vInfo.y * 0.8;

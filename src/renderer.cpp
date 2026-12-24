@@ -1,399 +1,393 @@
-#include "renderer.hpp"
+#include "renderer_backend.hpp"
 
-#include "gen/car.hpp"
-#include "scene.hpp"
-#include "world.hpp"
+#include "app_window.hpp"
+#include "cull.hpp"
+#include "vulkan_context.hpp"
+#include "vulkan_buffer.hpp"
+#include "vulkan_draw.hpp"
+#include "vulkan_draw_bindings.hpp"
+#include "vulkan_mesh.hpp"
+#include "vulkan_pipeline.hpp"
+#include "vulkan_scene_target.hpp"
+#include "vulkan_shader.hpp"
 
-#include <glm/gtc/type_ptr.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdio>
-#include <cstdlib>
-#include <vector>
+#include <stdexcept>
 
 namespace {
 
-void setMat4(const gl::Program& p, const char* name, const glm::mat4& m) {
-    glUniformMatrix4fv(glGetUniformLocation(p.get(), name), 1, GL_FALSE, glm::value_ptr(m));
-}
-void setVec3(const gl::Program& p, const char* name, glm::vec3 v) {
-    glUniform3fv(glGetUniformLocation(p.get(), name), 1, glm::value_ptr(v));
-}
-void setFloats(const gl::Program& p, const char* name, const float* v, int count) {
-    glUniform1fv(glGetUniformLocation(p.get(), name), count, v);
-}
+constexpr int kGroundBackup = -2;
+constexpr glm::vec3 kLodTint[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
+                                 {0.45f, 0.6f, 1.0f}};
 
-constexpr float kFadeSlack = 2.5f;                                                                                   
-constexpr glm::vec3 kLodTints[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
-                                   {0.45f, 0.6f, 1.0f}};
+} // namespace
 
-}              
+Renderer::Renderer() : backend_(std::make_unique<Backend>()) {}
+Renderer::~Renderer() = default;
+Renderer::Renderer(Renderer&&) noexcept = default;
+Renderer& Renderer::operator=(Renderer&&) noexcept = default;
 
-void Renderer::setPlazaHeight(double y) { plazaY_ = y; }
-
-void Renderer::drawMeshes(const gl::Program& program, const glm::mat4& viewProj, int pass,
-                          glm::dvec3 renderOrigin, bool tint, bool lodTint) {
-    const cull::Frustum frustum = cull::frustum(viewProj);
-    const GLint offsetLoc = glGetUniformLocation(program.get(), "uOffset");
-    const GLint tintLoc = tint ? glGetUniformLocation(program.get(), "uTint") : -1;
-    const GLint fadeModeLoc = glGetUniformLocation(program.get(), "uFadeMode");
-    const GLint fadeLoc = glGetUniformLocation(program.get(), "uFade");
-    const GLint groundOnlyLoc = glGetUniformLocation(program.get(), "uGroundOnly");
-    const GLint skipGroundLoc = glGetUniformLocation(program.get(), "uSkipGround");
-    const GLint slackLoc = glGetUniformLocation(program.get(), "uShadowSlack");                 
-    int drawn = 0;
-    long long triangles = 0;
-    glBindVertexArray(vao_.get());
-    auto drawOne = [&](const GpuMesh& m, int fadeMode = 0, GLsizei skip = 0, bool groundOnly = false, bool skipGround = false) {
-        if (m.count == skip) return;
-        const glm::vec3 offset(m.origin - renderOrigin);                                 
-        if (!cull::visible(frustum, m.bounds.offset(offset))) return;
-        ++drawn;
-        triangles += m.count / 3;
-        glUniform3fv(offsetLoc, 1, glm::value_ptr(offset));
-        if (tint) {
-            const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
-            glUniform3fv(tintLoc, 1, glm::value_ptr(t));
-        }
-        glUniform1i(fadeModeLoc, fadeMode);
-        const float weight = m.fadeWeight(now_);
-        const auto old = cells_.leaving().find(grid::key(grid::cellAt(m.origin.x, m.origin.z)));
-        const bool differentCaster = fadeMode != 0 && old != cells_.leaving().end() &&
-            m.lod > std::min(old->second.lod, cells_.cells().at(old->first).lod);
-        glUniform1f(slackLoc, differentCaster ? kFadeSlack : 0.0f);
-        glUniform1f(fadeLoc, weight);
-        glUniform1i(groundOnlyLoc, groundOnly);
-        glUniform1i(skipGroundLoc, skipGround);
-        glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
-        glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
-        glDrawElements(GL_TRIANGLES, m.count - skip, GL_UNSIGNED_INT,
-                       reinterpret_cast<const void*>(m.indexOffset + std::size_t(skip) * sizeof(std::uint32_t)));
-    };
-    const bool earlyCells = pass == 0 && !interior_ && alphaPhase_ < 0;
-    if (earlyCells) {
-        std::vector<std::pair<float, const GpuMesh*>> visible;
-        for (const auto& [key, m] : cells_.cells()) {
-            if (m.opaqueCount == 0 || m.fadeStart >= 0.0) continue;
-            const auto bounds = m.bounds.offset(glm::vec3(m.origin - renderOrigin));
-            if (!cull::visible(frustum, bounds)) continue;
-            const glm::vec3 delta = glm::clamp(eye_, bounds.min, bounds.max) - eye_;
-            visible.emplace_back(glm::dot(delta, delta), &m);
-        }
-        std::stable_sort(visible.begin(), visible.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        const auto batch = [&](GLuint p, bool shade) {
-            glUseProgram(p);
-            const GLint offset = glGetUniformLocation(p, "uOffset"), color = glGetUniformLocation(p, "uTint");
-            for (const auto& [distance, mesh] : visible) {
-                const GpuMesh& m = *mesh;
-                const glm::vec3 local(m.origin - renderOrigin);
-                if (shade && m.count == m.opaqueCount) {
-                    ++drawn;
-                    triangles += m.count / 3;
-                }
-                glUniform3fv(offset, 1, glm::value_ptr(local));
-                const glm::vec3 t = lodTint ? kLodTints[m.lod] : glm::vec3(1.0f);
-                glUniform3fv(color, 1, glm::value_ptr(t));
-                glVertexArrayVertexBuffer(vao_.get(), 0, m.buffer.get(), 0, sizeof(PackedVertex));
-                glVertexArrayElementBuffer(vao_.get(), m.buffer.get());
-                glDrawElements(GL_TRIANGLES, m.opaqueCount, GL_UNSIGNED_INT,
-                               reinterpret_cast<const void*>(m.indexOffset));
-            }
-        };
-        glUseProgram(opaqueDepth_.get());
-        setMat4(opaqueDepth_, "uViewProj", viewProj);
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        batch(opaqueDepth_.get(), false);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glDepthMask(GL_FALSE);
-        glDepthFunc(GL_EQUAL);
-        batch(pbrSolid_.get(), true);
-        glDepthMask(GL_TRUE);
-        glDepthFunc(GL_GREATER);
-        glUseProgram(program.get());
-    }
-    if (pass == 0 && (earlyCells || !cells_.retiring().empty())) {
-        drawFadingOpaque(frustum, renderOrigin, lodTint, drawn, triangles, !earlyCells);
-        glUseProgram(program.get());
-    }
-    if (pass == 0) interiorDoor(program, renderOrigin, true);
-    for (const auto& [key, m] : cells_.cells()) {
-        const bool fading = m.fadeStart >= 0.0;
-        if (alphaPhase_ > 0) continue;  // Current cell geometry always occupies phase zero.
-        if (pass > 0 && fading) {
-            const auto old = cells_.leaving().find(key);
-            if (old != cells_.leaving().end() && old->second.lod < m.lod) {
-                drawOne(old->second, 0, 0, false, true);
-                drawOne(m, 0, 0, true);
-                continue;
-            }
-        }
-        drawOne(m, pass == 0 && fading ? 1 : 0, (earlyCells || (alphaPhase_ >= 0 && !fading)) ? m.opaqueCount : 0);
-    }
-    if (pass == 0) {
-        if (alphaPhase_ < 0 || alphaPhase_ == 1) for (const auto& [key, m] : cells_.leaving()) drawOne(m, 2, earlyCells ? m.opaqueCount : 0);
-        if (alphaPhase_ < 0) farMaskOrigin_ = farMask_.update(cells_, glm::dvec2(renderOrigin.x + eye_.x, renderOrigin.z + eye_.z), {renderOrigin.x, renderOrigin.z}, now_);
-        drawFar(viewProj, frustum, farMaskOrigin_, renderOrigin, lodTint, drawn, triangles);
-        glUseProgram(program.get());
-    }
-    glUniform1i(fadeModeLoc, 0), glUniform1f(slackLoc, 0.0f);
-    glUniform1i(groundOnlyLoc, 0);
-    glUniform1i(skipGroundLoc, 0);
-    if (pass == 0) {
-        interiorDoor(program, renderOrigin, false);
-        if (interior_ && alphaPhase_ <= 0) triangles += interiorMesh_.draw(program);
-    }
-    if (alphaPhase_ <= 0) {
-        if (alphaPhase_ < 0) for (const Skinned& c : characters_) triangles += c.draw(program);
-        for (const auto& [key, v] : vehicles_) triangles += v.draw(program);
-        for (const auto& [key, f] : fences_) triangles += f.draw(program);
-    }
-    glBindVertexArray(vao_.get());
-    gpuTimer_.mark(pass > 0 ? kGpuShadowMeshes : kGpuMeshes);
-    const GLboolean culling = glIsEnabled(GL_CULL_FACE);
-    Instancing::Counts c;
-    if (pass == 0 && alphaPhase_ >= 0) {
-        glDisable(GL_CULL_FACE);
-        c = plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::All, alphaPhase_);
-    } else if (pass == 0) {
-        for (const gl::Program* p : {&pbrSolid_, &pbrDepth_}) {
-            glUseProgram(p->get());
-            glUniform3f(glGetUniformLocation(p->get(), "uTint"), 1.0f, 1.0f, 1.0f);
-        }
-        glUseProgram(pbrSolid_.get());
-        c = plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Solid);
-        glDisable(GL_CULL_FACE);
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        glUseProgram(pbrDepth_.get());
-        plants_.draw(pbrDepth_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glDepthFunc(GL_EQUAL);
-        glDepthMask(GL_FALSE);
-        glUseProgram(pbrSolid_.get());
-        const Instancing::Counts rest =
-            plants_.draw(pbrSolid_, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Cutout);
-        glDepthMask(GL_TRUE);
-        glDepthFunc(GL_GREATER);
-        glEnable(GL_CULL_FACE);
-        glUseProgram(program.get());
-        const Instancing::Counts glass =
-            plants_.draw(program, viewProj, renderOrigin, eye_, false, now_, Instancing::Only::Glass);
-        c.instances += rest.instances, c.triangles += rest.triangles + glass.triangles;
-    } else {
-        glDisable(GL_CULL_FACE);
-        c = plants_.draw(program, viewProj, renderOrigin, eye_, true, now_, Instancing::Only::All);
-    }
-    if (culling) glEnable(GL_CULL_FACE);
-    gpuTimer_.mark(pass > 0 ? kGpuShadowPlants : kGpuPlants);
-    if (alphaPhase_ >= 0) return;
-    stats_.meshes[pass] = drawn;
-    stats_.triangles[pass] = triangles + c.triangles;
-    stats_.plants[pass] = c.instances;
-}
-
-bool Renderer::init(const std::string& shaderDir, std::function<void()> pump) {
-    shaderDir_ = shaderDir;
-    pump_ = std::move(pump);
-    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);                                             
+bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, unsigned renderFlags, float drawDistanceScale) {
+    backend_->drawDistance.reset(drawDistanceScale);
+    backend_->distanceScale = backend_->vegetationScale = drawDistanceScale;
+    backend_->debugOff = renderFlags;
+    backend_->shaderDir = shaderDir;
+    backend_->initShadow();
+    backend_->bindings = vk::DrawBindings::create(appGraphicsContext(), 4096, backend_->shadowLayout);
     reloadShaders();
-    if (!opaqueDepth_ || !boundsProgram_ || !alphaComposite_ || !pbr_ || !pbrSolid_ || !pbrDepth_ || !sky_ || !clouds_.march || !clouds_.blur || !clouds_.up || !tonemap_ || !shadow_ || !ocean_.program || !skyBake_.ready() ||
-        !materials_.ready())
-        return false;
-    createShadowMap();
-    GLuint block = 0;
-    glCreateBuffers(1, &block);
-    daylightBlock_ = gl::Buffer(block);
-    glNamedBufferStorage(block, sizeof(glm::vec4), nullptr, GL_DYNAMIC_STORAGE_BIT);
-    plants_.init();
-    gpuTimer_.init();
-    plantsReady_ = true;
-    glBindTextureUnit(9, materials_.leaves());
-    if (pump_) pump_();
-    impostors_.bake(shaderDir_, plants_, materials_.albedo());
-    if (pump_) pump_();
-    pump_ = {};
-
-    GLuint id = 0;
-    glCreateVertexArrays(1, &id);
-    vao_ = gl::VertexArray(id);
-    setPackedVertexFormat(id);
-
-    glCreateVertexArrays(1, &id);
-    emptyVao_ = gl::VertexArray(id);
-    return true;
+    if (pump) pump();
+    return bool(backend_->pipeline);
 }
 
 void Renderer::reloadShaders() {
-    struct Entry {
-        gl::Program& program;
-        const char* vert;
-        const char* frag;
-    };
-    const Entry entries[] = {{pbr_, "pbr.vert", "pbr.frag"},
-                             {boundsProgram_, "tile_bounds.vert", "tile_bounds.frag"},
-                             {opaqueDepth_, "pbr.vert", "tile_bounds.frag"},
-                             {alphaComposite_, "fullscreen.vert", "alpha_composite.frag"},
-                             {pbrSolid_, "pbr.vert", "pbr_solid.frag"},
-                             {pbrDepth_, "pbr.vert", "pbr_depth.frag"},
-                             {sky_, "fullscreen.vert", "sky.frag"},
-                             {clouds_.march, "fullscreen.vert", "clouds.frag"},
-                             {clouds_.blur, "fullscreen.vert", "cloud_blur.frag"},
-                             {clouds_.up, "fullscreen.vert", "cloud_up.frag"},
-                             {tonemap_, "fullscreen.vert", "tonemap.frag"},
-                             {shadow_, "shadow.vert", "shadow.frag"},
-                             {ocean_.program, "ocean.vert", "ocean.frag"},
-                             {markers_.program, "marker.vert", "marker.frag"},
-                             {particles_.program, "particle.vert", "particle.frag"}};
-    for (const Entry& e : entries) {
-        std::string log;
-        gl::Program p = gl::compileProgram(shaderDir_, e.vert, e.frag, log);
-        if (!p) {
-            std::fprintf(stderr, "%s failed, keeping previous program:\n%s\n", e.frag,
-                         log.c_str());
-            continue;
+    auto& b = *backend_;
+    const auto load = appShaderLoader(b.shaderDir);
+    std::string log;
+    const auto vertex = expandIncludes("pbr.vert", load, log);
+    const ShaderLoader pbrLoad = [&](const std::string& name) -> std::optional<std::string> {
+        if (name == "pbr_vulkan.frag" || name == "pbr_ground_backup.frag") {
+            std::string source = "#version 460 core\n#define PBR_VULKAN_CASCADES\n";
+            if (name == "pbr_ground_backup.frag") source += "#define PBR_GROUND_BACKUP\n";
+            return source + "#include \"pbr.frag\"\n";
         }
-        e.program = std::move(p);
-        if (pump_) pump_();
-    }
-    skyBake_.bake(shaderDir_);
-    if (pump_) pump_();
-    materials_.bake(shaderDir_);
-    if (pump_) pump_();
-    glBindTextureUnit(9, materials_.leaves());
-    if (plantsReady_) impostors_.bake(shaderDir_, plants_, materials_.albedo());
-    std::printf("shaders loaded\n");
-    std::fflush(stdout);
-}
-
-void Renderer::setPbrFrame(const gl::Program& p, const Camera& camera, const glm::mat4& viewProj,
-                           const std::array<glm::mat4, shadow::kCascades>& shadowMatrix, float cloudTime,
-                           glm::vec2 origin) {
-    glUseProgram(p.get());
-    setMat4(p, "uViewProj", viewProj);
-    setVec3(p, "uCameraPos", camera.pos);
-    setVec3(p, "uEye", camera.pos);
-    setVec3(p, "uCameraForward", camera.forward());
-    glUniform1ui(glGetUniformLocation(p.get(), "uDebugOff"), debugOff_);
-    glUniform1f(glGetUniformLocation(p.get(), "uCloudTime"), cloudTime);
-    glUniform2f(glGetUniformLocation(p.get(), "uRenderOrigin"), origin.x, origin.y);
-    glUniform1i(glGetUniformLocation(p.get(), "uParkAtlasLayers"), parkAtlasLayers_);
-    glUniformMatrix4fv(glGetUniformLocation(p.get(), "uShadowMatrix"), shadow::kCascades, GL_FALSE,
-                       glm::value_ptr(shadowMatrix[0]));
-    setFloats(p, "uShadowFar", shadow::kSplits.data() + 1, shadow::kCascades);
-    setFloats(p, "uShadowTexel", shadowTexel_.data(), shadow::kCascades);
-    glUniform3fv(glGetUniformLocation(p.get(), "uSkySH"), 9, glm::value_ptr(skyBake_.irradiance()[0]));
-    std::vector<glm::vec4> holes;
-    const glm::dvec3 o(origin.x, 0.0, origin.y);
-    for (const phys::FenceHole& h : fenceHoles_) {
-        holes.push_back(glm::vec4(glm::vec3(h.a - o), 0.0f));
-        holes.push_back(glm::vec4(glm::vec3(h.b - o), h.height));
-    }
-    glUniform1i(glGetUniformLocation(p.get(), "uFenceHoleCount"), GLint(fenceHoles_.size()));
-    if (!holes.empty())
-        glUniform4fv(glGetUniformLocation(p.get(), "uFenceHoles"), GLsizei(holes.size()), glm::value_ptr(holes[0]));
-}
-
-void Renderer::draw(const Camera& worldCamera, int width, int height, bool lodTint,
-                    double seconds, double cloudSeconds) {
-    if (width <= 0 || height <= 0) return;              
-    resizeTarget({width, height});
-    gpuTimer_.begin();
-    plants_.setTreeDetail(treeDetail_.nearDistance(), treeDetail_.farDistance());
-    std::copy(gpuTimer_.ms().begin(), gpuTimer_.ms().end(), stats_.gpuMs.begin());
-    const glm::vec4 day(daylight_.light, daylight_.night, daylight_.glow, 0.0f);
-    glNamedBufferSubData(daylightBlock_.get(), 0, sizeof(day), &day);
-    glBindBufferBase(GL_UNIFORM_BUFFER, 7, daylightBlock_.get());
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, parkAtlasBounds_.get());
-    glBindTextureUnit(13, parkAtlas_.get());
-
-    const glm::dvec3 cameraAt = worldCamera.precisePosition();
-    const glm::dvec2 o = grid::cellOrigin(grid::cellAt(cameraAt.x, cameraAt.z));
-    const glm::dvec3 renderOrigin{o.x, 0.0, o.y};
-    Camera camera = worldCamera;
-    camera.place(cameraAt - renderOrigin);
-    eye_ = camera.pos;
-    worldEye_ = cameraAt;
-
-    stats_.total = 0;
-    for (const auto& [key, m] : cells_.cells()) stats_.total += m.count > 0;
-
-    const float cloudTime = float(std::fmod(cloudSeconds, 86400.0));
-    if (std::abs(seconds - envRefreshed_) >= kEnvRefreshSeconds) {
-        skyBake_.refresh(worldCamera.pos, cloudTime);
-        envRefreshed_ = seconds;
-    }
-
-    if (interior_) interiorMesh_.prepare(renderOrigin);
-    for (Skinned& c : characters_) c.prepare(renderOrigin);
-    for (auto& [key, v] : vehicles_) v.prepare(renderOrigin);
-    for (auto& [key, f] : fences_) f.prepare(renderOrigin);
-    const float aspect = float(width) / float(height);
-    const glm::mat4 viewProj = camera.proj(aspect) * camera.view();
-    const std::array<glm::mat4, shadow::kCascades> shadowMatrix =
-        drawShadows(camera, aspect, renderOrigin);
-    glViewport(0, 0, width, height);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, hdrFbo_.get());
-    glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
-    glDepthFunc(GL_GREATER);
-    const float clearDepth = 0.0f;
-    glClearNamedFramebufferfv(hdrFbo_.get(), GL_DEPTH, 0, &clearDepth);
-
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_CULL_FACE);
-    for (const gl::Program* p : {&pbrSolid_, &pbrDepth_, &pbr_})
-        setPbrFrame(*p, camera, viewProj, shadowMatrix, cloudTime, glm::vec2(float(o.x), float(o.y)));
-    glBindTextureUnit(8, skyBake_.cloudMap());
-    glBindTextureUnit(1, shadowMap_.get());
-    glBindTextureUnit(15, shadowOpacity_.get());
-    glBindTextureUnit(2, skyBake_.envMap());
-    glBindTextureUnit(3, materials_.albedo());
-    glBindTextureUnit(4, materials_.detail());
-    glBindTextureUnit(9, materials_.leaves());
-    glBindTextureUnit(6, impostors_.albedo());
-    glBindTextureUnit(7, impostors_.normal());
-    drawMeshes(pbr_, viewProj, 0, renderOrigin, true, lodTint);
-    glDisable(GL_CULL_FACE);                                      
-
-    glDepthFunc(GL_GEQUAL);
-    glDepthMask(GL_FALSE);
-    glUseProgram(sky_.get());
-    setMat4(sky_, "uInvViewProj", glm::inverse(viewProj));
-    setVec3(sky_, "uCameraPos", camera.pos);
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glDepthMask(GL_TRUE);
-    glDepthFunc(GL_GREATER);
-    glDisable(GL_DEPTH_TEST);
-    gpuTimer_.mark(kGpuSky);
-
-    ocean_.copyDepth(hdrFbo_.get(), {width, height});
-    ocean_.draw(viewProj, camera.pos, o, float(seconds), cloudTime,
-                skyBake_.envMap(), emptyVao_.get(), boatWake_);
-    const auto drawTransparent = [&] {
-        drawAlpha(viewProj, renderOrigin, lodTint);
-        markers_.draw(viewProj, renderOrigin, seconds, emptyVao_.get());
-        particles_.draw(camera.view(), viewProj, renderOrigin, camera.pos, Camera::kNear, camera.far(), ocean_.depth(), emptyVao_.get());
+        if (name == "pbr_instanced.vert")
+            return "#version 460 core\n#define PBR_INSTANCED\n#include \"pbr.vert\"\n";
+        if (name == "shadow_instanced.vert")
+            return "#version 460 core\n#define PBR_INSTANCED\n#include \"shadow.vert\"\n";
+        if (name == "character.vert" || name == "character_shadow.vert") {
+            std::string source = "#version 460 core\n#define PBR_GPU_SKIN\n#define PBR_CHARACTER_SKIN\n";
+            return source + (name == "character.vert" ? "#include \"pbr.vert\"\n" : "#include \"shadow.vert\"\n");
+        }
+        return load(name);
     };
-    constexpr float kCloudBase = 1200.0f;                  
-    const bool underClouds = camera.pos.y < kCloudBase;
-    if (!underClouds) drawTransparent();
-    gpuTimer_.mark(kGpuOcean);
-
-    clouds_.draw(hdrFbo_.get(), {width, height}, glm::inverse(viewProj), camera.pos, glm::vec2(o),
-                 cloudTime, ocean_.depth(), skyBake_.cloudMap(), emptyVao_.get());
-    if (underClouds) drawTransparent();
-    gpuTimer_.mark(kGpuClouds);
-    glDepthFunc(GL_LESS);
-    glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glUseProgram(tonemap_.get());
-    glUniform2f(glGetUniformLocation(tonemap_.get(), "uHealth"), healthGrade_, deathFade_);
-    glBindTextureUnit(0, hdrColor_.get());
-    glBindVertexArray(emptyVao_.get());
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glBindVertexArray(0);
-    gpuTimer_.mark(kGpuTonemap);
+    const auto fragment = expandIncludes("pbr_vulkan.frag", pbrLoad, log);
+    if (!vertex || !fragment) throw std::runtime_error(log);
+    const auto pair = vk::compileProgram(*vertex, *fragment, log);
+    if (!pair) {
+        if (!b.pipeline) throw std::runtime_error(log);
+        std::fprintf(stderr, "%s\n", log.c_str());
+        return;
+    }
+    const std::array attributes{vk::kPackedAttributes[0], vk::kPackedAttributes[1], vk::kPackedAttributes[2], vk::kPackedAttributes[3], vk::kPackedAttributes[4]};
+    vk::PipelineInfo opaqueInfo{
+        appSceneTarget().renderPass(), b.bindings->layout(), pair.vertex, pair.fragment,
+        std::span(&vk::kPackedBinding, 1), attributes, true
+    };
+    opaqueInfo.cullMode = VK_CULL_MODE_BACK_BIT;
+    auto pipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), opaqueInfo);
+    {
+        const auto backup = expandIncludes("pbr_ground_backup.frag", pbrLoad, log);
+        if (!backup) throw std::runtime_error(log);
+        const auto shaders = vk::compileProgram(*vertex, *backup, log);
+        if (!shaders) throw std::runtime_error(log);
+        b.groundBackupPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), {
+            appSceneTarget().renderPass(), b.bindings->layout(), shaders.vertex, shaders.fragment,
+            std::span(&vk::kPackedBinding, 1), attributes, true
+        });
+    }
+    const auto instanceSource = expandIncludes("pbr_instanced.vert", pbrLoad, log);
+    if (!instanceSource) throw std::runtime_error(log);
+    const auto instances = vk::compileProgram(*instanceSource, *fragment, log);
+    if (!instances) throw std::runtime_error(log);
+    constexpr std::array plantBindings{vk::kPackedBinding, VkVertexInputBindingDescription{
+        1, sizeof(gen::Instance), VK_VERTEX_INPUT_RATE_INSTANCE}};
+    const std::array plantAttributes{attributes[0], attributes[1], attributes[2], attributes[3], attributes[4],
+        VkVertexInputAttributeDescription{6, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(gen::Instance, pos)},
+        VkVertexInputAttributeDescription{7, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(gen::Instance, tint)}};
+    b.plantPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), {
+        appSceneTarget().renderPass(), b.bindings->layout(), instances.vertex, instances.fragment,
+        plantBindings, plantAttributes, true
+    });
+    b.initAlpha(pbrLoad, *vertex, *instanceSource, plantBindings, attributes, plantAttributes);
+    const auto shadowVertex = expandIncludes("shadow.vert", load, log);
+    const auto shadowFragment = expandIncludes("shadow.frag", load, log);
+    if (!shadowVertex || !shadowFragment) throw std::runtime_error(log);
+    const auto shadowShaders = vk::compileProgram(*shadowVertex, *shadowFragment, log);
+    if (!shadowShaders) throw std::runtime_error(log);
+    const std::array shadowAttributes{attributes[0], attributes[1], attributes[2], attributes[4]};
+    const auto makeShadowPipeline = [&](const vk::ShaderProgram& shaders,
+                                        std::span<const VkVertexInputBindingDescription> streams,
+                                        std::span<const VkVertexInputAttributeDescription> inputs) {
+        vk::PipelineInfo info{b.shadows[0]->renderPass(), b.bindings->layout(), shaders.vertex, shaders.fragment,
+                              streams, inputs, true};
+        info.depthBias = {-2.0f, -1.5f}; // Push casters farther away in the reversed-Z shadow map.
+        return vk::GraphicsPipeline::create(appGraphicsContext().device(), info);
+    };
+    b.shadowPipeline = makeShadowPipeline(shadowShaders, std::span(&vk::kPackedBinding, 1), shadowAttributes);
+    const auto plantShadow = expandIncludes("shadow_instanced.vert", pbrLoad, log);
+    if (!plantShadow) throw std::runtime_error(log);
+    const auto plantShadowShaders = vk::compileProgram(*plantShadow, *shadowFragment, log);
+    if (!plantShadowShaders) throw std::runtime_error(log);
+    const std::array plantShadowAttributes{shadowAttributes[0], shadowAttributes[1], shadowAttributes[2],
+        shadowAttributes[3], plantAttributes[5], plantAttributes[6]};
+    b.plantShadowPipeline = makeShadowPipeline(plantShadowShaders, plantBindings, plantShadowAttributes);
+    const auto characterVertex = expandIncludes("character.vert", pbrLoad, log);
+    const auto characterShadowVertex = expandIncludes("character_shadow.vert", pbrLoad, log);
+    if (!characterVertex || !characterShadowVertex) throw std::runtime_error(log);
+    const auto character = vk::compileProgram(*characterVertex, *fragment, log);
+    if (!character) throw std::runtime_error(log);
+    const auto characterShadow = vk::compileProgram(*characterShadowVertex, *shadowFragment, log);
+    if (!characterShadow) throw std::runtime_error(log);
+    constexpr std::array skinBindings{vk::kPackedBinding, Backend::kSkinBinding};
+    const std::array skinAttributes{attributes[0], attributes[1], attributes[2], attributes[3], attributes[4],
+                                    Backend::kSkinJoints, Backend::kSkinWeights};
+    const std::array skinShadowAttributes{shadowAttributes[0], shadowAttributes[1], shadowAttributes[2],
+                                          shadowAttributes[3], Backend::kSkinJoints, Backend::kSkinWeights};
+    auto skinInfo = opaqueInfo;
+    skinInfo.vertex = character.vertex;
+    skinInfo.fragment = character.fragment;
+    skinInfo.bindings = skinBindings;
+    skinInfo.attributes = skinAttributes;
+    b.skinPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), skinInfo);
+    b.skinShadowPipeline = makeShadowPipeline(characterShadow, skinBindings, skinShadowAttributes);
+    const auto skyVertex = expandIncludes("fullscreen.vert", load, log);
+    const auto skyFragment = expandIncludes("sky.frag", load, log);
+    if (!skyVertex || !skyFragment) throw std::runtime_error(log);
+    const auto skyShaders = vk::compileProgram(*skyVertex, *skyFragment, log);
+    if (!skyShaders) throw std::runtime_error(log);
+    vk::PipelineInfo skyInfo{appSceneTarget().renderPass(), b.bindings->layout(),
+                             skyShaders.vertex, skyShaders.fragment, {}, {}, true};
+    skyInfo.depthCompare = VK_COMPARE_OP_GREATER_OR_EQUAL;
+    skyInfo.writeDepth = false;
+    b.skyPipeline = vk::GraphicsPipeline::create(appGraphicsContext().device(), skyInfo);
+    b.bakeMaterials(load);
+    b.initEffects(load);
+    b.initOcean(load);
+    b.marchPipeline.reset();
+    b.blurPipeline.reset();
+    b.upPipeline.reset();
+    b.pipeline = std::move(pipeline);
+    b.shadowTime = -1.0;
 }
+
+void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, double seconds, double cloudSeconds) {
+    auto& b = *backend_;
+    if (width <= 0 || height <= 0) return;
+    b.updateEffects(camera, seconds);
+    b.size = {width, height};
+    b.stats.meshes.fill(0);
+    b.stats.triangles.fill(0);
+    b.stats.plants.fill(0);
+    b.stats.total = int(b.cells.size() + b.far.size());
+    const auto eye = camera.precisePosition();
+    const auto cell = grid::cellAt(eye.x, eye.z);
+    const auto gridOrigin = grid::cellOrigin(cell);
+    const glm::dvec3 origin(gridOrigin.x, 0.0, gridOrigin.y);
+    const glm::vec3 localEye(eye - origin);
+    b.updateFarCoverage({eye.x, eye.z});
+    b.updateCoverage(eye);
+    auto projection = camera.proj(float(width) / float(height));
+    projection[1][1] *= -1.0f;
+    const auto effectsViewProj = projection * camera.viewRotation();
+    const auto viewProj = glm::translate(effectsViewProj, -localEye);
+    const auto visible = cull::frustum(viewProj, true);
+    const glm::vec2 lens(float(width) / float(height), camera.fovY);
+    const auto forward = camera.forward();
+    const bool reusableShadow = b.shadowTime >= 0.0 && seconds >= b.shadowTime && seconds - b.shadowTime < 1.0 / 30.0
+        && b.shadowLens == lens && b.shadowOrigin == origin && glm::distance(b.shadowEye, localEye) < .3f
+        && glm::dot(b.shadowForward, forward) > .9999f && b.trees.farDistance() < gen::kTreeFar * .98f;
+    const bool refreshShadows = b.shadowTime < 0.0 || (!(b.debugOff & Renderer::kNoShadows) && !reusableShadow);
+    auto cascades = b.cachedCascades;
+    if (refreshShadows) {
+        cascades = shadow::fitCascades(localEye, forward, camera.fovY, lens.x);
+        if (b.distanceScale < 1.0f)
+            cascades.back() = shadow::fitCascade(localEye, forward, camera.fovY, lens.x,
+                shadow::kSplits[shadow::kCascades - 1], shadow::kSplits.back() * b.distanceScale);
+        const glm::mat4 clipToVulkan{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -.5f, 0, 0, 0, .5f, 1};
+        for (auto& cascade : cascades) cascade.viewProj = clipToVulkan * cascade.viewProj;
+    }
+    auto prepare = [&b, origin, cascades, localEye, forward, lens, seconds, refreshShadows](VkCommandBuffer commands) {
+        b.bindings->reset();
+        b.recordCoverage(commands);
+        if (const auto depth = appSceneTarget().depthSnapshot(); depth != b.lastSceneDepth) {
+            b.writeTexture(5, b.shadowSampler, depth);
+            b.writeTexture(11, b.shadowSampler, depth);
+            b.lastSceneDepth = depth;
+            b.writeTexture(5, b.shadowSampler, depth, b.upSet);
+        }
+        const auto size = appSceneTarget().extent();
+        b.size = {int(size.width), int(size.height)};
+        b.prepareCloudTargets();
+        b.prepareAlphaTargets();
+        if (b.gpuQueries) vkCmdResetQueryPool(commands, b.gpuQueries, 0, 2 * Renderer::kGpuSections);
+        b.queriesReady = true;
+        if (refreshShadows) {
+            b.drawShadows(commands, cascades, origin, localEye, forward, lens);
+            b.cachedCascades = cascades;
+            b.shadowOrigin = origin;
+            b.shadowEye = localEye;
+            b.shadowForward = forward;
+            b.shadowLens = lens;
+            b.shadowTime = seconds;
+        }
+    };
+    auto drawGeometry = [&b, localEye, origin, cell, viewProj, visible, cascades,
+                         forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
+                                                           const std::function<void()>& begin = [] {}) {
+        const bool alpha = phase >= 0;
+        const bool backup = phase == kGroundBackup;
+        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, 0.0f});
+        vk::DrawUniforms uniforms{};
+        uniforms.uInvViewProj = glm::inverse(viewProj);
+        uniforms.uCameraPos = localEye;
+        if (!alpha && !backup) b.timestamp(commands, Renderer::kGpuScene, false);
+        if (backup) b.timestamp(commands, Renderer::kGpuGroundBackup, false);
+        const auto& pipeline = backup ? b.groundBackupPipeline :
+            alpha ? b.alphaMesh : b.pipeline;
+        pipeline->bind(commands, appSceneTarget().extent());
+        uniforms.uAlphaPass = alpha;
+        uniforms.uAlphaPhase = phase;
+        vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, b.bindings->layout(),
+                                0, 1, &b.shadowSet, 0, nullptr);
+        uniforms.uViewProj = viewProj;
+        glm::mat4 bias(1.0f);
+        bias[0][0] = bias[1][1] = 0.5f;
+        bias[3][0] = bias[3][1] = 0.5f;
+        for (int i = 0; i < shadow::kCascades; ++i) {
+            uniforms.uShadowMatrix[i].value = bias * cascades[i].viewProj;
+            uniforms.uShadowTexel[i].value = cascades[i].texelWorld;
+            uniforms.uShadowFar[i].value = shadow::kSplits[i + 1] * (i + 1 == shadow::kCascades ? b.distanceScale : 1.0f);
+        }
+        uniforms.uCameraForward = forward;
+        uniforms.uRenderOrigin = {float(origin.x), float(origin.z)};
+        uniforms.uDrawDistanceScale = b.vegetationScale;
+        uniforms.uParkAtlasLayers = b.parkLayers;
+        for (std::size_t level = 0; level < b.farOrigins.size(); ++level)
+            uniforms.uFarTileOrigins[level].value = b.farOrigins[level];
+        for (std::size_t i = 0; i < b.irradiance.size(); ++i)
+            uniforms.uSkySH[i].value = b.irradiance[i];
+        uniforms.uDebugOff = b.debugOff;
+        uniforms.uModel = glm::mat4(1.0f);
+        uniforms.uTime = b.light.light;
+        uniforms.uCloudTime = float(cloudSeconds);
+        uniforms.uEye = localEye;
+        uniforms.uMaterial = -1;
+        uniforms.uFenceHoleCount = int(std::min(b.fenceHoles.size(), kFenceHoles));
+        for (int i = 0; i < uniforms.uFenceHoleCount; ++i) {
+            const auto& hole = b.fenceHoles[i];
+            uniforms.uFenceHoles[2 * i].value = {glm::vec3(hole.a - origin), 0.0f};
+            uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
+        }
+
+        const auto drawMeshes = [&](const auto& meshes, int transitionSide) {
+            uniforms.uSkipGround = transitionSide == 1;
+            for (const auto& [key, item] : meshes) {
+                (void)key;
+                if (item.mesh->count() == 0) continue;
+                const bool distant = transitionSide < 0;
+                const bool farAlpha = (phase <= 1 && item.samplesFarFade) || item.samplesNearFade;
+                if (alpha && (distant ? !farAlpha : phase != transitionSide)) continue;
+                const auto first = alpha && !distant && !item.fadeStart ? item.mesh->translucentOffset() : 0u;
+                if (first == item.mesh->count()) continue;
+                uniforms.uOffset = glm::vec3(item.origin - origin);
+                if (!cull::visible(visible, item.bounds.offset(uniforms.uOffset))) continue;
+                uniforms.uTint = lodTint ? kLodTint[std::clamp(item.lod, 0, 2)] : glm::vec3(1);
+                if (transitionSide < 0) {
+                    uniforms.uFarTileLevel = item.lod;
+                    uniforms.uFarMask.z = item.lod + 1;
+                }
+                uniforms.uTransitionSide = item.fadeStart ? transitionSide : -1;
+                float weight = item.fadeStart ? float(std::clamp((b.now - *item.fadeStart) / b.kFadeSeconds, 0.0, 1.0))
+                                              : 1.0f;
+                if (item.replacesFar && transitionSide == 0) weight = std::floor(weight * 255.0f) / 255.0f;
+                uniforms.uFieldProxyWeight = item.replacesFar && !distant && transitionSide == 0 ? 1.0f - weight : 0.0f;
+                uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
+                b.bindings->bind(commands, uniforms);
+                begin();
+                item.mesh->draw(commands, first, item.mesh->count() - first);
+                if (!alpha && !backup) {
+                    ++b.stats.meshes[0];
+                    b.stats.triangles[0] += item.mesh->count() / 3;
+                }
+            }
+        };
+        if (!backup) {
+            drawMeshes(b.cells, 0);
+            drawMeshes(b.leaving, 1);
+        }
+        uniforms.uFarMask = {b.coverageOrigin - glm::ivec2(cell.x, cell.z), 1};
+        drawMeshes(b.far, -1);
+        if (backup) {
+            b.timestamp(commands, Renderer::kGpuGroundBackup, true);
+            return;
+        }
+        uniforms.uFarMask.z = 0;
+        uniforms.uFarTileLevel = -1;
+        uniforms.uCellOpacity = 1.0f;
+        uniforms.uTransitionSide = -1;
+        const auto drawActor = [&](const Backend::ActorDraw& actor) {
+            const auto first = alpha ? actor.mesh->translucentOffset() : 0u;
+            if (first == actor.mesh->count()) return;
+            uniforms.uOffset = glm::vec3(actor.origin - origin);
+            uniforms.uModel = actor.transform;
+            uniforms.uTint = actor.tint;
+            uniforms.uTintCarPaintOnly = actor.carPaintOnly;
+            b.bindings->bind(commands, uniforms);
+            begin();
+            actor.mesh->draw(commands, first, actor.mesh->count() - first);
+            if (!alpha) b.stats.triangles[0] += actor.mesh->count() / 3;
+        };
+        if (phase <= 0) {
+            for (const auto& actor : b.actors) drawActor(actor);
+            for (const auto& actor : b.fences) drawActor(actor);
+            if (b.interior) drawActor(*b.interior);
+        }
+        uniforms.uModel = glm::mat4(1.0f);
+        uniforms.uTint = glm::vec3(1);
+        uniforms.uTintCarPaintOnly = false;
+        uniforms.uBendCount = int(std::min(b.bends.size(), uniforms.uBendAt.size()));
+        for (int i = 0; i < uniforms.uBendCount; ++i) {
+            uniforms.uBendAt[i].value = {glm::vec3(b.bends[i].base - origin), b.bends[i].height};
+            uniforms.uBendBy[i].value = b.bends[i].by;
+        }
+        if (!alpha) {
+            b.skinPipeline->bind(commands, appSceneTarget().extent());
+            b.drawCharacters(commands, visible, origin, uniforms, false);
+        }
+        b.drawVegetation(commands, visible, localEye, origin, uniforms, phase, begin);
+        if (!alpha) {
+            b.skyPipeline->bind(commands, appSceneTarget().extent());
+            b.bindings->bind(commands, uniforms);
+            vkCmdDraw(commands, 3, 1, 0, 0);
+            b.timestamp(commands, Renderer::kGpuScene, true);
+        }
+    };
+    const bool backup = b.nearFading || !b.leaving.empty()
+        || std::any_of(b.far.begin(), b.far.end(), [](const auto& entry) { return entry.second.samplesFarFade; });
+    std::function<void(VkCommandBuffer)> drawBackup;
+    if (backup) drawBackup = [drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, kGroundBackup); };
+    queueScene([drawGeometry](VkCommandBuffer commands) { drawGeometry(commands, -1); },
+       b.health, b.fade, std::move(prepare), std::move(drawBackup),
+       [&b, viewProj, effectsViewProj, localEye, origin, seconds, cloudSeconds, right = camera.right(),
+        up = glm::cross(camera.right(), camera.forward()), far = camera.far()](VkCommandBuffer commands) {
+           b.timestamp(commands, Renderer::kGpuOverlay, false);
+           b.drawAlphaComposite(commands);
+           b.drawOcean(commands, viewProj, localEye, {origin.x, origin.z}, seconds, cloudSeconds);
+           b.drawEffects(commands, effectsViewProj, right, up, far, false);
+           b.drawClouds(commands, glm::inverse(viewProj), localEye);
+           b.drawEffects(commands, effectsViewProj, right, up, far, true);
+           b.timestamp(commands, Renderer::kGpuOverlay, true);
+       },
+       [&b, drawGeometry, viewProj, localEye, origin, cloudSeconds](VkCommandBuffer commands) {
+           b.timestamp(commands, Renderer::kGpuAlphaLayers, false);
+           for (std::size_t phase = 0; phase < b.alphaTargets.size(); ++phase) {
+               b.alphaNeedsClear[phase] = b.alphaTargets[phase]->recordSparse(commands, b.alphaNeedsClear[phase],
+                   [&](const std::function<void()>& begin) { drawGeometry(commands, int(phase), begin); });
+           }
+           b.timestamp(commands, Renderer::kGpuAlphaLayers, true);
+           b.renderCloudTargets(commands, glm::inverse(viewProj), localEye,
+                                {float(origin.x), float(origin.z)}, float(cloudSeconds));
+       }, [&b](VkCommandBuffer commands, bool end) { b.timestamp(commands, Renderer::kGpuOutput, end); });
+}
+
+void Renderer::collectGpuTimes() { backend_->collectGpuTimes(); }
+glm::ivec2 Renderer::sceneSize() const { return backend_->size; }
+const Renderer::Stats& Renderer::stats() const { return backend_->stats; }
+const TreeDetail& Renderer::treeDetail() const { return backend_->trees; }
+float Renderer::drawDistanceScale() const { return backend_->distanceScale; }
+bool Renderer::busy() const { return !backend_->pending.empty(); }
+int Renderer::uploadsQueued() const { return int(backend_->pending.size()); }
+bool Renderer::fadingCells() const { return backend_->nearFading || !backend_->leaving.empty(); }
+void Renderer::setHealthGrade(float health, float fade) { backend_->health = health; backend_->fade = fade; }
+void Renderer::setDaylight(const dayclock::Light& light) { backend_->light = light; }
+
+void Renderer::setPlazaHeight(double) {}

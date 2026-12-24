@@ -31,6 +31,7 @@ struct CropField {
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn);
 
 struct TerrainSurface;
+void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid::CellCoord cell);
 void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
                const TerrainSurface& surface);
                                                                                         

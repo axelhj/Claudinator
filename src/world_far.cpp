@@ -104,8 +104,16 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
 
 }              
 
+std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
+    if (!plan.farmland(p)) return std::nullopt;
+    const auto farm = plan.farmAt(p);
+    const auto crop = town::cropOf(farm, farm.fieldOf(p));
+    if (crop == town::Crop::Pasture) return std::nullopt;
+    constexpr glm::vec3 grass{0.11f, 0.156f, 0.056f};
+    return town::cropColour(crop) / grass;
+}
+
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
-    constexpr glm::vec3 kGrass{0.11f, 0.156f, 0.056f};
     forest = gen::canopyCoverage(plan, p);
     if (pitch > 64.0) {
                                                                              
@@ -116,11 +124,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
         forest /= 6.0f;
     }
     glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
-    if (plan.farmland(p)) {
-        const town::Farm f = plan.farmAt(p);
-        const town::Crop c = town::cropOf(f, f.fieldOf(p));
-        if (c != town::Crop::Pasture) tint = town::cropColour(c) / kGrass;
-    }
+    if (const auto crop = farCropTint(plan, p)) tint = *crop;
     if (plan.island().nearRiver(p, 48.0))
         tint *= gen::riverbankTint(plan.island().watershed(), p, plan.island().ground(p));
     return tint;

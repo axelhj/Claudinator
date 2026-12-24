@@ -17,6 +17,17 @@ void require(VkResult result, const char* operation) {
                                  + std::to_string(result) + ")");
 }
 
+std::uint32_t findMemoryType(VkPhysicalDevice device, std::uint32_t compatibleTypes,
+                             VkMemoryPropertyFlags required) {
+    VkPhysicalDeviceMemoryProperties properties{};
+    vkGetPhysicalDeviceMemoryProperties(device, &properties);
+    for (std::uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
+        const auto flags = properties.memoryTypes[i].propertyFlags;
+        if ((compatibleTypes & (1u << i)) && (flags & required) == required) return i;
+    }
+    throw std::runtime_error("No Vulkan memory type supports the required properties");
+}
+
 namespace {
 
 bool hasExtension(const std::vector<VkExtensionProperties>& extensions, const char* name) {
@@ -123,6 +134,9 @@ void Context::initialize(SDL_Window* window) {
     queueInfo.queueCount = 1;
     queueInfo.pQueuePriorities = &priority;
 
+    VkPhysicalDeviceFeatures available{}, enabled{};
+    vkGetPhysicalDeviceFeatures(physicalDevice_, &available);
+    dualSourceBlend_ = enabled.dualSrcBlend = available.dualSrcBlend;
     const char* swapchain = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     VkDeviceCreateInfo deviceInfo{};
     deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -130,6 +144,7 @@ void Context::initialize(SDL_Window* window) {
     deviceInfo.pQueueCreateInfos = &queueInfo;
     deviceInfo.enabledExtensionCount = 1;
     deviceInfo.ppEnabledExtensionNames = &swapchain;
+    deviceInfo.pEnabledFeatures = &enabled;
     require(vkCreateDevice(physicalDevice_, &deviceInfo, nullptr, &device_), "vkCreateDevice");
     vkGetDeviceQueue(device_, queueFamily_, 0, &queue_);
 }

@@ -11,6 +11,9 @@ namespace vk {
 
 void require(VkResult result, const char* operation);
 
+std::uint32_t findMemoryType(VkPhysicalDevice device, std::uint32_t compatibleTypes,
+                             VkMemoryPropertyFlags required);
+
 class Context {
 public:
     // The SDL Vulkan window must outlive the context.
@@ -24,6 +27,7 @@ public:
     VkSurfaceKHR surface() const { return surface_; }
     VkPhysicalDevice physicalDevice() const { return physicalDevice_; }
     VkDevice device() const { return device_; }
+    bool dualSourceBlend() const { return dualSourceBlend_; }
     VkQueue queue() const { return queue_; }
     std::uint32_t queueFamily() const { return queueFamily_; }
 
@@ -37,6 +41,7 @@ private:
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue queue_ = VK_NULL_HANDLE;
     std::uint32_t queueFamily_ = 0;
+    bool dualSourceBlend_ = false;
 };
 
 } // namespace vk

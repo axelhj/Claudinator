@@ -29,8 +29,17 @@ layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 3) uniform sampler2DArray uAlbedo;
 layout(binding = 4) uniform sampler2DArray uDetail;
 const float kEnvMaxLod = 6.0;
+#ifdef PBR_VULKAN_CASCADES
+layout(binding = 1) uniform sampler2DShadow uShadowMap;
+layout(binding = 16) uniform sampler2DShadow uShadowMapFar;
+layout(binding = 15) uniform sampler2D uShadowOpacity;
+layout(binding = 17) uniform sampler2D uShadowOpacityFar;
+#else
 layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
+#endif
+#ifndef PBR_VULKAN_CASCADES
 layout(binding = 15) uniform sampler2DArray uShadowOpacity;
+#endif
 layout(location = 0) out vec4 oColor;
 float sampleCascade(int i, vec3 pos, vec3 n) {
     vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
@@ -39,8 +48,20 @@ float sampleCascade(int i, vec3 pos, vec3 n) {
     for (int y = -1; y <= 1; y += 2)
         for (int x = -1; x <= 1; x += 2) {
             vec2 uv = p.xy + vec2(x, y) * (0.75 * texel);
+#ifdef PBR_VULKAN_CASCADES
+            if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1))) || p.z <= 0.0 || p.z >= 1.0)
+                lit += 1.0;
+            else {
+                float stored = i == 0 ? texture(uShadowMap, vec3(uv, p.z)) :
+                                        texture(uShadowMapFar, vec3(uv, p.z));
+                float opacity = i == 0 ? texture(uShadowOpacity, uv).r :
+                                         texture(uShadowOpacityFar, uv).r;
+                lit += mix(1.0, stored, opacity);
+            }
+#else
             float opacity = texture(uShadowOpacity, vec3(uv, float(i))).r;
             lit += mix(1.0, texture(uShadowMap, vec4(uv, float(i), p.z)), opacity);
+#endif
         }
     return lit * 0.25;
 }
@@ -133,8 +154,9 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "indoor.glsl"
 #include "bark.glsl"
 #include "window_shading.glsl"
+#include "pbr_coverage.glsl"
 void shadeMain() {
-    if (uGroundOnly && vMaterial != kGroundMaterial) discard;
+    if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) fragmentAlpha *= 0.5;
     if (uInteriorDoor.w > 0.0) {
@@ -145,32 +167,14 @@ void shadeMain() {
             abs(dot(p.xz, f)) < uInteriorPlane.w) discard;
     }
     if (vWindowId == 0x7FFFE130u) {
+#ifdef PBR_ALPHA_TARGET
+        discard;
+#endif
         oColor = vec4(indoorLook(vMaterial, vColor, normalize(vNormal), vWorldPos, vUv), 1.0);
         return;
     }
 #endif
-    vec2 sampleAt = vWorldPos.xz;
-    if (uFarMask.z > 0 && vMaterial == kGroundMaterial) {
-        float side = 2048.0 * exp2(2.0 * float(uFarMask.z - 1));
-        sampleAt = clamp(sampleAt, uOffset.xz + 0.125, uOffset.xz + side - 0.125);
-    }
-    if (uGroundBackup) {
-        if (vMaterial != kGroundMaterial || texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard;
-    } else fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, vMaterial == kGroundMaterial);
-    fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
-    if (vMaterial == kGroundMaterial) {
-        if (uFadeMode == 2 || uFadeMode == 4) discard;
-    } else fragmentAlpha *= lodOpacity(vFade) * uCellOpacity;
-    if (uFarMask.z != 0 && !uGroundBackup) {
-        ivec2 c = ivec2(floor(sampleAt / 256.0)) - uFarMask.xy;
-        if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, textureSize(uFarCells, 0)))) {
-            uint cover = texelFetch(uFarCells, c, 0).r;
-            if (vMaterial == kGroundMaterial && (cover & 256u) != 0u) discard;
-            cover &= 255u;
-            fragmentAlpha *= 1.0 - float(cover) / 255.0;
-            if (cover != 0u) fragmentPhase = 1 + max(farTilePhase, 0);
-        }
-    }
+    applyCoverage();
     if (vMaterial == kFenceMaterial) {
         if (fenceHole(vWindowId, vWorldPos)) discard;
         fragmentAlpha *= fenceOpacity(vWindowId, vUv);
@@ -247,42 +251,45 @@ void shadeMain() {
         oColor = vec4(nightLight(mix(water, fogRadiance(-v, length(uCameraPos - vWorldPos)), fog)), 1.0);
         return;
     }
-    vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
-    vec4 albedoRough = texture(uAlbedo, tc);
-    vec4 detail = texture(uDetail, tc);
-    vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);
-    tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));
-    vec3 n = normalize(cotangentFrame(geomN, vWorldPos, vUv) * tn);
-    float roughness = clamp(albedoRough.a, 0.04, 1.0);
-    float metallic = detail.a;
-    float occlusion = detail.b;
-    vec3 base = vColor * albedoRough.rgb * leafShade;
-    if (moss) base = vColor * leafShade;
-    if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);
-    if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;
-    if (vMaterial == kCropMaterial) {
-        float plant = clamp((albedoRough.g - 0.33) / 0.62, 0.0, 1.0);
-        base = mix(vec3(0.15, 0.115, 0.08) * (albedoRough.r / 0.42), vColor * albedoRough.rgb, plant);
-        vec3 rowDir = dFdy(vWorldPos) * dFdx(vUv).x - dFdx(vWorldPos) * dFdy(vUv).x;
-        rowDir.y = 0.0;
-        vec3 across = dot(rowDir, rowDir) > 1e-12 ? normalize(cross(rowDir, vec3(0.0, 1.0, 0.0))) : vec3(1.0, 0.0, 0.0);
-        float graze = abs(dot(v, across)) / max(v.y, 0.02);
-        float cover = smoothstep(0.0, 1.0, 0.45 * graze) * 0.85 + 0.15 * smoothstep(0.1, 0.02, v.y);
-        float dist = length(uCameraPos - vWorldPos);
-        cover *= smoothstep(15.0, 40.0, dist);
-        cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));
-        float growth = terrainNoise((vWorldPos.xz + uRenderOrigin) / 11.0);
-        float tone = mix(0.73, 1.02, growth) * mix(0.85, 1.0, max(dot(geomN, kSunDir), 0.0));
-        base = mix(base, vColor * tone, cover);
-        occlusion = mix(occlusion, 0.85, cover);
-        n = normalize(mix(n, geomN, cover));
-    }
+    vec3 base, n;
+    float roughness, occlusion, metallic = 0.0;
     if (vMaterial == kGroundMaterial) {
         TerrainSurface t = terrainSurface(vWorldPos, geomN, vUv, vColor, uFarMask.z);
         base = t.albedo;
         roughness = clamp(t.roughness, 0.04, 1.0);
         occlusion = t.occlusion;
         n = t.n;
+    } else {
+        vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
+        vec4 albedoRough = texture(uAlbedo, tc);
+        vec4 detail = texture(uDetail, tc);
+        vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);
+        tn.z = sqrt(max(1.0 - dot(tn.xy, tn.xy), 0.0));
+        n = normalize(cotangentFrame(geomN, vWorldPos, vUv) * tn);
+        roughness = clamp(albedoRough.a, 0.04, 1.0);
+        metallic = detail.a;
+        occlusion = detail.b;
+        base = vColor * albedoRough.rgb * leafShade;
+        if (moss) base = vColor * leafShade;
+        if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);
+        if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;
+        if (vMaterial == kCropMaterial) {
+            float plant = clamp((albedoRough.g - 0.33) / 0.62, 0.0, 1.0);
+            base = mix(vec3(0.15, 0.115, 0.08) * (albedoRough.r / 0.42), vColor * albedoRough.rgb, plant);
+            vec3 rowDir = dFdy(vWorldPos) * dFdx(vUv).x - dFdx(vWorldPos) * dFdy(vUv).x;
+            rowDir.y = 0.0;
+            vec3 across = dot(rowDir, rowDir) > 1e-12 ? normalize(cross(rowDir, vec3(0.0, 1.0, 0.0))) : vec3(1.0, 0.0, 0.0);
+            float graze = abs(dot(v, across)) / max(v.y, 0.02);
+            float cover = smoothstep(0.0, 1.0, 0.45 * graze) * 0.85 + 0.15 * smoothstep(0.1, 0.02, v.y);
+            float dist = length(uCameraPos - vWorldPos);
+            cover *= smoothstep(15.0, 40.0, dist);
+            cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));
+            float growth = terrainNoise((vWorldPos.xz + uRenderOrigin) / 11.0);
+            float tone = mix(0.73, 1.02, growth) * mix(0.85, 1.0, max(dot(geomN, kSunDir), 0.0));
+            base = mix(base, vColor * tone, cover);
+            occlusion = mix(occlusion, 0.85, cover);
+            n = normalize(mix(n, geomN, cover));
+        }
     }
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
     else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
@@ -322,9 +329,10 @@ void shadeMain() {
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
     const vec3 kWrap = vec3(0.5, 0.25, 0.18);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
-    float shadow = leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0;
-    if ((uDebugOff & 1u) != 0u) shadow = 1.0;
-    shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
+    float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
+        (leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
+    if (shadow > 0.0)
+        shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;
     float sheenRough = glass ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;

@@ -1,6 +1,7 @@
                                                                         
 #pragma once
 
+#include "png.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
 #include "gen/airfield.hpp"
@@ -18,7 +19,7 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     constexpr double kTownMapHalf = 8192.0;
     const town::Plan plan(frame);
     if (opt.watersheds)
-        return gl::writePng(opt.map, 1024, 1024, town::watershedMap(plan.island(), 1024).data());
+        return writeRgbPng(opt.map, 1024, 1024, town::watershedMap(plan.island(), 1024).data());
     std::vector<std::uint8_t> rgb = town::debugMap(plan, 1024, kTownMapHalf);
     missions::mapMissions(missions::generateMissions(plan), rgb, 1024, kTownMapHalf);
     const std::vector<std::uint8_t> region = town::debugMap(plan, 1024, 2.0 * kTownMapHalf);
@@ -27,8 +28,8 @@ inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     const auto named = [&](const char* tag) {
         return opt.map.substr(0, dot) + tag + (dot == std::string::npos ? "" : opt.map.substr(dot));
     };
-    return gl::writePng(opt.map, 1024, 1024, rgb.data()) && gl::writePng(named("-region"), 1024, 1024, region.data()) &&
-           gl::writePng(named("-world"), 1024, 1024, world.data());
+    return writeRgbPng(opt.map, 1024, 1024, rgb.data()) && writeRgbPng(named("-region"), 1024, 1024, region.data()) &&
+           writeRgbPng(named("-world"), 1024, 1024, world.data());
 }
 inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, bool warming) {
     const std::size_t budget = (warming ? 16u : 4u) << 20;                         
@@ -36,7 +37,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     const glm::dvec2 at(eye.x, eye.z);
     const double aboveGround = eye.y - std::max(0.0, world.island().ground(at));
     World::Changes changes = world.update(at, budget, warming, aboveGround,
-        [&renderer](grid::CellCoord cell) { return renderer.cellCoverageComplete(cell); });
+        [&renderer](grid::CellCoord cell) { return renderer.cellCoverageComplete(cell); }, renderer.drawDistanceScale());
     std::sort(changes.farUploads.begin(), changes.farUploads.end(),
               [](const FarMesh& a, const FarMesh& b) { return a.tile.level > b.tile.level; });
     std::sort(changes.farEvictions.begin(), changes.farEvictions.end(),
@@ -45,7 +46,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
     for (const world::FarTile& t : changes.farEvictions) renderer.evictFar(t.key());
     for (const grid::CellCoord c : changes.evictions) renderer.evictCell(c);
     for (CellMesh& m : changes.uploads)
-        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar);
+        renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at);
 }
 
@@ -293,7 +294,7 @@ inline void prepareView(Game& game, Renderer& renderer, Camera& camera, const vi
     camera.travelHalf = game.world.plan().bounds().half();
     views::placeView(camera, regionalView(game, view), island);
 }
-inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase) {
+inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, const views::View& view, bool station, bool warm, bool flyover, bool descent, bool timeStartup, town::Showcase showcase, float drawDistanceScale) {
     const auto started = std::chrono::steady_clock::now();
     const auto buildPeople = [seed = std::uint32_t(frame.worldSeed)] { return People(seed); };
     auto game = showcase == town::Showcase::None ? std::make_unique<Game>(frame, threads,
@@ -316,7 +317,7 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
         at = {p.x, p.z};
         height = warm ? 0.0 : p.y;
     }
-    game->world.update(at, 0, warm, height);                                                            
+    game->world.update(at, 0, warm, height, {}, drawDistanceScale);
     return game;
 }
 inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
@@ -331,7 +332,8 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
 }
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,
                          const Renderer& renderer, const Play* play) {
-    const bool shotOk = gl::saveScreenshot(path, w, h);
+    const auto pixels = readFramePixels(w, h);
+    const bool shotOk = !pixels.empty() && writeRgbPng(path, w, h, pixels.data());
     std::printf(shotOk ? "saved %s (%dx%d, frame %ld)\n"
                        : "FAILED to save %s (%dx%d, frame %ld)\n",
                 path.c_str(), w, h, frame);
@@ -345,7 +347,7 @@ inline bool captureScene(const std::string& path, int w, int h, long frame, cons
                 double(ws.bytes) / (1 << 20), rs.meshes[0], rs.plants[0],
                 double(rs.triangles[0]) * 1e-6,
                 double(rs.triangles[1] + rs.triangles[2]) * 1e-6);
-    std::printf("gpu plants %.2f ms, clouds %.2f ms, frame %.2f ms\n", rs.gpuMs[Renderer::kGpuPlants],
+    std::printf("gpu opaque scene %.2f ms, clouds %.2f ms, measured passes %.2f ms\n", rs.gpuMs[Renderer::kGpuScene],
                 rs.gpuMs[Renderer::kGpuClouds], std::accumulate(rs.gpuMs.begin(), rs.gpuMs.end(), 0.0f));
     if (play && play->insideBuilding()) std::printf("inside building\n");
     return shotOk;

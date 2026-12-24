@@ -4,10 +4,12 @@
 layout(location = 8) in uvec4 aJoints;
 layout(location = 9) in vec4 aWeights;
 layout(BUFFER_SET std430, binding = 0) readonly buffer SkinJoints { mat4 uJoints[]; };
+#ifndef PBR_CHARACTER_SKIN
 layout(BUFFER_SET std430, binding = 1) readonly buffer SkinTints { vec4 uSkinTints[]; };
+vec3 skinTint() { return uSkinTints[instanceIndex].rgb; }
+#endif
 
 bool skinned() { return uSkinBase >= 0; }
-vec3 skinTint() { return uSkinTints[instanceIndex].rgb; }
 
                                                                                                
                                                                                            

@@ -17,7 +17,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
-#include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
 #include <algorithm>
 #include <chrono>
@@ -31,10 +30,6 @@
 #ifndef TOWN_SHADER_DIR
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
-extern "C" {
-// __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
-// __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
-}
 namespace {
 using views::kViews;
 using views::View;
@@ -56,8 +51,7 @@ bool run(const Options& opt) {
     Teardown teardown;
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
-    startUi(window, teardown.context);
-    teardown.imgui = true;
+    startUi(window);
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;
@@ -65,12 +59,13 @@ bool run(const Options& opt) {
     if (menu.open) loading();
     const int threads = std::clamp(int(std::thread::hardware_concurrency()) - 2, 1, 6);
     const bool showImmediately = opt.flyover || !opt.shot.empty() || (opt.frames >= 0 && !opt.play);
-    const auto startGame = [threads, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately](town::RegionFrame frame, const View& pose, bool station = false) {
-        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup, showcase); });
+    const float drawDistanceScale = opt.shortDrawDistance ? 0.5f : 1.0f;
+    const auto startGame = [threads, drawDistanceScale, showImmediately, showcase = opt.showcase, fly = opt.flyover, descent = opt.descent, timeStartup = !showImmediately](town::RegionFrame frame, const View& pose, bool station = false) {
+        return std::async(std::launch::async, [=] { return warmGame(frame, threads, pose, station, !showImmediately, fly, descent, timeStartup, showcase, drawDistanceScale); });
     };
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;
-    if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
+    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
     std::unique_ptr<Game> game = finishGame(pending, loading); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
     setUp(*view);
@@ -117,6 +112,7 @@ bool run(const Options& opt) {
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FrameTimeReport gameplay;
+    float previousWorkMs = 0.0f;
     FadeCapture fadeCapture;
     auto path = flyoverPath(game->world.plan(), view->name, opt.descent);
     if (opt.fastFlyover) path.speed = 8000.0f;
@@ -198,7 +194,7 @@ bool run(const Options& opt) {
                 next->play.inheritInventory(play);
                 game = std::move(next);
                 renderer = Renderer();
-                if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
+                if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
                 setUp(*view);
                 game->arrive(game->mainStation(), camera);
                 speaker.with([](audio::Mixer& m) { m.stopAll(); });
@@ -211,16 +207,15 @@ bool run(const Options& opt) {
         const bool looking = captured || rightHeld;
         if (looking != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, looking);
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplSDL3_NewFrame();
-        ImGui::NewFrame();
+        beginUiFrame();
         const float dt = ImGui::GetIO().DeltaTime;
         const double now = double(SDL_GetTicks()) / 1000.0;
         play.setWaterTime(float(now));
         if (sceneVisible) stats.add(dt * 1000.0f);
-        if (opt.play && opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible) gameplay.add(dt * 1000, renderer.stats(), world.stats());
+        if (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible)
+            gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, presentationTiming());
         if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),
-                                    renderer, world, play);
+                                    renderer, world, play, previousWorkMs, presentationTiming());
         if (fly == Fly::Warmup) {
             path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;                         
@@ -294,6 +289,7 @@ bool run(const Options& opt) {
             feedRenderer(renderer, *game, playing, camera, float(now));
         }
         const bool loadingInitialFrame = !sceneVisible;
+        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
@@ -331,7 +327,7 @@ bool run(const Options& opt) {
                     game.reset();
                     renderer = Renderer();
                     auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
-                    if (!renderer.init(TOWN_SHADER_DIR, loading)) return false;
+                    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
                     game = finishGame(next, loading);
                     std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
                     setUp(*view);
@@ -355,38 +351,38 @@ bool run(const Options& opt) {
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        renderer.setDebugOff(opt.debugOff);
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);                                        
         renderer.setDaylight(dayclock::at(dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
+        previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
+        const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
+        const bool streetDone = street && street->done();
+        const bool mapReady = opt.act != "map" || game->map.captureReady();
+        const bool takeShot = !opt.shot.empty() && mapReady
+                           && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout);
+        if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();
+        presentWindow(window);
+        renderer.collectGpuTimes();
         if (opt.captureFades && fly == Fly::Flying) {
             if (opt.view == "warehouse-seam" || opt.view == "clouds-in") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        if (sceneVisible && !menu.open && (opt.shot.empty() || street))
-            renderer.updateTreeDetail(std::chrono::duration<float, std::milli>(
-                std::chrono::steady_clock::now() - workStarted).count(), dt);
-        const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);                          
-        const bool streetDone = street && street->done();
-        const bool mapReady = opt.act != "map" || game->map.captureReady();
-        if (!opt.shot.empty() && mapReady && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout)) {
+        if (takeShot) {
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr)
                      && (!opt.captureFades || fadeCapture.save(opt.shot));
             running = false;
         }
-        SDL_GL_SwapWindow(window);
         if (loadingInitialFrame) boot.scenePresented(playing && !menu.open, launched, initialStreaming);
         if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
     }
-    if (opt.play && opt.frames > 0) {
+    if (opt.frames > 0) {
         const auto size = renderer.sceneSize();
         std::printf("final scene %dx%d%c", size.x, size.y, 10);
-        std::printf("adaptive tree distances %.0f / %.0f m, canopy end %.0f m%c", renderer.treeDetail().nearDistance(),
-                    renderer.treeDetail().farDistance(), gen::kTreeCanopyEnd, 10);
-        gameplay.print("gameplay second half");
+        std::printf("draw-distance budget %.0f%%, trees %.0f / %.0f m, canopy end %.0f m%c", renderer.drawDistanceScale() * 100.0f, renderer.treeDetail().nearDistance() * renderer.drawDistanceScale(),
+                    renderer.treeDetail().farDistance() * renderer.drawDistanceScale(), gen::kTreeCanopyEnd * renderer.drawDistanceScale(), 10);
+        gameplay.print(opt.play ? "gameplay second half" : "view second half");
     }
     return shotOk && (!street || street->done());                                
 }
@@ -395,5 +391,10 @@ int main(int argc, char** argv) {
     const std::optional<Options> opt = parseArgs(argc, argv);
     if (!opt) return 1;
     if (opt->help) return 0;
-    return run(*opt) ? 0 : 1;
+    try {
+        return run(*opt) ? 0 : 1;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "%s\n", error.what());
+        return 1;
+    }
 }
