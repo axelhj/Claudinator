@@ -42,6 +42,7 @@ struct Graphics {
     bool captureRequested = false;
     bool rebuild = false;
     bool uncapped = false;
+    unsigned renderScale = 100;
     VkExtent2D requestedExtent{};
     std::array<float, 2> presentationMs{};
 };
@@ -80,7 +81,11 @@ void resize(SDL_Window* window) {
     g.tonemap.reset();
     g.swapchain.reset();
     g.swapchain = vk::Swapchain::create(*g.context, {unsigned(w), unsigned(h)}, g.uncapped);
-    const auto sceneExtent = g.swapchain->extent();
+    const auto drawable = g.swapchain->extent();
+    const auto scaled = [&](std::uint32_t size) {
+        return std::max(1u, std::uint32_t(std::uint64_t(size) * g.renderScale / 100));
+    };
+    const VkExtent2D sceneExtent{scaled(drawable.width), scaled(drawable.height)};
     if (!g.scene || g.scene->extent().width != sceneExtent.width || g.scene->extent().height != sceneExtent.height)
         g.scene = vk::SceneTarget::create(*g.context, sceneExtent, true);
     g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
@@ -158,6 +163,7 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     auto context = vk::Context::create(teardown.window);
     graphics = std::make_unique<Graphics>();
     graphics->context = std::move(context);
+    graphics->renderScale = opt.renderScale;
     graphics->uncapped = opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
     SDL_PumpEvents();
     resize(teardown.window);

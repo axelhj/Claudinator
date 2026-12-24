@@ -6,9 +6,11 @@
 
 layout(binding = 0) uniform sampler2D uHdr;
 
+layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
 
 layout(constant_id = 0) const bool kSrgbAttachment = false;
+layout(constant_id = 1) const bool kScaled = false;
 
                                                           
 vec3 acesFitted(vec3 c) {
@@ -51,10 +53,22 @@ vec3 linearToSrgb(vec3 c) {
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
+vec3 sceneColour(vec2 uv) {
+    if (!kScaled) return texelFetch(uHdr, ivec2(gl_FragCoord.xy), 0).rgb;
+    ivec2 size = textureSize(uHdr, 0);
+    vec2 sampleAt = uv * vec2(size) - .5;
+    ivec2 lo = ivec2(floor(sampleAt)), hi = lo + 1;
+    vec2 f = fract(sampleAt);
+    lo = clamp(lo, ivec2(0), size - 1);
+    hi = clamp(hi, ivec2(0), size - 1);
+    vec3 top = mix(texelFetch(uHdr, lo, 0).rgb, texelFetch(uHdr, ivec2(hi.x, lo.y), 0).rgb, f.x);
+    vec3 bottom = mix(texelFetch(uHdr, ivec2(lo.x, hi.y), 0).rgb, texelFetch(uHdr, hi, 0).rgb, f.x);
+    return mix(top, bottom, f.y);
+}
+
 void main() {
-    ivec2 p = ivec2(gl_FragCoord.xy);
-    vec3 c = grade(acesFitted(texelFetch(uHdr, p, 0).rgb * kExposure));
-    vec2 uv = gl_FragCoord.xy / vec2(textureSize(uHdr, 0));
+    vec2 uv = vNdc * .5 + .5;
+    vec3 c = grade(acesFitted(sceneColour(uv) * kExposure));
     c *= 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 2.0;             
     float low = 1.0 - smoothstep(0.0, 0.4, uHealth.x);
     c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 0.82 * low);

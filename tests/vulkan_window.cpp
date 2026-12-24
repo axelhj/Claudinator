@@ -92,7 +92,9 @@ int main(int argc, char** argv) {
         SDL_PumpEvents();
         const auto swapchain = vk::Swapchain::create(*context, {320, 240});
         const auto ui = vk::Ui::create(window.get(), *context, *swapchain);
-        const auto scene = vk::SceneTarget::create(*context, swapchain->extent());
+        auto extent = swapchain->extent();
+        if (mode == "--scaled") extent = {extent.width * 3 / 5, extent.height * 3 / 5};
+        const auto scene = vk::SceneTarget::create(*context, extent);
         const auto tonemap = vk::TonemapPass::create(*context, *scene, *swapchain, loadProjectShader);
         pack::Mesh packed;
         packed.vertices.resize(3);

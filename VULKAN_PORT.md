@@ -1,6 +1,8 @@
 # Vulkan renderer
 
-The renderer uses the drawable's native pixel size. `--short-draw-distance`
+The renderer defaults to the drawable's native pixel size. Use `--render-scale 60`
+to render the scene at 60% of each drawable dimension, then upscale it before
+drawing the native-resolution HUD and menus. The option accepts 25–100%. `--short-draw-distance`
 brings cell and vegetation LOD transitions closer and shortens the outer shadow
 cascade. Both modes use the same material shading, glass, cloud and shadow
 passes. Far terrain continues to cover the horizon. During live play, sustained

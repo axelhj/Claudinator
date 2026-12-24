@@ -82,10 +82,15 @@ void TonemapPass::initialize(const Context& context, const SceneTarget& scene, c
     if (!fragment) throw std::runtime_error(log);
     const auto shaders = compileProgram(*vertex, *fragment, log);
     if (!shaders) throw std::runtime_error(log);
+    const VkBool32 scaled = scene.extent().width != swapchain.extent().width
+                         || scene.extent().height != swapchain.extent().height;
     const VkBool32 srgb = swapchain.format() == VK_FORMAT_B8G8R8A8_SRGB
                         || swapchain.format() == VK_FORMAT_R8G8B8A8_SRGB;
-    constexpr VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
-    const VkSpecializationInfo specialization{1, &entry, sizeof(srgb), &srgb};
+    constexpr std::array<VkSpecializationMapEntry, 2> entries{{
+        {0, 0, sizeof(VkBool32)}, {1, sizeof(VkBool32), sizeof(VkBool32)}
+    }};
+    const std::array flags{srgb, scaled};
+    const VkSpecializationInfo specialization{std::uint32_t(entries.size()), entries.data(), sizeof(flags), flags.data()};
     pipeline_ = GraphicsPipeline::create(device_, {
         swapchain.renderPass(), draws_->layout(), shaders.vertex, shaders.fragment, {}, {}, false, &specialization
     });

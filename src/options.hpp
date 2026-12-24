@@ -57,6 +57,7 @@ struct Options {
     bool help = false, shortDrawDistance = false;
     int mission = -1;                              
     long time = 60;                                                                               
+    unsigned renderScale = 100;
     unsigned debugOff = 0;                            
                                                                      
     bool menu() const { return !noMenu && shot.empty() && !flyover && frames < 0; }
@@ -67,7 +68,7 @@ inline constexpr const char* kUsage =
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,mullions,interior,painted  --short-draw-distance\n"
+    "  --off shadows,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -122,7 +123,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
         else if (a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
-                 a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time") {
+                 a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time" || a == "--render-scale") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
             bool ok = true;
@@ -144,6 +145,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--frames") ok = number(v, o.frames);
             else if (a == "--mission") ok = number(v, o.mission);
             else if (a == "--time") ok = number(v, o.time);
+            else if (a == "--render-scale") ok = number(v, o.renderScale) && o.renderScale >= 25 && o.renderScale <= 100;
             else if (a == "--view") o.view = v;
             else if (a == "--shot") o.shot = v;
             else if (a == "--map") o.map = v;
