@@ -189,9 +189,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     auto cascades = b.cachedCascades;
     if (refreshShadows) {
         cascades = shadow::fitCascades(localEye, forward, camera.fovY, lens.x);
-        if (b.distanceScale < 1.0f)
-            cascades.back() = shadow::fitCascade(localEye, forward, camera.fovY, lens.x,
-                shadow::kSplits[shadow::kCascades - 1], shadow::kSplits.back() * b.distanceScale);
         const glm::mat4 clipToVulkan{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -.5f, 0, 0, 0, .5f, 1};
         for (auto& cascade : cascades) cascade.viewProj = clipToVulkan * cascade.viewProj;
     }
@@ -245,7 +242,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         for (int i = 0; i < shadow::kCascades; ++i) {
             uniforms.uShadowMatrix[i].value = bias * cascades[i].viewProj;
             uniforms.uShadowTexel[i].value = cascades[i].texelWorld;
-            uniforms.uShadowFar[i].value = shadow::kSplits[i + 1] * (i + 1 == shadow::kCascades ? b.distanceScale : 1.0f);
+            uniforms.uShadowFar[i].value = shadow::kSplits[i + 1];
         }
         uniforms.uCameraForward = forward;
         uniforms.uRenderOrigin = {float(origin.x), float(origin.z)};

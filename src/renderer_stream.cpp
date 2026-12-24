@@ -8,10 +8,8 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     float gpuMs = 0.0f;
     for (float pass : b.stats.gpuMs) gpuMs += pass;
     b.trees.sample(std::min(cpuMs + gpuMs, 250.0f), std::min(seconds, .25f));
-    if (b.drawDistance.sample(seconds)) {
-        b.distanceScale = b.drawDistance.scale();
-        b.shadowTime = -1.0;
-    }
+    // Keep shadow coverage fixed as the scene draw-distance budget changes.
+    if (b.drawDistance.sample(seconds)) b.distanceScale = b.drawDistance.scale();
     const float step = std::clamp(seconds, 0.0f, .25f) * .35f;
     b.vegetationScale += std::clamp(b.distanceScale - b.vegetationScale, -step, step);
 }

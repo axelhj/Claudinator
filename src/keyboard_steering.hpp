@@ -17,7 +17,7 @@ inline float tapSteering(float speed, float wheelbase, float maxAngle) {
 class KeyboardSteering {
   public:
     void reset() { held_ = side_ = 0.0f; }
-    float update(float input, float speed, float wheelbase, float maxAngle, float dt, float current) {
+    float update(float input, float speed, float wheelbase, float maxAngle, float dt, float current, float limit = 1.0f) {
         input = std::clamp(input, -1.0f, 1.0f);
         dt = std::max(dt, 0.0f);
         const float side = input > 0.0f ? 1.0f : input < 0.0f ? -1.0f : 0.0f;
@@ -30,7 +30,7 @@ class KeyboardSteering {
         side_ = side;
         const float t = std::clamp((held_ - 0.1f) / 0.2f, 0.0f, 1.0f);
         const float precision = tapSteering(speed, wheelbase, maxAngle);
-        const float target = input * (precision + (1.0f - precision) * t * t * (3.0f - 2.0f * t));
+        const float target = input * std::min(limit, precision + (1.0f - precision) * t * t * (3.0f - 2.0f * t));
         const float change = (side == 0.0f ? 20.0f : 10.0f) * dt;
         return current + std::clamp(target - current, -change, change);
     }

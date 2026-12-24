@@ -66,6 +66,7 @@ void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::
 void Renderer::Backend::drawClouds(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye) {
     vk::DrawUniforms uniforms{};
     uniforms.uInvViewProj = invViewProj;
+    uniforms.uModel = glm::inverse(invViewProj);
     uniforms.uCameraPos = eye;
     upPipeline->bind(commands, appSceneTarget().extent());
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1, &upSet, 0, nullptr);

@@ -33,7 +33,11 @@ void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s);
 struct Ring {
     float z, cy, rx, ry, cx = 0.0f;
 };
-void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg = 14);
+struct Canopy {
+    float from, to;
+    Surface glass;
+};
+void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg = 14, const Canopy* canopy = nullptr);
                                                                         
 void wheel(Out& out, glm::vec3 c, float r, float w);
 

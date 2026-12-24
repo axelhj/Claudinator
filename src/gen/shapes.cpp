@@ -57,7 +57,7 @@ void rod(Out& out, glm::vec3 a, glm::vec3 b, float w, const Surface& s) {
 }
 
                                                                         
-void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg) {
+void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, const Canopy* canopy) {
     const auto point = [&](const Ring& r, int i) {
         const float a = kTwoPi * float(i) / float(seg);
         return glm::vec3(r.cx + r.rx * std::cos(a), r.cy + r.ry * std::sin(a), r.z);
@@ -77,8 +77,11 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg) {
             const glm::vec3 n[4] = {normal(k, i), normal(k, i + 1), normal(k + 1, i + 1), normal(k + 1, i)};
             const glm::vec3 axis(rings[k].cx, rings[k].cy, (rings[k].z + rings[k + 1].z) * 0.5f);
             const bool out_ = glm::dot(glm::cross(p[1] - p[0], p[2] - p[0]), (p[0] + p[2]) * 0.5f - axis) > 0.0f;
+            const float middleY = (p[0].y + p[1].y + p[2].y + p[3].y) * 0.25f;
+            const float sill = (rings[k].cy + rings[k + 1].cy) * 0.5f;
+            const bool pane = canopy && axis.z > canopy->from && axis.z < canopy->to && middleY > sill;
             for (const int j : out_ ? std::initializer_list<int>{0, 1, 2, 0, 2, 3} : std::initializer_list<int>{0, 2, 1, 0, 3, 2})
-                push(out, p[j], n[j], s);
+                push(out, p[j], n[j], pane ? canopy->glass : s);
         }
     for (const std::size_t k : {std::size_t(0), rings.size() - 1}) {
         const Ring& r = rings[k];

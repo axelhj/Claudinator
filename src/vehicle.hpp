@@ -50,6 +50,10 @@ inline float resistanceForce(const gen::CarSpec& spec, float speed, bool grounde
 inline float roadSteeringLimit(float speed, float wheelbase) {
     return std::clamp(std::atan(wheelbase * 9.0f / (speed * speed + 20.0f)) / .6f, .01f, 1.0f);
 }
+inline float roadKeySteeringLimit(float speed, float wheelbase) {
+    // Add a small tire slip angle to the steering angle for the target cornering acceleration.
+    return std::min(1.0f, roadSteeringLimit(speed, wheelbase) + 0.08f);
+}
 class Vehicle {
 public:
     static constexpr float kMaxSteer = 0.6f;                                        

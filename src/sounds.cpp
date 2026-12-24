@@ -76,7 +76,10 @@ void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
                      m.play(std::make_unique<audio::Birds>(seed())), m.play(std::make_unique<audio::Hum>(seed()))};
     }
     const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
-    const float levels[4] = {l.wind, l.surf, l.birds, l.hum};
+    const auto* aircraft = game.play.plane();
+    const float speedKph = aircraft ? glm::length(aircraft->velocity()) * 3.6f : 0.0f;
+    const float turbulence = glm::smoothstep(1000.0f, 1250.0f, speedKph);
+    const float levels[4] = {l.wind * (1.0f + 2.5f * turbulence), l.surf, l.birds, l.hum};
     for (std::size_t k = 0; k < 4; ++k)
         if (auto* a = static_cast<audio::Ambient*>(m.source(ambience_[k]))) a->set(levels[k]);
 }
@@ -110,15 +113,16 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
 
 void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     glm::dvec3 at(0.0);
-    float rpm = 0.0f, load = 0.0f, range = 300.0f;
+    float rpm = 0.0f, load = 0.0f, range = 300.0f, gain = 0.76f;
     if (const auto* aircraft = play.plane()) {
         const float throttle = aircraft->throttle();
         const auto& spec = aircraft->spec();
         const glm::vec3 source = aircraft->heli() ? spec.prop : spec.hullCentre;
         at = aircraft->worldPoint(source);
         rpm = aircraft->heli() ? 780.0f * throttle : 650.0f + 2150.0f * throttle;
-        load = std::abs(aircraft->power()) * (aircraft->heli() ? throttle : 1.0f);
+        load = std::max(std::abs(aircraft->power()), throttle * 0.65f);
         range = aircraft->heli() ? 440.0f : 650.0f;
+        gain = 1.2f + 0.65f * throttle;
     } else if (const auto* boat = play.boat(); boat && boat->kind() == gen::BoatKind::Motor) {
         at = boat->precisePosition() - glm::dvec3(boat->forward()) * 2.8;
         load = std::abs(boat->motorThrottle());
@@ -130,8 +134,9 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         pilotEngine_ = 0;
         return;
     }
-    if (!m.playing(pilotEngine_)) pilotEngine_ = m.play(std::make_unique<audio::Engine>(seed()), at, .76f, range);
+    if (!m.playing(pilotEngine_)) pilotEngine_ = m.play(std::make_unique<audio::Engine>(seed()), at, gain, range);
     m.move(pilotEngine_, at);
+    m.setGain(pilotEngine_, gain);
     if (auto* engine = as<audio::Engine>(m, pilotEngine_)) engine->set(rpm, load);
 }
 

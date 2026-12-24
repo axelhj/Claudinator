@@ -126,7 +126,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     const float bPillar = s.roofFront - 0.8f;
     const bool hasB = bPillar > s.roofRear + 0.15f;
     const float sideFrom = !s.rearGlass && hasB ? bPillar + 0.05f : s.roofRear - 0.36f * (s.roofRear - s.blBase),
-                sideTo = s.roofFront + 0.42f * (s.wsBase - s.roofFront);
+                sideTo = std::max(s.roofFront, s.wsBase - 0.12f);
 
                                                                                             
     std::vector<float> zs;

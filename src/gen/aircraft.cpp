@@ -1,6 +1,7 @@
 #include "gen/aircraft.hpp"
 
 #include "gen/shapes.hpp"
+#include "mesh.hpp"
 
 #include <array>
 #include <cmath>
@@ -15,6 +16,7 @@ const Surface kRed{Material::TrimPaint, {0.7f, 0.1f, 0.08f}};
 const Surface kNavy{Material::TrimPaint, {0.1f, 0.17f, 0.38f}};
 const Surface kGrey{Material::TrimPaint, {0.46f, 0.49f, 0.52f}};
 const Surface kGlass{Material::Glass, {0.25f, 0.3f, 0.36f}};
+const Surface kCanopyGlass{Material::CarGlass, {0.52f, 0.64f, 0.72f}};
 const Surface kDark{Material::Rubber, {0.12f, 0.12f, 0.12f}};
 const Surface kMetal{Material::Aluminum, {0.6f, 0.6f, 0.62f}};
 
@@ -29,7 +31,7 @@ CraftSpec craftSpec(Craft c) {
             s.nose = {0.0f, 0.0f, 5.0f}, s.mainL = {1.35f, 0.0f, -0.8f}, s.strut = 0.6f, s.wheelR = 0.35f;
             s.hullCentre = {0.0f, 1.75f, 0.0f}, s.hullHalf = {0.85f, 0.9f, 7.4f};
             s.wingCentre = {0.0f, 1.05f, -1.2f}, s.wingHalf = {6.7f, 0.15f, 1.6f};
-            s.door = {2.2f, 0.0f, 3.8f}, s.eye = {0.4f, 2.3f, 4.7f};
+            s.door = {2.2f, 0.0f, 3.8f}, s.eye = {0.32f, 2.36f, 4.7f};
             s.probes = {{0, 1.4f, 7.6f}, {0, 1.6f, -7.4f}, {6.7f, 1.25f, -2.3f}, {-6.7f, 1.25f, -2.3f}, {0, 0.83f, 0}, {0, 0.9f, -3.0f}};
             return s;
         case Craft::Fighter:
@@ -48,7 +50,7 @@ CraftSpec craftSpec(Craft c) {
             s.hullCentre = {0.0f, 1.4f, 0.2f}, s.hullHalf = {0.8f, 0.85f, 2.3f};
             s.wingCentre = {0.0f, 1.65f, -4.6f}, s.wingHalf = {0.25f, 0.3f, 2.3f};
             s.prop = {0.0f, 2.7f, 0.2f};
-            s.door = {1.9f, 0.0f, 0.8f}, s.eye = {0.35f, 1.8f, 1.1f};
+            s.door = {1.9f, 0.0f, 0.8f}, s.eye = {0.30f, 1.75f, 0.82f};
             s.probes = {{0, 1.0f, 2.6f}, {0, 1.75f, -7.0f}, {0.85f, 1.4f, 0.2f}, {-0.85f, 1.4f, 0.2f}, {0, 0.5f, 0.2f}};
             return s;
         default:           
@@ -56,7 +58,7 @@ CraftSpec craftSpec(Craft c) {
             s.hullCentre = {0.0f, 1.45f, -0.5f}, s.hullHalf = {0.55f, 0.6f, 4.0f};
             s.wingCentre = {0.0f, 2.2f, 0.05f}, s.wingHalf = {5.5f, 0.08f, 0.8f};
             s.prop = {0.0f, 1.25f, 3.5f};
-            s.door = {1.7f, 0.0f, 0.6f}, s.eye = {0.25f, 1.75f, 0.0f};
+            s.door = {1.7f, 0.0f, 0.6f}, s.eye = {0.25f, 1.83f, 0.0f};
             s.probes = {{0, 0.3f, 3.5f}, {0, 1.2f, -4.6f}, {5.5f, 2.2f, 0}, {-5.5f, 2.2f, 0}, {0, 0.8f, 1.6f}, {0, 0.95f, -2.0f}};
             return s;
     }
@@ -65,11 +67,12 @@ CraftSpec craftSpec(Craft c) {
 std::vector<Vertex> craftBody(Craft c) {
     Out out;
     switch (c) {
-        case Craft::Jet:
-            tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f}, {4.5f, 1.75f, 0.85f, 0.92f},
-                       {6.0f, 1.7f, 0.75f, 0.8f}, {7.1f, 1.6f, 0.45f, 0.42f}, {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 16);
-            hexa(out, {glm::vec3(0.66f, 2.0f, 6.3f), {0.66f, 2.0f, 5.2f}, {-0.66f, 2.0f, 5.2f}, {-0.66f, 2.0f, 6.3f},
-                       {0.5f, 2.5f, 5.55f}, {0.5f, 2.5f, 5.15f}, {-0.5f, 2.5f, 5.15f}, {-0.5f, 2.5f, 5.55f}}, kGlass);
+        case Craft::Jet: {
+            const Canopy canopy{4.36f, 6.40f, kCanopyGlass};
+            tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
+                       {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.81f, 0.9f},
+                       {6.4f, 1.67f, 0.63f, 0.59f}, {7.1f, 1.6f, 0.45f, 0.42f},
+                       {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 16, &canopy);
             for (int i = 0; i < 7; ++i)
                 for (const float x : {0.83f, -0.83f}) {
                     const float z = 4.0f - 0.95f * float(i);
@@ -85,27 +88,27 @@ std::vector<Vertex> craftBody(Craft c) {
             panel(out, {{0.0f, 2.4f}, {0.0f, 4.4f}, {-4.9f, -7.3f}, {-6.6f, -7.7f}, 0.2f, 0.14f, true}, kNavy, false);
             panel(out, {{0.0f, 4.35f}, {2.6f, 4.35f}, {-6.5f, -7.7f}, {-7.2f, -7.9f}, 0.12f, 0.08f}, kNavy);
             break;
-        case Craft::Fighter:
-            tube(out, {{-7.4f, 1.95f, 0.55f, 0.55f}, {-6.5f, 1.95f, 0.65f, 0.62f}, {-4.5f, 1.95f, 0.85f, 0.75f}, {2.5f, 1.95f, 0.85f, 0.75f},
-                       {4.8f, 2.0f, 0.55f, 0.6f}, {6.5f, 1.95f, 0.35f, 0.35f}, {7.6f, 1.95f, 0.06f, 0.06f}}, kGrey, 16);
+        }
+        case Craft::Fighter: {
+            const Canopy canopy{2.63f, 5.25f, kCanopyGlass};
+            tube(out, {{-7.4f, 1.95f, 0.55f, 0.55f}, {-6.5f, 1.95f, 0.65f, 0.62f}, {-4.5f, 1.95f, 0.85f, 0.75f},
+                       {2.63f, 1.95f, 0.81f, 0.75f}, {3.04f, 1.95f, 0.65f, 1.04f}, {4.0f, 1.95f, 0.61f, 1.02f},
+                       {5.25f, 1.99f, 0.48f, 0.54f}, {6.5f, 1.95f, 0.35f, 0.35f},
+                       {7.6f, 1.95f, 0.06f, 0.06f}}, kGrey, 16, &canopy);
             tube(out, {{-7.9f, 1.95f, 0.5f, 0.5f}, {-7.3f, 1.95f, 0.56f, 0.56f}}, kMetal, 14);
-            hexa(out, {glm::vec3(0.45f, 2.4f, 5.4f), {0.45f, 2.4f, 2.4f}, {-0.45f, 2.4f, 2.4f}, {-0.45f, 2.4f, 5.4f},
-                       {0.3f, 2.95f, 4.4f}, {0.3f, 2.95f, 3.0f}, {-0.3f, 2.95f, 3.0f}, {-0.3f, 2.95f, 4.4f}}, kGlass);
             hexa(out, {glm::vec3(0.5f, 1.0f, 3.2f), {0.5f, 1.0f, 0.5f}, {-0.5f, 1.0f, 0.5f}, {-0.5f, 1.0f, 3.2f},
                        {0.5f, 1.45f, 3.2f}, {0.5f, 1.45f, 0.5f}, {-0.5f, 1.45f, 0.5f}, {-0.5f, 1.45f, 3.2f}}, kDark);
             panel(out, {{0.0f, 1.85f}, {4.75f, 1.8f}, {2.6f, -4.6f}, {-2.6f, -3.9f}, 0.25f, 0.08f}, kGrey);
             panel(out, {{0.0f, 2.6f}, {0.0f, 4.8f}, {-2.8f, -6.6f}, {-5.4f, -7.0f}, 0.2f, 0.12f, true}, kGrey, false);
             panel(out, {{0.0f, 1.85f}, {2.8f, 1.85f}, {-5.0f, -7.3f}, {-6.2f, -7.4f}, 0.1f, 0.06f}, kGrey);
             break;
+        }
         case Craft::Heli: {
             const Surface blue{Material::TrimPaint, {0.12f, 0.3f, 0.62f}};
-            tube(out, {{-2.3f, 1.55f, 0.3f, 0.35f}, {-1.6f, 1.45f, 0.7f, 0.75f}, {-0.5f, 1.4f, 0.82f, 0.88f}, {1.0f, 1.35f, 0.8f, 0.85f},
-                       {1.9f, 1.2f, 0.68f, 0.7f}, {2.5f, 1.05f, 0.4f, 0.42f}, {2.75f, 1.0f, 0.08f, 0.1f}}, kWhite, 16);
-            hexa(out, {glm::vec3(0.72f, 0.75f, 2.45f), {0.84f, 1.2f, 1.6f}, {-0.84f, 1.2f, 1.6f}, {-0.72f, 0.75f, 2.45f},
-                       {0.62f, 1.55f, 2.35f}, {0.7f, 2.05f, 1.2f}, {-0.7f, 2.05f, 1.2f}, {-0.62f, 1.55f, 2.35f}}, kGlass);
-            for (const float x : {0.86f, -0.86f})                                   
-                hexa(out, {glm::vec3(x - 0.05f, 1.45f, 1.2f), {x - 0.05f, 1.45f, -0.6f}, {x + 0.05f, 1.45f, -0.6f}, {x + 0.05f, 1.45f, 1.2f},
-                           {x * 0.95f - 0.05f, 2.0f, 1.0f}, {x * 0.95f - 0.05f, 2.0f, -0.5f}, {x * 0.95f + 0.05f, 2.0f, -0.5f}, {x * 0.95f + 0.05f, 2.0f, 1.0f}}, kGlass);
+            const Canopy canopy{-0.57f, 2.5f, kCanopyGlass};
+            tube(out, {{-2.3f, 1.55f, 0.3f, 0.35f}, {-1.6f, 1.45f, 0.7f, 0.75f}, {-0.57f, 1.4f, 0.82f, 0.85f},
+                       {0.45f, 1.36f, 0.82f, 0.85f}, {1.0f, 1.3f, 0.8f, 0.83f}, {2.5f, 1.05f, 0.4f, 0.42f},
+                       {2.75f, 1.0f, 0.08f, 0.1f}}, kWhite, 16, &canopy);
             tube(out, {{-1.6f, 1.05f, 0.72f, 0.12f}, {1.3f, 1.05f, 0.72f, 0.12f}}, blue, 12);
             tube(out, {{-7.0f, 1.75f, 0.1f, 0.12f}, {-4.0f, 1.65f, 0.18f, 0.2f}, {-2.2f, 1.6f, 0.3f, 0.3f}}, blue, 12);
             hexa(out, {glm::vec3(0.5f, 2.0f, 0.9f), {0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, -1.4f}, {-0.5f, 2.0f, 0.9f},
@@ -119,17 +122,50 @@ std::vector<Vertex> craftBody(Craft c) {
             }
             break;
         }
-        default:           
-            tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-1.0f, 1.42f, 0.48f, 0.55f}, {0.2f, 1.45f, 0.6f, 0.65f},
-                       {1.6f, 1.45f, 0.6f, 0.65f}, {2.6f, 1.3f, 0.55f, 0.55f}, {3.3f, 1.25f, 0.42f, 0.4f}}, kWhite, 14);
-            hexa(out, {glm::vec3(0.58f, 1.7f, 1.5f), {0.58f, 1.7f, -0.6f}, {-0.58f, 1.7f, -0.6f}, {-0.58f, 1.7f, 1.5f},
-                       {0.52f, 2.16f, 0.85f}, {0.52f, 2.16f, -0.35f}, {-0.52f, 2.16f, -0.35f}, {-0.52f, 2.16f, 0.85f}}, kGlass);
-            panel(out, {{0.0f, 2.2f}, {5.5f, 2.25f}, {0.85f, -0.75f}, {0.75f, -0.55f}, 0.16f, 0.1f}, kWhite);
-            panel(out, {{5.0f, 2.22f}, {5.5f, 2.25f}, {0.8f, -0.68f}, {0.75f, -0.55f}, 0.18f, 0.12f}, kRed);              
+        default: {
+            const Canopy canopy{-0.55f, 1.68f, kCanopyGlass};
+            tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-0.55f, 1.45f, 0.52f, 0.61f},
+                       {0.65f, 1.45f, 0.6f, 0.69f}, {1.68f, 1.36f, 0.6f, 0.43f}, {2.6f, 1.3f, 0.55f, 0.43f},
+                       {3.3f, 1.25f, 0.42f, 0.4f}}, kWhite, 14, &canopy);
+            constexpr float tipStart = 5.0f / 5.5f;
+            const glm::vec2 tipSection(5.0f, glm::mix(2.2f, 2.25f, tipStart));
+            const glm::vec2 tipChord = glm::mix(glm::vec2(0.85f, -0.75f), glm::vec2(0.75f, -0.55f), tipStart);
+            const float tipThickness = glm::mix(0.16f, 0.1f, tipStart);
+            panel(out, {{0.0f, 2.2f}, tipSection, {0.85f, -0.75f}, tipChord, 0.16f, tipThickness}, kWhite);
+            panel(out, {tipSection, {5.5f, 2.25f}, tipChord, {0.75f, -0.55f}, tipThickness, 0.1f}, kRed);
             for (const float x : {1.0f, -1.0f}) rod(out, {x * 0.5f, 1.0f, 0.1f}, {x * 2.7f, 2.12f, 0.1f}, 0.04f, kWhite);
             panel(out, {{0.0f, 1.6f}, {1.7f, 1.6f}, {-3.6f, -4.6f}, {-3.8f, -4.5f}, 0.08f, 0.06f}, kWhite);
             panel(out, {{0.0f, 1.75f}, {0.0f, 2.85f}, {-3.3f, -4.65f}, {-4.1f, -4.75f}, 0.1f, 0.08f, true}, kRed, false);
             break;
+        }
+    }
+
+    const auto spec = craftSpec(c);
+    const auto eye = spec.eye;
+    const float panelZ = eye.z + 0.62f;
+    const float panelWidth = spec.hullHalf.x * 0.63f;
+    MeshBuilder cockpit(out);
+    cockpit.surface = kDark;
+    cockpit.box({0.0f, eye.y - 0.29f, panelZ}, {panelWidth, 0.13f, 0.12f});
+    cockpit.surface = kGrey;
+    cockpit.box({0.0f, eye.y - 0.175f, panelZ - 0.018f}, {panelWidth, 0.016f, 0.134f});
+    for (int i = -1; i <= 1; ++i) {
+        const glm::vec3 centre(eye.x * 0.5f + float(i) * 0.095f, eye.y - 0.25f, panelZ - 0.124f);
+        const auto point = [centre](float angle, float radius) {
+            return centre + glm::vec3(std::cos(angle), std::sin(angle), 0.0f) * radius;
+        };
+        constexpr int segments = 16;
+        for (int segment = 0; segment < segments; ++segment) {
+            constexpr float step = 2.0f * std::numbers::pi_v<float> / segments;
+            const float a = float(segment) * step, b = a + step;
+            const glm::vec3 inside = centre + glm::vec3(0, 0, 1), inset(0, 0, 0.001f);
+            tri(out, centre, point(a, 0.037f), point(b, 0.037f), inside, kGrey);
+            tri(out, centre - inset, point(a, 0.031f) - inset, point(b, 0.031f) - inset, inside, kDark);
+        }
+        cockpit.surface = i == 0 ? kRed : kWhite;
+        const glm::vec3 front(0, 0, 0.004f);
+        tri(out, centre + glm::vec3(-0.002f, 0, 0) - front, centre + glm::vec3(0.002f, 0, 0) - front,
+            point(1.35f + float(i) * 0.4f, 0.022f) - front, centre, cockpit.surface);
     }
     return out;
 }

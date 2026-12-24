@@ -189,7 +189,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
     if (in.keys) {
-        const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_);
+        const float keyLock = in.handbrake ? 1.0f : roadKeySteeringLimit(speed, spec_.wheelbase);
+        const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
         if (in.asphalt) steer_ = roadSteer;
         else steer_ += (want * limit - steer_) * response;
     } else {

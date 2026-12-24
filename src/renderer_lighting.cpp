@@ -284,7 +284,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             // Project the visible receivers into light space. Leave room for cascade blending,
             // PCF taps and the small camera motion allowed while reusing a shadow map.
             const float near = shadow::kSplits[i] * (i == 0 ? 1.0f : .85f);
-            const float farDepth = shadow::kSplits[i + 1] * (i + 1 == shadow::kCascades ? distanceScale : 1.0f);
+            const float farDepth = shadow::kSplits[i + 1];
             const auto corners = shadow::sliceCorners(localEye, forward, lens.y, lens.x, near, farDepth);
             glm::vec2 lo(1.0f), hi(-1.0f);
             for (const auto& position : corners) {

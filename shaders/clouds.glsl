@@ -3,8 +3,7 @@
                                                                                             
                                                                                     
 
-const float kCloudBase = 1200.0;            
-const float kCloudTop = 3100.0;                                    
+#include "cloud_layer.glsl"
 const float kCloudTile = 24000.0;                                          
 const vec2 kCloudWind = vec2(7.0, 2.5);        
 const float kCloudExtinction = 0.012;                                
@@ -71,14 +70,8 @@ float cloudShadow(vec3 p, float seconds) {
                                                      
 vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT) {
                                           
-    float t0 = 0.0, t1 = maxT;
-    if (abs(dir.y) > 1e-4) {
-        float a = (kCloudBase - origin.y) / dir.y, b = (kCloudTop - origin.y) / dir.y;
-        t0 = max(min(a, b), 0.0);
-        t1 = min(max(a, b), maxT);
-    } else if (origin.y < kCloudBase || origin.y > kCloudTop) {
-        return vec4(0.0, 0.0, 0.0, 1.0);
-    }
+    vec2 layer = cloudLayerInterval(origin.y, dir.y);
+    float t0 = layer.x, t1 = min(layer.y, maxT);
     float farStart = t0 + kCloudMarch - 700.0;
     float farEnd = min(t1, t0 + kCloudFarMarch);
     t1 = min(t1, t0 + kCloudMarch);

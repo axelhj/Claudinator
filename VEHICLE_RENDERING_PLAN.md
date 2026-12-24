@@ -1,8 +1,7 @@
 # Vehicle and rendering follow-up
 
-1. **Render scale and clouds.** Add a scene render-scale option with native HUD
-   and menu rendering. Compare opaque and fading tree LODs against the cloud
-   depth limit. Track the cloud-shadow coordinates and inputs through an
+1. **Clouds.** Compare opaque and fading tree LODs against the cloud depth
+   limit. Track the cloud-shadow coordinates and inputs through an
    adaptive draw-distance change from a moving street camera.
    The current cloud ray limit samples opaque depth. The tree transition
    passes carry separate depth, so check both when reproducing the overlap.

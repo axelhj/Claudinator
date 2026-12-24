@@ -138,7 +138,13 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel) {
                                                                                                
     m.surface = kDash;
     const float dashLow = s.belt - 0.32f;
-    m.box({0.0f, (dashLow + s.belt) * 0.5f, (c.dash + s.wsBase) * 0.5f}, {inner, (s.belt - dashLow) * 0.5f, (s.wsBase - c.dash) * 0.5f});
+    const float dashTop = s.belt - 0.025f;
+    const float dashFront = s.wsBase - 0.04f;
+    const float dashWidth = std::min({sectionAt(s, c.dash).halfWidth,
+                                      sectionAt(s, (c.dash + dashFront) * 0.5f).halfWidth,
+                                      sectionAt(s, dashFront).halfWidth}) - kInset - 0.02f;
+    m.box({0.0f, (dashLow + dashTop) * 0.5f, (c.dash + dashFront) * 0.5f},
+          {dashWidth, (dashTop - dashLow) * 0.5f, (dashFront - c.dash) * 0.5f});
     m.box({c.seatX, s.belt + 0.04f, c.dash + 0.13f}, {0.17f, 0.04f, 0.12f});
     m.box({0.0f, dashLow - 0.12f, c.dash + 0.08f}, {0.13f, 0.12f, 0.1f});
     const float consoleTop = std::min(c.seatTop - 0.06f, dashLow - 0.06f);
