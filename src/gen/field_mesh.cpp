@@ -68,6 +68,27 @@ bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& po
 
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
+    // A parcel crossing this cell can reach at most two field diagonals
+    // beyond its edge. Expand the local segment list only when needed.
+    constexpr double gap=town::kArterialWidth*.5+3.;
+    double margin=0.;
+    std::vector<std::pair<P2,P2>> highways;
+    const auto gather=[&](double reach) {
+        if (reach<=margin) return;
+        margin=std::max(400.,reach*1.5);
+        highways.clear();
+        const auto& net=plan.roads();
+        for (std::size_t ri=0;ri<net.roads.size();++ri) {
+            const auto& road=net.roads[ri];
+            if (road.hood>=0 || !net.near(ri,(o+mx)*.5,margin+.5*grid::kCellSize)) continue;
+            for (std::size_t k=1;k<road.pts.size();++k) {
+                const auto a=road.pts[k-1],b=road.pts[k];
+                if (glm::any(glm::greaterThan(glm::min(a,b),mx+margin)) ||
+                    glm::any(glm::lessThan(glm::max(a,b),o-margin))) continue;
+                highways.emplace_back(a,b);
+            }
+        }
+    };
     const int i0 = int(std::floor(o.x / town::kFarmPitch)) - 1, i1 = int(std::floor(mx.x / town::kFarmPitch)) + 1;
     const int j0 = int(std::floor(o.y / town::kFarmPitch)) - 1, j1 = int(std::floor(mx.y / town::kFarmPitch)) + 1;
     for (int fj = j0; fj <= j1; ++fj)
@@ -91,9 +112,12 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
                     if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
                                                                                         
+                    gather(glm::length(ph-pl)+gap);
                     const auto suitable = [&](P2 q) {
-                        return plan.farmland(q) && plan.farmAt(q) == f &&
-                            town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * .5 + 3.0;
+                        for (const auto& [x,y] : highways)
+                            if (town::segmentDistance(q,x,y)<=gap) return false;
+                        // Ownership only needs the nearest site, not its contour.
+                        return town::farmAt(plan.island().seed(),q)==f && plan.farmland(q);
                     };
                     if (!suitable(centre)) continue;
                     // Trace each radial boundary back to the last arable strip.

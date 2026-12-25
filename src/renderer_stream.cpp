@@ -139,18 +139,26 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
             auto instances = vk::UploadBuffer::create(appGraphicsContext(), item.plants.bytes(),
                                                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             instances->write(std::as_bytes(std::span(item.plants.data)));
+            cull::Aabb plantBounds;
             for (const auto& group : item.plants.groups) {
                 const bool tree = gen::hasImpostor(group.model);
-                for (int detail = tree ? 0 : lod; detail < (tree ? gen::kPlantLods : lod + 1); ++detail) {
+                const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
+                const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
+                for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
                     const auto modelKey = std::pair(group.model, detail);
                     if (!b.plantModels.contains(modelKey)) {
                         const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail));
                         b.plantModels.emplace(modelKey, Backend::PlantModel{
                             vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
                     }
+                    const auto& model = b.plantModels.at(modelKey);
+                    if (!model.mesh->count()) continue;
+                    const auto bounds = model.instanceBounds(group);
+                    plantBounds.min = glm::min(plantBounds.min, bounds.min);
+                    plantBounds.max = glm::max(plantBounds.max, bounds.max);
                 }
             }
-            b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y},
+            b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y}, plantBounds,
                 item.plants.groups, std::move(instances), lod});
         } else {
             b.plants.erase(key);

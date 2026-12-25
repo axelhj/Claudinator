@@ -17,7 +17,7 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
 void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum,
                                       glm::vec3 eye, glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase,
                                       const std::function<void()>& begin) {
-    const float band = 35.0f * vegetationScale;
+    const float band = 42.0f * vegetationScale;
     const bool alpha = phase >= 0;
     const float near = trees.nearDistance() * vegetationScale;
     const float far = trees.farDistance() * vegetationScale;
@@ -26,10 +26,13 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
     (alpha ? alphaPlant : plantPipeline)->bind(commands, appSceneTarget().extent());
     const auto drawSet = [&](const auto& batches, const auto& geometry, bool outgoing) {
         for (const auto& [key, plant] : batches) {
+            const auto offsetToEye = glm::vec3(plant.origin - origin);
+            const auto bounds = plant.bounds.offset(offsetToEye);
+            if (!cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f})) continue;
             const auto& cell = geometry.at(key);
             const float incoming = cell.fadeStart ? float(std::clamp((now - *cell.fadeStart) / kFadeSeconds, 0.0, 1.0)) : 1.0f;
             const float visibility = outgoing ? 1.0f - incoming : incoming;
-            uniforms.uOffset = glm::vec3(plant.origin - origin);
+            uniforms.uOffset = offsetToEye;
             const VkBuffer instances = plant.instances->handle();
             constexpr VkDeviceSize offset = 0;
             vkCmdBindVertexBuffers(commands, 1, 1, &instances, &offset);
@@ -37,7 +40,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);
-                if (visibility <= 0.0f || (!tree && phase >= 0 && phase != int(outgoing))) continue;
+                if (visibility <= 0.0f || (!tree && phase > 1)) continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);
                 uniforms.uTreeStream = tree && cell.fadeStart
@@ -46,9 +49,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (!cull::visible(frustum, bounds.offset(uniforms.uOffset))) continue;
                 const glm::vec2 lo(group.lo.x, group.lo.z), hi(group.hi.x, group.hi.z);
                 const float distance = glm::length(eyeXZ - glm::clamp(eyeXZ, lo, hi));
-                const float end = glm::length(glm::max(glm::abs(eyeXZ - lo), glm::abs(eyeXZ - hi)));
                 const bool crop = group.model == gen::Model::CropStalks || group.model == gen::Model::CropHead;
-                const bool shrub = group.model >= gen::Model::BushA && group.model <= gen::Model::PalmettoB;
+                const bool shrub = gen::shrub(group.model);
                 if ((gen::isGrass(group.model) && distance > (crop ? 250.0f : gen::kGrassFar))
                     || (shrub && distance > 450.0f)
                     || (tree && glm::distance(localEye, glm::clamp(localEye, group.lo, group.hi)) >= gen::kTreeCanopyEnd * vegetationScale))
@@ -85,6 +87,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (!mesh.count()) return;
                     const auto modelBounds = model.instanceBounds(group, bendMargin);
                     if (!cull::visible(frustum, modelBounds.offset(uniforms.uOffset))) return;
+                    if (alpha && !tree && phase != (mode ? int(mode == 2) : int(outgoing))) return;
                     if (alpha && tree) {
                         const int first = mode == 2 ? 1 : 0;
                         if ((mode == 0 && !atlas) || phase < first || phase > first + int(atlas || mode == 5)) return;
@@ -96,26 +99,55 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                                 glm::abs(localEye - modelBounds.max))) < gen::kTreeCanopyStart * vegetationScale) return;
                         }
                     }
-                    const auto first = alpha && mode == 0 && uniforms.uCellOpacity >= .999f ? mesh.translucentOffset() : 0u;
+                    // Impostors contain a side quad followed by a top quad. Each
+                    // transparent phase consumes just one of these two views.
+                    auto first = alpha && mode == 0 && uniforms.uCellOpacity >= .999f ? mesh.translucentOffset() : 0u;
+                    auto count = mesh.count() - first;
+                    if (atlas && mesh.count() == 12) {
+                        if (alpha) {
+                            first = phase == (mode == 2 ? 1 : 0) ? 0u : 6u;
+                            count = 6;
+                        } else {
+                            const auto run = glm::distance(eyeXZ, glm::clamp(eyeXZ, lo, hi));
+                            const auto rise = std::max(0.f, localEye.y - modelBounds.min.y);
+                            if (3.f * rise * rise < run * run) count = 6;
+                        }
+                    }
                     if (first == mesh.count()) return;
                     uniforms.uMidTree = tree && lod == 1;
                     uniforms.uFadeMode = mode;
-                    uniforms.uFadeRange = mode == 0 ? glm::vec2(0.0f) : glm::vec2(edge - band, edge + band);
+                    uniforms.uFadeRange = mode == 0 ? glm::vec2(0.0f) : glm::vec2(edge - (tree ? band : 16.f), edge + (tree ? band : 16.f));
                     bindings->bind(commands, uniforms);
                     begin();
-                    mesh.draw(commands, first, mesh.count() - first, group.count, group.first);
+                    mesh.draw(commands, first, count, group.count, group.first);
                     if (!alpha) {
                         stats.plants[0] += group.count;
-                        stats.triangles[0] += static_cast<long long>(mesh.count() / 3) * group.count;
+                        stats.triangles[0] += static_cast<long long>(count / 3) * group.count;
                     }
                 };
                 if (!tree) {
-                    draw(plant.lod, 0, 0.0f);
+                    // A loaded cell can extend hundreds of metres behind its near
+                    // edge. Cull in 3D and submit cheap shrub/prop meshes out there.
+                    const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
+                    const bool prop = gen::smallProp(group.model);
+                    if ((prop && range>340.f) || (shrub && range>450.f)) continue;
+                    if (prop) uniforms.uPlantVisibility = {255.f,340.f};
+                    if (!prop && !shrub) {
+                        draw(plant.lod, 0, 0.f);
+                        continue;
+                    }
+                    // Both meshes use the same per-instance eye distance, independent of cell LOD.
+                    const float end = glm::length(glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi)));
+                    const float edge = shrub ? 90.f : 72.f;
+                    if (range < edge + 16.f) draw(0, end > edge - 16.f ? 1 : 0, edge);
+                    if (end > edge - 16.f) draw(1, range < edge + 16.f ? 2 : 0, edge);
                     continue;
                 }
-                const bool detailed = distance < near + band;
-                const bool medium = end > near - band && distance < far + band;
-                const bool coarse = end > far - band;
+                const float treeDistance = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
+                const float treeEnd = glm::length(glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi)));
+                const bool detailed = treeDistance < near + band;
+                const bool medium = treeEnd > near - band && treeDistance < far + band;
+                const bool coarse = treeEnd > far - band;
                 if (detailed) draw(0, medium ? 1 : 0, near);
                 if (medium) draw(1, detailed && coarse ? 5 : detailed ? 2 : coarse ? 1 : 0, coarse ? far : near);
                 if (coarse) draw(2, medium ? 2 : 0, far);

@@ -6,7 +6,6 @@
 #include <limits>
 #include <numbers>
 #include <unordered_set>
-
 namespace town {
 
 namespace {

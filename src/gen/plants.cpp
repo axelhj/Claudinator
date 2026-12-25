@@ -84,15 +84,15 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         std::vector<Vertex> medium;
         const plant::Brush bark{Material::Bark, {1, 1, 1}, m >= Model::PineA ? 1u : m >= Model::PalmA ? 2u : 0u};
         const float radius = m == Model::LiveOakA || m == Model::LiveOakB ? 0.25f : 0.23f;
-        plant::tube(medium, {0, -0.4f, 0}, {0, stemHeight, 0}, radius, radius * 0.2f, 8, bark);
+        plant::tube(medium, {0, -0.4f, 0}, {0, stemHeight, 0}, radius, radius * 0.2f, 5, bark);
         // Bake the shade beneath the crown into the two trunk rings.
         for (Vertex& v : medium) v.color *= v.pos.y > 0.0f ? 0.62f : 0.80f;
         for (const Vertex& v : detailed)
             if (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == plant::kMoss)
                 medium.push_back(v);
-        const std::size_t count = std::min(cards.size(), std::size_t(60));
+        const std::size_t count = std::min(cards.size(), std::size_t(36));
         for (std::size_t k = 0; k < count; ++k) {
-            const auto i = cards[k * cards.size() / count];
+            const auto i = cards[(2*k+1)*cards.size()/(2*count)];
             const glm::vec3 centre = (detailed[i].pos + detailed[i + 2].pos) * 0.5f;
             float low = 1e9f, high = -1e9f;
             for (std::size_t j = 0; j < 6; ++j) {
@@ -104,7 +104,7 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
                 // Slight overlap joins sparse crown cards; the lower edge implies canopy shade.
                 const float height = (v.pos.y - low) / std::max(high - low, 0.01f);
                 v.color *= glm::mix(0.28f, 1.0f, glm::smoothstep(0.0f, 0.85f, height));
-                v.pos = centre + (v.pos - centre) * 1.12f;
+                v.pos = centre + (v.pos - centre) * 1.32f;
                 medium.push_back(v);
             }
         }

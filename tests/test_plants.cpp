@@ -268,7 +268,12 @@ TEST_CASE("forest: stands of one species and age, an understorey and shrubby edg
         trees.push_back(&p);
         lo = std::min(lo, p.scale), hi = std::max(hi, p.scale);
     }
-    CHECK(std::none_of(far.begin(), far.end(), [&](const gen::Plant& p) { return isBush(p.model) || p.scale < 0.5f; }));
+    REQUIRE(far.size()==near.size());
+    for (std::size_t k=0;k<far.size();++k) {
+        CHECK(far[k].pos==near[k].pos);
+        CHECK(far[k].scale==near[k].scale);
+        CHECK(far[k].model==near[k].model);
+    }
     int pairs = 0, same = 0;
     for (std::size_t i = 0; i < trees.size(); ++i)
         for (std::size_t j = i + 1; j < trees.size(); ++j)

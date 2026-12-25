@@ -88,7 +88,7 @@ void main() {
         uint id = key.x * 0x9e3779b9u ^ key.z * 0x85ebca6bu ^ key.y;
         vTransitionId = (id & 0x7fffffffu) | 1u;
         if (uFadeRange.y > 0.0) {
-            float d = length((uEye - iPosYaw.xyz - uOffset).xz);
+            float d = length(uEye - iPosYaw.xyz - uOffset);
             vFade = 1.0 - smoothstep(uFadeRange.x, uFadeRange.y, d);
             if (uFadeMode == 5) {
                 float incoming = smoothstep(uNearTreeFade.x, uNearTreeFade.y, d);

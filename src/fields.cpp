@@ -10,6 +10,11 @@
 namespace town {
 namespace {
 
+glm::dvec2 farmSite(int i, int j, Rng& r) {
+    const double jx = r.uniform(0.2f, 0.8f), jz = r.uniform(0.2f, 0.8f);
+    return (glm::dvec2(i, j) + glm::dvec2(jx, jz)) * kFarmPitch;
+}
+
 Farm followContour(const terrain::Island& land, Farm f) {
     constexpr double reach = 40.0;
     const glm::dvec2 x(reach, 0), z(0, reach);
@@ -33,8 +38,7 @@ Farm farm(std::uint64_t seed, int i, int j) {
     Rng r(rng::hash(seed, 0xFA2E, i, j));
     Farm f;
     f.i = i, f.j = j;
-    const double jx = r.uniform(0.2f, 0.8f), jz = r.uniform(0.2f, 0.8f);
-    f.site = (glm::dvec2(i, j) + glm::dvec2(jx, jz)) * kFarmPitch;
+    f.site = farmSite(i,j,r);
     const double a = double(r.below(6)) * 3.14159265358979323846 / 12.0;
     f.u = {std::cos(a), std::sin(a)};
     f.v = {-f.u.y, f.u.x};
@@ -60,16 +64,16 @@ Farm farm(std::uint64_t seed, int i, int j) {
 
 Farm farmAt(std::uint64_t seed, glm::dvec2 p) {
     const int ci = int(std::floor(p.x / kFarmPitch)), cj = int(std::floor(p.y / kFarmPitch));
-    Farm best;
+    glm::ivec2 best(ci,cj);
     double bestD = std::numeric_limits<double>::max();
     for (int j = cj - 1; j <= cj + 1; ++j)
         for (int i = ci - 1; i <= ci + 1; ++i) {
-            const Farm f = farm(seed, i, j);
-            const auto delta = p - f.site;
+            Rng r(rng::hash(seed, 0xFA2E, i, j));
+            const auto delta = p - farmSite(i,j,r);
             const double d = glm::dot(delta, delta);
-            if (d < bestD) bestD = d, best = f;
+            if (d < bestD) bestD = d, best = {i,j};
         }
-    return best;
+    return farm(seed,best.x,best.y);
 }
 
 Farm farm(const terrain::Island& land, int i, int j) {

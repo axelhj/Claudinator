@@ -32,6 +32,7 @@ struct MeshDraw {
 struct Renderer::Backend {
     struct PlantDraw {
         glm::dvec3 origin;
+        cull::Aabb bounds;
         std::vector<gen::InstanceGroup> groups;
         std::unique_ptr<vk::UploadBuffer> instances;
         int lod;

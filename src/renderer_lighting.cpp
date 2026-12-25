@@ -359,13 +359,18 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             for (const auto& [key, cell] : plants) {
                 (void)key;
                 uniforms.uOffset = glm::vec3(cell.origin - origin);
+                if (!cull::visible(frustum, cell.bounds.offset(uniforms.uOffset))) continue;
                 const VkBuffer instances = cell.instances->handle();
                 constexpr VkDeviceSize offset = 0;
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
                 for (const auto& group : cell.groups) {
                     if (!gen::castsShadow(group.model)) continue;
                     uniforms.uParkedCar = gen::isCar(group.model);
-                    const int lod = gen::hasImpostor(group.model) ? 1 : cell.lod;
+                    const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
+                    const auto eye = localEye - uniforms.uOffset;
+                    const float distance = glm::distance(eye, glm::clamp(eye, group.lo, group.hi));
+                    if (small && distance > (gen::shrub(group.model) ? 210.f : 125.f)) continue;
+                    const int lod = gen::hasImpostor(group.model) || (small && distance > 64.f) ? 1 : cell.lod;
                     const auto& model = plantModels.at({group.model, lod});
                     const auto& mesh = *model.mesh;
                     if (!mesh.count() || !cull::visible(frustum, model.instanceBounds(group).offset(uniforms.uOffset)))
