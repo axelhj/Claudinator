@@ -30,8 +30,20 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
                 int lod, const CityGround* city, TerrainSurface* surface) {
                                                                                               
                                                                  
-    addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, terrainQuads(lod), skirtDepth(lod),
-                    lod > 0 ? 4.0 : 0.0, city, true, surface);
+    const auto origin = grid::cellOrigin(cell);
+    const auto& water = island.watershed();
+    const double size = grid::kCellSize;
+    const auto nearby = water.reachesNear(origin + size * 0.5);
+    const bool riverBank = lod <= 1 && std::any_of(nearby.begin(), nearby.end(), [&](std::size_t i) {
+        const auto& r = water.reaches()[i];
+        if (r.kind == terrain::Watercourse::Wetland) return false;
+        const double reach = 1.6 * std::max(r.from.halfWidth, r.to.halfWidth) + kTerrainEdgePitch;
+        return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
+               glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
+    });
+    const int quads = riverBank ? 64 : terrainQuads(lod);
+    addTerrainPatch(out, island, origin, size, quads, skirtDepth(lod), lod > 0 ? 4.0 : 0.0, city, true,
+                    surface, riverBank ? 2 : 1);
 }
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
@@ -39,6 +51,10 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
                      TerrainSurface* surface, int edgeStride) {
     const int m = n + 3;                                            
     const double step = size / n;
+    if (surface) {
+        surface->n = n;
+        surface->step = step;
+    }
     std::vector<double> h(std::size_t(m) * m);
     double top = -std::numeric_limits<double>::infinity();
     for (int j = 0; j < m; ++j)
@@ -91,7 +107,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
 
                                                                                   
                                                                                 
-    const int parts = stitchCells ? int(step / kTerrainEdgePitch) : 1;
+    const int parts = stitchCells ? std::max(1, int(step / kTerrainEdgePitch)) : 1;
     const int stride = stitchCells ? int(grid::kCellSize / step) : n;
     const int samples = n * parts + 1;
     std::array<std::vector<float>, 2> edgeHeights;

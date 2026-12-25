@@ -117,14 +117,14 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
             }
             if (inside) continue;
-            const auto& water = plan.island().watershed();
-            if (riverMoisture(water, p, y) > 0.65f && plan.island().nearRiver(p, 5.0) &&
-                !plan.island().nearRiver(p) && r.chance(0.48f)) {
+            const auto river = island.watershed().sample(p);
+            const float damp = river ? riverMoisture(*river, y) : 0.0f;
+            if (river && m == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 5.0 &&
+                damp > 0.65f && r.chance(std::clamp(float(patch) * 1.6f - 0.03f, 0.0f, 0.63f))) {
                 out.push_back({Model::Reeds, {f.x, y, f.y}, r.uniform(0.0f, 2.0f * kPi),
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
                 continue;
             }
-            const float damp = riverMoisture(water, p, y);
             const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},

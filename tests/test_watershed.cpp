@@ -98,6 +98,27 @@ TEST_CASE("river bed and surface match across a cell seam") {
     CHECK(shared >= 2);
 }
 
+TEST_CASE("river bed depth tapers to zero at the same bank used by the water mesh") {
+    const terrain::RiverPoint bend{{100, 100}, 18.0, 10.0};
+    const terrain::Watershed channel({{1, {{20, 100}, 19.0, 9.0}, bend}, {2, bend, {{160, 155}, 17.0, 12.0}}});
+    CHECK(channel.bankOffset(0, 1.0) == channel.bankOffset(1, 0.0));
+    const auto& r = channel.reaches()[1];
+    const double t = 0.5;
+    const auto centre = glm::mix(r.from.position, r.to.position, t);
+    const auto edge = channel.bankOffset(1, t);
+    const double level = glm::mix(r.from.surface, r.to.surface, t);
+    const auto bank = channel.sample(centre + edge);
+    const auto deep = channel.sample(centre);
+    REQUIRE(bank);
+    REQUIRE(deep);
+    CHECK(std::abs(bank->signedBankDistance) < 0.02);
+    CHECK(bank->depth < 0.001);
+    CHECK(deep->depth > 0.9);
+    CHECK(channel.shapeGround(centre, 23.0) == doctest::Approx(level - deep->depth));
+    CHECK(channel.shapeGround(centre + edge, 23.0) == doctest::Approx(level).epsilon(0.001));
+    CHECK(channel.shapeGround(centre + 1.2 * edge, 23.0) > level);
+}
+
 TEST_CASE("an inland bridge uses dry approaches and leaves the channel open") {
     terrain::Island land(42);
     land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.0; });

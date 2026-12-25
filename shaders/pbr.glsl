@@ -263,7 +263,9 @@ void shadeMain() {
         float fresnel = 0.023 + 0.977 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         vec3 shallow = vec3(0.085, 0.23, 0.19), deep = vec3(0.019, 0.078, 0.105);
         shallow = mix(shallow, vec3(0.12, 0.24, 0.19), river);
-        vec3 body = mix(shallow, deep, smoothstep(0.0, mix(12.0, 3.2, river), vUv.x));
+        float path = vUv.x / max(0.38, dot(n, v));
+        vec3 bed = shallow * mix(0.86, 1.14, terrainNoise(p / 1.8, fp / 1.8));
+        vec3 body = river > 0.5 ? mix(deep, bed, exp(-1.2 * path)) : mix(shallow, deep, smoothstep(0.0, 12.0, vUv.x));
         vec3 reflected = textureLod(uEnvMap, reflect(-v, n), mix(1.5, 0.6, ripples)).rgb;
         vec3 water = mix(body, reflected, fresnel);
         float fog = fogAmount(uCameraPos, vWorldPos);

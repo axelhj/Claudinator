@@ -2,6 +2,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -39,6 +40,8 @@ public:
     std::span<const RiverReach> reaches() const { return reaches_; }
     std::span<const std::size_t> reachesNear(glm::dvec2 point) const;
     std::optional<RiverSample> sample(glm::dvec2 point) const;
+    glm::dvec2 bankOffset(std::size_t reach, double t) const;
+    static double channelDepth(Watercourse kind, double width, double signedBankDistance);
     double shapeGround(glm::dvec2 point, double original) const;
 
     static constexpr double kLookupPitch = 256.0;
@@ -46,6 +49,7 @@ public:
 
 private:
     std::vector<RiverReach> reaches_;
+    std::vector<std::array<glm::dvec2, 2>> banks_;
     glm::dvec2 lo_{0.0}, hi_{0.0};
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> index_;
 };

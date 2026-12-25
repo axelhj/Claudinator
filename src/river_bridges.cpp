@@ -59,10 +59,10 @@ std::optional<RiverSpan> findSpan(const RoadNet& net, std::size_t roadId, const 
             })) continue;
             const auto bank = [&](double sign) {
                 if (!fallback) return at + sign * span;
-                for (double d = half; d <= 175.0; d += 4.0) {
+                for (double d = half; d <= 175.0; d += 2.0) {
                     const double s = at + sign * d;
                     if (s <= 5.0 || s >= arcs.back() - 5.0) break;
-                    if (!land.reservesWater(pointAt(road, arcs, s), 7.0)) return s;
+                    if (!land.reservesWater(pointAt(road, arcs, s), 5.0)) return s;
                 }
                 return at;
             };

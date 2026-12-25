@@ -10,17 +10,25 @@
 
 namespace gen {
 
+inline float riverMoisture(const terrain::RiverSample& sample, double ground) {
+    const double distance = std::max(sample.signedBankDistance, 0.0);
+    return float((1.0 - glm::smoothstep(3.0, 48.0, distance)) *
+                 (1.0 - glm::smoothstep(0.8, 8.0, ground - sample.surface)));
+}
+
 inline float riverMoisture(const terrain::Watershed& water, glm::dvec2 p, double ground) {
     const auto sample = water.sample(p);
-    if (!sample) return 0.0f;
-    const double distance = std::max(sample->signedBankDistance, 0.0);
-    return float((1.0 - glm::smoothstep(3.0, 48.0, distance)) *
-                 (1.0 - glm::smoothstep(0.8, 8.0, ground - sample->surface)));
+    return sample ? riverMoisture(*sample, ground) : 0.0f;
 }
 
 inline glm::vec3 riverbankTint(const terrain::Watershed& water, glm::dvec2 p, double ground) {
-    const float moisture = riverMoisture(water, p, ground);
-    return glm::mix(glm::vec3(1.0f), glm::vec3(0.70f, 0.90f, 0.79f), moisture);
+    const auto sample = water.sample(p);
+    if (!sample) return glm::vec3(1.0f);
+    const float moisture = riverMoisture(*sample, ground);
+    const float silt = float((1.0 - glm::smoothstep(1.0, 5.0, std::abs(sample->signedBankDistance))) *
+                             (1.0 - glm::smoothstep(0.1, 1.4, std::abs(ground - sample->surface))));
+    const auto tint = glm::mix(glm::vec3(0.70f, 0.90f, 0.79f), glm::vec3(0.87f, 0.75f, 0.60f), silt);
+    return glm::mix(glm::vec3(1.0f), tint, moisture);
 }
 
 namespace river {
@@ -30,7 +38,7 @@ struct Vertex {
     double depth;
 };
 
-inline std::size_t clip(const std::array<Vertex, 8>& in, std::size_t n, std::array<Vertex, 8>& out,
+inline std::size_t clip(const std::array<Vertex, 9>& in, std::size_t n, std::array<Vertex, 9>& out,
                         unsigned axis, double edge, double side) {
     std::size_t count = 0;
     for (std::size_t i = 0; i < n; ++i) {
@@ -45,17 +53,6 @@ inline std::size_t clip(const std::array<Vertex, 8>& in, std::size_t n, std::arr
     return count;
 }
 
-inline glm::dvec2 sideOf(glm::dvec2 direction) {
-    return glm::normalize(glm::dvec2(-direction.y, direction.x));
-}
-
-                                                                         
-inline glm::dvec2 bankOffset(glm::dvec2 incoming, glm::dvec2 outgoing, double width) {
-    const auto normal = sideOf(incoming), sum = normal + sideOf(outgoing);
-    const auto bisector = glm::dot(sum, sum) > 0.001 ? glm::normalize(sum) : normal;
-    return bisector * (width / std::max(0.65, glm::dot(normal, bisector)));
-}
-
 inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water,
                      std::size_t i, glm::dvec2 origin, double size, bool fine) {
     const auto reaches = water.reaches();
@@ -68,56 +65,37 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     const auto hi = glm::max(r.from.position, r.to.position) + extent;
     if (glm::any(glm::greaterThanEqual(lo, end)) || glm::any(glm::lessThanEqual(hi, origin))) return;
 
-    const auto incoming = [&](glm::dvec2 at) {
-        for (const auto j : water.reachesNear(at)) {
-            const auto& other = reaches[j];
-            if (other.kind == r.kind && other.to.position == at) return other.to.position - other.from.position;
-        }
-        return glm::dvec2(0.0);
-    };
-    auto before = incoming(r.from.position);
-    if (before == glm::dvec2(0.0)) before = d;
-    auto after = d;
-    if (incoming(r.to.position) == d)
-        for (const auto j : water.reachesNear(r.to.position)) {
-            const auto& other = reaches[j];
-            if (other.kind != r.kind || other.from.position != r.to.position) continue;
-            after = other.to.position - other.from.position;
-            break;
-        }
-    const auto fromOffset = bankOffset(before, d, r.from.halfWidth);
-    const auto toOffset = bankOffset(d, after, r.to.halfWidth);
-    const auto vertex = [](glm::dvec2 p, double height, double depth) {
-        return Vertex{{p.x, height, p.y}, depth};
-    };
-                                                                                
     const auto direction = glm::normalize(d);
     const double length = glm::length(d);
-    const auto side = sideOf(d);
-    const double lead = glm::dot(glm::normalize(before), side);
-    const double trail = glm::dot(glm::normalize(after), side);
     const auto section = [&](double t) {
         const auto centre = glm::mix(r.from.position, r.to.position, t);
-        const double width = glm::mix(r.from.halfWidth, r.to.halfWidth, t);
-        const auto offset = glm::mix(fromOffset, toOffset, t);
-        const double curve = std::clamp(length * ((1.0 - t) * lead - t * trail), -9.0, 9.0) * t * (1.0 - t);
+        const auto offset = water.bankOffset(i, t);
+        const double width = glm::dot(offset, glm::dvec2(-direction.y, direction.x));
         const double height = glm::mix(r.from.surface, r.to.surface, t);
-        const double depth = (r.kind == terrain::Watercourse::Wetland ? 0.3 : 0.7) * (0.65 + 0.045 * width);
-        const auto bank = [&](double sign) {
-            const auto p = centre + sign * offset;
-            const double undulation = std::sin(0.083 * p.x + 0.037 * p.y) + 0.54 * std::sin(0.041 * p.x - 0.13 * p.y);
-            return vertex(p + side * (curve + t * (1.0 - t) * std::min(3.0, 0.28 * width) * undulation), height, depth * 0.18);
+        const double overlap = 1.0 + std::min(4.0, width * 0.35) / width;
+        const auto vertex = [&](double across) {
+            const auto p = centre + offset * across;
+            const double depth = terrain::Watershed::channelDepth(r.kind, width, (std::abs(across) - 1.0) * width);
+            const auto bed = water.sample(p);
+            const double joinedDepth = bed && bed->id != r.id && std::abs(height - bed->surface) < 0.3 ?
+                std::max(depth, height - bed->surface + bed->depth) : depth;
+            return Vertex{{p.x, height, p.y}, joinedDepth};
         };
-        const auto left = bank(1.0), right = bank(-1.0);
-        return std::array<Vertex, 3>{left, {(left.position + right.position) * 0.5, depth}, right};
+        // The small overlap lets the terrain's triangle planes meet the water at their own shoreline.
+        return std::array{vertex(overlap), vertex(1.0), vertex(0.55), vertex(0.0), vertex(-0.55), vertex(-1.0), vertex(-overlap)};
     };
     const auto emit = [&](Vertex al, Vertex ar, Vertex bl, Vertex br) {
-        std::array<Vertex, 8> face{al, ar, br, bl};
-        std::array<Vertex, 8> scratch;
+        std::array<Vertex, 9> face{al, ar, br, bl};
+        std::array<Vertex, 9> scratch;
         auto n = clip(face, 4, scratch, 0, origin.x, 1.0);
         n = clip(scratch, n, face, 0, end.x, -1.0);
         n = clip(face, n, scratch, 2, origin.y, 1.0);
         n = clip(scratch, n, face, 2, end.y, -1.0);
+        // Give the coastal swell and foam a continuous seabed to shade at river mouths.
+        if (r.kind == terrain::Watercourse::River && r.to.surface < 0.25) {
+            n = clip(face, n, scratch, 1, 0.25, 1.0);
+            std::swap(face, scratch);
+        }
         const auto append = [&](const Vertex& v) {
             out.push_back({{float(v.position.x - origin.x), float(v.position.y), float(v.position.z - origin.y)},
                            {float(direction.x * 0.125), 1.0f, float(direction.y * 0.125)},
@@ -146,8 +124,8 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
         if (!fine && k != steps && k % 4 && glm::min(margin, cellMargin).x > extent + 24.0 &&
             glm::min(margin, cellMargin).y > extent + 24.0) continue;
-        emit(from[0], from[1], to[0], to[1]);
-        emit(from[1], from[2], to[1], to[2]);
+        for (std::size_t bank = 1; bank < from.size(); ++bank)
+            emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
         from = to;
     }
 }

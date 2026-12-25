@@ -17,8 +17,12 @@ glm::ivec2 bucket(glm::dvec2 position) {
     return glm::ivec2(glm::floor(position / Watershed::kLookupPitch));
 }
 
-double bedDepth(double halfWidth) {
-    return 0.65 + 0.045 * halfWidth;
+glm::dvec2 joinedBank(glm::dvec2 incoming, glm::dvec2 outgoing, double width) {
+    const auto normal = glm::normalize(glm::dvec2(-incoming.y, incoming.x));
+    const auto next = glm::normalize(glm::dvec2(-outgoing.y, outgoing.x));
+    const auto sum = normal + next;
+    const auto bisector = glm::dot(sum, sum) > 0.001 ? glm::normalize(sum) : normal;
+    return bisector * (width / std::max(0.65, glm::dot(normal, bisector)));
 }
 
 struct ProfileBlock {
@@ -53,18 +57,28 @@ void fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
             points[i].surface = std::max(outlet, block.mean()) - grade * distance[i];
 }
 
-std::optional<RiverSample> sampleReach(const RiverReach& reach, glm::dvec2 point) {
+std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array<glm::dvec2, 2>& edges, glm::dvec2 point) {
     const auto along = reach.to.position - reach.from.position;
-    const double length2 = glm::dot(along, along);
-    if (length2 <= 0.0) return std::nullopt;
-    const double t = std::clamp(glm::dot(point - reach.from.position, along) / length2, 0.0, 1.0);
-    const double halfWidth = glm::mix(reach.from.halfWidth, reach.to.halfWidth, t);
-    const double distance = glm::distance(point, reach.from.position + t * along) - halfWidth;
+    const double length = glm::length(along);
+    if (length <= 0.0) return std::nullopt;
+    const auto axis = along / length;
+    const glm::dvec2 normal(-axis.y, axis.x);
+    const auto delta = point - reach.from.position;
+    const double y = glm::dot(delta, axis), x = glm::dot(delta, normal);
+    double arc = y;
+    // Undo the mitre's longitudinal displacement before sampling its bank and bed.
+    for (int k = 0; k < 2; ++k) {
+        const auto edge = glm::mix(edges[0], edges[1], std::clamp(arc / length, 0.0, 1.0));
+        arc = y - glm::dot(edge, axis) * x / std::max(0.1, glm::dot(edge, normal));
+    }
+    const double t = std::clamp(arc / length, 0.0, 1.0);
+    const auto edge = glm::mix(edges[0], edges[1], t);
+    const double width = glm::dot(edge, normal);
+    const double overflow = std::abs(arc - t * length);
+    const double distance = glm::length(glm::dvec2(x, overflow)) - width;
     if (distance >= Watershed::kMaxBankReach) return std::nullopt;
-    const double scale = reach.kind == Watercourse::Wetland ? 0.32 : 1.0;
-    const double depth = scale * bedDepth(halfWidth) * glm::smoothstep(0.0, 0.6 * halfWidth, -distance);
-    return RiverSample{reach.id, glm::mix(reach.from.surface, reach.to.surface, t), distance, depth,
-                       halfWidth, along / std::sqrt(length2)};
+    return RiverSample{reach.id, glm::mix(reach.from.surface, reach.to.surface, t), distance,
+                       Watershed::channelDepth(reach.kind, width, distance), width, axis};
 }
 
 }              
@@ -81,6 +95,29 @@ Watershed::Watershed(std::vector<RiverReach> reaches) : reaches_(std::move(reach
         for (int z = lo.y; z <= hi.y; ++z)
             for (int x = lo.x; x <= hi.x; ++x) index_[grid::pack(x, z)].push_back(i);
     }
+    banks_.resize(reaches_.size());
+    for (std::size_t i = 0; i < reaches_.size(); ++i) {
+        const auto& r = reaches_[i];
+        const auto axis = r.to.position - r.from.position;
+        if (glm::dot(axis, axis) <= 1e-8) continue;
+        const auto incoming = [&](glm::dvec2 p) {
+            for (const auto j : reachesNear(p)) {
+                const auto& other = reaches_[j];
+                if (other.kind == r.kind && other.to.position == p && other.from.position != p)
+                    return other.to.position - other.from.position;
+            }
+            return axis;
+        };
+        auto after = axis;
+        if (incoming(r.to.position) == axis)
+            for (const auto j : reachesNear(r.to.position)) {
+                const auto& other = reaches_[j];
+                if (other.kind != r.kind || other.from.position != r.to.position || other.from.position == other.to.position) continue;
+                after = other.to.position - other.from.position;
+                break;
+            }
+        banks_[i] = {joinedBank(incoming(r.from.position), axis, r.from.halfWidth), joinedBank(axis, after, r.to.halfWidth)};
+    }
 }
 
 std::span<const std::size_t> Watershed::reachesNear(glm::dvec2 point) const {
@@ -90,10 +127,19 @@ std::span<const std::size_t> Watershed::reachesNear(glm::dvec2 point) const {
     return it == index_.end() ? std::span<const std::size_t>() : it->second;
 }
 
+glm::dvec2 Watershed::bankOffset(std::size_t reach, double t) const {
+    return glm::mix(banks_[reach][0], banks_[reach][1], t);
+}
+
+double Watershed::channelDepth(Watercourse kind, double width, double signedBankDistance) {
+    const double scale = kind == Watercourse::Wetland ? 0.32 : 1.0;
+    return scale * (0.65 + 0.045 * width) * glm::smoothstep(0.0, 0.6 * width, -signedBankDistance);
+}
+
 std::optional<RiverSample> Watershed::sample(glm::dvec2 point) const {
     std::optional<RiverSample> best;
     for (const auto i : reachesNear(point)) {
-        const auto hit = sampleReach(reaches_[i], point);
+        const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
         if (!best || hit->signedBankDistance < best->signedBankDistance) best = hit;
     }
@@ -104,14 +150,14 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     double weightedBank = 0.0, sum = 0.0, influence = 0.0;
     double wetBed = std::numeric_limits<double>::infinity();
     for (const auto i : reachesNear(point)) {
-        const auto hit = sampleReach(reaches_[i], point);
+        const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
                                                                             
                                                                                
-        const double bank = hit->signedBankDistance - 6.0;
-        const double reach = std::min(kMaxBankReach - 6.0, 26.0 + 1.6 * hit->halfWidth);
+        const double bank = hit->signedBankDistance;
+        const double reach = std::min(kMaxBankReach, 26.0 + 1.6 * hit->halfWidth);
         const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
-        const double profile = hit->surface - std::max(0.48, hit->depth) + 0.19 * std::max(bank, 0.0);
+        const double profile = hit->surface - hit->depth + 0.19 * std::max(bank, 0.0);
         if (bank <= 0.0) wetBed = std::min(wetBed, profile);
         const double weight = blend * blend / (2.0 + std::max(bank, 0.0));
         weightedBank += weight * profile;
