@@ -8,7 +8,6 @@
 #include <cmath>
 namespace terrain {
 namespace {
-
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kCoastNoise = 0.27;                                                 
 constexpr double kShelf = 250.0;                                                
@@ -47,7 +46,6 @@ double seaFloor(double shore, double slope) {
     const double drop = shore * slope + 0.04 * std::min(0.0, shore + kShelf);
     return -kSeaDepth * (1.0 - std::exp(drop / kSeaDepth));
 }
-
 }              
 Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, bool variedPlains)
     : seed_(seed), variedPlains_(variedPlains), mainlandRadius_(mainlandRadius) {
@@ -296,7 +294,7 @@ double Island::landHeight(const Site& site, Shared& s) const {
     const double base = glm::mix(h, terrace(h, 24.0), bands);
     return relief <= 0.0 ? base : glm::mix(base, compact(), relief);
 }
-Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth) const {
+Sample Island::part(const Weighted& w, double shore, Shared& shared, double minWidth, bool coastalFoothills) const {
     Sample s;
     s.shore = shore;
     for (int i = 0; i < w.n; ++i) s.weight[std::size_t(w.site[std::size_t(i)]->type)] += w.w[std::size_t(i)];
@@ -312,7 +310,10 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     }
     double land = 0.0;                                                                    
     for (int i = 0; i < w.n; ++i) land += w.w[std::size_t(i)] * landHeight(*w.site[std::size_t(i)], shared);
-    s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, width, s.shore);
+    // Give coastal highlands room to descend before they reach the narrow beach ramp.
+    const double reliefWidth = coastalFoothills
+        ? std::max(width, 2.8 * land * s.weight[std::size_t(Landscape::Mountains)]) : width;
+    s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, reliefWidth, s.shore);
     return s;
 }
 Sample Island::sample(glm::dvec2 xz) const {
@@ -328,7 +329,7 @@ Sample Island::sample(glm::dvec2 xz) const {
             s.shore = shore, s.weight[0] = 1.0, s.height = seaFloor(shore, home ? 0.0 : 0.05);
             return s;
         }
-        return part(home ? homeWeights(shared) : mainWeights(shared), shore, shared, minWidth);
+        return part(home ? homeWeights(shared) : mainWeights(shared), shore, shared, minWidth, !home);
     };
     const double hs = homeShore(xz);
     const Sample h = get(hs, true, 0.0), m = get(mainShore(xz), false, 3000.0 * glm::smoothstep(-400.0, 400.0, hs));

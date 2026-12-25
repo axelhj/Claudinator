@@ -149,7 +149,7 @@ private:
     void placeFarIsland(glm::dvec2 half);
     double landHeight(const Site& site, Shared& s) const;
                                                                     
-    Sample part(const Weighted& w, double shore, Shared& s, double minWidth) const;
+    Sample part(const Weighted& w, double shore, Shared& s, double minWidth, bool coastalFoothills) const;
 
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;

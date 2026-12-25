@@ -142,6 +142,29 @@ TEST_CASE("terrain: continuous everywhere, including landscape borders") {
     }
 }
 
+TEST_CASE("seed 42 coastal highlands have foothills on the strait") {
+    Island land(42);
+    land.placeMassif();
+    const auto& massif = land.massif();
+    REQUIRE(massif.placed);
+    CHECK(land.height(massif.summit) > 2400.0);
+
+    for (const auto coast : {glm::dvec2(-47850, -6298), glm::dvec2(-51231, -7565), glm::dvec2(-44871, -10391)}) {
+        double low = land.height(coast), high = low;
+        for (int z = -200; z <= 200; z += 10)
+            for (int x = -200; x <= 200; x += 10) {
+                const auto p = coast + glm::dvec2(x, z);
+                const double height = land.height(p);
+                low = std::min(low, height);
+                high = std::max(high, height);
+                for (const auto d : {glm::dvec2(10.0, 0.0), glm::dvec2(0.0, 10.0)})
+                    CHECK(std::abs(height - land.height(p + d)) < 22.0);
+            }
+        CHECK(low < 0.0);
+        CHECK(high > 25.0);
+    }
+}
+
 TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fused to it") {
     for (const auto seed : kSeeds) {
         const Island island(seed);
