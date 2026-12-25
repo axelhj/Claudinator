@@ -4,6 +4,8 @@
 #include "route.hpp"
 
 #include <algorithm>
+#include <array>
+#include <numbers>
 #include <cmath>
 #include <map>
 #include <numeric>
@@ -140,6 +142,31 @@ inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
     }
 }
 
+inline std::vector<glm::dvec2> distributeSettlementAnchors(const terrain::Island& land,
+                                                           const std::vector<glm::dvec2>& anchors) {
+    constexpr int sectorCount = 8;
+    const auto centre = land.massif().placed ? land.massif().summit : land.mainCentre();
+    std::array<std::vector<glm::dvec2>, sectorCount> sectors;
+    for (const auto p : anchors) {
+        const auto d = p - centre;
+        const double turn = (std::atan2(d.y, d.x) + std::numbers::pi) / (2.0 * std::numbers::pi);
+        sectors[std::min(int(turn * sectorCount), sectorCount - 1)].push_back(p);
+    }
+    std::size_t longest = 0;
+    for (auto& sector : sectors) {
+        std::stable_sort(sector.begin(), sector.end(), [&](glm::dvec2 a, glm::dvec2 b) {
+            return glm::length(a - centre) < glm::length(b - centre);
+        });
+        longest = std::max(longest, sector.size());
+    }
+    std::vector<glm::dvec2> ordered;
+    ordered.reserve(anchors.size());
+    for (std::size_t i = 0; i < longest; ++i)
+        for (const auto& sector : sectors)
+            if (i < sector.size()) ordered.push_back(sector[i]);
+    return ordered;
+}
+
 inline void addContinentalVillages(const Plan& plan, RoadNet& net,
                                   std::vector<Neighbourhood>& hoods, std::vector<Town>& towns) {
     const auto& land = plan.island();
@@ -153,14 +180,14 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
         double distance = 8500.0;
         for (std::size_t i = 1; i + 1 < road.pts.size(); ++i) {
             distance += glm::distance(road.pts[i - 1], road.pts[i]);
-            if (distance < 15000.0 || glm::length(road.pts[i]) < 52000.0) continue;
+            if (distance < 15000.0 || glm::length(road.pts[i]) < 42000.0) continue;
             anchors.push_back(road.pts[i]);
             distance = 0.0;
         }
     }
 
     std::vector<glm::dvec2> villages;
-    for (const auto anchor : anchors) {
+    for (const auto anchor : distributeSettlementAnchors(land, anchors)) {
         if (villages.size() >= 24) break;
         if (!clear(anchor, 35.0) ||
             std::any_of(villages.begin(), villages.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 9500.0; }))

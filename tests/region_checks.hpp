@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-inline void checkCityHighways(const town::Plan& plan) {
+inline void checkCityRoads(const town::Plan& plan) {
     for (const auto& [key, tile] : plan.metro().districts()) {
         const auto corner = glm::dvec2(tile.cell) * town::kLayoutSize;
         for (int i = 0; i <= 4; ++i) {
@@ -19,7 +19,7 @@ inline void checkCityHighways(const town::Plan& plan) {
     for (const auto& city : plan.metro().metros()) {
         double nearest = 1e18;
         for (const auto& road : plan.roads().roads) {
-            if (road.kind != town::RoadKind::Highway) continue;
+            if (road.kind != town::RoadKind::Highway && road.kind != town::RoadKind::Arterial) continue;
             for (std::size_t k = 1; k < road.pts.size(); ++k)
                 nearest = std::min(nearest, town::segmentDistance(city.centre, road.pts[k - 1], road.pts[k]));
         }
@@ -54,11 +54,25 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
 
     std::unordered_map<std::size_t, std::unordered_set<std::size_t>> citiesByNetwork;
     for (std::size_t i = 0; i < roads.size(); ++i)
-        if (roads[i].kind == town::RoadKind::Highway)
+        if (roads[i].kind == town::RoadKind::Highway || roads[i].kind == town::RoadKind::Arterial)
             for (std::size_t k = 1; k < roads[i].pts.size(); ++k)
                 for (std::size_t m = 0; m < plan.metro().metros().size(); ++m)
                     if (town::segmentDistance(plan.metro().metros()[m].centre, roads[i].pts[k - 1], roads[i].pts[k]) < 100.0)
                         citiesByNetwork[root(i)].insert(m);
+
+    const auto main = std::max_element(citiesByNetwork.begin(), citiesByNetwork.end(), [](const auto& a, const auto& b) {
+        return a.second.size() < b.second.size();
+    });
+    REQUIRE(main != citiesByNetwork.end());
+    const auto& centres = plan.metro().metros();
+    int big = 0, onBackbone = 0;
+    for (std::size_t n = 2; n < centres.size(); ++n) {
+        big += centres[n].population >= 480000;
+        onBackbone += main->second.contains(n);
+    }
+    MESSAGE(big, " regional centres at city scale, ", onBackbone, " regional centres on the connected road network");
+    CHECK(big >= 3);
+    CHECK(onBackbone == int(centres.size()) - 2);
 
     int villages = 0, linkedToStart = 0;
     for (std::size_t i = 0; i < roads.size(); ++i) {

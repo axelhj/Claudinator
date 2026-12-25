@@ -223,8 +223,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     }
     if (const auto parkView = views::metroParkView(at, plan)) return *parkView;
     const auto& metros = plan.metro().metros();
-    if (views::isMegacity(name) && !metros.empty()) {
-        const auto centre = metros.front().centre;
+    if ((views::isMegacity(name) || name == "regional-city-street") && !metros.empty()) {
+        const auto centre = (name == "regional-city-street" && metros.size() > 2 ? metros[2] : metros.front()).centre;
         const glm::vec3 offset(float(centre.x), 0.0f, float(centre.y));
         at.pos += offset;
         at.target += offset;
@@ -268,7 +268,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
                     at.target = {float(target.x), 1.65f, float(target.y)};
                 }
             }
-        if (name == "megacity-street") {
+        if (name == "megacity-street" || name == "regional-city-street") {
             float yaw = 0.0f;
             const auto sidewalk = Play::onSidewalk(game.world.plan(), centre, yaw);
             at.pos = {float(sidewalk.x), 1.65f, float(sidewalk.y)};

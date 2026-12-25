@@ -45,6 +45,7 @@ constexpr View kViews[] = {
     {"megacity-parks-300km", {}, {}, 7.0f},
     {"megacity-parks-1000km", {}, {}, 2.5f},
     {"megacity-boundary", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
+    {"regional-city-street", {}, {}},
     {"megacity-street", {0.0f, 1.65f, 0.0f}, {0.0f, 1.65f, -1.0f}},
     {"megacity-skyline", {7200.0f, 550.0f, -6600.0f}, {4800.0f, 40.0f, -4400.0f}},                               
     {"megacity", {500.0f, 260.0f, -580.0f}, {0.0f, 30.0f, 0.0f}},                                   

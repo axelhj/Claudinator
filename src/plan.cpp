@@ -135,13 +135,13 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
         metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
     }
-    addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     const int firstOuterHood = int(hoods_.size());
     if (frame.home()) {
         nodeCrossings(roads_);
         joinContinentalRoads(*this, roads_);
+        addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_, this);
         addContinentalVillages(*this, roads_, hoods_, towns_);
-    }
+    } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     nodeCrossings(roads_);
     if (frame.home()) settleDeadEnds(roads_);
     finalizeRoads(roads_, island_, towns_.size(), true);

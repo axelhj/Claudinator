@@ -1,5 +1,6 @@
                                                                                
 #pragma once
+#include "continental_villages.hpp"
 #include "metro.hpp"
 #include "roads.hpp"
 #include "route.hpp"
@@ -45,7 +46,7 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
 
 inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,
                               const std::vector<Town>& towns, grid::Bounds bounds,
-                              const std::vector<Airfield>& fields) {
+                              const std::vector<Airfield>& fields, const Plan* mainland = nullptr) {
                                                                               
     for (const auto& city : layout.metros()) {
         std::vector<glm::dvec2> junctions;
@@ -72,34 +73,44 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         }
     }
     std::vector<glm::dvec2> candidates;
-    for (const auto& road : net.roads) {
-        if (road.kind != RoadKind::Highway || road.pts.size() < 2) continue;
+    RoadComponents components(net);
+    const auto backbone = mainlandBackbone(net, components);
+    for (std::size_t r = 0; r < net.roads.size(); ++r) {
+        const auto& road = net.roads[r];
+        if (road.pts.size() < 2) continue;
+        if (mainland) {
+            if (!road.continental || components.root(r) != backbone || road.kind == RoadKind::Street) continue;
+        } else if (road.kind != RoadKind::Highway) continue;
         double walked = 20000.0;
         for (std::size_t i = 1; i < road.pts.size(); ++i) {
             walked += glm::distance(road.pts[i - 1], road.pts[i]);
             if (walked < 24000.0) continue;
-            candidates.push_back(road.pts[i]);
+            const auto p = road.pts[i];
+            if (mainland && (glm::length(p) > bounds.mapHalf() || !continentalRoadClear(*mainland, p, 60.0))) continue;
+            candidates.push_back(p);
             walked = 0.0;
         }
     }
+    if (mainland) candidates = distributeSettlementAnchors(land, candidates);
     for (const auto anchor : candidates) {
         if (layout.metros().size() >= 26) break;
         bool apart = true;
         for (const auto& city : layout.metros())
-            apart = apart && glm::distance(anchor, city.centre) > 18000.0;
+            apart = apart && glm::distance(anchor, city.centre) > (mainland ? 24000.0 : 18000.0);
         if (!apart) continue;
         const auto cell = grid::cellAt(anchor.x, anchor.y);
         Rng random(rng::hash(land.seed(), 0xC171E5, cell.x, cell.z));
-        const int people = random.range(8, 42) * 10000;
+        const int people = (mainland ? random.range(48, 72) : random.range(8, 42)) * 10000;
         auto city = buildMetros(land, towns, bounds, fields, people, anchor);
         if (city.metros().empty()) continue;
         const auto centre = city.metros().front().centre;
-        if (glm::distance(anchor, centre) > 8500.0) continue;
+        if (glm::distance(anchor, centre) > 8500.0 ||
+            (mainland && glm::length(centre) > bounds.mapHalf())) continue;
         std::vector<glm::dvec2> spur;
-        if (glm::distance(anchor, centre) > 100.0) {
+        if (glm::distance(anchor, centre) > 1e-6) {
             spur = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
-                                 kMetroHighwayGrade, kHighwayWind);
-            if (spur.empty()) continue;
+                                 mainland ? kRouteMaxSlope : kMetroHighwayGrade, mainland ? kCountryWind : kHighwayWind);
+            if (spur.empty() || (mainland && !continentalPathClear(*mainland, spur))) continue;
         }
         const auto before = layout.metros().size();
         layout.append(std::move(city));
@@ -108,7 +119,8 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         for (const auto p : spur) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
         net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
         net.bounds.push_back(box);
-        net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(spur)});
+        net.roads.push_back({mainland ? RoadKind::Arterial : RoadKind::Highway,
+                             mainland ? kCountryWidth : kHighwayWidth, 0.0, -1, false, std::move(spur)});
         net.roads.back().town = -1;
         net.roads.back().continental = true;
     }

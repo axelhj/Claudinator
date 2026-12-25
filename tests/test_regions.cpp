@@ -306,7 +306,7 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         const town::Plan& plan = planOf(town::catalogue(seed).front());
         const auto& land = plan.island();
         const auto& metro = plan.metro().metros();
-        checkCityHighways(plan);
+        checkCityRoads(plan);
         MESSAGE("seed " << seed << ": " << metro.size() << " compact cities");
         REQUIRE(metro.size() >= 3);
         for (const auto& city : metro) CHECK(city.radius <= 6500.0);
