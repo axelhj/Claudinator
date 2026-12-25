@@ -36,24 +36,13 @@ inline float keyPrecision(float speed) {
 inline float keyGain(float speed, bool held) {
     return held ? 1.0f : glm::mix(1.0f, kLightSteer, keyPrecision(speed));
 }
-inline float keyLimit(float speed, bool held) {
-    const float v = std::abs(speed);
-    return held ? 1.0f / (1.0f + v * v / 625.0f)
-                : 1.0f / (1.0f + v * 0.02f + (v / 13.0f) * (v / 13.0f));
-}
-
 inline float resistanceForce(const gen::CarSpec& spec, float speed, bool grounded) {
     const float v = std::abs(speed);
     return .5f * 1.225f * spec.dragArea * v * v +
         (grounded ? spec.rolling * spec.mass * 9.81f * glm::smoothstep(.1f, 1.0f, v) : 0.0f);
 }
-inline float roadSteeringLimit(float speed, float wheelbase, float lateralAccel = 9.0f) {
-    return std::clamp(std::atan(wheelbase * lateralAccel / (speed * speed + 20.0f)) / .6f, .01f, 1.0f);
-}
-inline float roadKeySteeringLimit(float speed, float wheelbase) {
-    // Give highway turns a firmer lateral acceleration target while keeping the town-speed calibration.
-    const float highway = glm::smoothstep(70.0f / 3.6f, 100.0f / 3.6f, std::abs(speed));
-    return std::min(1.0f, roadSteeringLimit(speed, wheelbase, glm::mix(9.0f, 11.25f, highway)) + 0.08f);
+inline float roadSteeringLimit(float speed, float wheelbase) {
+    return std::clamp(std::atan(wheelbase * 9.0f / (speed * speed + 20.0f)) / .6f, .01f, 1.0f);
 }
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom);
 
@@ -113,6 +102,7 @@ private:
         glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
     };
     Pose read() const;
+    std::optional<float> frontRollingAngle(float speed) const;
 
     World& world_;
     gen::CarSpec spec_;
@@ -129,7 +119,8 @@ private:
     bool serviceBrake_ = false;
     KeyboardSteering roadKeys_;
     float held_ = 0.0f, heldSide_ = 0.0f;
-    float fullLockHold_ = 0.0f, fullLockSpeed_ = 0.0f, unlockedSteering_ = 0.0f;
+    SteeringAuthority steeringAuthority_;
+    SteeringGrip steeringGrip_;
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
                                                                                           

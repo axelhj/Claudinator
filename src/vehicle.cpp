@@ -197,39 +197,35 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         if (!in.asphalt && held && previousHold < kLightHold && !countersteering)
             response = glm::mix(response, 1.0f, keyPrecision(speed));
         want *= keyGain(speed, held);
-        limit = keyLimit(speed, held);
     } else {
         held_ = heldSide_ = 0.0f;
     }
-    if (in.asphalt) {
+    if (!in.keys && in.asphalt) {
         limit = roadSteeringLimit(speed, spec_.wheelbase);
         want = std::clamp(in.steer, -1.0f, 1.0f);
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
     if (in.keys) {
-        // Measure the full-input gesture separately so a quick correction keeps its original steering response.
-        if (in.asphalt && std::abs(in.steer) >= .99f) {
-            if (fullLockHold_ == 0.0f || std::signbit(fullLockHold_) != std::signbit(in.steer)) {
-                fullLockHold_ = unlockedSteering_ = 0.0f;
-                fullLockSpeed_ = std::abs(speed);
-            }
-            fullLockHold_ += std::copysign(dt, in.steer);
-        } else {
-            fullLockHold_ = fullLockSpeed_ = unlockedSteering_ = 0.0f;
-        }
-        if (fullLockSpeed_ >= 74.0f / 3.6f) {
-            // Hold the grip-limited angle through a swerve, then ease into and out of the faster rack motion.
-            const float start = serviceBrake_ ? .42f : .50f;
-            const float progress = glm::smoothstep(start, .70f, std::abs(fullLockHold_));
-            unlockedSteering_ = std::max(unlockedSteering_, progress);
-        }
-        const float keyLock = in.handbrake ? 1.0f
-            : glm::mix(roadKeySteeringLimit(speed, spec_.wheelbase), 1.0f, unlockedSteering_);
+        constexpr float slowUnpaved = 10.0f / 3.6f;
+        const bool belowGripSpeed = std::abs(speed) < (in.asphalt ? 1.0f : slowUnpaved);
+        const bool braking = serviceBrake_ || in.handbrake;
+        const auto rollingAngle = !belowGripSpeed && !steeringAuthority_.unlocked && !(braking && in.steer != 0.0f)
+            ? frontRollingAngle(speed) : std::nullopt;
+        if (belowGripSpeed && wheelsOnGround() > 0) steeringGrip_ = {};
+        steeringGrip_ = estimateSteeringGrip(steeringGrip_, rollingAngle, dt);
+        const float precision = tapSteering(speed, spec_.wheelbase, kMaxSteer);
+        const float ordinaryLimit = belowGripSpeed ? 1.0f : steeringGripLimit(steeringGrip_, in.steer, kMaxSteer, precision);
+        steeringAuthority_ = steeringAuthority(steeringAuthority_, in.steer, braking, ordinaryLimit, dt);
+        const float keyLock = steeringAuthority_.limit;
         const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
-        if (in.asphalt) steer_ = roadSteer;
-        else steer_ += (want * limit - steer_) * response;
+        if (in.asphalt || steeringAuthority_.unlocked) steer_ = roadSteer;
+        else {
+            const float change = (in.steer == 0.0f ? 20.0f : 10.0f) * dt;
+            steer_ += std::clamp((std::clamp(want, -keyLock, keyLock) - steer_) * response, -change, change);
+        }
     } else {
-        fullLockHold_ = fullLockSpeed_ = unlockedSteering_ = 0.0f;
+        steeringAuthority_ = {};
+        steeringGrip_ = {};
         roadKeys_.reset();
         steer_ += (want * limit - steer_) * response;
     }
