@@ -132,7 +132,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                 const double ya = glm::mix(h0[k], h1[k], (a - t0) / (t1 - t0));
                 const double yb = glm::mix(h0[k], h1[k], (b - t0) / (t1 - t0));
                 roadEdge(c, s.at(a, off), s.at(b, off), ya + kerb, yb + kerb, side * float(sign),
-                         s.bank[k == 0 ? 0 : 1], walk, mouth, s.graded != nullptr);
+                         s.bank[k == 0 ? 0 : 1], walk, mouth, s.graded != nullptr, a > t0, b < t1);
             };
             splitRoadEdge(t0, t1, across, emitEdge);
         }
@@ -146,7 +146,9 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                 const double kerb = s.bands[i] == Band::Walk ? kKerbHeight : 0.0;
                 const glm::dvec2 a = s.at(t, s.offsets[i]), b = s.at(t, s.offsets[i + 1]);
                 const double ya = (*h)[i], yb = (*h)[i + 1];
-                c.quad(c.local(a, ya - kSkirtDepth), c.local(b, yb - kSkirtDepth),
+                const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - .22);
+                const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - .22);
+                c.quad(c.local(a, lowA), c.local(b, lowB),
                        c.local(b, yb + kerb), c.local(a, ya + kerb), {0, 0}, {1, 0}, {1, 1},
                        {0, 1}, f);
             }

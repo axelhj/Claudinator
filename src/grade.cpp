@@ -116,6 +116,71 @@ const RoadProfile& Road::profile() const {
     return grade->data;
 }
 
+terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
+    terrain::Cut cuts;
+    cuts.batter = 1.65;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const auto& road = net.roads[i];
+        if (!road.grade && (road.hood >= 0 || !road.continental || road.dirt ||
+            (road.kind != RoadKind::Arterial && road.kind != RoadKind::Highway))) continue;
+        const auto deck = std::find_if(net.viaducts.begin(), net.viaducts.end(),
+                                       [i](const auto& span) { return span.road == i; });
+        double arc = 0.0;
+        // Allow for terrain triangles spanning the shoulder even at the coarse cell LOD.
+        const float width = float(road.halfCorridor() + 16.0);
+        const auto append = [&](glm::dvec2 point, double height) {
+            cuts.pts.push_back(point);
+            cuts.floor.push_back(float(height - 0.24));
+            cuts.widths.push_back(width);
+        };
+        bool connected = false;
+        for (std::size_t i = 1; i < road.pts.size(); ++i) {
+            const auto start = road.pts[i - 1], end = road.pts[i];
+            const double length = glm::distance(start, end);
+            if (length <= 1e-6) continue;
+            const auto axis = (end - start) / length;
+            const auto side = glm::dvec2(-axis.y, axis.x);
+            const auto needsCut = [&](double t, double next) {
+                const double middle = (t + next) * .5;
+                const auto p = start + axis * middle;
+                const double shoulder = road.halfCorridor() + 5.0;
+                const double base = land.groundBeforeRoadCuts(p);
+                const double high = std::max({base, land.groundBeforeRoadCuts(p + side * shoulder),
+                                                    land.groundBeforeRoadCuts(p - side * shoulder)});
+                return road.grade ? high > road.gradeAt(arc + middle) - .45 : high - base > 1.65;
+            };
+            for (double t = 0.0; t < length - 1e-6; t += 8.0) {
+                const double next = std::min(length, t + 8.0);
+                const bool bridge = deck != net.viaducts.end() && arc + t < deck->s1 && arc + next > deck->s0;
+                const bool cut = !bridge && needsCut(t, next);
+                if (cut) {
+                    const auto grade = [&](double s) {
+                        if (road.grade) return road.gradeAt(arc + s);
+                        const auto p = start + axis * s;
+                        return std::min({roadHeight(land, p), roadHeight(land, p + side * road.width * .5),
+                                                            roadHeight(land, p - side * road.width * .5)});
+                    };
+                    if (!connected) append(start + axis * t, grade(t));
+                    append(next == length ? end : start + axis * next, grade(next));
+                } else if (connected) {
+                    cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
+                    cuts.pts.push_back(start + axis * t);
+                    cuts.widths.push_back(width);
+                }
+                connected = cut;
+            }
+            arc += length;
+        }
+        if (connected) {
+            cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
+            cuts.pts.push_back(road.pts.back());
+            cuts.widths.push_back(width);
+        }
+    }
+    cuts.buildIndex();
+    return cuts;
+}
+
 void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) {
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
     struct Junction {

@@ -178,7 +178,10 @@ TEST_CASE("farm tracks: every farmstead has one, from its yard to a road, clear 
         }
     CHECK(farmsteads > 10);
     CHECK(farmsteads > sites * 9 / 10);
-    CHECK(plan.tracks().size() == std::size_t(farmsteads));
+    const auto withinSweep = std::count_if(plan.tracks().begin(), plan.tracks().end(), [n](const town::Track& t) {
+        return t.farmI >= -n && t.farmI < n && t.farmJ >= -n && t.farmJ < n;
+    });
+    CHECK(withinSweep == farmsteads);
 }
 
 TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods reach the ring, crossings are junctions") {
@@ -322,4 +325,22 @@ TEST_CASE("streets: the other towns' streets wind up hills, few steep stretches"
     CHECK(segs > 1000);
     CHECK(steep < segs / 50);
     CHECK(hilly > 0);
+}
+
+TEST_CASE("continental road cuts continue on either side of a bridge") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 20.0 + .35 * (p.y - 1000.0); });
+    town::RoadNet net;
+    net.roads.push_back({town::RoadKind::Arterial, 10.0, 0.0, -1, false, {{1000.0, 1000.0}, {1400.0, 1000.0}}});
+    net.roads.back().continental = true;
+    net.viaducts.emplace_back();
+    net.viaducts.back().s0 = 120.0;
+    net.viaducts.back().s1 = 280.0;
+    const auto cuts = town::roadCuts(net, land);
+    for (const double x : {1050.0, 1200.0, 1350.0}) {
+        const glm::dvec2 point(x, 1004.0);
+        const double ground = land.groundBeforeRoadCuts(point);
+        if (x == 1200.0) CHECK(cuts.apply(point, ground) == ground);
+        else CHECK(cuts.apply(point, ground) < ground - 1.0);
+    }
 }

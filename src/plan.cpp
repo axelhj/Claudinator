@@ -31,7 +31,7 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
     };
     for (const Airfield& a : fields) {
         if (a.town >= 0) continue;
-        const auto outside = a.at(kGateU + 220.0, a.apronTo() + 450.0);
+        const auto outside = a.accessEnd();
         remote.push_back(outside);
         append({outside, a.at(kGateU, a.apronTo() + 180.0), a.at(kGateU, a.apronTo() + 40.0), a.gate()});
     }
@@ -112,25 +112,19 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     const auto policy = std::launch::async;
     addRiverBridges(roads_, island_);
     auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
-    auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
     rail_ = buildRailway(island_, hoods_, towns_, airfields_, roads_);
     plots_ = plots.get();
-    tracks_ = tracks.get();
     island_.carve(railCut(rail_));
     std::erase_if(plots_, [&](const Plot& p) {                           
         for (int k = 0; k < 4; ++k)
             if (nearRail(p.corner(k), 8.0) || waterReserved(p.corner(k), 14.0)) return true;
         return nearRail(p.centre, 8.0) || onHarbour(p.centre, 20.0) || waterReserved(p.centre, 14.0);
     });
-    std::erase_if(tracks_, [&](const Track& t) {                                               
-        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) { return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0); });
-    });
-    for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
+    if (frame.home()) island_.extendMainland();
+    const auto outerFields = placeContinentalAirfields(island_, frame.bounds, !frame.home());
+    airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
+    addContinentalRoads(roads_, island_, airfields_, rail_);
     if (frame.home()) {
-        island_.extendMainland();
-        const auto outerFields = placeContinentalAirfields(island_, frame.bounds);
-        airfields_.insert(airfields_.end(), outerFields.begin(), outerFields.end());
-        addContinentalRoads(roads_, island_, airfields_, rail_);
         metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 650000, island_.mainCentre());
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
         metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
@@ -142,10 +136,20 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_, this);
         addContinentalVillages(*this, roads_, hoods_, towns_);
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
+    addAirportVillages(*this, roads_, hoods_, towns_);
     nodeCrossings(roads_);
     if (frame.home()) settleDeadEnds(roads_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
+    {
+        RoadComponents network(roads_);
+        std::unordered_set<std::size_t> access{network.root(0), mainlandBackbone(roads_, network)};
+        for (const auto& field : airfields_)
+            if (const auto gate = network.rootAt(field.gate())) access.insert(*gate);
+        roadAccess_.resize(roads_.roads.size());
+        for (std::size_t i = 0; i < roadAccess_.size(); ++i) roadAccess_[i] = access.contains(network.root(i));
+    }
+    auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
     if (int(hoods_.size()) > firstOuterHood) {
         RoadNet villageStreets;
         for (const auto& road : roads_.roads)
@@ -164,6 +168,13 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
                                                                                         
+    tracks_ = tracks.get();
+    std::erase_if(tracks_, [&](const Track& t) {
+        return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) {
+            return onAirfield(p, 40.0) || onHarbour(p, 30.0) || nearRail(p, 25.0);
+        });
+    });
+    for (const Track& t : tracks_) farmsteads_.insert(grid::pack(t.farmI, t.farmJ));
     terrain::ReliefMask relief;
     const auto protect = [&](glm::dvec2 p, double radius) { relief.protect(p - radius, p + radius); };
     const auto protectSegment = [&](glm::dvec2 a, glm::dvec2 b, double radius) {
@@ -184,6 +195,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
     island_.setReliefMask(std::move(relief));
+    island_.setRoadCuts(roadCuts(roads_, island_));
     planMetroParks();
 }
 
@@ -202,9 +214,11 @@ Land Plan::land(glm::dvec2 p) const {
     }
     if (cover.cultivation < .5 && !metro_.tile(tile) && settlementDistrict(*this, tile) == District::Farmstead) {
         const auto farm = farmAt(layoutCentre(tile));
-        const double distance = glm::distance(p, farm.site);
-        cover.cultivation = std::max(cover.cultivation, 1.0 - glm::smoothstep(220.0, 430.0, distance));
-        cover.heath *= 1.0 - cover.cultivation;
+        if (farmstead(farm)) {
+            const double distance = glm::distance(p, farm.site);
+            cover.cultivation = std::max(cover.cultivation, 1.0 - glm::smoothstep(220.0, 430.0, distance));
+            cover.heath *= 1.0 - cover.cultivation;
+        }
     }
     return cover;
 }
@@ -212,9 +226,10 @@ Land Plan::land(glm::dvec2 p) const {
 bool Plan::farmstead(const Farm& f) const {
     if (farmsteads_.contains(grid::pack(f.i, f.j))) return true;
     const auto tile = layoutAt(f.site);
-    return !metro_.tile(tile) && f == farmAt(layoutCentre(tile)) &&
-           settlementDistrict(*this, tile) == District::Farmstead &&
-           landAt(island_, roads_, f.site).cultivation <= .5;
+    if (metro_.tile(tile) || f != farmAt(layoutCentre(tile)) || settlementDistrict(*this, tile) != District::Farmstead ||
+        landAt(island_, roads_, f.site).cultivation > .5) return false;
+    const auto access = roadLayout(tile);
+    return access && std::any_of(access->roads.begin(), access->roads.end(), [](const Road& road) { return road.dirt; });
 }
 
 const std::vector<std::uint32_t>& Plan::plotsIn(grid::CellCoord c) const {

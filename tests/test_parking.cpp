@@ -136,3 +136,15 @@ TEST_CASE("final highway corridors contain no original village or city plots") {
         CHECK(town::plotClearOfHighways(plot, plan.roads()));
     }
 }
+
+TEST_CASE("rotated building footprints exclude a road crossing the middle of the site") {
+    const glm::dvec2 front = glm::normalize(glm::dvec2(1, 1)), side(front.y, -front.x);
+    const glm::dvec2 centre(31.0, -23.0), half(9.0, 25.0);
+    town::Road road{town::RoadKind::Collector, 9.0, 2.0, -1, false,
+                    {centre - side * 50.0, centre + side * 50.0}};
+    CHECK_FALSE(town::footprintClearOfRoad(centre, front, half, road));
+    for (auto& p : road.pts) p += front * 29.0;
+    CHECK_FALSE(town::footprintClearOfRoad(centre, front, half, road));
+    for (auto& p : road.pts) p += front * 4.0;
+    CHECK(town::footprintClearOfRoad(centre, front, half, road));
+}

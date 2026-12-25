@@ -378,23 +378,5 @@ TEST_CASE("expanded travel regions have outer land and centimetre-scale camera a
     world.remove(ids);
 }
 TEST_CASE("settlement policy applies on outer islands as well as the mainland" * doctest::test_suite("full")) {
-    for (const unsigned seed : {42u, 73u}) {
-        const town::Plan& plan = planOf(town::catalogue(seed)[2]);
-        const auto outer = terrain::outer::centre(plan.seed(), {2, 1});
-        const auto tile = town::layoutAt(outer);
-        int settled = 0, empty = 0;
-        for (int z = -12; z <= 12; ++z)
-            for (int x = -12; x <= 12; ++x) {
-                const auto cell = tile + glm::ivec2(x, z);
-                const auto use = town::settlementDistrict(plan, cell);
-                CHECK(use == town::settlementDistrict(plan, cell));
-                if (use == town::District::Rural) ++empty;
-                else if (use == town::District::Farmstead) {
-                    const auto farm = plan.farmAt(town::layoutCentre(cell));
-                    settled += plan.farmstead(farm);
-                } else if (const auto layout = plan.layout(cell); layout && !layout->plots.empty()) ++settled;
-            }
-        CHECK(settled > 4);
-        CHECK(empty > 500);
-    }
+    for (const unsigned seed : {42u, 73u}) checkOuterIslandSettlements(planOf(town::catalogue(seed)[2]));
 }

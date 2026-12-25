@@ -9,7 +9,9 @@ namespace town {
 
 struct Railway;
 struct RoadNet;
+struct Road;
 bool parkingClearOfRoads(const Plot& plot, const RoadNet& roads);
+bool footprintClearOfRoad(glm::dvec2 centre, glm::dvec2 front, glm::dvec2 half, const Road& road);
 bool plotClearOfHighways(const Plot& plot, const RoadNet& roads);
 
 inline constexpr int kGarageDecks = 4;

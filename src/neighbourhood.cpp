@@ -86,9 +86,9 @@ double ringDegrees(const terrain::Island& island, glm::dvec2 p) {
 }
 
 double slopeAt(const terrain::Island& island, glm::dvec2 p) {
-    const double h = island.ground(p);
-    const glm::dvec2 g(island.ground(p + glm::dvec2(6.0, 0.0)) - h,
-                       island.ground(p + glm::dvec2(0.0, 6.0)) - h);
+    const double h = island.groundBeforeRoadCuts(p);
+    const glm::dvec2 g(island.groundBeforeRoadCuts(p + glm::dvec2(6.0, 0.0)) - h,
+                       island.groundBeforeRoadCuts(p + glm::dvec2(0.0, 6.0)) - h);
     return glm::length(g) / 6.0;
 }
 
@@ -225,7 +225,7 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
 Region regionAt(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                 glm::dvec2 p) {
     Region out = hoodAt(island, hoods, p);
-    if (!out.green && out.hood < 0 && island.ground(p) > kMaxFieldHeight) out.green = true;
+    if (!out.green && out.hood < 0 && island.groundBeforeRoadCuts(p) > kMaxFieldHeight) out.green = true;
     if (!out.green && slopeAt(island, p) > kMaxBuildSlope) out.green = true;
     return out;
 }

@@ -247,3 +247,43 @@ TEST_CASE("vehicle interpolation stays smooth at the edge of the mainland") {
     CHECK(end.z > middle.z);
     CHECK(middle.z == doctest::Approx((first.z + end.z) * 0.5f).epsilon(0.00001f));
 }
+
+TEST_CASE("graded mountain roads remain above the terrain and its collision surface") {
+    road_mesh_test::RoadMeshes mesh;
+    const auto& land = mesh.plan.island();
+    glm::dvec2 worst{};
+    double intrusion = 0.0;
+    for (const auto& road : mesh.plan.roads().roads) {
+        if (!road.grade) continue;
+        double arc = 0.0;
+        for (std::size_t n = 1; n < road.pts.size(); ++n) {
+            const auto start = road.pts[n - 1], end = road.pts[n];
+            const double len = glm::distance(start, end);
+            if (len <= 1e-6) continue;
+            const auto along = (end - start) / len;
+            const glm::dvec2 sideways(-along.y, along.x);
+            for (double t = 4.0; t < len - 2.0; t += 8.0) {
+                for (const double sign : {-1.0, 1.0}) {
+                    const auto p = start + along * t + sideways * (sign * (road.width * .5 - .7));
+                    if (land.groundBeforeRoadCuts(p) - road.gradeAt(arc + t) <= intrusion) continue;
+                    if (!mesh.covered(p, Material::Asphalt)) continue;
+                    const double overlap = land.groundBeforeRoadCuts(p) - mesh.top;
+                    if (overlap > intrusion) intrusion = overlap, worst = p;
+                }
+            }
+            arc += len;
+        }
+    }
+    CAPTURE(worst.x);
+    CAPTURE(worst.y);
+    MESSAGE("natural terrain originally crosses pavement by ", intrusion, " m");
+    REQUIRE(intrusion > 0.25);
+    REQUIRE(mesh.covered(worst, Material::Asphalt));
+    CHECK(land.ground(worst) < mesh.top);
+    const auto cell = grid::cellAt(worst.x, worst.y);
+    phys::World world;
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x)
+            world.addStatic(gen::cellColliders(mesh.plan, {cell.x + x, cell.z + z}));
+    CHECK(std::abs(world.groundBelow(worst.x, worst.y, mesh.top + 10, mesh.top - 10) - mesh.top) < .07f);
+}

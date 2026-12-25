@@ -4,6 +4,7 @@
 #include "noise.hpp"
 #include "parking_sites.hpp"
 #include "rng.hpp"
+#include "road_components.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -76,6 +77,59 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
     if (glm::distance(points[segment - 1], b) > 1e-6 && glm::distance(points[segment], b) > 1e-6)
         points.insert(points.begin() + std::ptrdiff_t(segment), b);
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
+}
+
+// Local layout roads are loaded by tile, so a connection must stay in the tile
+// and use an existing vertex of the persistent road network.
+bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std::size_t first, bool dirt = false) {
+    if (first == net.roads.size()) return false;
+    const auto lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
+    const auto centre = (lo + hi) * 0.5;
+    struct Link { double distance; glm::dvec2 local, network; std::size_t road; };
+    std::vector<Link> links;
+    const auto& roads = plan.roads();
+    for (std::size_t i = 0; i < roads.roads.size(); ++i) {
+        const auto& main = roads.roads[i];
+        if (main.kind == RoadKind::Highway || main.dirt || !plan.roadHasAccess(i) || !roads.near(i, centre, kLayoutSize)) continue;
+        for (const auto p : main.pts) {
+            if (glm::any(glm::lessThanEqual(p, lo + 1.0)) || glm::any(glm::greaterThanEqual(p, hi - 1.0))) continue;
+            for (std::size_t j = first; j < net.roads.size(); ++j) {
+                const auto& road = net.roads[j];
+                for (const auto end : {road.pts.front(), road.pts.back()}) {
+                    const double distance = glm::distance(p, end);
+                    if (distance < 1350.0) links.push_back({distance, end, p, j});
+                }
+            }
+        }
+    }
+    std::stable_sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.distance < b.distance; });
+    for (std::size_t i = 0; i < std::min(links.size(), std::size_t(32)); ++i) {
+        const auto& link = links[i];
+        if (link.distance < 1e-6) {
+            retainConnectedRoads(net, first, link.road);
+            return true;
+        }
+        const auto& land = plan.island();
+        const int steps = std::max(2, int(std::ceil(link.distance / 28.0)));
+        std::vector<glm::dvec2> path{link.local};
+        double last = land.ground(link.local);
+        for (int j = 1; j <= steps; ++j) {
+            const auto p = glm::mix(link.local, link.network, double(j) / steps);
+            const double height = land.ground(p);
+            if (std::abs(height - last) > .10 * link.distance / steps ||
+                land.shore(p) < 70.0 || plan.waterReserved(p, 22.0) || plan.onAirfield(p, 35.0) ||
+                plan.onHarbour(p, 25.0) || plan.nearRail(p, 28.0)) break;
+            path.push_back(p);
+            last = height;
+        }
+        if (path.size() != std::size_t(steps + 1)) continue;
+        net.roads.push_back({dirt ? RoadKind::Collector : RoadKind::Arterial, dirt ? 4.2 : kCountryWidth,
+                             0.0, -1, false, std::move(path)});
+        net.roads.back().dirt = dirt;
+        retainConnectedRoads(net, first, net.roads.size() - 1);
+        return true;
+    }
+    return false;
 }
 
 }              
@@ -181,14 +235,20 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         for (int k = 1; k < steps; ++k) net.roads.back().pts.push_back(glm::mix(a, b, double(k) / steps));
         net.roads.back().pts.push_back(b);
     }
+    const std::size_t first = net.roads.size();
     if (use == District::Farmstead) {
         const auto farm = plan.farmAt(layoutCentre(cell));
         const auto a = farm.site + farm.v * 44.0, b = a + farm.v * 135.0;
         if (layoutAt(a) == cell && layoutAt(b) == cell && plan.island().shore(b) > 160.0 &&
-            slopeAt(plan.island(), a) < .10 && slopeAt(plan.island(), b) < .10)
-            net.roads.push_back({RoadKind::Collector, 5.2, 0.0, -1, false, {a, b}, 0, 0});
+            slopeAt(plan.island(), a) < .10 && slopeAt(plan.island(), b) < .10) {
+            net.roads.push_back({RoadKind::Collector, 4.2, 0.0, -1, false, {a, b}, 0, 0});
+            net.roads.back().dirt = true;
+        }
+        if (!connectOutlyingStreets(net, plan, cell, first, true)) {
+            net.roads.resize(first);
+            out.use = District::Rural;
+        }
     } else if (use != District::Rural && use != District::Docks && use != District::Airport) {
-        const std::size_t seamBegin = net.roads.size();
         auto seams = metroSeams(plan, cell);
         for (auto& road : seams) net.roads.push_back(std::move(road));
         const std::size_t seamEnd = net.roads.size();
@@ -201,7 +261,6 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         auto& hoods = out.hoods;
         const auto* park = plan.metroPark(cell);
         hoods.push_back(plan.hoods().front());
-                                                                              
         const int count = district ? 4 : use == District::Commercial ? 3 : use == District::Industrial ? 2 : 1;
         const double pitch = kLayoutSize / count;
         for (int z = 0; z < count; ++z)
@@ -239,9 +298,16 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             if (square) net.squares.push_back(*square);
         }
         const std::size_t localEnd = net.roads.size();
-        for (std::size_t i = seamBegin; i < seamEnd; ++i)
+        for (std::size_t i = first; i < seamEnd; ++i)
             connectStreet(net, plan, i, seamEnd, localEnd, town, true);
-        nodeCrossings(net, false);
+        if (!district && (use == District::Suburb || use == District::Upscale)) {
+            if (!connectOutlyingStreets(net, plan, cell, first)) {
+                net.roads.resize(first);
+                net.squares.clear();
+                hoods.resize(1);
+                out.use = District::Rural;
+            }
+        } else nodeCrossings(net, false);
     }
     return out;
 }
@@ -320,5 +386,4 @@ std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 
     if (plots) populatePlots(plan, *tile);
     return tile;
 }
-
 }                   

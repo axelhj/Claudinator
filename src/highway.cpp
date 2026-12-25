@@ -75,9 +75,9 @@ Candidate evaluate(const RoadNet& net, std::size_t ri) {
 }              
 
 double roadHeight(const terrain::Island& island, glm::dvec2 p) {
-    double h = island.ground(p);
+    double h = island.groundBeforeRoadCuts(p);
     for (const glm::dvec2 d : {glm::dvec2(4, 0), glm::dvec2(-4, 0), glm::dvec2(0, 4), glm::dvec2(0, -4)})
-        h = std::max(h, island.ground(p + d));
+        h = std::max(h, island.groundBeforeRoadCuts(p + d));
     return h + 0.12;
 }
 

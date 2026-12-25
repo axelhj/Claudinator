@@ -138,9 +138,12 @@ void splitRoadEdge(double start, double end, Blocked blocked, Emit emit) {
 }
 
 inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
-                     glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded) {
+                     glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded,
+                     bool closeA, bool closeB) {
     c.m.surface = walk ? kKerb : mouth ? kAsphalt : kRoadEdge;
-    c.quad(c.local(a, ya - kSkirtDepth), c.local(b, yb - kSkirtDepth), c.local(b, yb), c.local(a, ya),
+    const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - 0.22);
+    const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - 0.22);
+    c.quad(c.local(a, lowA), c.local(b, lowB), c.local(b, yb), c.local(a, ya),
            {0, 0}, {1, 0}, {1, 1}, {0, 1}, outward);
     if (!bank || mouth) return;
     const auto foot = [&](glm::dvec2 p, double y) {
@@ -150,9 +153,13 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     const auto qa = foot(a, ya), qb = foot(b, yb);
     const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
     const double sink = 0.08 + c.lodLift();
+    const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     c.m.surface = kBankSurface;
-    c.quad(c.local(a, ya), c.local(b, yb), c.local(qb, c.island.ground(qb) - sink),
-           c.local(qa, c.island.ground(qa) - sink), {0, paved(a)}, {0, paved(b)}, {0, paved(qb)}, {0, paved(qa)}, {0, 1, 0});
+    c.quad(c.local(a, ya), c.local(b, yb), footB, footA,
+           {0, paved(a)}, {0, paved(b)}, {0, paved(qb)}, {0, paved(qa)}, {0, 1, 0});
+    // Close the end of the bank when the shoulder stops for intersecting pavement.
+    if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
+    if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
 }
 
 } // namespace gen::roadparts

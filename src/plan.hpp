@@ -57,6 +57,7 @@ public:
     const grid::Bounds& bounds() const { return frame_.bounds; }
     const MetroLayout& metro() const { return metro_; }
     const auto& parks() const { return parks_; }
+    bool roadHasAccess(std::size_t i) const { return i < roadAccess_.size() && roadAccess_[i]; }
     const MetroPark* metroPark(glm::ivec2 borough) const;
     float parkCoverage(glm::dvec2 p) const;
     ParkAtlas parkAtlas() const;
@@ -139,6 +140,7 @@ private:
     LayoutCache layouts_;
     std::vector<Harbour> harbours_;
     RoadNet roads_;
+    std::vector<bool> roadAccess_;
     Railway rail_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;

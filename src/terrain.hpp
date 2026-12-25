@@ -17,6 +17,8 @@
 #include "terrain_cut.hpp"
 #include "terrain_massif.hpp"
 #include "terrain_relief.hpp"
+
+#include <memory>
 #include "watershed.hpp"
 #include "grid.hpp"
 #include "lakes.hpp"
@@ -75,11 +77,13 @@ public:
     double farShore(glm::dvec2 xz) const;                             
                                                                                                         
     double ground(glm::dvec2 xz) const;
+    double groundBeforeRoadCuts(glm::dvec2 xz) const;
     using GroundProfile = double (*)(std::uint64_t, glm::dvec2);
     void setGroundProfile(GroundProfile profile) { groundProfile_ = profile; }
     void extendMainland() { connectedWorld_ = true; }
     void level(const Pad& pad) { pads_.push_back(pad); }                                   
     void carve(Cut cut) { cut_ = std::move(cut); }                                                   
+    void setRoadCuts(Cut cut) { roadCuts_ = std::make_shared<const Cut>(std::move(cut)); }
     void setReliefMask(ReliefMask mask) { reliefMask_ = std::move(mask); }
     double reliefWeight(glm::dvec2 p) const { return reliefMask_.weight(p); }
     const Massif& massif() const { return massif_; }
@@ -164,7 +168,9 @@ private:
     Watershed watershed_;
     std::optional<town::Lake> lake_;
     ReliefMask reliefMask_;
+    double sampleGround(glm::dvec2 xz, bool roadCuts) const;
     Cut cut_;
+    std::shared_ptr<const Cut> roadCuts_;
 };
 
                                                                                            

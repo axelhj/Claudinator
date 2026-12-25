@@ -229,10 +229,10 @@ void shadeMain() {
     oColor = vec4(0.0);
     return;
 #endif
+    float cloud = surfaceCloudShadow(vWorldPos);
     if (uMidTree) {
-        // Vertex colours already contain the lower-card canopy shadow. No calculated lighting.
         vec3 pigment = moss ? vec3(0.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
-        vec3 colour = vColor * pigment * leafShade;
+        vec3 colour = vColor * pigment * leafShade * mix(1.0, cloud, 0.50);
         vec3 ray = vWorldPos - uCameraPos;
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(normalize(ray), length(ray)), fog) : colour), 1.0);
@@ -243,7 +243,7 @@ void shadeMain() {
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
         // The atlas stores approximate canopy shade; filtered edge normals must not dim it again.
-        vec3 colour = vColor * impostorAlbedo.rgb;
+        vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
@@ -354,8 +354,8 @@ void shadeMain() {
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
         (leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
-    if ((uDebugOff & 16u) == 0u && shadow > 0.0)
-        shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
+    bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
+    shadow *= road ? 1.0 : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;
     float sheenRough = glass ? 0.3 : vMaterial == kCorrugatedMaterial ? 0.55 : skin ? 0.28 : 0.0;
@@ -387,6 +387,7 @@ void shadeMain() {
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
     if (vMaterial == kLampMaterial) glow += vColor * (kLampGlow * uDaylight.z);
     vec3 fogRay = vWorldPos - uCameraPos;
+    if (road) color *= roadCloudShadow(cloud, fogRay.xz);
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 lit = fog > 0.0 ? mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog) : color;
     float transmission = (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;

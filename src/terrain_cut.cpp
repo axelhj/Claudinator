@@ -8,7 +8,9 @@ namespace terrain {
 void Cut::buildIndex() {
     index.clear();
     for (std::size_t i = 0; i < pts.size(); ++i) {
-        const glm::dvec2 a = pts[i], b = pts[(i + 1) % pts.size()];
+        const std::size_t next = (i + 1) % pts.size();
+        if (!std::isfinite(floor[i]) || !std::isfinite(floor[next]) || pts[i] == pts[next]) continue;
+        const glm::dvec2 a = pts[i], b = pts[next];
         const glm::dvec2 lo = glm::min(a, b) - kReach, hi = glm::max(a, b) + kReach;
         const grid::CellCoord c0 = grid::cellAt(lo.x, lo.y), c1 = grid::cellAt(hi.x, hi.y);
         for (int z = c0.z; z <= c1.z; ++z)

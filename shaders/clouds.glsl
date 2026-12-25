@@ -61,13 +61,26 @@ float henyeyGreenstein(float cosTheta, float g) {
                                                                      
 float cloudShadow(vec3 p, float seconds) {
     float t = max(kCloudBase + 300.0 - p.y, 0.0) / kSunDir.y;
-    vec3 c = cloudCoverage(p.xz + kSunDir.xz * t, seconds);
+    vec2 sampleAt = p.xz + kSunDir.xz * t - kCloudWind * seconds;
+    // Projection onto roads must agree across triangles, mesh LODs and alpha passes.
+    vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
     return mix(1.0, mix(0.43, 0.26, c.g), smoothstep(0.12, 0.54, c.r));
 }
 
                                                                                               
                                                                                          
                                                      
+float surfaceCloudShadow(vec3 position) {
+    if ((uDebugOff & 16u) != 0u) return 1.0;
+    return cloudShadow(position + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
+}
+
+// Keep broad cloud shade even where the scene caster maps have already faded out.
+float roadCloudShadow(float cloud, vec2 horizontalDistance) {
+    float reach = 1.0 - smoothstep(1000.0, 2100.0, length(horizontalDistance));
+    return mix(1.0, cloud, 0.82 * reach);
+}
+
 vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT) {
                                           
     vec2 layer = cloudLayerInterval(origin.y, dir.y);

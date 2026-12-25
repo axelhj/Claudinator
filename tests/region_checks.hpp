@@ -1,5 +1,7 @@
 #pragma once
 #include "plan.hpp"
+#include "gen/cell.hpp"
+#include "road_components.hpp"
 #include "terrain_outer.hpp"
 #include <doctest.h>
 #include <algorithm>
@@ -74,7 +76,14 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     CHECK(big >= 3);
     CHECK(onBackbone == int(centres.size()) - 2);
 
-    int villages = 0, linkedToStart = 0;
+    std::unordered_set<std::size_t> airportNetworks;
+    for (const auto& field : plan.airfields()) {
+        const auto gate = field.gate();
+        const auto found = junctions.find(grid::pack(std::int32_t(std::llround(gate.x * 100.0)),
+                                                     std::int32_t(std::llround(gate.y * 100.0))));
+        if (found != junctions.end()) airportNetworks.insert(root(found->second));
+    }
+    int villages = 0, linkedToStart = 0, airportOnly = 0, mainlandVillages = 0;
     for (std::size_t i = 0; i < roads.size(); ++i) {
         const auto& road = roads[i];
         if (road.hood >= 0 || !road.continental || road.town <= 0 || !plan.towns()[std::size_t(road.town)].continental) continue;
@@ -83,7 +92,14 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
         const auto& village = plan.towns()[std::size_t(road.town)];
         CAPTURE(village.centre.x);
         CAPTURE(village.centre.y);
-        CHECK(citiesByNetwork[root(i)].size() >= 2);
+        const bool mainland = citiesByNetwork[root(i)].size() >= 2;
+        mainlandVillages += mainland;
+        if (!mainland && airportNetworks.contains(root(i))) {
+            if (airportOnly == 0) MESSAGE("airport village sample ", plan.towns()[std::size_t(road.town)].centre.x,
+                                          " ", plan.towns()[std::size_t(road.town)].centre.y);
+            ++airportOnly;
+        }
+        CHECK((mainland || airportNetworks.contains(root(i))));
         for (std::size_t j = 0; j < roads.size(); ++j)
             if (roads[j].town == road.town) CHECK(root(j) == root(i));
         CHECK(std::any_of(plan.plots().begin(), plan.plots().end(),
@@ -95,7 +111,9 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     }
     MESSAGE("continental villages with access roads: " << villages << ", linked to the starting town: " << linkedToStart);
     CHECK(villages >= 12);
-    if (plan.seed() == 42) CHECK(linkedToStart == villages);
+    MESSAGE("villages on their local airport network without a mainland road link: ", airportOnly);
+    CHECK(airportOnly > 0);
+    if (plan.seed() == 42) CHECK(linkedToStart >= mainlandVillages);
 
     const auto& land = plan.island();
     const auto inland = -land.beachDir();
@@ -111,4 +129,76 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
         }
     MESSAGE("maximum sampled added outer relief: " << highestRise << " m");
     CHECK(highestRise > 140.0);
+}
+
+inline void checkOuterIslandSettlements(const town::Plan& plan) {
+    const auto outer = terrain::outer::centre(plan.seed(), {2, 1});
+    const auto tile = town::layoutAt(outer);
+    const auto inSample = [&](glm::dvec2 at) {
+        return glm::all(glm::lessThanEqual(glm::abs(town::layoutAt(at) - tile), glm::ivec2(12)));
+    };
+    const auto& airports = plan.airfields();
+    const auto field = std::min_element(airports.begin(), airports.end(), [&](const auto& a, const auto& b) {
+        return glm::distance(outer, a.centre) < glm::distance(outer, b.centre);
+    });
+    REQUIRE(field != airports.end());
+    REQUIRE(inSample(field->centre));
+    town::RoadComponents network(plan.roads());
+    const auto gate = network.rootAt(field->gate());
+    REQUIRE(gate.has_value());
+
+    const auto& roads = plan.roads().roads;
+    std::unordered_set<std::uint64_t> built;
+    int villages = 0;
+    for (std::size_t i = 0; i < plan.towns().size(); ++i) {
+        const auto& place = plan.towns()[i];
+        if (!place.village || !place.continental || !inSample(place.centre)) continue;
+        bool hasStreet = false;
+        for (std::size_t j = 0; j < roads.size(); ++j) {
+            if (roads[j].town != int(i)) continue;
+            CHECK(network.root(j) == *gate);
+            hasStreet |= roads[j].hood >= 0;
+        }
+        CHECK(hasStreet);
+        const auto& plots = plan.plots();
+        const bool hasBuilding = std::any_of(plots.begin(), plots.end(), [&](const town::Plot& p) {
+            if (p.hood != place.firstHood) return false;
+            const auto cell = grid::cellAt(p.centre.x, p.centre.y);
+            const auto placements = gen::planCell(plan, cell);
+            return std::any_of(placements.begin(), placements.end(), [&](const auto& b) {
+                return b.plot == int(&p - plots.data());
+            });
+        });
+        if (hasBuilding) {
+            ++villages;
+            const auto cell = town::layoutAt(place.centre);
+            built.insert(grid::pack(cell.x, cell.y));
+        }
+    }
+
+    int lazy = 0, empty = 0;
+    for (int z = -12; z <= 12; ++z)
+        for (int x = -12; x <= 12; ++x) {
+            const auto cell = tile + glm::ivec2(x, z);
+            const auto use = town::settlementDistrict(plan, cell);
+            CHECK(use == town::settlementDistrict(plan, cell));
+            if (use == town::District::Rural) ++empty;
+            if (use != town::District::Farmstead && use != town::District::Suburb && use != town::District::Upscale) continue;
+            const auto layout = plan.layout(cell);
+            const auto farm = plan.farmAt(town::layoutCentre(cell));
+            if (!layout || (use == town::District::Farmstead ? !plan.farmstead(farm) : layout->plots.empty())) continue;
+            town::RoadComponents local(layout->streets);
+            std::unordered_set<std::size_t> connected;
+            for (std::size_t i = 0; i < layout->streets.roads.size(); ++i)
+                for (const auto p : layout->streets.roads[i].pts)
+                    if (network.rootAt(p) == gate) connected.insert(local.root(i));
+            for (std::size_t i = 0; i < layout->streets.roads.size(); ++i) {
+                const auto& road = layout->streets.roads[i];
+                if (road.hood >= 0 || road.dirt) CHECK(connected.contains(local.root(i)));
+            }
+            if (!connected.empty() && built.insert(grid::pack(cell.x, cell.y)).second) ++lazy;
+        }
+    MESSAGE(villages, " built villages and ", lazy, " lazy settlements with access to the island airport");
+    CHECK(villages + lazy > 4);
+    CHECK(empty > 500);
 }

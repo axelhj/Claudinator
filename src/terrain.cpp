@@ -166,7 +166,11 @@ double Island::shore(glm::dvec2 xz) const {
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
     return std::max(core, outerShore(xz));
 }
-double Island::ground(glm::dvec2 xz) const {
+double Island::ground(glm::dvec2 xz) const { return sampleGround(xz, true); }
+
+double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
+
+double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     if (groundProfile_) return groundProfile_(seed_, xz);
     const double r = glm::length(xz - grid::kTownCentre);
     if (r <= kPadRadius) return plaza_;
@@ -187,7 +191,8 @@ double Island::ground(glm::dvec2 xz) const {
     }
     const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
     const double banks = watershed_.shapeGround(xz, h);
-    return cut_.empty() ? banks : cut_.apply(xz, banks);
+    const double height = cut_.empty() ? banks : cut_.apply(xz, banks);
+    return roadCuts && roadCuts_ && !roadCuts_->empty() ? roadCuts_->apply(xz, height) : height;
 }
                                                                                        
 glm::dvec2 Island::warp(Shared& s) const {
@@ -214,8 +219,6 @@ Island::Weighted Island::homeWeights(Shared& s) const {
     for (int i = 0; i < out.n; ++i) out.w[std::size_t(i)] /= total;
     return out;
 }
-
-                                                                                          
                                        
 Island::Weighted Island::mainWeights(Shared& s) const {
     constexpr double kMainBlend = 1500.0;
@@ -252,7 +255,6 @@ double Island::landHeight(const Site& site, Shared& s) const {
         case Landscape::Plain:
             if (std::isnan(s.plain)) {
                 s.plain = 4.0 + 3.0 * noise::fbm(rng::hash(seed_, 10), xz / 1800.0, 3);
-                                                                                                 
                                                                  
                 const double away = glm::smoothstep(kPlainHillsFrom, kPlainHillsFrom + 2000.0, glm::length(xz));
                 if (away > 0.0) {
@@ -305,7 +307,6 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     }
     if (minWidth > width) slope *= width / minWidth, width = minWidth;                          
     if (s.shore < 0.0) {                                                                    
-                                                    
         s.height = seaFloor(s.shore, slope);
         return s;
     }
@@ -360,7 +361,6 @@ std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, 
         x = std::clamp(x, 0, size - 1), y = std::clamp(y, 0, size - 1);
         return samples[row(y) + x].height;
     };
-
     constexpr std::array<glm::dvec3, kLandscapes> kLand{
         {{0.60, 0.70, 0.38}, {0.36, 0.55, 0.28}, {0.52, 0.45, 0.38}}};
     const glm::dvec3 light = glm::normalize(glm::dvec3(-1.0, 1.5, -1.0));

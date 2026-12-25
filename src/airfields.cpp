@@ -3,10 +3,12 @@
 #include "grid.hpp"
 #include "rng.hpp"
 #include "roads.hpp"
+#include "terrain_outer.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace town {
 
@@ -180,10 +182,57 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
     return out;
 }
 
-std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds) {
+namespace {
+
+std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bounds bounds, glm::ivec2 cell) {
+    const auto centre = terrain::outer::centre(land.seed(), cell);
+    if (land.shore(centre) < 1800.0) return {};
+    Rng random(rng::hash(land.seed(), 0xA721, cell.x, cell.y));
+    const double heading = random.uniform(0.0f, float(kPi));
+    // Search near the actual island centre. Each island gets its own search, even if a
+    // neighbouring island crosses into the same band of map coordinates.
+    for (int ring = 0; ring <= 6; ++ring)
+        for (int z = -ring; z <= ring; ++z)
+            for (int x = -ring; x <= ring; ++x) {
+                if (std::max(std::abs(x), std::abs(z)) != ring) continue;
+                const auto p = centre + glm::dvec2(x, z) * 1700.0;
+                if (!bounds.contains(grid::cellAt(p.x, p.y)) || land.shore(p) < 1800.0) continue;
+                for (int k = 0; k < kHeadings; ++k) {
+                    const double a = heading + k * kPi / kHeadings;
+                    Airfield strip;
+                    strip.centre = p;
+                    strip.town = -1;
+                    strip.along = {std::cos(a), std::sin(a)};
+                    strip.side = {-strip.along.y, strip.along.x};
+                    const auto end = strip.accessEnd();
+                    if (!bounds.contains(grid::cellAt(end.x, end.y)) || land.shore(end) < 250.0 ||
+                        land.reservesWater(end, 50.0)) continue;
+                    double height = 0.0;
+                    if (rise(land, strip, false, 12.0, height) > 12.0 ||
+                        std::abs(land.ground(end) - height) > 25.0) continue;
+                    strip.height = std::max(3.0, height);
+                    return strip;
+                }
+            }
+    return {};
+}
+
+} // namespace
+
+std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands) {
     std::vector<Airfield> out;
                                                                                     
                                                                                           
+    if (scatteredIslands) {
+        constexpr int reach = 4;
+        for (int z = -reach; z <= reach; ++z)
+            for (int x = -reach; x <= reach; ++x)
+                if (auto strip = findIslandAirfield(island, bounds, {x, z})) {
+                    island.level(strip->pad());
+                    out.push_back(*strip);
+                }
+        return out;
+    }
     constexpr double pitch = 42000.0;
     constexpr int reach = 12;
     for (int z = -reach; z <= reach; ++z)

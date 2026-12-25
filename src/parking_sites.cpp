@@ -1,6 +1,7 @@
 #include "parking_sites.hpp"
 
 #include "railway.hpp"
+#include "layout.hpp"
 #include "roads.hpp"
 #include "rng.hpp"
 
@@ -35,6 +36,24 @@ bool usable(const terrain::Island& land, const Plot& p) {
 }
 
 }              
+
+bool footprintClearOfRoad(glm::dvec2 centre, glm::dvec2 front, glm::dvec2 half, const Road& road) {
+    const glm::dvec2 right(front.y, -front.x);
+    const auto local = [&](glm::dvec2 q) {
+        const auto d = q - centre;
+        return glm::dvec2(glm::dot(d, right), glm::dot(d, front));
+    };
+    const auto bound = half + road.halfCorridor() + .25;
+    for (std::size_t k = 1; k < road.pts.size(); ++k) {
+        auto a = local(road.pts[k - 1]), b = local(road.pts[k]);
+        if (cropLine(a, b, -bound, bound)) return false;
+    }
+    if (road.deadEnd && !road.pts.empty()) {
+        const auto edge = glm::max(glm::abs(local(road.pts.back())) - half, 0.0);
+        if (glm::length(edge) <= road.halfCorridor() + 3.0) return false;
+    }
+    return true;
+}
 
 static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, bool highwaysOnly) {
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {

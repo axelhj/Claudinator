@@ -13,6 +13,7 @@
 #include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
+#include "parking_sites.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
 #include "gen/signs.hpp"
@@ -160,6 +161,18 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
     const auto plots = plan.plotsAt(cell);
+    std::optional<town::RoadView> roads;
+    const auto overlapsRoad = [&](const Placement& p) {
+        if (plan.showcase() != town::Showcase::None ||
+            (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft)) return false;
+        if (!roads) roads.emplace(plan.roadsNear(cell, 112.0));
+        const auto mid = glm::dvec2(p.footprint.centre());
+        const glm::dvec2 front(p.forward), right(front.y, -front.x);
+        const auto centre = origin + glm::dvec2(p.centre) + right * mid.x + front * mid.y;
+        return std::any_of(roads->roads.begin(), roads->roads.end(), [&](const town::RoadRef& ref) {
+            return !town::footprintClearOfRoad(centre, glm::dvec2(p.forward), glm::dvec2(p.footprint.size()) * .5, *ref.road);
+        });
+    };
     for (const auto& ref : plots.plots) {
         const town::Plot& plot = *ref.plot;
         Rng r(plot.seed);
@@ -233,7 +246,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (!fitPad(plan.island(), origin, p)) continue;
+        if (overlapsRoad(p) || !fitPad(plan.island(), origin, p)) continue;
         out.push_back(p);
         if (plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;

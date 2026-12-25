@@ -41,6 +41,7 @@ struct Airfield {
     double apronFrom() const { return width * 0.5; }
     double apronTo() const { return width * 0.5 + kApronDepth; }
     glm::dvec2 gate() const { return at(kGateU, apronTo() - 6.0); }                          
+    glm::dvec2 accessEnd() const { return at(kGateU + 220.0, apronTo() + 450.0); }
     terrain::Pad pad() const;
                                     
     bool covers(glm::dvec2 p, double margin = 0.0) const;
@@ -57,6 +58,6 @@ struct Airfield {
                               
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns);
-std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds);
+std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands = false);
 
 }                   
