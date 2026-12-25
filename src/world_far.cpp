@@ -195,7 +195,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);
-    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
+    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size, false, &surface);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     if (t.level == 1 || t.level == 2) addMetroMasses(out, plan, t);
     if (t.level >= 2) return out;

@@ -118,6 +118,21 @@ TEST_CASE("river bed and surface match across a cell seam") {
     CHECK(shared >= 2);
 }
 
+TEST_CASE("distant river remains visible over a coarse terrain triangle") {
+    const terrain::Watershed channel({{12, {{45.0, 60.0}, 18.0, 7.0}, {{210.0, 60.0}, 17.0, 9.0}}});
+    terrain::Island island(42);
+    island.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.0; });
+    std::vector<Vertex> terrainMesh;
+    gen::TerrainSurface ground(terrainMesh, 2, 256);
+    gen::addTerrainPatch(terrainMesh, island, {0.0, 0.0}, 256.0, 2, 3.0f, 0.0, nullptr, false, &ground);
+    std::vector<Vertex> river;
+    gen::addRiverSurface(river, channel, {0.0, 0.0}, 256.0, false, &ground);
+    REQUIRE_FALSE(river.empty());
+    CHECK(std::all_of(river.begin(), river.end(), [](const auto& v) { return v.pos.y > 20.0f; }));
+    CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x == 45.0f; }));
+    CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x == 210.0f; }));
+}
+
 TEST_CASE("river bed depth tapers to zero at the same bank used by the water mesh") {
     const terrain::RiverPoint bend{{100, 100}, 18.0, 10.0};
     const terrain::Watershed channel({{1, {{20, 100}, 19.0, 9.0}, bend}, {2, bend, {{160, 155}, 17.0, 12.0}}});

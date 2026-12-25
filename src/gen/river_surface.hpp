@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/terrain_drape.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
 #include "watershed.hpp"
@@ -54,7 +55,7 @@ inline std::size_t clip(const std::array<Vertex, 9>& in, std::size_t n, std::arr
 }
 
 inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water,
-                     std::size_t i, glm::dvec2 origin, double size, bool fine) {
+                     std::size_t i, glm::dvec2 origin, double size, bool fine, const TerrainSurface* ground) {
     const auto reaches = water.reaches();
     const auto& r = reaches[i];
     const auto end = origin + size;
@@ -85,6 +86,12 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         return std::array{vertex(overlap), vertex(1.0), vertex(0.55), vertex(0.0), vertex(-0.55), vertex(-1.0), vertex(-overlap)};
     };
     const bool estuary = r.kind == terrain::Watercourse::River && r.to.surface < 1.15;
+    const auto renderVertex = [&](const Vertex& v) -> ::Vertex {
+        return {{float(v.position.x - origin.x), float(v.position.y), float(v.position.z - origin.y)},
+                {float(direction.x * 0.125), 1.0f, float(direction.y * 0.125)},
+                {float(v.depth), r.kind == terrain::Watercourse::Wetland ? 0.0f : 1.0f},
+                {1.0f, 1.0f, 1.0f}, std::uint32_t(Material::LakeWater), estuary ? 1u : 0u};
+    };
     const auto emit = [&](Vertex al, Vertex ar, Vertex bl, Vertex br) {
         std::array<Vertex, 9> face{al, ar, br, bl};
         std::array<Vertex, 9> scratch;
@@ -92,20 +99,11 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         n = clip(scratch, n, face, 0, end.x, -1.0);
         n = clip(face, n, scratch, 2, origin.y, 1.0);
         n = clip(scratch, n, face, 2, end.y, -1.0);
-        const auto append = [&](const Vertex& v) {
-            out.push_back({{float(v.position.x - origin.x), float(v.position.y), float(v.position.z - origin.y)},
-                           {float(direction.x * 0.125), 1.0f, float(direction.y * 0.125)},
-                           {float(v.depth), r.kind == terrain::Watercourse::Wetland ? 0.0f : 1.0f},
-                           {1.0f, 1.0f, 1.0f},
-                           std::uint32_t(Material::LakeWater), estuary ? 1u : 0u});
-        };
         for (std::size_t k = 1; k + 1 < n; ++k) {
             const auto across = face[k + 1].position - face[0].position;
             const auto along = face[k].position - face[0].position;
             if (glm::cross(across, along).y <= 1e-8) continue;
-            append(face[0]);
-            append(face[k + 1]);
-            append(face[k]);
+            out.insert(out.end(), {renderVertex(face[0]), renderVertex(face[k + 1]), renderVertex(face[k])});
         }
     };
     const int steps = std::max(1, int(std::ceil(length / 6.0)));
@@ -120,21 +118,36 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
         if (!fine && k != steps && k % 4 && glm::min(margin, cellMargin).x > extent + 24.0 &&
             glm::min(margin, cellMargin).y > extent + 24.0) continue;
-        for (std::size_t bank = 1; bank < from.size(); ++bank)
-            emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
+        if (ground && r.kind == terrain::Watercourse::River && !estuary) {
+            // Coarse terrain can miss the channel. Keep the distant water continuous over its triangles.
+            const auto local = [&](const Vertex& v) { return glm::dvec2(v.position.x, v.position.z) - origin; };
+            drape::polygon(out, *ground, {local(from[1]), local(from[5]), local(to[5]), local(to[1])},
+                           0.12, [&](glm::dvec2 p, double terrainHeight, glm::vec3) {
+                p += origin;
+                const double t = glm::clamp(glm::dot(p - r.from.position, direction) / length, 0.0, 1.0);
+                const double level = glm::mix(r.from.surface, r.to.surface, t);
+                const auto bed = water.sample(p);
+                const double y = glm::mix(level, std::max(level, terrainHeight), glm::smoothstep(1.15, 2.5, level));
+                return renderVertex({{p.x, y, p.y}, bed ? bed->depth : 0.0});
+            });
+        } else {
+            for (std::size_t bank = 1; bank < from.size(); ++bank)
+                emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
+        }
         from = to;
     }
 }
 
 }                    
 
-inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size, bool fine = false) {
+inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size,
+                            bool fine = false, const TerrainSurface* ground = nullptr) {
     const auto reaches = water.reaches();
     if (size <= terrain::Watershed::kLookupPitch) {
-        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine);
+        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine, ground);
         return;
     }
-    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine);
+    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine, ground);
 }
 
 }                  
