@@ -15,7 +15,7 @@ bool footprintClearOfRoad(glm::dvec2 centre, glm::dvec2 front, glm::dvec2 half, 
 bool plotClearOfHighways(const Plot& plot, const RoadNet& roads);
 
 inline constexpr int kGarageDecks = 4;
-inline constexpr float kGarageRise = 3.35f, kGarageRamp = 3.7f, kGarageLanding = 4.65f;
+inline constexpr float kGarageRise = 3.35f, kGarageRamp = 5.1f, kGarageLanding = 7.25f;
 
 glm::dvec2 parkingHalf(const Plot& plot);
 std::pair<double, double> parkingHeights(const terrain::Island& land, const Plot& plot);

@@ -67,13 +67,13 @@ void build(MeshBuilder& m, const town::Station& s, int lod) {
     m.box(mast + glm::vec3(0.0f, 14.1f, 0.0f), {0.15f, 0.15f, 0.15f});
 }
 
-bool owns(const town::Station& s, grid::CellCoord cell) { return grid::cellAt(s.centre.x, s.centre.y) == cell; }
+
 
 }              
 
 void addStation(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
-    const auto& s = plan.station();
-    if (!s || !owns(*s, cell)) return;
+    const auto* s = plan.studioAt(cell);
+    if (!s) return;
     const std::size_t first = out.size();
     MeshBuilder m(out);
     build(m, *s, lod);
@@ -88,8 +88,8 @@ void addStation(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
 }
 
 void stationBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::CellCoord cell) {
-    const auto& s = plan.station();
-    if (!s || !owns(*s, cell)) return;
+    const auto* s = plan.studioAt(cell);
+    if (!s) return;
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const glm::vec2 forward(s->front);
                                                                                               

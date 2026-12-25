@@ -150,7 +150,7 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     Neighbourhood neighbourhood;
     neighbourhood.centre = site;
     neighbourhood.zone = grid::Zone::Residential;
-    neighbourhood.reach = random.uniform(230.0f, 290.0f);
+    neighbourhood.reach = random.uniform(270.0f, 406.0f);
     neighbourhood.angle = std::atan2(anchor.y - site.y, anchor.x - site.x);
     neighbourhood.density = 0.76;
     neighbourhood.town = town;
@@ -217,7 +217,7 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
                 const auto p = layoutCentre(cell);
                 const double distance = glm::distance(anchor, p);
                 if (distance < 1350.0 || distance > 9300.0 || plan.metro().tile(cell) ||
-                    land.massif().reserves(p, 650.0) || slopeAt(land, p) > .085 ||
+                    land.massif().reserves(p, 650.0) || slopeAt(land, p) > .138 ||
                     !continentalRoadClear(plan, p, 460.0) ||
                     std::any_of(hoods.begin(), hoods.end(), [&](const auto& h) {
                         return glm::distance(p, h.centre) < h.reach + 900.0;
@@ -225,7 +225,10 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
                 sites.push_back(p);
             }
         std::stable_sort(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
-            return glm::distance(a, anchor) < glm::distance(b, anchor);
+            const auto cost = [&](glm::dvec2 p) {
+                return .00005*glm::distance(p,anchor) + 10.*std::abs(slopeAt(land,p)-.09);
+            };
+            return cost(a) < cost(b);
         });
         const std::size_t target = plan.frame().home() ? 2 : 6;
         std::vector<glm::dvec2> accepted;
@@ -260,7 +263,7 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
 
     std::vector<glm::dvec2> villages;
     for (const auto anchor : distributeSettlementAnchors(land, anchors)) {
-        if (villages.size() >= 24) break;
+        if (villages.size() >= 48) break;
         if (!clear(anchor, 35.0) ||
             std::any_of(villages.begin(), villages.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 9500.0; }))
             continue;
@@ -272,11 +275,17 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
                 const auto p = layoutCentre(cell);
                 const double distance = glm::distance(p, anchor);
                 if (distance < 480.0 || distance > 4500.0 || plan.metro().tile(cell) ||
-                    settlementDistrict(plan, cell) != District::Suburb || !clear(p, 380.0)) continue;
+                    slopeAt(land,p) > .14 || land.massif().reserves(p,580.) || !clear(p, 380.0) ||
+                    std::any_of(hoods.begin(),hoods.end(),[&](const auto& h) {
+                        return glm::distance(p,h.centre) < h.reach + 900.;
+                    })) continue;
                 sites.push_back(p);
             }
         std::stable_sort(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
-            return glm::distance(a, anchor) < glm::distance(b, anchor);
+            const auto cost = [&](glm::dvec2 p) {
+                return .00005*glm::distance(p,anchor) + 10.*std::abs(slopeAt(land,p)-.09);
+            };
+            return cost(a) < cost(b);
         });
         for (const auto site : sites) {
             if (!connectVillageSite(plan, net, hoods, towns, anchor, site)) continue;

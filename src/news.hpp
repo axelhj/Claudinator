@@ -36,6 +36,7 @@ struct Station {
     }
 };
 
+std::vector<Station> reserveStudios(const terrain::Island&, std::vector<Plot>&);
 std::optional<Station> placeStation(const terrain::Island& island, const std::vector<Plot>& plots);
 
 }                   

@@ -19,6 +19,20 @@ inline std::vector<UrbanCircle> urbanAreas(std::uint64_t seed, glm::dvec2 centre
         const double reach = std::min(radius - r, .7 * (core + r)) * random.uniform(.75f, 1.0f);
         circles.push_back({centre + reach * glm::dvec2(std::cos(angle), std::sin(angle)), r});
     }
+    // Separate fingers of development overlap along commuter corridors. Leave
+    // wedges of open land between them instead of drawing one large disc.
+    if (radius > 7000.) {
+        const double turn = random.uniform(0,6.28f);
+        for (int spoke = 0; spoke < 10; ++spoke) {
+            double angle = turn + spoke*.62832 + random.uniform(-.13f,.13f);
+            const double reach = radius*random.uniform(.76f,1.f);
+            for (double d = 4200.; d < reach; d += 1850.) {
+                angle += random.uniform(-.065f,.065f);
+                const auto p = centre + d*glm::dvec2(std::cos(angle),std::sin(angle));
+                circles.push_back({p,random.uniform(1780.f,2930.f)});
+            }
+        }
+    }
     return circles;
 }
 inline float urbanCoverage(std::uint64_t seed, const std::vector<UrbanCircle>& circles, glm::dvec2 p) {

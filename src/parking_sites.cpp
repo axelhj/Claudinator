@@ -32,7 +32,7 @@ bool usable(const terrain::Island& land, const Plot& p) {
     if (p.park || p.square || p.civic || p.news || p.flex || p.tight || p.size.x < 16.8 || p.size.y < 18.3) return false;
     const auto [low, high] = parkingHeights(land, p);
     const double entry = land.ground(p.centre + p.front * (p.size.y * 0.5 + 2.5));
-    return high - low <= 1.15 && std::abs(high - entry) <= 0.55;
+    return high - low <= 1.75 && std::abs(high - entry) <= .74;
 }
 
 }              
@@ -98,7 +98,7 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
         const auto square = squares.find(p.hood);
         const bool nearSquare = square != squares.end() && glm::distance(p.centre, square->second) < 110.0;
         const bool business = p.zone == grid::Zone::Downtown || p.zone == grid::Zone::Office;
-        const unsigned chance = business ? 10 : nearSquare ? 24 : 0;
+        const unsigned chance = business ? 13 : nearSquare ? 28 : p.zone == grid::Zone::Industrial ? 15 : 3;
         if (rng::hash(p.seed, 0xA4721) % 100 < chance && usable(land, p))
             p.parking = ParkingUse::Surface;
     }
@@ -117,11 +117,12 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
     std::unordered_map<std::uint64_t, Plot*> garages;
     for (Plot& p : plots) {
         const bool city = p.zone == grid::Zone::Office || p.zone == grid::Zone::Downtown;
-        if (!city || p.parking == ParkingUse::Station || p.size.x < 23.8 || p.size.y < 31.0) continue;
+        if ((!city && p.zone != grid::Zone::Industrial) || p.parking == ParkingUse::Station ||
+            p.size.x < 24.5 || p.size.y < 31.0) continue;
         Plot garage = p;
         garage.parking = ParkingUse::Garage;
-        if (!usable(land, garage)) continue;
-        const auto tile = glm::ivec2(glm::floor(p.centre / 6200.0));
+        if (!usable(land, garage) || (roads && !parkingClearOfRoads(garage,*roads))) continue;
+        const auto tile = glm::ivec2(glm::floor(p.centre / 1560.0));
         Plot*& chosen = garages[rail ? grid::pack(tile.x, tile.y) : 0];
         if (!chosen || p.size.x * p.size.y > chosen->size.x * chosen->size.y) chosen = &p;
     }

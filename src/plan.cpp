@@ -138,7 +138,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
     nodeCrossings(roads_);
-    if (frame.home()) settleDeadEnds(roads_);
+    if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
     island_.carve({});
@@ -163,8 +163,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         plots_.insert(plots_.end(), std::make_move_iterator(villages.begin()), std::make_move_iterator(villages.end()));
     }
     std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfHighways(p, roads_); });
-    station_ = placeStation(island_, plots_);
-    if (station_) plots_[std::size_t(station_->plot)].news = true;
+    studios_ = reserveStudios(island_, plots_);
+    if (!studios_.empty()) station_ = studios_.front();
     reserveParking(plots_, island_, &rail_, &roads_);
     for (std::uint32_t i = 0; i < plots_.size(); ++i)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);

@@ -20,6 +20,9 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
         return glm::distance(a, preferred) < glm::distance(b, preferred);
     });
     std::vector<glm::dvec2> tried;
+    MetroLayout best;
+    std::vector<glm::dvec2> spur;
+    int score=-1;
     for (const auto anchor : sites) {
         if (tried.size() >= 24) break;
         if (std::any_of(tried.begin(), tried.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 2000.0; })) continue;
@@ -28,20 +31,38 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
         if (city.metros().empty()) continue;
         const auto centre = city.metros().front().centre;
         if (glm::distance(anchor, centre) > 8500.0) continue;
-        if (glm::distance(anchor, centre) < 100.0) return city;
-        auto path = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
+        std::vector<glm::dvec2> path;
+        if (glm::distance(anchor, centre) >= 100.) {
+            path = routeOverLand(land, anchor, centre, [](glm::dvec2) { return 0.0; },
                                  kMetroHighwayGrade, kHighwayWind);
-        if (path.empty()) continue;
-        RoadNet::Box box{path.front(), path.front()};
-        for (const auto p : path) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
+            if (path.empty()) continue;
+        }
+        // Avoid pinning a large capital to a narrow strip between sea and
+        // mountains. Compare connected, buildable suburban land on the fringe.
+        int outer=0;
+        for (const auto& [key,tile] : city.districts()) {
+            const auto p=layoutCentre(tile.cell);
+            if (tile.use!=District::Suburb && tile.use!=District::Upscale) continue;
+            if (glm::distance(p,centre)>10000. && city.builtCoverage(p)>.5f &&
+                !land.reservesWater(p,120.) && slopeAt(land,p)<.15) ++outer;
+        }
+        if (outer>score) {
+            score=outer;
+            best=std::move(city);
+            spur=std::move(path);
+        }
+        if (population<600000 || score>=12) break;
+    }
+    if (!spur.empty()) {
+        RoadNet::Box box{spur.front(), spur.front()};
+        for (const auto p : spur) box.lo = glm::min(box.lo, p), box.hi = glm::max(box.hi, p);
         net.lo = glm::min(net.lo, box.lo), net.hi = glm::max(net.hi, box.hi);
         net.bounds.push_back(box);
-        net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(path)});
+        net.roads.push_back({RoadKind::Highway, kHighwayWidth, 0.0, -1, false, std::move(spur)});
         net.roads.back().town = -1;
         net.roads.back().continental = true;
-        return city;
     }
-    return {};
+    return best;
 }
 
 inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,

@@ -1,4 +1,4 @@
-#include "roads.hpp"
+#include "terrace_roads.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -378,7 +378,9 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
                    : styleOf(h.zone, h.village, h.dense);
     const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
-    const double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
+    const bool terrace = h.village || (h.suburb && (layoutSalt || h.town > 0));
+    double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
+    if (terrace) heading = climbingHeading(island,h.centre,heading);
     Road a = grow(c, h.centre, heading, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);
     if (!a.pts.empty()) c.streets.push_back(a);
     Road b = grow(c, h.centre, heading + kPi, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);
@@ -389,7 +391,8 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     if (c.streets.empty()) return {};
     c.streets[0].deadEnd = false;
     if (squared) square = squareOnCollector(c, st);
-    branchOff(c, 0, 0, st);
+    if (terrace) terraceRoads(c,st,branchOff);
+    else branchOff(c, 0, 0, st);
     return std::move(c.streets);
 }
 

@@ -13,7 +13,7 @@ namespace {
 constexpr Surface kPaving{Material::Asphalt, {0.72f, 0.73f, 0.73f}};
 constexpr Surface kLine{Material::TrimPaint, {0.93f, 0.9f, 0.78f}};
 constexpr Surface kIsland{Material::Concrete, {0.74f, 0.7f, 0.62f}};
-constexpr float kEntrance = 3.2f, kBay = 2.7f;
+constexpr float kEntrance = 3.85f, kBay = 2.7f;
 
 struct Lot {
     const town::Plot& plot;
@@ -182,16 +182,33 @@ void garage(const Draw& d, int lod) {
         if (k + 1 == town::kGarageDecks) continue;
         const float side = k % 2 == 0 ? 1.0f : -1.0f;
         const float rampX = side * (h.x + inner) * 0.5f;
-        d.ramp(rampX, town::kGarageRamp * 0.5f, -side * (run + 0.04f), y, side * (run + 0.04f), y + town::kGarageRise);
+        // Blend the pitch into each landing so both axles stay in contact.
+        const auto rise = [](float t) {
+            const float edge = std::min(t, 1.f-t);
+            const float eased = (edge < .1f ? 5.f*edge*edge : edge-.05f) / .9f;
+            return (t > .5f ? 1.f - eased : eased) * town::kGarageRise;
+        };
+        const auto at = [&](float t) { return side * (run+.04f) * (2.f*t-1.f); };
+        float last = 0;
+        for (float t : {.05f,.1f,.9f,.95f,1.f}) {
+            d.ramp(rampX,town::kGarageRamp*.5f,at(last),y+rise(last),at(t),y+rise(t));
+            last = t;
+        }
         if (lod < 2) {
             const int segments = int(std::ceil(2.0f * run / 2.3f));
             for (int i = 0; i < segments; ++i) {
                 const float f = (float(i) + 0.5f) / segments;
                 const float z = side * glm::mix(-run, run, f);
-                const float r = y + f * town::kGarageRise;
+                const float r = y + rise(f);
                 for (float x : {h.x - 0.12f, inner + 0.12f})
                     d.box({side * x, r + 0.46f, z}, {0.11f, 0.47f, run / segments}, rail);
             }
+            // Painted turning arrows lead from the clear aisle onto the next ramp.
+            constexpr Surface amber{Material::TrimPaint,{1.45f,.86f,.095f}};
+            const float turn = -side * (run + town::kGarageLanding * .5f);
+            d.box({side*inner*.44f,y+.014f,turn},{inner*.39f,.009f,.115f},amber,false);
+            for (int j=0; j<5; ++j)
+                d.box({side*(inner*.90f-j*.19f),y+.014f,turn},{.10f,.009f,.12f+j*.14f},amber,false);
             for (float z : {-0.53f * run, 0.53f * run})
                 d.box({0, y + town::kGarageRise - 0.33f, z}, {1.17f, 0.074f, 0.23f},
                       {Material::Lamp, {0.82f, 0.9f, 0.89f}}, false);

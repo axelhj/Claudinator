@@ -25,19 +25,19 @@ Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan
         s.craft = a.military ? gen::Craft::Fighter : a.businessJet ? gen::Craft::Jet : gen::Craft::Cessna;
         slots_.push_back(s);
     }
-    station_ = plan.station();
-    if (station_) {
-        const glm::dvec2 pad = station_->pad();
-        slots_.push_back({{pad.x, station_->roof() + 0.025, pad.y},
-                          std::atan2(float(station_->front.x), float(station_->front.y)), gen::Craft::Heli});
+    for (const auto& station : plan.studios()) {
+        const glm::dvec2 pad = station.pad();
+        slots_.push_back({{pad.x, station.roof() + 0.025, pad.y},
+                          std::atan2(float(station.front.x), float(station.front.y)), gen::Craft::Heli});
     }
 }
 
 std::optional<glm::vec3> Planes::lift(glm::vec3 feet) const {
-    if (!station_) return std::nullopt;
-    const glm::vec3 door = station_->door(), exit = station_->exit();
-    if (glm::length(feet - door) < kLift) return exit;
-    if (glm::length(feet - exit) < kLift) return door;
+    for (const auto& station : plan_.studios()) {
+        const glm::vec3 door = station.door(), exit = station.exit();
+        if (glm::length(feet - door) < kLift) return exit;
+        if (glm::length(feet - exit) < kLift) return door;
+    }
     return std::nullopt;
 }
 

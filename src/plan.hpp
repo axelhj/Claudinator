@@ -106,6 +106,12 @@ public:
                                                                                          
     bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
     const std::vector<Plot>& plots() const { return plots_; }
+    const auto& studios() const { return studios_; }
+    const Station* studioAt(grid::CellCoord cell) const {
+        for (const auto& s : studios_)
+            if (grid::cellAt(s.centre.x,s.centre.y) == cell) return &s;
+        return nullptr;
+    }
     const std::optional<Station>& station() const { return station_; }                     
     const std::vector<Track>& tracks() const { return tracks_; }
                                                                                               
@@ -145,6 +151,7 @@ private:
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
     std::optional<Station> station_;
+    std::vector<Station> studios_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;
 };

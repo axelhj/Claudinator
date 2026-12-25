@@ -43,13 +43,25 @@ bool nodeOne(Road& a, Road& b, const Skip& skip) {
                                                                 
             glm::dvec2 at = p;
             for (const glm::dvec2 q : {b0, b1, a0, a1})
-                if (glm::length(q - p) < kSnap) {
+                if (glm::length(q - p) < (a.hood >= 0 && b.hood >= 0 ? .05 : kSnap)) {
                     at = q;
                     break;
                 }
             bool changed = false;
             for (auto [r, k, q0, q1] : {std::tuple{&a, ka, a0, a1}, std::tuple{&b, kb, b0, b1}}) {
                 if (at == q0 || at == q1) continue;
+                // Snapping onto the previous vertex can leave a tiny out-and-back
+                // loop. Collapse its tip instead of adding a duplicate junction.
+                if (k >= 2 && r->pts[k-2] == at && glm::distance(at,q0) < kSnap) {
+                    r->pts.erase(r->pts.begin() + std::ptrdiff_t(k-1));
+                    changed = true;
+                    continue;
+                }
+                if (k+1 < r->pts.size() && r->pts[k+1] == at && glm::distance(at,q1) < kSnap) {
+                    r->pts.erase(r->pts.begin() + std::ptrdiff_t(k));
+                    changed = true;
+                    continue;
+                }
                 r->pts.insert(r->pts.begin() + std::ptrdiff_t(k), at);
                 changed = true;
             }
@@ -117,24 +129,37 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
         for (const glm::dvec2& p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);
     };
     const std::size_t first = startsWithRing ? 1 : 0;
-    for (std::size_t i = first; i < roads.size(); ++i) {
-        if (roads[i].hood >= 0) continue;                                                       
-        for (std::size_t j = 0; j < roads.size(); ++j) {
-            if (j == i || (roads[j].hood < 0 && j >= first && j < i)) continue;                    
-            glm::dvec2 alo, ahi, blo, bhi;
-            box(roads[i], alo, ahi);
-            box(roads[j], blo, bhi);
-            if (alo.x > bhi.x || blo.x > ahi.x || alo.y > bhi.y || blo.y > ahi.y) continue;
-                                                  
+    std::vector<RoadNet::Box> boxes(roads.size());
+    const auto refresh = [&](std::size_t i) { box(roads[i], boxes[i].lo, boxes[i].hi); };
+    std::unordered_map<int, std::vector<std::size_t>> local;
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        refresh(i);
+        if (roads[i].hood >= 0) local[roads[i].hood].push_back(i);
+    }
+    const auto node = [&](std::size_t i, std::size_t j) {
+            const auto& [alo, ahi] = boxes[i];
+            const auto& [blo, bhi] = boxes[j];
+            if (alo.x > bhi.x || blo.x > ahi.x || alo.y > bhi.y || blo.y > ahi.y) return;
             const auto skip = [&](glm::dvec2 p) {
                 return std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const auto& deck) {
                     return (deck.road == i || deck.road == j) && deck.over(arcLength(roads[deck.road], p));
                 });
             };
-            for (int guard = 0; guard < 16 && nodeOne(roads[i], roads[j], skip); ++guard) {
+            if (nodeOne(roads[i], roads[j], skip)) {
+                for (int guard = 1; guard < 16 && nodeOne(roads[i], roads[j], skip); ++guard) {}
+                refresh(i);
+                refresh(j);
             }
-        }
+    };
+    for (std::size_t i = first; i < roads.size(); ++i) {
+        if (roads[i].hood >= 0) continue;
+        for (std::size_t j = 0; j < roads.size(); ++j)
+            if (j != i && !(roads[j].hood < 0 && j >= first && j < i)) node(i, j);
     }
+    // A snapped approach can move the end of a loop across a neighbouring street.
+    for (const auto& [hood, group] : local)
+        for (const auto i : group)
+            for (const auto j : group) if (j > i) node(i, j);
 }
 
 bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vector<Town>& towns,
@@ -248,7 +273,7 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
             const Road& r = net.roads[i];
             if (r.hood < 0 && r.kind != RoadKind::Highway && r.kind != RoadKind::Arterial) continue;
             if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == i; })) continue;
-            Join best{12000.0, i, 0, {}};
+            Join best{22000.0, i, 0, {}};
             for (std::size_t k = 1; k < r.pts.size(); ++k) {
                 const glm::dvec2 p = r.pts[k - 1], d = r.pts[k] - p;
                 const glm::dvec2 q = p + d * std::clamp(glm::dot(behind - p, d) / std::max(glm::dot(d, d), 1e-9), 0.0, 1.0);
@@ -279,7 +304,7 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
         };
         bool linked = false;
         // The grade fitter can level short, dry rises on approaches that have no gentle alignment.
-        for (const double slope : {0.12, 0.18}) {
+        for (const double slope : {0.12, 0.18, 0.29}) {
             for (const Join& j : joins) {
                 auto& pts = net.roads[j.road].pts;
                 const auto first = pts[j.segment - 1], last = pts[j.segment];

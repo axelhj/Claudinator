@@ -57,6 +57,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     struct Candidate {
         glm::dvec2 pos;
         std::uint64_t order;
+        double score = 0;
     };
                                                                                             
                             
@@ -136,13 +137,21 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         h.centre = p;
         h.zone = grid::Zone::Residential;
         h.angle = double(r.below(6)) * kStep;
-        h.reach = village ? r.uniform(200.0f, 280.0f) : city ? kCityReach : 330.0;
+        h.reach = village ? r.uniform(270.0f, 412.0f) : city ? kCityReach : 330.0;
         h.density = village ? 0.7f : city ? 0.95f : 0.85f;
         h.centreReach = village ? 0.0 : city ? kCityCore : kCentreReach;
         if (city) h.zone = grid::Zone::Downtown;
         h.town = int(towns.size());
         h.village = village;
         hoods.push_back(h);
+        if (village) {
+            std::optional<SquareSite> square;
+            if (buildStreets(island,hoods,town.firstHood,square).empty()) {
+                hoods.pop_back();
+                return false;
+            }
+        }
+
                                                                                       
                                                                            
         const int extra = village ? 0 : city ? 3 + int(r.below(2)) : 1 + int(r.below(2));
@@ -173,8 +182,25 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         towns.push_back(std::move(town));
         return true;
     };
-    const auto settle = [&](const std::vector<Candidate>& candidates, bool far, Kind kind, int most) {
+    const auto settle = [&](std::vector<Candidate> candidates, bool far, Kind kind, int most) {
         const bool village = kind == Kind::Village, city = kind == Kind::City;
+        if (village) {
+            // Search each catchment for a buildable shoulder with genuine relief
+            // across the neighbourhood, not just a steep sample at the centre.
+            for (auto& site : candidates) {
+                const auto centre = site.pos;
+                for (const auto offset : {glm::dvec2(0), {360,0}, {-360,0}, {0,360}, {0,-360}}) {
+                    const auto p = centre + offset;
+                    if ((island.farShore(p)>300.) != far || island.shore(p)<360.) continue;
+                    const auto rise = [&](glm::dvec2 v) { return island.height(p+v)-island.height(p-v); };
+                    const double grade = glm::length(glm::dvec2(rise({135,0}),rise({0,135})))/270.;
+                    if (grade < .042 || grade > .136 || !gentle(island,p,110.,18.,285.)) continue;
+                    const double score = 1.-std::abs(grade-.093)*6.-std::abs(slopeAt(island,p)-grade)*3.;
+                    if (score > site.score) site.pos = p, site.score = score;
+                }
+            }
+            std::stable_sort(candidates.begin(),candidates.end(),[](auto a,auto b){return a.score>b.score;});
+        }
         int placed = 0;
         for (const Candidate& c : candidates) {
             if (placed >= most) break;
@@ -183,7 +209,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             for (std::size_t t = 1; t < towns.size() && apart; ++t) apart = glm::length(c.pos - towns[t].centre) >= spacing;
             if (!apart || hoodDistance(hoods, c.pos) < (village ? kVillageSpacing * 0.6 : city ? 2.0 * kTownClear : kTownClear) ||
                 !gentle(island, c.pos, village ? 110.0 : city ? 220.0 : 150.0,
-                        regional ? (city ? 18.0 : village ? 15.0 : 14.0) : (city ? 12.0 : 9.0), regional ? 155. : 90.) ||
+                        village ? 18. : regional ? (city ? 18.0 : 14.0) : (city ? 12.0 : 9.0), village ? 285. : regional ? 155. : 90.) ||
                 routeDistance(towns, c.pos) < (village ? kRouteClear * 0.6 : kRouteClear))
                 continue;
             if (!found(c.pos, far, kind, false)) continue;
@@ -205,8 +231,22 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x705A, false), false, Kind::City, kCities);
     settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, Kind::City, kIslandCities);
     settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
-    settle(sites(island.mainCentre(), 0.0, mainReach, kVillagePitch, 0x7058, false), false, Kind::Village, kVillages);
-    settle(sites(island.farCentre(), 0.0, farReach, kVillagePitch, 0x7059, true), true, Kind::Village, kIslandVillages);
+    auto rural = sites(island.mainCentre(),0.,mainReach,kVillagePitch,0x7058,false);
+    // Seek buildable banks. The centre is inland so the first street can
+    // climb up and away from flood level without occupying the channel.
+    for (const auto& arm : island.watershed().reaches()) {
+        if (arm.id%13 || arm.from.halfWidth<14.) continue;
+        const auto axis=glm::normalize(arm.to.position-arm.from.position);
+        for (double side : {-1.,1.}) {
+            const auto p=arm.from.position+glm::dvec2(-axis.y,axis.x)*side*(arm.from.halfWidth+212.);
+            if (island.farShore(p)>300. || !gentle(island,p,110.,17.,240.)) continue;
+            const double grade=slopeAt(island,p);
+            if (grade<.025 || grade>.138) continue;
+            rural.push_back({p,arm.id,1.22-std::abs(grade-.085)});
+        }
+    }
+    settle(std::move(rural),false,Kind::Village,kVillages);
+    settle(sites(island.farCentre(), 0.0, farReach, kSitePitch*.74, 0x7059, true), true, Kind::Village, kIslandVillages);
 
                                                                                       
     for (std::size_t h = 1; h < hoods.size(); ++h) {

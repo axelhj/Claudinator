@@ -104,7 +104,7 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         std::sort(sites.begin(), sites.end(), [](const Site& a, const Site& b) { return a.order < b.order; });
 
         Airfield best;
-        double bestRise = military ? 14.0 : 10.0;                    
+        double bestRise = customPitch>0 ? (military ? 24. : 17.) : (military ? 14. : 10.);
         const double good = military ? 7.0 : 5.0;                             
         int tried = 0;
         for (const Site& s : sites) {
@@ -145,9 +145,11 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
         out.push_back(best);
     };
     place(false, 0, kStripFrom, kStripTo);
+    if (out.empty()) place(false,0,kStripFrom,kStripTo,270.);
     const auto big = std::find_if(towns.begin(), towns.end(), [](const Town& t) { return t.city && !t.far; });
     const auto bases = [&] { return std::count_if(out.begin(), out.end(), [](const Airfield& a) { return a.military; }); };
     if (big != towns.end()) place(true, int(big - towns.begin()), kBaseFrom, kBaseTo);
+    if (big!=towns.end() && !bases()) place(true,int(big-towns.begin()),kBaseFrom,kBaseTo,310.);
     for (std::size_t t = 0; t < towns.size() && bases() < kMilitaryBases; ++t) {
         const Town& o = towns[t];
         if (!o.city || o.twin || towns.begin() + std::ptrdiff_t(t) == big) continue;

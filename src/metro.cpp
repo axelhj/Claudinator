@@ -46,10 +46,10 @@ double slope(const terrain::Island& land, glm::dvec2 p) {
 District landUse(glm::dvec2 offset, double radius, double shore, double steep, double phase) {
     const double d = glm::length(offset), r = d / radius;
     const double a = std::atan2(offset.y, offset.x) - phase;
-    if (r < 0.15) return District::Downtown;
+    if (d < std::min(radius*.15, 1450.)) return District::Downtown;
     if (r < 0.52 && std::abs(std::sin(3.0 * a)) < 0.21) return District::Midtown;
-    if (r < 0.57) return District::InnerResidential;
-    if (shore < 2600.0 || (r < 0.9 && std::cos(2.0 * a) > 0.86 && steep < 0.06))
+    if (d < std::min(radius*.57, 4900.)) return District::InnerResidential;
+    if (shore < 1500.0 || (r < 0.72 && std::cos(2.0 * a) > 0.94 && steep < 0.06))
         return District::Industrial;
     if ((r < 0.7 && steep > 0.055 && std::sin(a) < -0.35) || (shore < 4300.0 && std::cos(a) < -0.5))
         return District::Upscale;
@@ -140,7 +140,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     const Town& city = towns.front();
     if (population == 0) population = city.population;
     const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
-    const double radius = std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
+    const bool regionalCapital = centreHint && population >= 600000;
+    const double radius = regionalCapital || population >= 3000000 ? 16200. : std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
     glm::dvec2 centre = centreHint.value_or(population >= 300000
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
         : city.centre);
@@ -215,7 +216,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                                                                                  
                 if (use == District::Suburb && distance > metro.radius * 0.6) {
                     const double open = noise::fbm(openSeed, p / 6800.0, 2);
-                    if (open + .48 * steep > .29) continue;
+                    if (open + .30 * steep > .45) continue;
                 }
                 out.districts_.insert_or_assign(grid::pack(x, z), DistrictTile{cell, i, use});
             }
@@ -233,7 +234,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> queue;
     queue.emplace(0.0, primary.x, primary.y);
     std::unordered_set<std::uint64_t> seen{tileKey(primary)}, connected;
-    const std::size_t budget = std::min(out.districts_.size(), std::size_t(48));
+    const std::size_t budget = std::min(out.districts_.size(), std::size_t(radius>9000. ? 168 : 48));
     while (!queue.empty() && connected.size() < budget) {
         const auto [score, x, z] = queue.top();
         queue.pop();

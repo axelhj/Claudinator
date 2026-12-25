@@ -17,12 +17,14 @@ inline ReserveUse reserveUse(const terrain::Island& land, const Metro& metro, gl
     const double along = glm::dot(offset, axis), across = glm::dot(offset, normal);
     const double bend = metro.radius * (0.32 + 0.095 * std::sin(2.4 * along / metro.radius + phase));
     const double corridor = std::min(kLayoutSize * 0.88, 0.15 * metro.radius);
-    if (std::abs(across - bend) <= corridor) {
+    if (std::abs(across - bend) <= corridor && (metro.radius < 9000. || std::abs(along) > 1600.)) {
         const double fringe = glm::length(offset) / metro.radius;
         return fringe >= 0.67 && slope < 0.075 ? ReserveUse::Fields : ReserveUse::Woodland;
     }
 
-    constexpr double buffer = kLayoutSize * 0.70;
+    // In a large urban area protect the bank itself. The rest of a riverside
+    // borough can hold streets, with per-plot water clearance in populatePlots.
+    const double buffer = metro.radius > 9000. ? 180. : kLayoutSize * .70;
     for (const auto& r : land.watershed().reaches()) {
         const auto a = r.from.position, b = r.to.position;
         if (glm::any(glm::lessThan(p, glm::min(a, b) - buffer)) ||

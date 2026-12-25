@@ -5,6 +5,7 @@
 #include "parking_sites.hpp"
 #include "rng.hpp"
 #include "road_components.hpp"
+#include "street_setback.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -195,9 +196,8 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
         slopeAt(land, at) > .15 || hoodAt(land, plan.hoods(), at).hood >= 0 ||
         plan.onAirfield(at, 560.0) || plan.onHarbour(at, 440.0) || plan.nearRail(at, 440.0))
         return District::Rural;
-    constexpr std::array types{District::Farmstead, District::Suburb, District::Upscale,
-                               District::Industrial, District::Commercial};
-    std::array weights{.42f, .40f, .12f, .04f, .02f};
+    constexpr std::array types{District::Farmstead, District::Suburb, District::Upscale};
+    std::array weights{.38f, .49f, .13f};
     float total = 0.0f;
     for (std::size_t i = 0; i < types.size(); ++i) {
         for (const glm::ivec2 d : {glm::ivec2{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -284,6 +284,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }
+        const StreetSetback setback(plan.roads(),(lo+hi)*.5,kLayoutSize);
         for (int i = 1; i < int(hoods.size()); ++i) {
             std::optional<SquareSite> square;
             const std::size_t first = net.roads.size();
@@ -292,6 +293,8 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 for (auto& p : road.pts) p = glm::clamp(p, lo + 4.0, hi - 4.0);
                 road.pts.erase(std::unique(road.pts.begin(), road.pts.end()), road.pts.end());
                 if (road.pts.size() < 2) continue;
+                setback.trim(road);
+                if (road.pts.size()<2) continue;
                 road.town = town;
                 net.roads.push_back(std::move(road));
             }

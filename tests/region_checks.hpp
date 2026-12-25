@@ -202,3 +202,20 @@ inline void checkOuterIslandSettlements(const town::Plan& plan) {
     CHECK(villages + lazy > 4);
     CHECK(empty > 500);
 }
+
+inline bool suburbanHomes(const town::Plan& plan, const town::DistrictTile& tile) {
+    if (tile.use!=town::District::Suburb && tile.use!=town::District::Upscale) return false;
+    const auto layout=plan.layout(tile.cell);
+    if (!layout || layout->plots.size()<80) return false;
+    int homes=0;
+    for (const auto& [key, refs] : layout->byCell) {
+        if (refs.empty()) continue;
+        const auto p=layout->plots[refs.front()].centre;
+        for (const auto& b : gen::planCell(plan,grid::cellAt(p.x,p.y))) {
+            if (b.plot>=-1) continue;
+            if (b.type==gen::BuildingType::Villa || b.type==gen::BuildingType::Victorian) ++homes;
+            if (homes>=12) return true;
+        }
+    }
+    return false;
+}

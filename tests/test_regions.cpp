@@ -314,9 +314,17 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         const auto& land = plan.island();
         const auto& metro = plan.metro().metros();
         checkCityRoads(plan);
-        MESSAGE("seed " << seed << ": " << metro.size() << " compact cities");
+        MESSAGE("seed " << seed << ": " << metro.size() << " cities");
         REQUIRE(metro.size() >= 3);
-        for (const auto& city : metro) CHECK(city.radius <= 6500.0);
+        CHECK(metro.front().radius >= 15000.);
+        int outer = 0;
+        for (const auto& [key, tile] : plan.metro().districts()) {
+            const auto p = town::layoutCentre(tile.cell);
+            if (tile.metro || glm::distance(metro.front().centre,p) <= 10000.) continue;
+            if (suburbanHomes(plan,tile)) ++outer;
+        }
+        MESSAGE("Developed suburban tiles beyond 10 km " << outer);
+        CHECK(outer >= 3);
         CHECK(metro.front().population == 650000);
         CHECK(glm::distance(metro[0].centre, metro[1].centre) > 30000.0);
         const auto catalogue = town::catalogue(seed);

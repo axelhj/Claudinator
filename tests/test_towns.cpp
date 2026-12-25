@@ -1,4 +1,5 @@
 #include "route.hpp"
+#include "gen/cell.hpp"
 #include "shared_plan.hpp"
 #include "road_components.hpp"
 #include <map>
@@ -187,7 +188,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
         const town::Road& r = net.roads[ri];
         const bool main = r.hood < 0 && r.kind != town::RoadKind::Ring;
         bool viaduct = false;
-        for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || v.road == ri;
+        for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || (v.road == ri && !v.river);
         if (r.continental) continue;                                                         
         CHECK(!r.grade == (!main || viaduct));
         if (!r.grade) continue;
@@ -318,4 +319,34 @@ TEST_CASE("every town road network reaches another settlement or an airport" * d
             CHECK((places.size() > 1 || airports.contains(root)));
         }
     }
+}
+
+TEST_CASE("hillside villages have homes at distinctly different elevations") {
+    const auto& plan = plan42();
+    int slopes = 0, villages = 0;
+    double maxRise = 0;
+    for (const auto& place : plan.towns()) {
+        if (!place.village) continue;
+        ++villages;
+        int homes = 0;
+        double low = 1e9, high = -1e9;
+        std::set<std::pair<int,int>> cells;
+        for (const auto& plot : plan.plots()) {
+            if (plot.hood != place.firstHood || plot.square || plot.civic) continue;
+            const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+            if (!cells.emplace(cell.x,cell.z).second) continue;
+            for (const auto& p : gen::planCell(plan,cell)) {
+                if (p.plot<0 || plan.plots()[std::size_t(p.plot)].hood!=place.firstHood) continue;
+                if (p.type!=gen::BuildingType::Villa && p.type!=gen::BuildingType::Victorian) continue;
+                low=std::min(low,double(p.base));
+                high=std::max(high,double(p.base));
+                ++homes;
+            }
+        }
+        if (homes >= 8 && high-low > 15.) ++slopes;
+        if (homes >= 8) maxRise = std::max(maxRise,high-low);
+    }
+    MESSAGE(slopes << " hillside villages of " << villages << ", maximum rise " << maxRise);
+    CHECK(slopes >= 25);
+    CHECK(maxRise > 30.);
 }

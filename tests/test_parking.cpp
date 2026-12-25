@@ -148,3 +148,23 @@ TEST_CASE("rotated building footprints exclude a road crossing the middle of the
     for (auto& p : road.pts) p += front * 4.0;
     CHECK(town::footprintClearOfRoad(centre, front, half, road));
 }
+
+TEST_CASE("parking and rooftop news stations serve multiple neighbourhoods outside the centre") {
+    const auto& plan = plan42();
+    int lots=0, garages=0;
+    for (const auto& plot : plan.plots()) {
+        if (glm::distance(plot.centre,grid::kTownCentre)<2000.) continue;
+        lots+=plot.parking==town::ParkingUse::Surface;
+        garages+=plot.parking==town::ParkingUse::Garage;
+    }
+    MESSAGE("Outer lots " << lots << ", garages " << garages << ", regional studios " << plan.studios().size());
+    CHECK(lots>20);
+    CHECK(garages>=2);
+    CHECK(plan.studios().size()>=3);
+    for (const auto& studio : plan.studios()) {
+        CHECK(plan.studioAt(grid::cellAt(studio.centre.x,studio.centre.y))==&studio);
+        const auto& plot=plan.plots()[std::size_t(studio.plot)];
+        CHECK(plot.news);
+        CHECK(plot.parking==town::ParkingUse::None);
+    }
+}

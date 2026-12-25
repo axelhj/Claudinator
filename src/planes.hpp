@@ -66,7 +66,6 @@ private:
     phys::World& world_;
     const town::Plan& plan_;
     std::vector<Slot> slots_;
-    std::optional<town::Station> station_;
     std::vector<Plane> planes_;
     int flown_ = -1;
     phys::FlightInput input_;
