@@ -1,3 +1,4 @@
+#include "junction.hpp"
 #include "gen/parking.hpp"
 
 #include "gen/car.hpp"
@@ -38,11 +39,6 @@ namespace {
 
 constexpr std::uint64_t kSalt = 0xCA55;
 
-std::uint64_t pointKey(glm::dvec2 p) {
-    return (std::uint64_t(std::uint32_t(std::int32_t(std::llround(p.x * 100.0)))) << 32) |
-           std::uint32_t(std::int32_t(std::llround(p.y * 100.0)));
-}
-
 float occupancy(grid::Zone z) {
     switch (z) {
         case grid::Zone::Downtown: return 0.55f;
@@ -60,15 +56,15 @@ Plant car(Model m, glm::dvec2 p, glm::dvec2 dir, float y, glm::dvec2 origin, glm
 }
 
                                                                                 
-std::unordered_set<std::uint64_t> junctions(const std::vector<town::RoadRef>& roads) {
-    std::unordered_map<std::uint64_t, int> seen;
+town::JunctionSet junctions(const std::vector<town::RoadRef>& roads) {
+    town::JunctionMap<int> seen;
     for (const auto& ref : roads) {
         const auto& road = *ref.road;
-        std::unordered_set<std::uint64_t> mine;
-        for (const glm::dvec2& p : road.pts) mine.insert(pointKey(p));
-        for (const std::uint64_t k : mine) ++seen[k];
+        town::JunctionSet mine;
+        for (const glm::dvec2& p : road.pts) mine.insert(town::JunctionKey(p));
+        for (const auto k : mine) ++seen[k];
     }
-    std::unordered_set<std::uint64_t> out;
+    town::JunctionSet out;
     for (const auto& [k, n] : seen)
         if (n > 1) out.insert(k);
     return out;
@@ -78,7 +74,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
               const std::vector<Placement>& buildings) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto view = plan.roadsNear(cell, 38.0);
-    std::unordered_set<std::uint64_t> shared;
+    town::JunctionSet shared;
     bool sharedBuilt = false;
     for (const auto& ref : view.roads) {
         const auto& road = *ref.road;
@@ -94,7 +90,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         std::vector<double> at(n, 0.0), clear(n, 0.0);
         for (std::size_t i = 1; i < n; ++i) at[i] = at[i - 1] + glm::length(road.pts[i] - road.pts[i - 1]);
         for (std::size_t i = 0; i < n; ++i) {
-            if (i == 0 || i + 1 == n || shared.contains(pointKey(road.pts[i]))) {
+            if (i == 0 || i + 1 == n || shared.contains(town::JunctionKey(road.pts[i]))) {
                 clear[i] = i + 1 == n && road.deadEnd ? 18.0 : kJunctionClear;
                 continue;
             }

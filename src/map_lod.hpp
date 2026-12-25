@@ -4,10 +4,11 @@
 
 #include <array>
 #include <compare>
+#include <cstdint>
 
 namespace town {
 
-inline constexpr int kMapTileLevels = 4;
+inline constexpr int kMapTileLevels = 6;
 inline constexpr int kMapTilePixels = 192;
 inline constexpr int kMapTileBudget = 96;
 
@@ -17,7 +18,7 @@ struct MapTileKey {
 };
 
 inline double mapTileTexel(int level) {
-    constexpr std::array<double, kMapTileLevels> metresPerTexel{2.0, 12.0, 72.0, 432.0};
+    constexpr std::array<double, kMapTileLevels> metresPerTexel{2.0, 12.0, 72.0, 432.0, 2592.0, 15552.0};
     return metresPerTexel[level];
 }
 inline double mapTileSpan(int level) { return kMapTilePixels * mapTileTexel(level); }
@@ -31,8 +32,8 @@ inline MapTileKey mapTileAt(glm::dvec2 p, int level) {
 
 struct MapTileRange {
     MapTileKey first, last;
-    int count() const {
-        return (last.x - first.x + 1) * (last.y - first.y + 1);
+    std::int64_t count() const {
+        return (std::int64_t(last.x) - first.x + 1) * (last.y - first.y + 1);
     }
 };
 

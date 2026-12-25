@@ -11,6 +11,7 @@
                                                                                              
 #pragma once
 
+#include "junction.hpp"
 #include "physics.hpp"
 #include "fx/particles.hpp"
 #include "traffic/driver.hpp"
@@ -117,7 +118,7 @@ private:
     std::uint64_t seed_;
     std::shared_ptr<const Lanes> lanes_;
     std::vector<Car> cars_;
-    std::unordered_map<std::uint64_t, int> held_;                                
+    town::JunctionMap<int> held_;
     std::uint64_t spawned_ = 0;
     bool chase_ = false, hostileChase_ = false;
     float caught_ = 0.0f, lost_ = 1e9f;                                          

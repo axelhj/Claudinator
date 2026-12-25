@@ -1,5 +1,6 @@
                                                                                             
                                                                                          
+#include "junction.hpp"
 #include "roads.hpp"
 
 #include "airfields.hpp"
@@ -180,11 +181,11 @@ bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vec
         double distance = std::numeric_limits<double>::infinity();
     };
     std::vector<Access> access(towns.size(), {net.roads.size()});
-    std::unordered_map<std::uint64_t, std::size_t> junctions;
+    JunctionMap<std::size_t> junctions;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const Road& r = net.roads[i];
         for (const glm::dvec2 p : r.pts) {
-            const auto key = grid::pack(std::int32_t(std::llround(p.x * 100)), std::int32_t(std::llround(p.y * 100)));
+            const JunctionKey key(p);
             const auto [it, inserted] = junctions.emplace(key, i);
             if (!inserted) parent[root(i)] = root(it->second);
             if (r.town < 0 || std::size_t(r.town) >= towns.size() || r.kind == RoadKind::Highway) continue;

@@ -100,17 +100,14 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
         const int node = c.driver.nextJunction();
         const auto& graph = *c.graph;
         const bool onLink = graph.lanes[std::size_t(c.driver.lane())].link;
-        std::uint64_t junction = ~std::uint64_t(0);
-        if (node >= 0) {
-            const glm::dvec2 p = graph.nodes[std::size_t(node)].pos;
-            junction = grid::pack(int(std::llround(p.x * 100.0)), int(std::llround(p.y * 100.0)));
-        }
+        std::optional<town::JunctionKey> junction;
+        if (node >= 0) junction.emplace(graph.nodes[std::size_t(node)].pos);
         for (auto it = held_.begin(); it != held_.end();)
             it = it->second == c.id && it->first != junction ? held_.erase(it) : std::next(it);
         if (node >= 0 && (onLink || c.driver.toLaneEnd() < 15.0)) {
-            const auto it = held_.find(junction);
+            const auto it = held_.find(*junction);
             if (it == held_.end() || it->second == c.id || c.waiting > kJunctionPatience) {
-                held_[junction] = c.id;
+                held_[*junction] = c.id;
                 c.waiting = 0.0f;
             } else {
                 s.junctionHeld = true;

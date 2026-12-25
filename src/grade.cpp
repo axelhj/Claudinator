@@ -69,6 +69,16 @@ double Road::gradeAt(double s) const {
         return pin.y * (1.0 - t * t * (3.0 - 2.0 * t));
     };
     const double gap = (b != pins.end() && b != pins.begin()) ? b->x - (b - 1)->x : 1e18;
+    // Where two junction easements overlap, fit one ramp directly
+    // between their actual elevations. Separate dips double the slope.
+    if (gap > 1e-6 && gap < 500. && !std::any_of(grade->spans.begin(), grade->spans.end(),
+            [&](const Viaduct& v) { return v.s0 < b->x && v.s1 > (b-1)->x; })) {
+        const auto a = *(b - 1);
+        const auto z = *b;
+        const double budget = gap * kPinGrade / 3.;
+        if (std::max(std::abs(a.y),std::abs(z.y)) > budget)
+            return glm::mix(data.baseHeight(a.x)+a.y, data.baseHeight(z.x)+z.y, (s-a.x)/gap);
+    }
     if (b != pins.begin()) h += pull(*(b - 1), gap);
     if (b != pins.end()) h += pull(*b, gap);
     return h;

@@ -1,3 +1,4 @@
+#include "junction.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/lane_sampling.hpp"
 
@@ -9,11 +10,6 @@
 namespace traffic {
 
 namespace {
-
-std::uint64_t pointKey(glm::dvec2 p) {
-    return (std::uint64_t(std::uint32_t(std::int32_t(std::lround(p.x * 100.0)))) << 32) |
-           std::uint32_t(std::int32_t(std::lround(p.y * 100.0)));
-}
 
 glm::dvec2 rightOf(glm::dvec2 d) { return {-d.y, d.x}; }                                      
 
@@ -49,9 +45,16 @@ std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& line, double d
     for (std::size_t i = 0; i < p.size(); ++i) {
         const glm::dvec2 r0 = rightOf(glm::normalize(i == 0 ? p[1] - p[0] : p[i] - p[i - 1]));
         glm::dvec2 n = r0;
-        const glm::dvec2 span = p[std::min(i + 1, p.size() - 1)] - p[i == 0 ? 0 : i - 1];
-        if (i > 0 && i + 1 < p.size() && glm::length(span) > 1e-9)                     
-            n = r0 / std::max(glm::dot(r0, rightOf(glm::normalize(span))), 0.5);
+        if (i > 0 && i + 1 < p.size()) {
+            // Intersect the two offset lines. Weighting by segment length
+            // pushes the lane across the centre at short, sharp corners.
+            const auto r1 = rightOf(glm::normalize(p[i+1] - p[i]));
+            const auto bisector = r0 + r1;
+            if (glm::length(bisector) > 1e-8) {
+                const auto unit = glm::normalize(bisector);
+                n = unit / std::max(glm::dot(unit, r0), .5);
+            }
+        }
         out.push_back(p[i] + n * d);
     }
     return out;
@@ -123,17 +126,17 @@ int Lanes::nearest(glm::dvec2 p, glm::dvec2 heading, double maxDist, double& s) 
 
 void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, std::vector<Stretch>& out) {
                                                                         
-    std::unordered_map<std::uint64_t, int> shared;
+    town::JunctionMap<int> shared;
     for (const town::Road& r : roads) {
-        std::vector<std::uint64_t> mine;
-        for (const glm::dvec2& p : r.pts) mine.push_back(pointKey(p));
+        std::vector<town::JunctionKey> mine;
+        for (const glm::dvec2& p : r.pts) mine.push_back(town::JunctionKey(p));
         std::sort(mine.begin(), mine.end());
         mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
-        for (const std::uint64_t k : mine) ++shared[k];
+        for (const auto k : mine) ++shared[k];
     }
-    std::unordered_map<std::uint64_t, int> nodeOf;
+    town::JunctionMap<int> nodeOf;
     const auto node = [&](glm::dvec2 p) {
-        const auto [it, added] = nodeOf.try_emplace(pointKey(p), int(nodes.size()));
+        const auto [it, added] = nodeOf.try_emplace(town::JunctionKey(p), int(nodes.size()));
         if (added) nodes.push_back({p, 0, 0.0});
         return it->second;
     };
@@ -142,7 +145,7 @@ void stretches(const std::vector<town::Road>& roads, std::vector<Node>& nodes, s
         if (r.pts.size() < 2) continue;
         std::size_t start = 0;
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
-            if (i + 1 < r.pts.size() && shared[pointKey(r.pts[i])] < 2) continue;
+            if (i + 1 < r.pts.size() && shared[town::JunctionKey(r.pts[i])] < 2) continue;
             out.push_back({ri, start, i, node(r.pts[start]), node(r.pts[i])});
             start = i;
         }

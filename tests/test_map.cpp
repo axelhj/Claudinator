@@ -85,7 +85,8 @@ TEST_CASE("map image: the world level shows the other towns") {
 TEST_CASE("map tiles cover close, regional and distant views with aligned fallbacks") {
     constexpr glm::dvec2 viewPixels(1430.0, 800.0);
     constexpr glm::dvec2 centre(-95000.0, 87000.0);
-    constexpr std::array scales{3.0, 17.0, 100.0, 400.0, 1700.0};
+    constexpr std::array scales{3.0, 17.0, 100.0, 400.0, 1700.0, 11500.0, 85000.0};
+    CHECK(mapTileRange(glm::dvec2(-5e7),glm::dvec2(5e7),0).count() > 60000000000LL);
     for (int level = 0; level <= kMapTileLevels; ++level) {
         const double scale = scales[level];
         const auto half = viewPixels * (scale * 0.5);
