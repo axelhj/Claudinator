@@ -1,7 +1,7 @@
 #include "watershed.hpp"
 
 #include "drainage.hpp"
-#include "noise.hpp"
+#include "river_profile.hpp"
 #include "grid.hpp"
 #include "rng.hpp"
 #include "terrain.hpp"
@@ -235,19 +235,15 @@ std::optional<RiverPoint> seaOutlet(const Island& land, glm::dvec2 from, glm::dv
 
 void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<RiverPoint>>& joins,
                 const Island& land, const DrainageGrid& grid, std::span<const std::size_t> route, RiverPoint outlet) {
-    const double phase = double(route.front() % 628) * .01;
+    const auto salt = rng::hash(land.seed(), route.front(), 0xC071);
     const auto& heights = grid.heights;
-    const auto& flow = grid.flow;
     std::vector<RiverPoint> nodes(route.size());
     nodes.back() = outlet;
     for (std::size_t k = nodes.size() - 1; k-- > 0;) {
         const auto p = grid.at(route[k]);
-        const double growth = glm::smoothstep(0., 1., double(k) / (nodes.size()-1));
-        const double basin = std::sqrt(double(flow.catchment[route[k]]) / flow.catchment[route[route.size()-2]]);
-        const double width = glm::mix(5., outlet.halfWidth, .68 * growth + .32 * std::min(basin,1.));
         const double distance = glm::distance(p, nodes[k + 1].position);
         const double height = std::max(nodes[k + 1].surface + distance * 0.00055, double(heights[route[k]]) - 0.7);
-        nodes[k] = {p, height, width};
+        nodes[k] = {p, height, outlet.halfWidth};
     }
 
     std::vector<RiverReach> river;
@@ -280,7 +276,7 @@ void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
             const double room = glm::smoothstep(95., 420., land.shore(p.position)) * glm::smoothstep(0.,450.,arcAt);
             if (room > 0 && !(k == parts && r.id == river.back().id)) {
                 const double floodplain = 1. - glm::smoothstep(.004,.03,(r.from.surface-r.to.surface)/length);
-                const double bend = std::sin(phase + arcAt / 223.) + .31*std::sin(arcAt / 107. + phase*2);
+                const double bend = channelBend(salt, arcAt);
                 p.position += side * (room * (11. + 59.*floodplain) * bend);
             }
             refined.push_back(p);
@@ -297,6 +293,7 @@ void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
         }
     }
     fitWaterLevels(refined, land);
+    shapeChannel(refined, salt);
     for (std::size_t i = 1; i < refined.size(); ++i)
         network.push_back({ids[i - 1], refined[i - 1], refined[i]});
 
@@ -329,7 +326,10 @@ Watershed buildWatershed(const Island& land) {
         if (shared != route.end() - 1) {
             const auto length = std::size_t(shared - route.begin());
             if (length < 5 || tributaries >= 38 || grid.heights[route.front()] < joins[*shared]->surface + 3.0) continue;
-            addChannel(reaches, joins, land, grid, route.first(length + 1), *joins[*shared]);
+            auto junction = *joins[*shared];
+            const double area = grid.flow.catchment[route[length-1]];
+            junction.halfWidth = std::min({20., .39 * junction.halfWidth, 2. + 1.35 * std::sqrt(area)});
+            addChannel(reaches, joins, land, grid, route.first(length + 1), junction);
             ++tributaries;
             continue;
         }

@@ -7,6 +7,7 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -24,7 +25,8 @@ struct Farm {
     glm::dvec2 site{0.0}, u{1.0, 0.0}, v{0.0, 1.0};
     glm::dvec2 field{120.0};                             
     bool stone = false;                                                    
-    bool contour = false;
+    bool contour = false, riverside = false;
+    bool surveyed() const { return std::max(field.x,field.y) < 100. && seed % 4 != 0; }
     double curvature = 0.0;
     std::uint64_t seed = 0;
 

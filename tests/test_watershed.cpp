@@ -28,6 +28,8 @@ TEST_CASE("watershed connects tributaries to independent coastal outlets") {
         const auto key = [](glm::dvec2 p) { return Position{p.x, p.y}; };
         std::map<Position, const terrain::RiverReach*> outgoing;
         std::map<Position, std::size_t> incoming;
+        std::map<Position, int> mainStem;
+        int contractions = 0;
         std::unordered_set<std::uint64_t> ids;
         for (std::size_t i = 0; i < reaches.size(); ++i) {
             const auto& r = reaches[i];
@@ -38,7 +40,9 @@ TEST_CASE("watershed connects tributaries to independent coastal outlets") {
             CHECK(r.from.position == again.reaches()[i].from.position);
             CHECK(r.to.position == again.reaches()[i].to.position);
             CHECK(r.to.surface < r.from.surface);
-            CHECK(r.to.halfWidth >= r.from.halfWidth);
+            const double length = glm::distance(r.from.position, r.to.position);
+            CHECK(std::abs(r.from.halfWidth / r.to.halfWidth - 1.) <= .0000231 * length);
+            contractions += r.to.halfWidth < r.from.halfWidth;
         }
         std::size_t outlets = 0, junctions = 0;
         for (const auto& r : reaches) {
@@ -50,14 +54,21 @@ TEST_CASE("watershed connects tributaries to independent coastal outlets") {
                 continue;
             }
             CHECK(r.to.surface == next->second->from.surface);
-            CHECK(r.to.halfWidth == next->second->from.halfWidth);
+            if (r.to.halfWidth == next->second->from.halfWidth) ++mainStem[next->first];
+            else {
+                CHECK(incoming[next->first] > 1);
+                CHECK(r.to.halfWidth <= 20.);
+                CHECK(r.to.halfWidth <= .40 * next->second->from.halfWidth);
+            }
         }
         for (const auto& [p, count] : incoming) {
             if (count < 2) continue;
             CHECK(outgoing.contains(p));
+            CHECK(mainStem[p] == 1);
             ++junctions;
         }
         MESSAGE("Coastal rivers " << outlets << ", confluences " << junctions);
+        CHECK(contractions > 20);
         CHECK(outlets >= 16);
         CHECK(junctions >= 12);
         CHECK(std::count_if(reaches.begin(), reaches.end(), [](const auto& r) {
