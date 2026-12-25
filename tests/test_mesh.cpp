@@ -141,12 +141,17 @@ TEST_CASE("cylinder and cone: closed, polygon-exact volume, smooth normals") {
     checkOutward(v, {0, 2, 0});
 }
 
-TEST_CASE("trim band is a closed box proud of the footprint") {
+TEST_CASE("trim band is a closed ring outside the footprint") {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     m.trimBand({0, 0}, {4, 2}, 3.0f, 3.5f, 0.25f);
     checkValid(v);
-    CHECK(volume(v) == doctest::Approx(4.5f * 2.5f * 0.5f));
+    CHECK(glm::length(netArea(v)) < 1e-4f);
+    CHECK(volume(v) == doctest::Approx((4.5f * 2.5f - 4.f * 2.f) * 0.5f));
+    for (std::size_t i = 0; i < v.size(); i += 3) {
+        const auto c = (v[i].pos + v[i+1].pos + v[i+2].pos) / 3.f;
+        CHECK((c.x <= 0.f || c.x >= 4.f || c.z <= 0.f || c.z >= 2.f));
+    }
 }
 
 TEST_CASE("repeatAlong fits whole slots") {

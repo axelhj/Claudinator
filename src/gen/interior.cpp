@@ -202,8 +202,13 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
         const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - .16f;
         const Footprint area{{x0, z0}, {x1, z1}};
-        slabWithVoids(area, int(i), y0 - .12f, y0, &floor);
-        slabWithVoids(area, int(i) + 1, y1, y1 + .14f);
+        // One slab serves as both finished floor and ceiling, with a common stair cut.
+        const auto sameBounds = [&](std::size_t j) {
+            return p.floors[j].bounds.min == f.bounds.min && p.floors[j].bounds.max == f.bounds.max;
+        };
+        if (i == 0 || !sameBounds(i - 1)) slabWithVoids(area, int(i), y0 - .12f, y0, &floor);
+        const bool shared = i + 1 < p.floors.size() && sameBounds(i + 1);
+        slabWithVoids(area, int(i) + 1, y1, shared ? f.top : f.top - .02f, shared ? &floor : nullptr);
         const bool toRoof = p.roofParapet > 0 && i+1 == p.floors.size();
         if (toRoof) {
             const float h = f.top, top = h+p.roofParapet+.08f;
@@ -309,6 +314,25 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                     const auto a = side.frame.at(lo-.04f,bottom-f.base-.06f,-.21f);
                     const auto b = side.frame.at(hi+.04f,bottom-f.base,-.31f);
                     block(glm::min(a,b),glm::max(a,b),slab,false);
+                    const float gap = (bays.step - (hi-lo))*.5f;
+                    if (p.use == InteriorUse::House && gap > .26f && top+.13f < y1) {
+                        const auto cloth = rng::hash(p.seed, i, face) % 3;
+                        constexpr glm::vec3 colours[] = {{.21f,.36f,.34f},{.58f,.33f,.21f},{.44f,.42f,.34f}};
+                        const auto panel = [&](float x, float width, float low, float high, float depth, Surface finish) {
+                            const auto l = side.frame.at(x-width,low-f.base,-.24f);
+                            const auto h = side.frame.at(x+width,high-f.base,-depth);
+                            block(glm::min(l,h),glm::max(l,h),finish,false);
+                        };
+                        panel((lo+hi)*.5f,(hi-lo)*.5f+.25f,top+.07f,top+.11f,.312f,guard);
+                        for (float end : {-1.f,1.f}) {
+                            const float x = end < 0.f ? lo : hi;
+                            for (int j = 0; j < 3; ++j) {
+                                const float shade = j == 1 ? .75f : 1.f;
+                                panel(x+end*(.041f+j*.066f),.034f,bottom-.13f,top+.08f,
+                                      j == 1 ? .283f : .308f,{Material::Cloth,colours[cloth]*shade});
+                            }
+                        }
+                    }
                 }
                 part(lo, hi, top, y1, false);
                 if (!door && std::abs(int(i)-detail) <= 1 &&

@@ -203,3 +203,30 @@ TEST_CASE("house layouts vary while reserving stairs and one cooking area") {
     }
     CHECK(most > least);
 }
+
+TEST_CASE("exterior trim and terraces leave the interior stairwell open") {
+    for (const auto type : {gen::BuildingType::Office, gen::BuildingType::Loft, gen::BuildingType::HighRise}) {
+        for (int seed = 0; seed < 12; ++seed) {
+            CAPTURE(seed);
+            const auto p = sample(type, seed);
+            REQUIRE(p.stairs);
+            std::vector<Vertex> vertices;
+            MeshBuilder m(vertices);
+            gen::generateBuilding(m, type, seed, {{-25, -24}, {25, 24}}, 0, 0);
+            const auto centre = p.stairs->centre();
+            const auto cross = [](glm::vec2 a, glm::vec2 b) { return a.x * b.y - a.y * b.x; };
+            for (std::size_t i = 0; i < vertices.size(); i += 3) {
+                const auto& v = vertices[i];
+                if (std::abs(v.normal.y) < .99f || v.pos.y < 2.5f ||
+                    v.pos.y >= p.floors.back().top + (p.roofParapet > 0 ? .02f : -.6f)) continue;
+                const auto at = [&](int j) {
+                    const auto q = vertices[i+j].pos;
+                    return glm::vec2(q.x, q.z) - centre;
+                };
+                const auto a = at(0), b = at(1), c = at(2);
+                const float ab = cross(a,b), bc = cross(b,c), ca = cross(c,a);
+                REQUIRE((std::min({ab,bc,ca}) < 0.f && std::max({ab,bc,ca}) > 0.f));
+            }
+        }
+    }
+}

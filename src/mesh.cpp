@@ -299,6 +299,14 @@ void MeshBuilder::cone(glm::vec3 base, float r, float h, int segments, bool cap)
 }
 
 void MeshBuilder::trimBand(glm::vec2 min, glm::vec2 max, float y0, float y1, float depth) {
-    const glm::vec2 c = (min + max) * 0.5f, h = (max - min) * 0.5f + depth;
-    box({c.x, (y0 + y1) * 0.5f, c.y}, {h.x, (y1 - y0) * 0.5f, h.y});
+    // Only the projecting perimeter is trim. A full box would cap stairwells and atriums.
+    const glm::vec2 c = (min + max) * .5f, h = (max - min) * .5f;
+    const float y = (y0 + y1) * .5f, half = (y1 - y0) * .5f, d = depth * .5f;
+    for (const float side : {-1.f, 1.f}) {
+        box({c.x, y, c.y + side * (h.y + d)}, {h.x + depth, half, d},
+            kTop | kBottom | kLeft | kRight | (side > 0 ? kFront : kBack));
+        box({c.x + side * (h.x + d), y, c.y}, {d, half, h.y},
+            kTop | kBottom | kRight | kLeft);
+        quad({c.x, y, c.y + side * h.y}, {-side * h.x, 0, 0}, {0, half, 0});
+    }
 }

@@ -140,10 +140,16 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 if (width > 4.65f && box(3.43f,mid,.24f,.84f,0,.49f,wood,true))
                     box(3.43f,mid,.055f,.66f,.49f,1.33f,dark);
             }
-            plant(.37f,.39f,0);
+            if (depth > 2.85f) plant(.37f,.39f,0);
             if (depth > 4.1f && table(.52f,depth-.53f,.36f,.34f,.55f)) {
                 box(.52f,depth-.53f,.04f,.04f,.55f,.96f,frame);
                 box(.52f,depth-.53f,.2f,.19f,.96f,1.23f,plaster);
+            }
+        } else if (use == RoomUse::Hall && p.use == InteriorUse::House) {
+            const float length = std::min(depth*.28f,2.4f);
+            if (box(width*.5f,mid,.49f,length,.002f,.021f,fabric)) {
+                for (float end : {mid-length+.1f,mid+length-.1f})
+                    box(width*.5f,end,.49f,.034f,.021f,.037f,plaster);
             }
         } else if (use == RoomUse::Bedroom) {
             const float w = std::min(.76f,mid-.07f);
@@ -193,7 +199,18 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 for (float u = 1.27f; u < width-.92f; u += pitch) {
                     if (!table(u,v,.86f,.45f,.79f)) continue;
                     if (use == RoomUse::Sales) {
-                        box(u,v,.68f,.35f,.79f,1.15f,fabric);
+                        // Small stacks, upright packaging and paper bands on display tables.
+                        const Surface covers[] = {fabric, plaster, dark, {Material::TrimPaint,{.22f,.36f,.25f}}};
+                        for (int j = -2; j <= 2; ++j) {
+                            const float a = u + .3f*j;
+                            const auto& cover = covers[r.below(4)];
+                            const float h = r.uniform(.97f,1.23f);
+                            box(a,v-.13f,.13f,.15f,.79f,h,cover);
+                            box(a,v-.13f,.135f,.16f,h-.11f,h-.06f,plaster);
+                            const int stack = r.range(1,3);
+                            for (int k = 0; k < stack; ++k)
+                                box(a,v+.23f,.13f,.14f,.79f+k*.061f,.85f+k*.061f,covers[r.below(4)]);
+                        }
                         continue;
                     }
                     box(u,v-.19f,.07f,.06f,.79f,.99f,frame);
@@ -206,9 +223,29 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 }
             }
         } else if (use == RoomUse::Meeting) {
-            if (table(width*.5f,mid,1.52f,.65f,.78f))
-                for (float dx : {-1.f,0.f,1.f}) for (float dz : {-1.f,1.f})
-                    box(width*.5f+dx,mid+dz,.24f,.24f,0,.45f,fabric,true);
+            const float length = std::min(1.52f, width*.5f-.25f);
+            if (depth > 2.6f && table(width*.5f,mid,length,.65f,.78f)) {
+                const bool dining = p.use == InteriorUse::House;
+                if (dining) {
+                    box(width*.5f,mid,length,.18f,.78f,.796f,fabric);
+                    box(width*.5f,mid,.13f,.13f,.796f,.92f,plaster);
+                    for (int j = -1; j <= 1; ++j) {
+                        const float x = width*.5f+j*.08f, h = j == 0 ? 1.24f : 1.16f;
+                        box(x,mid,.014f,.014f,.92f,h,{Material::TrimPaint,{.17f,.36f,.12f}});
+                        box(x,mid,.049f,.052f,h,h+.09f,{Material::Cloth,{.91f,.52f,.18f}});
+                    }
+                }
+                const int n = length > 1.22f ? 3 : 2;
+                for (int j = 0; j < n; ++j) for (float dz : {-1.f,1.f}) {
+                    const float u = width*.5f + ((j+.5f)*2.f/n-1.f)*length;
+                    if (!box(u,mid+dz,.235f,.225f,.37f,.46f,fabric,true)) continue;
+                    box(u,mid+dz*1.19f,.235f,.035f,.46f,.94f,fabric,true);
+                    for (float dx : {-.18f,.18f}) for (float z : {-.17f,.17f})
+                        box(u+dx,mid+dz+z,.031f,.031f,0,.37f,wood);
+                    if (dining) box(u,mid+.42f*dz,.21f,.16f,.78f,.797f,plaster);
+                    else box(u,mid+.41f*dz,.14f,.095f,.78f,.81f,dark);
+                }
+            }
             plant(.45f,.46f,0);
         }
     };
@@ -243,8 +280,29 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 wall({side < 0 ? shell.min.x : edge,y,mid-.06f},
                      {side < 0 ? edge : shell.max.x,f.top-.16f,mid+.06f});
             }
-            if (index == 0 && (stairSide || (!p.stairs && side < 0))) {
+            if (stairSide) {
+                // Leave both landings free. Put a low bookcase beside the flight on wide lots.
+                const float a = side < 0 ? p.stairs->max.x + .55f : p.stairs->min.x - .55f;
+                const float u = a - side * .34f;
+                if ((a-edge)*side > 1.65f && frontDoor-rearDoor > 2.7f) {
+                    const float z = (rearDoor+frontDoor)*.5f;
+                    for (int shelf = 0; shelf < 4; ++shelf) {
+                        const float h = y + shelf*.35f;
+                        add({u-.2f,h,z-.67f},{u+.2f,h+.05f,z+.67f},wood);
+                        if (shelf == 3) break;
+                        for (int j = -5; j <= 5; ++j) {
+                            const float v = z+j*.11f;
+                            const Surface cover{Material::TrimPaint, {r.uniform(.12f,.58f),.2f,r.uniform(.08f,.36f)}};
+                            add({u-.14f,h+.05f,v-.047f},{u+.14f,h+r.uniform(.23f,.34f),v+.047f},cover,false);
+                        }
+                    }
+                    for (float v : {z-.67f,z+.67f}) add({u-.2f,y,v-.03f},{u+.2f,y+1.1f,v+.03f},wood);
+                }
+                continue;
+            }
+            if (!index && !p.stairs && side < 0) {
                 furnish(RoomUse::Bedroom,{{lo,mid+.1f},{hi,b.max.y}});
+                furnish(RoomUse::Meeting,{{lo,b.min.y},{hi,mid-.1f}});
                 continue;
             }
             furnish(index ? RoomUse::Bedroom : RoomUse::Kitchen,{{lo,b.min.y},{hi,mid-.1f}});
