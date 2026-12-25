@@ -89,24 +89,29 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                 for (int a = int(std::floor(lo.x - 0.12)); a <= int(std::floor(hi.x + 0.12)); ++a) {
                     const town::Crop crop = town::cropOf(f, {a, b});
                     if (crop == town::Crop::Pasture) continue;
-                    const P2 m = kFieldMargin / f.field;
-                    const std::vector<P2> poly{f.pos(a + m.x, b + m.y), f.pos(a + 1 - m.x, b + m.y),
-                                               f.pos(a + 1 - m.x, b + 1 - m.y), f.pos(a + m.x, b + 1 - m.y)};
+                    auto poly = f.parcel({a, b});
                     P2 pl(1e9), ph(-1e9);
                     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
                     if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
                                                                                         
-                    bool ok = true;
-                    for (int k = 0; k < 9 && ok; ++k) {
-                        const P2 q = glm::mix(glm::mix(poly[0], poly[1], 0.5 * (k % 3)),
-                                              glm::mix(poly[3], poly[2], 0.5 * (k % 3)), 0.5 * (k / 3));
-                        ok = plan.farmAt(q) == f && plan.farmland(q) &&
-                             town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * 0.5 + 3.0;
+                    const auto suitable = [&](P2 q) {
+                        return plan.farmland(q) && plan.farmAt(q) == f &&
+                            town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * .5 + 3.0;
+                    };
+                    const auto centre = f.pos(a + .5, b + .5);
+                    bool ok = suitable(centre);
+                    for (std::size_t k = 0; k < poly.size() && ok; ++k) {
+                        const auto p = poly[k], q = poly[(k + 1) % poly.size()];
+                        const int samples = std::max(2, int(std::ceil(glm::length(q - p) / 30.0)));
+                        for (int j = 0; j < samples && ok; ++j) {
+                            const auto edge = glm::mix(p, q, double(j) / samples);
+                            ok = suitable(edge) && (j % 2 != 0 || suitable(glm::mix(edge, centre, .5)));
+                        }
                     }
                     if (!ok || nearTrack(plan.tracks(), poly, town::kTrackHalf + 0.3)) continue;
                     Rng r(rng::hash(f.seed, a, b, 7));
                     const P2 along = f.contour || r.chance(0.5f) ? f.u : f.v;
-                    fn(CropField{poly, along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9)});
+                    fn(CropField{std::move(poly), along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9), f.stone});
                 }
         }
 }

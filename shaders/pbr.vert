@@ -101,8 +101,8 @@ void main() {
             }
         }
         vec2 axis;
-        bool grassCard = aMaterial == 16u && (aWindowId & 64u) != 0u;
-        if (grassCard || (aMaterial == 18u && (aWindowId & 1u) == 0u)) {
+        bool grassCard = aMaterial == 16u && (aWindowId & 15u) == 11u;
+        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
             axis = normalize((uEye - iPosYaw.xyz - uOffset).zx + vec2(0.0, 1e-6));
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
@@ -118,8 +118,8 @@ void main() {
         if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
-        if (aMaterial == 16u && (aWindowId & 15u) == 11u)
-            scale *= 1.0 - smoothstep(24.0, 36.0, length((uEye - iPosYaw.xyz - uOffset).xz));
+        if (grassCard)
+            scale *= 1.0 - smoothstep(32.0, 49.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         else if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);

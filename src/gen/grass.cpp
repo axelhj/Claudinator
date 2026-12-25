@@ -74,7 +74,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 })) m |= 4;
             if (!plan.farmland(p, false)) continue;
             const town::Farm f = plan.farmAt(p);
-            if (town::cropOf(f, f.fieldOf(p)) != town::Crop::Pasture) m = 0;
+            const auto field = f.fieldOf(p);
+            if (town::cropOf(f, field) != town::Crop::Pasture && f.contains(field, p)) m = 0;
         }
 
     const std::uint64_t seed = plan.seed();
@@ -86,7 +87,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const std::uint8_t m = mask[std::size_t(int(local.y / block) * kBlocks + int(local.x / block))];
             if (m == 0) continue;
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
-            const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
+            const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.49f, 0.49f), r.uniform(-0.49f, 0.49f)) * kGrassPitch;
             const glm::dvec2 p = origin + q;
             float slope = 0.0f;
             const float y = heightAt(q, slope);
@@ -95,7 +96,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
             const float meadow = float(noise::fbm(seed + 0x6B, p / 88.0, 2));
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
-            if (r.uniform() > std::clamp(float(0.91 + 0.20 * patch) + 0.10f * meadow - worn, 0.65f, 0.98f)) continue;
+            const float clumps = float(noise::gradient(seed + 0x6C, p / 4.5));
+            if (r.uniform() > std::clamp(.53f + .27f * clumps + float(.23 * patch) + .1f * meadow - worn, .16f, .79f))
+                continue;
             if ((m & 2) != 0) {
                 bool clear = true;
                 for (const town::Road* road : roads)

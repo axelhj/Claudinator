@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace terrain { class Island; }
 
@@ -44,6 +45,8 @@ struct Farm {
         const glm::dvec2 l = local(p);
         return {int(std::floor(l.x)), int(std::floor(l.y))};
     }
+    std::vector<glm::dvec2> parcel(glm::ivec2 id) const;
+    bool contains(glm::ivec2 id, glm::dvec2 p) const;
     bool operator==(const Farm& o) const { return i == o.i && j == o.j; }
 };
 

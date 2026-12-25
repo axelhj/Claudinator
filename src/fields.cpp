@@ -1,5 +1,6 @@
 #include "fields.hpp"
 
+#include "noise.hpp"
 #include "rng.hpp"
 #include "terrain.hpp"
 
@@ -22,7 +23,7 @@ Farm followContour(const terrain::Island& land, Farm f) {
     if (glm::dot(contour, f.u) < 0.0) contour = -contour;
     f.u = glm::normalize(glm::mix(f.u, contour, glm::smoothstep(0.016, 0.085, steepness)));
     f.v = {-f.u.y, f.u.x};
-    f.field.y *= glm::mix(1.0, 0.73, glm::smoothstep(0.05, 0.19, steepness));
+    f.field *= glm::mix(1.0, 0.55, glm::smoothstep(0.035, 0.24, steepness));
     return f;
 }
 
@@ -37,7 +38,9 @@ Farm farm(std::uint64_t seed, int i, int j) {
     const double a = double(r.below(6)) * 3.14159265358979323846 / 12.0;
     f.u = {std::cos(a), std::sin(a)};
     f.v = {-f.u.y, f.u.x};
-    f.field = {r.uniform(100.0f, 160.0f), r.uniform(80.0f, 130.0f)};
+    const double scale = glm::smoothstep(-.40, .40, noise::fbm(seed + 0xFA2E, f.site / 3300.0, 2));
+    f.field = glm::mix(glm::dvec2(60, 46), glm::dvec2(235, 182), scale)
+        * glm::dvec2(r.uniform(.83f, 1.15f), r.uniform(.81f, 1.16f));
     f.stone = r.chance(0.35f);
     f.seed = r.next();
     return f;
@@ -63,6 +66,39 @@ Farm farm(const terrain::Island& land, int i, int j) {
 
 Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
     return followContour(land, farmAt(land.seed(), p));
+}
+
+std::vector<glm::dvec2> Farm::parcel(glm::ivec2 id) const {
+    Rng cuts(rng::hash(seed, id.x, id.y, 0xC075));
+    const auto anchor = glm::dvec2(id);
+    const auto margin = glm::dvec2(2.5) / field;
+    const auto lo = anchor + margin, hi = anchor + 1.0 - margin;
+    const glm::dvec2 corners[] = {{lo.x, lo.y}, {hi.x, lo.y}, {hi.x, hi.y}, {lo.x, hi.y}};
+    // Bevel in world space so curved row axes still produce convex parcels for the terrain draper.
+    glm::dvec2 rim[4];
+    for (int i = 0; i < 4; ++i) rim[i] = pos(corners[i].x, corners[i].y);
+    const int first = int(cuts.below(4));
+    std::vector<glm::dvec2> polygon;
+    polygon.reserve(8);
+    for (int corner = 0; corner < 4; ++corner) {
+        const auto p = rim[corner];
+        if (corner == first || cuts.chance(.62f)) {
+            polygon.push_back(glm::mix(p, rim[(corner + 3) % 4], double(cuts.uniform(.12f, .43f))));
+            polygon.push_back(glm::mix(p, rim[(corner + 1) % 4], double(cuts.uniform(.12f, .43f))));
+        } else {
+            polygon.push_back(p);
+        }
+    }
+    return polygon;
+}
+
+bool Farm::contains(glm::ivec2 id, glm::dvec2 p) const {
+    const auto polygon = parcel(id);
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const auto edge = polygon[(i + 1) % polygon.size()] - polygon[i], off = p - polygon[i];
+        if (edge.x * off.y < edge.y * off.x) return false;
+    }
+    return true;
 }
 
 Crop cropOf(const Farm& f, glm::ivec2 field) {

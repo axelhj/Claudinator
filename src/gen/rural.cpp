@@ -1,6 +1,7 @@
 #include "gen/rural.hpp"
 
 #include "gen/fence.hpp"
+#include "gen/field_mesh.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -60,6 +61,40 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
     const glm::dvec2 o = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(o + glm::dvec2(xz))); };
     const auto local = [&](glm::dvec2 p) { return glm::vec2(p - o); };
+    forEachField(plan, cell, [&](const CropField& field) {
+        Rng layout(field.seed);
+        if (!layout.chance(.36f)) return;
+        auto spec = roadside(field.seed);
+        spec.style = field.stone ? FenceStyle::DryStone : FenceStyle::PostRail;
+        if (field.stone) spec.height *= .7f;
+        spec.lean = spec.missing = 0.0f;
+        const auto edge = layout.below(static_cast<std::uint32_t>(field.poly.size()));
+        const auto a = field.poly[edge], b = field.poly[(edge + 1) % field.poly.size()];
+        const auto ray = b - a;
+        const double len = glm::length(ray);
+        if (len < 14.0) return;
+        const double gate = len * layout.uniform(.32f, .68f);
+        const auto nearby = plan.roadsNear(cell, 32.0);
+        const auto run = [&](double start, double stop) {
+            const int count = std::max(1, int(std::ceil((stop - start) / kPiece)));
+            for (int i = 0; i < count; ++i) {
+                const auto p = a + ray * (glm::mix(start, stop, double(i) / count) / len);
+                const auto q = a + ray * (glm::mix(start, stop, double(i + 1) / count) / len);
+                const auto centre = (p + q) * .5;
+                if (grid::cellAt(centre.x, centre.y) != cell) continue;
+                bool clear = true;
+                for (const auto& road : nearby.roads)
+                    for (std::size_t k = 1; k < road.road->pts.size() && clear; ++k)
+                        clear = town::segmentDistance(centre, road.road->pts[k - 1], road.road->pts[k]) >
+                            road.road->halfCorridor() + glm::length(q - p) * .5 + .6;
+                if (!clear) continue;
+                spec.seed = rng::hash(field.seed, int(start), i);
+                fenceRun(m, {local(p), local(q)}, spec, ground, lod, panels);
+            }
+        };
+        run(.6, gate - 2.4);
+        run(gate + 2.4, len - .6);
+    });
 
                                                                               
     const glm::dvec2 mn = o - 30.0, mx = o + grid::kCellSize + 30.0;

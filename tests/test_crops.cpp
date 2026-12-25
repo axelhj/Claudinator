@@ -122,3 +122,25 @@ TEST_CASE("crop plants: representative rows and road crossings") { checkCrops(fa
 TEST_CASE("crop plants: all generated plants avoid roads and follow rows" * doctest::test_suite("full")) {
     checkCrops(true);
 }
+
+TEST_CASE("regional fields include convex cut corners and substantially different parcel sizes") {
+    double smallest = 1e9, largest = 0.0;
+    for (int z = -12; z <= 12; ++z) {
+        for (int x = -12; x <= 12; ++x) {
+            const auto farm = town::farm(42, x, z);
+            const auto parcel = farm.parcel({1, -1});
+            REQUIRE(parcel.size() > 4);
+            CHECK(farm.contains({1, -1}, farm.pos(1.5, -.5)));
+            CHECK_FALSE(farm.contains({1, -1}, farm.pos(1.001, -.999)));
+            double area = 0.0;
+            for (std::size_t k = 0; k < parcel.size(); ++k) {
+                const auto a = parcel[k] - farm.site, b = parcel[(k + 1) % parcel.size()] - farm.site;
+                area += a.x * b.y - a.y * b.x;
+            }
+            smallest = std::min(smallest, area);
+            largest = std::max(largest, area);
+        }
+    }
+    CHECK(smallest > 1e3);
+    CHECK(largest > smallest * 8);
+}

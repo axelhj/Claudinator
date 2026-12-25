@@ -17,7 +17,6 @@
 
 namespace gen {
 
-inline constexpr double kFieldMargin = 2.5;                                       
 inline constexpr double kCropRow = 2.0 / 3.0;                                                             
 
 struct CropField {
@@ -26,6 +25,7 @@ struct CropField {
     glm::dvec2 site;
     town::Crop crop;
     std::uint64_t seed;
+    bool stone;
 };
                                                          
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn);

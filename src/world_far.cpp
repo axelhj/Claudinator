@@ -107,8 +107,9 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
 std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
     if (!plan.farmland(p)) return std::nullopt;
     const auto farm = plan.farmAt(p);
-    const auto crop = town::cropOf(farm, farm.fieldOf(p));
-    if (crop == town::Crop::Pasture) return std::nullopt;
+    const auto field = farm.fieldOf(p);
+    const auto crop = town::cropOf(farm, field);
+    if (crop == town::Crop::Pasture || !farm.contains(field, p)) return std::nullopt;
     constexpr glm::vec3 grass{0.11f, 0.156f, 0.056f};
     return town::cropColour(crop) / grass;
 }

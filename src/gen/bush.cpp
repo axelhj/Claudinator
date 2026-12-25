@@ -103,22 +103,21 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-                                                                        
-                                                                              
-    constexpr std::uint32_t kFaceEye = 64u;
-    const bool billboard = lod == 1;
-    const float h = r.uniform(0.23f, 0.32f), w = r.uniform(0.78f, 0.96f);
-    const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    const int layers = billboard ? 1 : 3;
-    for (int k = 0; k < layers; ++k) {
-        const float z = (float(k) - 0.5f * float(layers - 1)) * 0.08f;
-        const float x = r.uniform(-0.09f, 0.09f);
-        const float tip = h * r.uniform(0.95f, 1.12f);
+    const float h = r.uniform(.28f, .38f);
+    const glm::vec2 uv[] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    const int cards = lod == 0 ? 2 : 1;
+    const float angle = r.uniform(0.0f, kPi);
+    for (int card = 0; card < cards; ++card) {
+        const float turn = angle + float(card) * r.uniform(1.25f, 1.87f);
+        const glm::vec3 axis(std::cos(turn), 0, std::sin(turn));
+        const glm::vec3 offset(r.uniform(-.13f, .13f), -.045f, r.uniform(-.13f, .13f));
+        const auto side = axis * r.uniform(.44f, .66f);
+        const glm::vec3 tip = offset + glm::vec3(0, h * r.uniform(.9f, 1.14f), 0) +
+            glm::vec3(-axis.z, 0, axis.x) * r.uniform(.03f, .12f);
         const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},
-                          kGrassStrands | kFaceEye | (r.below(1u << 20) << 8)};
-        const glm::vec3 q[4] = {{x-w, -0.035f, z}, {x+w, -0.035f, z},
-                                {x+w, tip, z}, {x-w, tip, z}};
-        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, q[i], {0, 1, 0}, t[i], brush);
+                          kGrassStrands | (r.below(1u << 20) << 8)};
+        const glm::vec3 quad[] = {offset - side, offset + side, tip + side * .8f, tip - side * .8f};
+        for (int i : {0, 1, 2, 0, 2, 3}) vertex(v, quad[i], {0, 1, 0}, uv[i], brush);
     }
     return v;
 }
