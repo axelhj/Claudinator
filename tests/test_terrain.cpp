@@ -165,6 +165,27 @@ TEST_CASE("seed 42 coastal highlands have foothills on the strait") {
     }
 }
 
+TEST_CASE("seed 42 continental overlap joins inland hills across the old coast") {
+    Island land(42);
+    land.extendMainland();
+    terrain::ReliefMask relief;
+    relief.protect({-1000, -1000}, {1000, 1000});
+    land.setReliefMask(std::move(relief));
+    for (const auto seam : {glm::dvec2(-61720, 35984), glm::dvec2(-60824, 36384), glm::dvec2(-37912, 38304)}) {
+        double minimum = land.height(seam);
+        for (int z = -200; z <= 200; z += 10)
+            for (int x = -200; x <= 200; x += 10) {
+                const auto p = seam + glm::dvec2(x, z);
+                const double height = land.height(p);
+                minimum = std::min(minimum, height);
+                REQUIRE(land.shore(p) > 4000.0);
+                for (const auto d : {glm::dvec2(10.0, 0.0), glm::dvec2(0.0, 10.0)})
+                    CHECK(std::abs(height - land.height(p + d)) < 22.0);
+            }
+        CHECK(minimum > 100.0);
+    }
+}
+
 TEST_CASE("terrain: the mainland behind the town's island, ten times as wide, fused to it") {
     for (const auto seed : kSeeds) {
         const Island island(seed);

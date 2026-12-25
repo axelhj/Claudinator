@@ -13,16 +13,13 @@ constexpr double kCoastNoise = 0.27;
 constexpr double kShelf = 250.0;                                                
 constexpr double kBlend = 700.0;                                     
 constexpr double kFarBound = -3000.0;
-
 constexpr std::array<double, kLandscapes> kRampWidth{700.0, 300.0, 80.0};
 constexpr std::array<double, kLandscapes> kRampSlope{0.010, 0.05, 0.4};
-
 double segmentDistance(glm::dvec2 p, glm::dvec2 a, glm::dvec2 b) {
     const glm::dvec2 ab = b - a;
     const double t = std::clamp(glm::dot(p - a, ab) / glm::dot(ab, ab), 0.0, 1.0);
     return glm::length(p - (a + ab * t));
 }
-
 double terrace(double h, double step) {
     const double t = h / step, fl = std::floor(t), f = t - fl;
     return step * (fl + 0.55 * f + 0.45 * glm::smoothstep(0.48, 0.88, f));
@@ -125,7 +122,6 @@ double Island::mainShore(glm::dvec2 xz) const {
     return mainlandRadius_ * (1.0 + kCoastNoise * calm * std::clamp(2.6 * wobble, -1.0, 1.0)) +
            calm * 1800.0 * noise::fbm(rng::hash(seed_, 33), q / 2500.0, 4) + coves;
 }
-
 void Island::placeFarIsland(glm::dvec2 half) {
     Rng r(rng::hash(seed_, 0xF1A5));
     const double start = r.uniform() * 2.0 * kPi;
@@ -165,9 +161,7 @@ double Island::shore(glm::dvec2 xz) const {
     return std::max(core, outerShore(xz));
 }
 double Island::ground(glm::dvec2 xz) const { return sampleGround(xz, true); }
-
 double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
-
 double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     if (groundProfile_) return groundProfile_(seed_, xz);
     const double r = glm::length(xz - grid::kTownCentre);
@@ -343,10 +337,16 @@ Sample Island::sample(glm::dvec2 xz) const {
     };
     Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
     core.height += glm::smoothstep(0.0, 1000.0, core.shore) * massif_.rise(seed_, xz);
-    if (coast <= 0.0 || core.height >= 0.8) return core;
-    Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042), coast > 500.0 ? reliefMask_.weight(xz) : 0.0);
-    inland.height = glm::mix(0.8, inland.height, glm::smoothstep(0.0, 3.0, -core.height));
-    return inland;
+    if (coast <= -kShelf || core.shore >= 3200.0) return core;
+    // The old coastline is inland where continental terrain surrounds it.
+    const Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042),
+                                        coast > 500.0 ? reliefMask_.weight(xz) : 0.0);
+    const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));
+    const Sample joined = fuse(core, inland);
+    core.height = glm::mix(core.height, joined.height, overlap);
+    core.shore = std::max(core.shore, coast);
+    for (int l = 0; l < kLandscapes; ++l) core.weight[l] = glm::mix(core.weight[l], joined.weight[l], overlap);
+    return core;
 }
 std::vector<std::uint8_t> debugMap(const Island& island, int size, bool centre, double half, glm::dvec2 origin) {
     if (half <= 0.0) half = grid::kWorldHalf;
