@@ -194,6 +194,7 @@ void shadeMain() {
     }
 #endif
     applyCoverage();
+    if (vMaterial == kCarGlassMaterial && uCabinGlass) fragmentPhase = kCabinGlassPhase;
     if (vMaterial == kFenceMaterial) {
         if (fenceHole(vWindowId, vWorldPos)) discard;
         fragmentAlpha *= fenceOpacity(vWindowId, vUv);

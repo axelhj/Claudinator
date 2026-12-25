@@ -18,7 +18,7 @@
 
 namespace {
 constexpr VkExtent2D extent{2, 2};
-constexpr int phases = 3;
+constexpr int phases = 4;
 
 using RGB = std::array<float, 3>;
 struct Layer {
@@ -147,7 +147,7 @@ void main() {
 )glsl";
 
 constexpr auto baseCopySource = R"glsl(#version 460 core
-layout(binding = 9) uniform sampler2D uBase;
+layout(binding = 12) uniform sampler2D uBase;
 layout(location = 0) out vec4 oColor;
 void main() { oColor = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0); }
 )glsl";
@@ -271,7 +271,7 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     Samplers baseTextures{device}, alphaTextures{device}, compositeTextures{device};
     baseTextures.initialize({{14, farMask}});
     alphaTextures.initialize({{11, baseDepth}, {14, farMask}});
-    compositeTextures.initialize({{0, colors}, {3, ids}, {6, depths}, {9, baseColor}});
+    compositeTextures.initialize({{0, colors}, {phases, ids}, {2 * phases, depths}, {3 * phases, baseColor}});
     const auto baseDraws = vk::DrawBindings::create(context, 16, baseTextures.layout);
     const auto alphaDraws = vk::DrawBindings::create(context, 16, alphaTextures.layout);
     CompositeLayout layout{device};
@@ -307,7 +307,8 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     };
 
     bool passed = true;
-    std::array<bool, phases> needsClear{true, true, true};
+    std::array<bool, phases> needsClear;
+    needsClear.fill(true);
     const auto check = [&](const char* name, std::initializer_list<Layer> layers, RGB expected,
                            std::array<std::uint8_t, 4> coverageBytes = {}) {
         baseDraws->reset();
@@ -366,6 +367,9 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
     check("three representations",
           {{{1, 0, 0}, .5f, .6f, 7, 0}, {{0, 0, 1}, .25f, .5f, 7, 1}, {{0, 1, 0}, .25f, .4f, 7, 2}},
           {.5f, .25f, .25f});
+    check("cabin glass over three plant representations",
+          {{{1, 0, 0}, .5f, .6f, 7, 0}, {{0, 0, 1}, .25f, .5f, 7, 1}, {{0, 1, 0}, .25f, .4f, 7, 2},
+           {{0, 0, 1}, .5f, .8f, 13, 3}}, {.25f, .125f, .625f});
     check("leaf gap", {{{1, 0, 0}, .5f, .6f, 7, 0}, {{0, 0, 1}, 0, .5f, 7, 1}}, {.5f, .5f, 0});
     check("far tile pair", {{{1, 0, 0}, 0, .6f, 7, 0, 0}, {{0, 0, 1}, 0, .5f, 7, 0, 1}},
           {128.f / 255, 0, 127.f / 255}, {128, 255, 0, 0});

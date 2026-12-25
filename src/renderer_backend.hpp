@@ -43,7 +43,7 @@ struct Renderer::Backend {
         glm::dvec3 origin;
         glm::mat4 transform;
         glm::vec3 tint;
-        bool carPaintOnly = false;
+        bool carPaintOnly = false, cabinGlass = false;
     };
 
     struct SkinInfluence {
@@ -103,8 +103,9 @@ struct Renderer::Backend {
     void renderCloudTargets(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye,
                             glm::vec2 origin, float time);
     void drawClouds(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye);
-    std::array<std::unique_ptr<vk::BakeTarget>, 3> alphaTargets;
-    std::array<bool, 3> alphaNeedsClear{};
+    static constexpr int kCabinGlassPhase = 3;
+    std::array<std::unique_ptr<vk::BakeTarget>, kCabinGlassPhase + 1> alphaTargets;
+    std::array<bool, kCabinGlassPhase + 1> alphaNeedsClear{};
     std::unique_ptr<vk::GraphicsPipeline> alphaMesh, alphaPlant, alphaComposite;
     VkDescriptorSetLayout alphaLayout = VK_NULL_HANDLE;
     VkDescriptorPool alphaPool = VK_NULL_HANDLE;

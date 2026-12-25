@@ -29,8 +29,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     b.actors.clear();
     b.headlights.clear();
     const auto add = [&](const auto& mesh, glm::dvec3 origin, const glm::mat4& matrix,
-                         glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false) {
-        if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly});
+                         glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false, bool cabinGlass = false) {
+        if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly, cabinGlass});
     };
     for (const auto& car : vehicles) {
         const bool cabin = !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
@@ -64,11 +64,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), half.x * .72f, distance});
         }
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
-        add(meshes[0], car.origin, body, paint, true);
+        add(meshes[0], car.origin, body, paint, true, car.cockpit);
         add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
         for (int i = 1; i < 5; ++i) add(meshes[1], car.origin, car.joints[i]);
         for (int side = 0; side < 2; ++side)
-            add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true);
+            add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
     }
     std::stable_sort(b.headlights.begin(), b.headlights.end(), [](const auto& a, const auto& c) {
         return a.distance < c.distance;
@@ -88,7 +88,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             }
         }
         for (std::size_t i = 0; i < meshes.size(); ++i)
-            add(meshes[i], plane.origin, plane.joints[i], glm::vec3(plane.burnt ? 0.2f : 1.0f));
+            add(meshes[i], plane.origin, plane.joints[i], glm::vec3(plane.burnt ? 0.2f : 1.0f), false, i == 0 && plane.cockpit);
     }
     if (!trains.empty() && !b.trainModels[0]) {
         b.trainModels[0] = upload(gen::trainHead());
@@ -99,7 +99,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         if (train.cockpit && !b.trainModels[3]) b.trainModels[3] = upload(gen::trainHead(true));
         for (int i = 0; i < gen::kTrainCars; ++i)
             add(b.trainModels[i == 0 && train.cockpit ? 3 : i == 0 || i == gen::kTrainCars - 1 ? 0 :
-                              (i == 2 || i == 5 ? 2 : 1)], train.origin, train.joints[i]);
+                              (i == 2 || i == 5 ? 2 : 1)], train.origin, train.joints[i], glm::vec3(1), false, i == 0 && train.cockpit);
     }
 
     for (const auto& boat : boats) {
@@ -110,7 +110,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit);
             it->second = upload(vertices);
         }
-        add(it->second, boat.origin, boat.rotation);
+        add(it->second, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);
     }
     for (const auto& item : items) {
         auto [it, created] = b.weaponModels.try_emplace(item.id);

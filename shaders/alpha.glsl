@@ -4,6 +4,7 @@ layout(binding = 11) uniform sampler2D uOccupiedDepth;
 #endif
 float fragmentAlpha = 1.0;
 int fragmentPhase = 0;
+const int kCabinGlassPhase = 3;
 int transitionPhase() {
     if (farTilePhase >= 0) return farTilePhase;
     if (uFadeMode == 2 || uFadeMode == 4) return 1;
@@ -31,7 +32,7 @@ void alphaOutput() {
         // Mesh LODs share world-cell identity; plant LODs share instance identity.
         uvec2 cell = uvec2(ivec2(floor((vWorldPos.xz + uRenderOrigin) / 256.0)));
         uint meshId = foliageHash(cell.x ^ foliageHash(cell.y)) | 0x80000001u;
-        oIdentity = vTransitionId != 0u ? vTransitionId : meshId;
+        oIdentity = fragmentPhase == kCabinGlassPhase ? 0x80000000u : (vTransitionId != 0u ? vTransitionId : meshId);
     }
     #endif
 }

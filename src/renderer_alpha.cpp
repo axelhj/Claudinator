@@ -17,14 +17,14 @@ void Renderer::Backend::prepareAlphaTargets() {
         target = vk::BakeTarget::create(appGraphicsContext(), extent, 1, 1, formats, VK_IMAGE_VIEW_TYPE_2D,
                                        VK_FORMAT_D32_SFLOAT);
 
-    constexpr std::array colourSlots{1u, 3u, 4u}, identitySlots{6u, 7u, 9u}, depthSlots{12u, 13u, 14u};
+    constexpr std::array colourSlots{1u, 3u, 4u, 15u}, identitySlots{6u, 7u, 9u, 16u}, depthSlots{12u, 13u, 14u, 17u};
     for (std::size_t i = 0; i < alphaTargets.size(); ++i) {
         writeTexture(colourSlots[i], shadowSampler, alphaTargets[i]->view(0), compositeSet);
         writeTexture(identitySlots[i], shadowSampler, alphaTargets[i]->view(1), compositeSet);
         writeTexture(depthSlots[i], shadowSampler, alphaTargets[i]->depth(), compositeSet);
     }
 
-    constexpr std::uint32_t phases = 3;
+    constexpr std::uint32_t phases = kCabinGlassPhase + 1;
     std::array<VkDescriptorSetLayoutBinding, 3> slots{};
     for (std::uint32_t i = 0; i < slots.size(); ++i)
         slots[i] = {i * phases, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, phases,

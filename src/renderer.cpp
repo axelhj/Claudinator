@@ -220,8 +220,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     auto drawGeometry = [&b, localEye, origin, cell, viewProj, visible, cascades,
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
-        const bool alpha = phase >= 0;
-        const bool backup = phase == kGroundBackup;
+        const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
         b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, 0.0f});
         vk::DrawUniforms uniforms{};
         uniforms.uInvViewProj = glm::inverse(viewProj);
@@ -304,12 +303,12 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 }
             }
         };
-        if (!backup) {
+        if (!backup && !glass) {
             drawMeshes(b.cells, 0);
             drawMeshes(b.leaving, 1);
         }
         uniforms.uFarMask = {b.coverageOrigin - glm::ivec2(cell.x, cell.z), 1};
-        drawMeshes(b.far, -1);
+        if (!glass) drawMeshes(b.far, -1);
         if (backup) {
             b.timestamp(commands, Renderer::kGpuGroundBackup, true);
             return;
@@ -326,19 +325,22 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uModel = actor.transform;
             uniforms.uTint = actor.tint;
             uniforms.uTintCarPaintOnly = actor.carPaintOnly;
+            uniforms.uCabinGlass = actor.cabinGlass;
             b.bindings->bind(commands, uniforms);
             begin();
             actor.mesh->draw(commands, first, actor.mesh->count() - first);
             if (!alpha) b.stats.triangles[0] += actor.mesh->count() / 3;
         };
+        for (const auto& actor : b.actors)
+            if (phase <= 0 || (glass && actor.cabinGlass)) drawActor(actor);
+        if (glass) return;
         if (phase <= 0) {
-            for (const auto& actor : b.actors) drawActor(actor);
             for (const auto& actor : b.fences) drawActor(actor);
             if (b.interior) drawActor(*b.interior);
         }
         uniforms.uModel = glm::mat4(1.0f);
         uniforms.uTint = glm::vec3(1);
-        uniforms.uTintCarPaintOnly = false;
+        uniforms.uTintCarPaintOnly = uniforms.uCabinGlass = false;
         uniforms.uBendCount = int(std::min(b.bends.size(), uniforms.uBendAt.size()));
         for (int i = 0; i < uniforms.uBendCount; ++i) {
             uniforms.uBendAt[i].value = {glm::vec3(b.bends[i].base - origin), b.bends[i].height};

@@ -1,19 +1,25 @@
-vec4 compositeAlphaLayers(vec4 colour[3], float depth[3], uint id[3], float minDepth) {
+vec4 compositeAlphaLayers(vec4 colour[4], float depth[4], uint id[4], float minDepth) {
     // Complementary representations share coverage but keep their own surface depths.
-    float weight[3];
-    for (int i = 0; i < 3; ++i) {
+    float weight[4];
+    for (int i = 0; i < 4; ++i) {
         float total = 0.0;
-        for (int j = 0; j < 3; ++j) if (id[j] == id[i]) total += colour[j].a;
+        for (int j = 0; j < 4; ++j) if (id[j] == id[i]) total += colour[j].a;
         weight[i] = 1.0 / max(1.0, total);
     }
     vec4 result = vec4(0.0);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         if (depth[i] <= minDepth) continue;
-        int a = (i + 1) % 3, b = (i + 2) % 3;
-        float fa = id[a] != id[i] && (depth[a] > depth[i] || (depth[a] == depth[i] && a > i)) ? colour[a].a * weight[a] : 0.0;
-        float fb = id[b] != id[i] && (depth[b] > depth[i] || (depth[b] == depth[i] && b > i)) ? colour[b].a * weight[b] : 0.0;
-        float visible = id[a] == id[b] ? 1.0 - fa - fb : (1.0 - fa) * (1.0 - fb);
-        result += colour[i] * (weight[i] * visible);
+        vec4 opacity = vec4(0.0);
+        for (int j = 0; j < 4; ++j) {
+            if (id[j] == id[i] || depth[j] < depth[i] || (depth[j] == depth[i] && j <= i)) continue;
+            // Group occluders with the same identity so a crossfade retains its full coverage.
+            int first = j;
+            for (int k = 0; k < j; ++k)
+                if (id[k] == id[j]) first = min(first, k);
+            opacity[first] += colour[j].a * weight[j];
+        }
+        vec4 uncovered = 1.0 - clamp(opacity, 0.0, 1.0);
+        result += colour[i] * (weight[i] * uncovered.x * uncovered.y * uncovered.z * uncovered.w);
     }
     return result;
 }
