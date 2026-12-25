@@ -123,21 +123,26 @@ TEST_CASE("crop plants: all generated plants avoid roads and follow rows" * doct
     checkCrops(true);
 }
 
-TEST_CASE("regional fields include convex cut corners and substantially different parcel sizes") {
+TEST_CASE("regional fields include concave holdings and substantially different parcel sizes") {
     double smallest = 1e9, largest = 0.0;
-    int smallSquares = 0, largeFields = 0;
+    int smallSquares = 0, largeFields = 0, concave = 0;
     for (int z = -12; z <= 12; ++z) {
         for (int x = -12; x <= 12; ++x) {
             const auto farm = town::farm(42, x, z);
             const auto parcel = farm.parcel({1, -1});
-            REQUIRE(parcel.size() > 4);
-            CHECK(farm.contains({1, -1}, farm.pos(1.5, -.5)));
-            CHECK_FALSE(farm.contains({1, -1}, farm.pos(1.001, -.999)));
+            REQUIRE(parcel.size() >= 3);
+            const auto c = farm.nucleus({1,-1});
+            CHECK(farm.contains({1,-1},farm.pos(c.x,c.y)));
+            CHECK_FALSE(farm.contains({1,-1},farm.site));
+            bool inward = false;
             double area = 0.0;
             for (std::size_t k = 0; k < parcel.size(); ++k) {
                 const auto a = parcel[k] - farm.site, b = parcel[(k + 1) % parcel.size()] - farm.site;
+                const auto c2 = parcel[(k+2)%parcel.size()] - farm.site;
+                inward |= (b.x-a.x)*(c2.y-b.y) - (b.y-a.y)*(c2.x-b.x) < -20.;
                 area += a.x * b.y - a.y * b.x;
             }
+            concave += inward;
             smallSquares += area < 9800. && std::abs(farm.field.x-farm.field.y) < 5.;
             largeFields += area > 80000. && parcel.size() >= 6;
             smallest = std::min(smallest, area);
@@ -146,6 +151,7 @@ TEST_CASE("regional fields include convex cut corners and substantially differen
     }
     CHECK(smallest > 1e3);
     CHECK(largest > smallest * 30);
+    CHECK(concave > 300);
     CHECK(smallSquares > 10);
     CHECK(largeFields > 10);
 }

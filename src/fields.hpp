@@ -41,15 +41,14 @@ struct Farm {
     glm::dvec2 pos(double a, double b) const {
         return site + u * ((a - 0.5 + bend(b)) * field.x) + v * ((b - 0.5) * field.y);
     }
-    glm::ivec2 fieldOf(glm::dvec2 p) const {
-        const glm::dvec2 l = local(p);
-        return {int(std::floor(l.x)), int(std::floor(l.y))};
-    }
+    glm::dvec2 nucleus(glm::ivec2 id) const;
+    glm::ivec2 fieldOf(glm::dvec2 p) const;
     std::vector<glm::dvec2> parcel(glm::ivec2 id) const;
     bool contains(glm::ivec2 id, glm::dvec2 p) const;
     bool operator==(const Farm& o) const { return i == o.i && j == o.j; }
 };
 
+bool insideParcel(const std::vector<glm::dvec2>& rim, glm::dvec2 p);
 Farm farm(std::uint64_t seed, int i, int j);
 Farm farmAt(std::uint64_t seed, glm::dvec2 p);                                   
 Farm farm(const terrain::Island& land, int i, int j);

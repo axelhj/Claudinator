@@ -16,7 +16,7 @@ Farm followContour(const terrain::Island& land, Farm f) {
     const glm::dvec2 slope(land.ground(f.site + x) - land.ground(f.site - x),
                            land.ground(f.site + z) - land.ground(f.site - z));
     const double steepness = glm::length(slope) / (2.0 * reach);
-    f.curvature = glm::mix(0.055, 0.022, glm::smoothstep(0.0, 0.16, steepness));
+    f.curvature = 0.;
     if (steepness <= 0.016) return f;
     f.contour = steepness > 0.035;
     auto contour = glm::normalize(glm::dvec2(-slope.y, slope.x));
@@ -80,39 +80,77 @@ Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
     return followContour(land, farmAt(land.seed(), p));
 }
 
+// Anisotropic Voronoi sites in contour coordinates. Small holdings retain
+// their surveyed square boundaries. Larger holdings share oblique bisectors.
+glm::dvec2 Farm::nucleus(glm::ivec2 id) const {
+    const auto centre = glm::dvec2(id)+.5;
+    if (std::max(field.x,field.y)<75. || id==glm::ivec2(0)) return centre;
+    Rng r(rng::hash(seed,id.x,id.y,0xF13D));
+    const double x = r.uniform(-.305f,.305f);
+    return centre+glm::dvec2(x,r.uniform(-.305f,.305f));
+}
+
+glm::ivec2 Farm::fieldOf(glm::dvec2 p) const {
+    auto q = local(p);
+    const glm::ivec2 cell(glm::floor(q));
+    glm::ivec2 owner = cell;
+    double best = 1e9;
+    for (int j=-1; j<=1; ++j) for (int i=-1; i<=1; ++i) {
+        const auto id = cell+glm::ivec2(i,j);
+        const auto d = q-nucleus(id);
+        const double cost = glm::dot(d,d);
+        if (cost < best) best = cost, owner = id;
+    }
+    return owner;
+}
+
 std::vector<glm::dvec2> Farm::parcel(glm::ivec2 id) const {
-    Rng cuts(rng::hash(seed, id.x, id.y, 0xC075));
-    const auto anchor = glm::dvec2(id);
-    const auto margin = glm::dvec2(2.5) / field;
-    const auto lo = anchor + margin, hi = anchor + 1.0 - margin;
-    const glm::dvec2 corners[] = {{lo.x, lo.y}, {hi.x, lo.y}, {hi.x, hi.y}, {lo.x, hi.y}};
-    // Bevel in world space so curved row axes still produce convex parcels for the terrain draper.
-    glm::dvec2 rim[4];
-    for (int i = 0; i < 4; ++i) rim[i] = pos(corners[i].x, corners[i].y);
-    const int first = int(cuts.below(4));
-    const bool small = std::max(field.x,field.y) < 75.;
-    const float bevel = small ? .035f : cuts.uniform(.21f,.47f);
-    std::vector<glm::dvec2> polygon;
-    polygon.reserve(8);
-    for (int corner = 0; corner < 4; ++corner) {
-        const auto p = rim[corner];
-        if (corner == first || (!small && cuts.chance(.62f))) {
-            polygon.push_back(glm::mix(p, rim[(corner + 3) % 4], double(cuts.uniform(.022f,bevel))));
-            polygon.push_back(glm::mix(p, rim[(corner + 1) % 4], double(cuts.uniform(.022f,bevel))));
-        } else {
-            polygon.push_back(p);
+    const auto siteUV = nucleus(id);
+    const auto centre = pos(siteUV.x,siteUV.y);
+    const bool small = std::max(field.x,field.y)<75.;
+    std::vector<glm::dvec2> poly{{-1,-1},{1,-1},{1,1},{-1,1}};
+    std::vector<glm::dvec2> clipped;
+    for (int j=-2; j<=2; ++j) for (int i=-2; i<=2; ++i) {
+        if (!i && !j) continue;
+        const auto d = nucleus(id+glm::ivec2(i,j))-siteUV;
+        const double limit = .5*glm::dot(d,d)-2.4*glm::length(d/field);
+        clipped.clear();
+        for (std::size_t k=0; k<poly.size(); ++k) {
+            const auto a=poly[k], b=poly[(k+1)%poly.size()];
+            const double ha=limit-glm::dot(a,d), hb=limit-glm::dot(b,d);
+            if (ha>0) clipped.push_back(a);
+            if ((ha>0)!=(hb>0)) clipped.push_back(a+(b-a)*(ha/(ha-hb)));
+        }
+        poly.swap(clipped);
+    }
+    Rng r(rng::hash(seed,id.x,id.y,0xC075));
+    std::vector<glm::dvec2> rim;
+    for (std::size_t i=0; i<poly.size(); ++i) {
+        const auto a=poly[i], b=poly[(i+1)%poly.size()];
+        const double length = glm::length((a-b)*field);
+        const int steps = small ? 1 : std::clamp(int(std::ceil(length/42.)),1,10);
+        const double bite = r.chance(.42f) ? r.uniform(.21f,.54f) : r.uniform(.02f,.14f);
+        for (int j=0; j<steps; ++j) {
+            const double t=double(j)/steps;
+            const double inward = j ? bite*std::pow(std::sin(t*3.14159265), 2.) : 0.;
+            const auto uv = siteUV + glm::mix(a,b,t)*(1.-inward);
+            rim.push_back(centre+(uv.x-siteUV.x)*field.x*u+(uv.y-siteUV.y)*field.y*v);
         }
     }
-    return polygon;
+    return rim;
+}
+
+bool insideParcel(const std::vector<glm::dvec2>& rim, glm::dvec2 p) {
+    bool odd = false;
+    for (std::size_t i=0; i<rim.size(); ++i) {
+        const auto a=rim[i], b=rim[(i+1)%rim.size()];
+        if ((a.y>p.y)!=(b.y>p.y) && p.x < a.x+(b.x-a.x)*(p.y-a.y)/(b.y-a.y)) odd=!odd;
+    }
+    return odd;
 }
 
 bool Farm::contains(glm::ivec2 id, glm::dvec2 p) const {
-    const auto polygon = parcel(id);
-    for (std::size_t i = 0; i < polygon.size(); ++i) {
-        const auto edge = polygon[(i + 1) % polygon.size()] - polygon[i], off = p - polygon[i];
-        if (edge.x * off.y < edge.y * off.x) return false;
-    }
-    return true;
+    return insideParcel(parcel(id),p);
 }
 
 Crop cropOf(const Farm& f, glm::ivec2 field) {
@@ -125,10 +163,10 @@ Crop cropOf(const Farm& f, glm::ivec2 field) {
 
 glm::vec3 cropColour(Crop c) {
     switch (c) {
-        case Crop::Wheat: return {0.3f, 0.22f, 0.08f};
-        case Crop::Ploughed: return {0.1f, 0.07f, 0.045f};
+        case Crop::Wheat: return {.43f,.279f,.052f};
+        case Crop::Ploughed: return {.168f,.083f,.043f};
         case Crop::Hay: return {0.2f, 0.19f, 0.08f};
-        case Crop::Greens: return {0.07f, 0.13f, 0.03f};
+        case Crop::Greens: return {.056f,.172f,.024f};
         case Crop::Pasture: break;
     }
     return {0.25f, 0.35f, 0.15f};

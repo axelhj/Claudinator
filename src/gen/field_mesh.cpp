@@ -56,14 +56,7 @@ bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& po
         if (t.hi.x < pl.x - gap || t.lo.x > ph.x + gap || t.hi.y < pl.y - gap || t.lo.y > ph.y + gap) continue;
         for (std::size_t k = 1; k < t.pts.size(); ++k) {
             const P2 a = t.pts[k - 1], b = t.pts[k];
-            bool inside = true;                                          
-            double sign = 0.0;
-            for (std::size_t e = 0; e < poly.size() && inside; ++e) {
-                const double c = cross(poly[(e + 1) % poly.size()] - poly[e], a - poly[e]);
-                if (sign == 0.0) sign = c;
-                else inside = c * sign >= 0.0;
-            }
-            if (inside) return true;
+            if (town::insideParcel(poly,a)) return true;
             for (std::size_t e = 0; e < poly.size(); ++e)
                 if (segmentGap(a, b, poly[e], poly[(e + 1) % poly.size()]) < gap) return true;
         }
@@ -85,10 +78,14 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                 const P2 l = f.local(o + P2(k & 1, k >> 1) * grid::kCellSize);
                 lo = glm::min(lo, l), hi = glm::max(hi, l);
             }
-            for (int b = int(std::floor(lo.y)); b <= int(std::floor(hi.y)); ++b)
-                for (int a = int(std::floor(lo.x - 0.12)); a <= int(std::floor(hi.x + 0.12)); ++a) {
+            for (int b = int(std::floor(lo.y-.9)); b <= int(std::floor(hi.y+.9)); ++b)
+                for (int a = int(std::floor(lo.x - .9)); a <= int(std::floor(hi.x + .9)); ++a) {
                     const town::Crop crop = town::cropOf(f, {a, b});
                     if (crop == town::Crop::Pasture) continue;
+                    const auto site = f.nucleus({a,b});
+                    const auto centre = f.pos(site.x,site.y);
+                    if (glm::distance(centre,glm::clamp(centre,o,mx)) > 1.2*std::max(f.field.x,f.field.y) ||
+                        glm::distance(centre,f.site)>700.) continue;
                     auto poly = f.parcel({a, b});
                     P2 pl(1e9), ph(-1e9);
                     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
@@ -98,20 +95,25 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                         return plan.farmland(q) && plan.farmAt(q) == f &&
                             town::distanceToMainRoad(plan.roads(), q) > town::kArterialWidth * .5 + 3.0;
                     };
-                    const auto centre = f.pos(a + .5, b + .5);
-                    bool ok = suitable(centre);
-                    for (std::size_t k = 0; k < poly.size() && ok; ++k) {
-                        const auto p = poly[k], q = poly[(k + 1) % poly.size()];
-                        const int samples = std::max(2, int(std::ceil(glm::length(q - p) / 30.0)));
-                        for (int j = 0; j < samples && ok; ++j) {
-                            const auto edge = glm::mix(p, q, double(j) / samples);
-                            ok = suitable(edge) && (j % 2 != 0 || suitable(glm::mix(edge, centre, .5)));
+                    if (!suitable(centre)) continue;
+                    // Trace each radial boundary back to the last arable strip.
+                    // A lane or riparian strip takes a bite out of the parcel
+                    // instead of suppressing a whole large field.
+                    double area = 0.;
+                    for (auto& end : poly) {
+                        const int steps = std::max(1,int(std::ceil(glm::distance(centre,end)/18.)));
+                        for (int j=1; j<=steps; ++j) {
+                            if (suitable(glm::mix(centre,end,double(j)/steps))) continue;
+                            end = glm::mix(centre,end,(j-.87)/steps);
+                            break;
                         }
                     }
-                    if (!ok || nearTrack(plan.tracks(), poly, town::kTrackHalf + 0.3)) continue;
+                    for (std::size_t j=0; j<poly.size(); ++j)
+                        area += cross(poly[j]-centre,poly[(j+1)%poly.size()]-centre);
+                    if (area<640. || nearTrack(plan.tracks(),poly,town::kTrackHalf+.3)) continue;
                     Rng r(rng::hash(f.seed, a, b, 7));
                     const P2 along = f.contour || r.chance(0.5f) ? f.u : f.v;
-                    fn(CropField{std::move(poly), along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9), f.stone});
+                    fn(CropField{std::move(poly), along, P2(-along.y, along.x), f.site, crop, rng::hash(f.seed, a, b, 9), f.stone, centre});
                 }
         }
 }
@@ -151,7 +153,10 @@ void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
         const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
         std::vector<P2> local;
         for (const P2 p : fl.poly) local.push_back(p - o);
-        drape::polygon(out, surface, local, lift, [&](P2 p, double y, glm::vec3 n) {
+        // The clipped outline is star-shaped. Drape convex triangles so
+        // concave edges neither fill back in nor invert their winding.
+        for (std::size_t i=0; i<local.size(); ++i)
+            drape::polygon(out, surface, {fl.centre-o,local[i],local[(i+1)%local.size()]}, lift, [&](P2 p, double y, glm::vec3 n) {
             const P2 w = p + o - fl.site;
             return Vertex{{float(p.x), float(y), float(p.y)}, n, {float(glm::dot(w, fl.across)), float(glm::dot(w, fl.along))},
                           tint, std::uint32_t(Material::Crop), 0};
@@ -202,14 +207,7 @@ void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCo
                              fl.along * (m * step + r.uniform(-0.12f, 0.12f) * step);
                 const P2 l = p - o;
                 if (l.x < 0.0 || l.y < 0.0 || l.x >= grid::kCellSize || l.y >= grid::kCellSize) continue;
-                bool inside = true;                                  
-                double sign = 0.0;
-                for (std::size_t e = 0; e < fl.poly.size() && inside; ++e) {
-                    const double c = cross(fl.poly[(e + 1) % fl.poly.size()] - fl.poly[e], p - fl.poly[e]);
-                    if (sign == 0.0) sign = c;
-                    else inside = c * sign >= 0.0;
-                }
-                if (!inside || r.chance(0.04f)) continue;               
+                if (!town::insideParcel(fl.poly,p) || r.chance(.04f)) continue;
                 bool clear = true;
                 for (const Seg& sg : segs) clear = clear && town::segmentDistance(p, sg.a, sg.b) > sg.clear;
                 if (!clear) continue;

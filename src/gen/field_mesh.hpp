@@ -26,6 +26,7 @@ struct CropField {
     town::Crop crop;
     std::uint64_t seed;
     bool stone;
+    glm::dvec2 centre;
 };
                                                          
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn);
