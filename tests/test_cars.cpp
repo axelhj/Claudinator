@@ -50,7 +50,13 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < 2; ++lod) {                  
             const std::vector<Vertex> v = gen::carMesh(m, lod);
-            mesh_checks::checkValid(v, 0.3f);                   
+            mesh_checks::checkValid(v, 0.3f);
+            for (float end : {-1.f,1.f})
+                for (float side : {-1.f,1.f})
+                    CHECK(std::any_of(v.begin(),v.end(),[&](const Vertex& x) {
+                        return x.material == std::uint32_t(Material::Lamp) &&
+                               end*x.pos.z > h.z-.2f && side*x.pos.x > .34f;
+                    }));
             glm::vec3 lo(1e9f), hi(-1e9f);
             for (const Vertex& x : v) lo = glm::min(lo, x.pos), hi = glm::max(hi, x.pos);
             CHECK(lo.y == doctest::Approx(0.0f).epsilon(0.01));

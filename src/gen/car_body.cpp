@@ -56,7 +56,7 @@ Profile profileAt(const Shape& s, float z, bool arches) {
     const auto roofAt = [&](float q) {
         const float mid = (s.roofFront + s.roofRear) * 0.5f, span = (s.roofFront - s.roofRear) * 0.5f;
         const float t = (q - mid) / span;
-        return s.roof - 0.04f * t * t;
+        return s.roof - .012f * t * t;
     };
     float yr = p.yt;
     if (z < s.wsBase && z > s.blBase)
@@ -87,7 +87,7 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, float paneCorn
         const float a = kHalfPi * float(i) / float(dl.shoulder);
         add({p.w - rs + rs * std::cos(a), p.yt - rs + rs * std::sin(a)}, Part::Body);
     }
-    const float wc = p.w - kInset, rr = std::min(0.14f, p.h * 0.5f);
+    const float wc = p.w - kInset, rr = std::min(.058f, p.h * .32f);
     const float x = wc - s.tumble * std::clamp(p.h / 0.4f, 0.0f, 1.0f), top = p.yt + p.h;
     const glm::vec2 bottom(wc, p.yt), upper(x, top - rr);
     const float span = std::max(upper.y - bottom.y, 0.001f);
@@ -100,7 +100,7 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, float paneCorn
         const float a = kHalfPi * float(i) / float(dl.roofArc);
         add({x - rr + rr * std::cos(a), top - rr + rr * std::sin(a)}, Part::Roof);
     }
-    add({x - rr - 0.012f - windshieldCorner, top}, Part::Roof);
+    add({x - rr - 0.008f - windshieldCorner, top}, Part::Roof);
     add({0.0f, top}, Part::Roof);
 }
 
@@ -139,7 +139,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
         if (lod == 0) for (float dz : {-0.085f, -0.035f, 0.035f, 0.085f}) zs.push_back(end + dz);
     }
     if (lod == 0) {
-        for (const float z : {sideFrom, sideTo, s.roofFront + 0.03f, s.wsBase - 0.03f, s.blBase + 0.03f, s.roofRear - 0.03f})
+        for (const float z : {sideFrom, sideTo, s.roofFront + .018f, s.wsBase - .018f, s.blBase + 0.03f, s.roofRear - 0.03f})
             zs.push_back(z);
         if (hasB) zs.push_back(bPillar - 0.05f), zs.push_back(bPillar + 0.05f);
         zs.push_back(door.from), zs.push_back(door.to);
@@ -165,9 +165,9 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     for (const float z : zs) {
         float edge = std::min(std::abs(z - sideFrom), std::abs(z - sideTo));
         if (hasB) edge = std::min(edge, std::abs(std::abs(z - bPillar) - 0.05f));
-        const float screenEdge = std::min({std::abs(z - s.roofFront - 0.03f), std::abs(z - s.wsBase + 0.03f),
+        const float screenEdge = std::min({std::abs(z - s.roofFront - .018f), std::abs(z - s.wsBase + .018f),
                                            std::abs(z - s.blBase - 0.03f), std::abs(z - s.roofRear + 0.03f)});
-        halfRing(s, profileAt(s, z, dl.arches), dl, rounding(0.042f, edge), rounding(0.045f, screenEdge), pts, parts);
+        halfRing(s, profileAt(s, z, dl.arches), dl, rounding(.026f, edge), rounding(.023f, screenEdge), pts, parts);
         const std::size_t n = pts.size();
         std::vector<glm::vec3> ring;
         for (std::size_t j = 0; j < n; ++j) ring.push_back({pts[j].x, pts[j].y, z});
@@ -212,7 +212,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     for (std::size_t k = 0; k + 1 < sn; ++k) {
         const float zm = (zs[k] + zs[k + 1]) * 0.5f;
         const bool sideGlass = zm > sideFrom && zm < sideTo && !(hasB && std::abs(zm - bPillar) < 0.05f);
-        const bool topGlass = (zm > s.roofFront + 0.03f && zm < s.wsBase - 0.03f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
+        const bool topGlass = (zm > s.roofFront + .018f && zm < s.wsBase - .018f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
         for (std::size_t j = 0; j < rn; ++j) {
             const Part part = ringParts[j];
             const Surface& sf = part == Part::Under                ? kRubber
@@ -245,7 +245,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             const float zm = (zs[k] + zs[k + 1]) * 0.5f;
             if (zm < lining->from || zm > lining->to) continue;
             const bool sideGlass = zm > sideFrom && zm < sideTo && !(hasB && std::abs(zm - bPillar) < 0.05f);
-            const bool topGlass = (zm > s.roofFront + 0.03f && zm < s.wsBase - 0.03f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
+            const bool topGlass = (zm > s.roofFront + .018f && zm < s.wsBase - .018f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
             for (std::size_t j = 0; j < rn; ++j) {
                 const Part part = ringParts[j];
                 if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass) ||

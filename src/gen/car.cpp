@@ -1,6 +1,6 @@
 #include "gen/car.hpp"
 
-#include "gen/car_shape.hpp"
+#include "gen/car_fascia.hpp"
 #include "mesh.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -13,7 +13,7 @@ namespace gen {
 
 namespace car_detail {
 
-Shape shapeOf(Model m) {
+static Shape bodyDimensions(Model m) {
     Shape s{};
     switch (m) {
         case Model::Hatchback:
@@ -56,7 +56,14 @@ Shape shapeOf(Model m) {
     }
 }
 
-}                         
+Shape shapeOf(Model m) {
+    auto s = bodyDimensions(m);
+    s.roof += m == Model::Coupe ? .105f : m == Model::BoxVan || m == Model::Van ? .025f : .065f;
+    s.tumble *= .78f;
+    return s;
+}
+
+} // namespace car_detail
 
 namespace {
 
@@ -64,8 +71,6 @@ using namespace car_detail;
 using Ring = std::vector<glm::vec2>;                                               
 
 const Surface kCab{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};                                     
-const Surface kHeadlight{Material::Lamp, {0.95f, 0.93f, 0.85f}}, kTaillight{Material::Lamp, {0.75f, 0.03f, 0.02f}};
-const Surface kIndicator{Material::Lamp, {0.95f, 0.45f, 0.03f}};
 constexpr float kPlateW = 0.305f, kPlateH = 0.152f;                                                 
 constexpr std::uint32_t kPlateKind = 1;                                      
 
@@ -117,7 +122,20 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
     std::vector<glm::vec3> hub;
     for (const glm::vec2& q : circle({c.z, c.y}, s.wheelR * 0.64f, 12)) hub.push_back({out, q.y, q.x});
     m.surface = kMetal;
-    cap(m, hub, {outerPlusX ? 1.0f : -1.0f, 0.0f, 0.0f});
+    const float sign = outerPlusX ? 1.f : -1.f;
+    const glm::vec3 normal(sign,0,0);
+    cap(m, hub, normal);
+    const int spokes = s.tumble < .07f ? 8 : 5;
+    for (int i=0; i<spokes; ++i) {
+        const auto at = [&](float offset,float radius) {
+            const float a = (i+offset)*2.f*std::numbers::pi_v<float>/spokes;
+            return glm::vec3(out+sign*.003f,c.y+s.wheelR*radius*std::cos(a),c.z+s.wheelR*radius*std::sin(a));
+        };
+        m.surface={Material::TrimPaint,{.049f,.059f,.075f}};
+        cap(m,{at(-.18f,.18f),at(-.32f,.56f),at(.32f,.56f),at(.18f,.18f)},normal);
+        m.surface=kMetal;
+        cap(m,{at(.40f,.12f),at(.45f,.59f),at(.55f,.59f),at(.60f,.12f)},normal);
+    }
 }
 
                                                                                                     
@@ -242,11 +260,20 @@ std::vector<Vertex> carWheel(Model model) {
     return v;
 }
 
-glm::vec3 carHalfExtents(Model m) {
-    const Shape s = shapeOf(m);
+static float heightOf(Model m, const Shape& s) {
     float top = std::max(s.roof, s.boxTop);
     if (m == Model::Estate || m == Model::Suv) top += .055f;
     if (m == Model::Taxi) top = s.roof + 0.21f;             
+    return top;
+}
+
+// A taller greenhouse adds little mass. Keep the sprung mass distribution
+// tied to the chassis while bounds and the collision hull follow the glass.
+float carInertiaHeight(Model m) { return heightOf(m, bodyDimensions(m)); }
+
+glm::vec3 carHalfExtents(Model m) {
+    const Shape s = shapeOf(m);
+    const float top = heightOf(m, s);
     return {(s.width + (s.box() ? s.boxWiden : 0.0f)) * 0.5f, top * 0.5f, s.length * 0.5f};
 }
 
@@ -295,6 +322,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     }
 
                                                                                              
+    fascia(m,s,model,paint,lod);
     if (lod > 0) {
         m.surface = kRubber;
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
@@ -338,31 +366,9 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
             for (const float x : {hw - kWheelInset, -hw + kWheelInset}) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
 
                                                                                        
-    const float bumperW = hw - s.endRound * 0.75f;
-    for (const float e : {1.0f, -1.0f}) {
-        m.surface = paint;
-        m.box({0.0f, s.sill + 0.15f, e * (half - 0.07f)}, {bumperW, 0.11f, 0.1f});
-        m.surface = kRubber;
-        m.box({0.0f, s.sill + 0.12f, e * (half - 0.07f)}, {bumperW + 0.005f, 0.025f, 0.112f});
-    }
-    m.box({0.0f, s.nose - 0.26f, half - 0.03f}, {0.3f, 0.07f, 0.04f});
-    if (model == Model::Executive) {
-        m.surface = kMetal;
-        for (int i = -5; i <= 5; ++i) m.box({.05f*i,s.nose-.26f,half+.015f},{.009f,.067f,.01f});
-    }
-    const float lightX = hw - s.endRound * 0.5f - 0.2f;
-    for (const float x : {lightX, -lightX}) {
-        m.surface = kHeadlight;
-        m.box({x, s.nose - 0.2f, half - 0.03f}, {chrome ? .214f : .17f, chrome ? .037f : .06f, .04f});
-        m.surface = kIndicator;
-        m.box({x + (x > 0.0f ? 0.2f : -0.2f), s.nose - 0.2f, half - 0.06f}, {0.04f, 0.04f, 0.04f});
-        m.surface = kTaillight;
-        m.box({x, s.tail - 0.2f, -half + 0.03f}, {model == Model::Hatchback ? .085f : .16f, model == Model::Hatchback ? .14f : .07f, .04f});
-    }
-                                                                                                    
     const float bumperTop = s.sill + 0.26f;
-    plate(m, {0.0f, s.sill + 0.15f, half + 0.035f}, 1.0f);
-    plate(m, {0.0f, std::max(s.tail - 0.32f, bumperTop + 0.09f), -half - 0.005f}, -1.0f);
+    plate(m, {0.0f, s.sill + 0.15f, half + 0.054f}, 1.0f);
+    plate(m, {0.0f, std::max(s.tail - 0.32f, bumperTop + 0.09f), -half - 0.054f}, -1.0f);
     return v;
 }
 

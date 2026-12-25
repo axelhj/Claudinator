@@ -68,7 +68,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     JPH::BodyCreationSettings body(withCom(kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                    JPH::EMotionType::Dynamic, layers::kMoving);
-    const float lower = spec.wheelR, upper = 2.0f * spec.half.y;
+    const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
     const JPH::BoxShape inertiaBody(JPH::Vec3(spec.half.x, (upper - lower) * 0.5f, spec.half.z), 0.05f);
     body.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
     body.mMassPropertiesOverride = inertiaBody.GetMassProperties();

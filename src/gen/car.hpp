@@ -23,6 +23,7 @@ inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};
 std::vector<Vertex> carMesh(Model m, int lod);
                                                                                       
 glm::vec3 carHalfExtents(Model m);
+float carInertiaHeight(Model m);
 
                                                                                   
 struct CarSpec {
