@@ -9,7 +9,6 @@
 
 #include <cmath>
 #include <cstdio>
-
 namespace {
 
 bool run(phys::World& w, phys::Aircraft& a, const phys::FlightInput& in, float seconds) {
@@ -350,30 +349,31 @@ TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
     for (bool roll : {false, true}) {
         phys::World world;
         phys::Aircraft heli(world, gen::Craft::Heli, land, {0, 1000, 0}, 0.0f);
-        REQUIRE(run(world, heli, {.throttle = .45f, .piloted = true}, 4.0f));
-        const phys::FlightInput input{.pitch = roll ? 0.0f : 1.0f, .roll = roll ? 1.0f : 0.0f,
-                                      .piloted = true};
-        REQUIRE(run(world, heli, {.piloted = true}, 2.0f));
+        REQUIRE(run(world, heli, {.piloted = true}, 6.0f));
+        const phys::FlightInput input{.pitch = float(!roll), .roll = float(roll), .piloted = true};
         const float initialAltitude = heli.position().y;
-        bool lostLift = false;
+        bool poweredBank = false, poweredInversion = false, recovered = false;
         float lowest = 1.0f;
-        bool recovered = false;
         for (int i = 0; i < 65 && !recovered; ++i) {
+            const auto prior = heli.velocity();
             REQUIRE(run(world, heli, input, .1f));
+            const auto velocityChange = heli.velocity() - prior;
             const float up = heli.body(1.0f)[1].y;
             lowest = std::min(lowest, up);
             recovered = lowest < -.95f && up > .95f;
             if (roll && i == 1) CHECK((up > .97f && heli.velocity().x < -.08f));
-            if (std::abs(up) < .15f && heli.velocity().y < -2.0f && (!roll || heli.velocity().x < -5.0f)) lostLift = true;
+            poweredBank |= std::abs(up) < .15f && velocityChange.y < -.65f
+                && std::abs(roll ? velocityChange.x : velocityChange.z) > 1.6f;
+            poweredInversion |= up < -.97f && velocityChange.y < -2.3f;
         }
         CHECK(recovered);
-        CHECK(lostLift);
+        CHECK(poweredBank);
+        CHECK(poweredInversion);
         CHECK(heli.position().y < initialAltitude - 15.0f);
         REQUIRE(run(world, heli, {.throttle = 1.0f, .piloted = true}, 3.0f));
         CHECK(heli.velocity().y > 5.0f);
     }
 }
-
 TEST_CASE("releasing either rudder preserves the direction of yaw initially") {
     const auto& land = plan42().island();
     for (const float speed : {80.0f, 260.0f}) {

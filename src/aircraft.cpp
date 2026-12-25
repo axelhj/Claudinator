@@ -294,10 +294,14 @@ void Aircraft::rotor() {
     }
     const bool settling = wheels_ > 0 && command <= .02f;
     if (settling) want = -1.65f;
-    // Keep fine collective control near hover, with finite thrust along the rotor axis.
+    // Blend from the vertical-speed controller to direct rotor thrust as the disk tilts over.
+    constexpr float maxRotorAcceleration = 2.2f * kG;
     const float upright = std::max(0.0f, up.y);
-    const float thrust = (kG + 2.0f * (want - v.y * upright)) / std::max(0.85f, upright);
-    const float rotor = std::clamp(thrust, 0.0f, kG * (settling ? .74f : 2.2f)) * throttle_ * throttle_;
+    const float hoverDemand = (kG + 2.0f * (want - v.y * upright)) / std::max(.85f, upright);
+    const float hoverThrust = std::clamp(hoverDemand, 0.0f, settling ? .74f * kG : maxRotorAcceleration);
+    const float tiltedThrust = maxRotorAcceleration * std::clamp(1.0f + command, 0.0f, 1.0f);
+    const float tilted = settling ? 0.0f : 1.0f - glm::smoothstep(.25f, .8f, upright);
+    const float rotor = std::lerp(hoverThrust, tiltedThrust, tilted) * throttle_ * throttle_;
     glm::vec3 f = up * (m * rotor);
 
     constexpr float cruiseTilt = .5f;
