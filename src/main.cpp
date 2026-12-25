@@ -102,13 +102,10 @@ bool run(const Options& opt) {
     }
     FrameStats stats;
     bool running = !quitAsked, shotOk = true;
-    bool captured = false;                                                  
-    bool rightHeld = false;                                     
-    bool aimOn = false;                                                      
-    long settled = 0;                                                               
+    bool captured = false, rightHeld = false, aimOn = false, showCoordinates = false;
+    long settled = 0, shotFrom = 0;
     float acted = 0.0f;                                                 
     float rode = 0.0f;                                 
-    long shotFrom = 0;                                         
     Fly fly = opt.flyover ? Fly::Warmup : Fly::Off;
     FlyoverReport report;
     FrameTimeReport gameplay;
@@ -143,6 +140,7 @@ bool run(const Options& opt) {
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
+                    if (event.key.key == SDLK_L && !event.key.repeat) showCoordinates = !showCoordinates;
                     if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))                        
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
@@ -347,7 +345,8 @@ bool run(const Options& opt) {
             case MenuAction::None: break;
         }
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
-        if (opt.shot.empty() || kmh) drawFps(stats, kmh, camera.precisePosition(), opt.shot.empty());
+        if (opt.shot.empty() || kmh)
+            drawFps(stats, kmh, opt.shot.empty(), showCoordinates ? std::optional(camera.precisePosition()) : std::nullopt);
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
