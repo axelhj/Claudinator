@@ -16,8 +16,9 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         c.z += z;
         emit(finish,c,h,solid);
     };
-    part({Material::Asphalt,{.74f,.75f,.79f}},{0,-.08f,-11},{10,.08f,11},true);
+    // The kiosk is the primary building. Keep the apron as a separate driveable slab.
     part(white,{0,1.94f,-18.45f},{8.9f,1.94f,3.38f},true);
+    part({Material::Asphalt,{.74f,.75f,.79f}},{0,-.08f,-11},{10,.08f,11},true);
     part(dark,{0,3.98f,-18.45f},{9.2f,.15f,3.54f});
     part(stripe,{0,3.33f,-14.92f},{9,.33f,.21f});
     part(white,{0,4.85f,-7.95f},{8.8f,.17f,5.7f},true);

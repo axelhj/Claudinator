@@ -55,7 +55,10 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     if (p.fuel) {
         std::vector<ColliderBox> boxes;
         forecourt(p,1,[&](Surface,glm::vec3 c,glm::vec3 h,bool solid){
-            if (solid) boxes.push_back(placeBox(p,c-h,c+h));
+            if (!solid) return;
+            auto low=c-h;
+            if (boxes.empty()) low.y=p.footing-p.base;
+            boxes.push_back(placeBox(p,low,c+h));
         });
         return boxes;
     }

@@ -10,6 +10,30 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name=="parcels") {
+        // Find a group of real crop meshes, including patches cut by roads or water.
+        const auto start=grid::cellAt(v.pos.x,v.pos.z);
+        double best=0;
+        for (int z=-8;z<=8;z+=2) for (int x=-8;x<=8;x+=2) {
+            const grid::CellCoord cell{start.x+x,start.z+z};
+            const auto at=grid::cellOrigin(cell)+grid::kCellSize*.5;
+            if (!plan.farmland(at)) continue;
+            double score=0;
+            gen::forEachField(plan,cell,[&](const gen::CropField& f) {
+                double area=0;
+                for (std::size_t k=0;k<f.poly.size();++k) {
+                    const auto a=f.poly[k]-at,b=f.poly[(k+1)%f.poly.size()]-at;
+                    area+=a.x*b.y-b.x*a.y;
+                }
+                score+=std::sqrt(std::abs(area));
+            });
+            if (score>best) {
+                best=score;
+                v=frame(at+glm::dvec2(65.,280.),at,495.f,0.f);
+            }
+        }
+        return v;
+    }
     if (name=="loading-yard" || name=="front-walk") {
         const bool loading=name=="loading-yard";
         for (const auto& plot : plan.plots()) {

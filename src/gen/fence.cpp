@@ -55,27 +55,31 @@ void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpe
                                  {h,bevel-w},{h-bevel,-w},{-.32f,-w}};
     const auto tint = s.color * glm::vec3(r.uniform(.78f,1.14f),r.uniform(.82f,1.06f),.84f);
     const auto point = [&](int i, float t) {
-        const float bulge = t>0 && t<length ? 1.f : 0.f;
-        const float rise = i==0 || i==6 ? 0.f : wild*(.29f*bulge-.10f);
-        return f.at(t,profile[i].x+rise,profile[i].y*(1.f+.29f*wild*bulge));
+        const float y = profile[i].x - (i==0 || i==6 ? 0.f : wild*.15f);
+        return f.at(t,y,profile[i].y*.86f);
     };
     for (int i = 0; i < 6; ++i) {
         const float u = -.075f, v = length+.075f;
-        m.surface = {Material::Hedge,tint*(i == 0 || i == 5 ? 1.02f : 1.52f)};
-        const float mid = length*.48f;
+        m.surface = {Material::Hedge,tint*(i == 0 || i == 5 ? .96f : 1.16f)};
         const float step = glm::length(profile[i]-profile[i+1]);
-        for (int j=0;j<2;++j) {
-            const float a=j ? mid : u, b=j ? v : mid;
-            m.quad(point(i,a),point(i,b),point(i+1,b),point(i+1,a),{a,0},{b,0},{b,step},{a,step});
-        }
+        m.quad(point(i,u),point(i,v),point(i+1,v),point(i+1,u),{0,0},{2*length,0},{2*length,2*step},{0,2*step});
         for (int end : {0,1}) {
             const float x = end ? v : u;
             m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{.5f,0},profile[i+end],profile[i+1-end]);
         }
     }
+    // Overlapping leaf shells follow the clipped core across both detail levels.
+    const int clumps=std::max(1,int(std::round(length/.81f)));
+    for (int j=0;j<clumps;++j) {
+        const float x=length*(j+r.uniform(.36f,.64f))/clumps;
+        const auto c=f.at(x,h-.22f+wild*r.uniform(-.16f,.12f),r.uniform(-.08f,.08f));
+        const auto radii=glm::vec3(.48f+wild*.12f,.29f+wild*.2f,.48f+wild*.12f);
+        const auto shade=glm::vec3(.84f,1.11f,.66f)*tint*r.uniform(.8f,1.14f);
+        plant::shell(m.vertices(),c,radii,0,.24f,r,f.at(x,h*.32f,0),{Material::Leaves,shade,plant::kLeafShell});
+    }
     if (lod) return;
     // Stagger the shoots over the shoulders, with a warmer flush at the tips.
-    const int shoots=5+int(style)*2;
+    const int shoots=4+int(style);
     for (int j=0; j<shoots; ++j) {
         const float x = length*(j+.5f)/shoots;
         const float side = j%2 ? 1.f : -1.f;
