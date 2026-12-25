@@ -6,6 +6,7 @@
 #include "impostor.glsl"
 #include "lod_fade.glsl"
 
+layout(location = 0) in vec2 vWorldXZ;
 layout(location = 2) in vec2 vUv;
 layout(location = 4) flat in uint vMaterial;
 layout(location = 5) flat in uint vWindowId;
@@ -15,6 +16,12 @@ layout(location = 0) out float oOpacity;
 
 void main() {
     if ((uGroundOnly && vMaterial != 0u) || (uSkipGround && vMaterial == 0u)) discard;
+    if (uFarMask.z > 0 && vMaterial == 0u) {
+        // A terrain proxy hidden by a finer mesh must also be absent from the shadow map.
+        vec2 sampleAt = farCoveragePosition(vWorldXZ, true);
+        if (nearCellCoversGround(nearCellCoverage(sampleAt)) ||
+            farTileOpacity(sampleAt + uRenderOrigin, true) <= 0.0) discard;
+    }
     float opacity = lodOpacity(vFade) * uCellOpacity;
     if (opacity <= 0.001) discard;
     if (vMaterial == 29u || vMaterial == 33u) discard;                                                

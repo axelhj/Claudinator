@@ -24,7 +24,6 @@ layout(location = 4) flat in uint vMaterial;
 layout(location = 5) flat in uint vWindowId;
 layout(location = 6) flat in float vFade;
 layout(location = 7) flat in int vMiddlePhase;
-layout(binding = 12) uniform usampler2D uFarCells;
 layout(binding = 2) uniform samplerCube uEnvMap;
 layout(binding = 3) uniform sampler2DArray uAlbedo;
 layout(binding = 4) uniform sampler2DArray uDetail;

@@ -278,6 +278,8 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
     const std::array<shadow::Cascade, shadow::kCascades>& cascades, glm::dvec3 origin, glm::vec3 localEye,
     glm::vec3 forward, glm::vec2 lens) {
     timestamp(commands, Renderer::kGpuShadows, false);
+    const auto originCell = grid::cellAt(origin.x, origin.z);
+    const glm::ivec2 nearMaskOrigin = coverageOrigin - glm::ivec2(originCell.x, originCell.z);
     for (int i = 0; i < shadow::kCascades; ++i) {
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
@@ -311,23 +313,33 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             uniforms.uLightViewProj = cascades[i].viewProj;
             uniforms.uModel = glm::mat4(1);
             uniforms.uEye = localEye;
+            uniforms.uRenderOrigin = {float(origin.x), float(origin.z)};
+            uniforms.uFarMask = {nearMaskOrigin, 0};
+            for (std::size_t level = 0; level < farOrigins.size(); ++level)
+                uniforms.uFarTileOrigins[level].value = farOrigins[level];
             uniforms.uFacing = shadow::kSunDir;
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                     0, 1, &shadowSet, 0, nullptr);
             bind(*shadowPipeline);
-            const auto drawMeshes = [&](const auto& meshes) {
+            const auto drawMeshes = [&](const auto& meshes, bool distant) {
                 for (const auto& [key, item] : meshes) {
                     (void)key;
                     uniforms.uOffset = glm::vec3(item.origin - origin);
                     if (!item.mesh->count() || !cull::visible(frustum, item.bounds.offset(uniforms.uOffset))) continue;
+                    if (distant) {
+                        uniforms.uFarTileLevel = item.lod;
+                        uniforms.uFarMask.z = item.lod + 1;
+                    }
                     bindings->bind(cmd, uniforms);
                     item.mesh->draw(cmd, 0, item.mesh->count());
                     ++stats.meshes[1 + i];
                     stats.triangles[1 + i] += item.mesh->count() / 3;
                 }
             };
-            drawMeshes(cells);
-            drawMeshes(far);
+            drawMeshes(cells, false);
+            drawMeshes(far, true);
+            uniforms.uFarMask.z = 0;
+            uniforms.uFarTileLevel = -1;
             const auto drawActors = [&](const auto& list) {
                 for (const auto& actor : list) {
                     uniforms.uOffset = glm::vec3(actor.origin - origin);
