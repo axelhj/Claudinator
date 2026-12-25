@@ -1,17 +1,18 @@
+#include "gen/trails.hpp"
+#include "gen/front_walk.hpp"
 #include "gen/cell.hpp"
 #include "gen/hillside.hpp"
+#include "gen/forecourt.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/plant_parts.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/harbour.hpp"
 #include "gen/parking_lots.hpp"
-
 #include "gen/airfield.hpp"
 #include "gen/news.hpp"
 #include "gen/railway.hpp"
 #include "gen/city_ground.hpp"
-
 #include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
@@ -24,14 +25,11 @@
 #include "gen/yard.hpp"
 #include "noise.hpp"
 #include "rng.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <array>
-
 namespace gen {
 namespace {
-
 struct Mix {
     float build;
     std::array<float, kBuildingTypes> weight;                                                                                 
@@ -53,7 +51,6 @@ constexpr float kTightPull = 3.4f;
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};
 constexpr Mix kCity{0.95f, {0.4f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.0f, 0.0f}};
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
-
 BuildingType pickType(float sample, const Mix& mix) {
     float total = 0.0f;
     for (float w : mix.weight) total += w;
@@ -64,7 +61,6 @@ BuildingType pickType(float sample, const Mix& mix) {
     }
     return BuildingType::Office;
 }
-
 Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     float fw = 1.0f, fd = 1.0f, set = 0.0f;
     switch (t) {
@@ -81,7 +77,6 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     const float d = std::min(std::max(minimum, size.y * fd), size.y - set);
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
 }
-
 bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, float plotFront = 0) {
     const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
@@ -197,7 +192,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             p.centre = glm::vec2(plot.centre - origin);
             p.forward = glm::vec2(plot.front);
-            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+            if (fitPad(plan.island(), origin, p)) { planWalk(p, plot, origin); out.push_back(p); }
             continue;
         }
         if (plot.flex) {
@@ -209,7 +204,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
             p.centre = glm::vec2(plot.centre - origin);
             p.forward = glm::vec2(plot.front);
-            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+            if (fitPad(plan.island(), origin, p)) { planWalk(p, plot, origin); out.push_back(p); }
             continue;
         }
         const town::Neighbourhood& nb = *ref.hood;
@@ -242,6 +237,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                                            glm::distance(plot.centre,centre)/radius;
             const float edge = float(glm::smoothstep(.24,1.08,distance));
             density *= std::clamp(1.09f-.30f*edge+patch*(city ? .35f : .76f),.38f,1.32f);
+            if (nb.village) density = std::clamp(.99f - .09f * edge + patch * .22f, .76f, 1.f);
             mix.weight[std::size_t(BuildingType::HighRise)] *= std::clamp(1.35f-edge+patch, .15f,1.9f);
             if (plot.zone == grid::Zone::Residential && !nb.dense && mix.weight[std::size_t(BuildingType::Victorian)] > 0)
                 mix.weight[std::size_t(BuildingType::Villa)] += std::clamp(.17f+.47f*edge-.7f*patch,0.f,.85f);
@@ -272,9 +268,17 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (overlapsRoad(p) || !fitPad(plan.island(), origin, p, half.y)) continue;
+        if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.y>11.45f && !plot.tight &&
+            (p.type==BuildingType::Warehouse || p.type==BuildingType::Office) && rng::hash(p.seed,0xF0E1)%5==0) {
+            Placement candidate=p;
+            candidate.fuel=true;
+            candidate.footprint={{-10,half.y-22.4f},{10,half.y-.4f}};
+            if (fitPad(plan.island(),origin,candidate,half.y) && candidate.base-candidate.footing<.94f) p=candidate;
+        }
+        if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
+        planWalk(p, plot, origin);
         out.push_back(p);
-        if (plan.showcase() != town::Showcase::None) continue;
+        if (p.fuel || plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
         Placement shed;
         shed.type = BuildingType::Shed;
@@ -303,7 +307,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             const double offset = type == BuildingType::Barn ? -16.0 : 14.0;
             p.centre = glm::vec2(f.site + f.side * offset - origin);
             p.forward = glm::vec2(f.front);
-            if (fitPad(plan.island(), origin, p)) out.push_back(p);
+            if (fitPad(plan.island(), origin, p)) { planFarmWalk(p); out.push_back(p); }
         }
     }
     return out;
@@ -333,6 +337,8 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRiverSurface(v, plan.island().watershed(), grid::cellOrigin(cell), grid::kCellSize, lod <= 1);
     if (lod <= 1) addRiverStones(v, plan, cell);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
+    addFrontWalks(v, plan, cell, lod, surface);
+    addTrails(v, plan, cell, lod, surface);
     addTracks(v, plan, cell, lod, surface);
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
@@ -366,7 +372,8 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     }
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
-        if (simplified) addDistantBuilding(m, p);
+        if (p.fuel) forecourt(p,lod,[&](Surface s,glm::vec3 c,glm::vec3 half,bool){m.surface=s; m.box(c,half);});
+        else if (simplified) addDistantBuilding(m, p);
         else if (plan.showcase() == town::Showcase::Industry) {
             auto building = randomBuilding(p.type, p.seed, p.lot, 0);
             if (p.type == BuildingType::Warehouse)

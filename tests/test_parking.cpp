@@ -1,4 +1,7 @@
 #include "gen/parking_lots.hpp"
+#include "gen/driveways.hpp"
+#include "gen/news.hpp"
+#include "planes.hpp"
 #include "parking_sites.hpp"
 #include "physics.hpp"
 #include "shared_plan.hpp"
@@ -161,10 +164,58 @@ TEST_CASE("parking and rooftop news stations serve multiple neighbourhoods outsi
     CHECK(lots>20);
     CHECK(garages>=2);
     CHECK(plan.studios().size()>=3);
+    phys::World world;
+    Planes planes(world,plan);
     for (const auto& studio : plan.studios()) {
+        CAPTURE(studio.plot);
+        gen::CellColliders floor;
+        floor.cell=grid::cellAt(studio.centre.x,studio.centre.y);
+        gen::stationBoxes(floor.boxes,plan,floor.cell);
+        REQUIRE(!floor.boxes.empty());
+        world.addStatic(floor);
+        CHECK(planes.lift(studio.door())==studio.exit());
+        CHECK(planes.lift(studio.exit())==studio.door());
+        const auto pad=studio.pad();
+        const glm::dvec3 feet(pad.x,studio.roof(),pad.y);
+        planes.update(feet,[](glm::dvec2) { return true; });
+        REQUIRE(planes.enter(feet));
+        REQUIRE(planes.flown()->heli());
+        planes.abandon();
         CHECK(plan.studioAt(grid::cellAt(studio.centre.x,studio.centre.y))==&studio);
         const auto& plot=plan.plots()[std::size_t(studio.plot)];
         CHECK(plot.news);
         CHECK(plot.parking==town::ParkingUse::None);
     }
+}
+
+TEST_CASE("the entire fuel and truck entrance stays open through the kerb lane") {
+    const auto& plan=plan42();
+    int pumps=0, loading=0;
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone!=grid::Zone::Industrial && plot.zone!=grid::Zone::Office) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        const auto buildings=gen::planCell(plan,cell);
+        for (const auto& p : buildings) {
+            if (p.plot<0 || &plan.plots()[std::size_t(p.plot)]!=&plot || !p.walk.truck) continue;
+            const auto& w=p.walk;
+            const auto gate=p.centre+w.at(1);
+            CAPTURE(p.plot); CAPTURE(gate.x); CAPTURE(gate.y); CAPTURE(w.verge);
+            const gen::Driveways access(plan,cell,buildings);
+            CHECK(access.blocked(gate+w.front*5.f,.3f));
+            CHECK(access.blocked(gate+w.front*5.f+(w.mouth+1.f)*w.right(),2.f));
+            std::vector<gen::Plant> cars;
+            for (float lateral : {0.f,w.mouth+1.f}) {
+                const auto at=gate+w.front*5.f+lateral*w.right();
+                cars.push_back({gen::Model::Sedan,{at.x,0.f,at.y}});
+            }
+            access.clear(cars);
+            CHECK(cars.empty());
+            if (p.fuel) ++pumps;
+            else ++loading;
+        }
+
+    }
+    MESSAGE("Fuel stations " << pumps << ", truck entrances " << loading);
+    CHECK(pumps>=3);
+    CHECK(loading>=8);
 }

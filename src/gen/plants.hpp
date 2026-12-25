@@ -30,7 +30,7 @@ enum class Model : std::uint8_t {
                                                                                                   
     Sedan, Coupe, Suv, Van, BoxVan, Hatchback, Estate, Pickup, Executive, Taxi,
                                                                                                 
-    Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter,
+    Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter, Transit, Lantern, Chevron,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);
@@ -39,7 +39,7 @@ inline constexpr int kPlantLods = 3;
 inline constexpr double kPlantChunk = 64.0;                                                   
                                                                                     
 inline constexpr float kPlantNear = 120.0f;                         
-inline constexpr float kTreeNear = 145.0f, kTreeFar = 850.0f;
+inline constexpr float kTreeNear = 145.0f, kTreeFar = 535.0f;
 inline constexpr float kTreeCanopyStart = 3250.0f, kTreeCanopyEnd = 4200.0f;
                                                                                    
 inline constexpr float kShadowNear = 40.0f;
@@ -50,6 +50,8 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
                                                                                              
                                                                             
 std::vector<Vertex> plantMesh(Model m, int lod);
+inline bool shrub(Model m) { return m >= Model::BushA && m <= Model::PalmettoB; }
+inline bool smallProp(Model m) { return m >= Model::Mailbox; }
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
                                                                                             
                                                                                      

@@ -22,6 +22,28 @@ struct Approach {
     }
 };
 
+// Door and gate are offsets from the placement centre, in the plot frame.
+struct FrontWalk {
+    glm::vec2 front{0, 1};
+    glm::vec2 start{}, gate{};
+    float width = 0, mouth = 0, verge = 0;
+    bool truck = false;
+
+    glm::vec2 right() const { return {front.y, -front.x}; }
+    glm::vec2 at(float t, float side = 0) const {
+        const float u = glm::smoothstep(0.f, 1.f, t);
+        const float x = glm::mix(start.x, gate.x, u) + side * glm::mix(width, mouth, u);
+        return x * right() + glm::mix(start.y, gate.y, t) * front;
+    }
+    bool covers(glm::vec2 d, float clearance) const {
+        if (width <= 0.f) return false;
+        const float z = glm::dot(d, front);
+        if (z < start.y-clearance || z > gate.y+verge+clearance) return false;
+        const float t = glm::smoothstep(start.y, gate.y, z);
+        return std::abs(glm::dot(d,right()) - glm::mix(start.x,gate.x,t)) < glm::mix(width,mouth,t) + clearance;
+    }
+};
+
 struct Placement {
     BuildingType type = BuildingType::Office;
     Footprint lot;                                                                       
@@ -30,6 +52,8 @@ struct Placement {
     std::uint64_t seed = 0;
     float base = 0.0f, footing = 0.0f;
     Approach entry{};
+    FrontWalk walk{};
+    bool fuel = false;
     int plot = -1;                                                     
 };
 

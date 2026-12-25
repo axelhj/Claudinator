@@ -4,6 +4,7 @@
 #include "gen/cell.hpp"
 #include "gen/plant_parts.hpp"
 #include "gen/rural.hpp"
+#include "gen/road_mesh.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -28,6 +29,33 @@ std::vector<Vertex> propMesh(Model model, int lod) {
         m.cylinder({x,y,0},radius,height,lod ? 6 : 12,true);
     };
     switch (model) {
+        case Model::Transit:
+            drum(black,0,-.17f,.064f,3.54f);
+            box({Material::TrimPaint,{.02f,.23f,.69f}},{0,2.88f,0},{.43f,.49f,.08f});
+            box(metal,{0,1.64f,.08f},{.26f,.39f,.045f});
+            for (float side : {-1.f,1.f}) {
+                const Surface ivory{Material::TrimPaint,{1.f,.94f,.7f}};
+                box(ivory,{0,2.91f,side*.091f},{.31f,.29f,.015f});
+                box(black,{0,2.98f,side*.11f},{.26f,.137f,.012f});
+                for (float x : {-.18f,.18f}) box(black,{x,2.63f,side*.111f},{.053f,.09f,.016f});
+            }
+            if (!lod) for (int i=0;i<6;++i) box(black,{0,1.89f-i*.1f,.13f},{.18f,.017f,.012f});
+            break;
+        case Model::Lantern:
+            drum(black,0,-.22f,.093f,5.51f);
+            drum(black,0,-.21f,.176f,.91f);
+            box(black,{0,5.28f,.61f},{.081f,.077f,.73f});
+            box(green,{0,5.18f,1.18f},{.29f,.123f,.5f});
+            box({Material::TrimPaint,{1.9f,1.65f,.91f}},{0,5.025f,1.18f},{.235f,.042f,.4f});
+            box({Material::Cloth,{.86f,.095f,.028f}},{.45f,3.76f,0},{.35f,.86f,.026f});
+            for (float h : {3.15f,3.35f,4.41f}) box(oak,{.45f,h,0},{.354f,.052f,.03f});
+            break;
+        case Model::Chevron:
+            drum(metal,0,-.25f,.055f,2.28f);
+            box(black,{0,1.66f,0},{.52f,.45f,.069f});
+            for (int i=-4; i<=4; ++i)
+                box({Material::TrimPaint,{1.f,.64f,.015f}},{.23f-.095f*std::abs(i),1.66f+.093f*i,.078f},{.15f,.046f,.013f});
+            break;
         case Model::Mailbox:
             box(oak,{0,.5f,-.09f},{.054f,.57f,.055f});
             box(oak,{0,.92f,0},{.072f,.051f,.29f});
@@ -122,25 +150,59 @@ std::vector<Vertex> propMesh(Model model, int lod) {
 void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCoord cell,
                 const std::vector<Placement>& buildings, const std::vector<const town::Road*>& roads) {
     const auto origin = grid::cellOrigin(cell);
-    const auto put = [&](Model m, glm::dvec2 p, glm::dvec2 face, float radius) {
+    const auto put = [&](Model m, glm::dvec2 p, glm::dvec2 face, float radius, const town::Road* kerb = nullptr) {
         if (grid::cellAt(p.x,p.y) != cell || plan.waterReserved(p,radius)) return;
         const glm::vec2 at(p-origin);
         for (const auto& b : buildings) {
             const auto d = at-b.centre;
+            if (b.walk.covers(d,radius+.18f)) return;
             const glm::vec2 local(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
             if (glm::distance(local,glm::clamp(local,b.footprint.min,b.footprint.max)) < radius+.2f) return;
         }
         for (const auto* road : roads)
             for (std::size_t k = 1; k < road->pts.size(); ++k)
-                if (town::segmentDistance(p,road->pts[k-1],road->pts[k]) < road->halfCorridor()+radius) return;
+                if (town::segmentDistance(p,road->pts[k-1],road->pts[k]) < (road==kerb ? road->width*.5 : road->halfCorridor())+radius) return;
         for (const auto& t : plants) {
             const float size = isCar(t.model) ? 2.6f : t.model == Model::Bench ? 1.f : .53f;
             if (glm::distance(at,glm::vec2(t.pos.x,t.pos.z)) < radius+size) return;
         }
-        const float h = float(plan.island().ground(p));
+        const float h = kerb && kerb->sidewalk>=1. ? float(town::roadHeight(plan.island(),p))+kKerbHeight-.025f
+                                                  : float(plan.island().ground(p));
         if (h < kMinPadGround) return;
-        plants.push_back({m,{at.x,h,at.y},float(std::atan2(face.x,face.y)),1.f,glm::vec3(1.f)});
+        plants.push_back({m,{at.x,h,at.y},float(std::atan2(face.x,face.y)),kerb ? 1.12f : 1.f,glm::vec3(1.f)});
     };
+    // Work in distance along each street. Even a chain of short segments has
+    // regular lighting and alternating kerb furniture on the two sidewalks.
+    for (const auto* road : roads) {
+        const bool urban = road->sidewalk >= 1.;
+        const double pitch = urban ? 14. : 74.;
+        double arc=0.;
+        for (std::size_t k=1; k<road->pts.size(); ++k) {
+            const auto a=road->pts[k-1], d=road->pts[k]-a;
+            const double length=glm::length(d), start=arc;
+            arc += length;
+            if (length<.01 || town::segmentDistance(origin+grid::kCellSize*.5,a,a+d)>210.) continue;
+            const auto tangent=d/length;
+            const glm::dvec2 side(-tangent.y,tangent.x);
+            for (int n=int(std::ceil(start/pitch-.5)); (n+.5)*pitch<arc; ++n) {
+                const auto mid=a+tangent*((n+.5)*pitch-start);
+                const double sign = n%2 ? -1. : 1.;
+                const auto p=mid+side*(sign*(.5*road->width+(urban ? .68 : 2.8)));
+                if (grid::cellAt(p.x,p.y)!=cell || plan.onAirfield(p,5.) || plan.nearRail(p,5.)) continue;
+                if (!urban) {
+                    if (road->kind!=town::RoadKind::Highway && !road->grade && n%5==1)
+                        put(Model::Chevron,p,tangent*sign,.56f,road);
+                    continue;
+                }
+                constexpr Model street[]{Model::Lantern, Model::Hydrant, Model::Bin, Model::Lantern,
+                                         Model::Planter, Model::Transit, Model::Lantern, Model::Cabinet, Model::Planter};
+                const auto kind=street[(n+int(rng::hash(plan.seed(),int(a.x),int(a.y))%9))%9];
+                put(kind,p,-sign*side,.49f,road);
+                if (road->hood>=0 && n%2==0)
+                    put(Model::Mailbox,mid-side*(sign*(.5*road->width+std::max(.35,road->sidewalk-.35))),sign*side,.32f,road);
+            }
+        }
+    }
     const auto plots = plan.plotsAt(cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
@@ -149,7 +211,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
         const auto f = plot.front, right = plot.right()*(r.chance(.5f) ? 1. : -1.);
         const auto front = plot.centre+f*(plot.size.y*.5);
         if (plot.zone == grid::Zone::Residential) {
-            if (r.chance(.74f)) put(Model::Mailbox,front+right*1.22-f*.18,f,.22f);
+            if (r.chance(.74f)) put(Model::Mailbox,front+right*1.68-f*.69,f,.22f);
             if (r.chance(.29f)) put(Model::Bin,front-right*1.95-f*1.12,f,.48f);
             if (r.chance(.34f)) put(Model::Planter,front+right*2.35-f*1.48,f,.38f);
         } else if (plot.zone == grid::Zone::Industrial && r.chance(.7f))

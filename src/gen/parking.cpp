@@ -189,7 +189,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
         } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
                                                          
             for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {
-                if (!r.chance(0.45f)) continue;
+                if (!r.chance(0.45f) || std::abs(x)<4.f) continue;
                 const glm::dvec2 p = lotPoint(b, origin, x, f.max.y + 3.0f);
                 const Model m = pickModel(r, true);
                 out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));

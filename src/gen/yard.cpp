@@ -49,7 +49,7 @@ FenceSpec spec(S style, bool front, Rng& r) {
 }              
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
-                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels) {
+                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels, float gateX) {
     if (lod >= 2) return;
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) {
@@ -59,7 +59,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
     const glm::vec2 h = glm::vec2(plot.size * 0.5) + 0.5f;
     const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
-    const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 0.6f) / h.x;               
+    const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 1.14f) / h.x;
 
     if (plot.zone == grid::Zone::Industrial) {
         Rng rr(rng::hash(plot.seed, 0xFE11));
@@ -75,8 +75,8 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng rr(rng::hash(plot.seed, 0xFE12));
     if (!plot.tight && !rr.chance(0.08f)) {                                                                      
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
-        fenceRun(m, {at(-1, 1), at(-gate, 1)}, s, ground, lod, panels);
-        fenceRun(m, {at(gate, 1), at(1, 1)}, s, ground, lod, panels);
+        fenceRun(m, {at(-1, 1), at(gateX/h.x-gate, 1)}, s, ground, lod, panels);
+        fenceRun(m, {at(gateX/h.x+gate, 1), at(1, 1)}, s, ground, lod, panels);
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
@@ -109,6 +109,7 @@ void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, 
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
                    std::vector<FencePanel>* panels) {
     const auto plots = plan.plotsAt(cell);
+    const auto buildings = planCell(plan,cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
         if (isPark(plot)) {
@@ -118,7 +119,14 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         if (plot.square || plot.parking != town::ParkingUse::None) continue;
         if (plot.zone != grid::Zone::Residential && plot.zone != grid::Zone::Industrial) continue;
         if (plan.island().ground(plot.centre) < kMinPadGround) continue;
-        addPlotFences(m, plan, cell, plot, lod, panels);
+        const auto b = std::find_if(buildings.begin(), buildings.end(), [&](const Placement& p){return p.plot==ref.index;});
+        if (b != buildings.end() && b->fuel) continue;
+        float gateX = 0;
+        if (b != buildings.end() && b->walk.width > 0) {
+            const auto delta = b->centre + b->walk.at(1.f) - glm::vec2(plot.centre-grid::cellOrigin(cell));
+            gateX = glm::dot(delta,glm::vec2(plot.right()));
+        }
+        addPlotFences(m, plan, cell, plot, lod, panels, gateX);
     }
 }
 

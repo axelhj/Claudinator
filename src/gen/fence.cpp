@@ -48,28 +48,42 @@ Frame segmentFrame(glm::vec3 a, glm::vec3 b, bool followSlope) {
 void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpec& s, int k, int lod) {
     Rng r(rng::hash(s.seed,k,0xED6E));
     const auto style = rng::hash(s.seed,0x5E7) % 3;
-    const float wild = float(style)*.5f, w = .34f + wild*r.uniform(.04f,.16f);
-    const float bevel = .06f + .18f*wild;
-    const float peak = h + wild*r.uniform(.03f,.23f);
+    const float wild = .32f + float(style)*.34f, w = .34f + wild*r.uniform(.04f,.16f);
+    const float bevel = .11f + .23f*wild;
+    const float peak = h + wild*r.uniform(.04f,.16f);
     const glm::vec2 profile[] = {{-.32f,w},{h-bevel,w},{h,w-bevel},{peak,0.f},
                                  {h,bevel-w},{h-bevel,-w},{-.32f,-w}};
     const auto tint = s.color * glm::vec3(r.uniform(.78f,1.14f),r.uniform(.82f,1.06f),.84f);
-    const auto point = [&](int i, float t) { return f.at(t,profile[i].x,profile[i].y); };
+    const auto point = [&](int i, float t) {
+        const float bulge = t>0 && t<length ? 1.f : 0.f;
+        const float rise = i==0 || i==6 ? 0.f : wild*(.29f*bulge-.10f);
+        return f.at(t,profile[i].x+rise,profile[i].y*(1.f+.29f*wild*bulge));
+    };
     for (int i = 0; i < 6; ++i) {
         const float u = -.075f, v = length+.075f;
-        m.surface = {Material::Hedge,tint*(i == 0 || i == 5 ? .81f : 1.06f)};
-        m.quad(point(i,u),point(i,v),point(i+1,v),point(i+1,u),{0,0},{length,0},{length,1},{0,1});
+        m.surface = {Material::Hedge,tint*(i == 0 || i == 5 ? 1.02f : 1.52f)};
+        const float mid = length*.48f;
+        const float step = glm::length(profile[i]-profile[i+1]);
+        for (int j=0;j<2;++j) {
+            const float a=j ? mid : u, b=j ? v : mid;
+            m.quad(point(i,a),point(i,b),point(i+1,b),point(i+1,a),{a,0},{b,0},{b,step},{a,step});
+        }
         for (int end : {0,1}) {
             const float x = end ? v : u;
             m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{.5f,0},profile[i+end],profile[i+1-end]);
         }
     }
     if (lod) return;
-    for (int j = 0; j < 3; ++j) {
-        const float x = length*(j+.5f)/3.f;
-        const auto c = f.at(x,h-.13f+r.uniform(-.1f,.1f)*wild,r.uniform(-.23f,.23f));
-        plant::leafCards(m.vertices(),c,{.29f,.22f,.3f},2+int(style)*2,.36f+.24f*wild,r,
-                         f.at(x,h*.48f,0),{Material::Leaves,tint,plant::kSmallLeaves});
+    // Stagger the shoots over the shoulders, with a warmer flush at the tips.
+    const int shoots=5+int(style)*2;
+    for (int j=0; j<shoots; ++j) {
+        const float x = length*(j+.5f)/shoots;
+        const float side = j%2 ? 1.f : -1.f;
+        const float y = j%3 ? h+r.uniform(-.09f,.12f)*wild : h*r.uniform(.52f,.87f);
+        const auto c = f.at(x,y,side*(w-(y<h*.9f ? 0.f : .1f)));
+        const auto shade = glm::vec3(1.11f,1.42f,.72f)*tint*(.48f+.82f*y/h);
+        plant::leafCards(m.vertices(),c,{.27f,.15f,.14f},2,.42f+.18f*wild,r,
+                         f.at(x,h*.45f,0),{Material::Leaves,shade,plant::kSmallLeaves});
     }
 }
 
@@ -116,7 +130,7 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
             const glm::vec2 p = glm::mix(a, b, float(k) / panels), q = glm::mix(a, b, float(k + 1) / panels);
             const float gp = ground(p), gq = ground(q), base = std::max(gp, gq) - 0.03f;
             const float pu = u + len * float(k) / panels;
-            const bool detail = lod == 0 || sink;                                   
+            const bool detail = lod == 0 || sink || s.style==FenceStyle::Hedge;
             const bool gone = detail && r.chance(s.missing);
             const float lean = detail && r.chance(s.lean) ? r.uniform(-0.25f, 0.25f) : 0.0f;
             const float jitter = r.uniform(-0.08f, 0.08f);

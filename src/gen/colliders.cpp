@@ -17,6 +17,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/yard.hpp"
+#include "gen/forecourt.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,13 @@ ColliderBox wallBox(const FencePanel& f) {
 }              
 
 std::vector<ColliderBox> buildingBoxes(const Placement& p) {
+    if (p.fuel) {
+        std::vector<ColliderBox> boxes;
+        forecourt(p,1,[&](Surface,glm::vec3 c,glm::vec3 h,bool solid){
+            if (solid) boxes.push_back(placeBox(p,c-h,c+h));
+        });
+        return boxes;
+    }
     const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
     if (p.type == BuildingType::HighRise) {
         std::vector<ColliderBox> out;
@@ -100,6 +108,7 @@ bool plantPost(Model m, float& radius, float& height) {
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
     else if (m == Model::Hydrant || m == Model::Mailbox) radius = .16f, height = 1.15f;
     else if (m == Model::Cabinet || m == Model::Bin) radius = .38f, height = 1.25f;
+    else if (m == Model::Transit || m == Model::Lantern || m == Model::Chevron) radius=.12f, height=2.f;
     else if (m == Model::Planter) radius = .27f, height = .7f;
     else return false;
     return true;

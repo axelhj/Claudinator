@@ -1,3 +1,4 @@
+#include "gen/trails.hpp"
 #include "gen/grass.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/city_ground.hpp"
@@ -56,6 +57,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                                                                       
     std::vector<std::uint8_t> mask(kBlocks * kBlocks, 1);
     const CityGround city(plan, cell);
+    const auto* trail = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     const double reach = block * 0.75;                                             
     for (int j = 0; j < kBlocks; ++j)
         for (int i = 0; i < kBlocks; ++i) {
@@ -89,6 +91,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.49f, 0.49f), r.uniform(-0.49f, 0.49f)) * kGrassPitch;
             const glm::dvec2 p = origin + q;
+            if (onTrail(trail, p, 1.95)) continue;
             float slope = 0.0f;
             const float y = heightAt(q, slope);
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
@@ -116,7 +119,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             for (const Placement& b : buildings) {
                 const glm::vec2 d = f - b.centre, right(b.forward.y, -b.forward.x);
                 const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
-                inside = inside || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
+                inside = inside || b.walk.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
             }
             if (inside) continue;

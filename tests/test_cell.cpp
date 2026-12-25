@@ -361,3 +361,37 @@ TEST_CASE("airfields in their cells: runway and apron flat on the pad, a hangar 
         }
     }
 }
+
+TEST_CASE("front walks meet plot gates and leave room for trucks at industrial buildings") {
+    const auto& plan = plan42();
+    int homes=0, loading=0;
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone==grid::Zone::Industrial ? loading>=12 : homes>=36) continue;
+        const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& p : planCell(plan,cell)) {
+            if (p.plot<0 || &plan.plots()[std::size_t(p.plot)]!=&plot || p.fuel) continue;
+            const auto& w = p.walk;
+            REQUIRE(w.width >= .79f);
+            CHECK(w.start.y < w.gate.y);
+            CHECK(w.covers(w.at(.5f),.01f));
+            const auto gate = grid::cellOrigin(cell)+glm::dvec2(p.centre+w.at(1))-plot.centre;
+            CHECK(std::abs(glm::dot(gate,plot.front)-plot.size.y*.5-.5) < .001);
+            CHECK(std::abs(glm::dot(gate,plot.right())) + w.mouth < plot.size.x*.5+1.);
+            if (p.type==BuildingType::Warehouse) {
+                ++loading;
+                CHECK(w.truck);
+                CHECK(w.mouth>=3.f);
+                CHECK(std::abs(glm::dot(gate,plot.right())) < .001);
+            }
+            if (p.type==BuildingType::Victorian || p.type==BuildingType::Villa) {
+                ++homes;
+                auto start=glm::vec2(p.forward.y,-p.forward.x)*p.entry.start.x
+                    +p.forward*(p.entry.start.z+p.entry.count*.3f);
+                CHECK(glm::distance(start,w.at(0))<.55f);
+            }
+        }
+        if (homes>=36 && loading>=12) break;
+    }
+    CHECK(homes>=30);
+    CHECK(loading>=8);
+}
