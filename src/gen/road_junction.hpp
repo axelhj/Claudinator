@@ -149,24 +149,23 @@ void splitRoadEdge(double start, double end, Blocked blocked, Emit emit) {
 
 inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
                      glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded,
-                     bool closeA, bool closeB) {
+                     bool closeA, bool closeB, glm::dvec2 toeA = {}, glm::dvec2 toeB = {}) {
     c.m.surface = walk ? kKerb : mouth ? kAsphalt : kRoadEdge;
     const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - 0.22);
     const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - 0.22);
     c.quad(c.local(a, lowA), c.local(b, lowB), c.local(b, yb), c.local(a, ya),
            {0, 0}, {1, 0}, {1, 1}, {0, 1}, outward);
     if (!bank || mouth) return;
-    const auto foot = [&](glm::dvec2 p, double y) {
+    const auto foot = [&](glm::dvec2 p, double y, glm::dvec2 toe) {
         const double drop = graded ? std::max(0.0, y - c.island.ground(p)) : 0.0;
-        return p + glm::dvec2(outward.x, outward.z) * (kBank + 1.6 * drop);
+        if (toe == glm::dvec2(0)) toe = {outward.x, outward.z};
+        return p + toe * (kBank + 1.6 * drop);
     };
-    const auto qa = foot(a, ya), qb = foot(b, yb);
+    const auto qa = foot(a, ya, toeA), qb = foot(b, yb, toeB);
     const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
     const double sink = 0.08 + c.lodLift();
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
-    c.m.surface = kBankSurface;
-    c.quad(c.local(a, ya), c.local(b, yb), footB, footA,
-           {0, paved(a)}, {0, paved(b)}, {0, paved(qb)}, {0, paved(qa)}, {0, 1, 0});
+    roadparts::bank(c, a, b, ya, yb, qa, qb);
     // Close the end of the bank when the shoulder stops for intersecting pavement.
     if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
     if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
@@ -197,7 +196,7 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         const auto vertex = std::find(r->pts.begin(), r->pts.end(), node);
         if (vertex == r->pts.end()) continue;
         const bool first = vertex == r->pts.begin();
-        if ((!first && vertex != r->pts.end() - 1) || r->dirt || r->deadEnd) return false;
+        if ((!first && vertex != r->pts.end() - 1) || r->dirt || near.hasBulb(r)) return false;
         const glm::dvec2 axis = (first ? vertex[1] : vertex[-1]) - node;
         const double len = glm::length(axis);
         if (len <= kRoadPiece) return false;

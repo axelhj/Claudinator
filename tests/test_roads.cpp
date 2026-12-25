@@ -1,3 +1,4 @@
+#include "gen/road_parts.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
 
@@ -343,4 +344,44 @@ TEST_CASE("continental road cuts continue on either side of a bridge") {
         if (x == 1200.0) CHECK(cuts.apply(point, ground) == ground);
         else CHECK(cuts.apply(point, ground) < ground - 1.0);
     }
+}
+
+TEST_CASE("an overlapping street suppresses a dead-end bulb") {
+    town::RoadNet net;
+    net.roads.resize(2);
+    auto& bulb = net.roads[0];
+    bulb.pts = {{0, 0}, {0, 50}}, bulb.width = 8, bulb.sidewalk = 2, bulb.deadEnd = true;
+    net.roads[1].pts = {{-25, 60}, {25, 60}}, net.roads[1].width = 6;
+    gen::roadparts::Near near;
+    near.net = &net;
+    near.roads = {&bulb, &net.roads[1]};
+    near.collectBulbs();
+    CHECK_FALSE(near.hasBulb(&bulb));
+    net.roads[1].pts = {{-25, 70}, {25, 70}};
+    near.collectBulbs();
+    CHECK(near.hasBulb(&bulb));
+}
+
+TEST_CASE("a tight sidewalk junction closes its outside banks with upward faces") {
+    const auto& island = plan42().island();
+    town::RoadNet net;
+    net.roads.resize(2);
+    net.roads[0].pts = {{30, 90}, {90, 90}, {150, 90}};
+    net.roads[1].pts = {{90, 90}, {90, 150}};
+    for (auto& road : net.roads) road.width = 8, road.sidewalk = 2;
+    gen::roadparts::Near near;
+    near.net = &net;
+    near.roads = {&net.roads[0], &net.roads[1]};
+    std::vector<Vertex> mesh;
+    gen::roadparts::Ctx ctx{island, {0, 0}, {}, 0, MeshBuilder(mesh)};
+    gen::roadparts::addCorners(ctx, near);
+    int banks = 0;
+    for (std::size_t i = 0; i + 2 < mesh.size(); i += 3) {
+        if (mesh[i].material != std::uint32_t(Material::Ground)) continue;
+        ++banks;
+        INFO(mesh[i].pos.x << ' ' << mesh[i].pos.z << " / " << mesh[i + 1].pos.x << ' ' << mesh[i + 1].pos.z
+             << " / " << mesh[i + 2].pos.x << ' ' << mesh[i + 2].pos.z);
+        CHECK(glm::cross(mesh[i + 1].pos - mesh[i].pos, mesh[i + 2].pos - mesh[i].pos).y > 0.0f);
+    }
+    CHECK(banks == 8);
 }

@@ -72,6 +72,21 @@ inline double liftOf(RoadKind k) {
     }
 }
 
+inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::dvec2 qa, glm::dvec2 qb) {
+    const auto uv = [&](glm::dvec2 p) { return glm::vec2(0, c.city ? c.city->paved(p) : 0.0f); };
+    const double sink = 0.08 + c.lodLift();
+    c.m.surface = kBankSurface;
+    const auto va = c.local(a, ya), vb = c.local(b, yb);
+    const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
+    const glm::vec3 up(0, 1, 0);
+    // A tight junction can form a concave quad. Use the diagonal inside its boundary.
+    const double first = glm::cross(vb - va, footB - va).y, second = glm::cross(footB - va, footA - va).y;
+    if (first * second < 0.0)
+        c.quad(vb, footB, footA, va, uv(b), uv(qb), uv(qa), uv(a), up);
+    else
+        c.quad(va, vb, footB, footA, uv(a), uv(b), uv(qb), uv(qa), up);
+}
+
 inline double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }
 
                                                                  
@@ -104,7 +119,33 @@ inline BulbRing bulbRing(const town::Road& r) {
                                                                                  
 struct Near {
     std::vector<const town::Road*> roads;
-    const town::RoadNet* net = nullptr;                     
+    const town::RoadNet* net = nullptr;
+    std::vector<const town::Road*> bulbs;
+
+    bool hasBulb(const town::Road* r) const { return std::find(bulbs.begin(), bulbs.end(), r) != bulbs.end(); }
+
+    void collectBulbs() {
+        bulbs.clear();
+        for (const town::Road* r : roads) {
+            if (!r->deadEnd || r->pts.size() < 2) continue;
+            const auto tip = r->pts.back();
+            const auto ring = bulbRing(*r);
+            const double radius = bulbRadius(*r) + r->sidewalk * (.5 + .5 / std::cos(ring.step * .5));
+            const bool clear = std::none_of(roads.begin(), roads.end(), [&](const town::Road* other) {
+                if (other == r) return false;
+                for (std::size_t k = 1; k < other->pts.size(); ++k) {
+                    const auto a = other->pts[k - 1], ray = other->pts[k] - a;
+                    const double len2 = glm::dot(ray, ray);
+                    if (len2 <= 1e-12) continue;
+                    const auto p = a + ray * std::clamp(glm::dot(tip - a, ray) / len2, 0.0, 1.0);
+                    if (glm::length(p - tip) < radius + other->width * .5 && !raisedAt(other, p))
+                        return true;
+                }
+                return false;
+            });
+            if (clear) bulbs.push_back(r);
+        }
+    }
 
     const town::Viaduct* deckOf(const town::Road* r, double from, double to) const {
         for (const town::Viaduct& v : net->viaducts)
@@ -133,8 +174,9 @@ struct Near {
                  bool flat = false) const {
         if (bulbMargin < 0.0) bulbMargin = margin;
         if (self && raisedAt(self, p)) return false;
+        for (const town::Road* r : bulbs)
+            if (glm::length(p - r->pts.back()) < bulbRadius(*r) + bulbMargin) return true;
         for (const town::Road* r : roads) {
-            if (r->deadEnd && glm::length(p - r->pts.back()) < bulbRadius(*r) + bulbMargin) return true;
             if (r == self) continue;
             const std::size_t n = r->pts.size();
             for (std::size_t k = 1; k < n; ++k) {

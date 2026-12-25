@@ -177,9 +177,18 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
         const glm::dvec2 p = kerb[k - 1], q = kerb[k];
         wall(c, p, q, road(p), top(p), road(q), top(q), outer);
     }
-    for (const glm::dvec2 end : {rim.front(), rim.back()})
-        wall(c, end, outer, top(end) - kSkirtDepth, top(end), top(outer) - kSkirtDepth, top(outer),
-             kerbCorner);
+    for (const auto end : {ca.outer, cb.outer})
+        wall(c, end, outer, top(end) - kSkirtDepth, top(end), top(outer) - kSkirtDepth, top(outer), kerbCorner);
+    const auto delta = lineCross(nA * kBank, dA, nB * kBank, dB);
+    // Keep the miter inside both cuts so the bank faces cannot fold across their straight neighbours.
+    const auto room = [&](glm::dvec2 end, glm::dvec2 dir) {
+        const double advance = glm::dot(delta, dir);
+        return advance > 1e-6 ? std::max(0.0, glm::dot(end - outer, dir) - .02) / advance : 1.0;
+    };
+    const auto toe = outer + delta * std::min({1.0, room(ca.outer, dA), room(cb.outer, dB),
+                                              2.5 * kBank / std::max(glm::length(delta), kBank)});
+    bank(c, ca.outer, outer, top(ca.outer), top(outer), ca.outer + nA * kBank, toe);
+    bank(c, outer, cb.outer, top(outer), top(cb.outer), toe, cb.outer + nB * kBank);
 }
 
                                                                                                 
@@ -214,7 +223,8 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
     for (int k = 1; k <= segs; ++k) {
         c.m.surface = kKerb;
         wall(c, in[k - 1], in[k], road(in[k - 1]), top(in[k - 1]), road(in[k]), top(in[k]), out[k]);
-        wall(c, out[k - 1], out[k], top(out[k - 1]) - kSkirtDepth, top(out[k - 1]), top(out[k]) - kSkirtDepth, top(out[k]), j);
+        bank(c, out[k - 1], out[k], top(out[k - 1]), top(out[k]),
+             out[k - 1] + glm::normalize(out[k - 1] - j) * kBank, out[k] + glm::normalize(out[k] - j) * kBank);
     }
 }
 
@@ -240,7 +250,10 @@ void squareEnd(Ctx& c, const Near& near, glm::dvec2 j, const Arm& X, bool left, 
     c.m.surface = kKerb;
     wall(c, kerbCut, kerbEnd, road(kerbCut), top(kerbCut), road(kerbEnd), top(kerbEnd), outerCut);
     wall(c, kerbEnd, outerEnd, road(kerbEnd), top(kerbEnd), road(outerEnd), top(outerEnd), outerCut);
-    wall(c, outerCut, outerEnd, top(outerCut) - kSkirtDepth, top(outerCut), top(outerEnd) - kSkirtDepth, top(outerEnd), kerbCut);
+    const auto delta = lineCross(outerCut + n * kBank, d, outerEnd, Y.d) - outerEnd;
+    const double room = std::max(0.0, glm::dot(outerCut - outerEnd, d) - .02);
+    const auto toe = outerEnd + delta * std::min(1.0, room / std::max(glm::dot(delta, d), .02));
+    bank(c, outerCut, outerEnd, top(outerCut), top(outerEnd), outerCut + n * kBank, toe);
 }
 
 bool endsAt(const town::Road& r, glm::dvec2 j) {
@@ -314,7 +327,8 @@ void bulbJoins(Ctx& c, const Near& near, const town::Road& r) {
         c.m.surface = kKerb;
         wall(c, kerb, meet, road(kerb), top(kerb), road(meet), top(meet), outer);
         wall(c, meet, in, road(meet), top(meet), road(in), top(in), outer);
-        wall(c, outer, out, top(outer) - kSkirtDepth, top(outer), top(out) - kSkirtDepth, top(out), kerb);
+        bank(c, outer, out, top(outer), top(out), outer + n * kBank,
+             out + glm::normalize(out - e) * (kBank / std::cos(ring.step * .5)));
     }
 }
 

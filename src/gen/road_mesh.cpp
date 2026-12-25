@@ -132,8 +132,10 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                 if (mouth && s.graded) return;
                 const double ya = glm::mix(h0[k], h1[k], (a - t0) / (t1 - t0));
                 const double yb = glm::mix(h0[k], h1[k], (b - t0) / (t1 - t0));
-                roadEdge(c, s.at(a, off), s.at(b, off), ya + kerb, yb + kerb, side * float(sign),
-                         s.bank[k == 0 ? 0 : 1], walk, mouth, s.graded != nullptr, a > t0, b < t1);
+                const auto pa = s.at(a, off), pb = s.at(b, off);
+                roadEdge(c, pa, pb, ya + kerb, yb + kerb, side * float(sign), s.bank[k == 0 ? 0 : 1],
+                         walk, mouth, s.graded != nullptr, a > t0, b < t1,
+                         s.at(a, off + sign) - pa, s.at(b, off + sign) - pb);
             };
             splitRoadEdge(t0, t1, across, emitEdge);
         }
@@ -359,7 +361,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
         emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }
-    if (r.deadEnd && c.owns(r.pts.back())) {
+    if (near.hasBulb(&r) && c.owns(r.pts.back())) {
         const bool walk = r.sidewalk > 0.0 && c.lod < 2;
         disc(c, r.pts.back(), bulbRadius(r), lift - 0.005, std::numeric_limits<double>::quiet_NaN(), !walk);
         if (walk) bulbWalk(c, r), bulbJoins(c, near, r);
@@ -384,6 +386,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     near.net = &plan.roads();
     const auto roads = plan.roadsNear(cell, 40.0);
     for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
+    near.collectBulbs();
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) addPolyline(c, near, *r, terminalTrim(terminals, r));
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
