@@ -372,7 +372,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     }
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
-        if (p.fuel) forecourt(p,lod,[&](Surface s,glm::vec3 c,glm::vec3 half,bool){m.surface=s; m.box(c,half);});
+        if (p.fuel) drawForecourt(m, p, lod);
         else if (simplified) addDistantBuilding(m, p);
         else if (plan.showcase() == town::Showcase::Industry) {
             auto building = randomBuilding(p.type, p.seed, p.lot, 0);

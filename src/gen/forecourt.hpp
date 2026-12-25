@@ -51,4 +51,11 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         for (float side : {-1.f,1.f}) part(sun,{-9.1f+side*.29f,h,-1.34f},{.02f,.064f,.77f});
     }
 }
+
+inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
+    forecourt(p, lod, [&](Surface finish, glm::vec3 centre, glm::vec3 half, bool) {
+        m.surface = finish;
+        m.box(centre, half);
+    });
+}
 } // namespace gen

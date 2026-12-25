@@ -125,7 +125,7 @@ TEST_CASE("crop plants: all generated plants avoid roads and follow rows" * doct
 
 TEST_CASE("regional fields include concave holdings and substantially different parcel sizes") {
     double smallest = 1e9, largest = 0.0;
-    int smallSquares = 0, largeFields = 0, concave = 0;
+    int smallSquares = 0, smallPolygons = 0, largeFields = 0, concave = 0;
     for (int z = -12; z <= 12; ++z) {
         for (int x = -12; x <= 12; ++x) {
             const auto farm = town::farm(42, x, z);
@@ -143,7 +143,10 @@ TEST_CASE("regional fields include concave holdings and substantially different 
                 area += a.x * b.y - a.y * b.x;
             }
             concave += inward;
-            smallSquares += area < 9800. && std::abs(farm.field.x-farm.field.y) < 5.;
+            if (area < 9800. && std::abs(farm.field.x-farm.field.y) < 5.) {
+                smallSquares += parcel.size() == 4 && std::abs(glm::dot(parcel[1]-parcel[0], parcel[2]-parcel[1])) < .01;
+                smallPolygons += parcel.size() >= 5;
+            }
             largeFields += area > 80000. && parcel.size() >= 6;
             smallest = std::min(smallest, area);
             largest = std::max(largest, area);
@@ -153,5 +156,6 @@ TEST_CASE("regional fields include concave holdings and substantially different 
     CHECK(largest > smallest * 30);
     CHECK(concave > 300);
     CHECK(smallSquares > 10);
+    CHECK(smallPolygons > 20);
     CHECK(largeFields > 10);
 }

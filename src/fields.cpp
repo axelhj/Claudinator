@@ -84,11 +84,15 @@ Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
     return followContour(land, farmAt(land.seed(), p));
 }
 
-// Anisotropic Voronoi sites in contour coordinates. Small holdings retain
-// their surveyed square boundaries. Larger holdings share oblique bisectors.
+// Anisotropic Voronoi sites in contour coordinates. Keep a surveyed square
+// near each small farmyard by aligning its site and eight neighbours.
 glm::dvec2 Farm::nucleus(glm::ivec2 id) const {
     const auto centre = glm::dvec2(id)+.5;
-    if (std::max(field.x,field.y)<75. || id==glm::ivec2(0)) return centre;
+    if (id == glm::ivec2(0)) return centre;
+    if (std::max(field.x,field.y) < 75.) {
+        const glm::ivec2 surveyed((seed & 1) ? 1 : -1, (seed & 2) ? 1 : -1);
+        if (glm::all(glm::lessThanEqual(glm::abs(id - surveyed), glm::ivec2(1)))) return centre;
+    }
     Rng r(rng::hash(seed,id.x,id.y,0xF13D));
     const double x = r.uniform(-.305f,.305f);
     return centre+glm::dvec2(x,r.uniform(-.305f,.305f));
