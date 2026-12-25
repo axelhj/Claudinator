@@ -1,6 +1,7 @@
 #include "towns.hpp"
 
 #include "roads.hpp"
+#include "planning_batch.hpp"
 #include "route.hpp"
 #include "rng.hpp"
 
@@ -78,8 +79,10 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
 
                                                                                
                                                                                                       
+    HoodCoverage coverage;
     int leaving = 0;
     const auto penalty = [&](glm::dvec2 p) {
+        if (!coverage.near(p)) return 0.;
         const int h = hoodAt(island, hoods, p).hood;
         return h < 0 ? 0.0 : hoods[std::size_t(h)].town == leaving ? 1.0 : 6.0;
     };
@@ -108,6 +111,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         town.twin = twin;
         town.linkedTo = linked;
         if (linked >= 0) {
+            coverage.include(hoods);
             leaving = linked;
             town.route = routeOverLand(island, towns[std::size_t(linked)].centre, p, penalty, kRouteMaxSlope,
                                        village ? kCountryWind : kHighwayWind);
@@ -187,7 +191,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         if (village) {
             // Search each catchment for a buildable shoulder with genuine relief
             // across the neighbourhood, not just a steep sample at the centre.
-            for (auto& site : candidates) {
+            planBatch(candidates.size(), [&](std::size_t i) {
+                auto& site = candidates[i];
                 const auto centre = site.pos;
                 for (const auto offset : {glm::dvec2(0), {360,0}, {-360,0}, {0,360}, {0,-360}}) {
                     const auto p = centre + offset;
@@ -198,7 +203,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
                     const double score = 1.-std::abs(grade-.093)*6.-std::abs(slopeAt(island,p)-grade)*3.;
                     if (score > site.score) site.pos = p, site.score = score;
                 }
-            }
+            });
             std::stable_sort(candidates.begin(),candidates.end(),[](auto a,auto b){return a.score>b.score;});
         }
         int placed = 0;

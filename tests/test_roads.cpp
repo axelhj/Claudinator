@@ -282,7 +282,9 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
                 if (p.zone == grid::Zone::Downtown && !p.civic && !p.square) {
                     ++city;
                     CHECK(nb.inCentre(p.centre, kCentreFringe + 40.0));
-                    CHECK(p.size.x < 36.0);
+                    // Normal downtown frontage or a combined landmark site.
+                    CHECK((p.size.x < 36.0 || (p.size.x >= 42. && p.size.x <= 76. &&
+                                              p.size.y >= 36. && p.size.y <= 60.)));
                 } else {
                     ++other;
                 }
@@ -330,7 +332,9 @@ TEST_CASE("streets: the other towns' streets wind up hills, few steep stretches"
 
 TEST_CASE("continental road cuts continue on either side of a bridge") {
     terrain::Island land(42);
-    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 20.0 + .35 * (p.y - 1000.0); });
+    static int samples;
+    samples = 0;
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { ++samples; return 20.0 + .35 * (p.y - 1000.0); });
     town::RoadNet net;
     net.roads.push_back({town::RoadKind::Arterial, 10.0, 0.0, -1, false, {{1000.0, 1000.0}, {1400.0, 1000.0}}});
     net.roads.back().continental = true;
@@ -338,11 +342,17 @@ TEST_CASE("continental road cuts continue on either side of a bridge") {
     net.viaducts.back().s0 = 120.0;
     net.viaducts.back().s1 = 280.0;
     const auto cuts = town::roadCuts(net, land);
+    CHECK(samples == 0);
+    CHECK(cuts.apply({-10000., -10000.}, 35.) == 35.);
+    CHECK(samples == 0);
     for (const double x : {1050.0, 1200.0, 1350.0}) {
         const glm::dvec2 point(x, 1004.0);
         const double ground = land.groundBeforeRoadCuts(point);
         if (x == 1200.0) CHECK(cuts.apply(point, ground) == ground);
         else CHECK(cuts.apply(point, ground) < ground - 1.0);
+        const auto count = samples;
+        (void)cuts.apply(point, ground);
+        CHECK(samples == count);
     }
 }
 

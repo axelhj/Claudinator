@@ -10,6 +10,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <unordered_map>
 #include <vector>
 
@@ -23,7 +24,8 @@ struct Cut {
     std::vector<float> widths;                                      
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> index;                     
 
-    bool empty() const { return pts.size() < 3; }
+    std::function<double(glm::dvec2, double)> deferred;
+    bool empty() const { return !deferred && pts.size() < 3; }
     void buildIndex();
     double apply(glm::dvec2 p, double h) const;                               
 };

@@ -28,6 +28,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <unordered_map>
 #include <vector>
 
 namespace terrain {
@@ -81,7 +82,12 @@ public:
     using GroundProfile = double (*)(std::uint64_t, glm::dvec2);
     void setGroundProfile(GroundProfile profile) { groundProfile_ = profile; }
     void extendMainland() { connectedWorld_ = true; }
-    void level(const Pad& pad) { pads_.push_back(pad); }                                   
+    void level(const Pad& pad) {
+        const double reach = pad.half.x + pad.half.y + pad.blend;
+        const auto lo = padCell(pad.centre - reach), hi = padCell(pad.centre + reach);
+        for (int z=lo.y; z<=hi.y; ++z) for (int x=lo.x; x<=hi.x; ++x)
+            pads_[grid::pack(x,z)].push_back(pad);
+    }
     void carve(Cut cut) { cut_ = std::move(cut); }                                                   
     void setRoadCuts(Cut cut) { roadCuts_ = std::make_shared<const Cut>(std::move(cut)); }
     void setReliefMask(ReliefMask mask) { reliefMask_ = std::move(mask); }
@@ -163,7 +169,17 @@ private:
     int siteN_ = 0;
     std::vector<Site> mainSites_;
     double plaza_ = 0.0;
-    std::vector<Pad> pads_;
+    // Levelled runways can be continents apart. Preserve overlap order
+    // inside each bucket, including the full feathered shoulder.
+    static glm::ivec2 padCell(glm::dvec2 p) { return glm::ivec2(glm::floor(p/4096.)); }
+    std::unordered_map<std::uint64_t, std::vector<Pad>> pads_;
+    const std::vector<Pad>& padsAt(glm::dvec2 p) const {
+        static const std::vector<Pad> none;
+        if (pads_.empty()) return none;
+        const auto cell = padCell(p);
+        const auto found = pads_.find(grid::pack(cell.x, cell.y));
+        return found == pads_.end() ? none : found->second;
+    }
     Massif massif_;
     Watershed watershed_;
     std::optional<town::Lake> lake_;

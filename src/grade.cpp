@@ -135,71 +135,132 @@ const RoadProfile& Road::profile() const {
     return grade->data;
 }
 
-terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
+namespace {
+
+struct CutRun {
+    std::shared_ptr<const Road> source;
+    std::vector<glm::dvec2> decks;
+    std::size_t first, endIndex;
+    double startArc;
+    std::once_flag ready;
     terrain::Cut cuts;
+
+    void build(const terrain::Island& land);
+};
+
+void CutRun::build(const terrain::Island& land) {
+    const auto& road = *source;
+    double arc = startArc;
     cuts.batter = 1.65;
+    // Allow for terrain triangles spanning the shoulder even at the coarse cell LOD.
+    const float width = float(road.halfCorridor() + 16.0);
+    const auto append = [&](glm::dvec2 point, double height) {
+        cuts.pts.push_back(point);
+        cuts.floor.push_back(float(height - 0.24));
+        cuts.widths.push_back(width);
+    };
+    bool connected = false;
+    for (std::size_t i = first; i < endIndex; ++i) {
+        const auto start = road.pts[i - 1], end = road.pts[i];
+        const double length = glm::distance(start, end);
+        if (length <= 1e-6) continue;
+        const auto axis = (end - start) / length;
+        const auto side = glm::dvec2(-axis.y, axis.x);
+        const auto needsCut = [&](double t, double next) {
+            const double middle = (t + next) * .5;
+            const auto p = start + axis * middle;
+            const double shoulder = road.halfCorridor() + 5.0;
+            const double base = land.groundBeforeRoadCuts(p);
+            const double high = std::max({base, land.groundBeforeRoadCuts(p + side * shoulder),
+                                                land.groundBeforeRoadCuts(p - side * shoulder)});
+            return road.grade ? high > road.gradeAt(arc + middle) - .45 : high - base > 1.65;
+        };
+        for (double t = 0.0; t < length - 1e-6; t += 8.0) {
+            const double next = std::min(length, t + 8.0);
+            const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto& deck) {
+                return arc + t < deck.y && arc + next > deck.x;
+            });
+            const bool cut = !bridge && needsCut(t, next);
+            if (cut) {
+                const auto grade = [&](double s) {
+                    if (road.grade) return road.gradeAt(arc + s);
+                    const auto p = start + axis * s;
+                    return std::min({roadHeight(land, p), roadHeight(land, p + side * road.width * .5),
+                                                        roadHeight(land, p - side * road.width * .5)});
+                };
+                if (!connected) append(start + axis * t, grade(t));
+                append(next == length ? end : start + axis * next, grade(next));
+            } else if (connected) {
+                cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
+                cuts.pts.push_back(start + axis * t);
+                cuts.widths.push_back(width);
+            }
+            connected = cut;
+        }
+        arc += length;
+    }
+    if (connected) {
+        cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
+        cuts.pts.push_back(road.pts[endIndex - 1]);
+        cuts.widths.push_back(width);
+    }
+    cuts.buildIndex();
+}
+
+struct RoadEarthworks {
+    terrain::Island ground;
+    std::unordered_map<std::uint64_t, std::vector<std::shared_ptr<CutRun>>> byCell;
+
+    double apply(glm::dvec2 p, double height) const {
+        const auto it = byCell.find(grid::key(grid::cellAt(p.x, p.y)));
+        if (it == byCell.end()) return height;
+        for (const auto& run : it->second) {
+            std::call_once(run->ready, [&] { run->build(ground); });
+            height = run->cuts.apply(p, height);
+        }
+        return height;
+    }
+};
+
+} // namespace
+
+terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
+    // Capture pre-cut terrain. A ground query while computing a grade must
+    // never recurse into the live island's cut index.
+    auto data = std::make_shared<RoadEarthworks>(RoadEarthworks{land, {}});
+    constexpr double reach = terrain::Cut::kReach;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const auto& road = net.roads[i];
         if (!road.grade && (road.hood >= 0 || !road.continental || road.dirt ||
             (road.kind != RoadKind::Arterial && road.kind != RoadKind::Highway))) continue;
-        std::vector<const Viaduct*> decks;
+        auto source = std::make_shared<const Road>(road);
+        std::vector<glm::dvec2> decks;
         for (const auto& span : net.viaducts)
-            if (span.road == i) decks.push_back(&span);
-        double arc = 0.0;
-        // Allow for terrain triangles spanning the shoulder even at the coarse cell LOD.
-        const float width = float(road.halfCorridor() + 16.0);
-        const auto append = [&](glm::dvec2 point, double height) {
-            cuts.pts.push_back(point);
-            cuts.floor.push_back(float(height - 0.24));
-            cuts.widths.push_back(width);
-        };
-        bool connected = false;
-        for (std::size_t i = 1; i < road.pts.size(); ++i) {
-            const auto start = road.pts[i - 1], end = road.pts[i];
-            const double length = glm::distance(start, end);
-            if (length <= 1e-6) continue;
-            const auto axis = (end - start) / length;
-            const auto side = glm::dvec2(-axis.y, axis.x);
-            const auto needsCut = [&](double t, double next) {
-                const double middle = (t + next) * .5;
-                const auto p = start + axis * middle;
-                const double shoulder = road.halfCorridor() + 5.0;
-                const double base = land.groundBeforeRoadCuts(p);
-                const double high = std::max({base, land.groundBeforeRoadCuts(p + side * shoulder),
-                                                    land.groundBeforeRoadCuts(p - side * shoulder)});
-                return road.grade ? high > road.gradeAt(arc + middle) - .45 : high - base > 1.65;
-            };
-            for (double t = 0.0; t < length - 1e-6; t += 8.0) {
-                const double next = std::min(length, t + 8.0);
-                const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto* deck) {
-                    return arc + t < deck->s1 && arc + next > deck->s0;
-                });
-                const bool cut = !bridge && needsCut(t, next);
-                if (cut) {
-                    const auto grade = [&](double s) {
-                        if (road.grade) return road.gradeAt(arc + s);
-                        const auto p = start + axis * s;
-                        return std::min({roadHeight(land, p), roadHeight(land, p + side * road.width * .5),
-                                                            roadHeight(land, p - side * road.width * .5)});
-                    };
-                    if (!connected) append(start + axis * t, grade(t));
-                    append(next == length ? end : start + axis * next, grade(next));
-                } else if (connected) {
-                    cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
-                    cuts.pts.push_back(start + axis * t);
-                    cuts.widths.push_back(width);
+            if (span.road == i) decks.emplace_back(span.s0, span.s1);
+        // Keep original vertices and arc lengths so adjacent runs agree at the seam.
+        double arc = 0.;
+        for (std::size_t k = 1; k < road.pts.size();) {
+            auto run = std::make_shared<CutRun>();
+            run->first = k;
+            run->startArc = arc;
+            run->source = source;
+            run->decks = decks;
+            do {
+                const auto a = road.pts[k-1], b = road.pts[k];
+                const auto lo = glm::min(a,b) - reach, hi = glm::max(a,b) + reach;
+                const auto first = grid::cellAt(lo.x,lo.y), last = grid::cellAt(hi.x,hi.y);
+                for (int z=first.z; z<=last.z; ++z) for (int x=first.x; x<=last.x; ++x) {
+                    auto& runs = data->byCell[grid::key({x,z})];
+                    if (runs.empty() || runs.back()!=run) runs.push_back(run);
                 }
-                connected = cut;
-            }
-            arc += length;
-        }
-        if (connected) {
-            cuts.floor.push_back(std::numeric_limits<float>::quiet_NaN());
-            cuts.pts.push_back(road.pts.back());
-            cuts.widths.push_back(width);
+                arc += glm::distance(a,b);
+                ++k;
+            } while (k<road.pts.size() && arc-run->startArc < 768.);
+            run->endIndex = k;
         }
     }
-    cuts.buildIndex();
+    terrain::Cut cuts;
+    cuts.deferred = [data](glm::dvec2 p, double h) { return data->apply(p,h); };
     return cuts;
 }
 

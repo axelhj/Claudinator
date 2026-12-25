@@ -166,7 +166,7 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
         if (h <= 0.0 || h >= kCoastalClearance) return h;
         return glm::mix(h, kCoastalClearance, glm::smoothstep(0.0, kWetFringe, h));
     };
-    for (const Pad& p : pads_) {
+    for (const Pad& p : padsAt(xz)) {
         const glm::dvec2 d = xz - p.centre;
         const double reach = p.half.x + p.half.y + p.blend;
         if (std::max(std::abs(d.x), std::abs(d.y)) >= reach) continue;

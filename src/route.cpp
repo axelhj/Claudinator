@@ -157,7 +157,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
     }
 
     // Most explored nodes never enter the final route. Validate the winning path first.
-    // If it touches rough terrain, retry once with the ordinary constrained search.
+    // A full constrained search bounds the number of retries on rough terrain.
     std::vector<bool> validated(n);
     validated[std::size_t(start)] = validated[std::size_t(goal)] = true;
     const auto search = [&](bool validateFrontier) -> std::vector<int> {
@@ -209,13 +209,18 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         return path;
     };
     auto nodes = search(false);
-    bool retry = false;
-    for (const int node : nodes) {
-        if (validated[std::size_t(node)]) continue;
-        validated[std::size_t(node)] = true;
-        if (!g.gentle(node)) g.height[std::size_t(node)] = kNaN, retry = true;
+    // Reject only the rough vertices on each proposed route. Usually the
+    // next valley works and we avoid four extra terrain samples per grid node.
+    for (int attempt = 0; !nodes.empty(); ++attempt) {
+        bool retry = false;
+        for (const int node : nodes) {
+            if (validated[std::size_t(node)]) continue;
+            validated[std::size_t(node)] = true;
+            if (!g.gentle(node)) g.height[std::size_t(node)] = kNaN, retry = true;
+        }
+        if (!retry) break;
+        nodes = search(attempt >= 4);
     }
-    if (retry) nodes = search(true);
     if (nodes.empty()) return {};
     std::vector<glm::dvec2> path;
     path.reserve(nodes.size());

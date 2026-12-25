@@ -1,4 +1,5 @@
 #include "tracks.hpp"
+#include "planning_batch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -92,7 +93,7 @@ void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
 
                                                                                          
                             
-bool fits(const terrain::Island& island, const std::vector<Neighbourhood>& hoods, const std::vector<glm::dvec2>& pts) {
+bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std::vector<Neighbourhood>& hoods, const std::vector<glm::dvec2>& pts) {
     double total = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
     double walked = 0.0;
@@ -102,6 +103,7 @@ bool fits(const terrain::Island& island, const std::vector<Neighbourhood>& hoods
         for (double s = 0.0; s < len; s += 8.0, ++k) {
             const glm::dvec2 p = pts[i - 1] + (pts[i] - pts[i - 1]) * (s / len);
             if (k % 2 == 0 && island.ground(p) < 1.0) return false;
+            if (!coverage.near(p)) continue;
             const Region r = hoodAt(island, hoods, p);
             if (r.hood >= 0 && !r.green && total - (walked + s) > 30.0) return false;
         }
@@ -166,30 +168,39 @@ std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<
             for (int j = lo.y; j <= hi.y; ++j)
                 for (int i = lo.x; i <= hi.x; ++i) candidates.insert(grid::pack(i, j));
         }
+    std::vector<glm::ivec2> sites;
     for (const RoadNet::Box& box : roads.towns) {
         if (box.empty()) continue;
         const glm::ivec2 lo(glm::floor((box.lo - kFarmReach) / kFarmPitch) - 1.0), hi(glm::ceil((box.hi + kFarmReach) / kFarmPitch) + 1.0);
         for (int j = lo.y; j <= hi.y; ++j)
             for (int i = lo.x; i <= hi.x; ++i) {
                 if (!candidates.erase(grid::pack(i, j))) continue;
-                const auto site = farm(island.seed(), i, j);
-                if (island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) continue;
-                const Farm f = farm(island, i, j);
-                const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
-                bool done = false;
-                for (const bool direct : {false, true})
-                    for (std::size_t k = 0; k < targets.size() && !done; ++k) {
-                        std::vector<glm::dvec2> pts = route(f, targets[k], direct);
-                        endAtRoad(roads, pts);
-                        if (pts.size() < 2 || !fits(island, hoods, pts)) continue;
-                        Track tr{i, j, rounded(pts)};
-                        tr.lo = tr.hi = tr.pts[0];
-                        for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
-                        out.push_back(std::move(tr));
-                        done = true;
-                    }
+                sites.emplace_back(i,j);
             }
     }
+    HoodCoverage coverage;
+    coverage.include(hoods);
+    out.resize(sites.size());
+    planBatch(sites.size(), [&](std::size_t index) {
+        const int i = sites[index].x, j = sites[index].y;
+        const auto site = farm(island.seed(), i, j);
+        if (island.shore(site.site) < 0.0 || !hasFarmstead(island, hoods, roads, site)) return;
+        const Farm f = farm(island, i, j);
+        const std::vector<glm::dvec2> targets = nearestRoads(roads, f.site);
+        bool done = false;
+        for (const bool direct : {false, true})
+            for (std::size_t k = 0; k < targets.size() && !done; ++k) {
+                std::vector<glm::dvec2> pts = route(f, targets[k], direct);
+                endAtRoad(roads, pts);
+                if (pts.size() < 2 || !fits(coverage, island, hoods, pts)) continue;
+                Track tr{i, j, rounded(pts)};
+                tr.lo = tr.hi = tr.pts[0];
+                for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
+                out[index] = std::move(tr);
+                done = true;
+            }
+    });
+    std::erase_if(out, [](const Track& track) { return track.pts.empty(); });
     return out;
 }
 

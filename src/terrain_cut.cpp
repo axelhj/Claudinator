@@ -19,6 +19,7 @@ void Cut::buildIndex() {
 }
 
 double Cut::apply(glm::dvec2 p, double h) const {
+    if (deferred) return deferred(p, h);
     const auto it = index.find(grid::key(grid::cellAt(p.x, p.y)));
     if (it == index.end()) return h;
     for (const std::uint32_t i : it->second) {
