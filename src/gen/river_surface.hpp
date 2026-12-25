@@ -56,8 +56,9 @@ inline glm::dvec2 bankOffset(glm::dvec2 incoming, glm::dvec2 outgoing, double wi
     return bisector * (width / std::max(0.65, glm::dot(normal, bisector)));
 }
 
-inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverReach> reaches,
+inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water,
                      std::size_t i, glm::dvec2 origin, double size, bool fine) {
+    const auto reaches = water.reaches();
     const auto& r = reaches[i];
     const auto end = origin + size;
     const auto d = r.to.position - r.from.position;
@@ -67,10 +68,23 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
     const auto hi = glm::max(r.from.position, r.to.position) + extent;
     if (glm::any(glm::greaterThanEqual(lo, end)) || glm::any(glm::lessThanEqual(hi, origin))) return;
 
-    const glm::dvec2 before = i > 0 && reaches[i - 1].to.position == r.from.position
-        ? r.from.position - reaches[i - 1].from.position : d;
-    const glm::dvec2 after = i + 1 < reaches.size() && reaches[i + 1].from.position == r.to.position
-        ? reaches[i + 1].to.position - r.to.position : d;
+    const auto incoming = [&](glm::dvec2 at) {
+        for (const auto j : water.reachesNear(at)) {
+            const auto& other = reaches[j];
+            if (other.kind == r.kind && other.to.position == at) return other.to.position - other.from.position;
+        }
+        return glm::dvec2(0.0);
+    };
+    auto before = incoming(r.from.position);
+    if (before == glm::dvec2(0.0)) before = d;
+    auto after = d;
+    if (incoming(r.to.position) == d)
+        for (const auto j : water.reachesNear(r.to.position)) {
+            const auto& other = reaches[j];
+            if (other.kind != r.kind || other.from.position != r.to.position) continue;
+            after = other.to.position - other.from.position;
+            break;
+        }
     const auto fromOffset = bankOffset(before, d, r.from.halfWidth);
     const auto toOffset = bankOffset(d, after, r.to.halfWidth);
     const auto vertex = [](glm::dvec2 p, double height, double depth) {
@@ -143,10 +157,10 @@ inline void addReach(std::vector<::Vertex>& out, std::span<const terrain::RiverR
 inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size, bool fine = false) {
     const auto reaches = water.reaches();
     if (size <= terrain::Watershed::kLookupPitch) {
-        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, reaches, i, origin, size, fine);
+        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine);
         return;
     }
-    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, reaches, i, origin, size, fine);
+    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine);
 }
 
 }                  

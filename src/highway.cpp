@@ -97,8 +97,11 @@ double surfaceHeight(const terrain::Island& island, const RoadNet& net, int road
     if (road >= 0 && net.roads[std::size_t(road)].grade)
         return net.roads[std::size_t(road)].gradeAt(arcLength(net.roads[std::size_t(road)], p));
     const double ground = roadHeight(island, p);
-    for (const Viaduct& v : net.viaducts)
-        if (road >= 0 && v.road == std::size_t(road)) return v.top(arcLength(net.roads[v.road], p), ground);
+    for (const Viaduct& v : net.viaducts) {
+        if (road < 0 || v.road != std::size_t(road)) continue;
+        const double arc = arcLength(net.roads[v.road], p);
+        if (v.over(arc)) return v.top(arc, ground);
+    }
     return ground;
 }
 

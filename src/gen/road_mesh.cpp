@@ -286,8 +286,7 @@ void bulbWalk(Ctx& c, const town::Road& r) {
     }
 }
 
-void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viaduct* deck,
-                 glm::dvec2 trim) {
+void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
     const double reach = r.halfCorridor() + 12.0;
@@ -314,7 +313,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         c.asphalt = {Material::DirtTrack, {1.0f, 0.92f, 0.80f}};
         lines.clear();
     }
-    const auto joins = junctionGrades(c, near, r, deck);
+    const auto joins = junctionGrades(c, near, r);
     const double shift = double((h >> 32) % 4096);
     double at = 0.0;                         
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
@@ -323,7 +322,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
                                                                                             
                                                                                            
         const bool trimmed = (i == 0 && trim.x > 0.0) || (i + 1 == r.pts.size() && trim.y > 0.0);
-        if (!trimmed && c.owns(p) && !(deck && deck->over(at))) {
+        if (!trimmed && c.owns(p) && !near.deckOf(&r, at, at)) {
             const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
                                                                          
             const double here = std::abs(halfTurn(r, i)) * hw;
@@ -352,7 +351,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};                                       
-        road.deck = deck, road.s = segStart;
+        road.deck = near.deckOf(&r, segStart + 1e-6, at - 1e-6), road.s = segStart;
         if (i == 0) road.trimStart = trim.x;
         if (i + 2 == r.pts.size()) road.trimEnd = trim.y;
         if (r.grade) road.graded = &r;
@@ -386,7 +385,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     const auto roads = plan.roadsNear(cell, 40.0);
     for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
     const auto terminals = terminalJunctions(c, near);
-    for (const town::Road* r : near.roads) addPolyline(c, near, *r, near.deckOf(r), terminalTrim(terminals, r));
+    for (const town::Road* r : near.roads) addPolyline(c, near, *r, terminalTrim(terminals, r));
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if (lod < 2) addCorners(c, near);
 }

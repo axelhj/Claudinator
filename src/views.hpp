@@ -129,6 +129,7 @@ constexpr View kViews[] = {
     {"river-lowland", {}, {}, 61.0f},
     {"river-outlet", {}, {}, 61.0f},
     {"river-crossing", {}, {}, 62.0f},
+    {"river-confluence", {}, {}, 61.0f},
     {"lake-country", {}, {}, 58.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},                                                  
@@ -302,18 +303,29 @@ inline View riverView(View view, const town::Plan& plan) {
             }
         }
     }
-    const auto reaches = land.watershed().reaches();
-    const auto end = std::find_if(reaches.begin(), reaches.end(), [](const auto& reach) {
-        return reach.kind != terrain::Watercourse::River;
-    });
-    const auto river = reaches.first(std::size_t(end - reaches.begin()));
-    if (river.empty()) return ridgeCountryView(view, land);
+    const auto& water = land.watershed();
+    const auto reaches = water.reaches();
+    if (reaches.empty() || reaches.front().kind != terrain::Watercourse::River) return ridgeCountryView(view, land);
+    const auto mouth = std::find_if(reaches.begin(), reaches.end(), [](const auto& reach) { return reach.to.surface == 0.0; });
+    const auto river = reaches.first(mouth == reaches.end() ? reaches.size() : std::size_t(mouth + 1 - reaches.begin()));
     const std::string_view name = view.name;
-    const auto& r = name == "river-source" ? river.front() :
-                    name == "river-lowland" ? river[river.size() * 3 / 4] : river.back();
+    std::size_t reach = name == "river-source" ? 0 : name == "river-lowland" ? river.size() * 3 / 4 : river.size() - 1;
+    if (name == "river-confluence") {
+        for (std::size_t i = 1; i < reaches.size(); ++i) {
+            const auto p = reaches[i].from.position;
+            const auto nearby = water.reachesNear(p);
+            const auto count = std::count_if(nearby.begin(), nearby.end(), [&](std::size_t j) {
+                return reaches[j].kind == terrain::Watercourse::River && reaches[j].to.position == p;
+            });
+            if (count < 2) continue;
+            reach = i;
+            break;
+        }
+    }
+    const auto& r = reaches[reach];
     const auto course = glm::normalize(r.to.position - r.from.position);
     const glm::dvec2 across(-course.y, course.x);
-    const auto focus = glm::mix(r.from.position, r.to.position, 0.6);
+    const auto focus = glm::mix(r.from.position, r.to.position, name == "river-confluence" ? 0.0 : 0.6);
     const auto eye = focus - 165.0 * course + 110.0 * across;
     view.pos = {float(eye.x), 96.0f, float(eye.y)};
     view.target = {float(focus.x), 0.0f, float(focus.y)};

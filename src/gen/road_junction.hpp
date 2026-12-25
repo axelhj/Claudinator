@@ -41,8 +41,7 @@ struct JunctionGrade {
     }
 };
 
-inline std::vector<JunctionGrade> junctionGrades(const Ctx& c, const Near& near, const town::Road& road,
-                                                 const town::Viaduct* deck) {
+inline std::vector<JunctionGrade> junctionGrades(const Ctx& c, const Near& near, const town::Road& road) {
     std::vector<JunctionGrade> joins;
     if (!road.grade || road.sidewalk > 0.0) return joins;
     constexpr double search = 96.0;
@@ -70,11 +69,9 @@ inline std::vector<JunctionGrade> junctionGrades(const Ctx& c, const Near& near,
             const double cosAngle = std::abs(glm::dot(axis, branch)) / (axisLen * len);
             const double mouth = (other->width + road.width * cosAngle) * 0.5 / sine + 2.0;
             const double reach = mouth + JunctionGrade::blend;
-            if (deck && arc + reach > deck->s0 && arc - reach < deck->s1) continue;
-            if (const auto* crossing = near.deckOf(other)) {
-                const double otherArc = town::arcLength(*other, p);
-                if (otherArc + reach + road.width > crossing->s0 && otherArc - reach - road.width < crossing->s1) continue;
-            }
+            if (near.deckOf(&road, arc - reach, arc + reach)) continue;
+            const double otherArc = town::arcLength(*other, p);
+            if (near.deckOf(other, otherArc - reach - road.width, otherArc + reach + road.width)) continue;
             through = other;
             vertex = std::size_t(node - other->pts.begin());
             overlap = mouth;
@@ -236,11 +233,9 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
     for (TerminalArm& a : arms) {
         a.cut += 1.0;
         if (a.cut > 24.0 || 2.0 * a.cut >= a.length) return false;
-        if (const auto* deck = near.deckOf(a.road)) {
-            const double arc = town::arcLength(*a.road, node);
-            const double mouth = arc + (a.first ? a.cut : -a.cut);
-            if (std::min(arc, mouth) < deck->s1 && std::max(arc, mouth) > deck->s0) return false;
-        }
+        const double arc = town::arcLength(*a.road, node);
+        const double mouth = arc + (a.first ? a.cut : -a.cut);
+        if (near.deckOf(a.road, std::min(arc, mouth), std::max(arc, mouth))) return false;
         // Only trim mouths whose strips use the same cell and detail level as the fill.
         for (const double sign : {-1.0, 1.0})
             if (!c.owns(node + a.along * (a.cut + kRoadPiece) + sign * a.left() * a.road->halfCorridor()))
@@ -276,9 +271,9 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
     const double level = town::roadHeight(c.island, node) + liftOf(RoadKind::Highway) + c.lodLift();
     std::vector<std::vector<std::pair<glm::dvec2, double>>> mouths;
     for (const TerminalArm& a : junction.arms) {
-        const auto* deck = near.deckOf(a.road);
-        const auto joins = junctionGrades(c, near, *a.road, deck);
+        const auto joins = junctionGrades(c, near, *a.road);
         const double arc = a.first ? a.cut : town::arcLength(*a.road, node) - a.cut;
+        const auto* deck = near.deckOf(a.road, arc, arc);
         const double lift = liftOf(a.road->kind) + town::kLayerLift * a.road->layer;
         auto& mouth = mouths.emplace_back();
         for (const double offset : pavementOffsets(*a.road)) {

@@ -123,8 +123,9 @@ terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
         const auto& road = net.roads[i];
         if (!road.grade && (road.hood >= 0 || !road.continental || road.dirt ||
             (road.kind != RoadKind::Arterial && road.kind != RoadKind::Highway))) continue;
-        const auto deck = std::find_if(net.viaducts.begin(), net.viaducts.end(),
-                                       [i](const auto& span) { return span.road == i; });
+        std::vector<const Viaduct*> decks;
+        for (const auto& span : net.viaducts)
+            if (span.road == i) decks.push_back(&span);
         double arc = 0.0;
         // Allow for terrain triangles spanning the shoulder even at the coarse cell LOD.
         const float width = float(road.halfCorridor() + 16.0);
@@ -151,7 +152,9 @@ terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
             };
             for (double t = 0.0; t < length - 1e-6; t += 8.0) {
                 const double next = std::min(length, t + 8.0);
-                const bool bridge = deck != net.viaducts.end() && arc + t < deck->s1 && arc + next > deck->s0;
+                const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto* deck) {
+                    return arc + t < deck->s1 && arc + next > deck->s0;
+                });
                 const bool cut = !bridge && needsCut(t, next);
                 if (cut) {
                     const auto grade = [&](double s) {

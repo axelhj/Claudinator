@@ -106,9 +106,9 @@ struct Near {
     std::vector<const town::Road*> roads;
     const town::RoadNet* net = nullptr;                     
 
-    const town::Viaduct* deckOf(const town::Road* r) const {
+    const town::Viaduct* deckOf(const town::Road* r, double from, double to) const {
         for (const town::Viaduct& v : net->viaducts)
-            if (&net->roads[v.road] == r) return &v;
+            if (&net->roads[v.road] == r && v.s0 < to && v.s1 > from) return &v;
         return nullptr;
     }
                                                         
@@ -120,8 +120,8 @@ struct Near {
     }
                                            
     bool raisedAt(const town::Road* r, glm::dvec2 p) const {
-        const town::Viaduct* v = deckOf(r);
-        return v && v->over(town::arcLength(*r, p));
+        const double arc = town::arcLength(*r, p);
+        return deckOf(r, arc, arc) != nullptr;
     }
                                                                                                
                                                                                          

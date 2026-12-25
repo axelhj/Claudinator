@@ -126,10 +126,11 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
             box(roads[j], blo, bhi);
             if (alo.x > bhi.x || blo.x > ahi.x || alo.y > bhi.y || blo.y > ahi.y) continue;
                                                   
-            const Viaduct* v = nullptr;
-            for (const Viaduct& w : net.viaducts)
-                if (w.road == i || w.road == j) v = &w;
-            const auto skip = [&](glm::dvec2 p) { return v && v->over(arcLength(roads[v->road], p)); };
+            const auto skip = [&](glm::dvec2 p) {
+                return std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const auto& deck) {
+                    return (deck.road == i || deck.road == j) && deck.over(arcLength(roads[deck.road], p));
+                });
+            };
             for (int guard = 0; guard < 16 && nodeOne(roads[i], roads[j], skip); ++guard) {
             }
         }

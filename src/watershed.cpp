@@ -47,11 +47,10 @@ void fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
             lower.weight += upper.weight;
         }
     }
-    const double outlet = grade * distance.back();
+    const double outlet = points.back().surface + grade * distance.back();
     for (const auto& block : blocks)
         for (auto i = block.first; i < block.past; ++i)
             points[i].surface = std::max(outlet, block.mean()) - grade * distance[i];
-    points.back().surface = 0.0;
 }
 
 std::optional<RiverSample> sampleReach(const RiverReach& reach, glm::dvec2 point) {
@@ -124,54 +123,70 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     return original <= 0.0 ? std::min(original, shaped) : shaped;
 }
 
-Watershed buildWatershed(const Island& land) {
-    constexpr int side = 169;
-    const double step = 2.64 * land.mainlandRadius() / (side - 1);
-    const auto at = [&](std::size_t i) {
-        return land.mainCentre() + (glm::dvec2(i % side, i / side) - double(side / 2)) * step;
-    };
-    std::vector<float> heights(std::size_t(side) * side);
-    for (std::size_t i = 0; i < heights.size(); ++i) heights[i] = float(land.height(at(i)));
-    const auto flow = town::drainHeightfield({side, side}, heights);
-    std::vector<std::size_t> best;
-    double bestScore = -std::numeric_limits<double>::infinity();
+namespace {
+
+struct DrainageGrid {
+    static constexpr int side = 169;
+    glm::dvec2 centre;
+    double step;
+    std::vector<float> heights;
+    town::Drainage flow;
+
+    glm::dvec2 at(std::size_t i) const {
+        return centre + (glm::dvec2(i % side, i / side) - double(side / 2)) * step;
+    }
+};
+
+struct Candidate {
+    double score;
+    std::vector<std::size_t> route;
+};
+
+std::vector<Candidate> coastalRoutes(const DrainageGrid& grid) {
+    const auto& heights = grid.heights;
+    const auto& flow = grid.flow;
+    std::vector<Candidate> candidates;
     for (std::size_t source = 0; source < heights.size(); ++source) {
-        if (heights[source] < 60.0f || heights[source] > 420.0f ||
-            flow.catchment[source] < 3 || flow.catchment[source] > 18 || glm::length(at(source)) < 11000.0)
-            continue;
+        if (heights[source] < 60.0f || heights[source] > 420.0f || flow.catchment[source] < 3 ||
+            flow.catchment[source] > 18 || glm::length(grid.at(source)) < 11000.0) continue;
         std::vector<std::size_t> route;
         auto i = source;
         double climb = 0.0;
         for (; i != town::Drainage::kOutlet && heights[i] > 0.0f && route.size() < 100; i = flow.downstream[i]) {
-            if (glm::length(at(i)) < 11000.0) break;
+            if (glm::length(grid.at(i)) < 11000.0 || flow.spill[i] - heights[i] > 11.0f) break;
             if (!route.empty()) climb += std::max(0.0f, heights[i] - heights[route.back()]);
             route.push_back(i);
         }
         if (i == town::Drainage::kOutlet || heights[i] > 0.0f || route.size() < 18 || climb > 24.0) continue;
         const double score = double(route.size()) + 8.0 * std::log(double(flow.catchment[route.back()])) - 2.0 * climb;
-        if (score <= bestScore) continue;
-        bestScore = score;
         route.push_back(i);
-        best = std::move(route);
+        candidates.push_back({score, std::move(route)});
     }
-    if (best.empty()) return Watershed{};
+    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.score > b.score; });
+    return candidates;
+}
 
-                                                                         
-                                                                         
-    const std::size_t n = best.size();
-    std::vector<RiverPoint> nodes(n);
-    auto dry = at(best[n - 2]), wet = at(best.back());
+RiverPoint seaOutlet(const Island& land, glm::dvec2 dry, glm::dvec2 wet, double width) {
+    const auto direction = glm::normalize(wet - dry);
     for (int k = 0; k < 18; ++k) {
         const auto mid = glm::mix(dry, wet, 0.5);
         (land.shore(mid) > 0.0 ? dry : wet) = mid;
     }
-    const auto outletDirection = glm::normalize(at(best.back()) - at(best[n - 2]));
-    nodes.back() = {wet + 18.0 * outletDirection, 0.0, 24.0};
-    for (std::size_t k = n - 1; k-- > 0;) {
-        const auto p = at(best[k]);
-        const double width = std::clamp(4.0 + 1.45 * std::sqrt(double(flow.catchment[best[k]])), 7.0, 24.0);
+    return {wet + 18.0 * direction, 0.0, width};
+}
+
+void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<RiverPoint>>& joins,
+                const Island& land, const DrainageGrid& grid, std::span<const std::size_t> route, RiverPoint outlet) {
+    const bool mainChannel = network.empty();
+    const auto& heights = grid.heights;
+    const auto& flow = grid.flow;
+    std::vector<RiverPoint> nodes(route.size());
+    nodes.back() = outlet;
+    for (std::size_t k = nodes.size() - 1; k-- > 0;) {
+        const auto p = grid.at(route[k]);
+        const double width = std::clamp(4.0 + 1.45 * std::sqrt(double(flow.catchment[route[k]])), 7.0, outlet.halfWidth);
         const double distance = glm::distance(p, nodes[k + 1].position);
-        const double height = std::max(nodes[k + 1].surface + distance * 0.00055, double(heights[best[k]]) - 0.7);
+        const double height = std::max(nodes[k + 1].surface + distance * 0.00055, double(heights[route[k]]) - 0.7);
         nodes[k] = {p, height, width};
     }
 
@@ -188,12 +203,13 @@ Watershed buildWatershed(const Island& land) {
         previous = next;
     };
     for (std::size_t k = 1; k + 1 < nodes.size(); ++k) {
-        append(interpolate(nodes[k - 1], nodes[k], 0.86), best[k], 0);
-        append(interpolate(nodes[k], nodes[k + 1], 0.14), best[k], 1);
+        append(interpolate(nodes[k - 1], nodes[k], 0.86), route[k], 0);
+        append(interpolate(nodes[k], nodes[k + 1], 0.14), route[k], 1);
     }
-    append(nodes.back(), best.back(), 2);
+    append(nodes.back(), route.back(), 2);
     std::vector<RiverPoint> refined{river.front().from};
     std::vector<std::uint64_t> ids;
+    double arc = 0.0;
     for (const auto& r : river) {
         const auto axis = r.to.position - r.from.position;
         const double length = glm::length(axis);
@@ -204,22 +220,68 @@ Watershed buildWatershed(const Island& land) {
             RiverPoint p = interpolate(r.from, r.to, t);
             if (k < parts && land.shore(p.position) > 160.0) {
                 const auto centre = p.position;
-                double bestHeight = land.height(centre);
-                for (const double offset : {-24.0, -12.0, 12.0, 24.0}) {
+                const double grade = std::abs(r.from.surface - r.to.surface) / length;
+                const double room = mainChannel ? 0.0 : 1.0 - glm::smoothstep(0.005, 0.035, grade);
+                const double swing = 15.0 * room * std::sin((arc + t * length) / 170.0);
+                double bestHeight = land.height(centre) + 0.06 * std::abs(swing);
+                for (const double offset : {-36.0, -24.0, -12.0, 12.0, 24.0, 36.0}) {
+                    if (std::abs(offset) > 24.0 + 12.0 * room) continue;
                     const auto q = centre + side * offset;
-                    const double score = land.height(q) + 0.05 * std::abs(offset);
+                    const double score = land.height(q) + 0.05 * std::abs(offset) + 0.06 * room * std::abs(offset - swing);
                     if (score < bestHeight) bestHeight = score, p.position = q;
                 }
             }
             refined.push_back(p);
             ids.push_back(rng::hash(r.id, k));
         }
+        arc += length;
     }
     fitWaterLevels(refined, land);
-    river.clear();
     for (std::size_t i = 1; i < refined.size(); ++i)
-        river.push_back({ids[i - 1], refined[i - 1], refined[i]});
-    return Watershed(std::move(river));
+        network.push_back({ids[i - 1], refined[i - 1], refined[i]});
+
+    // Attach tributaries to a vertex of the rounded channel and reuse its exact water level.
+    std::size_t nearest = 0;
+    for (std::size_t k = 0; k + 1 < route.size(); ++k) {
+        const auto p = grid.at(route[k]);
+        while (nearest + 2 < refined.size() &&
+               glm::distance(p, refined[nearest + 1].position) < glm::distance(p, refined[nearest].position)) ++nearest;
+        joins[route[k]] = refined[nearest];
+    }
+}
+
+} // namespace
+
+Watershed buildWatershed(const Island& land) {
+    constexpr int side = DrainageGrid::side;
+    DrainageGrid grid{land.mainCentre(), 2.64 * land.mainlandRadius() / (side - 1),
+                      std::vector<float>(std::size_t(side) * side), {}};
+    for (std::size_t i = 0; i < grid.heights.size(); ++i) grid.heights[i] = float(land.height(grid.at(i)));
+    grid.flow = town::drainHeightfield({side, side}, grid.heights);
+    const auto candidates = coastalRoutes(grid);
+    std::vector<RiverReach> reaches;
+    std::vector<std::optional<RiverPoint>> joins(grid.heights.size());
+    std::vector<glm::dvec2> mouths;
+    std::size_t tributaries = 0;
+    for (const auto& candidate : candidates) {
+        auto route = std::span(candidate.route);
+        const auto shared = std::find_if(route.begin(), route.end() - 1, [&](auto cell) { return joins[cell].has_value(); });
+        if (shared != route.end() - 1) {
+            const auto length = std::size_t(shared - route.begin());
+            if (length < 8 || tributaries >= 10 || grid.heights[route.front()] < joins[*shared]->surface + 3.0) continue;
+            addChannel(reaches, joins, land, grid, route.first(length + 1), *joins[*shared]);
+            ++tributaries;
+            continue;
+        }
+        if (mouths.size() >= 5) continue;
+        const double area = double(grid.flow.catchment[route[route.size() - 2]]);
+        const double width = reaches.empty() ? 24.0 : std::clamp(4.0 + 1.45 * std::sqrt(area), 7.0, 24.0);
+        const auto outlet = seaOutlet(land, grid.at(route[route.size() - 2]), grid.at(route.back()), width);
+        if (std::any_of(mouths.begin(), mouths.end(), [&](auto at) { return glm::distance(at, outlet.position) < 4200.0; })) continue;
+        addChannel(reaches, joins, land, grid, route, outlet);
+        mouths.push_back(outlet.position);
+    }
+    return Watershed(std::move(reaches));
 }
 
 Watershed addInlandWater(const Island& land) {

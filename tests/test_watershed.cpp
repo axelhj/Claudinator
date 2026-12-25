@@ -10,37 +10,61 @@
 #include <doctest.h>
 
 #include <cmath>
+#include <map>
 #include <unordered_set>
 
-TEST_CASE("watershed chooses a stable, connected course to sea") {
-    terrain::Island land(42);
-    land.placeMassif();
-    auto water = terrain::buildWatershed(land);
-    const auto again = terrain::buildWatershed(land);
-    const auto reaches = water.reaches();
-    REQUIRE(reaches.size() > 25);
-    REQUIRE(again.reaches().size() == reaches.size());
-    CHECK(land.shore(reaches.back().to.position) < 0.0);
-    CHECK(reaches.back().to.surface == 0.0);
-    CHECK(reaches.front().from.surface > 60.0);
-    std::unordered_set<std::uint64_t> ids;
-    for (std::size_t i = 0; i < reaches.size(); ++i) {
-        const auto& r = reaches[i];
-        CHECK(ids.insert(r.id).second);
-        CHECK(r.id == again.reaches()[i].id);
-        CHECK(r.from.position == again.reaches()[i].from.position);
-        CHECK(r.to.surface < r.from.surface);
-        CHECK(r.to.halfWidth >= r.from.halfWidth);
-        if (i + 1 == reaches.size()) continue;
-        CHECK(r.to.position == reaches[i + 1].from.position);
-        CHECK(r.to.surface == reaches[i + 1].from.surface);
-        CHECK(r.to.halfWidth == reaches[i + 1].from.halfWidth);
+TEST_CASE("watershed connects tributaries to independent coastal outlets") {
+    for (const auto seed : {42u, 43u}) {
+        CAPTURE(seed);
+        terrain::Island land(seed);
+        land.placeMassif();
+        auto water = terrain::buildWatershed(land);
+        const auto again = terrain::buildWatershed(land);
+        const auto reaches = water.reaches();
+        REQUIRE(reaches.size() > 25);
+        REQUIRE(again.reaches().size() == reaches.size());
+        CHECK(reaches.front().from.surface > 60.0);
+        using Position = std::pair<double, double>;
+        const auto key = [](glm::dvec2 p) { return Position{p.x, p.y}; };
+        std::map<Position, const terrain::RiverReach*> outgoing;
+        std::map<Position, std::size_t> incoming;
+        std::unordered_set<std::uint64_t> ids;
+        for (std::size_t i = 0; i < reaches.size(); ++i) {
+            const auto& r = reaches[i];
+            CHECK(ids.insert(r.id).second);
+            CHECK(outgoing.emplace(key(r.from.position), &r).second);
+            ++incoming[key(r.to.position)];
+            CHECK(r.id == again.reaches()[i].id);
+            CHECK(r.from.position == again.reaches()[i].from.position);
+            CHECK(r.to.position == again.reaches()[i].to.position);
+            CHECK(r.to.surface < r.from.surface);
+            CHECK(r.to.halfWidth >= r.from.halfWidth);
+        }
+        std::size_t outlets = 0, junctions = 0;
+        for (const auto& r : reaches) {
+            const auto next = outgoing.find(key(r.to.position));
+            if (next == outgoing.end()) {
+                CHECK(land.shore(r.to.position) < 0.0);
+                CHECK(r.to.surface == 0.0);
+                ++outlets;
+                continue;
+            }
+            CHECK(r.to.surface == next->second->from.surface);
+            CHECK(r.to.halfWidth == next->second->from.halfWidth);
+        }
+        for (const auto& [p, count] : incoming) {
+            if (count < 2) continue;
+            CHECK(outgoing.contains(p));
+            ++junctions;
+        }
+        CHECK(outlets >= 3);
+        CHECK(junctions >= 3);
+        const auto r = reaches[reaches.size() / 2];
+        land.setWatershed(std::move(water));
+        const auto mid = glm::mix(r.from.position, r.to.position, 0.5);
+        REQUIRE(land.nearRiver(mid));
+        CHECK(land.ground(mid) < glm::mix(r.from.surface, r.to.surface, 0.5));
     }
-    const auto r = reaches[reaches.size() / 2];
-    land.setWatershed(std::move(water));
-    const auto mid = glm::mix(r.from.position, r.to.position, 0.5);
-    REQUIRE(land.nearRiver(mid));
-    CHECK(land.ground(mid) < glm::mix(r.from.surface, r.to.surface, 0.5));
 }
 
 TEST_CASE("river bed and surface match across a cell seam") {
