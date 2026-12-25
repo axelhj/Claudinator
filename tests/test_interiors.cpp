@@ -251,3 +251,65 @@ TEST_CASE("each occupied building family has jumpable broken windows") {
         }
     }
 }
+
+TEST_CASE("tower shafts are continuous with clear landings on every occupied storey") {
+    using namespace gen;
+    for (int seed=0; seed<64; ++seed) {
+        Placement tower;
+        tower.type=BuildingType::HighRise;
+        tower.seed=seed;
+        const float span=seed%2 ? 7.55f : 16.f;
+        tower.lot={{-span,-span},{span,span}};
+        const auto p=*interiorPlan(tower,{0,0});
+        CAPTURE(seed);
+        REQUIRE(p.shaft);
+        REQUIRE(p.stairs);
+        CHECK(p.stairs->size().y>=5.5f);
+        const auto& s=*p.shaft;
+        const auto& t=*p.stairs;
+        CHECK((t.max.x<s.min.x || s.max.x<t.min.x || t.max.y<s.min.y || s.max.y<t.min.y));
+        const auto shell=interiorShell(p);
+        for (int i=0; i<int(p.floors.size()); ++i) {
+            const auto& f=p.floors[std::size_t(i)];
+            CHECK(glm::all(glm::greaterThanEqual(f.bounds.size(),glm::vec2(12.99f))));
+            const auto a=p.liftAt(i);
+            CHECK(a.z>s.max.y+.6f);
+            CHECK(a.z<f.bounds.max.y-1.f);
+            const auto contains=[&](glm::vec3 local) {
+                const auto point=p.world(local);
+                const auto origin=grid::cellOrigin(shell.collision.cell);
+                return std::any_of(shell.collision.boxes.begin(),shell.collision.boxes.end(),[&](const auto& box) {
+                    const glm::vec3 d=glm::vec3(point-glm::dvec3(origin.x,0,origin.y))-box.centre;
+                    return glm::all(glm::lessThan(glm::abs(d),box.half));
+                });
+            };
+            CHECK(contains({s.centre().x,a.y+1.f,s.centre().y}));
+            CHECK_FALSE(contains(a+glm::vec3(0,1,0)));
+        }
+    }
+}
+
+TEST_CASE("a player climbs both legs of a return stair through the enclosed landing") {
+    auto p=sample(gen::BuildingType::HighRise,0);
+    for (int i=1; !p.switchback && i<24; ++i) p=sample(gen::BuildingType::HighRise,i);
+    REQUIRE(p.switchback);
+    const auto& s=*p.stairs;
+    const auto geometry=gen::interiorShell(p);
+    phys::World world;
+    const auto ids=world.addStatic(geometry.collision);
+    const float x=s.min.x+s.size().x*.25f;
+    phys::Player player(world,p.world({x,p.door.y+.03f,s.min.y-.55f}));
+    const auto walk=[&](glm::vec2 move, auto done) {
+        for (int i=0; i<550; ++i) {
+            player.step({.move=move,.walk=true},phys::World::kStep);
+            world.step();
+            if (done(p.local(player.position()))) return true;
+        }
+        return false;
+    };
+    REQUIRE(walk({0,1},[&](glm::vec3 at){return at.z>s.max.y-.62f;}));
+    REQUIRE(walk({1,0},[&](glm::vec3 at){return at.x>s.centre().x+s.size().x*.24f;}));
+    REQUIRE(walk({0,-1},[&](glm::vec3 at){return at.z<s.min.y-.45f;}));
+    CHECK(player.feet().y==doctest::Approx(p.floors[1].base).epsilon(.02));
+    world.remove(ids);
+}

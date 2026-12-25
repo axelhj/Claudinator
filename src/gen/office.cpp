@@ -164,7 +164,7 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
             m.surface = part.finish;
             m.box((b.min+b.max)*.5f,(b.max-b.min)*.5f);
         }
-        const auto unit = roofUnit(p.box,H);
+        const auto unit = roofUnit(p.box,stairs,H);
         hvacUnit(m, {(unit.min.x+unit.max.x)*.5f,(unit.min.z+unit.max.z)*.5f}, {1.25f,.85f}, H, lod);
     } else {
         Rng r(rng::hash(p.seed, 77));

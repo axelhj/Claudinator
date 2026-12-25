@@ -36,7 +36,7 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     switch (t) {
         case BuildingType::Office: fw = r.uniform(0.55f, 0.9f), fd = r.uniform(0.5f, 0.85f), set = r.uniform(2.0f, 8.0f); break;
         case BuildingType::Warehouse: fw = r.uniform(0.65f, 0.95f), fd = r.uniform(0.6f, 0.9f), set = r.uniform(3.0f, 8.0f); break;
-        case BuildingType::HighRise: fw = r.uniform(0.8f, 1.0f), fd = r.uniform(0.8f, 1.0f), set = r.uniform(1.6f, 3.6f); break;
+        case BuildingType::HighRise: fw = r.uniform(.92f,.99f), fd = r.uniform(.91f,.99f), set = r.uniform(.85f,2.f); break;
         case BuildingType::Loft: fw = r.uniform(0.85f, 1.0f), fd = r.uniform(0.7f, 0.95f), set = r.uniform(1.9f, 3.4f); break;
         default: return plot;
     }
@@ -228,6 +228,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             sample = 0.25f + 0.5f * float(half);
         }
         p.type = pickType(sample, mix);
+        // Keep shallow or narrow infill parcels for low and mid-rise buildings.
+        if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
+            p.type = BuildingType::Loft;
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
         p.lot = buildingLot(p.type, {-half, half}, r);

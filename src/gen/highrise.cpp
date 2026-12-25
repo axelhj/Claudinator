@@ -9,7 +9,7 @@
 namespace gen {
 namespace {
 
-constexpr float kMinTower = 9.0f;                            
+constexpr float kMinTower = 13.0f;
 
 const Surface kPlant{Material::CorrugatedSteel, {0.75f, 0.76f, 0.78f}};
 const Surface kMetal{Material::Aluminum, {0.8f, 0.82f, 0.85f}};
@@ -75,16 +75,20 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     HighRiseParams p;
     p.seed = seed;
     p.front = front;
-    p.box = lot.inset(r.uniform(0.5f, 1.5f));
+    p.box = lot.inset(r.uniform(.48f, .93f));
     p.podium = r.chance(0.65f);
     p.towerInset = p.podium ? r.uniform(1.5f, 3.0f) : 0.0f;
-    p.floors = r.range(9, 22);
+    const float narrow = std::min(p.box.size().x,p.box.size().y);
+    p.towerInset = std::min(p.towerInset,std::max(0.f,(narrow-kMinTower)*.5f));
+    if (p.towerInset < .7f) p.podium = false, p.towerInset = 0.f;
+    p.floors = r.range(12, 27);
     const auto form = rng::hash(p.seed,0xA110)%6;
-    if (form == 0 && std::min(p.box.size().x,p.box.size().y) > 18.f) p.floors += 28;
-    if (form == 3 && std::min(p.box.size().x,p.box.size().y)>22.f) p.floors += 15;
+    if (form == 0 && narrow > 18.f) p.floors += narrow > 23.f ? 39 : 24;
+    if (form == 3 && narrow > 20.f) p.floors += 19;
+    if (form == 5 && narrow > 17.f) p.floors += 8;
     p.tiers = r.range(1, 3);
     if (form == 1 || form == 2) p.tiers = 3;
-    p.setback = r.uniform(1.5f, 3.0f);
+    p.setback = r.uniform(1.15f, 2.45f);
 
     FacadeSpec& pf = p.podiumFacade;
     pf.floors = r.range(2, 4);
@@ -190,7 +194,23 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
             for (float y = section.base+section.facade.groundHeight; y < top-.5f; y += 4*section.facade.floorHeight)
                 m.trimBand(box.min,box.max,y-.24f,y,.28f);
         }
-        if (p.seed%4==2 || p.seed%4==3) {
+        const auto form = rng::hash(p.seed,0xA110)%6;
+        if (form==4 && lod<2 && (!p.podium || i)) {
+            // Alternating corner balconies with inset metal balustrades.
+            const auto& f = section.facade;
+            for (const Wall& wall : footprintWalls(section.box.min,section.box.max,section.base)) {
+                for (int j=1; j<f.floors; ++j) {
+                    const float h=f.groundHeight+(j-1)*f.floorHeight;
+                    const float start = (j/3)%2 ? .6f : wall.width*.57f;
+                    const float stop = start + wall.width*.37f;
+                    m.surface = {Material::TrimPaint,{.63f,.59f,.51f}};
+                    m.block(wall.frame,{{start,h-.18f},{stop,h}},.01f,1.05f);
+                    m.surface = {Material::Aluminum,{.18f,.22f,.26f}};
+                    m.block(wall.frame,{{start,h},{stop,h+.95f}},.95f,1.04f);
+                    for (float x : {start,stop-.08f}) m.block(wall.frame,{{x,h},{x+.08f,h+.95f}},.02f,.95f);
+                }
+            }
+        } else if (p.seed%4==2 || p.seed%4==3) {
             const auto& box=section.box;
             m.surface={Material::Aluminum,p.seed%2 ? glm::vec3(.87f,.52f,.23f) : glm::vec3(.12f,.25f,.34f)};
             for (const Wall& wall : footprintWalls(box.min,box.max,section.base)) {

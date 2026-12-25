@@ -25,16 +25,12 @@ int InteriorPlan::floorAt(float y) const {
 }
 
 glm::vec3 InteriorPlan::liftAt(int floor) const {
-    const auto& inner = floors.back().bounds;
+    const auto& inner = shaft.value();
     const float y = floor == 0 ? door.y : floors[std::size_t(floor)].base;
-    return {inner.min.x + 3.65f, y + .05f, inner.min.y + 1.55f};
+    return {inner.centre().x, y + .05f, inner.max.y + .96f};
 }
 
-void planInteriorCore(InteriorPlan& p) {
-    const auto& core = p.floors.back().bounds;
-    if (p.floors.size() > 1 && core.size().x > 4.0f && core.size().y > 5.0f) {
-        p.stairs = stairFootprint(core, p.use == InteriorUse::House, p.seed);
-    }
+static void planAtrium(InteriorPlan& p) {
     const auto& lobby = p.floors.front().bounds;
     const auto roll = rng::hash(p.seed, 0xA721) % 100;
     if ((p.use != InteriorUse::Office && p.use != InteriorUse::Tower) ||
@@ -52,19 +48,74 @@ void planInteriorCore(InteriorPlan& p) {
     }
 }
 
+static bool planLift(InteriorPlan& p, Footprint core) {
+    // All storeys share a solid shaft. Leave room for a player in front
+    // of the doors, including on the floors looking down into the atrium.
+    const auto mid=core.centre();
+    const float nearDoor=core.max.y-5.3f;
+    const float aisle=p.stairs->centre().x<mid.x ? 1.f : -1.f;
+    const float side=mid.x+aisle*(core.size().x*.31f);
+    for (float z : {nearDoor,mid.y-1.25f,core.min.y+2.f,mid.y+2.6f}) {
+        for (float x : {mid.x,mid.x+aisle*1.65f,side,mid.x-aisle*2.4f}) {
+            const Footprint box{{x-1.23f,z-1.25f},{x+1.23f,z+1.25f}};
+            const Footprint lobby{box.min-.38f,box.max+glm::vec2(.38f,1.98f)};
+            if (glm::any(glm::lessThan(lobby.min,core.min+.3f)) ||
+                glm::any(glm::greaterThan(lobby.max,core.max-.3f))) continue;
+            if (overlaps(lobby,{p.stairs->min-glm::vec2(.4f,1.1f),p.stairs->max+glm::vec2(.4f,1.1f)}) ||
+                (p.atrium && overlaps(lobby,{p.atrium->min-.68f,p.atrium->max+.68f}))) continue;
+            p.shaft=box;
+            return true;
+        }
+    }
+    return false;
+}
+
+void planInteriorCore(InteriorPlan& p) {
+    const auto& core = p.floors.back().bounds;
+    if (p.floors.size()<2 || core.size().x<=4.f || core.size().y<=5.f) return;
+    const bool home=p.use==InteriorUse::House;
+    const auto key=rng::hash(p.seed,0x71A2);
+    p.stairs=stairFootprint(core,home,p.seed);
+    p.switchback=(home || p.use==InteriorUse::Tower) && core.size().x>9.f &&
+                 core.size().y>8.5f && key%5 < (home ? 2 : 4);
+    p.reverse=home && !p.switchback && (key/5)%2;
+    p.enclosed=p.switchback || key/10%5 < (home ? 4 : 3);
+    if (p.switchback) {
+        const float width=home ? 2.52f : 3.08f;
+        const float length=home ? 4.1f : 5.78f;
+        const float offset=std::min(core.size().x*.16f,.67f+.39f*float(key/50%4));
+        const float x=p.stairs->centre().x < core.centre().x ? core.min.x+offset : core.max.x-offset-width;
+        const float z=core.min.y+1.52f+(core.size().y-length-2.55f)*(.18f+.3f*float(key/200%3));
+        p.stairs=Footprint{{x,z},{x+width,z+length}};
+    }
+    planAtrium(p);
+    if (p.use==InteriorUse::Tower && !planLift(p,core) && p.atrium) {
+        p.atrium.reset();
+        p.atriumStoreys=0;
+        planLift(p,core);
+    }
+}
+
 std::vector<InteriorPart> interiorStairs(const InteriorPlan& p, int from) {
     if (!p.stairs || from < 0 || from + 1 >= int(p.floors.size()) + int(p.roofParapet > 0)) return {};
     const auto& r = *p.stairs;
     const float y0 = from == 0 ? p.door.y : p.floors[std::size_t(from)].base;
     const float y1 = p.floors[std::size_t(from)].top;
-    const int steps = int(std::ceil((y1 - y0) / .163f));
     std::vector<InteriorPart> parts;
-    for (int i = 0; i < steps; ++i) {
-        const float z0 = glm::mix(r.min.y, r.max.y, float(i) / float(steps));
-        const float z1 = glm::mix(r.min.y, r.max.y, float(i + 1) / float(steps));
-        const float y = glm::mix(y0, y1, float(i + 1) / float(steps));
-        parts.push_back({{r.min.x, y - .18f, z0}, {r.max.x, y, z1}, wood});
-    }
+    const auto flight=[&](float left,float right,float a,float b,float low,float high) {
+        const int steps = int(std::ceil((high-low)/.163f));
+        for (int i=0; i<steps; ++i) {
+            const float z0=glm::mix(a,b,float(i)/steps), z1=glm::mix(a,b,float(i+1)/steps);
+            const float y=glm::mix(low,high,float(i+1)/steps);
+            parts.push_back({{left,y-.18f,std::min(z0,z1)},{right,y,std::max(z0,z1)},wood});
+        }
+    };
+    if (p.switchback) {
+        const float mid=(y0+y1)*.5f, z=r.max.y-1.19f, x=r.centre().x;
+        flight(r.min.x,x-.05f,r.min.y,z,y0,mid);
+        parts.push_back({{r.min.x,mid-.18f,z},{r.max.x,mid,r.max.y},wood});
+        flight(x+.05f,r.max.x,z,r.min.y,mid,y1);
+    } else flight(r.min.x,r.max.x,p.reverse?r.max.y:r.min.y,p.reverse?r.min.y:r.max.y,y0,y1);
     return parts;
 }
 
@@ -81,9 +132,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
             glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.012f)))) return;
         if ((p.stairs && overlaps(spot, {p.stairs->min - glm::vec2(.42f, 1.05f), p.stairs->max + glm::vec2(.42f, 1.05f)})) ||
             (p.atrium && index < p.atriumStoreys && overlaps(spot, {p.atrium->min - .35f, p.atrium->max + .35f}))) return;
-        if (p.use == InteriorUse::Tower &&
-            glm::distance(glm::clamp(glm::vec2(p.liftAt(index).x, p.liftAt(index).z), spot.min, spot.max),
-                          glm::vec2(p.liftAt(index).x, p.liftAt(index).z)) < 1.4f) return;
+        if (p.shaft && overlaps(spot,{p.shaft->min-.18f,p.shaft->max+glm::vec2(.18f,2.f)})) return;
         if (index == 0 && spot.min.x < p.door.x + .64f && spot.max.x > p.door.x - .64f && spot.max.y > b.max.y - 2.35f) return;
         out.parts.push_back({lo, hi, surface, solid});
     };

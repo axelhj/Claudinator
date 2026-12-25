@@ -35,6 +35,8 @@ struct InteriorPlan {
     int atriumStoreys = 0;
     float roofParapet = 0;
     std::vector<BrokenPane> broken{};
+    std::optional<Footprint> shaft{};
+    bool switchback=false, reverse=false, enclosed=false;
     bool breakWindow(glm::dvec3 hit);
     int floorAt(float localY) const;
     glm::vec3 liftAt(int floor) const;

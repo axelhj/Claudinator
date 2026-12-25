@@ -40,10 +40,13 @@ vec3 grade(vec3 c) {
     float sky = smoothstep(0.47, 0.53, hue) * (1.0 - smoothstep(0.68, 0.75, hue));
     float warm = 1.0 - smoothstep(0.05, 0.12, min(hue, 1.0 - hue));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, 1.24 - 0.25 * foliage - 0.31 * sky + 0.04 * warm);
+    // Retain blue skies. Compress strong colours more gently in shade.
+    float vivid = smoothstep(0.08, 0.48, chroma);
+    float strength = 1.06 - 0.17 * foliage - 0.12 * sky + 0.015 * warm;
+    c = mix(vec3(l), c, strength - 0.075 * vivid);
     c = max(c, 0.0);
-    c *= mix(vec3(1.0), vec3(1.01, 1.02, 0.91), foliage * 0.7);
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);             
+    c *= mix(vec3(1.0), vec3(1.0, 1.01, 0.96), foliage * 0.5);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.36);
     float s = (1.0 - l) * (1.0 - l), h = l * l;
     c *= mix(vec3(1.0), vec3(0.9, 0.97, 1.1), s * 0.8) * mix(vec3(1.0), vec3(1.08, 1.02, 0.88), h * 0.8);
     return clamp(c, 0.0, 1.0);

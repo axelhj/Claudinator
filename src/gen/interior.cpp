@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/interior_core.hpp"
 
 #include "gen/windows.hpp"
 #include "gen/office_roof.hpp"
@@ -215,32 +216,12 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             const float h = f.top, top = h+p.roofParapet+.08f;
             for (const auto& part : roofEntry(*p.stairs,h))
                 block(part.bounds.min,part.bounds.max,guard,true,false);
-            const auto hvac = roofUnit(f.bounds,h);
+            const auto hvac = roofUnit(f.bounds,*p.stairs,h);
             block(hvac.min,hvac.max,guard,true,false);
             for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
             for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
         }
-        const auto steps = interiorStairs(p, int(i));
-        for (std::size_t k = 0; k < steps.size(); ++k) {
-            const auto& step = steps[k];
-            block(step.lo, step.hi, p.use == InteriorUse::House ? step.surface : slab);
-            for (float x : {step.lo.x+.045f,step.hi.x-.045f}) {
-                const float y = step.hi.y, z = (step.lo.z+step.hi.z)*.5f;
-                block({x-.04f,y-.29f,step.lo.z},{x+.04f,y+.06f,step.hi.z},guard,false);
-                if (k%4 == 0 || k+1 == steps.size())
-                    block({x-.024f,y,z-.024f},{x+.024f,y+.93f,z+.024f},guard,false);
-            }
-        }
-        if (!steps.empty()) {
-            const auto& stair = *p.stairs;
-            const float rise = steps.back().hi.y-y0, length = std::hypot(rise,stair.size().y);
-            const glm::vec3 run(0,rise/length,stair.size().y/length);
-            for (float x : {stair.min.x+.045f,stair.max.x-.045f}) {
-                const Frame rail{{x,y0+1.f,stair.min.y},run,{0,run.z,-run.y},{-1,0,0}};
-                m.surface = guard;
-                m.block(rail,{{0,-.04f},{length,.04f}},-.045f,.045f);
-            }
-        }
+        buildVerticalCore(m,p,int(i),y0,y1,std::abs(int(i)-detail)<=1,block);
         if (p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;
             for (const float x : {a.min.x, a.max.x}) {
@@ -262,13 +243,6 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         }
         if (std::abs(int(i) - detail) <= 1) {
             for (const auto& part : interiorLayout(p, int(i)).parts) block(part.lo, part.hi, part.surface, part.solid);
-            if (p.use == InteriorUse::Tower) {
-                const auto a = p.liftAt(int(i));
-                block({a.x - .73f, y0, a.z - .72f}, {a.x + .73f, y0 + 2.45f, a.z - .61f}, guard);
-                block({a.x - .7f, y0 + .02f, a.z - .6f}, {a.x + .7f, y0 + 2.2f, a.z - .56f}, slab, false);
-                block({a.x - .025f, y0 + .02f, a.z - .55f}, {a.x + .025f, y0 + 2.2f, a.z - .53f}, guard, false);
-                block({a.x + .76f, y0 + .98f, a.z - .66f}, {a.x + .87f, y0 + 1.19f, a.z - .53f}, light, false);
-            }
         }
         const auto walls = footprintWalls(f.bounds.min, f.bounds.max, f.base);
         for (int face = 0; face < 4; ++face) {
