@@ -261,7 +261,7 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
             if (best.segment) joins.push_back(best);
         }
         std::stable_sort(joins.begin(), joins.end(), [](const Join& x, const Join& y) { return x.distance < y.distance; });
-        const auto clear = [&](const std::vector<glm::dvec2>& path) {
+        const auto clear = [&](const std::vector<glm::dvec2>& path, double slope) {
             for (std::size_t i = 1; i < path.size(); ++i) {
                 const auto p = path[i - 1], q = path[i];
                 const int parts = std::max(1, int(std::ceil(glm::distance(p, q) / 8.0)));
@@ -271,26 +271,47 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
                     const auto at = glm::mix(p, q, double(k) / parts);
                     const double h = roadHeight(land, at);
                     if (penalty(at) > 0.0 || land.shore(at) < 0.0 ||
-                        (length > .01 && std::abs(h - last) > .12 * length)) return false;
+                        (length > .01 && std::abs(h - last) > slope * length)) return false;
                     last = h;
                 }
             }
             return true;
         };
-        for (const Join& j : joins) {
-            auto& pts = net.roads[j.road].pts;
-            const auto first = pts[j.segment - 1], last = pts[j.segment];
-            const bool snapFirst = glm::distance(j.at, first) < kSnap, snapLast = glm::distance(j.at, last) < kSnap;
-            const auto at = snapFirst ? first : snapLast ? last : j.at;
-            std::vector<glm::dvec2> path{at, behind};
-            if (!clear(path)) path = routeOverLand(land, at, behind, penalty, .10);
-            if (path.size() < 2 || !clear(path)) continue;
-            if (!snapFirst && !snapLast) pts.insert(pts.begin() + std::ptrdiff_t(j.segment), at);
-            path.push_back(gate);
-            Road road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)};
-            road.town = -1;
-            net.roads.push_back(std::move(road));
-            break;
+        bool linked = false;
+        // The grade fitter can level short, dry rises on approaches that have no gentle alignment.
+        for (const double slope : {0.12, 0.18}) {
+            for (const Join& j : joins) {
+                auto& pts = net.roads[j.road].pts;
+                const auto first = pts[j.segment - 1], last = pts[j.segment];
+                const bool snapFirst = glm::distance(j.at, first) < kSnap, snapLast = glm::distance(j.at, last) < kSnap;
+                const auto at = snapFirst ? first : snapLast ? last : j.at;
+                std::vector<glm::dvec2> path{at, behind};
+                if (!clear(path, slope)) path = routeOverLand(land, at, behind, penalty, .10);
+                if ((path.size() < 2 || !clear(path, slope)) && slope > 0.12) {
+                    const auto axis = behind - at;
+                    const double length = glm::length(axis);
+                    const glm::dvec2 side(-axis.y, axis.x);
+                    const int parts = std::max(2, int(std::ceil(length / 45.0)));
+                    for (const double bend : {0.35, -0.35, 0.55, -0.55, 0.70, -0.70}) {
+                        path = {at};
+                        for (int k = 1; k < parts; ++k) {
+                            const double t = double(k) / parts;
+                            path.push_back(at + t * axis + (4.0 * t * (1.0 - t) * bend) * side);
+                        }
+                        path.push_back(behind);
+                        if (clear(path, slope)) break;
+                    }
+                }
+                if (path.size() < 2 || !clear(path, slope)) continue;
+                if (!snapFirst && !snapLast) pts.insert(pts.begin() + std::ptrdiff_t(j.segment), at);
+                path.push_back(gate);
+                Road road{RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(path)};
+                road.town = -1;
+                net.roads.push_back(std::move(road));
+                linked = true;
+                break;
+            }
+            if (linked) break;
         }
     }
 }

@@ -297,9 +297,11 @@ const CityPlan& defaultCityPlan() {
 float MetroLayout::builtCoverage(glm::dvec2 p) const {
     const auto* district = tile(layoutAt(p));
     if (!district) return 0;
-    float cover = urbanCoverage(seed_, metros_[district->metro].areas, p);
+    const auto& metro = metros_[district->metro];
+    const float cover = urbanCoverage(seed_, metro.areas, p);
     if (cover <= 0) return 0;
     const auto cell = layoutAt(p);
+    float fringe = 1.0f;
     for (int z = -1; z <= 1; ++z) for (int x = -1; x <= 1; ++x) {
         const auto neighbour = cell + glm::ivec2(x, z);
         const auto* owner = tile(neighbour);
@@ -308,9 +310,15 @@ float MetroLayout::builtCoverage(glm::dvec2 p) const {
         const glm::dvec2 offset(random.uniform(-.05f, .05f), random.uniform(-.05f, .05f));
         const auto centre = layoutCentre(neighbour) + offset * kLayoutSize;
         const double edge = glm::distance(p, centre) - kLayoutSize * random.uniform(.85f, .95f);
-        cover *= float(glm::smoothstep(0.0, 180.0, edge));
+        fringe *= float(glm::smoothstep(0.0, 180.0, edge));
     }
-    return cover;
+    if (district->use == District::Downtown) {
+        const auto local = glm::abs(p - layoutCentre(cell));
+        const double edge = kLayoutSize * 0.5 - std::max(local.x, local.y);
+        const double core = 1.0 - glm::smoothstep(0.16, 0.48, glm::distance(p, metro.centre) / kLayoutSize);
+        fringe = glm::mix(fringe, 1.0f, float(core * glm::smoothstep(0.0, 180.0, edge)));
+    }
+    return cover * fringe;
 }
 
 void MetroLayout::append(MetroLayout other) {

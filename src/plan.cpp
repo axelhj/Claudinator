@@ -141,6 +141,9 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     if (frame.home()) settleDeadEnds(roads_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
+    island_.carve({});
+    gradeRailway(rail_, island_, roads_);
+    island_.carve(railCut(rail_));
     {
         RoadComponents network(roads_);
         std::unordered_set<std::size_t> access{network.root(0), mainlandBackbone(roads_, network)};

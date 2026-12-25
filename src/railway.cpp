@@ -23,7 +23,6 @@ double angleBetween(double a, double b) {
     return std::min(d, kTwoPi - d);
 }
 
-                                                                                       
 std::vector<glm::dvec2> resample(const std::vector<glm::dvec2>& loop, double step, double& actual) {
     std::vector<double> arc{0.0};
     for (std::size_t i = 0; i < loop.size(); ++i) arc.push_back(arc.back() + glm::length(loop[(i + 1) % loop.size()] - loop[i]));
@@ -41,7 +40,6 @@ std::vector<glm::dvec2> resample(const std::vector<glm::dvec2>& loop, double ste
     return out;
 }
 
-                                                                           
 template <typename T>
 void blur(std::vector<T>& v, int w, int passes) {
     const int n = int(v.size());
@@ -185,7 +183,6 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         return lo > 3.0 && hi - lo < 16.0;
     };
 
-                                                                                                
     struct Way {
         glm::dvec2 p{0.0};
         double angle = 0.0;
@@ -229,7 +226,6 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
     }
     std::sort(ways.begin(), ways.end(), [](const Way& a, const Way& b) { return a.angle < b.angle; });
 
-                                                                                         
     std::unordered_set<std::uint64_t> roadCells;
     const auto roadCell = [](glm::dvec2 p) { return grid::pack(int(std::floor(p.x / kRoutePitch)), int(std::floor(p.y / kRoutePitch))); };
     for (const Road& r : roads.roads)
@@ -243,8 +239,7 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         for (const Airfield& a : airfields) e += a.covers(p, 150.0) ? 60.0 : 0.0;
         return e;
     };
-                                                                                             
-                                                                               
+
     std::vector<glm::dvec2> line;
     const std::size_t count = ways.size();
     for (std::size_t i = 0; i < count;) {
@@ -264,7 +259,6 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         i = to;
     }
 
-                                                                       
     double fine = 10.0;
     std::vector<glm::dvec2> smooth = resample(line, fine, fine);
     blur(smooth, 20, 10);
@@ -279,7 +273,6 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
             for (int x = c0.x; x <= c1.x; ++x) rail.index[grid::key({x, z})].push_back(std::uint32_t(i));
     }
 
-                                                         
     for (const Way& w : ways) {
         if (w.town < 0) continue;
         std::size_t best = 0;
@@ -288,7 +281,7 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
         const glm::dvec2 d = rail.dir(double(best) * rail.step), toTown = towns[std::size_t(w.town)].centre - rail.pts[best];
         rail.stations.push_back({double(best) * rail.step, w.town, glm::dot(toTown, glm::dvec2(-d.y, d.x)) >= 0.0 ? 1 : -1});
     }
-                                                                                                    
+
     for (std::size_t t = 1; t < towns.size(); ++t) {
         if (!towns[t].village || towns[t].far) continue;
         std::size_t best = 0;
@@ -306,8 +299,13 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
     }
     std::sort(rail.stations.begin(), rail.stations.end(), [](const RailStation& a, const RailStation& b) { return a.s < b.s; });
 
-                                                                                           
-                                                                                             
+    gradeRailway(rail, island, roads);
+    return rail;
+}
+
+void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& roads) {
+    const std::size_t n = rail.pts.size();
+    if (n == 0) return;
     std::vector<double> base(n, -1e9), g(n);
     std::vector<std::uint8_t> forced(n, 0), overRoad(n, 0);
     rail.ground.resize(n);
@@ -353,8 +351,7 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
             for (std::size_t i = n; i-- > 0;) v[i] = sign * std::max(sign * v[i], sign * v[rail.next(i)] - drop);
         }
     };
-                                                                                              
-                                                                                                     
+
     std::vector<double> target(rail.ground.begin(), rail.ground.end());
     for (double& h : target) h = std::max(h, 0.0) + kRailBank;
     blur(target, 10, 3);
@@ -394,6 +391,5 @@ Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourh
     }
     for (std::size_t i = 0; i < n; ++i)                                                   
         if (!rail.bridge[i] && rail.bridge[(i + n - 1) % n] && (rail.bridge[rail.next(i)] || rail.bridge[(i + 2) % n])) rail.bridge[i] = 1;
-    return rail;
 }
 }                   

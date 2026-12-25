@@ -95,6 +95,7 @@ struct Railway {
 inline constexpr double kRailIndexReach = 64.0;
 
                                                                                           
+void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& roads);
 terrain::Cut railCut(const Railway& rail);
 
 Railway buildRailway(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,

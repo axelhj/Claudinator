@@ -149,8 +149,12 @@ void joinLooseEnds(RoadNet& net) {
 
 void settleDeadEnds(RoadNet& net) {
     std::vector<Road>& roads = net.roads;
-                                                                                            
-                                                                         
+    net.bounds.assign(roads.size(), {});
+    for (std::size_t i = 0; i < roads.size(); ++i)
+        for (const auto p : roads[i].pts) {
+            net.bounds[i].lo = glm::min(net.bounds[i].lo, p);
+            net.bounds[i].hi = glm::max(net.bounds[i].hi, p);
+        }
     for (int pass = 0; pass < 2; ++pass)
         for (std::size_t i = 0; i < roads.size(); ++i)
             while (roads[i].deadEnd && roads[i].pts.size() >= 3) {

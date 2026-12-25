@@ -18,7 +18,8 @@ float SignSpot::postBottom() const { return float(std::min(base, ground)) - 0.3f
 std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<SignSpot> out;
     const glm::dvec2 lo = grid::cellOrigin(cell) - 20.0, hi = grid::cellOrigin(cell) + grid::kCellSize + 20.0;
-    const auto& roads = plan.roads().roads;
+    const auto& net = plan.roads();
+    const auto& roads = net.roads;
     for (std::size_t ri = 0; ri < roads.size(); ++ri) {
         const town::Road& road = roads[ri];
         if (road.kind == town::RoadKind::Highway || road.pts.size() < 2) continue;
@@ -52,10 +53,25 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             const glm::dvec2 on = a + dir * (c.s - at[i - 1]);
             const glm::dvec2 p = on + right * (offset * c.side);
             if (!(grid::cellAt(p.x, p.y) == cell)) continue;
+            const double road0 = !road.grade ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
+            bool blocksRoad = false;
+            for (std::size_t other = 0; other < roads.size() && !blocksRoad; ++other) {
+                if (other == ri) continue;
+                const auto& crossing = roads[other];
+                const double clearance = crossing.width * 0.5 + 0.6;
+                if (!net.near(other, p, clearance)) continue;
+                for (std::size_t k = 1; k < crossing.pts.size(); ++k) {
+                    if (town::segmentDistance(p, crossing.pts[k - 1], crossing.pts[k]) >= clearance) continue;
+                    if (std::abs(town::surfaceHeight(plan.island(), net, int(other), p) - road0) < 3.0) {
+                        blocksRoad = true;
+                        break;
+                    }
+                }
+            }
+            if (blocksRoad) continue;
             SignSpot s;
             s.pos = p;
             s.face = -dir * double(c.side);                                            
-            const double road0 = !road.grade ? roadHeight(plan.island(), on) : road.gradeAt(c.s);
             s.base = road0 + (road.sidewalk > 0.0 ? kKerbHeight : 0.0);
             s.ground = plan.island().ground(p);
             const std::uint64_t h = rng::hash(plan.seed(), kSalt, ri, c.key, 0x51);
