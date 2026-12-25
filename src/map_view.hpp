@@ -267,8 +267,18 @@ public:
         }
         if (nearest > edge && nearest < kLandmarkRange)
             airportMarker(dl, screen(player + direction * (edge / nearest)));
-        if (pin_ && glm::distance(*pin_, player) <= edge)
-            drawPin(dl, screen(*pin_), 0.8f);
+        if (pin_) {
+            const auto delta = *pin_ - player;
+            const double distance = glm::length(delta);
+            if (distance <= edge) {
+                drawPin(dl, screen(*pin_), 0.8f);
+            } else {
+                const auto bearing = delta / distance;
+                const glm::vec2 direction(glm::dot(bearing, right), -glm::dot(bearing, fwd));
+                const ImVec2 rim(c.x + direction.x * (r - 10.0f), c.y + direction.y * (r - 10.0f));
+                hud::arrow(dl, rim, direction, 7.0f, kPinColour);
+            }
+        }
     }
 
 private:
@@ -280,6 +290,7 @@ private:
     std::optional<glm::dvec2> pin_;
     bool pinClick_ = false;
     static constexpr float kPinDragThreshold = 4.0f;
+    static constexpr ImU32 kPinColour = IM_COL32(198, 104, 255, 255);
 
     static void drawPin(ImDrawList* dl, ImVec2 p, float scale) {
         ImVec2 points[12];
@@ -293,7 +304,7 @@ private:
             points[i++] = corner(6.0f, -2.35f);
             points[i++] = corner(6.0f, 2.35f);
         }
-        dl->AddConcavePolyFilled(points, 12, IM_COL32(198, 104, 255, 255));
+        dl->AddConcavePolyFilled(points, 12, kPinColour);
         dl->AddPolyline(points, 12, IM_COL32(58, 21, 86, 255), ImDrawFlags_Closed, 1.0f);
     }
 
