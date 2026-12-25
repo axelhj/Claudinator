@@ -109,14 +109,16 @@ private:
     JPH::BodyID body_;
     JPH::Ref<JPH::VehicleConstraint> constraint_;
     Pose prev_, cur_;
-    void setGrip(int wheel, float scale);
+    void configureTireFriction();
+    void setGrip(int wheel, float scale, bool surfaceChanged = false);
+    void setLongitudinalGrip(int wheel);
     void trip();
     float landed_ = 0.0f;                                
     std::array<float, 4> suspension_{0.3f, 0.3f, 0.3f, 0.3f};                        
     float tripped_ = 0.0f;                          
     int trips_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
-    bool serviceBrake_ = false;
+    bool serviceBrake_ = false, paved_ = true;
     KeyboardSteering roadKeys_;
     float held_ = 0.0f, heldSide_ = 0.0f;
     SteeringAuthority steeringAuthority_;

@@ -1,5 +1,6 @@
 #include "cars.hpp"
 #include "vehicle_test.hpp"
+#include "steering_scenarios.hpp"
 
 #include <doctest.h>
 
@@ -327,4 +328,36 @@ TEST_CASE("vehicle: landing sideways skids instead of tripping; I flips an upset
     run(w, upset, {}, 3.0f);
     MESSAGE("flipped: up " << glm::vec3(upset.body(1.0f)[1]).y);
     CHECK(glm::vec3(upset.body(1.0f)[1]).y > 0.95f);
+}
+
+TEST_CASE("vehicle: dry tires share their grip between cornering and braking") {
+    const auto turn = [](bool asphalt, bool brake) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0.0, .3, 0.0}, 0.0f);
+        steering_test::accelerate(world, car, 60.0f / 3.6f);
+
+        glm::vec2 acceleration(0.0f);
+        for (int tick = 1; tick <= 24; ++tick) {
+            const auto before = car.velocity();
+            steering_test::step(world, car, {.steer = 1.0f, .keys = true, .brake = brake && tick >= 15, .asphalt = asphalt});
+            if (tick >= 19) {
+                const auto after = car.velocity();
+                const glm::vec2 forward = glm::normalize(glm::vec2(before.x, before.z));
+                const glm::vec2 delta(after.x - before.x, after.z - before.z);
+                const float sample = 1.0f / (6.0f * phys::World::kStep * 9.81f);
+                acceleration += glm::vec2(-glm::dot(delta, forward), glm::dot(delta, glm::vec2(-forward.y, forward.x))) * sample;
+            }
+        }
+        return acceleration;
+    };
+    const auto coast = turn(true, false);
+    const auto braking = turn(true, true);
+    const auto loose = turn(false, true);
+    CHECK(coast.y > 1.0f);
+    CHECK(braking.x > .95f);
+    CHECK(braking.y > .7f);
+    CHECK(braking.y < coast.y);
+    CHECK(glm::length(braking) < 1.55f);
+    CHECK(glm::length(loose) < glm::length(braking) - .08f);
 }

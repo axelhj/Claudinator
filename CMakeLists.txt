@@ -133,7 +133,7 @@ town_options(town_shader_source)
 
 add_library(townlib STATIC
     src/shipping.cpp src/boats.cpp
-    src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_steering.cpp
+    src/boat_physics.cpp src/map_image.cpp src/physics.cpp src/player.cpp src/vehicle.cpp src/vehicle_steering.cpp src/vehicle_tires.cpp
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_population.cpp src/aircraft.cpp src/planes.cpp src/trains.cpp

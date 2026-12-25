@@ -38,17 +38,6 @@ constexpr float kLanded = 0.3f;
                                                                                             
                                                                                               
                                                                                
-constexpr float kFrontGrip = 1.63f, kRearGrip = 1.65f;
-constexpr std::pair<float, float> kSlipCurve[] = {{0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}};
-
-void longitudinalGrip(JPH::WheelSettingsWV& w, bool braking) {
-    w.mLongitudinalFriction.Clear();
-    w.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
-    w.mLongitudinalFriction.AddPoint(0.08f, braking ? 2.45f : 1.8f);
-    w.mLongitudinalFriction.AddPoint(0.25f, braking ? 2.05f : 1.4f);
-    w.mLongitudinalFriction.AddPoint(1.0f, braking ? 1.8f : 1.0f);
-}
-
 }              
 
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom) {
@@ -106,7 +95,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
         w->mMaxSteerAngle = i < 2 ? kMaxSteer : 0.0f;
         w->mMaxBrakeTorque = spec.mass * 9.81f * spec.wheelR * 0.55f;
         w->mMaxHandBrakeTorque = i < 2 ? 0.0f : 4000.0f;
-        longitudinalGrip(*w, false);
+        setLongitudinalGrip(i);
         vehicle.mWheels.push_back(w);
         grip_[std::size_t(i)] = 0.0f;
         setGrip(i, 1.0f);
@@ -137,6 +126,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
 
     JPH::Body* b = world.system().GetBodyLockInterfaceNoLock().TryGetBody(body_);
     constraint_ = new JPH::VehicleConstraint(*b, vehicle);
+    configureTireFriction();
     constraint_->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(layers::kWheel));
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);
@@ -174,12 +164,12 @@ int Vehicle::wheelsOnGround() const {
 
 void Vehicle::drive(const DriveInput& in, float dt) {
     const float speed = forwardSpeed();
+    const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
     if (forward * speed < 0.0f && std::abs(speed) > 1.0f) forward = 0.0f, brake = 1.0f;                           
     if (serviceBrake_ != (brake > 0.0f)) {
         serviceBrake_ = brake > 0.0f;
-        for (std::size_t i = 0; i < wheelSettings_.size(); ++i)
-            if (!flat_[i]) longitudinalGrip(*wheelSettings_[i], serviceBrake_);
+        for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
                                                                              
                                            
@@ -242,7 +232,7 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float push = in.asphalt ? 1.0f : 1.0f - 0.35f * smooth((std::abs(speed) - 14.0f) / 32.0f);
     const float power = in.asphalt ? 1.0f : 1.0f - 0.35f * std::max(forward, 0.0f) * std::abs(steer_) * smooth((std::abs(speed) - 4.0f) / 6.0f);
     const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
-    for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear);
+    for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
     load_ = std::abs(forward);
     if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
         world_.bodies().ActivateBody(body_);
@@ -361,31 +351,6 @@ bool Vehicle::flip() {
     world_.bodies().AddLinearAndAngularVelocity(body_, JPH::Vec3(0.0f, hop, 0.0f), toJolt(axis * (angle / air)));
     world_.bodies().ActivateBody(body_);
     return true;
-}
-
-void Vehicle::setGrip(int wheel, float scale) {
-    const std::size_t i = std::size_t(wheel);
-    if (flat_[i] || std::abs(grip_[i] - scale) < 0.01f) return;
-    grip_[i] = scale;
-    const float peak = (wheel < 2 ? kFrontGrip : kRearGrip) * scale;
-    JPH::WheelSettingsWV& s = *wheelSettings_[i];
-    s.mLateralFriction.Clear();
-    for (const auto [deg, f] : kSlipCurve) s.mLateralFriction.AddPoint(deg, peak * f);
-}
-
-void Vehicle::puncture(int wheel) {
-    if (wheel < 0 || wheel > 3 || flat_[std::size_t(wheel)]) return;
-    flat_[std::size_t(wheel)] = true;
-                                                                                        
-    JPH::WheelSettingsWV& s = *wheelSettings_[std::size_t(wheel)];
-    s.mRadius = spec_.wheelR * kFlatRadius;
-    s.mLongitudinalFriction.Clear();
-    s.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
-    s.mLongitudinalFriction.AddPoint(0.1f, 0.5f);
-    s.mLateralFriction.Clear();
-    s.mLateralFriction.AddPoint(0.0f, 0.0f);
-    s.mLateralFriction.AddPoint(5.0f, 0.5f);
-    world_.bodies().ActivateBody(body_);
 }
 
 }                   
