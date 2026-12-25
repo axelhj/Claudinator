@@ -55,7 +55,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     continue;
                 uniforms.uPlantVisibility = shrub ? glm::vec2(320.0f, 450.0f) : glm::vec2(0.0f);
                 uniforms.uHiddenSlotCount = 0;
-                if (gen::isCar(group.model)) {
+                uniforms.uParkedCar = gen::isCar(group.model);
+                if (uniforms.uParkedCar) {
                     const auto groupOrigin = plant.origin;
                     for (const auto& hidden : hiddenCars) {
                         const auto slot = glm::vec3(hidden - groupOrigin);

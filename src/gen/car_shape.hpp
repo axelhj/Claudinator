@@ -77,8 +77,8 @@ Cabin cabinOf(const Shape& s);
 inline constexpr float kWheelTilt = 0.42f;                                                
                                                                                              
                                                             
-void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel);
+void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool detailed);
                                                                                      
-void addSteeringWheel(MeshBuilder& m);
+void addSteeringWheel(MeshBuilder& m, bool detailed = false);
 
 }                              

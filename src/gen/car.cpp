@@ -122,7 +122,7 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
     }
 }
 
-std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr);
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false);
 
 }              
 
@@ -137,18 +137,43 @@ CarSpec carSpec(Model m) {
                      (m == Model::Sedan || m == Model::Taxi) ? 308.0f : 220.0f),
             m == Model::Coupe ? 7000.0f : m == Model::BoxVan ? 5000.0f : m == Model::Van ? 5500.0f : 6500.0f,
             m == Model::Coupe ? .58f : m == Model::Suv ? 1.0f : m == Model::Van ? 1.25f : m == Model::BoxVan ? 1.85f : .72f, .012f,
-            m == Model::Sedan || m == Model::Taxi};
+            m == Model::Sedan || m == Model::Taxi, m};
+}
+
+std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
+    const Shape s = shapeOf(model);
+    std::array<std::vector<glm::vec3>, 3> parts;
+    const auto rectangle = [](auto& part, float halfWidth, float y, float z) {
+        part.push_back({halfWidth, y, z});
+        part.push_back({-halfWidth, y, z});
+    };
+    const float end = s.length * 0.5f - 0.03f;
+    for (const float z : {-end, s.blBase, 0.0f, s.wsBase, end}) {
+        const auto section = sectionAt(s, z);
+        rectangle(parts[0], section.halfWidth - 0.04f, bottom, z);
+        rectangle(parts[0], section.halfWidth - 0.065f, section.top - 0.025f, z);
+    }
+    for (const float z : {s.blBase + 0.06f, s.roofRear, s.roofFront, s.wsBase - 0.06f}) {
+        const auto section = sectionAt(s, z);
+        rectangle(parts[1], section.halfWidth - 0.18f, section.top - 0.06f, z);
+        rectangle(parts[1], section.halfWidth - s.tumble - 0.15f, section.roof - 0.035f, z);
+    }
+    if (s.box())
+        for (const float z : {s.boxFrom, s.boxTo})
+            for (const float y : {s.boxBottom, s.boxTop})
+                rectangle(parts[2], (s.width + s.boxWiden) * 0.5f - 0.02f, y, z);
+    return parts;
 }
 
 std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
 
-CarParts carParts(Model model, bool interior) {
+CarParts carParts(Model model, bool interior, bool detailed) {
     CarParts p;
     const DoorSplit split{{&p.doors[0], &p.doors[1]}};
-    p.body = build(model, 0, false, interior, &split);
+    p.body = build(model, 0, false, interior, &split, detailed);
     if (interior) {
         MeshBuilder m(p.steering);
-        addSteeringWheel(m);
+        addSteeringWheel(m, detailed);
     }
     return p;
 }
@@ -158,7 +183,7 @@ glm::vec3 carEye(Model model) {
     const Cabin c = cabinOf(s);
     const float z = c.frontBack + 0.19f;
     const float ceiling = sectionAt(s, z).roof - .155f;
-    return {c.seatX, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
+    return {c.seatX - .055f, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
 }
 
 CarCabin carCabin(Model model) {
@@ -203,7 +228,7 @@ glm::vec3 carHalfExtents(Model m) {
 
 namespace {
 
-std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors) {
+std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors, bool detailed) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = shapeOf(model);
@@ -212,7 +237,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     const Lining lining{cabinOf(s).liningFrom, s.wsBase + 0.05f, {Material::Cloth, {0.11f, 0.11f, 0.115f}},
                         {Material::Cloth, {0.45f, 0.43f, 0.4f}}};
     loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr, doors);
-    if (interior) addInterior(m, s, model, !doors);
+    if (interior) addInterior(m, s, model, !doors, detailed);
     if (s.box()) addBox(m, s, lod);
     if (model == Model::Taxi) {                                             
         const float z = (s.roofFront + s.roofRear) * 0.5f;

@@ -44,7 +44,7 @@ public:
     int perDirection(int dir) const { return count_[dir > 0 ? 0 : 1]; }
     double period(int dir) const { return table_[dir > 0 ? 0 : 1].period; }
     Pose car(const Train& t, int c) const;                           
-    void draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out) const;
+    void draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out, int cockpit = -1) const;
                                                                                             
                                                    
     std::optional<std::pair<int, glm::vec3>> doorNear(glm::vec3 feet, float reach) const;

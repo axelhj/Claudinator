@@ -104,7 +104,55 @@ inline double junctionHeight(const std::vector<JunctionGrade>& joins, double s, 
         total += w;
         strongest = std::max(strongest, w);
     }
-    return total > 0.0 ? glm::mix(base, sum / total + c.lodLift(), strongest) : base;
+    return total > 0.0 ? glm::mix(base, sum / total, strongest) : base;
+}
+
+template<class Blocked, class Emit>
+void splitRoadEdge(double start, double end, Blocked blocked, Emit emit) {
+    const double middle = (start + end) * 0.5;
+    const bool first = blocked(start), mid = blocked(middle), last = blocked(end);
+    if (first == mid && mid == last) {
+        emit(start, end, mid);
+        return;
+    }
+    const auto boundary = [&](double a, double b, bool state) {
+        for (int i = 0; i < 7; ++i) {
+            const double probe = (a + b) * 0.5;
+            if (blocked(probe) == state) a = probe;
+            else b = probe;
+        }
+        return (a + b) * 0.5;
+    };
+    double from = start;
+    if (first != mid) {
+        const double cut = boundary(start, middle, first);
+        emit(from, cut, first);
+        from = cut;
+    }
+    if (mid != last) {
+        const double cut = boundary(middle, end, mid);
+        emit(from, cut, mid);
+        from = cut;
+    }
+    emit(from, end, last);
+}
+
+inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
+                     glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded) {
+    c.m.surface = walk ? kKerb : mouth ? kAsphalt : kRoadEdge;
+    c.quad(c.local(a, ya - kSkirtDepth), c.local(b, yb - kSkirtDepth), c.local(b, yb), c.local(a, ya),
+           {0, 0}, {1, 0}, {1, 1}, {0, 1}, outward);
+    if (!bank || mouth) return;
+    const auto foot = [&](glm::dvec2 p, double y) {
+        const double drop = graded ? std::max(0.0, y - c.island.ground(p)) : 0.0;
+        return p + glm::dvec2(outward.x, outward.z) * (kBank + 1.6 * drop);
+    };
+    const auto qa = foot(a, ya), qb = foot(b, yb);
+    const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
+    const double sink = 0.08 + c.lodLift();
+    c.m.surface = kBankSurface;
+    c.quad(c.local(a, ya), c.local(b, yb), c.local(qb, c.island.ground(qb) - sink),
+           c.local(qa, c.island.ground(qa) - sink), {0, paved(a)}, {0, paved(b)}, {0, paved(qb)}, {0, paved(qa)}, {0, 1, 0});
 }
 
 } // namespace gen::roadparts

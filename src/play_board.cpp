@@ -172,6 +172,31 @@ void Play::inCar(const glm::mat4& body, const boarding::Person& p, const std::ve
     for (const glm::mat4& joint : pose) out.push_back(turn * joint);
 }
 
+namespace {
+void gripWheel(std::vector<glm::mat4>& nodes, const glm::mat4& wheel, float radius) {
+    for (const int arm : {anim::bone::UpperArmL, anim::bone::UpperArmR}) {
+        const glm::vec3 shoulder(nodes[arm][3]), elbow(nodes[arm + 1][3]), wrist(nodes[arm + 2][3]);
+        const float side = arm == anim::bone::UpperArmL ? 1.0f : -1.0f;
+        const glm::vec3 target(wheel * glm::vec4(side * radius, 0.0f, -0.02f, 1.0f));
+        const float upper = glm::distance(shoulder, elbow), lower = glm::distance(elbow, wrist);
+        const glm::vec3 direction = glm::normalize(target - shoulder);
+        const float reach = std::clamp(glm::distance(shoulder, target), std::abs(upper - lower) + 0.001f, upper + lower - 0.001f);
+        const glm::vec3 pole(-side * 0.35f, -1.0f, 0.0f);
+        const glm::vec3 bend = glm::normalize(pole - direction * glm::dot(pole, direction));
+        const float along = (upper * upper - lower * lower + reach * reach) / (2.0f * reach);
+        const glm::vec3 newElbow = shoulder + direction * along + bend * std::sqrt(std::max(upper * upper - along * along, 0.0f));
+        const glm::vec3 newWrist = shoulder + direction * reach;
+        const auto swing = [](glm::mat4& node, glm::vec3 from, glm::vec3 to, glm::vec3 at) {
+            node = glm::mat4_cast(glm::quat(glm::normalize(from), glm::normalize(to))) * node;
+            node[3] = glm::vec4(at, 1.0f);
+        };
+        swing(nodes[arm], elbow - shoulder, newElbow - shoulder, shoulder);
+        swing(nodes[arm + 1], wrist - elbow, newWrist - newElbow, newElbow);
+        swing(nodes[arm + 2], wrist - elbow, newWrist - newElbow, newWrist);
+    }
+}
+} // namespace
+
 bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (carCam_.view == CarCamera::View::FirstPerson) return false;
     const auto& boat = *boats_.driven();
@@ -181,7 +206,13 @@ bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     const bool motor = boat.kind() == gen::BoatKind::Motor;
     const glm::vec3 at = motor ? glm::vec3(0, .985f, -.68f) : glm::vec3(0, .87f, -1.68f);
     std::vector<glm::mat4> skin;
-    anim::skinMatrices(people_->rig(0), sitting(0).nodes, glm::mat4(1.0f), skin);
+    auto nodes = sitting(0).nodes;
+    if (motor) {
+        const auto seat = glm::rotate(glm::translate(glm::mat4(1.0f), at), 3.14159265f, glm::vec3(0, 1, 0));
+        const auto wheel = glm::inverse(seat) * glm::translate(glm::mat4(1.0f), gen::kMotorWheel);
+        gripWheel(nodes, wheel, gen::kMotorWheelRadius);
+    }
+    anim::skinMatrices(people_->rig(0), nodes, glm::mat4(1.0f), skin);
     skin.push_back(glm::mat4(0.0f));
     inCar(body, {at, 3.14159265f, anim::Act::Sit}, skin, feet, joints);
     feet += boat.precisePosition(alpha);
@@ -227,26 +258,7 @@ void Play::atWheel(gen::Model model, float steer, int variant, const glm::mat4& 
     const glm::mat4 fit = glm::scale(glm::mat4(1.0f), {1.0f, scale, 1.0f});
     std::vector<glm::mat4> nodes = pose.nodes;
     for (auto& node : nodes) node = fit * node;
-    for (const int arm : {anim::bone::UpperArmL, anim::bone::UpperArmR}) {
-        const glm::vec3 shoulder(nodes[arm][3]), elbow(nodes[arm + 1][3]), wrist(nodes[arm + 2][3]);
-        const float side = arm == anim::bone::UpperArmL ? 1.0f : -1.0f;
-        const glm::vec3 target(wheel * glm::vec4(side * gen::kSteeringRim, 0.0f, -0.02f, 1.0f));
-        const float upper = glm::distance(shoulder, elbow), lower = glm::distance(elbow, wrist);
-        const glm::vec3 direction = glm::normalize(target - shoulder);
-        const float reach = std::clamp(glm::distance(shoulder, target), std::abs(upper - lower) + 0.001f, upper + lower - 0.001f);
-        const glm::vec3 pole(-side * 0.35f, -1.0f, 0.0f);
-        const glm::vec3 bend = glm::normalize(pole - direction * glm::dot(pole, direction));
-        const float along = (upper * upper - lower * lower + reach * reach) / (2.0f * reach);
-        const glm::vec3 newElbow = shoulder + direction * along + bend * std::sqrt(std::max(upper * upper - along * along, 0.0f));
-        const glm::vec3 newWrist = shoulder + direction * reach;
-        const auto swing = [](glm::mat4& node, glm::vec3 from, glm::vec3 to, glm::vec3 at) {
-            node = glm::mat4_cast(glm::quat(glm::normalize(from), glm::normalize(to))) * node;
-            node[3] = glm::vec4(at, 1.0f);
-        };
-        swing(nodes[arm], elbow - shoulder, newElbow - shoulder, shoulder);
-        swing(nodes[arm + 1], wrist - elbow, newWrist - newElbow, newElbow);
-        swing(nodes[arm + 2], wrist - elbow, newWrist - newElbow, newWrist);
-    }
+    gripWheel(nodes, wheel, gen::kSteeringRim);
     std::vector<glm::mat4> skin;
     anim::skinMatrices(people_->rig(variant), nodes, glm::mat4(1.0f), skin);
     skin.push_back(glm::mat4(0.0f));                              
@@ -282,6 +294,8 @@ void Play::walkers(std::vector<int>& variants, std::vector<glm::dvec3>& feet, st
 void Play::vehicles(std::vector<VehicleDraw>& out) const {
     const std::size_t start = out.size();
     cars_.draws(world_.alpha(), out);
+    if (driving() && carCam_.view == CarCamera::View::FirstPerson)
+        out[start + std::size_t(cars_.drivingIndex())].cockpit = true;
     if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
     if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
     traffic_.draws(world_.alpha(), out);

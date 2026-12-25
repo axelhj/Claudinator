@@ -27,16 +27,17 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
                            const std::vector<weapons::Draw>& items, const std::vector<weapons::Table>& tables, glm::dvec3 eye) {
     auto& b = *backend_;
     b.actors.clear();
+    b.headlights.clear();
     const auto add = [&](const auto& mesh, glm::dvec3 origin, const glm::mat4& matrix,
                          glm::vec3 tint = glm::vec3(1.0f), bool carPaintOnly = false) {
         if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly});
     };
     for (const auto& car : vehicles) {
         const bool cabin = !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
-        auto [it, created] = b.carModels.try_emplace({car.model, cabin, car.burnt});
+        auto [it, created] = b.carModels.try_emplace({car.model, cabin, car.burnt, car.cockpit});
         auto& meshes = it->second;
         if (created) {
-            auto parts = gen::carParts(car.model, cabin);
+            auto parts = gen::carParts(car.model, cabin, car.cockpit);
             auto uploadPart = [&](std::vector<Vertex> vertices) {
                 if (car.burnt) {
                     for (auto& vertex : vertices) {
@@ -56,6 +57,12 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             meshes[4] = uploadPart(std::move(parts.steering));
         }
         const auto body = sprungBody(car.joints[0], car.sway);
+        const double distance = glm::distance(car.origin, eye);
+        if (!car.burnt && distance < 125.0) {
+            const auto half = gen::carHalfExtents(car.model);
+            const glm::dvec3 lamps(body * glm::vec4(0.0f, half.y * .83f, half.z - .05f, 1.0f));
+            b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), half.x * .72f, distance});
+        }
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         add(meshes[0], car.origin, body, paint, true);
         add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
@@ -63,11 +70,15 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         for (int side = 0; side < 2; ++side)
             add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true);
     }
+    std::stable_sort(b.headlights.begin(), b.headlights.end(), [](const auto& a, const auto& c) {
+        return a.distance < c.distance;
+    });
+    if (b.headlights.size() > 4) b.headlights.resize(4);
     for (const auto& plane : aircraft) {
-        auto [it, created] = b.aircraftModels.try_emplace(plane.craft);
+        auto [it, created] = b.aircraftModels.try_emplace(std::pair(plane.craft, plane.cockpit));
         auto& meshes = it->second;
         if (created) {
-            meshes.push_back(upload(gen::craftBody(plane.craft)));
+            meshes.push_back(upload(gen::craftBody(plane.craft, plane.cockpit)));
             meshes.push_back(upload(gen::craftProp(plane.craft)));
             meshes.push_back(upload(gen::craftGear(plane.craft)));
             if (plane.craft != gen::Craft::Heli) {
@@ -84,17 +95,19 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         b.trainModels[1] = upload(gen::trainCar(false));
         b.trainModels[2] = upload(gen::trainCar(true));
     }
-    for (const auto& train : trains)
+    for (const auto& train : trains) {
+        if (train.cockpit && !b.trainModels[3]) b.trainModels[3] = upload(gen::trainHead(true));
         for (int i = 0; i < gen::kTrainCars; ++i)
-            add(b.trainModels[i == 0 || i == gen::kTrainCars - 1 ? 0 : (i == 2 || i == 5 ? 2 : 1)],
-                train.origin, train.joints[i]);
+            add(b.trainModels[i == 0 && train.cockpit ? 3 : i == 0 || i == gen::kTrainCars - 1 ? 0 :
+                              (i == 2 || i == 5 ? 2 : 1)], train.origin, train.joints[i]);
+    }
 
     for (const auto& boat : boats) {
-        auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed});
+        auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed, boat.cockpit});
         if (created) {
             std::vector<Vertex> vertices;
             MeshBuilder builder(vertices);
-            gen::addBoat(builder, boat.kind, boat.seed, 1);
+            gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit);
             it->second = upload(vertices);
         }
         add(it->second, boat.origin, boat.rotation);

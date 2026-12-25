@@ -118,7 +118,7 @@ BoatSize boatSize(BoatKind kind) {
     return {};
 }
 
-void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
+void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool detailed) {
     constexpr std::array<glm::vec3, 5> colours{{{0.25f, 0.42f, 0.49f}, {0.52f, 0.19f, 0.10f},
         {0.21f, 0.31f, 0.19f}, {0.32f, 0.45f, 0.55f}, {0.64f, 0.33f, 0.12f}}};
     Rng r(seed);
@@ -148,13 +148,23 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod) {
         m.box({0, 0.91f, -0.68f}, {0.34f, 0.075f, 0.27f});
         m.box({0, 1.09f, -0.93f}, {0.34f, 0.20f, 0.065f});
         if (lod < 2) {
-            const glm::vec3 hub(0, 1.14f, 0.24f);
+            const auto hub = kMotorWheel;
+            m.beam(hub, {0.0f, 1.13f, 0.36f}, {0.045f, 0, 0}, {0, 0.05f, 0});
             m.box(hub, {0.025f, 0.12f, 0.022f});
             for (int i = 0; i < 10; ++i) {
                 const float a = float(i) * 0.6283185f, b = float(i + 1) * 0.6283185f;
                 const glm::vec3 u(std::cos(a), std::sin(a), 0), v(std::cos(b), std::sin(b), 0);
-                m.beam(hub + u * 0.13f, hub + v * 0.13f, u * 0.023f, {0, 0, 0.024f});
+                m.beam(hub + u * kMotorWheelRadius, hub + v * kMotorWheelRadius, u * 0.023f, {0, 0, 0.024f});
             }
+        }
+        if (detailed) {
+            m.surface = {Material::TrimPaint, {0.11f, 0.12f, 0.13f}};
+            m.box({0, 1.12f, 0.27f}, {.31f, .065f, .043f});
+            m.surface = {Material::Lamp, {.12f, .28f, .26f}};
+            for (int i = -1; i <= 1; ++i)
+                m.box({float(i) * .10f, 1.135f, .224f}, {.023f, .025f, .005f});
+            m.surface = {Material::Aluminum, {.36f, .39f, .40f}};
+            m.beam({.39f, .85f, .19f}, {.42f, 1.07f, .27f}, {.036f, 0, 0}, {0, 0, .028f});
         }
         m.surface = {Material::Rubber, {0.19f, 0.20f, 0.2f}};
         m.box({0, 0.47f, -3.27f}, {0.24f, 0.61f, 0.35f});

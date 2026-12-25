@@ -23,7 +23,7 @@ public:
     void stream(glm::dvec2 focus, float seconds);
     void step(const phys::DriveInput& in, float seconds);
     void afterStep(float seconds);
-    void draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out) const;
+    void draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out, bool cockpit = false) const;
     const auto& wake() const { return wake_; }
 
 private:

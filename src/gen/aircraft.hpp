@@ -42,7 +42,7 @@ struct CraftWheel {
 };
 CraftWheel craftWheel(const CraftSpec& spec, int index);
 std::vector<Vertex> craftTyre(const CraftWheel& wheel);
-std::vector<Vertex> craftBody(Craft c);
+std::vector<Vertex> craftBody(Craft c, bool detailed = false);
 std::vector<Vertex> craftProp(Craft c);                  
 std::vector<Vertex> craftGear(Craft c);
 

@@ -64,7 +64,7 @@ CraftSpec craftSpec(Craft c) {
     }
 }
 
-std::vector<Vertex> craftBody(Craft c) {
+std::vector<Vertex> craftBody(Craft c, bool detailed) {
     Out out;
     switch (c) {
         case Craft::Jet: {
@@ -145,9 +145,44 @@ std::vector<Vertex> craftBody(Craft c) {
     const float panelZ = eye.z + 0.62f;
     const float panelWidth = spec.hullHalf.x * 0.63f;
     MeshBuilder cockpit(out);
+    const bool fighter = c == Craft::Fighter, jet = c == Craft::Jet;
+    const float floor = fighter ? 1.57f : jet ? 1.40f : c == Craft::Heli ? 0.82f : 0.95f;
+    const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
+    const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
+    const float width = spec.hullHalf.x * (fighter ? .45f : .60f);
+    cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
+    cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
+    cockpit.surface = kDark;
+    for (const float z : {back, front}) {
+        const float top = eye.y - (z == front ? .32f : .07f);
+        cockpit.box({0, (floor + top) * .5f, z}, {width, (top - floor) * .5f, .045f});
+    }
+    for (const float side : {-1.0f, 1.0f}) {
+        cockpit.box({side * width, floor + .20f, (front + back) * .5f}, {.035f, .20f, (front - back) * .5f});
+        if (detailed) {
+            cockpit.surface = kMetal;
+            for (int i = 0; i < 5; ++i)
+                cockpit.box({side * (width - .055f), floor + .44f, eye.z + .16f + .06f * float(i)}, {.012f, .022f, .012f});
+            cockpit.surface = kDark;
+        }
+    }
+    const Surface cushion{Material::Cloth, {0.15f, 0.17f, 0.19f}};
+    for (const float x : {fighter ? 0.0f : -.22f, fighter ? 0.0f : .22f}) {
+        cockpit.surface = cushion;
+        cockpit.box({x, floor + .20f, eye.z - .09f}, {.16f, .10f, .23f});
+        cockpit.box({x, floor + .40f, eye.z - .29f}, {.16f, .25f, .06f});
+        if (fighter) break;
+    }
+    if (detailed) {
+        cockpit.surface = kDark;
+        cockpit.box({eye.x, floor + .38f, panelZ - .27f}, {.028f, .18f, .028f});
+        cockpit.box({eye.x, floor + .56f, panelZ - .31f}, {.13f, .027f, .025f});
+        cockpit.surface = {Material::Lamp, {.14f, .29f, .20f}};
+        cockpit.box({eye.x, eye.y - .28f, panelZ - .123f}, {.055f, .041f, .004f});
+    }
     cockpit.surface = kDark;
     cockpit.box({0.0f, eye.y - 0.29f, panelZ}, {panelWidth, 0.13f, 0.12f});
-    cockpit.surface = kGrey;
+    cockpit.surface = {Material::TrimPaint, {0.15f, 0.16f, 0.17f}};
     cockpit.box({0.0f, eye.y - 0.175f, panelZ - 0.018f}, {panelWidth, 0.016f, 0.134f});
     for (int i = -1; i <= 1; ++i) {
         const glm::vec3 centre(eye.x * 0.5f + float(i) * 0.095f, eye.y - 0.25f, panelZ - 0.124f);

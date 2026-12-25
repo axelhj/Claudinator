@@ -1,3 +1,4 @@
+#include "gen/car.hpp"
 #include "renderer_backend.hpp"
 
 #include "app_window.hpp"
@@ -351,6 +352,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 vkCmdBindVertexBuffers(cmd, 1, 1, &instances, &offset);
                 for (const auto& group : cell.groups) {
                     if (!gen::castsShadow(group.model)) continue;
+                    uniforms.uParkedCar = gen::isCar(group.model);
                     const int lod = gen::hasImpostor(group.model) ? 1 : cell.lod;
                     const auto& model = plantModels.at({group.model, lod});
                     const auto& mesh = *model.mesh;

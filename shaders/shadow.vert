@@ -54,7 +54,13 @@ void main() {
             yaw = atan(d.x, d.y);
         }
         float c = cos(yaw), s = sin(yaw);
-        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * iTintScale.w + iPosYaw.xyz, iPosYaw.xyz);
+        float scale = iTintScale.w;
+        if (uParkedCar) {
+            float cp = cos(scale), sp = sin(scale);
+            pos.yz = mat2(cp, sp, -sp, cp) * pos.yz;
+            scale = 1.0;
+        }
+        pos = bend(vec3(mat2(c, -s, s, c) * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
     }
     #endif
     gl_Position = uLightViewProj * vec4((uModel * vec4(pos, 1.0)).xyz + uOffset, 1.0);

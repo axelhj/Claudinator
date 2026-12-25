@@ -46,9 +46,9 @@ public:
     };
     std::optional<WheelHit> wheelOnRay(glm::vec3 from, glm::vec3 dir, float distance) const;
                                                                                     
-    std::optional<std::pair<glm::dvec3, glm::vec3>> takeCrash();
+    std::optional<glm::dvec3> takeCrash();
     void fires(std::vector<fx::Source>& out) const;                    
-    void draws(float alpha, std::vector<AircraftDraw>& out) const;
+    void draws(float alpha, std::vector<AircraftDraw>& out, bool cockpit = false) const;
     void camera(float alpha, glm::vec2 look, float dt, Camera& camera);
     std::size_t count() const { return planes_.size(); }
 

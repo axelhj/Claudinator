@@ -13,7 +13,7 @@ constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
 
                                                                                                
                                                                 
-enum class Part { Under, Body, SideFrame, Side, RoofEdge, Roof };
+enum class Part { Under, Body, SideFrame, Side, UpperSideFrame, RoofEdge, Roof };
 
 struct Detail {
     int corner, shoulder, roofArc;                                                   
@@ -94,13 +94,13 @@ void halfRing(const Shape& s, const Profile& p, const Detail& dl, float paneCorn
     const float trim = std::min((0.018f + paneCorner) / span, 0.42f);
     add(bottom, Part::SideFrame);
     add(glm::mix(bottom, upper, trim), Part::Side);
-    add(glm::mix(bottom, upper, 1.0f - trim), Part::SideFrame);
+    add(glm::mix(bottom, upper, 1.0f - trim), Part::UpperSideFrame);
     add({x, top - rr}, Part::RoofEdge);
     for (int i = 1; i <= dl.roofArc; ++i) {
         const float a = kHalfPi * float(i) / float(dl.roofArc);
-        add({x - rr + rr * std::cos(a), top - rr + rr * std::sin(a)}, Part::RoofEdge);
+        add({x - rr + rr * std::cos(a), top - rr + rr * std::sin(a)}, Part::Roof);
     }
-    add({x - rr - 0.025f - windshieldCorner, top}, Part::Roof);
+    add({x - rr - 0.012f - windshieldCorner, top}, Part::Roof);
     add({0.0f, top}, Part::Roof);
 }
 
@@ -126,7 +126,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
     const float bPillar = s.roofFront - 0.8f;
     const bool hasB = bPillar > s.roofRear + 0.15f;
     const float sideFrom = !s.rearGlass && hasB ? bPillar + 0.05f : s.roofRear - 0.36f * (s.roofRear - s.blBase),
-                sideTo = std::max(s.roofFront, s.wsBase - 0.12f);
+                sideTo = std::max(s.roofFront, s.wsBase - 0.045f);
 
                                                                                             
     std::vector<float> zs;
@@ -167,7 +167,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
         if (hasB) edge = std::min(edge, std::abs(std::abs(z - bPillar) - 0.05f));
         const float screenEdge = std::min({std::abs(z - s.roofFront - 0.03f), std::abs(z - s.wsBase + 0.03f),
                                            std::abs(z - s.blBase - 0.03f), std::abs(z - s.roofRear + 0.03f)});
-        halfRing(s, profileAt(s, z, dl.arches), dl, rounding(0.085f, edge), rounding(0.09f, screenEdge), pts, parts);
+        halfRing(s, profileAt(s, z, dl.arches), dl, rounding(0.042f, edge), rounding(0.045f, screenEdge), pts, parts);
         const std::size_t n = pts.size();
         std::vector<glm::vec3> ring;
         for (std::size_t j = 0; j < n; ++j) ring.push_back({pts[j].x, pts[j].y, z});
@@ -204,7 +204,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                                                            
     const auto target = [&](std::size_t k, std::size_t j, float zm) {
         const Part part = ringParts[j];
-        if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::SideFrame && part != Part::Side))
+        if (!doors || lod != 0 || zm < door.from || zm > door.to || (part != Part::Body && part != Part::SideFrame && part != Part::Side && part != Part::UpperSideFrame))
             return &m.vertices();
         const float x = grid[k][j].x + grid[k][(j + 1) % rn].x;
         return doors->out[x > 0.0f ? 0 : 1];
@@ -217,6 +217,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             const Part part = ringParts[j];
             const Surface& sf = part == Part::Under                ? kRubber
                                 : part == Part::Side && sideGlass  ? glass
+                                : part == Part::UpperSideFrame && topGlass && sideGlass ? glass
                                 : part == Part::Roof && topGlass   ? glass
                                                                    : paint;
             const auto c = corners(k, j);
@@ -247,7 +248,8 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             const bool topGlass = (zm > s.roofFront + 0.03f && zm < s.wsBase - 0.03f) || (zm > s.blBase + 0.03f && zm < s.roofRear - 0.03f);
             for (std::size_t j = 0; j < rn; ++j) {
                 const Part part = ringParts[j];
-                if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass)) continue;
+                if (part == Part::Under || (part == Part::Side && sideGlass) || (part == Part::Roof && topGlass) ||
+                    (part == Part::UpperSideFrame && topGlass && sideGlass)) continue;
                 const Surface& sf = part == Part::Body ? lining->door : lining->head;
                 const auto c = corners(k, j);
                 out = target(k, j, zm);
@@ -255,7 +257,7 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                     const auto [gk, gj] = c[i];
                     const glm::vec3 sum = normal[gk][gj];
                     const glm::vec3 n = glm::length(sum) > 1e-9f ? glm::normalize(sum) : glm::vec3(0.0f);
-                    return std::pair{grid[gk][gj] - n * 0.035f, -n};
+                    return std::pair{grid[gk][gj] - n * ((part == Part::RoofEdge || part == Part::UpperSideFrame) ? 0.018f : 0.035f), -n};
                 };
                 for (const auto& t : {std::array<int, 3>{0, 2, 1}, std::array<int, 3>{0, 3, 2}}) {
                     const auto [a, na] = inner(t[0]);

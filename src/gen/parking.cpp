@@ -2,7 +2,7 @@
 
 #include "gen/car.hpp"
 #include "gen/parking_lots.hpp"
-#include "gen/road_mesh.hpp"
+#include "gen/road_parts.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -70,7 +70,8 @@ std::unordered_set<std::uint64_t> junctions(const std::vector<town::RoadRef>& ro
     return out;
 }
 
-void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell) {
+void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
+              const std::vector<Placement>& buildings) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto view = plan.roadsNear(cell, 38.0);
     std::unordered_set<std::uint64_t> shared;
@@ -79,6 +80,7 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         const auto& road = *ref.road;
         const auto ri = ref.seedId;
         if (road.kind != town::RoadKind::Street && road.kind != town::RoadKind::Collector) continue;
+        if (road.width > 12.0) continue;
         if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
         if (!sharedBuilt) shared = junctions(view.roads), sharedBuilt = true;
 
@@ -109,6 +111,21 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             for (const int side : {1, -1}) {
                 const glm::dvec2 p = a + dir * (s - at[j]) + right * (side * (road.width * 0.5 - 1.05));
                 if (!(grid::cellAt(p.x, p.y) == cell)) continue;
+                const auto sameFrontage = [&](const Placement& b) {
+                    const auto d = origin + glm::dvec2(b.centre) - p;
+                    const double across = glm::dot(d, right) * side;
+                    return across > -8.0 && glm::length(d) < 85.0;
+                };
+                if (std::none_of(buildings.begin(), buildings.end(), sameFrontage)) continue;
+                bool overlaps = false;
+                for (const auto& other : view.roads) {
+                    if (other.road == &road) continue;
+                    for (std::size_t n = 1; n < other.road->pts.size() && !overlaps; ++n)
+                        overlaps = town::segmentDistance(p, other.road->pts[n - 1], other.road->pts[n]) <
+                                   other.road->width * 0.5 + 2.3;
+                    if (overlaps) break;
+                }
+                if (overlaps) continue;
                 Rng r(rng::hash(plan.seed(), kSalt, std::int64_t(ri), k, side));
                 if (!r.chance(occupancy(plan.zoneAt(p)))) continue;
                 const Model m = pickModel(r, false);
@@ -117,8 +134,17 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                                                                                                  
                 const bool taxi = plan.zoneAt(p) == grid::Zone::Downtown &&
                                   rng::hash(plan.seed(), kSalt, 0x7A11, std::int64_t(ri), k, side) % 100 < 12;
-                out.push_back(car(taxi ? Model::Taxi : m, along, dir * double(side),
-                                  float(roadHeight(plan.island(), along)), origin, taxi ? kTaxiPaint : paint));
+                const double lift = roadparts::liftOf(road.kind) + town::kLayerLift * road.layer;
+                const auto height = [&](double step) {
+                    const double at = s + glm::dot(along - p, dir) + step;
+                    return lift + (road.grade ? road.gradeAt(at) : roadHeight(plan.island(), along + dir * step));
+                };
+                const auto model = taxi ? Model::Taxi : m;
+                const double axle = carSpec(model).wheelbase * 0.5;
+                const double front = height(double(side) * axle), rear = height(-double(side) * axle);
+                out.push_back(car(model, along, dir * double(side), float((front + rear) * 0.5),
+                                  origin, taxi ? kTaxiPaint : paint));
+                out.back().pitch = float(-std::atan2(front - rear, 2.0 * axle));
             }
         }
     }
@@ -190,10 +216,20 @@ void dropCarsInTrees(std::vector<Plant>& cars, const std::vector<Plant>& plants)
 std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
                             const std::vector<Placement>& buildings) {
     std::vector<Plant> out;
-    kerbside(out, plan, cell);
-    atBuildings(out, plan, cell, buildings);
     lotCars(out, plan, cell);
-    return out;
+    atBuildings(out, plan, cell, buildings);
+    kerbside(out, plan, cell, buildings);
+    std::vector<Plant> clear;
+    clear.reserve(out.size());
+    for (const auto& candidate : out) {
+        const glm::vec2 p(candidate.pos.x, candidate.pos.z);
+        const bool overlap = std::any_of(clear.begin(), clear.end(), [&](const Plant& other) {
+            return glm::length(p - glm::vec2(other.pos.x, other.pos.z)) <= 2.5f &&
+                   std::abs(candidate.pos.y - other.pos.y) < 1.8f;
+        });
+        if (!overlap) clear.push_back(candidate);
+    }
+    return clear;
 }
 
 }                  

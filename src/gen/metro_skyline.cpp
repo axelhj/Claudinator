@@ -1,6 +1,7 @@
 #include "gen/metro_skyline.hpp"
 
 #include "gen/terrain_drape.hpp"
+#include "gen/road_parts.hpp"
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -17,8 +18,8 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
 }
 
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
-                double width, bool highway, std::uint32_t paint, double arc) {
-    const auto start = a;
+                double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0, double mitreEnd = 0.0) {
+    const auto start = a, end = b;
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
     const double length = glm::distance(a, b);
@@ -30,7 +31,10 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     for (int k = 0; k < steps; ++k) {
         const glm::dvec2 p = glm::mix(a, b, double(k) / steps);
         const glm::dvec2 q = glm::mix(a, b, double(k + 1) / steps);
-        drape::polygon(out, surface, {p - side, p + side, q + side, q - side},
+        const auto startShift = k == 0 && a == start ? along * (0.5 * width * mitreStart) : glm::dvec2(0);
+        const auto endShift = k + 1 == steps && b == end ? along * (0.5 * width * mitreEnd) : glm::dvec2(0);
+        drape::polygon(out, surface, {p - side - startShift, p + side + startShift,
+                                     q + side + endShift, q - side - endShift},
                        highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
             return Vertex{{float(at.x), float(y), float(at.y)}, normal,
                           {float(glm::dot(at - a, across)), float(arc + glm::dot(at - start, along))},
@@ -60,7 +64,8 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         double arc = 0.0;
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const auto a = road.pts[k - 1], b = road.pts[k];
-            roadRibbon(out, surface, a - origin, b - origin, width, major, paint, arc);
+            roadRibbon(out, surface, a - origin, b - origin, width, major, paint, arc,
+                       roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k));
             arc += glm::distance(a, b);
         }
     }
@@ -93,7 +98,8 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
                 double arc = 0.0;
                 for (std::size_t k = 1; k < road.pts.size(); ++k) {
                     const auto a = road.pts[k - 1], b = road.pts[k];
-                    roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc);
+                    roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc,
+                               roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k));
                     arc += glm::distance(a, b);
                 }
             }

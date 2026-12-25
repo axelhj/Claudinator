@@ -265,10 +265,15 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
         }
 
+        uniforms.uHeadlightCars = int(b.headlights.size());
+        for (std::size_t i = 0; i < b.headlights.size(); ++i) {
+            uniforms.uHeadlightPosition[i].value = {glm::vec3(b.headlights[i].origin - origin), b.headlights[i].halfWidth};
+            uniforms.uHeadlightDirection[i].value = {b.headlights[i].forward, 0.0f};
+        }
+
         const auto drawMeshes = [&](const auto& meshes, int transitionSide) {
             uniforms.uSkipGround = transitionSide == 1;
             for (const auto& [key, item] : meshes) {
-                (void)key;
                 if (item.mesh->count() == 0) continue;
                 const bool distant = transitionSide < 0;
                 const bool farAlpha = (phase <= 1 && item.samplesFarFade) || item.samplesNearFade;
@@ -283,6 +288,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                     uniforms.uFarMask.z = item.lod + 1;
                 }
                 uniforms.uTransitionSide = item.fadeStart ? transitionSide : -1;
+                uniforms.uCellLodPair = !distant && item.fadeStart &&
+                    b.cells.contains(key) && b.leaving.contains(key);
                 float weight = item.fadeStart ? float(std::clamp((b.now - *item.fadeStart) / b.kFadeSeconds, 0.0, 1.0))
                                               : 1.0f;
                 if (item.replacesFar && transitionSide == 0) weight = std::floor(weight * 255.0f) / 255.0f;
@@ -308,6 +315,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             return;
         }
         uniforms.uFarMask.z = 0;
+        uniforms.uCellLodPair = false;
         uniforms.uFarTileLevel = -1;
         uniforms.uCellOpacity = 1.0f;
         uniforms.uTransitionSide = -1;

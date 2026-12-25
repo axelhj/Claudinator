@@ -79,7 +79,8 @@ struct Plant {
     glm::vec3 pos{0.0f};                                 
     float yaw = 0.0f;                        
     float scale = 1.0f;
-    glm::vec3 tint{1.0f};                                          
+    glm::vec3 tint{1.0f};
+    float pitch = 0.0f;
 };
 
                                                           

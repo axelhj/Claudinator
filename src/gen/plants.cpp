@@ -166,7 +166,7 @@ Instances packPlants(std::vector<Plant> plants) {
         g->lo = glm::min(g->lo, p.pos);
         g->hi = glm::max(g->hi, p.pos);
         g->maxScale = std::max(g->maxScale, p.scale);
-        out.data.push_back({p.pos, p.yaw, p.tint, p.scale});
+        out.data.push_back({p.pos, p.yaw, p.tint, isCar(p.model) ? p.pitch : p.scale});
     }
     return out;
 }

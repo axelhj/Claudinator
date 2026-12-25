@@ -131,7 +131,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 }
 
 void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                       std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving) {
+                       std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving, bool flying) {
     if (!lanes_) return;
     obstacles(all);
     if (chase_ && lost_ > kChaserRespawn) {
@@ -141,7 +141,7 @@ void Traffic::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& 
     }
     for (int i = 0; i < budget; ++i) {
         const std::size_t before = cars_.size();
-        spawn(player, loaded, all, false, &view, driving);
+        spawn(player, loaded, all, false, &view, driving, flying);
         if (cars_.size() > before) all.push_back(obstacleOf(*cars_.back().vehicle));
     }
 }
@@ -162,7 +162,7 @@ std::optional<glm::vec2> Traffic::chaser() const {
 }
 
 void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                    const std::vector<Obstacle>& all, bool chaser, const SpawnView* view, bool driving) {
+                    const std::vector<Obstacle>& all, bool chaser, const SpawnView* view, bool driving, bool flying) {
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
     const int want = lanes_->carsAt(centre);
     if (int(cars_.size()) >= (want < 0 ? kCars : std::min(want, kCars)) && !chaser) return;
@@ -180,17 +180,17 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const double s = *arc;
         const glm::dvec2 p = l.point(s);
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
-        if (dist < kSpawnNear || dist > kSpawnFar || !loaded(p)) continue;
+        if (dist < kSpawnNear || dist > (flying ? kDespawn - 12.0f : kSpawnFar) || !loaded(p)) continue;
         bool clear = true;
         for (const Obstacle& o : all) clear = clear && glm::distance(o.pos, glm::vec2(p)) > 15.0f;
         if (!clear) continue;
         const auto h = lanes_->height(lane, p);                                      
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
-        if (view && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) {
+        if (view && (!flying || glm::distance(view->eye(), glm::vec3(float(p.x), y, float(p.y))) < 170.0f) && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) {
             // Distant road traffic is small enough to introduce while driving.
             // Nearer visible candidates require a real opaque obstruction.
-            if (!driving) continue;
+            if (!driving && !flying) continue;
             if (dist < 170.0f) {
                 const auto eye = view->eye();
                 const glm::vec3 horizontal(float(p.x)-eye.x, 0, float(p.y)-eye.z);
@@ -217,7 +217,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
             model = gen::Model::Taxi, paint = gen::kTaxiPaint;
         const gen::CarSpec spec = gen::carSpec(model);
-        cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::vec3(float(p.x), y + 0.1f, float(p.y)),
+        cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::dvec3(p.x, y + 0.1f, p.y),
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),
                          model, paint, {}, 0.0f, 0.0f, int(spawned_), chaser, lanes_});
@@ -305,8 +305,8 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         d.model = c.model;
         d.paint = c.paint;
         d.burnt = c.burning >= 8.0f;
-        glm::mat4 body = c.vehicle->body(alpha);
-        d.origin = glm::dvec3(body[3]);
+        d.origin = c.vehicle->precisePosition(alpha);
+        glm::mat4 body = c.vehicle->body(alpha, d.origin);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         d.joints[0] = body;
         c.vehicle->wheelJoints(body, &d.joints[1]);

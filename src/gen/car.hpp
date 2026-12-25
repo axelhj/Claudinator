@@ -13,6 +13,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <vector>
 
 namespace gen {
@@ -29,8 +30,10 @@ struct CarSpec {
     glm::vec3 half;                   
     float torqueNm = 220.0f, maxRpm = 6500.0f, dragArea = .72f, rolling = .012f;
     bool broadTorque = false;
+    Model model = Model::Sedan;
 };
 CarSpec carSpec(Model m);
+std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model m, float bottom);
                                                                                             
                                                                                             
                                                                                        
@@ -39,7 +42,7 @@ CarSpec carSpec(Model m);
 struct CarParts {
     std::vector<Vertex> body, doors[2], steering;                                 
 };
-CarParts carParts(Model m, bool interior);
+CarParts carParts(Model m, bool interior, bool detailed = false);
                                                                         
 glm::vec3 carEye(Model m);
                                                                                          

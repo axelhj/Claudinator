@@ -145,7 +145,7 @@ void Boats::afterStep(float seconds) {
     wake_.push_back({stern, along, seconds, glm::clamp(speed / 10.0f, 0.0f, 1.0f)});
 }
 
-void Boats::draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out) const {
+void Boats::draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDraw>& out, bool cockpit) const {
     shipping_.draws(eye, seconds, out);
     for (const Slot& s : slots_) {
         if (!s.body) {
@@ -156,7 +156,7 @@ void Boats::draws(glm::dvec3 eye, float alpha, float seconds, std::vector<BoatDr
         const glm::mat4 m = s.body->body(alpha);
         const auto p = s.body->precisePosition(alpha);
         if (glm::distance(eye, p) < 1400.0)
-            out.push_back({s.kind, s.seed, p, glm::mat4(glm::mat3(m)), s.body->sailAngle()});
+            out.push_back({s.kind, s.seed, p, glm::mat4(glm::mat3(m)), s.body->sailAngle(), cockpit && s.body.get() == driven_});
     }
 }
 

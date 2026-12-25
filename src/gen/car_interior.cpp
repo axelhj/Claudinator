@@ -82,8 +82,8 @@ Cabin cabinOf(const Shape& s) {
     return c;
 }
 
-void addSteeringWheel(MeshBuilder& m) {
-    constexpr int kRim = 14;
+void addSteeringWheel(MeshBuilder& m, bool detailed) {
+    const int kRim = detailed ? 28 : 14;
     constexpr float r = kSteeringRim, t = 0.028f;
     m.surface = kDash;
     const auto at = [&](float a) { return glm::vec3(std::cos(a), std::sin(a), 0.0f); };
@@ -101,7 +101,7 @@ void addSteeringWheel(MeshBuilder& m) {
     m.box({0.0f, 0.0f, 0.2f}, {0.03f, 0.03f, 0.15f});                  
 }
 
-void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel) {
+void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool detailed) {
     const Cabin c = cabinOf(s);
     const Surface cloth = seatCloth(model);
     const float hw = s.width * 0.5f, inner = hw - 0.1f;
@@ -167,6 +167,29 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel) {
     m.box({0.0f, my, mz}, {0.085f, 0.028f, 0.012f});
     m.surface = kChrome;                                 
     m.box({0.0f, my, mz - 0.013f}, {0.078f, 0.022f, 0.002f});
+
+    if (detailed) {
+        for (const float x : {c.seatX - .073f, c.seatX + .073f}) {
+            const glm::vec3 centre(x, s.belt - .027f, c.dash - .009f);
+            for (int tick = 0; tick < 9; ++tick) {
+                const float a = -.63f + float(tick) * .55f;
+                const glm::vec3 radial(std::cos(a), std::sin(a), 0);
+                m.surface = kChrome;
+                m.beam(centre + radial * .036f, centre + radial * .044f, {.001f, .001f, 0}, {0, 0, .002f});
+            }
+            m.surface = {Material::Lamp, {.77f, .14f, .04f}};
+            m.beam(centre, centre + glm::vec3(-.023f, .028f, 0), {.002f, .001f, 0}, {0, 0, .002f});
+        }
+        m.surface = kDash;
+        for (int vent = 0; vent < 5; ++vent)
+            m.box({-c.seatX, s.belt - .081f + .012f * float(vent), c.dash - .008f}, {.105f, .003f, .007f});
+        m.surface = kChrome;
+        for (int button = 0; button < 5; ++button)
+            m.box({-.068f + .034f * float(button), s.belt - .181f, c.dash - .011f}, {.010f, .007f, .009f});
+        m.surface = kCarpet;
+        for (int pedal = 0; pedal < 2; ++pedal)
+            m.box({c.seatX - .06f + .11f * float(pedal), c.floor + .10f, c.dash + .11f}, {.033f, .060f, .011f});
+    }
 
     if (!wheel) return;
     std::vector<Vertex> rim;

@@ -267,6 +267,15 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
     play.update({}, {}, 1.0f / 30.0f, camera);
     REQUIRE(aircraft->altitude() > 150.0f);
 
+    SUBCASE("a hard aircraft impact is fatal without a high speed ejection") {
+        bodies.SetLinearVelocity(aircraft->id(), JPH::Vec3(0, 0, 100));
+        play.update({}, {}, phys::World::kStep, camera);
+        bodies.SetLinearVelocity(aircraft->id(), JPH::Vec3::sZero());
+        play.update({}, {}, phys::World::kStep, camera);
+        CHECK_FALSE(play.flying());
+        CHECK(play.health() == 0.0f);
+        CHECK(play.deaths() == 1);
+    }
     SUBCASE("a new spawn loads its colliders and releases the aircraft") {
         const glm::dvec2 destination(-1612.02, -823.04);
         play.spawn(destination, 0.0f);

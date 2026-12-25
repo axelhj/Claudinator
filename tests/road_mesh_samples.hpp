@@ -17,12 +17,14 @@ struct RoadMeshes {
         std::map<std::pair<int, int>, std::vector<std::uint32_t>> grid;
     };
     const town::Plan& plan = plan42();
+    bool mixLods = false;
     std::map<std::pair<int, int>, Cell> cells;
     const Cell& cell(std::pair<int, int> key) {
         auto it = cells.find(key);
         if (it != cells.end()) return it->second;
         Cell c;
-        addRoads(c.v, plan, {key.first, key.second}, 0);
+        const int lod = mixLods && (key.first + key.second) % 2 != 0 ? 2 : 0;
+        addRoads(c.v, plan, {key.first, key.second}, lod);
         for (std::uint32_t i = 0; i + 2 < c.v.size(); i += 3) {
             if (c.v[i].normal.y < 0.5f) continue;
             glm::vec3 lo = glm::min(glm::min(c.v[i].pos, c.v[i + 1].pos), c.v[i + 2].pos);

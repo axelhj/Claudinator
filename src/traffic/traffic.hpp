@@ -54,7 +54,7 @@ public:
     void update(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
                 const std::vector<Obstacle>& others, float dt, bool deferSpawn = false);
     void populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-                  std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving = false);
+                  std::vector<Obstacle> all, const SpawnView& view, int budget, bool driving = false, bool flying = false);
     void drive(float dt);                                            
                                                                                       
     void setChase(bool on);
@@ -111,7 +111,7 @@ private:
     static glm::vec3 door(const Car& car);
     static Sense sense(Car& c, const std::vector<Obstacle>& all, int self);
     void spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded,
-               const std::vector<Obstacle>& all, bool chaser, const SpawnView* view = nullptr, bool driving = false);
+               const std::vector<Obstacle>& all, bool chaser, const SpawnView* view = nullptr, bool driving = false, bool flying = false);
 
     phys::World& world_;
     std::uint64_t seed_;

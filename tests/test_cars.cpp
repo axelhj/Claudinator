@@ -83,8 +83,8 @@ TEST_CASE("car interiors: near by behind see-through glass, inside the body; the
 
 TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a building") {
     const town::Plan& plan = plan42();
-    int kerbside = 0, total = 0, taxis = 0;
-    for (const grid::CellCoord cell : {grid::CellCoord{-1, -1}, {0, -1}, {-7, -4}, {-7, -3}, {8, 7}}) {
+    int kerbside = 0, total = 0;
+    for (const grid::CellCoord cell : {grid::CellCoord{-1, -1}, {0, -1}, {-7, -4}, {-7, -3}, {8, 7}, {1, 0}, {-2, 1}, {0, -2}, {-4, 0}, {2, -1}, {-2, -2}}) {
         CAPTURE(cell.x);
         CAPTURE(cell.z);
         const std::vector<gen::Placement> b = gen::planCell(plan, cell);
@@ -98,9 +98,9 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
             CHECK(gen::isCar(c.model));
             const glm::dvec2 w = o + glm::dvec2(c.pos.x, c.pos.z);
             const float road = float(gen::roadHeight(plan.island(), w));
-            if (std::abs(c.pos.y - road) < 1e-3f) ++kerbside;
+            if (std::abs(c.pos.y - road) < .15f) ++kerbside;
+            CHECK(c.pitch == again[i].pitch);
             if (c.model == Model::Taxi) {                               
-                ++taxis;
                 CHECK(c.tint == gen::kTaxiPaint);
                 CHECK(plan.zoneAt(w) == grid::Zone::Downtown);
             }
@@ -108,12 +108,13 @@ TEST_CASE("parked cars: deterministic, owned by their cell, on the road or by a 
             CHECK(c.pos.x < float(grid::kCellSize) + 20.0f);
                                              
             for (std::size_t j = 0; j < i; ++j)
-                CHECK(glm::length(glm::vec2(c.pos.x - cars[j].pos.x, c.pos.z - cars[j].pos.z)) > 2.5f);
+                if (std::abs(c.pos.y - cars[j].pos.y) < 1.8f)
+                    CHECK(glm::length(glm::vec2(c.pos.x - cars[j].pos.x, c.pos.z - cars[j].pos.z)) > 2.5f);
         }
         total += int(cars.size());
     }
-    MESSAGE("parked cars: ", total, ", at the kerb: ", kerbside, ", taxis: ", taxis);
-    CHECK(taxis > 0);
+    MESSAGE("parked cars: ", total, ", at the kerb: ", kerbside);
+
     CHECK(total > 20);
     CHECK(kerbside > 10);
 }

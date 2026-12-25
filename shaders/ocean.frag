@@ -142,7 +142,7 @@ void main() {
     float NdotH = max(dot(n, h), 0.0), NdotL = max(dot(n, kSunDir), 0.0);
     float NdotV = max(dot(n, v), 0.0);
     float D = a2 / (PI * pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0));
-    float cloud = cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
+    float cloud = (uDebugOff & 16u) != 0u ? 1.0 : cloudShadow(vec3(world.x, 0.0, world.y), uCloudTime);
     float masking = NdotL * sqrt(a2 + (1.0 - a2) * NdotV * NdotV)
                   + NdotV * sqrt(a2 + (1.0 - a2) * NdotL * NdotL);
     float sunF = 0.02 + 0.98 * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);

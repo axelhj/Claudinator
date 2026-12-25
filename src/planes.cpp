@@ -103,14 +103,14 @@ std::optional<Planes::WheelHit> Planes::wheelOnRay(glm::vec3 from, glm::vec3 dir
     return hit;
 }
 
-std::optional<std::pair<glm::dvec3, glm::vec3>> Planes::takeCrash() {
+std::optional<glm::dvec3> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
     if (!p.craft->crashed() || p.reported) return std::nullopt;
     p.reported = true;
     flown_ = -1;
     input_ = {};
-    return std::pair{p.craft->precisePosition(), p.craft->velocity()};
+    return p.craft->precisePosition();
 }
 
 void Planes::fires(std::vector<fx::Source>& out) const {
@@ -125,13 +125,14 @@ void Planes::fires(std::vector<fx::Source>& out) const {
     }
 }
 
-void Planes::draws(float alpha, std::vector<AircraftDraw>& out) const {
+void Planes::draws(float alpha, std::vector<AircraftDraw>& out, bool cockpit) const {
     for (const Plane& p : planes_) {
         const phys::Aircraft& a = *p.craft;
         const gen::CraftSpec& s = a.spec();
         AircraftDraw d;
         d.craft = a.craft();
         d.burnt = a.crashed();
+        d.cockpit = cockpit && &a == flown();
         const glm::mat4 world = a.body(alpha);
         d.origin = a.precisePosition(alpha);
         glm::mat4 body = world;

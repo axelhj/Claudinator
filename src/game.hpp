@@ -188,7 +188,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     std::vector<AircraftDraw> planes;
     std::vector<TrainDraw> trains;
     if (playing) g.play.vehicles(cars), g.play.planes(planes);
-    g.play.trains().draws(glm::dvec3(g.at().x, 0.0, g.at().y), 3000.0, trains);
+    g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), trains);
     std::vector<BoatDraw> boats;
     g.play.boats(camera.precisePosition(), seconds, boats);
     std::vector<weapons::Draw> weapons;

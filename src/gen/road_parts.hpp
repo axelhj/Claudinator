@@ -204,7 +204,17 @@ inline std::vector<std::pair<double, double>> sidewalkRuns(const Near& near, con
         }
         int e = k;
         while (e < n && free(e + 0.5)) ++e;
-        out.push_back({double(k), std::min(double(e), len)});
+        const auto boundary = [&](double a, double b, bool state) {
+            for (int i = 0; i < 7; ++i) {
+                const double mid = (a + b) * 0.5;
+                if (free(mid) == state) a = mid;
+                else b = mid;
+            }
+            return (a + b) * 0.5;
+        };
+        const double start = k == 0 ? 0.0 : boundary(k - 0.5, k + 0.5, false);
+        const double end = e == n ? len : boundary(e - 0.5, std::min(len, e + 0.5), true);
+        out.push_back({start, end});
         k = e;
     }
     return out;

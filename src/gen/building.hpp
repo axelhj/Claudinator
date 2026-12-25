@@ -67,6 +67,12 @@ struct HighRiseParams {
     std::uint64_t seed = 0;
 };
 HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t seed);
+struct HighRiseSection {
+    Footprint box;
+    FacadeSpec facade;
+    float base;
+};
+std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p);
 void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod);
 
                                                                                                                

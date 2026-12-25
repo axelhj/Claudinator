@@ -68,7 +68,7 @@ inline constexpr const char* kUsage =
     "  --seed N  --region N  --view NAME  --shot PATH  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
+    "  --off shadows,cloud-shadows,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -79,6 +79,7 @@ inline std::optional<unsigned> parseDebugOff(std::string_view list) {
         const std::size_t comma = list.find(',');
         const std::string_view item = list.substr(0, comma);
         if (item == "shadows") mask |= Renderer::kNoShadows;
+        else if (item == "cloud-shadows") mask |= Renderer::kNoCloudShadows;
         else if (item == "mullions") mask |= Renderer::kNoMullions;
         else if (item == "interior") mask |= Renderer::kNoInterior;
         else if (item == "painted") mask |= Renderer::kNoPainted;
@@ -156,7 +157,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||                                     
                      o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel" ||
                      o.act == "knife" || o.act == "knife-third";
-            } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff = *off;
+            } else if (const std::optional<unsigned> off = parseDebugOff(v)) o.debugOff |= *off;
             else ok = false;
             if (!ok) return bad("bad value for", argv[i - 1]);
         } else {

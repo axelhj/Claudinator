@@ -4,8 +4,9 @@
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
-#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
@@ -13,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <mutex>
 #include <utility>
 
 namespace phys {
@@ -48,24 +51,39 @@ void longitudinalGrip(JPH::WheelSettingsWV& w, bool braking) {
 
 }              
 
-Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float yaw)
+JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom) {
+    static std::mutex mutex;
+    static std::map<std::pair<gen::Model, float>, JPH::RefConst<JPH::Shape>> cache;
+    const auto key = std::pair(spec.model, bottom);
+    const std::lock_guard lock(mutex);
+    if (const auto it = cache.find(key); it != cache.end()) return it->second;
+    JPH::StaticCompoundShapeSettings parts;
+    for (const auto& vertices : gen::carCollisionHull(spec.model, bottom)) {
+        if (vertices.empty()) continue;
+        JPH::Array<JPH::Vec3> points;
+        for (const auto v : vertices) points.push_back(toJolt(v));
+        auto hull = JPH::ConvexHullShapeSettings(std::move(points), 0.025f).Create();
+        parts.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), hull.Get());
+    }
+    return cache.emplace(key, parts.Create().Get()).first->second;
+}
+
+Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw)
     : world_(world), spec_(spec) {
                                                                                
-    const float bottom = spec.wheelR, top = spec.half.y * 2.0f;
-    const JPH::Vec3 half(spec.half.x, 0.5f * (top - bottom), spec.half.z);
-    JPH::RefConst<JPH::Shape> box = new JPH::BoxShape(half, 0.05f);
-    JPH::RefConst<JPH::Shape> placed =
-        JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, 0.5f * (top + bottom), 0.0f),
-                                            JPH::Quat::sIdentity(), box).Create().Get();
+    const auto placed = carCollisionShape(spec, spec.wheelR);
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
-            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com - 0.5f * (top + bottom), 0.0f), placed).Create().Get());
+            JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, 0.0f) - placed->GetCenterOfMass(), placed).Create().Get());
     };
     JPH::BodyCreationSettings body(withCom(kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                    JPH::EMotionType::Dynamic, layers::kMoving);
-    body.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-    body.mMassPropertiesOverride.mMass = spec.mass;
+    const float lower = spec.wheelR, upper = 2.0f * spec.half.y;
+    const JPH::BoxShape inertiaBody(JPH::Vec3(spec.half.x, (upper - lower) * 0.5f, spec.half.z), 0.05f);
+    body.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+    body.mMassPropertiesOverride = inertiaBody.GetMassProperties();
+    body.mMassPropertiesOverride.ScaleToMass(spec.mass);
     body.mLinearDamping = spec.torqueNm > 900.0f ? .05f : 0.0f;                                                  
     body.mUserData = tag::kCar;
     JPH::BodyInterface& bi = world.bodies();
@@ -136,7 +154,7 @@ Vehicle::Pose Vehicle::read() const {
     const JPH::BodyInterface& bi = world_.bodies();
     const JPH::RVec3 p = bi.GetPosition(body_);
     const JPH::Quat q = bi.GetRotation(body_);
-    return {{float(p.GetX()), float(p.GetY()), float(p.GetZ())}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
+    return {{p.GetX(), p.GetY(), p.GetZ()}, glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
 }
 
 glm::vec3 Vehicle::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
@@ -240,8 +258,8 @@ void Vehicle::afterStep() {
     if (push > 1.0f) world_.bodies().AddForce(body_, toJolt(cur_.rot * glm::vec3(0.0f, -push, 0.0f)));
 }
 
-glm::mat4 Vehicle::body(float alpha) const {
-    const glm::vec3 p = glm::mix(prev_.pos, cur_.pos, alpha);
+glm::mat4 Vehicle::body(float alpha, glm::dvec3 origin) const {
+    const glm::vec3 p(precisePosition(alpha) - origin);
     const glm::quat q = glm::slerp(prev_.rot, cur_.rot, alpha);
     return glm::translate(glm::mat4(1.0f), p) * glm::mat4_cast(q);
 }
@@ -253,7 +271,9 @@ glm::vec2 Vehicle::renderSway() const {
     return {std::clamp(pitch, -0.045f, 0.045f), std::clamp(roll, -0.075f, 0.075f)};
 }
 
-glm::mat4 Vehicle::visualBody(float alpha) const { return sprungBody(body(alpha), renderSway()); }
+glm::mat4 Vehicle::visualBody(float alpha, glm::dvec3 origin) const {
+    return sprungBody(body(alpha, origin), renderSway());
+}
 
 std::array<glm::mat4, 4> Vehicle::wheels() const {
     std::array<glm::mat4, 4> out{};
@@ -308,7 +328,9 @@ void Vehicle::trip() {
                                                                          
         if (jolt < 0.06f || side * lateral < kTripSpeed || tripped_ > 0.0f || landed_ > 0.0f || up.y < 0.7f) continue;
         tripped_ = 1.0f;
-        const float spin = std::clamp((std::abs(lateral) - kTripSpeed) * 0.63f - 1.95f, 0.6f, 6.0f);
+        const float speed = std::abs(lateral);
+        const float spin = std::clamp((speed - kTripSpeed) * 0.63f - 1.95f + std::max(0.0f, speed - 10.0f) * 0.4f,
+                                      0.6f, 6.0f);
         const glm::vec3 axis = glm::normalize(glm::cross(up, right * side));
         world_.bodies().AddLinearAndAngularVelocity(body_, toJolt(up * 1.0f), toJolt(axis * spin));
         ++trips_;

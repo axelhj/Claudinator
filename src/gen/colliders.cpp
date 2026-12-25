@@ -52,6 +52,17 @@ ColliderBox wallBox(const FencePanel& f) {
 
 std::vector<ColliderBox> buildingBoxes(const Placement& p) {
     const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
+    if (p.type == BuildingType::HighRise) {
+        std::vector<ColliderBox> out;
+        const auto sections = highRiseSections(params.highRise);
+        for (const auto& section : sections) {
+            const float bottom = out.empty() ? p.footing - p.base : section.base;
+            const float top = section.base + facadeHeight(section.facade);
+            out.push_back(placeBox(p, {section.box.min.x, bottom, section.box.min.y},
+                                  {section.box.max.x, top, section.box.max.y}));
+        }
+        return out;
+    }
     Footprint f = footprintOf(params);
     if (p.type == BuildingType::Victorian) f = params.victorian.box;
     if (p.type == BuildingType::Civic) f = params.civic.box;

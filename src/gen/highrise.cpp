@@ -127,15 +127,15 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     return p;
 }
 
-void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
+std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
+    std::vector<HighRiseSection> sections;
     float y = 0.0f;
     int below = 0;                                                                         
     Footprint tb = p.box;
     if (p.podium) {
         below = p.podiumFacade.floors;
-        facadeAround(m, p.box, p.podiumFacade, p.front, lod);
+        sections.push_back({p.box, p.podiumFacade, y});
         y = facadeHeight(p.podiumFacade);
-        flatRoof(m, p.box, y, 0.9f, p.podiumFacade.wall, lod);
         tb = p.box.inset(p.towerInset);
     }
                                                                                           
@@ -159,15 +159,22 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
         f.seed = rng::hash(p.seed, 10 + i);
         f.detailFloors = std::max(0, p.tower.detailFloors - below);
         below += f.floors;
-        facadeAround(m, tb, f, p.front, lod, y);
+        sections.push_back({tb, f, y});
         y += facadeHeight(f);
-        if (last) {
-            crown(m, p, tb, y, lod);
-        } else {
-            flatRoof(m, tb, y, 0.6f, p.tower.wall, lod);
-            tb = tb.inset(p.setback);
-        }
+        tb = tb.inset(p.setback);
+    }
+    return sections;
+}
+
+void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
+    const auto sections = highRiseSections(p);
+    for (std::size_t i = 0; i < sections.size(); ++i) {
+        const auto& section = sections[i];
+        facadeAround(m, section.box, section.facade, p.front, lod, section.base);
+        const float top = section.base + facadeHeight(section.facade);
+        if (i + 1 == sections.size()) crown(m, p, section.box, top, lod);
+        else flatRoof(m, section.box, top, p.podium && i == 0 ? 0.9f : 0.6f, section.facade.wall, lod);
     }
 }
 
-}                  
+} // namespace gen

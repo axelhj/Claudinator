@@ -54,12 +54,14 @@ inline float roadKeySteeringLimit(float speed, float wheelbase) {
     // Add a small tire slip angle to the steering angle for the target cornering acceleration.
     return std::min(1.0f, roadSteeringLimit(speed, wheelbase) + 0.08f);
 }
+JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom);
+
 class Vehicle {
 public:
     static constexpr float kMaxSteer = 0.6f;                                        
 
                                                                                             
-    Vehicle(World& world, const gen::CarSpec& spec, glm::vec3 pos, float yaw);
+    Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw);
     ~Vehicle();
     Vehicle(const Vehicle&) = delete;
     Vehicle& operator=(const Vehicle&) = delete;
@@ -69,11 +71,12 @@ public:
 
                                                                                           
                                                                              
-    glm::mat4 body(float alpha) const;
+    glm::mat4 body(float alpha, glm::dvec3 origin = {}) const;
     glm::vec2 renderSway() const;
-    glm::mat4 visualBody(float alpha) const;
+    glm::mat4 visualBody(float alpha, glm::dvec3 origin = {}) const;
     std::array<glm::mat4, 4> wheels() const;
-    glm::vec3 position() const { return cur_.pos; }
+    glm::vec3 position() const { return glm::vec3(cur_.pos); }
+    glm::dvec3 precisePosition(float alpha = 1.0f) const { return glm::mix(prev_.pos, cur_.pos, double(alpha)); }
     glm::vec3 velocity() const;
     float forwardSpeed() const;                           
     float heading() const;                                             
@@ -105,7 +108,7 @@ public:
 
 private:
     struct Pose {
-        glm::vec3 pos{0.0f};
+        glm::dvec3 pos{0.0};
         glm::quat rot{1.0f, 0.0f, 0.0f, 0.0f};
     };
     Pose read() const;

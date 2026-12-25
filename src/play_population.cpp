@@ -22,7 +22,8 @@ void Play::updateGraphs(glm::dvec2 at) {
 }
 
 void Play::populate(const Camera& camera, float aspect, float dt) {
-    if (!player_ || spawnPending_ || !loaded({focus_.x, focus_.z})) return;
+    const auto* aircraft = planes_.flown();
+    if (!player_ || spawnPending_ || (!aircraft && !loaded({focus_.x, focus_.z}))) return;
     const SpawnView view(camera, aspect);
     const int budget = populationBoost_ > 0.0f ? 4 : 1;
     if (traffic_.ready() || (crowd_ && crowd_->ready())) populationBoost_ -= dt;
@@ -31,6 +32,8 @@ void Play::populate(const Camera& camera, float aspect, float dt) {
     std::vector<traffic::Obstacle> others;
     cars_.obstacles(others);
     if (crowd_) crowd_->obstacles(others);
-    traffic_.populate(focus_, isLoaded, std::move(others), view, budget, driving());
+    const float speed = aircraft ? glm::length(aircraft->velocity()) : 0.0f;
+    const int trafficBudget = std::max(budget, std::clamp(int(speed / 28.0f), 1, 8));
+    traffic_.populate(focus_, isLoaded, std::move(others), view, trafficBudget, driving(), aircraft != nullptr);
 }
 

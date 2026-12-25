@@ -5,6 +5,7 @@
                                                                                               
                                                                                     
                                                                             
+const uint kDirtTrackMaterial = 30u;
 const uint kAsphaltMaterial = 1u;                        
 const float kJunctionUv = 1000.0, kLane = 3.5;
 

@@ -121,11 +121,12 @@ Trains::Pose Trains::car(const Train& t, int c) const {
     return p;
 }
 
-void Trains::draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out) const {
+void Trains::draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out, int cockpit) const {
     for (const Train& t : trains_) {
         const glm::dvec2 mid = rail_.at(t.head - t.dir * kLength * 0.5);
         if (glm::length(mid - glm::dvec2(near.x, near.z)) > reach + kLength) continue;
         TrainDraw d;
+        d.cockpit = cockpit >= 0 && &t == &trains_[std::size_t(cockpit)];
         for (int c = 0; c < gen::kTrainCars; ++c) {
             const Pose p = car(t, c);
             if (c == 0) d.origin = p.pos;

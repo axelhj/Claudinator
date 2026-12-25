@@ -28,6 +28,7 @@ struct VehicleDraw {
     glm::vec2 sway{0.0f};
     float steer = 0.0f;
     std::array<float, 2> doors{};
+    bool cockpit = false;
 };
 
 inline glm::mat4 sprungBody(const glm::mat4& body, glm::vec2 sway) {
@@ -55,12 +56,14 @@ struct AircraftDraw {
     bool burnt = false;
     glm::dvec3 origin{0.0};
     std::array<glm::mat4, 3 + gen::kCraftWheels> joints{};
+    bool cockpit = false;
 };
 
                                                                                                
 struct TrainDraw {
     glm::dvec3 origin{0.0};
     std::array<glm::mat4, gen::kTrainCars> joints{};
+    bool cockpit = false;
 };
 
 struct BoatDraw {
@@ -69,6 +72,7 @@ struct BoatDraw {
     glm::dvec3 origin{0.0};
     glm::mat4 rotation{1.0f};
     float sailAngle = 0.0f;
+    bool cockpit = false;
 };
 
 inline constexpr std::size_t kWakeSamples = 16;

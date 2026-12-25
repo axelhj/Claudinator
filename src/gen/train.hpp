@@ -20,7 +20,7 @@ inline constexpr float kBogie = 8.8f;
 inline constexpr float kDoorZ = 10.8f;                                                    
 inline constexpr float kCarHalfWidth = 1.45f, kCarFloor = 1.25f;
 
-std::vector<Vertex> trainHead();
+std::vector<Vertex> trainHead(bool detailed = false);
 std::vector<Vertex> trainCar(bool pantograph);
 
 }                  

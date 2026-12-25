@@ -224,3 +224,26 @@ TEST_CASE("vehicle: crosses the graded seed 42 mountain junction in both directi
     }
     CHECK(routes == 12);
 }
+
+TEST_CASE("vehicle interpolation stays smooth at the edge of the mainland") {
+    phys::World world;
+    auto fixture = floor();
+    fixture.cell = {3100, -1800};
+    world.addStatic(fixture);
+    const auto origin = grid::cellOrigin(fixture.cell);
+    const glm::dvec3 at(origin.x + 8.0, 0.1, origin.y + 8.0);
+    phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), at, 0.0f);
+    vehicle_test::run(world, car, {}, 0.75f);
+    REQUIRE(car.wheelsOnGround() == 4);
+    world.bodies().SetLinearVelocity(car.id(), JPH::Vec3(0, 0, 1.0f));
+    world.step();
+    car.afterStep();
+    const auto offset = glm::dvec3(origin.x, 0.0, origin.y);
+    const auto first = glm::vec3(car.body(0.0f, offset)[3]);
+    const auto middle = glm::vec3(car.body(0.5f, offset)[3]);
+    const auto end = glm::vec3(car.body(1.0f, offset)[3]);
+    CHECK(end.z - first.z > 0.01f);
+    CHECK(middle.z > first.z);
+    CHECK(end.z > middle.z);
+    CHECK(middle.z == doctest::Approx((first.z + end.z) * 0.5f).epsilon(0.00001f));
+}

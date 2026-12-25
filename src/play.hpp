@@ -98,17 +98,20 @@ public:
     bool boating() const { return boats_.driven() != nullptr; }
     void setWaterTime(float seconds) { waterTime_ = seconds; }
     void boats(glm::dvec3 eye, float seconds, std::vector<BoatDraw>& out) const {
-        boats_.draws(eye, world_.alpha(), seconds, out);
+        boats_.draws(eye, world_.alpha(), seconds, out, carCam_.view == CarCamera::View::FirstPerson);
     }
     const auto& wake() const { return boats_.wake(); }
     bool riding() const { return riding_ >= 0; }                                             
     bool board(float reach);                                                                         
     const Trains& trains() const { return trains_; }
+    void trains(glm::dvec3 near, std::vector<TrainDraw>& out) const {
+        trains_.draws(near, 3000.0, out, carCam_.view == CarCamera::View::FirstPerson ? riding_ : -1);
+    }
     double time() const { return time_; }                                 
     void setFlight(const phys::FlightInput& in) { planes_.setInput(in); }
     void toggleGear() { planes_.toggleGear(); }                  
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
-    void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out); }
+    void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
     void setCarView(CarCamera::View v) { carCam_.select(v); }                                           
                                                                                                  
@@ -208,7 +211,7 @@ private:
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
     std::optional<ActiveInterior> interior_;
-    void streamColliders(glm::dvec2 at, bool submit = true);                                  
+    void streamColliders(glm::dvec2 at);
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);

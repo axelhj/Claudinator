@@ -108,6 +108,13 @@ void main() {
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);
         float scale = iTintScale.w;
+        if (uParkedCar) {
+            float c = cos(scale), s = sin(scale);
+            mat2 pitch = mat2(c, s, -s, c);
+            pos.yz = pitch * pos.yz;
+            normal.yz = pitch * normal.yz;
+            scale = 1.0;
+        }
         if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));

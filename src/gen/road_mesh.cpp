@@ -123,30 +123,18 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
             wall(h0[k], h0[k] + kKerbHeight, h1[k], h1[k] + kKerbHeight, walkL ? side : -side);
         }
         if ((k == 0 || k + 1 == n) && !raised) {
-            const Band edge = s.bands[k == 0 ? 0 : n - 2];
-            c.m.surface = edge == Band::Walk ? kKerb : kRoadEdge;
-                                                                                       
-            const auto across = [&](double t) { return c.hideLine(s.at(t, s.offsets[k])); };
-            const bool mouth = edge == Band::Road && c.hideLine && (across(t0) || across((t0 + t1) * 0.5) || across(t1));
-            if (mouth && s.graded) continue;
-            if (mouth) c.m.surface = kAsphalt;
-            const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
-            wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
-                 k == 0 ? -side : side);
-            if (s.bank[k == 0 ? 0 : 1] && !mouth) {                                      
-                                                                                             
-                const auto out = [&](double t, double h) {
-                    const double drop = s.graded ? std::max(0.0, h - c.island.ground(s.at(t, s.offsets[k]))) : 0.0;
-                    return s.offsets[k] + (k == 0 ? -1.0 : 1.0) * (kBank + 1.6 * drop);
-                };
-                const double sink = 0.08 + c.lodLift();
-                const glm::dvec2 q0 = s.at(t0, out(t0, h0[k])), q1 = s.at(t1, out(t1, h1[k]));
-                const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
-                c.m.surface = kBankSurface;
-                c.quad(c.local(p0, h0[k] + kerb), c.local(p1, h1[k] + kerb), c.local(q1, c.island.ground(q1) - sink),
-                       c.local(q0, c.island.ground(q0) - sink), {0, paved(p0)}, {0, paved(p1)}, {0, paved(q1)},
-                       {0, paved(q0)}, up);
-            }
+            const bool walk = (k == 0 ? s.bands.front() : s.bands.back()) == Band::Walk;
+            const double off = s.offsets[k], kerb = walk ? kKerbHeight : 0.0;
+            const double sign = k == 0 ? -1.0 : 1.0;
+            const auto across = [&](double t) { return !walk && c.hideLine && c.hideLine(s.at(t, off)); };
+            const auto emitEdge = [&](double a, double b, bool mouth) {
+                if (mouth && s.graded) return;
+                const double ya = glm::mix(h0[k], h1[k], (a - t0) / (t1 - t0));
+                const double yb = glm::mix(h0[k], h1[k], (b - t0) / (t1 - t0));
+                roadEdge(c, s.at(a, off), s.at(b, off), ya + kerb, yb + kerb, side * float(sign),
+                         s.bank[k == 0 ? 0 : 1], walk, mouth, s.graded != nullptr);
+            };
+            splitRoadEdge(t0, t1, across, emitEdge);
         }
     }
     if (s.caps)
@@ -173,8 +161,9 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         std::vector<double> h(s.offsets.size());
         for (std::size_t k = 0; k < h.size(); ++k) {
             const double g = s.graded ? s.graded->gradeAt(s.s + t) : roadHeight(c.island, s.at(t, s.offsets[k]));
-            h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift + c.lodLift();
+            h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift;
             if (s.joins) h[k] = junctionHeight(*s.joins, s.s + t, s.at(t, s.offsets[k]), h[k], c);
+            h[k] += c.lodLift();
         }
         return h;
     };
@@ -195,6 +184,14 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         std::vector<double> h0 = section(t0);
         while (t0 < runEnd - 1e-6) {
             double t1 = std::min(runStart + (std::floor((t0 - runStart) / c.step()) + 1.0) * c.step(), runEnd);
+            if (c.lod > 0) {
+                const auto edgeAt = [&](double t) {
+                    const auto p = s.at(t, 0.0) - c.origin;
+                    const auto d = glm::min(p, grid::kCellSize - p);
+                    return std::min(d.x, d.y);
+                };
+                if (std::min(edgeAt(t0), edgeAt(t1)) < 3.0 * kRoadPiece) t1 = std::min(t1, t0 + kRoadPiece);
+            }
             if (s.joins && std::any_of(s.joins->begin(), s.joins->end(), [&](const JunctionGrade& join) {
                 const double nearest = std::clamp(join.arc, s.s + t0, s.s + t1);
                 return join.weight(nearest) > 0.0;

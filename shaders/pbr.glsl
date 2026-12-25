@@ -155,6 +155,26 @@ void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, ve
 #include "bark.glsl"
 #include "window_shading.glsl"
 #include "pbr_coverage.glsl"
+vec3 headlightGlow(vec3 normal, vec3 albedo) {
+    if (uDaylight.z < 0.01) return vec3(0.0);
+    float amount = 0.0;
+    for (int i = 0; i < uHeadlightCars; ++i) {
+        vec3 delta = vWorldPos - uHeadlightPosition[i].xyz;
+        if (dot(delta, delta) > 6400.0) continue;
+        vec3 forward = normalize(uHeadlightDirection[i].xyz + vec3(0.0, -0.035, 0.0));
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
+        for (int side = -1; side <= 1; side += 2) {
+            vec3 ray = delta - right * (float(side) * uHeadlightPosition[i].w);
+            float d = max(length(ray), 0.2);
+            ray /= d;
+            float cone = smoothstep(0.94, 0.99, dot(ray, forward));
+            float incidence = clamp(dot(normal, -ray) * 2.0, 0.0, 1.0);
+            float falloff = (1.0 - smoothstep(50.0, 80.0, d)) / (1.0 + d * d / 380.0);
+            amount += cone * incidence * falloff * 7.5;
+        }
+    }
+    return albedo * amount * uDaylight.z * vec3(1.0, 0.91, 0.74);
+}
 void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
@@ -334,7 +354,7 @@ void shadeMain() {
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
         (leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
-    if (shadow > 0.0 && vMaterial != kGroundMaterial)
+    if ((uDebugOff & 16u) == 0u && shadow > 0.0)
         shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;
@@ -370,7 +390,7 @@ void shadeMain() {
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 lit = fog > 0.0 ? mix(color, fogRadiance(normalize(fogRay), length(fogRay)), fog) : color;
     float transmission = (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u || (vMaterial == kGroundMaterial && uFarMask.z >= 2)) ? exp(-length(fogRay) / 180000.0) : 1.0 - fog;
-    oColor = vec4(nightLight(lit) + transmission * glow, 1.0);
+    oColor = vec4(nightLight(lit) + transmission * (glow + headlightGlow(geomN, base)), 1.0);
 }
 void main() {
     shadeMain();

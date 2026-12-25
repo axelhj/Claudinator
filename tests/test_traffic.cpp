@@ -1,6 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/parking.hpp"
 #include "physics.hpp"
+#include "spawn_view.hpp"
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/traffic.hpp"
@@ -66,7 +67,8 @@ TEST_CASE("lanes: clear of the cars parked at the kerb; nearest finds the way") 
     const town::Plan& plan = plan42();
     const traffic::Lanes& g = lanes42();
     int checked = 0;
-    for (const grid::CellCoord cell : {grid::CellCoord{1, 0}, grid::CellCoord{-2, 1}, grid::CellCoord{0, -2}}) {
+    for (int z = -4; z <= 3; ++z) for (int x = -4; x <= 3; ++x) {
+        const grid::CellCoord cell{x, z};
         const glm::dvec2 o = grid::cellOrigin(cell);
         for (const gen::Plant& car : gen::parkCars(plan, cell, gen::planCell(plan, cell))) {
             const glm::dvec2 p(o.x + car.pos.x, o.y + car.pos.z);
@@ -366,4 +368,29 @@ TEST_CASE("traffic: busiest in the home town's centre, quieter in its homes, oth
     int country = 0;
     for (const auto& [key, n] : lanes42().cars) country += n == 6;
     CHECK(country > 10);
+}
+
+TEST_CASE("traffic populates roads visible below a fast aircraft") {
+    phys::World world;
+    auto graph = std::make_shared<traffic::Lanes>();
+    constexpr float size = float(grid::kCellSize);
+    for (int z = -1; z <= 1; ++z) for (int x = -1; x <= 1; ++x) {
+        gen::CellColliders floor;
+        floor.cell = {x, z};
+        floor.triangles = {{0, 0, 0}, {0, 0, size}, {size, 0, 0}, {size, 0, 0}, {0, 0, size}, {size, 0, size}};
+        world.addStatic(floor);
+        const auto start = grid::cellOrigin(floor.cell);
+        graph->byCell[grid::key(floor.cell)].push_back(int(graph->lanes.size()));
+        traffic::Lane lane;
+        lane.pts = {start + glm::dvec2(0, 128), start + glm::dvec2(size, 128)};
+        traffic::measure(lane);
+        graph->lanes.push_back(std::move(lane));
+    }
+    Camera camera;
+    camera.place({128, 180, 122});
+    camera.lookAt({128, 0, 240});
+    traffic::Traffic traffic(world, 42);
+    traffic.setLanes(graph);
+    traffic.populate({128, 180, 122}, [](glm::dvec2) { return true; }, {}, SpawnView(camera, 1.77f), 8, false, true);
+    CHECK(traffic.count() >= 3);
 }
