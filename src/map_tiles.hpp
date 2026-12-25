@@ -1,10 +1,13 @@
 #pragma once
 
 #include "map_image.hpp"
+#include "map_lod.hpp"
 
 #include <imgui.h>
+
+#include <algorithm>
+#include <array>
 #include <chrono>
-#include <cmath>
 #include <future>
 #include <map>
 #include <memory>
@@ -17,68 +20,175 @@ struct MapTileImage {
 std::unique_ptr<MapTileImage> uploadMapTile(std::span<const std::uint8_t> rgba, int size);
 
 class MapTiles {
-public:
-    struct Layer {
+    static constexpr int kBorder = 2, kSize = town::kMapTilePixels + 2 * kBorder;
+    static constexpr int kOverviewSize = 768;
+    static constexpr std::size_t kCacheLimit = 160;
+
+    struct Image {
         std::future<std::vector<std::uint8_t>> pending;
-        std::unique_ptr<MapTileImage> tex;
+        std::unique_ptr<MapTileImage> texture;
+
+        void upload(int size) {
+            if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                texture = uploadMapTile(pending.get(), size);
+        }
     };
-    static void upload(Layer& l, int size) {
-        if (l.tex || !l.pending.valid() || l.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        const std::vector<std::uint8_t> rgba = l.pending.get();
-        l.tex = uploadMapTile(rgba, size);
+    struct Job {
+        town::MapTileKey key;
+        Image image;
+    };
+    struct Tile {
+        std::unique_ptr<MapTileImage> texture;
+        std::uint64_t used = 0;
+    };
+
+public:
+    bool ready() const { return ready_; }
+    bool overviewReady() const { return bool(overview_.texture); }
+
+    void requestOverview(const town::Plan& plan) {
+        if (!overview_.texture && !overview_.pending.valid())
+            overview_.pending = std::async(std::launch::async, [&plan] {
+                return town::mapImage(plan, kOverviewSize, plan.bounds().mapHalf());
+            });
+        overview_.upload(kOverviewSize);
     }
 
-    // Each tile covers 512 of the 16384 logical pixels, plus two border texels
-    // for filtering and the terrain normal on either side of the visible edge.
     template<class Screen>
     void draw(const town::Plan& plan, ImDrawList* dl, Screen screen, glm::dvec2 centre,
-              glm::dvec2 viewHalf, glm::dvec2 origin, double half, double metresPerPixel) {
-        constexpr int tiles = 32, pixels = 512, border = 2, size = pixels + 2 * border;
-        const double step = 2.0 * half / tiles, texel = step / pixels;
-        ready = true;
-        if (metresPerPixel > 4.0 * texel) return;
-        const glm::dvec2 start = origin - half;
-        const glm::ivec2 lo = glm::max(glm::ivec2(0), glm::ivec2(glm::floor((centre - viewHalf - start) / step)));
-        const glm::ivec2 hi = glm::min(glm::ivec2(tiles-1), glm::ivec2(glm::floor((centre + viewHalf - start) / step)));
-        if ((hi.x-lo.x+1) * (hi.y-lo.y+1) > 96) return;
-        if (job.pending.valid()) {
-            upload(job, size);
-            if (job.tex) cache.insert_or_assign(jobKey, std::move(job.tex));
+              glm::dvec2 viewHalf, double metresPerPixel) {
+        requestOverview(plan);
+        const double half = plan.bounds().mapHalf();
+        const auto lo = glm::max(centre - viewHalf, glm::dvec2(-half));
+        const auto hi = glm::min(centre + viewHalf, glm::dvec2(half));
+        const int level = town::mapTileLevel(metresPerPixel, lo, hi);
+        const auto drawImage = [&](const MapTileImage* image, glm::dvec2 a, glm::dvec2 b,
+                                   glm::dvec2 origin, double extent) {
+            if (!image || glm::any(glm::greaterThanEqual(a, b))) return;
+            const auto u = (a - origin) / extent, v = (b - origin) / extent;
+            dl->AddImage(image->id(), screen(a), screen(b), {float(u.x), float(u.y)}, {float(v.x), float(v.y)});
+        };
+        const auto drawOverview = [&](glm::dvec2 a, glm::dvec2 b) {
+            drawImage(overview_.texture.get(), a, b, glm::dvec2(-half), half * 2.0);
+        };
+
+        ++frame_;
+        for (auto& job : jobs_) {
+            job.image.upload(kSize);
+            if (job.image.texture)
+                cache_.insert_or_assign(job.key, Tile{std::move(job.image.texture), frame_});
         }
-        // Keep only visible tiles. The independent job may finish after a pan.
-        std::erase_if(cache, [&](const auto& entry) {
-            const int x = entry.first % tiles, y = entry.first / tiles;
-            return x < lo.x || y < lo.y || x > hi.x || y > hi.y;
-        });
-        double best = 1e30;
-        int next = -1;
-        glm::dvec2 nextCentre{};
-        for (int y = lo.y; y <= hi.y; ++y) for (int x = lo.x; x <= hi.x; ++x) {
-            const int key = y * tiles + x;
-            const glm::dvec2 corner = start + step * glm::dvec2(x, y);
-            const auto it = cache.find(key);
-            if (it == cache.end()) {
-                ready = false;
-                const auto mid = corner + step * .5;
-                const double distance = glm::distance(mid, centre);
-                if (distance < best) { best = distance; next = key; nextCentre = mid; }
-                continue;
-            }
-            constexpr float uv = float(border) / size;
-            dl->AddImage(it->second->id(), screen(corner), screen(corner + step),
-                         {uv, uv}, {1-uv, 1-uv});
-        }
-        if (next >= 0 && !job.pending.valid()) {
-            jobKey = next;
-            job.pending = std::async(std::launch::async, [&plan, nextCentre, texel] {
-                return town::mapImage(plan, size, size * texel * .5, nextCentre);
+        ready_ = true;
+        if (level == town::kMapTileLevels) {
+            drawOverview(lo, hi);
+            ready_ = overviewReady();
+        } else {
+            const auto range = town::mapTileRange(lo, hi, level);
+            const double span = town::mapTileSpan(level);
+            std::vector<town::MapTileKey> missing;
+            for (int y = range.first.y; y <= range.last.y; ++y)
+                for (int x = range.first.x; x <= range.last.x; ++x) {
+                    const town::MapTileKey key{level, x, y};
+                    const auto corner = town::mapTileCorner(key), mid = corner + span * 0.5;
+                    const auto a = glm::max(lo, corner), b = glm::min(hi, corner + span);
+                    if (glm::any(glm::greaterThanEqual(a, b))) continue;
+                    bool drawn = false;
+                    for (int fallback = level; fallback < town::kMapTileLevels; ++fallback) {
+                        const auto tileKey = town::mapTileAt(mid, fallback);
+                        const auto it = cache_.find(tileKey);
+                        if (it == cache_.end()) {
+                            if (fallback == level) missing.push_back(tileKey);
+                            continue;
+                        }
+                        it->second.used = frame_;
+                        const double texel = town::mapTileTexel(fallback);
+                        drawImage(it->second.texture.get(), a, b, town::mapTileCorner(tileKey) - kBorder * texel,
+                                  kSize * texel);
+                        drawn = true;
+                        break;
+                    }
+                    if (!drawn) drawOverview(a, b);
+                }
+            ready_ = missing.empty();
+            std::sort(missing.begin(), missing.end(), [&](auto a, auto b) {
+                return glm::distance(town::mapTileCorner(a) + span * 0.5, centre) <
+                       glm::distance(town::mapTileCorner(b) + span * 0.5, centre);
             });
+            // Use one worker for broader coverage while the others fill the visible detail.
+            for (std::size_t i = 0; i < jobs_.size(); ++i) {
+                auto& job = jobs_[i];
+                if (job.image.pending.valid()) continue;
+                if (i == 0 && level + 1 < town::kMapTileLevels && !missing.empty()) {
+                    for (auto key : missing) {
+                        const auto parent = town::mapTileAt(town::mapTileCorner(key) + span * 0.5, level + 1);
+                        if (start(plan, job, parent)) break;
+                    }
+                }
+                if (!job.image.pending.valid())
+                    for (auto key : missing)
+                        if (start(plan, job, key)) break;
+            }
+        }
+        while (cache_.size() > kCacheLimit) {
+            const auto oldest = std::min_element(cache_.begin(), cache_.end(), [](const auto& a, const auto& b) {
+                return a.second.used < b.second.used;
+            });
+            if (oldest->second.used == frame_) break;
+            cache_.erase(oldest);
         }
     }
 
-    bool ready = true;
+    const MapTileImage* minimap(const town::Plan& plan, glm::dvec2 player, double range,
+                                glm::dvec2& origin, double& half) {
+        requestOverview(plan);
+        mini_.upload(kMiniSize);
+        if (mini_.texture) {
+            miniImage_ = std::move(mini_.texture);
+            miniCentre_ = miniTarget_;
+            miniHalf_ = miniTargetHalf_;
+        }
+        const auto covers = [&](glm::dvec2 at, double extent) {
+            return glm::all(glm::lessThanEqual(glm::abs(player - at) + range, glm::dvec2(extent)));
+        };
+        if (!mini_.pending.valid() &&
+            (!miniImage_ || !covers(miniCentre_, miniHalf_ * 0.75) || range < miniHalf_ * 0.16)) {
+            miniTarget_ = player;
+            miniTargetHalf_ = 2.5 * range;
+            mini_.pending = std::async(std::launch::async, [&plan, at = miniTarget_, extent = miniTargetHalf_] {
+                return town::mapImage(plan, kMiniSize, extent, at);
+            });
+        }
+        if (miniImage_ && covers(miniCentre_, miniHalf_)) {
+            origin = miniCentre_;
+            half = miniHalf_;
+            return miniImage_.get();
+        }
+        origin = glm::dvec2(0);
+        half = plan.bounds().mapHalf();
+        return covers(origin, half) ? overview_.texture.get() : nullptr;
+    }
+
 private:
-    Layer job;
-    int jobKey = -1;
-    std::map<int, std::unique_ptr<MapTileImage>> cache;
+    bool start(const town::Plan& plan, Job& job, town::MapTileKey key) {
+        if (cache_.contains(key) || std::any_of(jobs_.begin(), jobs_.end(), [&](const Job& other) {
+                return other.image.pending.valid() && other.key == key;
+            })) return false;
+        job.key = key;
+        const double texel = town::mapTileTexel(key.level);
+        const auto at = town::mapTileCorner(key) + town::mapTileSpan(key.level) * 0.5;
+        job.image.pending = std::async(std::launch::async, [&plan, at, texel] {
+            return town::mapImage(plan, kSize, kSize * texel * 0.5, at);
+        });
+        return true;
+    }
+
+    Image overview_, mini_;
+    std::array<Job, 4> jobs_;
+    std::map<town::MapTileKey, Tile> cache_;
+    std::uint64_t frame_ = 0;
+    bool ready_ = false;
+    static constexpr int kMiniSize = 256;
+    std::unique_ptr<MapTileImage> miniImage_;
+    glm::dvec2 miniCentre_{}, miniTarget_{};
+    double miniHalf_ = 0.0, miniTargetHalf_ = 0.0;
 };

@@ -132,7 +132,7 @@ struct Game {
         if (base) blips.insert(blips.begin(), {base->gate(), hud::kAirbaseBlack, false, true});
         if (!free)
             if (const auto c = play.traffic().chaser()) blips.push_back({glm::dvec2(*c), glm::vec3(0.95f), false});
-        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips, miniRange_);
+        if (map.open()) return map.draw(here, {std::sin(cam.yaw), -std::cos(cam.yaw)}, blips);
         const auto* district = world.plan().metro().tile(town::layoutAt(here));
         const float flyingRange = district ? 9000.0f : 5000.0f;
         if (free) {

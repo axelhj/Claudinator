@@ -39,7 +39,13 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             for (int x = lo.x; x < hi.x; ++x) blend(x, y, districts[std::size_t(tile.use)], 0.65 * plan.metro().builtCoverage(mapWorld({x + .5, y + .5}, size)));
     }
                                                   
+    const auto visible = [&](glm::dvec2 a, glm::dvec2 b) {
+        return glm::all(glm::lessThanEqual(a, origin + half)) &&
+               glm::all(glm::greaterThanEqual(b, origin - half));
+    };
     for (const Plot& p : plan.plots()) {
+        const double reach = std::max(p.size.x, p.size.y);
+        if (!visible(p.centre - reach, p.centre + reach)) continue;
         glm::dvec2 lo(1e18), hi(-1e18);
         for (int k = 0; k < 4; ++k) lo = glm::min(lo, mapPixel(p.corner(k), size)), hi = glm::max(hi, mapPixel(p.corner(k), size));
         for (int y = std::max(0, int(std::floor(lo.y))); y <= std::min(size - 1, int(std::ceil(hi.y))); ++y)
@@ -81,11 +87,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     };
                                                                                 
                                                                                 
+    const auto& roads = plan.roads();
     for (int rank = 0; rank < 2; ++rank)
-        for (const Road& road : plan.roads().roads) {
+        for (std::size_t i = 0; i < roads.roads.size(); ++i) {
+            const Road& road = roads.roads[i];
             if (road.kind == RoadKind::Highway || (texel > 256.0 && !road.continental)) continue;
             const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
             if ((street ? 0 : 1) != rank || (street && texel > 256.0)) continue;
+            if (i < roads.bounds.size()) {
+                const auto& box = roads.bounds[i];
+                if (!visible(box.lo - 2.0 * texel, box.hi + 2.0 * texel)) continue;
+            }
             const double radius = std::max(0.5, road.width * 0.5 / texel) + (street || texel > 256.0 ? 0.0 : 0.5);
             const glm::dvec3 c = texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
                                                : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);

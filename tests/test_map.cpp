@@ -1,4 +1,5 @@
 #include "map_image.hpp"
+#include "map_lod.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -79,4 +80,23 @@ TEST_CASE("map image: the world level shows the other towns") {
     MESSAGE(far << " plots past the town's map");
     CHECK(far > 50);
     CHECK(light > far / 2);
+}
+
+TEST_CASE("map tiles cover close, regional and distant views with aligned fallbacks") {
+    constexpr glm::dvec2 viewPixels(1430.0, 800.0);
+    constexpr glm::dvec2 centre(-95000.0, 87000.0);
+    constexpr std::array scales{3.0, 17.0, 100.0, 400.0, 1700.0};
+    for (int level = 0; level <= kMapTileLevels; ++level) {
+        const double scale = scales[level];
+        const auto half = viewPixels * (scale * 0.5);
+        CHECK(mapTileLevel(scale, centre - half, centre + half) == level);
+    }
+    for (int level = 0; level + 1 < kMapTileLevels; ++level) {
+        const auto child = mapTileAt(centre, level);
+        const auto lo = mapTileCorner(child), hi = lo + mapTileSpan(level);
+        const auto parent = mapTileAt((lo + hi) * 0.5, level + 1);
+        const auto parentLo = mapTileCorner(parent), parentHi = parentLo + mapTileSpan(level + 1);
+        CHECK(glm::all(glm::greaterThanEqual(lo, parentLo)));
+        CHECK(glm::all(glm::lessThanEqual(hi, parentHi)));
+    }
 }
