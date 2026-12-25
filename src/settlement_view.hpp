@@ -1,6 +1,7 @@
 #pragma once
 #include "views.hpp"
 #include "gen/parking.hpp"
+#include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
 
 namespace views {
@@ -44,6 +45,28 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name=="bench") {
+        const auto cell = grid::cellAt(v.pos.x,v.pos.z);
+        const auto objects = gen::plantCell(plan,cell,0);
+        const auto origin = grid::cellOrigin(cell);
+        double best = 1e9;
+        for (const auto& group : objects.groups) {
+            if (group.model!=gen::Model::Bench) continue;
+            for (auto k=group.first; k<group.first+group.count; ++k) {
+                const auto& b = objects.data[k];
+                const auto p = origin + glm::dvec2(b.pos.x,b.pos.z);
+                const double lift = b.pos.y - land.ground(p);
+                if (lift<.2) continue;
+                const double d = glm::distance(p,grid::kTownCentre);
+                if (d>=best) continue;
+                const glm::dvec2 f(std::sin(b.yaw),std::cos(b.yaw));
+                const auto eye=p+f*2.15+glm::dvec2(f.y,-f.x)*1.76;
+                v = frame(eye,p,float(b.pos.y+1.12-land.ground(eye)),float(lift+.47));
+                best=d;
+            }
+        }
+        return v;
+    }
     if (name.starts_with("auto-")) {
         const auto model = name=="auto-classic" ? gen::Model::Executive : gen::Model::Sedan;
         for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {

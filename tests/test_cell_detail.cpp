@@ -1,8 +1,11 @@
 #include "gen/cell.hpp"
+#include "gen/square.hpp"
+#include "mesh.hpp"
 #include "gen/hillside.hpp"
 #include "gen/colliders.hpp"
 #include "gen/vegetation.hpp"
 #include "shared_plan.hpp"
+#include "road_mesh_samples.hpp"
 
 #include <doctest.h>
 #include <algorithm>
@@ -28,7 +31,20 @@ TEST_CASE("a hillside front stair joins the threshold to the ground within the p
 
 TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageways, each with a collider" * doctest::test_suite("full")) {
     const town::Plan& plan = planOf(42);
-    int benches = 0;
+    float seatHeight = 0.f;
+    for (int lod : {0,1}) {
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        bench(m, glm::vec3(0), {0,1}, lod);
+        float top = 0.f;
+        for (const auto& v : vertices)
+            if (v.normal.y > .99f && v.pos.z > .05f && std::abs(v.pos.x) > .9f)
+                top = std::max(top,v.pos.y);
+        CHECK(top == doctest::Approx(.47f));
+        seatHeight = top;
+    }
+    int benches = 0, paved = 0;
+    road_mesh_test::RoadMeshes meshes;
     for (int cz = -2; cz <= 1; ++cz)
         for (int cx = -2; cx <= 1; ++cx) {
             const grid::CellCoord cell{cx, cz};
@@ -39,7 +55,11 @@ TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageway
                 if (g.model != gen::Model::Bench) continue;
                 for (std::uint32_t i = g.first; i < g.first + g.count; ++i, ++here) {
                     const glm::dvec2 p(in.data[i].pos.x + o.x, in.data[i].pos.z + o.y);
-                    CHECK(in.data[i].pos.y == doctest::Approx(plan.island().ground(p)).epsilon(1e-4));
+                    const bool sidewalk = meshes.covered(p, Material::Paving);
+                    const double base = sidewalk ? meshes.top : plan.island().ground(p);
+                    const double seat = in.data[i].pos.y + seatHeight;
+                    CHECK(std::abs(seat-base-.47) < .035);
+                    paved += sidewalk;
                     for (const town::Road& r : plan.roads().roads)
                         for (std::size_t k = 1; k < r.pts.size(); ++k)
                             CHECK(town::segmentDistance(p, r.pts[k - 1], r.pts[k]) > r.width * 0.5);
@@ -52,7 +72,9 @@ TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageway
             for (const gen::ColliderBox& b : c.boxes) boxes += b.half == glm::vec3(0.95f, 0.45f, 0.3f);
             CHECK(boxes == here);
         }
+    MESSAGE(paved, " sidewalk benches of ", benches);
     CHECK(benches > 100);
+    CHECK(paved > 50);
 }
 
 TEST_CASE("narrow megacity plots never produce unbounded foundations" * doctest::test_suite("full")) {

@@ -35,6 +35,8 @@ const Surface kWhite{Material::TrimPaint, {0.85f, 0.85f, 0.85f}};
 const Surface kBankSurface{Material::Ground};
 constexpr double kBank = 1.6;
 
+inline double roadLodLift(int lod) { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
+
 struct Ctx {
     const terrain::Island& island;
     grid::CellCoord cell;
@@ -51,7 +53,7 @@ struct Ctx {
     }
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
                                                                                         
-    double lodLift() const { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
+    double lodLift() const { return roadLodLift(lod); }
     double step() const { return kRoadPiece * double(1 << lod); }
 
                                                             

@@ -25,13 +25,31 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
         m.block(fr, {{lo.x, lo.y}, {hi.x, hi.y}}, lo.z, hi.z, kAllFaces);
     };
     m.surface = kIron;
-    for (const float x : {-0.8f, 0.8f}) box({x - 0.04f, 0.0f, -0.25f}, {x + 0.04f, 0.45f, 0.25f});
+    // Extend the feet into sloping paving while the seat remains level.
+    for (const float x : {-0.8f, 0.8f}) {
+        box({x-.035f,-.13f,-.21f},{x+.035f,.43f,-.14f});
+        box({x-.035f,-.13f,.14f},{x+.035f,.43f,.21f});
+        box({x-.04f,.36f,-.27f},{x+.04f,.42f,.22f});
+        box({x-.03f,.42f,-.3f},{x+.03f,.88f,-.24f});
+        if (!lod) {
+            box({x-.03f,.47f,.12f},{x+.03f,.68f,.18f});
+            box({x-.04f,.65f,-.24f},{x+.04f,.70f,.21f});
+        }
+    }
     m.surface = kSeat;
-    box({-0.95f, 0.42f, -0.22f}, {0.95f, 0.47f, 0.22f});
-    box({-0.95f, 0.55f, -0.3f}, {0.95f, 0.85f, -0.25f});
-    if (lod > 0) return;
-    m.surface = kIron;
-    for (const float x : {-0.8f, 0.8f}) box({x - 0.03f, 0.45f, -0.3f}, {x + 0.03f, 0.88f, -0.24f});
+    if (lod) {
+        box({-.95f,.42f,-.22f},{.95f,.47f,.22f});
+        box({-.95f,.55f,-.255f},{.95f,.86f,-.21f});
+        return;
+    }
+    for (int i=0; i<4; ++i) {
+        const float z = -.22f+i*.113f;
+        box({-.95f,.42f,z},{.95f,.47f,z+.101f});
+    }
+    for (int i=0; i<3; ++i) {
+        const float y = .55f+i*.11f;
+        box({-.95f,y,-.255f},{.95f,y+.09f,-.21f});
+    }
 }
 
 SquareLayout squareLayout(const town::Plot& plot) {
