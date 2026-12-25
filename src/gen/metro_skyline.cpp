@@ -18,7 +18,8 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
 }
 
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
-                double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0, double mitreEnd = 0.0) {
+                double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0,
+                double mitreEnd = 0.0, Material material = Material::Asphalt) {
     const auto start = a, end = b;
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
@@ -27,18 +28,26 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
     const glm::dvec2 along = (b - a) / length, across(-along.y, along.x);
     const glm::dvec2 side = across * (0.5 * width);
     const int steps = int(std::ceil(length / (surface.step * 2.0)));
-    const glm::vec3 tone(highway ? 0.66f : 0.79f);
+    const glm::vec3 tone = material == Material::DirtTrack ? glm::vec3(1.0f, 0.92f, 0.80f)
+        : glm::vec3(highway ? 0.66f : 0.79f);
     for (int k = 0; k < steps; ++k) {
         const glm::dvec2 p = glm::mix(a, b, double(k) / steps);
         const glm::dvec2 q = glm::mix(a, b, double(k + 1) / steps);
-        const auto startShift = k == 0 && a == start ? along * (0.5 * width * mitreStart) : glm::dvec2(0);
-        const auto endShift = k + 1 == steps && b == end ? along * (0.5 * width * mitreEnd) : glm::dvec2(0);
+        const double startMitre = k == 0 && a == start ? mitreStart : 0.0;
+        const double endMitre = k + 1 == steps && b == end ? mitreEnd : 0.0;
+        const auto startShift = along * (0.5 * width * startMitre);
+        const auto endShift = along * (0.5 * width * endMitre);
+        const double pieceLength = length / steps;
+        const double pieceArc = arc + glm::dot(p - start, along);
         drape::polygon(out, surface, {p - side - startShift, p + side + startShift,
                                      q + side + endShift, q - side - endShift},
                        highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
+            const double x = glm::dot(at - p, across);
+            // Both sides of a mitred join use the same centreline distance for the paint phase.
+            const double span = pieceLength + x * (endMitre - startMitre);
+            const double u = span > 1e-6 ? (glm::dot(at - p, along) - x * startMitre) / span : 0.0;
             return Vertex{{float(at.x), float(y), float(at.y)}, normal,
-                          {float(glm::dot(at - a, across)), float(arc + glm::dot(at - start, along))},
-                          tone, std::uint32_t(Material::Asphalt), paint};
+                          {float(x), float(pieceArc + pieceLength * u)}, tone, std::uint32_t(material), paint};
         });
     }
 }
@@ -65,7 +74,8 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
             const auto a = road.pts[k - 1], b = road.pts[k];
             roadRibbon(out, surface, a - origin, b - origin, width, major, paint, arc,
-                       roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k));
+                       roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
+                       road.dirt ? Material::DirtTrack : Material::Asphalt);
             arc += glm::distance(a, b);
         }
     }
@@ -99,7 +109,8 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
                 for (std::size_t k = 1; k < road.pts.size(); ++k) {
                     const auto a = road.pts[k - 1], b = road.pts[k];
                     roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc,
-                               roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k));
+                               roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
+                               road.dirt ? Material::DirtTrack : Material::Asphalt);
                     arc += glm::distance(a, b);
                 }
             }

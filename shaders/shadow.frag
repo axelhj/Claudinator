@@ -16,8 +16,8 @@ layout(location = 0) out float oOpacity;
 
 void main() {
     if ((uGroundOnly && vMaterial != 0u) || (uSkipGround && vMaterial == 0u)) discard;
-    // Far asphalt is a ribbon lifted off the terrain. Use the terrain as its caster.
-    if (uFarMask.z > 0 && vMaterial == 1u) discard;
+    // Far road ribbons are lifted off the terrain. Use the terrain as their caster.
+    if (uFarMask.z > 0 && (vMaterial == 1u || vMaterial == 30u)) discard;
     if (uFarMask.z > 0 && vMaterial == 0u) {
         // A terrain proxy hidden by a finer mesh must also be absent from the shadow map.
         vec2 sampleAt = farCoveragePosition(vWorldXZ, true);
