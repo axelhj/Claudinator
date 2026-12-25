@@ -82,7 +82,12 @@ struct Builder {
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
     double lodLift() const { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
-    double top(const Station& q, double off) const { return deckHeight(plan.island(), v, q.s, q.c + q.n * off) + lodLift(); }
+    double top(const Station& q, double off) const {
+        const auto& road = plan.roads().roads[v.road];
+        if (road.grade) return road.gradeAt(q.s) + lodLift() + town::kLayerLift * road.layer +
+                              (road.kind == town::RoadKind::Highway ? .075 : .045);
+        return deckHeight(plan.island(), v, q.s, q.c + q.n * off) + lodLift();
+    }
     double ground(glm::dvec2 p) const { return plan.island().ground(p) - kSink; }
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
     void quad(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec3 facing) {
@@ -138,7 +143,7 @@ struct Builder {
                                                                                             
     void deckPiece(const Station& a, const Station& b) {
         const double hw = halfWidth, mid = (a.s + b.s) * 0.5;
-        const bool open = mid > v.a0 && mid < v.a1;
+        const bool open = (v.river && !v.pylons.empty()) || (mid > v.a0 && mid < v.a1);
         const double beam = lod == 2 ? kDeckDepth : kSlab;
         m.surface = kWall;
         for (const double side : {-1.0, 1.0}) {
@@ -152,7 +157,7 @@ struct Builder {
         m.surface = kSoffit;
         const auto under = [&](const Station& q, double u, double d) { return local(q.c + q.n * u, top(q, u) - d); };
         quad(under(a, -hw, beam), under(a, hw, beam), under(b, hw, beam), under(b, -hw, beam), {0, -1, 0});
-        if (lod == 2 || v.river) return;
+        if (lod == 2 || (v.river && v.pylons.empty())) return;
         for (const double g : kGirders) sweep({{-0.3, -kDeckDepth}, {0.3, -kDeckDepth}, {0.3, -kSlab}, {-0.3, -kSlab}}, g, a, b, true);
     }
 
@@ -175,7 +180,7 @@ struct Builder {
         const Station q = stationAt(r, s);
         if (!owns(q.c)) return;
         const glm::dvec2 a = q.along(), n = q.n;
-        const double deck = top(q, 0.0), head = deck + town::kPylonHeight, hw = town::kHighwayWidth * 0.5, leg = hw + 3.0;
+        const double deck = top(q, 0.0), head = deck + (v.river ? std::min(92.,(v.a1-v.a0)*.25) : town::kPylonHeight), hw = r.width * 0.5, leg = hw + 3.0;
         m.surface = kPylon;
         for (const double side : {-1.0, 1.0}) {
             const glm::dvec2 p = q.c + n * (side * leg);
@@ -184,11 +189,11 @@ struct Builder {
         }
         box(q.c, a, n, 2.2, leg - 1.4, deck - kDeckDepth - 3.0, deck - kDeckDepth, true);
         box(q.c, a, n, 1.6, leg - 1.4, head - 14.0, head - 10.0, true);
-        if (lod == 2 || v.river) return;
+        if (lod == 2) return;
         m.surface = kStay;
         for (const double dir : {-1.0, 1.0})
             for (int k = 0; k < kStays; ++k) {
-                const Station d = stationAt(r, s + dir * (kStayFirst + k * kStayStep));
+                const Station d = stationAt(r, s + dir * (v.river ? std::min(.34*(v.a1-v.a0),v.ramp)*(k+1)/kStays : kStayFirst + k * kStayStep));
                 const double y = head - 2.0 - (kStays - 1 - k) * 2.4;                             
                 for (const double side : {-1.0, 1.0})
                     stay(local(q.c + n * (side * (leg - 1.4)) + a * (dir * 1.8), y),
@@ -271,7 +276,7 @@ void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoo
             }
         }
         for (const Station& q : st) {                                                                
-            if (!b.owns(q.c)) continue;
+            if (!b.owns(q.c) || (v.river && !v.pylons.empty())) continue;
             for (const auto [s, toward] : {std::pair{v.a0, 1.0}, std::pair{v.a1, -1.0}}) {
                 if (std::abs(q.s - s) > 1e-6) continue;
                 const glm::dvec2 l = q.c - q.n * hw, rr = q.c + q.n * hw;

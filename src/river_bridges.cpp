@@ -59,7 +59,7 @@ std::optional<RiverSpan> findSpan(const RoadNet& net, std::size_t roadId, const 
             })) continue;
             const auto bank = [&](double sign) {
                 if (!fallback) return at + sign * span;
-                for (double d = half; d <= 175.0; d += 2.0) {
+                for (double d = half; d <= 560.0; d += 2.0) {
                     const double s = at + sign * d;
                     if (s <= 5.0 || s >= arcs.back() - 5.0) break;
                     if (!land.reservesWater(pointAt(road, arcs, s), 5.0)) return s;
@@ -86,7 +86,8 @@ std::optional<RiverSpan> findSpan(const RoadNet& net, std::size_t roadId, const 
                 const double space = std::max(bank0 - other.s1, other.s0 - bank1);
                 available = std::min(available, space);
             }
-            const double ramp = fallback ? std::min(145.0, available) : 66.0;
+            const double shipping = glm::smoothstep(24., 92., half);
+            const double ramp = std::min(available, (fallback ? 145. : 66.) + 265.*shipping);
             if (ramp < 32.0 || ramp > available) continue;
             const double foot0 = bank0 - ramp, foot1 = bank1 + ramp;
             const auto p0 = pointAt(road, arcs, bank0), p1 = pointAt(road, arcs, bank1);
@@ -97,7 +98,7 @@ std::optional<RiverSpan> findSpan(const RoadNet& net, std::size_t roadId, const 
             const double grade = std::abs(h1 - h0) / (foot1 - foot0);
             if (grade > 0.05) continue;
             const double water = glm::mix(stream.from.surface, stream.to.surface, cross->y);
-            const double needed = std::max({water + 3.2 + kDeckDepth, roadHeight(land, p0), roadHeight(land, p1), mergeHeight});
+            const double needed = std::max({water + 3.2 + (fallback ? 5. : 17.)*shipping + kDeckDepth, roadHeight(land, p0), roadHeight(land, p1), mergeHeight});
             const double rampFraction = ramp / (foot1 - foot0);
             const double rise = std::max(0.0, needed - glm::mix(std::min(h0, h1), std::max(h0, h1), rampFraction));
             if (1.25 * rise / ramp + grade > (fallback ? 0.17 : 0.13)) continue;
@@ -141,7 +142,8 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
             bridge.h1 = s.floor1;
             bridge.ramp = s.bank0 - s.foot0;
             bridge.rise = s.rise;
-            road.grade.reset();
+            if (s.bank1-s.bank0 > 156. && bridge.ramp > 85.)
+                bridge.pylons = {s.bank0+(s.bank1-s.bank0)*.14,s.bank1-(s.bank1-s.bank0)*.14};
             std::erase_if(net.viaducts, [&](const auto& other) {
                 return other.road == i && other.river && other.a0 >= s.bank0 && other.a1 <= s.bank1;
             });
@@ -149,6 +151,8 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
             arcs = roadArcs(road);
         }
     }
+    // Inserting ramp feet changes the indices of every downstream junction.
+    gradeRoads(net, land, true);
 }
 
 }                   

@@ -107,7 +107,7 @@ inline double junctionHeight(const std::vector<JunctionGrade>& joins, double s, 
 inline double stripHeight(const Ctx& c, const town::Road* graded, const town::Viaduct* deck,
                           const std::vector<JunctionGrade>* joins, double s, glm::dvec2 p, double lift) {
     const double g = graded ? graded->gradeAt(s) : roadHeight(c.island, p);
-    const double base = (deck ? deck->top(s, g) : g) + lift;
+    const double base = (deck && !graded ? deck->top(s, g) : g) + lift;
     return (joins ? junctionHeight(*joins, s, p, base, c) : base) + c.lodLift();
 }
 

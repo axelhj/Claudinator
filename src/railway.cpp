@@ -354,7 +354,8 @@ void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& r
 
     std::vector<double> target(rail.ground.begin(), rail.ground.end());
     for (double& h : target) h = std::max(h, 0.0) + kRailBank;
-    blur(target, 10, 3);
+    // Bias the line toward valley floors between ridges instead of building long viaducts.
+    blur(target, 5, 2);
     std::vector<double> fwd = target, back = target;
     for (int round = 0; round < 2; ++round) {
         for (std::size_t i = 0; i < n; ++i) {
@@ -366,7 +367,7 @@ void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& r
             back[i] = std::clamp(target[i], p - drop, p + drop);
         }
     }
-    for (std::size_t i = 0; i < n; ++i) g[i] = std::max(0.5 * (fwd[i] + back[i]), base[i]);
+    for (std::size_t i = 0; i < n; ++i) g[i] = std::max(.75 * std::min(fwd[i], back[i]) + .25 * std::max(fwd[i], back[i]), base[i]);
     envelope(g, 1.0);
     const int half = int(std::ceil((kPlatform * 0.5 + 40.0) / rail.step));
     for (int round = 0; round < 3; ++round) {                                                              
@@ -378,6 +379,10 @@ void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& r
         }
         envelope(g, 1.0);
     }
+    // Ease dips over a wheelbase while preserving mandated road clearance.
+    auto eased = g;
+    blur(eased, 1, 1);
+    for (std::size_t i = 0; i < n; ++i) g[i] = std::max(g[i], eased[i]);
     rail.height.assign(g.begin(), g.end());
     rail.tunnel.assign(n, 0);
     for (std::size_t i = 0; i < n; ++i) rail.tunnel[i] = rail.ground[i] - rail.height[i] > kRailDeepest;

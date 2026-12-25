@@ -43,6 +43,19 @@ double RoadProfile::baseHeight(double s) const {
     return grade[i] + (grade[j] - grade[i]) * (x - double(i));
 }
 
+struct GradePin {
+    std::size_t vertex;
+    bool preserveClearance;
+};
+
+struct LazyGrade {
+    std::shared_ptr<const terrain::Island> terrain;
+    std::vector<GradePin> junctions;
+    std::vector<Viaduct> spans;
+    std::once_flag ready;
+    RoadProfile data;
+};
+
 double Road::gradeAt(double s) const {
     if (!grade) return 0.0;
     const auto& data = profile();
@@ -60,18 +73,6 @@ double Road::gradeAt(double s) const {
     if (b != pins.end()) h += pull(*b, gap);
     return h;
 }
-
-struct GradePin {
-    std::size_t vertex;
-    bool preserveClearance;
-};
-
-struct LazyGrade {
-    std::shared_ptr<const terrain::Island> terrain;
-    std::vector<GradePin> junctions;
-    std::once_flag ready;
-    RoadProfile data;
-};
 
 static RoadProfile buildProfile(const Road& r, const terrain::Island& island, const std::vector<GradePin>& junctions) {
     const std::vector<double> at = arcsOf(r);
@@ -94,6 +95,14 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
     const int w = int(std::round(kSmooth / kGradeStep));
     std::vector<double> g = window(window(raw, w, true), w, false);
 
+    // A bridge sets a minimum height, even on a bend in steep terrain.
+    // Fit its approaches with the rest of the profile so neither end jumps.
+    for (const auto& bridge : r.grade->spans) {
+        for (int i = int(bridge.s0 / kGradeStep); i < n && i * kGradeStep <= bridge.s1; ++i) {
+            double& y = g[std::size_t(i)];
+            y = std::max(y, bridge.top(i * kGradeStep, y));
+        }
+    }
     const double drop = kMaxGrade * kGradeStep;
     for (std::size_t i = 1; i < g.size(); ++i) g[i] = std::max(g[i], g[i - 1] - drop);
     for (std::size_t i = g.size() - 1; i-- > 0;) g[i] = std::max(g[i], g[i + 1] - drop);
@@ -192,7 +201,7 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
     };
     std::unordered_map<std::uint64_t, Junction> roadsAt;
     std::vector<bool> graded(net.roads.size(), true);
-    for (const Viaduct& v : net.viaducts) graded[v.road] = false;
+    for (const Viaduct& v : net.viaducts) if (!v.river) graded[v.road] = false;
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         const Road& r = net.roads[ri];
         graded[ri] = graded[ri] && r.hood < 0 && r.kind != RoadKind::Ring && r.pts.size() >= 2 &&
@@ -213,7 +222,13 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
         if (!graded[ri]) continue;
         r.grade = std::make_shared<LazyGrade>();
         r.grade->terrain = snapshot;
+        for (const auto& v : net.viaducts)
+            if (v.road == ri && v.river) r.grade->spans.push_back(v);
+        double arc = 0.0;
         for (std::size_t k = 0; k < r.pts.size(); ++k) {
+            if (k) arc += glm::distance(r.pts[k], r.pts[k - 1]);
+            const auto& spans = r.grade->spans;
+            if (std::any_of(spans.begin(), spans.end(), [&](const Viaduct& v) { return v.over(arc); })) continue;
             const bool endpoint = k == 0 || k + 1 == r.pts.size();
             const auto& at = roadsAt.at(key(r.pts[k]));
             // The through road sets the junction level. Pulling it to the centreline

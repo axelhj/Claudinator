@@ -179,7 +179,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float dry = smoothstep(0.45, 0.74, moisture);
     float lush = 1.0 - smoothstep(0.29, 0.55, moisture);
     grass *= mix(vec3(1.0), vec3(0.83, 1.16, 0.85), lush);
-    grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.63 * dry * (1.0 - park));
+    grass = mix(grass, luma(grass) * vec3(1.31, 1.06, 0.58), 0.44 * dry * (1.0 - park));
                                                                                
     float span = max(pixelSpan.x, pixelSpan.y);
     float belt = terrainNoise(r2 * world / 1100.0 + 15.0, noiseSpan / 1100.0);
@@ -188,7 +188,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     meadowPatch = mix(meadowPatch, 0.5, smoothstep(65.0, 220.0, span));
     float cover = smoothstep(0.24, 0.78, 0.54 * belt + 0.36 * meadowPatch + 0.10 * n3);
     float inland = smoothstep(3.0, 27.0, h);
-    vec3 hillGrass = mix(vec3(0.56, 0.83, 0.71), vec3(1.56, 1.23, 0.69), cover);
+    vec3 hillGrass = mix(vec3(0.56, 0.83, 0.71), vec3(1.16, 1.07, 0.81), cover);
     hillGrass = mix(hillGrass, mix(vec3(0.82, 0.92, 0.79), vec3(1.08, 1.02, 0.84), cover), upland);
     grass *= mix(vec3(1.0), hillGrass, inland * (1.0 - 0.76 * abs(paved)));
                                                                                                    
@@ -289,6 +289,16 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     }
                                                                        
                                                                            
+    if (h > 50. && geomN.y < .97) {
+        float folds = terrainNoise(r3 * world / 148.,noiseSpan/148.);
+        vec2 fault = r3 * world + vec2(.37, -.19) * h;
+        float cracks = terrainNoise(fault / vec2(26., 92.) + 2. * n4, noiseSpan / 26.);
+        float rockFace = smoothstep(.064,.31,1.-geomN.y + .08 * (n3-.5)) * smoothstep(50.,210.,h);
+        float seam = smoothstep(.22,.62,cracks + .4 * (n1-.5));
+        vec3 granite = mix(vec3(.145,.153,.177), vec3(.47,.425,.364), smoothstep(.25,.78,folds));
+        granite *= (.47 + .86*n3) * (.66 + .47*seam);
+        t.albedo = mix(t.albedo, .66 * granite + .34 * t.albedo, rockFace);
+    }
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
         float rolls = terrainNoise(r3 * world / 240.0, noiseSpan / 240.0);

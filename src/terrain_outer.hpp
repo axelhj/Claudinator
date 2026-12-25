@@ -86,7 +86,13 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double ridge = noise::ridged(salt + 2, at / glm::dvec2(9200.0, 5400.0), 4);
             const double crest = glm::smoothstep(.42, .90, ridge) * upland * upland;
             const double inland = glm::smoothstep(500.0, 4400.0, coast) * relief;
-            s.height += inland * (95.0 * hills + 560.0 * crest);
+            // Dry ranges have shorter, eroded summits. Leave the low rolling
+            // land between ranges available for farms and climbing suburbs.
+            const double dry = glm::smoothstep(.05, .52, noise::fbm(salt + 3, at / 43000., 2));
+            const double ribs = noise::ridged(salt + 4, at / glm::dvec2(720., 1750.), 2);
+            const double cliffs = glm::smoothstep(.28, .69, crest + .09 * (ribs - .5));
+            const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35));
+            s.height += inland * (95.0 * hills + peaks * (1. - .48 * dry));
             const double rock = crest * inland;
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),
                         glm::mix(s.weight[2], 1.0, rock)};

@@ -42,7 +42,29 @@ struct Massif {
         const double erosion = glm::smoothstep(0.0, 700.0, radius) * (1.0 - glm::smoothstep(2700.0, 4400.0, radius));
         const double couloir = (1.0 - ribs) * (1.0 - ribs);
         const double upperCut = 340.0 * couloir * glm::smoothstep(0.0, 400.0, radius) * face;
-        return 2340.0 * face * face - upperCut + skirt * (150.0 - 150.0 * erosion * gullies);
+        // Tall ribs run down the spurs, with smaller rock steps on the exposed faces.
+        const double spur = noise::ridged(rng::hash(seed, 0xA139), {radius / 750., ribs * 4.}, 3);
+        const double ribsHeight = erosion * face * (190. * spur - 60. * gullies);
+        double rock = 2340.0 * face * face - upperCut + ribsHeight;
+        if (radius < 4200.) {
+            // A broken arête across the valley. The sharp upper faces widen into
+            // talus fans, with fluting stretched down the fall line.
+            const double flute = noise::ridged(rng::hash(seed, 0xA13A), {p.x / 550., p.y / 145.}, 3);
+            for (int i = -4; i <= 4; ++i) {
+                Rng r(rng::hash(seed, 0xA13B, i));
+                const double across = 590. * i + r.uniform(-110, 110);
+                const double depth = r.uniform(-570, 260) + .13 * across;
+                const double peak = 2190. - 175. * std::abs(i) + r.uniform(-280, 220);
+                const double x = p.x - depth, y = p.y - across + .19 * x;
+                const double d = std::max(.82 * std::abs(x) + .53 * std::abs(y), 1.28 * std::abs(y) + .24 * std::abs(x));
+                const double wall = peak - d * 1.68;
+                const double apron = .61 * peak - .63 * d;
+                rock = std::max(rock, std::max(wall, apron) + (flute - .6) * 185.);
+            }
+            const double ledge = glm::smoothstep(80., 340., rock) * (1. - glm::smoothstep(370., 520., rock));
+            rock += ledge * 95. * glm::smoothstep(.2, .8, spur);
+        }
+        return rock + skirt * (150.0 - 150.0 * erosion * gullies);
     }
 };
 

@@ -24,7 +24,6 @@ double terrace(double h, double step) {
     const double t = h / step, fl = std::floor(t), f = t - fl;
     return step * (fl + 0.55 * f + 0.45 * glm::smoothstep(0.48, 0.88, f));
 }
-
 double shoreRelative(std::uint64_t seed, glm::dvec2 q) {
     const double bound = kIslandRadius * (1.0 + kCoastNoise) - glm::length(q);
     if (bound < kFarBound) return bound;
@@ -32,7 +31,6 @@ double shoreRelative(std::uint64_t seed, glm::dvec2 q) {
                           0.4 * noise::fbm(rng::hash(seed, 4), q / 700.0, 4);
     return kIslandRadius * (1.0 + kCoastNoise * std::clamp(1.8 * wobble, -1.0, 1.0)) - glm::length(q);
 }
-
 double smax(double a, double b, double k, double& t) {
     t = std::clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return glm::mix(a, b, t) + k * t * (1.0 - t);
@@ -49,7 +47,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, b
     Rng r(rng::hash(seed, 0x15A4D));
     const double angle = r.uniform() * 2.0 * kPi;
     beachDir_ = {std::cos(angle), std::sin(angle)};
-
     const auto coast = [&](glm::dvec2 dir) {
         double lo = 0.0, hi = 0.0;
         for (double d = 20.0; d < 2.0 * kIslandRadius; d += 20.0) {
@@ -65,7 +62,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, b
         return lo;
     };
     centre_ = beachDir_ * (kBeachInland - coast(beachDir_));
-
     const glm::dvec2 side(-beachDir_.y, beachDir_.x);
     const auto jitter = [&] {                                                             
         const double jx = r.uniform(-300.f, 300.f);
@@ -80,7 +76,6 @@ Island::Island(std::uint64_t seed, grid::Bounds bounds, double mainlandRadius, b
     const glm::dvec2 ridgeDir = side * std::cos(ridgeAngle) + beachDir_ * std::sin(ridgeAngle);
     sites_[3] = {mountains, Landscape::Mountains, mountains - ridgeDir * (0.45 * kIslandRadius),
                  mountains + ridgeDir * (0.45 * kIslandRadius)};
-
     const glm::dvec2 join = centre_ - beachDir_ * (coast(-beachDir_) - kMainlandOverlap);
     mainCentre_ = join - beachDir_ * mainlandRadius_;
     for (int i = 0; i < 6; ++i) mainCentre_ -= beachDir_ * mainShore(join);
@@ -179,7 +174,10 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
         if (out.x >= p.blend || out.y >= p.blend) continue;
         const double t = glm::length(out);
         if (t <= 0.0) return p.height;
-        if (t < p.blend) return glm::mix(p.height, coastGround(), glm::smoothstep(0.0, p.blend, t));
+        if (t < p.blend) {
+            const double h = glm::mix(p.height, coastGround(), glm::smoothstep(0.0, p.blend, t));
+            return cut_.empty() ? h : cut_.apply(xz, h);
+        }
     }
     const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
     const double banks = watershed_.shapeGround(xz, h);

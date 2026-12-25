@@ -57,8 +57,12 @@ TEST_CASE("watershed connects tributaries to independent coastal outlets") {
             CHECK(outgoing.contains(p));
             ++junctions;
         }
-        CHECK(outlets >= 3);
-        CHECK(junctions >= 3);
+        MESSAGE("Coastal rivers " << outlets << ", confluences " << junctions);
+        CHECK(outlets >= 16);
+        CHECK(junctions >= 12);
+        CHECK(std::count_if(reaches.begin(), reaches.end(), [](const auto& r) {
+            return r.to.surface == 0 && r.to.halfWidth >= 100;
+        }) >= 3);
         const auto r = reaches[reaches.size() / 2];
         land.setWatershed(std::move(water));
         const auto mid = glm::mix(r.from.position, r.to.position, 0.5);
@@ -225,7 +229,7 @@ TEST_CASE("seed 42 bridge supports a player and car on the streamed collision de
 
     {
         phys::Player player(world, {a.x, ground(a) + 0.03, a.y});
-        for (int i = 0; i < 4200; ++i) {
+        for (int i = 0; i < 4200 + int((bridge->a1-bridge->a0)*60.); ++i) {
             const auto p = player.position();
             const glm::dvec2 at(p.x, p.z);
             if (glm::distance(at, b) < 1.0) break;

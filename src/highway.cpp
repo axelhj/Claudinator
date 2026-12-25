@@ -130,11 +130,14 @@ void finishHighway(RoadNet& net) {
             }
             return true;
         };
-        const int spans = std::max(1, int(std::lround((v.a1 - v.a0) / (v.bridge ? kBridgePier : kPierSpacing))));
-        const double step = (v.a1 - v.a0) / spans;
+        const bool elevated = v.river && !v.pylons.empty();
+        const double from = elevated ? v.s0 + .22 * v.ramp : v.a0;
+        const double to = elevated ? v.s1 - .22 * v.ramp : v.a1;
+        const int spans = std::max(1, int(std::lround((to - from) / (v.bridge ? kBridgePier : kPierSpacing))));
+        const double step = (to - from) / spans;
         for (int i = 1; i < spans; ++i) {
-            const double s = v.a0 + step * i;
-            if (v.bridge && s > v.pylons.front() - step * 0.5 && s < v.pylons.back() + step * 0.5) continue;                  
+            const double s = from + step * i;
+            if ((v.bridge || elevated) && s > v.pylons.front() - step * 0.5 && s < v.pylons.back() + step * 0.5) continue;
             for (double d = 0.0; d < step * 0.45; d += 1.0) {                                      
                 if (clear(s + d)) {
                     v.piers.push_back(s + d);
@@ -163,7 +166,9 @@ double Viaduct::top(double s, double ground) const {
     const double e = ease(s);
     if (e <= 0.0) return ground;
     const double base = glm::mix(h0, h1, std::clamp((s - s0) / (s1 - s0), 0.0, 1.0));
-    return glm::mix(ground, base, e) + rise * e;
+    // River ramps follow the line through their two surveyed feet. The
+    // river bed underneath can be tens of metres lower than this line.
+    return (river ? base : glm::mix(ground, base, e)) + rise * e;
 }
 
 void bridgeStrait(RoadNet& net, const terrain::Island& island, const std::vector<Town>& towns) {

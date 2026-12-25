@@ -97,6 +97,13 @@ Shipping::Shipping(const town::Plan& plan) {
     for (const auto& h : plan.harbours()) {
         const auto add = [&](gen::BoatKind kind, float speed, auto points, int index) {
             auto r = route(plan, h, kind, speed, points, rng::hash(plan.seed(), 0x5E4, index));
+            // A harbour tucked into a bay may have no room for the open-sea circuit.
+            for (double scale : {.72, .50, .34}) {
+                if (!r.path.empty()) break;
+                auto compact = points;
+                for (auto& p : compact) p = glm::dvec2(p.x * scale, 120. + (p.y - 120.) * scale);
+                r = route(plan, h, kind, speed, compact, r.seed);
+            }
             if (!r.path.empty()) routes_.push_back(std::move(r));
         };
         if (h.terminal()) add(gen::BoatKind::Freighter, 7.6f, cargo, 0);

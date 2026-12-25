@@ -65,7 +65,10 @@ inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::d
     const double aSaddle = (t - 0.38) / 0.075, bSaddle = (t - 0.73) / 0.09;
     const double saddle = 1.0 - 0.40 * std::exp(-aSaddle * aSaddle) - 0.32 * std::exp(-bSaddle * bSaddle);
     const double ribs = noise::ridged(rng::hash(seed, 0xA554), glm::dvec2(local.x / 690.0, local.y / 2400.0), 3);
-    const double top = 470.0 + 120.0 * slow + 105.0 * ribs;
+    // Exposed scarps below a rolling, grass-covered shoulder.
+    const double bed = crest + .036 * (ribs - .55) + .05 * slow;
+    const double scarp = glm::smoothstep(.36, .59, bed) * (1. - glm::smoothstep(.63, .92, bed));
+    const double top = 470. + 120. * slow + 105. * ribs + 115. * scarp + 64. * std::max(0., ribs - .63);
     return 52.0 + 29.0 * foothill + glm::smoothstep(0.002, 0.018, crest) * crest * saddle * scale * top;
 }
 

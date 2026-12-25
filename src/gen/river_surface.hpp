@@ -27,11 +27,11 @@ inline glm::vec3 riverbankTint(const terrain::Watershed& water, glm::dvec2 p, do
     const auto sample = water.sample(p);
     if (!sample) return glm::vec3(1.0f);
     const float moisture = riverMoisture(*sample, ground);
-    const double edge = 10. + 7. * noise::gradient(0xD171, p / 31.);
+    const double edge = 19. + 11. * noise::gradient(0xD171, p / 31.);
     const float silt = float((1.0 - glm::smoothstep(2.0, edge, std::abs(sample->signedBankDistance))) *
                              (1.0 - glm::smoothstep(0.3, 2.3, std::abs(ground - sample->surface))));
     const float dry = float(glm::smoothstep(-.4, .45, noise::gradient(0x51A7, p / 76.)));
-    const auto mud = glm::mix(glm::vec3(.69f, .52f, .44f), glm::vec3(1.09f, .82f, .68f), dry);
+    const auto mud = glm::mix(glm::vec3(.81f, .43f, .36f), glm::vec3(1.46f, .89f, .72f), dry);
     const auto tint = glm::mix(glm::vec3(.70f, .90f, .79f), mud, silt);
     return glm::mix(glm::vec3(1.0f), tint, moisture);
 }
