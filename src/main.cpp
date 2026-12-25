@@ -347,7 +347,7 @@ bool run(const Options& opt) {
             case MenuAction::None: break;
         }
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
-        if (opt.shot.empty() || kmh) drawFps(stats, kmh, opt.shot.empty());
+        if (opt.shot.empty() || kmh) drawFps(stats, kmh, camera.precisePosition(), opt.shot.empty());
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);

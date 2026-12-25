@@ -2,6 +2,7 @@
 #pragma once
 
 #include <imgui.h>
+#include <glm/vec3.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -31,16 +32,18 @@ inline void drawCrosshair() {
 
                                                                                           
                                                                                        
-inline void drawFps(const FrameStats& stats, std::optional<float> kmh, bool fps = true) {
+inline void drawFps(const FrameStats& stats, std::optional<float> kmh, glm::dvec3 position, bool fps) {
     float sum = 0.0f;
     int n = 0;
     for (int i = 1; i <= 30; ++i)
         if (const float v = stats.ms[(stats.next - i + FrameStats::kCount) % FrameStats::kCount]; v > 0.0f) sum += v, ++n;
     const float ms = n > 0 ? sum / float(n) : 0.0f;
-    char text[64], speed[24] = "";
+    char text[160], speed[24] = "";
     if (kmh) std::snprintf(speed, sizeof speed, "%.0f km/h", double(*kmh));
     if (!fps) std::snprintf(text, sizeof text, "%s", speed);
-    else std::snprintf(text, sizeof text, "%s%s%.0f fps  %.1f ms", speed, kmh ? "     " : "", ms > 0.0f ? 1000.0f / ms : 0.0f, double(ms));
+    else std::snprintf(text, sizeof text, "%s%s%.0f fps  %.1f ms     X %.1f  Y %.1f  Z %.1f",
+                       speed, kmh ? "     " : "", ms > 0.0f ? 1000.0f / ms : 0.0f, double(ms),
+                       position.x, position.y, position.z);
     if (text[0] == 0) return;
     ImFont* font = ImGui::GetFont();
     const float px = ImGui::GetFontSize() * 0.75f;
