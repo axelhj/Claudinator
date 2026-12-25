@@ -30,7 +30,7 @@ enum class Model : std::uint8_t {
                                                                                                   
     Sedan, Coupe, Suv, Van, BoxVan, Taxi,
                                                                                                 
-    Bench,
+    Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter,
     Count
 };
 inline constexpr int kModelCount = int(Model::Count);

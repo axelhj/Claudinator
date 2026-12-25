@@ -114,7 +114,7 @@ add_library(town_generation STATIC
     src/gen/shopfront.cpp src/gen/train.cpp src/gen/news.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/distant_building.cpp
     src/gen/city_ground.cpp src/gen/metro_skyline.cpp src/gen/square.cpp src/gen/fence.cpp src/gen/yard.cpp
     src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp
-    src/gen/plants.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp
+    src/gen/plants.cpp src/gen/props.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp
     src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp src/gen/facade.cpp
     src/gen/building.cpp src/gen/office.cpp src/gen/highrise.cpp src/gen/victorian.cpp src/gen/barn.cpp
     src/gen/shed.cpp src/gen/warehouse.cpp src/gen/civic.cpp src/gen/villa.cpp src/gen/flex.cpp

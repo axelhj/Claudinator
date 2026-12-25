@@ -1,6 +1,7 @@
 #include "gen/plants.hpp"
 
 #include "gen/bush.hpp"
+#include "gen/props.hpp"
 #include "gen/car.hpp"
 #include "gen/plant_parts.hpp"
 #include "gen/square.hpp"
@@ -110,6 +111,7 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         return medium;
     }
     if (isCar(m)) return carMesh(m, lod);
+    if (m >= Model::Mailbox) return propMesh(m,lod);
     if (m == Model::Bench) {              
         std::vector<Vertex> out;
         MeshBuilder b(out);

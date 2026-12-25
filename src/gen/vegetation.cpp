@@ -1,4 +1,5 @@
 #include "gen/parking.hpp"
+#include "gen/props.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
 
@@ -108,7 +109,13 @@ void streetTrees(Ctx& c, const town::RoadView& view) {
                                                                     : plan.zoneAt(road->pts.front());
         if (zone == grid::Zone::Industrial) continue;
         const bool pits = !ring && road->sidewalk >= 2.5;
-        const double pitch = pits ? 11.0 : ring ? 16.0 : 17.0;
+        const auto district = grid::cellAt(road->pts.front().x,road->pts.front().y);
+        Rng avenue(rng::hash(plan.seed(),0xA7E,district.x,district.z));
+        const float density = avenue.uniform(.52f,1.28f);
+        const double pitch = (pits ? 11.0 : ring ? 16.0 : 17.0) / std::sqrt(density);
+        constexpr std::array species{Model::LiveOakA,Model::PineA,Model::BroadleafC,
+                                                  Model::BroadleafA,Model::PineC,Model::LiveOakB};
+        const Model lead = avenue.pick(species);
         const double off = pits ? road->width * 0.5 + 1.0
                          : ring ? road->halfCorridor() + 1.0
                                 : road->halfCorridor() + 2.4;                      
@@ -123,12 +130,12 @@ void streetTrees(Ctx& c, const town::RoadView& view) {
                     Rng r(rng::hash(plan.seed(), 0x57EE7, int(ri), int(k), step, int(s)));
                     const double jitter = pits ? 0.0 : double(r.uniform(-3.0f, 3.0f));
                     const glm::dvec2 p = mid + side * (s * off) + dir * jitter;
-                    if (!c.owns(p) || !r.chance(pits ? 0.85f : ring ? 0.55f : 0.6f)) continue;
+                    if (!c.owns(p) || !r.chance(density * (pits ? .85f : ring ? .55f : .62f))) continue;
                     if (ring && plan.region(p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
                                                                                               
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
-                    Model m = townTree(r, plan.island().shore(p), false);
+                    Model m = r.chance(.55f) ? lead : townTree(r, plan.island().shore(p), false);
                     if (zone == grid::Zone::Office && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     c.put(m, p, r, pits ? (oak ? 0.55f : 0.72f) : (oak ? 0.7f : 0.85f));
@@ -169,7 +176,7 @@ void park(Ctx& c, const town::Plot& plot) {
         if (b.chance(0.8f) && c.owns(p) && c.clearOfTrees(p, 1.6)) c.bench(p, -n);
     }
     Rng r(rng::hash(plot.seed, 0x9A4E));
-    for (int k = r.range(4, 9); k > 0; --k) {
+    for (int k = r.range(6, 12); k > 0; --k) {
         const glm::dvec2 at = plot.centre + right * double(r.uniform(-1.0f, 1.0f) * float(h.x + 1.5)) +
                               plot.front * double(r.uniform(-1.0f, 1.0f) * float(h.y + 1.5));
         const Model m = gardenBush(r, 0.1f);
@@ -219,7 +226,7 @@ void gardens(Ctx& c) {
         }
                                                                                          
         Rng t(rng::hash(plot.seed, 0x7EE));
-        for (int k = t.range(0, 2); k > 0; --k) {
+        for (int k = t.range(0, 4); k > 0; --k) {
             const glm::dvec2 p = at(t.uniform(float(-h.x + 2.5), float(h.x - 2.5)),
                                     t.uniform(float(-h.y + 2.5), 0.0f));
             if (c.clear(p, 2.0, 2.5f)) c.put(townTree(t, coast, true), p, t, 0.9f);
@@ -242,13 +249,13 @@ void gardens(Ctx& c) {
         const bool row = r.chance(0.3f);
         const Model rowModel = Model(int(Model::BushA) + int(r.below(3)));
         for (double x = -h.x + 0.8; x < h.x - 0.8; x += row ? 1.2 : r.uniform(1.5f, 4.0f)) {
-            if (std::abs(x) < 1.6 || (!row && !r.chance(0.45f))) continue;             
+            if (std::abs(x) < 1.6 || (!row && !r.chance(0.68f))) continue;
             const glm::dvec2 p = at(x, h.y - 0.9);
-            if (c.clear(p, 0.5)) c.put(row ? rowModel : gardenBush(r, palmetto), p, r, row ? 0.8f : 1.0f);
+            if (c.clear(p, 0.5)) c.put(row ? rowModel : gardenBush(r, palmetto), p, r, row ? .75f : .62f);
         }
         for (const double s : {-1.0, 1.0})
             for (double y = h.y - 5.0; y > -h.y + 1.0; y -= r.uniform(2.0f, 5.0f)) {
-                if (!r.chance(0.3f)) continue;
+                if (!r.chance(0.54f)) continue;
                 const glm::dvec2 p = at(s * (h.x - 0.9), y);
                 if (c.clear(p, 0.5)) c.put(gardenBush(r, palmetto), p, r);
             }
@@ -274,7 +281,7 @@ void verges(Ctx& c) {
                     Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
                     const town::Region reg = plan.region(mid);
                     const bool town = reg.hood >= 0;
-                    if (!clump.chance(town ? 0.35f : 0.5f) || !r.chance(town ? 0.35f : 0.6f)) continue;
+                    if (!clump.chance(town ? 0.54f : 0.65f) || !r.chance(town ? 0.35f : 0.6f)) continue;
                     const double off = town ? road.halfCorridor() + 1.0
                                             : road.width * 0.5 + r.uniform(0.8f, 2.4f);
                     const glm::dvec2 p = mid + side * (s * off) + dir * double(r.uniform(-2.0f, 2.0f));
@@ -282,7 +289,7 @@ void verges(Ctx& c) {
                     if (!c.clear(p, 0.5)) continue;
                     const float u = r.uniform();
                     const Model m = u < 0.15f ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3)));
-                    c.put(m, p, r, town ? 0.9f : 1.15f);
+                    c.put(m, p, r, town ? 0.63f : 0.94f);
                 }
             }
         }
@@ -362,7 +369,10 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         dropCarsInTrees(cars, c.out);
         c.out.insert(c.out.end(), cars.begin(), cars.end());
     }
-    if (c.bushes) verges(c);
+    if (c.bushes) {
+        verges(c);
+        placeProps(c.out,plan,cell,c.buildings,c.roads);
+    }
     if (lod == 0) {
         addGrass(c.out, plan, cell, c.roads, c.buildings);
     }

@@ -98,7 +98,10 @@ bool plantPost(Model m, float& radius, float& height) {
     if (m <= Model::LiveOakB || (m >= Model::PineA && m <= Model::PineC)) radius = 0.3f, height = 3.0f;
     else if (m >= Model::PalmA && m <= Model::PalmC) radius = 0.2f, height = 4.0f;
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
-    else return false;                           
+    else if (m == Model::Hydrant || m == Model::Mailbox) radius = .16f, height = 1.15f;
+    else if (m == Model::Cabinet || m == Model::Bin) radius = .38f, height = 1.25f;
+    else if (m == Model::Planter) radius = .27f, height = .7f;
+    else return false;
     return true;
 }
 
@@ -157,6 +160,15 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         return true;
     });
     for (const InstanceGroup& g : plants.groups) {
+        if (g.model >= Model::Pallet && g.model <= Model::Timber) {
+            constexpr glm::vec3 sizes[] = {{.6f,.21f,.5f},{.6f,.46f,.28f},{1.73f,.66f,.51f},
+                                           {1.05f,.36f,.42f},{1.35f,.48f,.73f}};
+            const auto half = sizes[int(g.model)-int(Model::Pallet)];
+            for (std::uint32_t i = g.first; i < g.first+g.count; ++i) {
+                const auto& in = plants.data[i];
+                c.boxes.push_back({in.pos+glm::vec3(0,half.y,0),half,{std::sin(in.yaw),std::cos(in.yaw)}});
+            }
+        }
         if (g.model == Model::Bench)
             for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
                 const Instance& in = plants.data[i];

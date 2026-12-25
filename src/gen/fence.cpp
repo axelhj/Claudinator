@@ -1,4 +1,5 @@
 #include "gen/fence.hpp"
+#include "gen/plant_parts.hpp"
 
 #include "rng.hpp"
 
@@ -43,6 +44,35 @@ Frame segmentFrame(glm::vec3 a, glm::vec3 b, bool followSlope) {
 }
 
                                                                                               
+// Loft the trimmed core along the slope. Leaf cards break up the outline at walking distance.
+void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpec& s, int k, int lod) {
+    Rng r(rng::hash(s.seed,k,0xED6E));
+    const auto style = rng::hash(s.seed,0x5E7) % 3;
+    const float wild = float(style)*.5f, w = .34f + wild*r.uniform(.04f,.16f);
+    const float bevel = .06f + .18f*wild;
+    const float peak = h + wild*r.uniform(.03f,.23f);
+    const glm::vec2 profile[] = {{-.32f,w},{h-bevel,w},{h,w-bevel},{peak,0.f},
+                                 {h,bevel-w},{h-bevel,-w},{-.32f,-w}};
+    const auto tint = s.color * glm::vec3(r.uniform(.78f,1.14f),r.uniform(.82f,1.06f),.84f);
+    const auto point = [&](int i, float t) { return f.at(t,profile[i].x,profile[i].y); };
+    for (int i = 0; i < 6; ++i) {
+        const float u = -.075f, v = length+.075f;
+        m.surface = {Material::Hedge,tint*(i == 0 || i == 5 ? .81f : 1.06f)};
+        m.quad(point(i,u),point(i,v),point(i+1,v),point(i+1,u),{0,0},{length,0},{length,1},{0,1});
+        for (int end : {0,1}) {
+            const float x = end ? v : u;
+            m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{.5f,0},profile[i+end],profile[i+1-end]);
+        }
+    }
+    if (lod) return;
+    for (int j = 0; j < 3; ++j) {
+        const float x = length*(j+.5f)/3.f;
+        const auto c = f.at(x,h-.13f+r.uniform(-.1f,.1f)*wild,r.uniform(-.23f,.23f));
+        plant::leafCards(m.vertices(),c,{.29f,.22f,.3f},2+int(style)*2,.36f+.24f*wild,r,
+                         f.at(x,h*.48f,0),{Material::Leaves,tint,plant::kSmallLeaves});
+    }
+}
+
 void panel(MeshBuilder& m, glm::vec2 a, glm::vec2 b, float y0, float h, float u0, float lean) {
     const glm::vec2 d = glm::normalize(b - a);
     const glm::vec3 n(-d.y, 0.0f, d.x);
@@ -96,10 +126,10 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                 case FenceStyle::DryStone: {
                                                                                               
                                                                            
-                    const bool slope = s.style == FenceStyle::DryStone;
+                    const bool slope = s.style != FenceStyle::BrickWall;
                     const float w = s.style == FenceStyle::Hedge ? 0.75f
                                     : s.style == FenceStyle::BrickWall ? 0.28f : 0.6f;
-                    const float over = s.style == FenceStyle::Hedge ? 0.3f : 0.0f;
+
                     const float y = slope ? gp : base;
                     const Frame f = segmentFrame({p.x, y, p.y}, {q.x, slope ? gq : base, q.y}, slope);
                     const float l = slope ? glm::length(glm::vec3(q.x - p.x, gq - gp, q.y - p.y))
@@ -108,7 +138,8 @@ void fenceRun(MeshBuilder& m, const std::vector<glm::vec2>& pts, const FenceSpec
                     m.surface = s.style == FenceStyle::Hedge ? Surface{Material::Hedge, s.color}
                                 : s.style == FenceStyle::BrickWall ? Surface{Material::Brick, s.color}
                                                                    : Surface{Material::Rock, s.color};
-                    m.block(f, {{-over, -0.4f}, {l + over, h}}, -w * 0.5f, w * 0.5f, kNoBottomFaces);
+                    if (s.style == FenceStyle::Hedge) hedge(m,f,l,h,s,k,lod);
+                    else m.block(f, {{0, -0.4f}, {l, h}}, -w * 0.5f, w * 0.5f, kNoBottomFaces);
                     if (sink) sink->push_back({{p.x, base, p.y}, {q.x, base, q.y}, h, w, true, 0, s.color});
                     if (s.style == FenceStyle::BrickWall && lod == 0) {
                         m.surface = {Material::Concrete, {0.85f, 0.83f, 0.8f}};

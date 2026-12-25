@@ -70,3 +70,23 @@ TEST_CASE("narrow megacity plots never produce unbounded foundations" * doctest:
         return !(std::abs(v.pos.y) < 10000.0f);
     }));
 }
+
+TEST_CASE("hedge crowns follow the slope and keep a consistent collision run at distance") {
+    FenceSpec hedge;
+    hedge.style = FenceStyle::Hedge;
+    hedge.seed = 89;
+    const auto ground = [](glm::vec2 p) { return p.x*.15f; };
+    std::vector<Vertex> near, far;
+    MeshBuilder a(near), b(far);
+    std::vector<FencePanel> panels, distant;
+    fenceRun(a,{{0,0},{9,0}},hedge,ground,0,&panels);
+    fenceRun(b,{{0,0},{9,0}},hedge,ground,1,&distant);
+    REQUIRE_FALSE(panels.empty());
+    REQUIRE(panels.size() == distant.size());
+    CHECK(near.size() > far.size());
+    CHECK(std::any_of(near.begin(),near.end(),[](auto& v) { return isCutout(v); }));
+    for (std::size_t i = 0; i < panels.size(); ++i) {
+        CHECK(panels[i].solid);
+        CHECK(panels[i].height == distant[i].height);
+    }
+}
