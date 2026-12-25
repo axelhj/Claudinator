@@ -2,6 +2,8 @@ void applyCoverage() {
 #ifdef PBR_GROUND_BACKUP
     if (vMaterial != kGroundMaterial || texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard;
 #else
+    // Let the coastal swell shade the bed through the shallow end of the river surface.
+    if (vMaterial == 33u && vWindowId == 1u) fragmentAlpha *= smoothstep(0.25, 1.15, vWorldPos.y);
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, vMaterial == kGroundMaterial);
     fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, vMaterial == kGroundMaterial);
     fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();

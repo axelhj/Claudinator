@@ -67,6 +67,26 @@ TEST_CASE("watershed connects tributaries to independent coastal outlets") {
     }
 }
 
+TEST_CASE("seed 42 main river ends at the first coastal inlet") {
+    const auto& land = plan42().island();
+    const auto river = land.watershed().reaches();
+    REQUIRE_FALSE(river.empty());
+    double offshore = 0.0;
+    bool enteredSea = false;
+    for (const auto& reach : river) {
+        const double length = glm::distance(reach.from.position, reach.to.position);
+        const int steps = std::max(1, int(std::ceil(length / 4.0)));
+        for (int k = 1; k <= steps; ++k) {
+            const auto p = glm::mix(reach.from.position, reach.to.position, (double(k) - 0.5) / steps);
+            enteredSea |= land.shore(p) < 0.0;
+            if (enteredSea) offshore += length / steps;
+        }
+        if (reach.to.surface == 0.0) break;
+    }
+    CHECK(enteredSea);
+    CHECK(offshore < 22.0);
+}
+
 TEST_CASE("river bed and surface match across a cell seam") {
     const terrain::Watershed channel({{12, {{200.0, 60.0}, 18.0, 7.0}, {{315.0, 60.0}, 17.0, 9.0}}});
     const auto across = glm::dvec2(256.0, 60.0);

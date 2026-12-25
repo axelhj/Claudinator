@@ -84,6 +84,7 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         // The small overlap lets the terrain's triangle planes meet the water at their own shoreline.
         return std::array{vertex(overlap), vertex(1.0), vertex(0.55), vertex(0.0), vertex(-0.55), vertex(-1.0), vertex(-overlap)};
     };
+    const bool estuary = r.kind == terrain::Watercourse::River && r.to.surface < 1.15;
     const auto emit = [&](Vertex al, Vertex ar, Vertex bl, Vertex br) {
         std::array<Vertex, 9> face{al, ar, br, bl};
         std::array<Vertex, 9> scratch;
@@ -91,17 +92,12 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         n = clip(scratch, n, face, 0, end.x, -1.0);
         n = clip(face, n, scratch, 2, origin.y, 1.0);
         n = clip(scratch, n, face, 2, end.y, -1.0);
-        // Give the coastal swell and foam a continuous seabed to shade at river mouths.
-        if (r.kind == terrain::Watercourse::River && r.to.surface < 0.25) {
-            n = clip(face, n, scratch, 1, 0.25, 1.0);
-            std::swap(face, scratch);
-        }
         const auto append = [&](const Vertex& v) {
             out.push_back({{float(v.position.x - origin.x), float(v.position.y), float(v.position.z - origin.y)},
                            {float(direction.x * 0.125), 1.0f, float(direction.y * 0.125)},
                            {float(v.depth), r.kind == terrain::Watercourse::Wetland ? 0.0f : 1.0f},
                            {1.0f, 1.0f, 1.0f},
-                           std::uint32_t(Material::LakeWater), 0});
+                           std::uint32_t(Material::LakeWater), estuary ? 1u : 0u});
         };
         for (std::size_t k = 1; k + 1 < n; ++k) {
             const auto across = face[k + 1].position - face[0].position;

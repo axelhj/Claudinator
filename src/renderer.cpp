@@ -276,9 +276,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             for (const auto& [key, item] : meshes) {
                 if (item.mesh->count() == 0) continue;
                 const bool distant = transitionSide < 0;
-                const bool farAlpha = (phase <= 1 && item.samplesFarFade) || item.samplesNearFade;
-                if (alpha && (distant ? !farAlpha : phase != transitionSide)) continue;
-                const auto first = alpha && !distant && !item.fadeStart ? item.mesh->translucentOffset() : 0u;
+                const bool fading = distant ? (phase <= 1 && item.samplesFarFade) || item.samplesNearFade : item.fadeStart.has_value();
+                if (alpha && (distant ? phase != 0 && !fading : phase != transitionSide)) continue;
+                const auto first = alpha && !fading ? item.mesh->translucentOffset() : 0u;
                 if (first == item.mesh->count()) continue;
                 uniforms.uOffset = glm::vec3(item.origin - origin);
                 if (!cull::visible(visible, item.bounds.offset(uniforms.uOffset))) continue;

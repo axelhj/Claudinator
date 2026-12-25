@@ -114,7 +114,8 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
         const auto material = Material(triangles[i + 2].material);                          
         if (material == Material::Leaves) {
             cutouts.insert(cutouts.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
-        } else if (material == Material::Fence || material == Material::CarGlass || material == Material::Impostor) {
+        } else if (material == Material::Fence || material == Material::CarGlass || material == Material::Impostor ||
+                   (material == Material::LakeWater && triangles[i + 2].windowId == 1u)) {
             translucent.insert(translucent.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else {
             for (std::size_t j = 0; j < 3; ++j)

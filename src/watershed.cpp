@@ -212,13 +212,26 @@ std::vector<Candidate> coastalRoutes(const DrainageGrid& grid) {
     return candidates;
 }
 
-RiverPoint seaOutlet(const Island& land, glm::dvec2 dry, glm::dvec2 wet, double width) {
-    const auto direction = glm::normalize(wet - dry);
-    for (int k = 0; k < 18; ++k) {
-        const auto mid = glm::mix(dry, wet, 0.5);
-        (land.shore(mid) > 0.0 ? dry : wet) = mid;
+std::optional<RiverPoint> seaOutlet(const Island& land, glm::dvec2 from, glm::dvec2 to, double width) {
+    if (land.shore(from) <= 0.0) return std::nullopt;
+    const auto direction = glm::normalize(to - from);
+    const int steps = std::max(1, int(std::ceil(glm::distance(from, to) / 16.0)));
+    auto dry = from;
+    // A coastal grid segment can cross water and land more than once.
+    for (int k = 1; k <= steps; ++k) {
+        auto wet = glm::mix(from, to, double(k) / steps);
+        if (land.shore(wet) > 0.0) {
+            dry = wet;
+            continue;
+        }
+        for (int i = 0; i < 18; ++i) {
+            const auto mid = glm::mix(dry, wet, 0.5);
+            (land.shore(mid) > 0.0 ? dry : wet) = mid;
+        }
+        const auto sea = wet + 18.0 * direction;
+        return RiverPoint{land.shore(sea) < 0.0 ? sea : wet, 0.0, width};
     }
-    return {wet + 18.0 * direction, 0.0, width};
+    return std::nullopt;
 }
 
 void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<RiverPoint>>& joins,
@@ -322,10 +335,13 @@ Watershed buildWatershed(const Island& land) {
         if (mouths.size() >= 5) continue;
         const double area = double(grid.flow.catchment[route[route.size() - 2]]);
         const double width = reaches.empty() ? 24.0 : std::clamp(4.0 + 1.45 * std::sqrt(area), 7.0, 24.0);
-        const auto outlet = seaOutlet(land, grid.at(route[route.size() - 2]), grid.at(route.back()), width);
-        if (std::any_of(mouths.begin(), mouths.end(), [&](auto at) { return glm::distance(at, outlet.position) < 4200.0; })) continue;
-        addChannel(reaches, joins, land, grid, route, outlet);
-        mouths.push_back(outlet.position);
+        std::optional<RiverPoint> outlet;
+        std::size_t end = 1;
+        for (; end < route.size() && !outlet; ++end)
+            outlet = seaOutlet(land, grid.at(route[end - 1]), grid.at(route[end]), width);
+        if (!outlet || std::any_of(mouths.begin(), mouths.end(), [&](auto at) { return glm::distance(at, outlet->position) < 4200.0; })) continue;
+        addChannel(reaches, joins, land, grid, route.first(end), *outlet);
+        mouths.push_back(outlet->position);
     }
     return Watershed(std::move(reaches));
 }

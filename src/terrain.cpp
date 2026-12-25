@@ -186,7 +186,6 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     const double height = cut_.empty() ? banks : cut_.apply(xz, banks);
     return roadCuts && roadCuts_ && !roadCuts_->empty() ? roadCuts_->apply(xz, height) : height;
 }
-                                                                                       
 glm::dvec2 Island::warp(Shared& s) const {
     if (!s.warped) {
         const glm::dvec2 p = s.xz / 2000.0;

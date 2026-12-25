@@ -43,9 +43,9 @@ public:
                               glm::vec3(a.side.x, 0.0, a.side.y) * float(a.width * 0.5));
                 }
             }
-            return {tile, pack::indexed(ground)};
+            return {tile, pack::indexedCell(ground)};
         }
-        return {tile, pack::indexed(world::farTerrain(plan_, tile))};
+        return {tile, pack::indexedCell(world::farTerrain(plan_, tile))};
     }
 
 private:
