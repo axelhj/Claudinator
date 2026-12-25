@@ -12,7 +12,6 @@
 
 namespace {
 
-                                                                                           
 bool run(phys::World& w, phys::Aircraft& a, const phys::FlightInput& in, float seconds) {
     for (int i = 0; i < int(seconds * 60.0f); ++i) {
         if (i % 4 == 0) a.fly(in, 4.0f * phys::World::kStep);
@@ -43,7 +42,6 @@ TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only"
             CHECK(m->size() % 3 == 0);
             mesh_checks::checkValid(*m, 0.3f);
         }
-                                                                  
         float lowest = 1e9f;
         for (const Vertex& v : gear) lowest = std::min(lowest, v.pos.y);
         CHECK(lowest == doctest::Approx(0.0f).epsilon(0.02));
@@ -96,7 +94,6 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(a.onGround());
         CHECK(a.position().y == doctest::Approx(float(base.height)).epsilon(0.0005));
 
-                                                      
         phys::FlightInput in;
         in.throttle = 1.0f;
         float rolled = 0.0f;
@@ -109,7 +106,6 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK_FALSE(a.onGround());
         CHECK(rolled < (c == gen::Craft::Fighter ? 900.0f : 1050.0f));                                       
 
-                                                                    
         in.pitch = 0.3f;
         CHECK(run(world, a, in, 3.0f));
         a.toggleGear();
@@ -117,7 +113,6 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(run(world, a, in, 4.0f));
         CHECK(a.altitude() > 30.0f);
         CHECK(a.gear() < 0.01f);
-                                                                                               
         for (int i = 0; i < 300 * 4 && a.position().y < float(base.height) + 1500.0f; ++i) {
             in.pitch = std::clamp((0.2f - a.forward().y) * 8.0f, -1.0f, 1.0f);
             if (!run(world, a, in, 0.25f)) break;
@@ -133,8 +128,6 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(speed > 0.75f * s.vMax);
         CHECK(speed < 1.05f * s.vMax);
 
-                                                                                              
-                                                                            
         float apart = 0.0f;
         in.pitch = 1.0f, in.rudder = 1.0f;
         for (int i = 0; i < 8; ++i) {
@@ -169,7 +162,6 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         CHECK(a.throttle() == 0.0f);
         CHECK(glm::length(glm::vec2(a.velocity().x, a.velocity().z)) < .83f * coastStart);
 
-                                                                         
         in.throttle = 0.0f;
         for (int i = 0; i < 120 * 4 && !a.crashed(); ++i) {
             in.pitch = std::clamp((-0.7f - a.forward().y) * 8.0f, -1.0f, 1.0f);
@@ -204,19 +196,15 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
         CHECK(glm::length(*down - st.door()) < 0.01f);
         CHECK_FALSE(planes.lift(st.door() + glm::vec3(5.0f, 0.0f, 0.0f)).has_value());
     }
-
-                                                                               
     phys::World world;
     gen::CellColliders floor;
     floor.cell = grid::cellAt(st.centre.x, st.centre.y);
-    const glm::dvec2 o = grid::cellOrigin(floor.cell);
     const float y = float(st.roof());
     const float k = float(grid::kCellSize);
     floor.triangles = {{0, y, 0}, {0, y, k}, {k, y, 0}, {k, y, 0}, {0, y, k}, {k, y, k}};
     world.addStatic(floor);
     const glm::dvec2 pad = st.pad();
     phys::Aircraft h(world, gen::Craft::Heli, plan.island(), {float(pad.x), y, float(pad.y)}, 0.0f);
-    (void)o;
     phys::FlightInput in;
     in.piloted = true;
     REQUIRE(run(world, h, in, 4.0f));
@@ -224,21 +212,24 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(h.throttle() > 0.99f);
     CHECK(glm::length(h.velocity()) < 0.3f);
     in.throttle = 1.0f;
-    REQUIRE(run(world, h, in, 15.0f));                                    
+    REQUIRE(run(world, h, in, 20.0f));
     CHECK_FALSE(h.onGround());
     CHECK(h.velocity().y == doctest::Approx(phys::Aircraft::kHeliClimb).epsilon(0.1));
     in.throttle = 0.0f;
     REQUIRE(run(world, h, in, 5.0f));
     CHECK(std::abs(h.velocity().y) < 0.3f);                                
     const float hover = h.position().y;
-    in.pitch = -1.0f;                                 
-    REQUIRE(run(world, h, in, 30.0f));
+    for (int i = 0; i < 120; ++i) {
+        const float pitch = std::asin(std::clamp(h.forward().y, -1.0f, 1.0f));
+        in.pitch = std::clamp((-.5f - pitch) * 3.0f, -1.0f, 1.0f);
+        REQUIRE(run(world, h, in, .25f));
+    }
     const float speed = glm::length(glm::vec2(h.velocity().x, h.velocity().z));
     MESSAGE("helicopter top speed " << speed * 3.6f << " km/h, " << h.position().y - hover << " m from the hover height");
     CHECK(speed > 0.9f * h.spec().vMax);
     CHECK(speed < 1.05f * h.spec().vMax);
     CHECK(std::abs(h.position().y - hover) < 15.0f);
-    in.pitch = 0.0f;                                                               
+    in.pitch = 0.0f;
     REQUIRE(run(world, h, in, 5.0f));
     CHECK(glm::length(glm::vec2(h.velocity().x, h.velocity().z)) > 0.8f * h.spec().vMax);
     for (int i = 0; i < 60 * 40 && glm::length(h.velocity()) > 1.0f; ++i) {                                
@@ -249,7 +240,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     }
     CHECK(glm::length(h.velocity()) < 2.0f);
     in.pitch = 0.0f;
-                                                                                               
     in.throttle = -1.0f;
     REQUIRE(run(world, h, in, 3.0f));
     CHECK(h.velocity().y < -0.8f * phys::Aircraft::kHeliSink);
@@ -259,7 +249,6 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(h.onGround());
     CHECK_FALSE(h.crashed());
 }
-
 TEST_CASE("home airfields have three bases, extra civilian strips and one jet") {
     const auto& plan = plan42();
     int bases = 0, civilian = 0, jets = 0;
@@ -363,16 +352,25 @@ TEST_CASE("helicopter cyclic stays usable through loops and barrel rolls") {
         phys::Aircraft heli(world, gen::Craft::Heli, land, {0, 1000, 0}, 0.0f);
         REQUIRE(run(world, heli, {.throttle = .45f, .piloted = true}, 4.0f));
         const phys::FlightInput input{.pitch = roll ? 0.0f : 1.0f, .roll = roll ? 1.0f : 0.0f,
-                                      .aerobatic = true, .piloted = true};
+                                      .piloted = true};
+        REQUIRE(run(world, heli, {.piloted = true}, 2.0f));
+        const float initialAltitude = heli.position().y;
+        bool lostLift = false;
         float lowest = 1.0f;
         bool recovered = false;
-        for (int i = 0; i < 60 && !recovered; ++i) {
+        for (int i = 0; i < 65 && !recovered; ++i) {
             REQUIRE(run(world, heli, input, .1f));
             const float up = heli.body(1.0f)[1].y;
             lowest = std::min(lowest, up);
             recovered = lowest < -.95f && up > .95f;
+            if (roll && i == 1) CHECK((up > .97f && heli.velocity().x < -.08f));
+            if (std::abs(up) < .15f && heli.velocity().y < -2.0f && (!roll || heli.velocity().x < -5.0f)) lostLift = true;
         }
         CHECK(recovered);
+        CHECK(lostLift);
+        CHECK(heli.position().y < initialAltitude - 15.0f);
+        REQUIRE(run(world, heli, {.throttle = 1.0f, .piloted = true}, 3.0f));
+        CHECK(heli.velocity().y > 5.0f);
     }
 }
 

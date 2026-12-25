@@ -281,9 +281,9 @@ void Aircraft::aero() {
 
 void Aircraft::rotor() {
     JPH::BodyInterface& bi = world_.bodies();
-    const float m = spec_.mass, tilt = kHeliTilt;
+    const float m = spec_.mass;
     const glm::quat q = cur_.rot;
-    const glm::vec3 fwd = q * glm::vec3(0, 0, 1), up = q * glm::vec3(0, 1, 0), left = q * glm::vec3(1, 0, 0);
+    const glm::vec3 up = q * glm::vec3(0, 1, 0);
     const glm::vec3 v = velocity(), vh(v.x, 0.0f, v.z);
     const float command = (collective_ - .5f) * 2.0f;
     float want = command * (command > 0.0f ? kHeliClimb : kHeliSink);
@@ -294,27 +294,28 @@ void Aircraft::rotor() {
     }
     const bool settling = wheels_ > 0 && command <= .02f;
     if (settling) want = -1.65f;
-    const float lift = std::clamp(m * (kG + (want - v.y) * 2.0f), 0.0f,
-                                  m * kG * (settling ? .74f : 2.2f)) * throttle_ * throttle_;
-    glm::vec3 f = up * (lift / std::max(up.y, 0.5f));                                                    
-    const float speed = glm::length(vh), linear = 0.01f * m;
-    const float cd = (m * kG * std::tan(tilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
+    // Keep fine collective control near hover, with finite thrust along the rotor axis.
+    const float upright = std::max(0.0f, up.y);
+    const float thrust = (kG + 2.0f * (want - v.y * upright)) / std::max(0.85f, upright);
+    const float rotor = std::clamp(thrust, 0.0f, kG * (settling ? .74f : 2.2f)) * throttle_ * throttle_;
+    glm::vec3 f = up * (m * rotor);
+
+    constexpr float cruiseTilt = .5f;
+    const float speed = glm::length(vh), linear = .01f * m;
+    const float cd = (m * kG * std::tan(cruiseTilt) - linear * spec_.vMax) / (spec_.vMax * spec_.vMax);
     const float coasting = glm::smoothstep(.2f, .9f, -command);
     f -= vh * (cd * speed + linear + .24f * coasting * m);
+    f.y -= .006f * m * v.y * std::abs(v.y);
     bi.AddForce(body_, toJolt(f));
     if (wheels_ > 0) return;
-                                                                                
-                                                                          
-    const float pitch = std::asin(std::clamp(fwd.y, -1.0f, 1.0f));
-    const float bank = std::asin(std::clamp(left.y, -1.0f, 1.0f));
-    const auto rate = [&](float stick, float angle, float sign) {
-        const float held = glm::mix(std::clamp(angle, -tilt, tilt), 0.0f, coasting);
-        const float desired = std::abs(stick) < .1f ? held : stick * tilt;
-        const float lowRate = std::clamp((desired - angle) * 3.0f * sign, -kHeliTiltRate, kHeliTiltRate);
-        if (in_.aerobatic) return sign * stick * 1.45f;
-        return std::abs(stick) < .1f ? lowRate : lowRate * std::abs(stick);
-    };
-    const glm::vec3 target(rate(in_.pitch, pitch, -1.0f), -in_.rudder * spec_.yawRate, rate(in_.roll, bank, 1.0f));
+
+    // Cyclic commands rotation about the body axes, including beyond a vertical bank.
+    const float rate = in_.aerobatic ? 1.25f : 1.0f;
+    glm::vec3 target(-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate, in_.roll * spec_.rollRate * rate);
+    if (std::abs(in_.pitch) < .01f && std::abs(in_.roll) < .01f) {
+        const glm::vec3 localVertical = glm::conjugate(q) * glm::vec3(0, 1, 0);
+        target += glm::cross(glm::vec3(0, 1, 0), localVertical) * (1.5f * coasting * glm::smoothstep(.5f, .85f, up.y));
+    }
     glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
     w += (target - w) * std::min(1.0f, 8.0f * World::kStep);
     bi.SetAngularVelocity(body_, toJolt(q * w));

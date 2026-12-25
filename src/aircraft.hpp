@@ -50,8 +50,6 @@ public:
     static constexpr float kCrashScrape = 25.0f;                                               
     static constexpr float kHeliClimb = 8.0f;                                
     static constexpr float kHeliSink = 16.0f;                             
-    static constexpr float kHeliTiltRate = 0.7f;                        
-    static constexpr float kHeliTilt = 0.5f;                                          
                                                                                                   
     Aircraft(World& world, gen::Craft craft, const terrain::Island& island, glm::dvec3 pos, float yaw);
     ~Aircraft();
