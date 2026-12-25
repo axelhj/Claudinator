@@ -7,7 +7,7 @@
 namespace phys {
 
 inline constexpr float kSteeringCommit = .125f;
-inline constexpr double kFullSteeringDelay = .70;
+inline constexpr double kFullSteeringDelay = .40;
 inline constexpr double kSteeringRecovery = .70;
 inline constexpr double kSteeringOpening = .50;
 
