@@ -19,10 +19,11 @@ glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 
                                                                                              
                                               
-std::vector<Vertex> farTree(std::uint64_t seed, glm::vec3 top, float trunkR, std::vector<Cluster> clusters,
+std::vector<Vertex> farTree(std::uint64_t seed, float trunkR, std::vector<Cluster> clusters,
                             glm::vec3 crownC, const Brush& bark, const Leafy& leafy) {
     std::vector<Vertex> v;
-    tube(v, {0, -0.4f, 0}, top, trunkR * 1.2f, trunkR * 0.8f, 4, bark);
+    // The simplified trunk still reaches the crown without the detailed branches.
+    tube(v, {0, -0.4f, 0}, crownC, trunkR * 1.2f, trunkR * 0.45f, 4, bark);
     for (Cluster& c : clusters) c.radii *= 1.2f;
     addCrown(v, clusters, crownC, 1, seed, leafy);
     return v;
@@ -55,7 +56,7 @@ std::vector<Vertex> broadleafTree(std::uint64_t seed, int lod) {
 
     const Brush bark{Material::Bark, glm::vec3(1.0f), 0};
     const Leafy leafy{kBroadleaf, glm::vec3(1.0f), 17, 1.05f, 0.55f, 0};
-    if (lod > 0) return farTree(seed, top, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
+    if (lod > 0) return farTree(seed, trunkR, {clusters.begin(), clusters.begin() + 5}, crownC, bark, leafy);
     std::vector<Vertex> v;
     const int sides = 16;
     detailedStem(v, {0, -0.4f, 0}, top, trunkR, trunkR * 0.75f, bark);
@@ -127,7 +128,7 @@ std::vector<Vertex> liveOak(std::uint64_t seed, int lod) {
     if (lod > 0) {
         std::vector<Cluster> far{clusters[0]};
         for (std::size_t k = 1; k < clusters.size(); k += 2) far.push_back(clusters[k]);
-        return farTree(seed, top, trunkR, far, crownC, bark, leafy);
+        return farTree(seed, trunkR, far, crownC, bark, leafy);
     }
     addCrown(v, clusters, crownC, lod, seed, leafy);
     return v;
