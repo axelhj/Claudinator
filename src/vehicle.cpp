@@ -207,11 +207,30 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
     }
     if (in.keys) {
-        const float keyLock = in.handbrake ? 1.0f : roadKeySteeringLimit(speed, spec_.wheelbase);
+        // Measure the full-input gesture separately so a quick correction keeps its original steering response.
+        if (in.asphalt && std::abs(in.steer) >= .99f) {
+            if (fullLockHold_ == 0.0f || std::signbit(fullLockHold_) != std::signbit(in.steer)) {
+                fullLockHold_ = unlockedSteering_ = 0.0f;
+                fullLockSpeed_ = std::abs(speed);
+            }
+            fullLockHold_ += std::copysign(dt, in.steer);
+        } else {
+            fullLockHold_ = fullLockSpeed_ = unlockedSteering_ = 0.0f;
+        }
+        if (fullLockSpeed_ >= 74.0f / 3.6f) {
+            const float delay = .25f * (1.0f - glm::smoothstep(74.0f / 3.6f, 94.0f / 3.6f, fullLockSpeed_));
+            const float hold = std::abs(fullLockHold_) - delay;
+            const float progress = serviceBrake_ ? glm::smoothstep(.42f, .82f, hold)
+                                                 : glm::smoothstep(.65f, 1.15f, hold);
+            unlockedSteering_ = std::max(unlockedSteering_, progress);
+        }
+        const float keyLock = in.handbrake ? 1.0f
+            : glm::mix(roadKeySteeringLimit(speed, spec_.wheelbase), 1.0f, unlockedSteering_);
         const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
         if (in.asphalt) steer_ = roadSteer;
         else steer_ += (want * limit - steer_) * response;
     } else {
+        fullLockHold_ = fullLockSpeed_ = unlockedSteering_ = 0.0f;
         roadKeys_.reset();
         steer_ += (want * limit - steer_) * response;
     }

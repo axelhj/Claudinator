@@ -68,7 +68,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     Out out;
     switch (c) {
         case Craft::Jet: {
-            const Canopy canopy{4.36f, 6.40f, kCanopyGlass};
+            const Canopy canopy{4.36f, 6.40f, kCanopyGlass, detailed};
             tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
                        {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.81f, 0.9f},
                        {6.4f, 1.67f, 0.63f, 0.59f}, {7.1f, 1.6f, 0.45f, 0.42f},
@@ -90,7 +90,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             break;
         }
         case Craft::Fighter: {
-            const Canopy canopy{2.63f, 5.25f, kCanopyGlass};
+            const Canopy canopy{2.63f, 5.25f, kCanopyGlass, detailed};
             tube(out, {{-7.4f, 1.95f, 0.55f, 0.55f}, {-6.5f, 1.95f, 0.65f, 0.62f}, {-4.5f, 1.95f, 0.85f, 0.75f},
                        {2.63f, 1.95f, 0.81f, 0.75f}, {3.04f, 1.95f, 0.65f, 1.04f}, {4.0f, 1.95f, 0.61f, 1.02f},
                        {5.25f, 1.99f, 0.48f, 0.54f}, {6.5f, 1.95f, 0.35f, 0.35f},
@@ -105,7 +105,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         }
         case Craft::Heli: {
             const Surface blue{Material::TrimPaint, {0.12f, 0.3f, 0.62f}};
-            const Canopy canopy{-0.57f, 2.5f, kCanopyGlass};
+            const Canopy canopy{-0.57f, 2.5f, kCanopyGlass, detailed};
             tube(out, {{-2.3f, 1.55f, 0.3f, 0.35f}, {-1.6f, 1.45f, 0.7f, 0.75f}, {-0.57f, 1.4f, 0.82f, 0.85f},
                        {0.45f, 1.36f, 0.82f, 0.85f}, {1.0f, 1.3f, 0.8f, 0.83f}, {2.5f, 1.05f, 0.4f, 0.42f},
                        {2.75f, 1.0f, 0.08f, 0.1f}}, kWhite, 16, &canopy);
@@ -123,7 +123,7 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
             break;
         }
         default: {
-            const Canopy canopy{-0.55f, 1.68f, kCanopyGlass};
+            const Canopy canopy{-0.55f, 1.68f, kCanopyGlass, detailed};
             tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-0.55f, 1.45f, 0.52f, 0.61f},
                        {0.65f, 1.45f, 0.6f, 0.69f}, {1.68f, 1.36f, 0.6f, 0.43f}, {2.6f, 1.3f, 0.55f, 0.43f},
                        {3.3f, 1.25f, 0.42f, 0.4f}}, kWhite, 14, &canopy);

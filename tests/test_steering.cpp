@@ -295,3 +295,21 @@ TEST_CASE("a sustained keyboard turn near 70 km/h keeps grip on dry asphalt") {
     CHECK(std::remainder(car.heading() - heading, 6.2831853f) > glm::radians(24.0f));
     CHECK(car.steering() * phys::Vehicle::kMaxSteer < glm::radians(8.0f));
 }
+
+TEST_CASE("full highway steering held through service braking reaches the physical stop") {
+    for (const bool brake : {false, true}) {
+        phys::World world;
+        steering_test::runway(world);
+        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+        steering_test::accelerate(world, car, 125.0f / 3.6f);
+        for (int tick = 0; tick < (brake ? 53 : 73); ++tick) {
+            steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true, .brake = brake});
+            if (tick == 23) CHECK(car.steering() < .23f);
+        }
+        CHECK(car.steering() > .99f);
+        REQUIRE(car.forwardSpeed() > 15.0f);
+        const auto tyreLateral = glm::normalize(glm::vec3(car.wheels()[0][0]));
+        const auto motion = glm::normalize(car.velocity());
+        CHECK(std::abs(glm::dot(tyreLateral, motion)) > std::sin(glm::radians(12.0f)));
+    }
+}

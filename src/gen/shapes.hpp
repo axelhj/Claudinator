@@ -36,6 +36,7 @@ struct Ring {
 struct Canopy {
     float from, to;
     Surface glass;
+    bool cabin = false;
 };
 void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg = 14, const Canopy* canopy = nullptr);
                                                                         

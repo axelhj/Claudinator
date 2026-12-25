@@ -307,9 +307,10 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
     glm::vec3 half(0.0f), velocity(0.0f);
     std::optional<glm::vec3> eye;
     if (boarding()) return;
+    const auto* plane = planes_.flown();
     if (const phys::Vehicle* car = cars_.driven()) {
         body = car->visualBody(alpha, followOrigin_), half = car->spec().half, velocity = car->velocity(), eye = gen::carEye(cars_.drivenModel());
-    } else if (const phys::Aircraft* plane = planes_.flown()) {
+    } else if (plane) {
         const gen::CraftSpec& s = plane->spec();
         body = plane->body(alpha), half = s.hullHalf, velocity = plane->velocity(), eye = s.eye;
         body[3] = glm::vec4(glm::vec3(plane->precisePosition(alpha) - followOrigin_), 1.0f);
@@ -334,7 +335,18 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
         if (riding_ >= 0) trainCamera(look, dt, camera);
         return;
     }
-    carCam_.update(body, half, velocity, look, dt, cast, eye);
+    if (plane && carCam_.view == CarCamera::View::Roadside) {
+        const auto& spec = plane->spec();
+        carCam_.updateFlyBy(body, spec.wingHalf.x, velocity, dt, cast);
+        const auto at = followOrigin_ + glm::dvec3(carCam_.pos);
+        const float floor = float(plan_.island().ground({at.x, at.z})) + 0.8f;
+        if (carCam_.pos.y < floor) {
+            carCam_.roadside->y = floor;
+            carCam_.updateFlyBy(body, spec.wingHalf.x, velocity, 0.0f, cast);
+        }
+    } else {
+        carCam_.update(body, half, velocity, look, dt, cast, eye);
+    }
     camera.place(followOrigin_ + glm::dvec3(carCam_.pos)); camera.yaw = carCam_.yaw; camera.pitch = carCam_.pitch;
 }
 

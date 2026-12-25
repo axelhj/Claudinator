@@ -79,9 +79,16 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
             const bool out_ = glm::dot(glm::cross(p[1] - p[0], p[2] - p[0]), (p[0] + p[2]) * 0.5f - axis) > 0.0f;
             const float middleY = (p[0].y + p[1].y + p[2].y + p[3].y) * 0.25f;
             const float sill = (rings[k].cy + rings[k + 1].cy) * 0.5f;
-            const bool pane = canopy && axis.z > canopy->from && axis.z < canopy->to && middleY > sill;
+            const bool cabin = canopy && axis.z > canopy->from && axis.z < canopy->to;
+            const float cabinFrame = canopy && canopy->cabin ? .24f * (rings[k].ry + rings[k + 1].ry) * .5f : 0.0f;
+            const bool pane = cabin && middleY > sill + cabinFrame;
             for (const int j : out_ ? std::initializer_list<int>{0, 1, 2, 0, 2, 3} : std::initializer_list<int>{0, 2, 1, 0, 3, 2})
                 push(out, p[j], n[j], pane ? canopy->glass : s);
+            if (cabin && canopy->cabin && !pane) {
+                const Surface lining{Material::TrimPaint, s.tint * 0.62f};
+                for (const int j : out_ ? std::initializer_list<int>{0, 2, 1, 0, 3, 2} : std::initializer_list<int>{0, 1, 2, 0, 2, 3})
+                    push(out, p[j], -n[j], lining);
+            }
         }
     for (const std::size_t k : {std::size_t(0), rings.size() - 1}) {
         const Ring& r = rings[k];

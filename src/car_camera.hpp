@@ -94,7 +94,30 @@ struct CarCamera {
         }
     }
 
+    void updateFlyBy(const glm::mat4& body, float halfSpan, glm::vec3 velocity, float dt, const Cast& cast) {
+        const glm::vec3 target = glm::vec3(body[3]) + glm::vec3(body[1]) * 1.8f;
+        if (!roadside) {
+            const float speed = glm::length(velocity);
+            const glm::vec3 heading = speed > 2.0f ? velocity / speed : glm::vec3(body[2]);
+            const glm::vec3 vertical(0.0f, 1.0f, 0.0f);
+            glm::vec3 side = glm::cross(heading, vertical);
+            side = glm::dot(side, side) > 0.01f ? glm::normalize(side) : glm::vec3(body[0]);
+            const float lead = std::clamp(speed * 2.8f, 35.0f, 1050.0f);
+            const glm::vec3 offset = heading * lead + side * (halfSpan + std::clamp(speed * .12f, 9.0f, 30.0f))
+                + vertical * std::clamp(speed * .06f, 3.0f, 15.0f);
+            const float distance = glm::length(offset);
+            const float clear = cast ? cast(target, offset / distance, distance) : distance;
+            roadside = target + offset * (std::min(distance, std::max(clear - .4f, 1.0f)) / distance);
+            flyByDrift_ = velocity * .12f;
+        } else {
+            *roadside += flyByDrift_ * dt;
+        }
+        pos = *roadside;
+        aim(target - pos);
+    }
+
 private:
+    glm::vec3 flyByDrift_{0.0f};
     glm::vec3 roadsideHeading_{0.0f};
 
     void aim(glm::vec3 dir) {

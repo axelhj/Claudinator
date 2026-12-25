@@ -127,7 +127,8 @@ private:
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false;
     KeyboardSteering roadKeys_;
-    float held_ = 0.0f, heldSide_ = 0.0f;                                                       
+    float held_ = 0.0f, heldSide_ = 0.0f;
+    float fullLockHold_ = 0.0f, fullLockSpeed_ = 0.0f, unlockedSteering_ = 0.0f;
     std::array<float, 4> grip_{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<bool, 4> flat_{};
                                                                                           

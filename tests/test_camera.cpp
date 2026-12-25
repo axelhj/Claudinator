@@ -181,3 +181,25 @@ TEST_CASE("population: spawns outside the final camera, with room for the actor"
     camera.lookAt(at({0, -50, 20}));
     CHECK_FALSE(SpawnView(camera, 1.0f).hidden(at({0, -50, 20}), 1.5f));
 }
+
+TEST_CASE("aircraft pass the fly-by camera and the same view key starts a fresh shot") {
+    CarCamera c;
+    c.select(CarCamera::View::Roadside);
+    glm::mat4 body(1.0f);
+    const glm::vec3 velocity(0, 0, 280);
+    c.updateFlyBy(body, 5, velocity, 0, {});
+    const auto start = c.pos;
+    REQUIRE(start.z > 600);
+    for (int tick = 0; tick < 240; ++tick) {
+        body[3] += glm::vec4(velocity / 60.0f, 0);
+        c.updateFlyBy(body, 5, velocity, 1.0f / 60.0f, {});
+    }
+    CHECK(c.pos.z - start.z == doctest::Approx(.12f * velocity.z * 4).epsilon(.001));
+    CHECK(c.pos.z < body[3].z);
+    Camera view;
+    view.yaw = c.yaw, view.pitch = c.pitch;
+    CHECK(near(view.forward(), glm::normalize(glm::vec3(body[3]) + glm::vec3(0, 1.8f, 0) - c.pos)));
+    c.select(CarCamera::View::Roadside);
+    c.updateFlyBy(body, 5, velocity, 0, {});
+    CHECK(c.pos.z > body[3].z + 600);
+}
