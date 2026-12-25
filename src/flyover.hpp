@@ -82,10 +82,16 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
             return glm::vec3(float(point.position.x),
                              float(std::max(point.surface, land.ground(point.position)) + 95.0), float(point.position.y));
         };
-        path.from = position(land.watershed().reaches().front().from);
+        // Each watershed contains independent rivers. Never fly straight from
+        // the mouth of one channel to the headwaters of a different basin.
+        const auto network=land.watershed().reaches();
+        std::size_t end=0;
+        while (end<network.size() && network[end].kind==terrain::Watercourse::River &&
+               (!end || network[end-1].to.position==network[end].from.position)) ++end;
+        const std::size_t first=view=="river-lowland" ? end*3/4 : 0;
+        path.from = position(network[first].from);
         path.waypoints.push_back({0.0f, path.from});
-        for (const auto& reach : land.watershed().reaches()) {
-            if (reach.kind != terrain::Watercourse::River) break;
+        for (const auto& reach : network.subspan(first,end-first)) {
             path.to = position(reach.to);
             const auto& last = path.waypoints.back();
             path.waypoints.push_back({last.metres + glm::distance(last.position, path.to), path.to});

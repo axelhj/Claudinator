@@ -1,6 +1,5 @@
                                                                         
 #pragma once
-
 #include "png.hpp"
 #include "flyover.hpp"
 #include "game.hpp"
@@ -11,6 +10,7 @@
 #include "landscape_map.hpp"
 #include "showcase_view.hpp"
 #include "views.hpp"
+#include "settlement_view.hpp"
 #include <algorithm>
 #include <chrono>
 #include <future>
@@ -96,6 +96,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     const std::string_view name = view.name;
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
+    if (name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb")
+        return views::settlementView(view,game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());

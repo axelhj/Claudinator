@@ -21,6 +21,9 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},
+    {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f},
+    {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
     {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},
     {"showcase-farms", {-800.0f, 105.0f, 850.0f}, {290.0f, 44.0f, -560.0f}, 63.0f},
     {"showcase-industry", {-435.0f, 115.0f, 710.0f}, {130.0f, 48.0f, -470.0f}, 63.0f},
@@ -93,7 +96,7 @@ constexpr View kViews[] = {
     {"farms", {-950.0f, 120.0f, 0.0f}, {-650.0f, 0.0f, 320.0f}},
     {"beach", {590.0f, 1.8f, -60.0f}, {660.0f, 0.5f, 120.0f}},                                
     {"cliffs", {-3900.0f, 60.0f, -500.0f}, {-3900.0f, 120.0f, 700.0f}},                            
-    {"hillside", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},                      
+    {"hillside-west", {-1830.0f, 20.0f, 520.0f}, {-1960.0f, 4.0f, 640.0f}},
     {"field", {-1862.0f, 5.9f, -1507.0f}, {-1811.0f, 3.0f, -1462.0f}},                            
     {"wheat", {-327.0f, 13.6f, 456.0f}, {-299.0f, 11.0f, 519.0f}},                  
     {"rock", {-3870.0f, 30.0f, 420.0f}, {-3900.0f, 75.0f, 600.0f}},                                 
@@ -107,7 +110,7 @@ constexpr View kViews[] = {
     {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},                                    
     {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},                                            
     {"graded", {-760.0f, 75.0f, 1400.0f}, {-830.0f, 42.0f, 1500.0f}},                                              
-    {"hillside", {-6200.0f, 60.0f, 2040.0f}, {-6160.0f, 45.0f, 2075.0f}},                                  
+    {"hillside-coast", {-6200.0f, 60.0f, 2040.0f}, {-6160.0f, 45.0f, 2075.0f}},
     {"skyline", {6000.0f, 500.0f, 3000.0f}, {0.0f, 40.0f, 0.0f}},                                                    
     {"junctions", {-1638.0f, 18.0f, -826.0f}, {-1672.0f, 0.0f, -836.0f}},                                              
     {"mouth", {-125.0f, 14.0f, -83.0f}, {-106.0f, 0.0f, -86.0f}},                                                    
@@ -283,7 +286,7 @@ inline View riverView(View view, const town::Plan& plan) {
     const auto& land = plan.island();
     if (std::string_view(view.name) == "river-crossing") {
         for (const auto& bridge : plan.roads().viaducts) {
-            if (!bridge.river) continue;
+            if (!bridge.river || bridge.pylons.empty()) continue;
             const auto& road = plan.roads().roads[bridge.road];
             double arc = 0.0;
             const double centre = (bridge.a0 + bridge.a1) * 0.5;
@@ -296,8 +299,8 @@ inline View riverView(View view, const town::Plan& plan) {
                 }
                 const auto course = (b - a) / length;
                 const auto at = a + course * (centre - arc);
-                const auto eye = at - course * 48.0 + glm::dvec2(-course.y, course.x) * 68.0;
-                view.pos = {float(eye.x), 38.0f, float(eye.y)};
+                const auto eye = at - course * 127.0 + glm::dvec2(-course.y, course.x) * 215.0;
+                view.pos = {float(eye.x), 76.0f, float(eye.y)};
                 view.target = {float(at.x), 4.0f, float(at.y)};
                 return view;
             }
@@ -345,7 +348,7 @@ inline View lakeCountryView(View view, const terrain::Island& land, const std::o
         const double score = -std::abs(h - lake->surface - 62.0) - std::max(nearBank - h, 0.0) * 2.0;
         if (score <= best) continue;
         best = score;
-        view.pos = {float(eye.x), 38.0f, float(eye.y)};
+        view.pos = {float(eye.x), 76.0f, float(eye.y)};
         view.target = {float(centre.x), lake->surface - float(land.ground(centre)) + 18.0f, float(centre.y)};
     }
     return view;
