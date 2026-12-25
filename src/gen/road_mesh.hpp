@@ -26,6 +26,6 @@ double roadHeight(const terrain::Island& island, glm::dvec2 p);
 double deckHeight(const terrain::Island& island, const town::Viaduct& v, double s, glm::dvec2 p);
 
                                                                         
-void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool markings = true);
 
 }                  

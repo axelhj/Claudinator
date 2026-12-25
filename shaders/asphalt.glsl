@@ -113,3 +113,39 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
         base = mix(base, vec3(0.02), rim);
     }
 }
+
+// Far ribbons carry the same offsets and road arc as the close marking mesh.
+float paintStripe(float across, float footprint) {
+    float a = clamp(across - footprint * 0.5, -0.07, 0.07);
+    float b = clamp(across + footprint * 0.5, -0.07, 0.07);
+    return (b - a) / footprint;
+}
+
+float dashIntegral(float arc, float period) {
+    float cycles = floor(arc / period);
+    return cycles * 3.0 + min(arc - cycles * period, 3.0);
+}
+
+float paintDash(float arc, float footprint, float period) {
+    return (dashIntegral(arc + footprint * 0.5, period) - dashIntegral(arc - footprint * 0.5, period)) /
+           footprint;
+}
+
+void farRoadPaint(vec2 uv, uint layoutCode, inout vec3 base) {
+    vec2 footprint = max(fwidth(uv), vec2(0.001));
+    float across = abs(uv.x);
+    float yellow = 0.0, white = 0.0;
+    if ((layoutCode & 1u) != 0u) {
+        yellow = paintStripe(across - 1.5, footprint.x);
+        white = paintStripe(across - 8.5, footprint.x) +
+                paintStripe(across - 5.0, footprint.x) * paintDash(uv.y, footprint.y, 12.0);
+    } else {
+        if ((layoutCode & 2u) != 0u) yellow = paintStripe(across - 0.2, footprint.x);
+        if ((layoutCode & 4u) != 0u)
+            yellow = paintStripe(across, footprint.x) * paintDash(uv.y, footprint.y, 9.0);
+        uint edge = layoutCode >> 3u;
+        if (edge != 0u) white = paintStripe(across - float(edge) * 0.01, footprint.x);
+    }
+    base = mix(base, vec3(0.8, 0.55, 0.08), clamp(yellow, 0.0, 1.0));
+    base = mix(base, vec3(0.85), clamp(white, 0.0, 1.0));
+}

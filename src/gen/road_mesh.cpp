@@ -56,6 +56,35 @@ struct Line {
     double dash, period;                          
 };
 
+void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
+                  const std::vector<double>& h1, const std::vector<Line>& lines) {
+    const std::size_t n = s.offsets.size();
+    const glm::vec3 up(0, 1, 0);
+    if (!c.markings || lines.empty()) return;
+    const auto height = [&](const std::vector<double>& h, double off) {
+        std::size_t k = 0;
+        while (k + 2 < n && s.offsets[k + 1] < off) ++k;
+        const double f = (off - s.offsets[k]) / (s.offsets[k + 1] - s.offsets[k]);
+        return glm::mix(h[k], h[k + 1], std::clamp(f, 0.0, 1.0)) + kMarkLift;
+    };
+    for (const Line& l : lines) {
+        c.m.surface = *l.surface;
+        const double first = std::floor((s.s + t0) / l.period) * l.period - s.s;
+        for (double d = first; d < t1; d += l.period) {
+            const double a = std::max(t0, d), e = std::min(t1, d + l.dash);
+            if (e <= a) continue;
+            const double fa = (a - t0) / (t1 - t0), fe = (e - t0) / (t1 - t0);
+            const auto pt = [&](double t, double f, double off) {
+                return c.local(s.at(t, off), glm::mix(height(h0, off), height(h1, off), f));
+            };
+            if (c.hideLine && c.hideLine(s.at((a + e) * 0.5, l.offset))) continue;
+            const double l0 = l.offset - kLineWidth * 0.5, l1 = l.offset + kLineWidth * 0.5;
+            c.quad(pt(a, fa, l0), pt(a, fa, l1), pt(e, fe, l1), pt(e, fe, l0), {0, 0}, {1, 0},
+                   {1, 1}, {0, 1}, up);
+        }
+    }
+}
+
 void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
                  const std::vector<double>& h1, const std::vector<Line>& lines) {
     const std::size_t n = s.offsets.size();
@@ -79,6 +108,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         c.quad(top(i, i, t0, h0), top(i, i + 1, t0, h0), top(i, i + 1, t1, h1), top(i, i, t1, h1),
                {s0, u0}, {s1, u0}, {s1, u1}, {s0, u1}, up);
     }
+    emitMarkings(c, s, t0, t1, h0, h1, lines);
     if (c.lod == 2) return;
                                                                  
     const bool raised = s.deck && s.deck->over(s.s + (t0 + t1) * 0.5);
@@ -138,30 +168,7 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                        {0, 1}, f);
             }
         }
-    if (c.lod != 0) return;
-                                                                                
-    const auto height = [&](const std::vector<double>& h, double off) {
-        std::size_t k = 0;
-        while (k + 2 < n && s.offsets[k + 1] < off) ++k;
-        const double f = (off - s.offsets[k]) / (s.offsets[k + 1] - s.offsets[k]);
-        return glm::mix(h[k], h[k + 1], std::clamp(f, 0.0, 1.0)) + kMarkLift;
-    };
-    for (const Line& l : lines) {
-        c.m.surface = *l.surface;
-        const double first = std::floor(t0 / l.period) * l.period;
-        for (double d = first; d < t1; d += l.period) {
-            const double a = std::max(t0, d), e = std::min(t1, d + l.dash);
-            if (e <= a) continue;
-            const double fa = (a - t0) / (t1 - t0), fe = (e - t0) / (t1 - t0);
-            const auto pt = [&](double t, double f, double off) {
-                return c.local(s.at(t, off), glm::mix(height(h0, off), height(h1, off), f));
-            };
-            if (c.hideLine && c.hideLine(s.at((a + e) * 0.5, l.offset))) continue;
-            const double l0 = l.offset - kLineWidth * 0.5, l1 = l.offset + kLineWidth * 0.5;
-            c.quad(pt(a, fa, l0), pt(a, fa, l1), pt(e, fe, l1), pt(e, fe, l0), {0, 0}, {1, 0},
-                   {1, 1}, {0, 1}, up);
-        }
-    }
+
 }
 
                                                                                         
@@ -375,10 +382,11 @@ double deckHeight(const terrain::Island& island, const town::Viaduct& v, double 
     return v.top(s, roadHeight(island, p)) + liftOf(RoadKind::Highway);
 }
 
-void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool markings) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
     const CityGround city(plan, cell);
     c.city = &city;
+    c.markings = markings;
     Near near;
     near.net = &plan.roads();
     const auto roads = plan.roadsNear(cell, 40.0);

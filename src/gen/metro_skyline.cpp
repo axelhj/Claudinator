@@ -8,8 +8,17 @@
 namespace gen {
 namespace {
 
+std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
+    constexpr std::uint32_t highway = 1u, ring = 2u, centre = 4u;
+    if (kind == town::RoadKind::Highway) return highway;
+    const auto stripe = kind == town::RoadKind::Ring ? ring : width >= 11.0 ? centre : 0u;
+    const auto edge = exterior ? std::uint32_t(std::lround((width * 0.5 - 0.4) * 100.0)) : 0u;
+    return stripe | (edge << 3);
+}
+
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
-                double width, bool highway) {
+                double width, bool highway, std::uint32_t paint, double arc) {
+    const auto start = a;
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
     const double length = glm::distance(a, b);
@@ -24,8 +33,8 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
         drape::polygon(out, surface, {p - side, p + side, q + side, q - side},
                        highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
             return Vertex{{float(at.x), float(y), float(at.y)}, normal,
-                          {float(glm::dot(at - a, across)), float(glm::dot(at - a, along))},
-                          tone, std::uint32_t(Material::Asphalt), 0};
+                          {float(glm::dot(at - a, across)), float(arc + glm::dot(at - start, along))},
+                          tone, std::uint32_t(Material::Asphalt), paint};
         });
     }
 }
@@ -47,8 +56,13 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         const bool major = road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Ring;
         const double width = std::max(road.width, surface.step * (major ? .21 : .12));
         if (!net.near(i, origin + 0.5 * size, 0.5 * size + width)) continue;
-        for (std::size_t k = 1; k < road.pts.size(); ++k)
-            roadRibbon(out, surface, road.pts[k - 1] - origin, road.pts[k] - origin, width, major);
+        const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);
+        double arc = 0.0;
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const auto a = road.pts[k - 1], b = road.pts[k];
+            roadRibbon(out, surface, a - origin, b - origin, width, major, paint, arc);
+            arc += glm::distance(a, b);
+        }
     }
     const auto& metro = plan.metro();
     const auto lo = town::layoutAt(origin - town::kHighwayWidth);
@@ -65,7 +79,9 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         const auto& road = metro.roads()[id];
         const bool highway = road.kind != town::MetroRoadKind::Arterial;
         const double width = std::max(highway ? town::kHighwayWidth : 15.0, surface.step * (highway ? .28 : .13));
-        roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway);
+        const auto paint = roadPaint(highway ? town::RoadKind::Highway : town::RoadKind::Arterial,
+                                     highway ? town::kHighwayWidth : 15.0, true);
+        roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway, paint, 0.0);
     }
     if (!smallTile) return;
     if (hasLayoutBuildings(plan, town::layoutAt(origin))) {
@@ -73,8 +89,13 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         if (layout)
             for (const auto& road : layout->roads) {
                 if (road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Arterial) continue;
-                for (std::size_t k = 1; k < road.pts.size(); ++k)
-                    roadRibbon(out, surface, road.pts[k - 1] - origin, road.pts[k] - origin, road.width, false);
+                const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);
+                double arc = 0.0;
+                for (std::size_t k = 1; k < road.pts.size(); ++k) {
+                    const auto a = road.pts[k - 1], b = road.pts[k];
+                    roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc);
+                    arc += glm::distance(a, b);
+                }
             }
     }
 }

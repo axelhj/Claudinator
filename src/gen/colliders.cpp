@@ -96,7 +96,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     c.cell = cell;
     std::vector<Vertex> v;
     addTerrain(v, plan.island(), cell, 0);
-    addRoads(v, plan, cell, 0);
+    addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
     addRailway(v, plan, cell, 0, true);

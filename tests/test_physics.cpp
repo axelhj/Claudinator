@@ -1,5 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/colliders.hpp"
+#include "gen/road_mesh.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "gen/signs.hpp"
 #include "physics.hpp"
 #include "shared_plan.hpp"
@@ -81,6 +83,15 @@ TEST_CASE("cell colliders: ground triangles and one box round each building firs
     const gen::CellColliders c = gen::cellColliders(plan, cell);
     REQUIRE(c.triangles.size() % 3 == 0);
     CHECK(c.triangles.size() > 3 * 2048);                                       
+    std::vector<Vertex> terrain, roads;
+    gen::addTerrain(terrain, plan.island(), cell, 0);
+    gen::addRoads(roads, plan, cell, 0);
+    std::vector<glm::vec3> roadSurface;
+    for (const auto& v : roads)
+        if (v.material != std::uint32_t(Material::TrimPaint)) roadSurface.push_back(v.pos);
+    CHECK(roadSurface.size() < roads.size());
+    REQUIRE(c.triangles.size() >= terrain.size() + roadSurface.size());
+    CHECK(std::equal(roadSurface.begin(), roadSurface.end(), c.triangles.begin() + terrain.size()));
     const std::vector<gen::Placement> placements = gen::planCell(plan, cell);
     REQUIRE(c.boxes.size() >= placements.size());                           
     for (std::size_t i = 0; i < placements.size(); ++i) {

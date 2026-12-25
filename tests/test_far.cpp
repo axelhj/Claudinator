@@ -285,6 +285,6 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
     const world::FarTile big{1, int(std::floor(c.x / world::kFarTile[1])), int(std::floor(c.y / world::kFarTile[1]))};
     const auto broad = world::farTerrain(plan, big);
     CHECK(std::any_of(broad.begin(), broad.end(), [](const Vertex& x) {
-        return x.material == std::uint32_t(Material::Asphalt);
+        return x.material == std::uint32_t(Material::Asphalt) && x.windowId != 0;
     }));
 }

@@ -43,6 +43,7 @@ struct Ctx {
     MeshBuilder m;
     std::function<bool(glm::dvec2)> hideLine = nullptr;                                         
     const CityGround* city = nullptr;                                   
+    bool markings = true;
     Surface asphalt = kAsphalt;                                                           
 
     glm::vec3 local(glm::dvec2 p, double y) const {

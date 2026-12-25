@@ -80,16 +80,18 @@ RoadMeshes& sharedMeshes() {
 
 TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
     const town::Plan& plan = plan42();
-    double area[2] = {0.0, 0.0};
+    double area[3] = {};
+    int paint[3] = {};
     for (int z = -2; z <= 1; ++z)
         for (int x = -2; x <= 1; ++x) {
             const grid::CellCoord c{x, z};
             const glm::dvec2 o = grid::cellOrigin(c);
-            for (int lod = 0; lod < 2; ++lod) {
+            for (int lod = 0; lod < 3; ++lod) {
                 std::vector<Vertex> v;
                 addRoads(v, plan, c, lod);
                 CHECK(v.size() % 3 == 0);
                 area[lod] += asphaltArea(v);
+                paint[lod] += int(std::count_if(v.begin(), v.end(), [](const Vertex& p) { return p.material == std::uint32_t(Material::TrimPaint); }));
                 if (lod != 0) continue;
                 for (const Vertex& p : v)                                           
                     if (p.normal.y > 0.9f && p.material != std::uint32_t(Material::Ground))
@@ -98,6 +100,7 @@ TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
         }
     CHECK(area[0] > 20000.0);                                      
     CHECK(area[1] == doctest::Approx(area[0]).epsilon(0.02));
+    for (const int count : paint) CHECK(count > 0);
 }
 
 TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junction mouths)") {

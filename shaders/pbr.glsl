@@ -292,7 +292,10 @@ void shadeMain() {
         }
     }
     if (vMaterial == kPavingMaterial) paving(vUv, geomN, vWorldPos, base, roughness, occlusion, n);
-    else if (vMaterial == kAsphaltMaterial) asphalt(vUv, base, roughness, occlusion, metallic);
+    else if (vMaterial == kAsphaltMaterial) {
+        asphalt(vUv, base, roughness, occlusion, metallic);
+        if (uFarTileLevel >= 0 && vWindowId != 0u) farRoadPaint(vUv, vWindowId, base);
+    }
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
     bool paint = vMaterial == kCarPaintMaterial;
@@ -300,7 +303,7 @@ void shadeMain() {
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
-    shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
+    if (vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
     bool skin = vMaterial == kSkinMaterial;
     bool fabric = vMaterial >= kClothMaterial && vMaterial <= kPlaidMaterial;
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;
