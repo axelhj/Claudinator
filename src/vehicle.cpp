@@ -208,14 +208,13 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     if (in.keys) {
         constexpr float slowUnpaved = 10.0f / 3.6f;
         const bool belowGripSpeed = std::abs(speed) < (in.asphalt ? 1.0f : slowUnpaved);
-        const bool braking = serviceBrake_ || in.handbrake;
-        const auto rollingAngle = !belowGripSpeed && !steeringAuthority_.unlocked && !(braking && in.steer != 0.0f)
+        const auto rollingAngle = !belowGripSpeed && !steeringAuthority_.unlocked
             ? frontRollingAngle(speed) : std::nullopt;
         if (belowGripSpeed && wheelsOnGround() > 0) steeringGrip_ = {};
         steeringGrip_ = estimateSteeringGrip(steeringGrip_, rollingAngle, dt);
         const float precision = tapSteering(speed, spec_.wheelbase, kMaxSteer);
         const float ordinaryLimit = belowGripSpeed ? 1.0f : steeringGripLimit(steeringGrip_, in.steer, kMaxSteer, precision);
-        steeringAuthority_ = steeringAuthority(steeringAuthority_, in.steer, braking, ordinaryLimit, dt);
+        steeringAuthority_ = steeringAuthority(steeringAuthority_, in.steer, ordinaryLimit, dt);
         const float keyLock = steeringAuthority_.limit;
         const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
         if (in.asphalt || steeringAuthority_.unlocked) steer_ = roadSteer;

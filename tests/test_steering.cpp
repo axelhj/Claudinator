@@ -294,7 +294,7 @@ TEST_CASE("a keyboard swerve near 70 km/h keeps grip before the aggressive unloc
     CHECK(car.steering() * phys::Vehicle::kMaxSteer < glm::radians(8.0f));
 }
 
-TEST_CASE("the vehicle applies timed and brake authority on asphalt and unpaved ground") {
+TEST_CASE("braking uses the same timed steering unlock on asphalt and unpaved ground") {
     for (const bool asphalt : {false, true}) {
         for (const int brake : {0, 1, 2}) {
             CAPTURE(asphalt);
@@ -303,14 +303,12 @@ TEST_CASE("the vehicle applies timed and brake authority on asphalt and unpaved 
             steering_test::runway(world);
             phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
             steering_test::accelerate(world, car, 125.0f / 3.6f);
-            const int duration = brake == 0 ? 54 : 30;
-            for (int tick = 1; tick <= duration; ++tick) {
+            for (int tick = 1; tick <= 54; ++tick) {
                 CAPTURE(tick);
                 steering_test::step(world, car, {.throttle = brake == 1 && tick < 10 ? -1.0f : .3f,
                                                 .steer = 1.0f, .handbrake = brake == 2 && tick < 10,
                                                 .keys = true, .asphalt = asphalt});
-                if (brake == 0 && tick <= 24) CHECK(car.steering() < .25f);
-                if (brake != 0 && tick == 16) CHECK(car.steering() > .55f);
+                if (tick <= 24) CHECK(car.steering() < .25f);
             }
             CHECK(car.steering() > .98f);
         }
@@ -334,25 +332,24 @@ TEST_CASE("steering authority opens after 24 held ticks and expires after 42 idl
     phys::SteeringAuthority state;
     for (int tick = 1; tick <= 54; ++tick) {
         CAPTURE(tick);
-        state = phys::steeringAuthority(state, 1, false, .2f, dt);
+        state = phys::steeringAuthority(state, 1, .2f, dt);
         if (tick <= 24) CHECK(state.limit == doctest::Approx(.2));
         if (tick == 25) CHECK(state.limit > .2f);
         if (tick == 30) CHECK(state.limit == doctest::Approx(.2832f));
         if (tick == 48) CHECK(state.limit == doctest::Approx(.9168f));
     }
     REQUIRE(state.limit == doctest::Approx(1));
-    state = phys::steeringAuthority(state, -1, false, .2f, dt);
+    state = phys::steeringAuthority(state, -1, .2f, dt);
     REQUIRE(state.limit == doctest::Approx(1));
-    for (int tick = 0; tick < 8; ++tick) state = phys::steeringAuthority(state, -1, false, .2f, dt);
+    for (int tick = 0; tick < 8; ++tick) state = phys::steeringAuthority(state, -1, .2f, dt);
     for (int tick = 1; tick <= 42; ++tick) {
-        state = phys::steeringAuthority(state, tick % 5 == 0 ? -.3f : 0.0f, false, .2f, dt);
+        state = phys::steeringAuthority(state, tick % 5 == 0 ? -.3f : 0.0f, .2f, dt);
         CHECK(state.unlocked == (tick < 42));
     }
     REQUIRE(state.limit == doctest::Approx(.2));
-    for (int tick = 0; tick < 23; ++tick) state = phys::steeringAuthority(state, 1, false, .2f, dt);
-    state = phys::steeringAuthority(state, -1, false, .2f, dt);
+    for (int tick = 0; tick < 23; ++tick) state = phys::steeringAuthority(state, 1, .2f, dt);
+    state = phys::steeringAuthority(state, -1, .2f, dt);
     CHECK_FALSE(state.unlocked);
-    CHECK(phys::steeringAuthority(state, -1, true, .2f, dt).limit == doctest::Approx(1));
 }
 
 TEST_CASE("grip estimation confirms trends, smooths changes, and holds through lost contact") {

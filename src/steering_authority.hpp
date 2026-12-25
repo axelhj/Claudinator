@@ -19,7 +19,7 @@ struct SteeringAuthority {
     bool unlocked = false;
 };
 
-inline SteeringAuthority steeringAuthority(SteeringAuthority state, float input, bool braking,
+inline SteeringAuthority steeringAuthority(SteeringAuthority state, float input,
                                            float ordinaryLimit, double dt) {
     constexpr double timeTolerance = 1e-6;
     const int direction = std::abs(input) >= .99f ? (input > 0.0f ? 1 : -1) : 0;
@@ -28,11 +28,7 @@ inline SteeringAuthority steeringAuthority(SteeringAuthority state, float input,
     state.direction = direction;
     state.recoveryHold = direction == 0 ? 0.0 : std::min(double(kSteeringCommit), state.recoveryHold + dt);
 
-    if (braking && input != 0.0f) {
-        state.unlocked = true;
-        state.opening = kSteeringOpening;
-        state.recovery = 0.0;
-    } else if (state.unlocked) {
+    if (state.unlocked) {
         state.recovery = state.recoveryHold >= kSteeringCommit ? 0.0 : state.recovery + dt;
         state.unlocked = state.recovery + timeTolerance < kSteeringRecovery;
         state.opening = std::min(state.opening + dt, kSteeringOpening);
