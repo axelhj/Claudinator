@@ -74,7 +74,8 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     }
     MESSAGE(big, " regional centres at city scale, ", onBackbone, " regional centres on the connected road network");
     CHECK(big >= 3);
-    CHECK(onBackbone == int(centres.size()) - 2);
+    // The two overseas port cities have their own airport networks.
+    CHECK(onBackbone == int(centres.size()) - 4);
 
     std::unordered_set<std::size_t> airportNetworks;
     for (const auto& field : plan.airfields()) {
@@ -82,6 +83,12 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
         const auto found = junctions.find(grid::pack(std::int32_t(std::llround(gate.x * 100.0)),
                                                      std::int32_t(std::llround(gate.y * 100.0))));
         if (found != junctions.end()) airportNetworks.insert(root(found->second));
+    }
+    for (std::size_t n=2; n<centres.size(); ++n) {
+        if (main->second.contains(n)) continue;
+        CHECK(std::any_of(airportNetworks.begin(), airportNetworks.end(), [&](auto root) {
+            return citiesByNetwork[root].contains(n);
+        }));
     }
     int villages = 0, linkedToStart = 0, airportOnly = 0, mainlandVillages = 0;
     for (std::size_t i = 0; i < roads.size(); ++i) {

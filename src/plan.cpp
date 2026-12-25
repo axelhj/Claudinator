@@ -3,9 +3,7 @@
 #include "continental_villages.hpp"
 #include "regional_cities.hpp"
 #include "road_finalize.hpp"
-
 #include "rng.hpp"
-
 #include <algorithm>
 #include <array>
 #include <future>
@@ -135,6 +133,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         joinContinentalRoads(*this, roads_);
         addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_, this);
         addContinentalVillages(*this, roads_, hoods_, towns_);
+        addPortCities(island_,frame.bounds,hoods_,towns_,airfields_,harbours_,metro_,roads_);
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
     nodeCrossings(roads_);
@@ -297,10 +296,7 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
     if (half <= 0.0) half = plan.bounds().mapHalf();
     std::vector<std::uint8_t> rgb = terrain::debugMap(plan.island(), size, true, half);
     const double texel = 2.0 * half / size;
-    const auto at = [&](int x, int y) {
-        return glm::dvec2(-half + (x + 0.5) * texel,
-                          -half + (y + 0.5) * texel);
-    };
+    const auto at = [&](int x, int y) { return glm::dvec2(x + .5, y + .5)*texel - half; };
     constexpr std::array<glm::dvec3, 5> kZone{{{0.85, 0.25, 0.25},              
                                                {0.95, 0.6, 0.2},              
                                                {0.95, 0.9, 0.35},                  
@@ -332,7 +328,7 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
             }
         }
     const auto lo = layoutAt(glm::dvec2(-half)), hi = layoutAt(glm::dvec2(half));
-    for (int z = lo.y; z <= hi.y; ++z)
+    if (texel <= kLayoutSize) for (int z = lo.y; z <= hi.y; ++z)
         for (int x = lo.x; x <= hi.x; ++x) {
             if (plan.metro().tile({x, z})) continue;
             const auto use = settlementDistrict(plan, {x, z});
@@ -342,6 +338,17 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
             blend(pixel.x, pixel.y, use == District::Farmstead ? glm::dvec3(.75, .57, .29) :
                   kZone[std::size_t(districtZone(use))], .85);
         }
+    const auto mark = [&](glm::dvec2 p, int r, glm::dvec3 color) {
+        const glm::ivec2 c((p + half) / texel);
+        for (int y = std::max(0,c.y-r); y <= std::min(size-1,c.y+r); ++y)
+            for (int x = std::max(0,c.x-r); x <= std::min(size-1,c.x+r); ++x) blend(x,y,color,1.);
+    };
+    if (texel > kLayoutSize) {
+        for (const auto& a : plan.airfields()) mark(a.centre, a.length >= 3000. ? 3 : 1, {1.,.72,.23});
+        for (const auto& h : plan.harbours()) mark(h.shore, 1, {.36,.94,1.});
+        return rgb;
+    }
+    for (const auto& h : plan.hoods()) mark(h.centre,3,{0,0,0});
     auto roads = segments(plan.roads());
     for (const auto& road : plan.metro().roads())
         roads.push_back({road.a, road.b, 0.0,
@@ -385,14 +392,6 @@ std::vector<std::uint8_t> debugMap(const Plan& plan, int size, double half) {
                 if (k.x >= 0 && k.y >= 0 && k.x < size && k.y < size) blend(k.x, k.y, {0.45, 0.32, 0.18}, 0.9);
             }
         }
-    for (const Neighbourhood& h : plan.hoods()) {
-        const glm::ivec2 c((h.centre + half) / texel);
-        for (int dy = -3; dy <= 3; ++dy)
-            for (int dx = -3; dx <= 3; ++dx) {
-                const glm::ivec2 q = c + glm::ivec2(dx, dy);
-                if (q.x >= 0 && q.y >= 0 && q.x < size && q.y < size) blend(q.x, q.y, {0, 0, 0}, 1.0);
-            }
-    }
     return rgb;
 }
 

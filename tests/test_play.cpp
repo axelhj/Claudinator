@@ -285,6 +285,7 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
     }
     SUBCASE("bailing out over water outside the region still simulates the fall") {
         const double edge = plan.bounds().half().x;
+        CHECK(plan.island().ground({edge+100., 0.}) < 0.);
         bodies.SetPosition(aircraft->id(), JPH::RVec3(edge + 100.0, 20.0, 0.0), JPH::EActivation::Activate);
         play.update({}, {}, 1.0f / 30.0f, camera);
         REQUIRE(play.toggleCar());

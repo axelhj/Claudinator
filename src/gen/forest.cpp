@@ -4,6 +4,7 @@
 #include "gen/city_ground.hpp"
 #include "gen/river_surface.hpp"
 #include "noise.hpp"
+#include "terrain_outer.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -82,6 +83,12 @@ Stand standAt(const town::Plan& plan, glm::dvec2 p) {
 
 }              
 
+glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
+    const float climate = float(terrain::outer::province(plan.seed(),p));
+    const auto wet = glm::mix(glm::vec3(1.f),glm::vec3(.69f,1.08f,1.16f),glm::smoothstep(.05f,.46f,climate));
+    return glm::mix(wet,glm::vec3(1.63f,1.20f,1.12f),glm::smoothstep(.04f,.47f,-climate));
+}
+
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const auto district = plan.metro().district(p);
     const float park = plan.parkCoverage(p);
@@ -143,11 +150,12 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const double clearings = noise::fbm(s + 3, (p + glm::dvec2(bend, -bend)) / 760.0, 3);
     const double gap = glm::smoothstep(0.16, 0.38, clearings);
     const double corridor = reserve == town::ReserveUse::Woodland || reserve == town::ReserveUse::River ? 0.20 : 0.0;
-    const double wild = std::clamp((n + 0.25 + mountain + corridor) * 1.6, 0.0, 0.88) *
+    const double rain = terrain::outer::province(plan.seed(),p);
+    const double wild = std::clamp((n + 0.25 + mountain + corridor + .84 * rain) * 1.6, 0.0, 0.88) *
         (1.0 - glm::smoothstep(0.3, 0.7, land.heath)) * (1.0 - 0.86 * gap * (1.0 - bank));
     const double shoreGrove = bank * glm::smoothstep(-0.15, 0.28, n + 0.12) * 0.84;
                                                                                            
-    return float(std::max(shoreGrove, treeline *
+    return float(std::max(shoreGrove, treeline * (1.-.91*glm::smoothstep(.15,.55,-rain)) *
         std::max(0.85 * grove, r.edge < town::kGreenbelt && !pasture ? 0.0 : wild)));
 }
 
@@ -172,6 +180,7 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
         if (c < 0.0f) c = canopyCoverage(plan, origin + glm::dvec2(x, z) * pitch);
         return c;
     };
+    const auto climate = regionalTint(plan,origin+grid::kCellSize*.5);
     std::unordered_map<std::uint64_t, float> seen;
     for (Vertex& v : vertices) {
         if (v.material != std::uint32_t(Material::Ground)) continue;
@@ -182,7 +191,7 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
             if (it == seen.end()) it = seen.emplace(key, float(plan.land(p).heath)).first;
             v.color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second);
         }
-        v.color *= riverbankTint(plan.island().watershed(), p, v.pos.y);
+        v.color *= climate * riverbankTint(plan.island().watershed(), p, v.pos.y);
         if (v.uv.y > 0.0f || v.pos.y < 2.5f) continue;
         const glm::vec2 onGrid = glm::clamp(glm::vec2(local / pitch), glm::vec2(0.0f), glm::vec2(quads));
         const glm::ivec2 lo = glm::min(glm::ivec2(onGrid), glm::ivec2(quads - 1));
@@ -270,7 +279,8 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                 m = pick(r, Model::BroadleafA, 3);
             const float tone = r.uniform(0.85f, 1.1f);
             const float yaw = r.uniform(0.0f, 2.0f * kPi), scale = glm::mix(0.55f, 1.75f, st.age) * r.uniform(0.75f, 1.16f);
-            const glm::vec3 tint(tone * r.uniform(.74f, 1.27f), tone, tone * r.uniform(.63f, 1.1f));
+            const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
+            const glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
             if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)}, yaw, scale, tint});
             // Saplings contribute to the silhouette at every distance.

@@ -45,6 +45,9 @@ struct Harbour {
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,
                                   const MetroLayout& metro);
+void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
+                   const std::vector<Town>& towns, std::vector<Airfield>& fields, std::vector<Harbour>& ports,
+                   MetroLayout& metro, RoadNet& net);
 void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours);
 
 }                   

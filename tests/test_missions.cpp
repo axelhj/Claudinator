@@ -138,6 +138,7 @@ TEST_CASE("missions: series colours differ") {
 #include "missions/generate.hpp"
 #include "plan.hpp"
 #include "shared_plan.hpp"
+#include "road_components.hpp"
 
 #include <set>
 
@@ -149,8 +150,22 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     const auto& roads = plan.roads().roads;
     const std::vector<int> connected = connectedRoads(plan.roads());
     std::size_t here = 0;                                                  
-    for (const town::Road& r : roads) here += plan.island().farShore(r.pts.front()) < 0.0;
-    CHECK(connected.size() > here * 9 / 10);
+    // Mission routes stay on the home network. Overseas streets may instead
+    // connect to a local airport and cannot be reached in the mission car.
+    town::RoadComponents networks(plan.roads());
+    std::set<std::size_t> airports;
+    for (const auto& a : plan.airfields())
+        if (const auto root = networks.rootAt(a.gate())) airports.insert(*root);
+    std::size_t homeConnected = 0;
+    for (std::size_t i = 0; i < roads.size(); ++i) {
+        const auto root = networks.root(i);
+        if (root != networks.root(0) && airports.contains(root)) continue;
+        if (plan.island().farShore(roads[i].pts.front()) >= 0.) continue;
+        ++here;
+        homeConnected += root == networks.root(0);
+    }
+    CHECK(homeConnected > here * 9 / 10);
+    CHECK(connected.size() >= homeConnected);
     CHECK(std::find(connected.begin(), connected.end(), 0) != connected.end());             
                                                                                    
     const auto onRoad = [&](glm::dvec2 p) {

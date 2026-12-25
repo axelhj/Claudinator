@@ -117,6 +117,30 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
 }
 
                                                                              
+// Glass passenger hall with cantilevered roof bays and covered gates.
+// Emit the same structure into the mesh and the collision set.
+template<class Part>
+void terminal(const town::Airfield& a, int lod, Part emit) {
+    constexpr Surface glass{Material::Glass,{.20f,.44f,.56f}}, silver{Material::Aluminum,{.82f,.86f,.91f}};
+    constexpr Surface concrete{Material::Concrete,{.58f,.59f,.55f}}, blue{Material::TrimPaint,{.02f,.24f,.56f}};
+    const float z = float(a.apronTo()) - 25.f;
+    emit(glass,{-18,6,z},{36,6,12},true);
+    emit(concrete,{-18,1,z},{36.1f,1,12.1f},false);
+    emit(blue,{-18,5.3f,z},{36.25f,.48f,12.25f},false);
+    for (int i=0;i<6;++i) {
+        const float u = -48.f+12.f*i;
+        const float rise = 1.15f-.36f*std::abs(i-2.5f);
+        emit(silver,{u,12.f+rise,z},{5.97f,rise,16.5f},true);
+        if (lod<2) for (float x : {u-5.8f,u,u+5.8f})
+            for (float side : {-1.f,1.f}) emit(silver,{x,6,z+12.15f*side},{.12f,6,.16f},false);
+    }
+    for (float u : {-42.f,-18.f,6.f}) {
+        emit(silver,{u,5,z-21},{1.85f,1.7f,9},true);
+        emit(blue,{u,5,z-30},{2.4f,2.1f,2.4f},true);
+        emit(concrete,{u,1.7f,z-28},{.7f,1.7f,.7f},true);
+    }
+}
+
 void buildings(MeshBuilder& m, const town::Airfield& a, const Hangar& h, int lod) {
     const float hu = float(h.u), hf = float(h.front), hb = float(h.back), hw = float(h.half), eave = float(h.eave);
     const float t = 0.3f, dh = float(h.doorHalf), dy = float(h.doorHeight);
@@ -210,6 +234,11 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         const std::size_t first = out.size();
         MeshBuilder m(out);
         if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
+        if (a.length >= 3000. && c.owns(-18.,a.apronTo()-25.))
+            terminal(a,lod,[&](Surface finish,glm::vec3 at,glm::vec3 half,bool) {
+                m.surface=finish;
+                m.box(at,half);
+            });
         if (a.military)
             for (const auto at : barracksOf(a))
                 if (c.owns(at.x, at.y)) barrackMesh(m, at, lod);
@@ -256,6 +285,10 @@ void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::
                 if (grid::cellAt(p.x, p.y) == cell)
                     add(at.x, at.y, 0.0, kBarrackEave + .4 * kBarrackRise, kBarrackHalf.x, kBarrackHalf.y);
             }
+        if (a.length>=3000.) terminal(a,2,[&](Surface,glm::vec3 at,glm::vec3 half,bool solid) {
+            const auto p=a.at(at.x,at.z);
+            if (solid && grid::cellAt(p.x,p.y)==cell) add(at.x,at.z,at.y-half.y,at.y+half.y,half.x,half.z);
+        });
         if (grid::cellAt(mid.x, mid.y) != cell) continue;
         const double t = 0.3, depth = (h.back - h.front) * 0.5, mv = (h.front + h.back) * 0.5;
         add(h.u, h.back - t * 0.5, 0.0, h.eave, h.half, t * 0.5);

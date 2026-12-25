@@ -16,11 +16,13 @@ struct RegionFrame {
     std::uint64_t worldSeed = 0;
     std::uint64_t terrainSeed = 0;
     glm::dvec2 origin{0.0};                     
-    grid::Bounds bounds{glm::ivec2(grid::kWorldCells / 2 * grid::kTravelScale)};
+    // A rotated 4,000 km continent with an ocean margin, in 256 m cells.
+    grid::Bounds bounds{glm::ivec2(19200)};
     int population = 0;                                                                    
 
     bool home() const { return id == 0; }
     grid::Bounds coreBounds() const {
+        if (home()) return {};
         return {glm::max(bounds.halfCells / grid::kTravelScale, glm::ivec2(grid::kWorldCells / 2))};
     }
     glm::dvec2 toWorld(glm::dvec2 local) const { return origin + local; }

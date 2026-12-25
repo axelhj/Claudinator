@@ -67,6 +67,99 @@ inline double continentalShore(std::uint64_t seed, glm::dvec2 at, glm::dvec2 mai
     return coast;
 }
 
+// Both continents and the island chains are laid out in the coastal frame.
+inline glm::dvec2 chainCentre(std::uint64_t seed, int chain, int k) {
+    const double t = k-5.;
+    Rng r(rng::hash(seed,0x151B,chain,k));
+    const double dx = r.uniform(-31000.f,31000.f);
+    const double dz = r.uniform(-148000.f,148000.f);
+    if (chain == 0) return {1260000.+t*114000.+dx, 1960000.-8700.*t*t+dz};
+    return {-1390000.+t*99000.+dx, -1570000.+9000.*t*t+dz};
+}
+
+inline double archipelago(std::uint64_t seed, glm::dvec2 p, int chain) {
+    const double step = chain == 0 ? 114000. : 99000.;
+    const int nearest = int(std::round((p.x-(chain == 0 ? 1260000. : -1390000.))/step))+5;
+    double best = -1.e9;
+    for (int k=std::max(0,nearest-1); k<=std::min(10,nearest+1); ++k) {
+        const auto d = p-chainCentre(seed,chain,k);
+        if (glm::dot(d,d)>110000.*110000.) continue;
+        const auto salt = rng::hash(seed,0x151A,chain,k);
+        Rng r(salt);
+        const double radius = k==5 ? 42000. : r.uniform(13500.f,38000.f);
+        const double u = d.x+.28*d.y, v = d.y-.19*d.x;
+        const double a = radius - glm::length(glm::dvec2(u, v*r.uniform(.65f,1.3f)));
+        const double coast = a + radius*.36*noise::fbm(salt,d/23600.,4) +
+                             920.*noise::fbm(salt+1,d/2900.,3);
+        best=std::max(best,coast);
+    }
+    return best;
+}
+
+inline double continent(std::uint64_t seed, glm::dvec2 p, int index) {
+    const auto salt = rng::hash(seed,0xC04711,index);
+    const auto centre = index ? glm::dvec2(-1740000.,135000.) : glm::dvec2(2190000.,0.);
+    const auto axis = index ? glm::dvec2(1370000.,1060000.) : glm::dvec2(1850000.,1490000.);
+    const auto local = p-centre;
+    const auto q = local/axis;
+    // Long embayments cut across the mountain grain. Vary their orientation
+    // and leave a projecting headland between the drowned valleys.
+    const auto bay = [&](glm::dvec2 c, glm::dvec2 size, double shear) {
+        const auto d = q-c;
+        const double u = d.x + d.y*shear;
+        return (glm::length(glm::dvec2(u,d.y)/size)-1.) * size.x * axis.y;
+    };
+    double base = (1.-glm::length(q))*axis.y;
+    if (index) {
+        base = std::min(base, bay({-.56,.89},{.18,.52},-.43));
+        base = std::min(base, bay({.26,-1.},{.24,.39},-.63));
+    } else {
+        base = std::min(base, bay({-.43,-.93},{.22,.47},-.31));
+        base = std::min(base, bay({.45,.95},{.16,.52},-.17));
+        base = std::min(base, bay({.83,-.69},{.12,.52},.73));
+    }
+    if (base < -620000.) return base;
+    const double warp = 395000.*noise::fbm(salt,p/685000.,4) + 162000.*noise::fbm(salt+1,p/205000.,3);
+    double coast = base + warp;
+    if (std::abs(coast) < 51000.)
+        coast += (1.-glm::smoothstep(22000.,51000.,std::abs(coast))) *
+            (21600.*noise::fbm(salt+2,p/45500.,4) + 3600.*noise::fbm(salt+3,p/6300.,3));
+    return coast;
+}
+
+inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2 mainland, glm::dvec2 inland) {
+    if (!home) return shore(seed,p);
+    const glm::dvec2 across(-inland.y,inland.x), delta=p-mainland;
+    const glm::dvec2 local(glm::dot(delta,inland),glm::dot(delta,across));
+    double d = continentalShore(seed,p,mainland,inland);
+    // Keep the three original offshore islands and the small strait island.
+    if (local.x > 242000.) {
+        const double x=local.x;
+        const double spine=glm::smoothstep(320000.,800000.,x);
+        // A broad neck joins the old agricultural coast to the new interior.
+        const double reach=glm::clamp(x,310000.,970000.);
+        const auto axis=glm::dvec2(reach,-32000.-37000.*spine);
+        const double bridge = 50500.+84000.*spine-glm::length(local-axis);
+        const double strait=glm::length(local-glm::dvec2(440000.,58000.))-44000.;
+        const double channel = x-507000.+51000.*noise::fbm(seed,local/160000.,3)
+                               + 224000.*glm::smoothstep(240000.,930000.,std::abs(local.y));
+        const double east = std::min(continent(seed,local,0),channel);
+        d=std::max(d,std::min(strait,std::max(east,bridge+11500.*noise::fbm(seed,local/39000.,3))));
+    } else if (local.x < -87000.) {
+        const double channel = -local.x-161000.+65000.*noise::fbm(seed,local/166000.,3);
+        d=std::min(continent(seed,local,1),channel);
+    }
+    if (local.y>1320000.) d=std::max(d,archipelago(seed,local,0));
+    if (local.y< -990000.) d=std::max(d,archipelago(seed,local,1));
+    return d;
+}
+
+inline double province(std::uint64_t seed, glm::dvec2 p) {
+    if (glm::dot(p,p) < 650000.*650000.) return 0.;
+    return glm::smoothstep(650000.,900000.,glm::length(p)) *
+           noise::fbm(rng::hash(seed,0xA538),p/225000.,3);
+}
+
 inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double seabed, double relief) {
     Sample s;
     s.shore = coast;
@@ -75,7 +168,8 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
     if (coast > 0.0) {
         const double high = glm::smoothstep(-.22, .45, noise::fbm(rng::hash(seed, 0xA715), at / 21000.0, 3));
         const double rugged = noise::ridged(rng::hash(seed, 0xA716), at / 3600.0, 4);
-        const double height = 13.0 + 100.0 * high + 230.0 * high * high * rugged;
+        const double region = province(seed,at);
+        const double height = 13.0 + (100.0 * high + 230.0 * high * high * rugged) * std::exp(1.7 * region);
         s.height = 9.0 * glm::smoothstep(0.0, 580.0, coast) +
                    height * glm::smoothstep(40.0, 2300.0, coast);
         s.weight = {1.0 - high, high * (1.0 - high), high * high};
@@ -92,7 +186,7 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double ribs = noise::ridged(salt + 4, at / glm::dvec2(720., 1750.), 2);
             const double cliffs = glm::smoothstep(.28, .69, crest + .09 * (ribs - .5));
             const double peaks = 485. * crest + cliffs * (90. + 160. * std::max(0., ribs - .35));
-            s.height += inland * (95.0 * hills + peaks * (1. - .48 * dry));
+            s.height += inland * (95.0 * hills + peaks * (1. - .48 * dry) * std::exp(1.55 * region));
             const double rock = crest * inland;
             s.weight = {s.weight[0] * (1.0 - rock), s.weight[1] * (1.0 - rock),
                         glm::mix(s.weight[2], 1.0, rock)};

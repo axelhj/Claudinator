@@ -104,6 +104,14 @@ Shipping::Shipping(const town::Plan& plan) {
                 for (auto& p : compact) p = glm::dvec2(p.x * scale, 120. + (p.y - 120.) * scale);
                 r = route(plan, h, kind, speed, compact, r.seed);
             }
+            // Try either side of the harbour mouth when a headland
+            // or shoal obstructs the centre of the normal turning basin.
+            for (double shift : {-260.,260.,-540.,540.,-880.,880.,-1320.,1320.}) {
+                if (!r.path.empty()) break;
+                auto alternate = points;
+                for (auto& p : alternate) p = glm::dvec2(shift + p.x*.46, 120. + (p.y-120.)*.46);
+                r = route(plan,h,kind,speed,alternate,r.seed);
+            }
             if (!r.path.empty()) routes_.push_back(std::move(r));
         };
         if (h.terminal()) add(gen::BoatKind::Freighter, 7.6f, cargo, 0);

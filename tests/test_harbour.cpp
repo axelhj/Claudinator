@@ -1,4 +1,5 @@
 #include "boats.hpp"
+#include "road_components.hpp"
 #include "gen/boat.hpp"
 #include "gen/harbour.hpp"
 #include "mesh.hpp"
@@ -10,7 +11,7 @@
 
 TEST_CASE("harbours put road gates inland and berth the boats in navigable water") {
     const auto& plan = plan42();
-    REQUIRE(plan.harbours().size() == 2);
+    REQUIRE(plan.harbours().size() == 4);
     for (const auto& harbour : plan.harbours()) {
         CAPTURE(harbour.terminal());
         CHECK(harbour.roadAccess);
@@ -64,7 +65,7 @@ TEST_CASE("boat models sit across their waterline and give the bow room") {
 TEST_CASE("the coastal routes stay at sea and the vessels follow the same fixed swell") {
     const auto& plan = plan42();
     const sea::Shipping shipping(plan);
-    REQUIRE(shipping.routes().size() == 3);
+    REQUIRE(shipping.routes().size() == plan.harbours().size()+1);
     for (const auto& route : shipping.routes()) {
         REQUIRE(route.arc.size() == route.path.size());
         REQUIRE(route.arc.back() > 200.0);
@@ -105,8 +106,10 @@ TEST_CASE("a moving motorboat can be taken once the player matches its course") 
 
 TEST_CASE("the outer pontoon supports boarding and returning to the dock") {
     const auto& plan = plan42();
-    const auto& marina = plan.harbours().back();
-    REQUIRE_FALSE(marina.terminal());
+    const auto& ports = plan.harbours();
+    const auto dock = std::find_if(ports.begin(), ports.end(), [](const auto& h) { return !h.terminal(); });
+    REQUIRE(dock != ports.end());
+    const auto& marina = *dock;
     const auto p = marina.at(-19.0, 80.0);
     const auto cell = grid::cellAt(p.x, p.y);
     phys::World world;
@@ -127,4 +130,26 @@ TEST_CASE("the outer pontoon supports boarding and returning to the dock") {
     CHECK(boats.driven() == nullptr);
     boats.stream(p + glm::dvec2(1000, 0), 0.0f);
     CHECK(boats.enter(*feet, 0.0f));
+}
+
+TEST_CASE("both continents have a city connected to a deep water port and a long civilian runway") {
+    const auto& plan=plan42();
+    town::RoadComponents roads(plan.roads());
+    int east=0, west=0;
+    for (const auto& a : plan.airfields()) {
+        if (a.military || a.length < 3000.) continue;
+        auto root=roads.rootAt(a.gate());
+        REQUIRE(root);
+        CHECK(a.width >= 45.);
+        CHECK(std::any_of(plan.harbours().begin(), plan.harbours().end(), [&](const auto& h) {
+            return h.terminal() && roads.rootAt(h.gate())==root;
+        }));
+        const auto& cities=plan.metro().metros();
+        CHECK(std::any_of(cities.begin(),cities.end(),[&](const auto& city) {
+            return city.population>=600000 && roads.rootAt(city.centre)==root;
+        }));
+        (glm::dot(a.centre,-plan.island().beachDir())>0. ? east : west)++;
+    }
+    CHECK(east==1);
+    CHECK(west==1);
 }

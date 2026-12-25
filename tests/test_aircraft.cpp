@@ -248,7 +248,7 @@ TEST_CASE("news station: on a roomy flat plot of the home town, its pad clear; t
     CHECK(h.onGround());
     CHECK_FALSE(h.crashed());
 }
-TEST_CASE("home airfields have three bases, extra civilian strips and one jet") {
+TEST_CASE("home airfields have three bases, civilian strips and jets at both new hubs") {
     const auto& plan = plan42();
     int bases = 0, civilian = 0, jets = 0;
     for (const auto& a : plan.airfields()) {
@@ -276,7 +276,7 @@ TEST_CASE("home airfields have three bases, extra civilian strips and one jet") 
     MESSAGE(bases << " military airfields and " << civilian << " civilian");
     CHECK(bases == town::kMilitaryBases);
     CHECK(civilian >= town::kExtraCivilianStrips + 1);
-    CHECK(jets == 1);
+    CHECK(jets == 3);
 }
 
 TEST_CASE("low-speed aircraft chase camera keeps its heading and precise position near a regional edge") {

@@ -186,8 +186,7 @@ std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<
 
 namespace {
 
-std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bounds bounds, glm::ivec2 cell) {
-    const auto centre = terrain::outer::centre(land.seed(), cell);
+std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bounds bounds, glm::ivec2 cell, glm::dvec2 centre) {
     if (land.shore(centre) < 1800.0) return {};
     Rng random(rng::hash(land.seed(), 0xA721, cell.x, cell.y));
     const double heading = random.uniform(0.0f, float(kPi));
@@ -219,6 +218,29 @@ std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bo
     return {};
 }
 
+// Limit the search cost by sampling each sector independently. The normal
+// airport access and village passes then serve these distant regions too.
+void distantAirfields(std::vector<Airfield>& out, terrain::Island& land, grid::Bounds bounds) {
+    const auto inland = -land.beachDir();
+    const glm::dvec2 across(-inland.y,inland.x);
+    for (int sector=0;sector<14;++sector) {
+        Rng r(rng::hash(land.seed(),0xD157,sector));
+        for (int trial=0;trial<20;++trial) {
+            const double a = (sector/2 + r.uniform(-.27f,.27f)) * (2.*kPi / 6.);
+            const double t = r.uniform(.4f,.82f);
+            glm::dvec2 site = sector%2 ? glm::dvec2(-1740000.+1210000.*t*std::cos(a),135000.+930000.*t*std::sin(a))
+                                       : glm::dvec2(2190000.+1750000.*t*std::cos(a),1390000.*t*std::sin(a));
+            if (sector >= 12) site = terrain::outer::chainCentre(land.seed(),sector-12, (5+trial)%11);
+            const auto centre = land.mainCentre()+site.x*inland+site.y*across;
+            if (auto strip = findIslandAirfield(land,bounds,{sector,trial},centre)) {
+                land.level(strip->pad());
+                out.push_back(*strip);
+                break;
+            }
+        }
+    }
+}
+
 } // namespace
 
 std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands) {
@@ -229,7 +251,7 @@ std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::B
         constexpr int reach = 4;
         for (int z = -reach; z <= reach; ++z)
             for (int x = -reach; x <= reach; ++x)
-                if (auto strip = findIslandAirfield(island, bounds, {x, z})) {
+                if (auto strip = findIslandAirfield(island, bounds, {x, z},terrain::outer::centre(island.seed(),{x,z}))) {
                     island.level(strip->pad());
                     out.push_back(*strip);
                 }
@@ -258,6 +280,7 @@ std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::B
                 break;
             }
         }
+    distantAirfields(out,island,bounds);
     return out;
 }
 

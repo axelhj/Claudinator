@@ -23,6 +23,7 @@ inline constexpr float kAncientShare = 0.15f;
 inline constexpr double kGroveReach = 160.0, kGroveInto = 70.0;                                    
 
                                                                                             
+glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p);
 float forestDensity(const town::Plan& plan, glm::dvec2 p);
 float canopyCoverage(const town::Plan& plan, glm::dvec2 p);
                                                              

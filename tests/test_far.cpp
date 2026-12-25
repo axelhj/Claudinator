@@ -1,5 +1,7 @@
                                                                            
 #include "rng.hpp"
+#include "junction.hpp"
+#include "terrain_outer.hpp"
 #include "gen/airfield.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/terrain_mesh.hpp"
@@ -315,4 +317,64 @@ TEST_CASE("far airfield pavement covers the runway and apron across tile boundar
             CHECK(covered);
         }
     }
+}
+
+TEST_CASE("remote junctions, tiles and connected airport communities use the entire travel envelope") {
+    town::JunctionSet points;
+    for (double x : {-42949672.96, 0., 42949672.96}) {
+        points.emplace(glm::dvec2(x, .125));
+        points.emplace(glm::dvec2(x+.01, .125));
+    }
+    CHECK(points.size()==6);
+    const auto& plan=plan42();
+    double farthest=0;
+    int strips=0, villages=0;
+    for (const auto& a : plan.airfields()) {
+        if (glm::length(a.centre)<900000.) continue;
+        ++strips;
+        const auto cell=grid::cellAt(a.centre.x,a.centre.y);
+        CHECK(plan.bounds().contains(cell));
+        CHECK(plan.island().ground(a.centre)==doctest::Approx(a.height));
+        CHECK_FALSE(farTiles(a.centre,plan.bounds()).empty());
+        farthest=std::max(farthest,glm::length(a.centre));
+    }
+    for (const auto& t : plan.towns()) {
+        if (!t.village || glm::length(t.centre)<900000.) continue;
+        ++villages;
+        CHECK(plan.bounds().contains(grid::cellAt(t.centre.x,t.centre.y)));
+    }
+    MESSAGE("Distant airports " << strips << ", villages " << villages << ", farthest airport in km " << farthest/1000.);
+    CHECK(strips >= 8);
+    CHECK(villages >= 8);
+    CHECK(farthest > 2600000.);
+}
+
+TEST_CASE("the original peninsula continues inland and the ocean separates the two continents") {
+    const auto& land=plan42().island();
+    const auto axis=-land.beachDir();
+    const glm::dvec2 side(-axis.y,axis.x);
+    const auto shore=[&](glm::dvec2 local) {
+        return land.shore(land.mainCentre()+local.x*axis+local.y*side);
+    };
+    for (double x=100000.; x<=2300000.; x+=5000.)
+        CHECK(shore({x,-32000.-37000.*glm::smoothstep(320000.,800000.,x)}) > 0.);
+    CHECK(shore({-1740000.,135000.}) > 0.);
+    for (double y=-2000000.; y<=2000000.; y+=12000.) CHECK(shore({-81000.,y}) < 0.);
+    for (const auto p : {glm::dvec2(142000.,194000.),glm::dvec2(266000.,-192000.),glm::dvec2(440000.,58000.)})
+        CHECK(shore(p)>0.);
+    for (int i=0; i<2; ++i) {
+        int separate=0;
+        for (int k=0; k<=10; ++k) {
+            const auto p=terrain::outer::chainCentre(land.seed(),i,k);
+            CHECK(shore(p)>0.);
+            if (k && shore(.5*(p+terrain::outer::chainCentre(land.seed(),i,k-1)))<0.) ++separate;
+        }
+        CHECK(separate>=6);
+    }
+    const auto edge=plan42().bounds().mapHalf()-100.;
+    for (double t=-edge; t<=edge; t+=25000.)
+        for (double e : {-edge,edge}) {
+            CHECK(land.shore({e,t})<0.);
+            CHECK(land.shore({t,e})<0.);
+        }
 }

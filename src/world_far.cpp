@@ -127,6 +127,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
     }
     glm::vec3 tint = glm::mix(glm::vec3(1.0f), gen::kHeathTint, float(plan.land(p).heath));
     if (const auto crop = farCropTint(plan, p)) tint = *crop;
+    else tint *= gen::regionalTint(plan,p);
     if (plan.island().nearRiver(p, 48.0))
         tint *= gen::riverbankTint(plan.island().watershed(), p, plan.island().ground(p));
     return tint;

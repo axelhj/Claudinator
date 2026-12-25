@@ -56,6 +56,15 @@ std::optional<Harbour> candidate(const terrain::Island& land, grid::Bounds bound
     return h;
 }
 
+void levelHarbour(terrain::Island& land, const Harbour& h) {
+    land.level({h.at(0.0, -0.5 * (h.yardDepth - 4.0)), h.along(), {h.halfWidth, 0.5 * (h.yardDepth + 4.0)},
+                h.deck - 0.12, 45.0});
+    if (h.terminal())
+        land.level({h.at(0.0, 87.0), h.along(), {h.halfWidth + 18.0, 40.0}, -12.0, 32.0});
+    else
+        land.level({h.at(0.0, 61.0), h.along(), {h.halfWidth, 27.0}, -3.2, 20.0});
+}
+
 double approachDistance(const std::vector<Town>& towns, glm::dvec2 p) {
     double nearest = 1e5;
     for (const Town& t : towns) {
@@ -94,15 +103,76 @@ std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, c
         }
         if (chosen) out.push_back(*chosen);
     }
-    for (const Harbour& h : out) {
-        land.level({h.at(0.0, -0.5 * (h.yardDepth - 4.0)), h.along(), {h.halfWidth, 0.5 * (h.yardDepth + 4.0)},
-                    h.deck - 0.12, 45.0});
-        if (h.terminal())
-            land.level({h.at(0.0, 87.0), h.along(), {h.halfWidth + 18.0, 40.0}, -12.0, 32.0});
-        else
-            land.level({h.at(0.0, 61.0), h.along(), {h.halfWidth, 27.0}, -3.2, 20.0});
-    }
+    for (const auto& h : out) levelHarbour(land,h);
     return out;
+}
+
+// Select the deep-water frontage, runway and city together. Commit them
+// only after finding dry routes to both gates from the actual urban centre.
+void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
+                   const std::vector<Town>& towns, std::vector<Airfield>& fields, std::vector<Harbour>& ports,
+                   MetroLayout& metro, RoadNet& net) {
+    const auto inland = -land.beachDir();
+    const glm::dvec2 side(-inland.y,inland.x);
+    for (int i=0; i<2; ++i) {
+        const auto centre = land.mainCentre() + (i ? -1740000. : 2190000.)*inland + (i ? 135000. : 0.)*side;
+        const auto coast = sampleCoast(land,centre,i ? 1210000. : 1640000.,192);
+        for (auto p : coast) {
+            if (glm::dot(p-land.mainCentre(),inland)*(i ? -1. : 1.) < 1150000.) continue;
+            auto h = candidate(land,bounds,p,HarbourKind::Terminal,hoods,fields);
+            if (!h || land.shore(h->at(0.,900.)) > -350.) continue;
+            const auto citySite = h->at(0.,-3800.);
+            if (land.shore(citySite)<1300. || slopeAt(land,citySite)>.085) continue;
+            Airfield a;
+            a.centre=h->at(2200.,-7750.);
+            a.along=h->along();
+            a.side=h->sea;
+            a.length=i ? 3200. : 3600.;
+            a.width=60.;
+            a.town=-1;
+            a.businessJet=true;
+            if (std::any_of(fields.begin(),fields.end(),[&](const Airfield& other) {
+                return glm::distance(other.centre,a.centre)<24000.;
+            })) continue;
+            double lo=1e9, hi=-1e9;
+            for (double u=-a.length*.5;u<=a.length*.5;u+=100.)
+                for (double v : {-60.,0.,180.}) {
+                    const auto q=a.at(u,v);
+                    const double ground=land.ground(q);
+                    lo=std::min(lo,ground);
+                    hi=std::max(hi,ground);
+                }
+            if (lo<6. || hi-lo>48. || land.shore(a.accessEnd())<120.) continue;
+            a.height=.5*(lo+hi);
+            if (std::abs(a.height-land.ground(a.accessEnd()))>21.) continue;
+            const auto route = [&](glm::dvec2 to) {
+                return routeOverLand(land,citySite,to,[&](glm::dvec2 q){return a.covers(q,75.) ? 1.e6 : 0.;},.14);
+            };
+            auto dock=route(h->gate()), terminal=route(a.accessEnd());
+            if (dock.size()<2 || terminal.size()<2) continue;
+            fields.push_back(a);
+            auto city=buildMetros(land,towns,bounds,fields,i ? 620000 : 810000,citySite);
+            if (city.metros().empty() || city.metros().front().centre!=citySite) {
+                fields.pop_back();
+                continue;
+            }
+            land.level(a.pad());
+            levelHarbour(land,*h);
+            h->roadAccess=true;
+            ports.push_back(*h);
+            metro.append(std::move(city));
+            const auto add=[&](std::vector<glm::dvec2> path) {
+                Road road{RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(path)};
+                road.town=-1;
+                road.continental=true;
+                net.roads.push_back(std::move(road));
+            };
+            add(std::move(dock));
+            add(std::move(terminal));
+            add({a.accessEnd(),a.at(kGateU,a.apronTo()+180.),a.at(kGateU,a.apronTo()+40.),a.gate()});
+            break;
+        }
+    }
 }
 
 void linkHarbours(RoadNet& net, const terrain::Island& land, std::vector<Harbour>& harbours) {

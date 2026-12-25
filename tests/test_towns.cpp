@@ -109,7 +109,15 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         MESSAGE("seed " << seed << ": " << towns.size() << " towns, " << villages << " villages on the mainland, " << farVillages
                         << " on the island, " << links << " links (" << country << " country roads)");
         const auto harbourRoads = std::count_if(plan.harbours().begin(), plan.harbours().end(),
-                                               [](const town::Harbour& h) { return h.roadAccess; });
+                                               [&](const town::Harbour& h) {
+            if (!h.roadAccess) return false;
+            const auto& roads = plan.roads().roads;
+            const auto link = std::find_if(roads.begin(), roads.end(), [&](const auto& road) {
+                return !road.pts.empty() && (road.pts.front()==h.gate() || road.pts.back()==h.gate());
+            });
+            CHECK(link != roads.end());
+            return link != roads.end() && !link->continental;
+        });
         const auto localAirfields = std::count_if(plan.airfields().begin(), plan.airfields().end(),
                                                   [](const town::Airfield& a) { return a.town >= 0; });
         const int access = int(localAirfields) + int(harbourRoads);

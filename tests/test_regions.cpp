@@ -15,7 +15,7 @@ TEST_CASE("region catalogue: deterministic local frames and wide separation") {
     const auto repeat = town::catalogue(42);
     CHECK(regions.front().home());
     CHECK(regions.front().origin == glm::dvec2(0.0));
-    CHECK(regions.front().bounds.half() == glm::dvec2(grid::kWorldHalf * grid::kTravelScale));
+    CHECK(regions.front().bounds.half() == glm::dvec2(4915200.));
     CHECK(regions[1].population == 650000);
     CHECK(regions[1].origin != town::catalogue(7)[1].origin);
     for (unsigned i = 0; i < regions.size(); ++i) {

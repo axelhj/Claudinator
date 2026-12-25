@@ -147,7 +147,7 @@ double Island::farShore(glm::dvec2 xz) const {
            glm::length(q);
 }
 double Island::outerShore(glm::dvec2 at) const {
-    return connectedWorld_ ? outer::continentalShore(seed_, at, mainCentre_, -beachDir_) : outer::shore(seed_, at);
+    return outer::worldShore(seed_, at, connectedWorld_, mainCentre_, -beachDir_);
 }
 double Island::shore(glm::dvec2 xz) const {
     if (groundProfile_) return 1000.0;
