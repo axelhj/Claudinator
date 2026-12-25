@@ -41,6 +41,11 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
         default: return plot;
     }
     const glm::vec2 size = plot.size();
+    if (size.x>=62.f && size.y>=44.f && (t==BuildingType::Office || t==BuildingType::Warehouse)) {
+        fw=std::max(fw,.91f);
+        fd=std::max(fd,.87f);
+        set=std::min(set,5.5f);
+    }
     const float minimum = t == BuildingType::Office ? 9.0f : 0.0f;
     if (t == BuildingType::Office) set = std::min(set, std::max(0.0f, size.y - minimum));
     const float w = std::min(size.x, std::max(minimum, size.x * fw));
@@ -228,15 +233,22 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             sample = 0.25f + 0.5f * float(half);
         }
         p.type = pickType(sample, mix);
+        if (plan.showcase()==town::Showcase::None) {
+            if (plot.zone==grid::Zone::Residential && plot.size.x>=34. && plot.size.y>=34.)
+                p.type=BuildingType::Villa;
+            if (city && plot.size.x>=42. && plot.size.y>=36. &&
+                mix.weight[std::size_t(BuildingType::HighRise)]>.08f) p.type=BuildingType::HighRise;
+        }
         // Keep shallow or narrow infill parcels for low and mid-rise buildings.
         if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
-            p.type = BuildingType::Loft;
+            p.type = BuildingType::Office;
         p.seed = r.next();
         const glm::vec2 half(plot.size * 0.5);
         p.lot = buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
-        p.footprint = footprintOf(randomBuilding(p.type, p.seed, p.lot, 0));
+        const auto model = randomBuilding(p.type, p.seed, p.lot, 0);
+        p.footprint = footprintOf(model);
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn || p.type == BuildingType::Villa) {
@@ -244,7 +256,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.y>11.45f && !plot.tight &&
+        if (plan.showcase()==town::Showcase::None && half.x>10.55f && half.x<31.f && half.y>11.45f && !plot.tight &&
             (p.type==BuildingType::Warehouse || p.type==BuildingType::Office) && rng::hash(p.seed,0xF0E1)%5==0) {
             Placement candidate=p;
             candidate.fuel=true;
@@ -253,6 +265,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
+        if (p.type == BuildingType::Villa) planDrive(p, model.villa, plot, origin);
         out.push_back(p);
         if (p.fuel || plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;

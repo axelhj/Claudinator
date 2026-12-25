@@ -66,7 +66,7 @@ struct Ctx {
                     return false;
         const glm::vec2 q(p - origin);
         for (const Placement& b : buildings) {
-            if (b.walk.covers(q-b.centre,std::max(.82f,float(margin)*.85f))) return false;
+            if (b.walk.covers(q-b.centre,std::max(.82f,float(margin)*.85f)) || b.drive.covers(q-b.centre,std::max(.82f,float(margin)*.85f))) return false;
             const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
             const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
             if (glm::all(glm::greaterThan(l, b.footprint.min - room)) &&

@@ -52,7 +52,7 @@ struct Placement {
     std::uint64_t seed = 0;
     float base = 0.0f, footing = 0.0f;
     Approach entry{};
-    FrontWalk walk{};
+    FrontWalk walk{}, drive{};
     bool fuel = false;
     int plot = -1;                                                     
 };

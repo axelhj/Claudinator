@@ -49,7 +49,7 @@ FenceSpec spec(S style, bool front, Rng& r) {
 }              
 
 void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
-                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels, float gateX) {
+                   const town::Plot& plot, int lod, std::vector<FencePanel>* panels, float gateX, glm::vec2 drive) {
     if (lod >= 2) return;
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) {
@@ -75,8 +75,16 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng rr(rng::hash(plot.seed, 0xFE12));
     if (!plot.tight && !rr.chance(0.08f)) {                                                                      
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
-        fenceRun(m, {at(-1, 1), at(gateX/h.x-gate, 1)}, s, ground, lod, panels);
-        fenceRun(m, {at(gateX/h.x+gate, 1), at(1, 1)}, s, ground, lod, panels);
+        const auto span = [&](float a, float b) {
+            if (b-a>.35f/h.x) fenceRun(m, {at(a,1), at(b,1)}, s, ground, lod, panels);
+        };
+        const auto front = [&](float a, float b) {
+            if (drive.y <= 0.f) return span(a,b);
+            span(a, std::min(b, (drive.x-drive.y)/h.x));
+            span(std::max(a, (drive.x+drive.y)/h.x), b);
+        };
+        front(-1,gateX/h.x-gate);
+        front(gateX/h.x+gate,1);
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
@@ -126,7 +134,10 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
             const auto delta = b->centre + b->walk.at(1.f) - glm::vec2(plot.centre-grid::cellOrigin(cell));
             gateX = glm::dot(delta,glm::vec2(plot.right()));
         }
-        addPlotFences(m, plan, cell, plot, lod, panels, gateX);
+        glm::vec2 drive(0);
+        if (b != buildings.end() && b->drive.width>0)
+            drive = {gateX + b->drive.gate.x-b->walk.gate.x,b->drive.mouth+.24f};
+        addPlotFences(m, plan, cell, plot, lod, panels, gateX, drive);
     }
 }
 

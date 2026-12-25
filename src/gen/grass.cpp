@@ -119,7 +119,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             for (const Placement& b : buildings) {
                 const glm::vec2 d = f - b.centre, right(b.forward.y, -b.forward.x);
                 const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
-                inside = inside || b.walk.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
+                inside = inside || b.walk.covers(d,.20f) || b.drive.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
             }
             if (inside) continue;

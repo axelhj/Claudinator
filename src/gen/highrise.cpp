@@ -86,10 +86,17 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     if (form == 0 && narrow > 18.f) p.floors += narrow > 23.f ? 39 : 24;
     if (form == 3 && narrow > 20.f) p.floors += 19;
     if (form == 5 && narrow > 17.f) p.floors += 8;
+    const bool landmark = narrow>=32.f && narrow<96.f;
+    if (landmark) {
+        p.podium=true;
+        p.towerInset=narrow*.14f;
+        p.floors+=22;
+    }
     p.tiers = r.range(1, 3);
-    if (form == 1 || form == 2) p.tiers = 3;
+    if (landmark || form == 1 || form == 2) p.tiers = 3;
     p.setback = r.uniform(1.15f, 2.45f);
 
+    if (landmark) p.setback=std::max(p.setback,narrow*.075f);
     FacadeSpec& pf = p.podiumFacade;
     pf.floors = r.range(2, 4);
     pf.groundHeight = 5.0f;
@@ -204,6 +211,12 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
                     const float start = (j/3)%2 ? .6f : wall.width*.57f;
                     const float stop = start + wall.width*.37f;
                     m.surface = {Material::TrimPaint,{.63f,.59f,.51f}};
+                    if (lod == 1) {
+                        m.face(wall.frame, {{start,h-.18f},{stop,h}}, 1.05f);
+                        m.surface = {Material::Aluminum,{.18f,.22f,.26f}};
+                        m.face(wall.frame, {{start,h},{stop,h+.95f}}, 1.04f);
+                        continue;
+                    }
                     m.block(wall.frame,{{start,h-.18f},{stop,h}},.01f,1.05f);
                     m.surface = {Material::Aluminum,{.18f,.22f,.26f}};
                     m.block(wall.frame,{{start,h},{stop,h+.95f}},.95f,1.04f);
@@ -218,7 +231,8 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
                 const auto bays=repeatAlong(wall.width-2.f*f.corner,f.bay);
                 for (int j=0; j<=bays.count; j+=2) {
                     const float x=f.corner+j*bays.step;
-                    m.block(wall.frame,{{x-.119f,.08f},{x+.119f,top-section.base}},0,.45f);
+                    if (lod > 0) m.face(wall.frame, {{x-.119f,.08f},{x+.119f,top-section.base}}, .45f);
+                    else m.block(wall.frame,{{x-.119f,.08f},{x+.119f,top-section.base}},0,.45f);
                 }
             }
         }

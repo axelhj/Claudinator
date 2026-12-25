@@ -34,6 +34,12 @@ Size houseSize(const VillaParams& p) {
 }
 
                                                                        
+float porchSpan(float half, float centre) {
+    return std::min(half - std::abs(centre) - .85f, 8.6f);
+}
+constexpr float kPorchPost = 2.17f;
+constexpr std::array<float, 3> kPostSpacing{.29f, .61f, .96f};
+
 struct Garage {
     float x0, x1, z0, z1;
 };
@@ -63,14 +69,20 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     if (style == 0) f.floors = 1;
     if (style == 1) f.floors = 2;
     float w = f.floors == 1 ? r.uniform(10.0f, 13.5f) : r.uniform(8.5f, 11.0f);
-    const float d = r.uniform(8.5f, 10.5f);
+    float d = r.uniform(8.5f, 10.5f);
     const bool alongX = front == 0 || front == 2;
     const float lotW = alongX ? lot.size().x : lot.size().y, lotD = alongX ? lot.size().y : lot.size().x;
     if (style == 0) w = std::min(w+3.1f,16.3f);
     if (style == 1) w -= 1.1f;
     w = std::min(w,std::max(6.f,lotW-1.1f));
     p.garageWidth = r.chance(0.65f) ? (r.chance(0.6f) ? r.uniform(5.6f, 6.4f) : r.uniform(3.4f, 3.8f)) : 0.0f;
-    if (w + p.garageWidth > std::min(lotW - 3.0f,20.8f)) p.garageWidth = 0.0f;
+    if (lotW>=34.f && lotD>=34.f) {
+        Rng estate(rng::hash(seed,0xE57A));
+        w=std::min(lotW-10.f,estate.uniform(20.5f,27.5f));
+        d=estate.uniform(15.5f,20.f);
+        f.floors=style==0 ? 1 : 2;
+        p.garageWidth=estate.uniform(5.8f,6.6f);
+    } else if (w+p.garageWidth>std::min(lotW-3.f,20.8f)) p.garageWidth=0.f;
     p.garageDepth = r.uniform(6.2f, 7.0f);
     p.garageSet = r.uniform(0.4f, 1.4f);
     if (style == 2 && lotD > 18.f) p.garageSet = -.68f;
@@ -183,7 +195,17 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
         m.box({x, 0.08f, hd + 0.45f}, {0.9f, 0.08f, 0.45f}, kNoBottom);
         const auto style = rng::hash(p.seed,0x510E)%5;
-        if (style != 2) {
+        if (s.w>20.f) {
+            // A broad colonnade spans the ground floor of the largest homes.
+            const float span=porchSpan(hw,x);
+            m.surface=trim;
+            m.box({x,2.65f,hd+1.23f},{span,.13f,1.24f});
+            for (float end : {-1.f,1.f}) for (float u : kPostSpacing) {
+                const float px=x+end*span*u;
+                m.box({px,1.26f,hd+kPorchPost},{.12f,1.26f,.12f},kNoBottom);
+                m.box({px,.23f,hd+kPorchPost},{.19f,.23f,.19f},kNoBottom);
+            }
+        } else if (style != 2) {
             const float span = std::min(hw-std::abs(x)-.15f,style == 0 ? 3.4f : 1.55f);
             m.surface = trim;
             m.box({x,2.52f,hd+.54f},{span,.089f,.58f});
@@ -210,7 +232,20 @@ Footprint villaFootprint(const VillaParams& p) {
 std::vector<LocalBox> villaBoxes(const VillaParams& p) {
     if (p.garageWidth <= 0.0f) return {};
     const Garage g = garageOf(p);
-    return {placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + garageRise(p), g.z1})};
+    std::vector<LocalBox> boxes{placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + garageRise(p), g.z1})};
+    const auto size = houseSize(p);
+    if (size.w > 20.f) {
+        const auto& f = p.facade;
+        const auto rep = repeatAlong(size.w - 2.f*f.corner, f.bay);
+        const float x = -.5f*size.w + f.corner + rep.centre(rep.count/2);
+        const float span = porchSpan(.5f*size.w,x);
+        const float z = .5f*size.d + kPorchPost;
+        for (float end : {-1.f,1.f}) for (float u : kPostSpacing) {
+            const float px=x+end*span*u;
+            boxes.push_back(placed(p,{px-.19f,0.f,z-.19f},{px+.19f,2.52f,z+.19f}));
+        }
+    }
+    return boxes;
 }
 
 }                  

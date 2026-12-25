@@ -18,9 +18,11 @@ class Driveways {
     }
 public:
     Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby) {
-        for (const auto& b : nearby)
+        for (const auto& b : nearby) {
+            if (b.drive.width>0) add(b.centre+b.drive.at(1),b.drive.front,b.drive.mouth);
             if (b.walk.truck && b.walk.verge>0)
                 add(b.centre+b.walk.at(1),b.walk.front,b.walk.mouth);
+        }
         const auto o=grid::cellOrigin(cell);
         for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
             const auto view=plan.plotsAt({cell.x+x,cell.z+z});

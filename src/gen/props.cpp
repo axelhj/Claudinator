@@ -155,7 +155,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
         const glm::vec2 at(p-origin);
         for (const auto& b : buildings) {
             const auto d = at-b.centre;
-            if (b.walk.covers(d,radius+.18f)) return;
+            if (b.walk.covers(d,radius+.18f) || b.drive.covers(d,radius+.18f)) return;
             const glm::vec2 local(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
             if (glm::distance(local,glm::clamp(local,b.footprint.min,b.footprint.max)) < radius+.2f) return;
         }

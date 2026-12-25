@@ -109,6 +109,27 @@ struct Builder {
         return true;
     }
 
+    // A broad site can enclose an earlier parcel without any of its
+    // corners falling in that parcel's spatial bucket.
+    bool broadSite(const Plot& p) const {
+        if (!fits(p) || !roomy(p)) return false;
+        const double r=glm::length(p.size)*.5+2.;
+        const glm::ivec2 lo(glm::floor((p.centre-r)/kBucket)), hi(glm::floor((p.centre+r)/kBucket));
+        for (int j=lo.y; j<=hi.y; ++j) for (int i=lo.x; i<=hi.x; ++i) {
+            const auto bucket=plots.find(grid::pack(i,j));
+            if (bucket==plots.end()) continue;
+            for (auto id : bucket->second) if (overlap(p,out[id],.3)) return false;
+        }
+        double low=1e9, high=-1e9;
+        for (int k=0; k<=4; ++k) {
+            const auto q=k==4 ? p.centre : p.corner(k);
+            const double h=island.ground(q);
+            low=std::min(low,h);
+            high=std::max(high,h);
+        }
+        return low>2. && high-low<4.;
+    }
+
     void add(const Plot& p) {
         const double r = glm::length(p.size) * 0.5 + kPlotGap + 1.0;
         addBox(plots, p.centre - r, p.centre + r, std::uint32_t(out.size()));
@@ -194,6 +215,36 @@ struct Builder {
             }
             const double w = r.uniform(float(f.w0), float(f.w1)), depth = r.uniform(float(f.d0), float(f.d1));
             if (t + w > arc.back()) break;
+            // Reserve whole frontages before subdivision. Retry the original
+            // single lot at this same station if the larger parcel won't fit.
+            const auto seed = rng::hash(island.seed(),0x9108,ri,s>0.,n);
+            Rng sites(rng::hash(seed,0xF107));
+            const bool home=zone==grid::Zone::Residential;
+            const bool centre=zone==grid::Zone::Downtown;
+            const bool office=zone==grid::Zone::Office;
+            if (!dense && !cottage && !touching && sites.chance(home ? .11f : centre ? .26f : .22f)) {
+                const double width=home ? sites.uniform(35,47) : centre ? sites.uniform(43,77) :
+                                   office ? sites.uniform(67,94) : sites.uniform(80,109);
+                const double reach=home ? sites.uniform(35,49) : centre ? sites.uniform(37,61) :
+                                   office ? sites.uniform(47,67) : sites.uniform(54,80);
+                if (t+width<=arc.back()) {
+                    const auto mid=at(t+.5*width,dir);
+                    Plot large;
+                    large.front=glm::dvec2(dir.y,-dir.x)*s;
+                    large.hood=hood;
+                    large.zone=zone;
+                    large.verge=float(setback-road.halfCorridor()+kPlotGap);
+                    large.seed=seed;
+                    large.size=glm::dvec2(width,reach)-2.*kPlotGap;
+                    large.centre=mid-large.front*(setback+.5*reach);
+                    if (zoneOf(hood,mid)==zone && broadSite(large)) {
+                        add(large);
+                        t+=width+sites.uniform(1.f,4.f);
+                        touching=false;
+                        continue;
+                    }
+                }
+            }
             const glm::dvec2 mid = at(t + w * 0.5, dir), left(-dir.y, dir.x);
             Plot p;
             p.front = -left * s;
@@ -205,7 +256,7 @@ struct Builder {
             }
             p.zone = zoneOf(p.hood, mid);
             p.tight = dense && !main && p.zone == grid::Zone::Residential;
-            p.seed = rng::hash(island.seed(), 0x9108, ri, s > 0.0, n);
+            p.seed = seed;
             p.shared = touching ? (s > 0.0 ? Plot::kSharedRight : Plot::kSharedLeft) : 0;
             bool placed = false;
             for (const double d : {depth, depth * 0.7}) {

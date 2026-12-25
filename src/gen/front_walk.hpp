@@ -35,6 +35,24 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
     }
 }
 
+inline void planDrive(Placement& p, const VillaParams& house, const town::Plot& plot, glm::dvec2 origin) {
+    if (house.garageWidth <= 0.f) return;
+    const auto garage = villaBoxes(house).front();
+    auto& d = p.drive;
+    d.front = p.walk.front;
+    d.verge = p.walk.verge;
+    d.truck = true;
+    const auto at = glm::vec2(p.forward.y,-p.forward.x) * (.5f*(garage.min.x+garage.max.x)) +
+                    p.forward * garage.max.z;
+    d.start = {glm::dot(at,d.right()), glm::dot(at,d.front)-.05f};
+    d.width = .5f*house.garageWidth-.10f;
+    d.mouth = std::min(d.width,2.4f);
+    const float centre = glm::dot(glm::vec2(plot.centre-origin)-p.centre,d.right());
+    const float edge = float(plot.size.x*.5)-d.mouth;
+    d.gate = {glm::clamp(d.start.x, centre-edge, centre+edge), p.walk.gate.y};
+    d.start.y = std::min(d.start.y,d.gate.y-.10f);
+}
+
 inline void planFarmWalk(Placement& p) {
     auto& w=p.walk;
     w.front=p.forward;
@@ -130,7 +148,9 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         }
         for (const auto& p : planCell(plan,other)) {
             const auto c = shift + glm::dvec2(p.centre);
-            if (close(c)) drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
+            if (!close(c)) continue;
+            drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
+            if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,p.base+.025f);
         }
     }
 }

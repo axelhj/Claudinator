@@ -107,3 +107,25 @@ TEST_CASE("hedge crowns follow the slope and keep a consistent collision run at 
         CHECK(panels[i].height == distant[i].height);
     }
 }
+
+TEST_CASE("large sites accommodate estates, industrial halls and landmark towers" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    int homes=0, warehouses=0, offices=0, towers=0;
+    for (const auto& plot : plan.plots()) {
+        if (plot.size.x < 34. || plot.size.y < 34.) continue;
+        for (const auto& b : planCell(plan,grid::cellAt(plot.centre.x,plot.centre.y))) {
+            if (b.plot != int(&plot - plan.plots().data()) || b.fuel) continue;
+            const auto size = b.footprint.size();
+            const float area = size.x * size.y;
+            homes += b.type==BuildingType::Villa && area>=300;
+            warehouses += b.type==BuildingType::Warehouse && area>=2300;
+            offices += b.type==BuildingType::Office && area>=1500;
+            towers += b.type==BuildingType::HighRise && area>=1100;
+        }
+    }
+    MESSAGE("large footprints ", homes, " estates, ", warehouses, " warehouses, ", offices, " offices, ", towers, " towers");
+    CHECK(homes>0);
+    CHECK(warehouses>0);
+    CHECK(offices>0);
+    CHECK(towers>0);
+}
