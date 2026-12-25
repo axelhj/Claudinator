@@ -331,7 +331,7 @@ void shadeMain() {
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
         (leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
-    if (shadow > 0.0)
+    if (shadow > 0.0 && vMaterial != kGroundMaterial)
         shadow *= cloudShadow(vWorldPos + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     bool glass = vMaterial == kGlassMaterial || vMaterial == kCarGlassMaterial;

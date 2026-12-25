@@ -259,16 +259,18 @@ if(TARGET town_vulkan)
   target_compile_definitions(town PRIVATE TOWN_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
   town_options(town)
   town_vulkan_runtime(town)
-  file(GLOB town_shader_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*")
-  set_property(TARGET town APPEND PROPERTY LINK_DEPENDS "${town_shader_sources}")
   if(APPLE)
     set(town_shader_destination "$<TARGET_BUNDLE_CONTENT_DIR:town>/Resources/shaders")
   else()
     set(town_shader_destination "$<TARGET_FILE_DIR:town>/shaders")
   endif()
-  add_custom_command(TARGET town POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${town_shader_destination}"
+  # Shaders are loaded at runtime. Sync them at build time so an added include
+  # never regenerates the CMake graph, and an edited shader never relinks town.
+  add_custom_target(town_shader_assets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+      "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "${town_shader_destination}"
     VERBATIM)
+  add_dependencies(town town_shader_assets)
   if(APPLE)
     add_custom_command(TARGET town POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E create_symlink town.app/Contents/MacOS/town "$<TARGET_BUNDLE_DIR:town>/../town"
