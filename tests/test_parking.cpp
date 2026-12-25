@@ -1,5 +1,6 @@
 #include "gen/parking_lots.hpp"
 #include "gen/driveways.hpp"
+#include "gen/forecourt.hpp"
 #include "gen/news.hpp"
 #include "planes.hpp"
 #include "parking_sites.hpp"
@@ -210,8 +211,19 @@ TEST_CASE("the entire fuel and truck entrance stays open through the kerb lane")
             }
             access.clear(cars);
             CHECK(cars.empty());
-            if (p.fuel) ++pumps;
-            else ++loading;
+            if (p.fuel) {
+                ++pumps;
+                CHECK(w.start.y == doctest::Approx(p.footprint.max.y));
+                float roof = 0.f, floor = 0.f;
+                gen::forecourt(p, 0, [&](Surface, glm::vec3 c, glm::vec3 h, bool) {
+                    if (h.x > 8.f && h.z > 5.f) roof = std::max(roof, c.y + h.y);
+                });
+                for (const auto& b : gen::buildingBoxes(p))
+                    if (b.half.x > 8.f && b.half.z > 5.f)
+                        floor = std::max(floor, b.centre.y + b.half.y - p.base);
+                CHECK(roof > 5.f);
+                CHECK(floor == doctest::Approx(roof));
+            } else ++loading;
         }
 
     }

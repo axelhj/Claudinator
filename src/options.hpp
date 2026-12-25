@@ -60,6 +60,7 @@ struct Options {
     unsigned renderScale = 100;
     unsigned debugOff = 0;                            
                                                                      
+    bool carAction() const { return act == "drive" || act == "side" || act == "roadside" || act == "cockpit"; }
     bool menu() const { return !noMenu && shot.empty() && !flyover && frames < 0; }
 };
 

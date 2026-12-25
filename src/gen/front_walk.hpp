@@ -22,7 +22,7 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
     if (p.type == BuildingType::Civic || p.type == BuildingType::Flex)
         start = {p.footprint.centre().x, p.footprint.max.y};
     const auto from = glm::vec2(p.forward.y, -p.forward.x) * start.x + p.forward * start.y;
-    w.start = {glm::dot(from,w.right()), glm::dot(from,w.front) - .12f};
+    w.start = {glm::dot(from,w.right()), glm::dot(from,w.front) - (p.fuel ? 0.f : .12f)};
     w.start.y = std::min(w.start.y, w.gate.y - .16f);
     w.width = house ? .80f : p.type == BuildingType::Barn ? 2.45f : 1.46f;
     if (p.type == BuildingType::Warehouse || p.fuel)
@@ -47,7 +47,7 @@ inline void planFarmWalk(Placement& p) {
 
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
-                     const terrain::Island& land, glm::dvec2 origin) {
+                     const terrain::Island& land, glm::dvec2 origin, float slab = 0.f) {
     if (w.width <= 0) return;
     const bool farm=w.verge==0;
     const bool walk = !w.truck;
@@ -71,6 +71,10 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                         const auto end = origin+p+glm::dvec2(w.front*gap);
                         const double kerb = town::roadHeight(land,end)+.15+(lod ? .25 : 0.);
                         h = glm::mix(kerb+.012+y-lift,h,glm::clamp(double(gap)/1.6,0.,1.));
+                    }
+                    if (slab > 0.f) {
+                        const double t = glm::clamp(double(glm::dot(d,w.front)-w.start.y) / (w.gate.y-w.start.y),0.,1.);
+                        h = glm::mix(slab+y-lift,h,t);
                     }
                     return Vertex{{float(p.x),float(h),float(p.y)},n,{glm::dot(d,w.right()),glm::dot(d,w.front)},
                                   c,std::uint32_t(m),0};
@@ -126,7 +130,7 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         }
         for (const auto& p : planCell(plan,other)) {
             const auto c = shift + glm::dvec2(p.centre);
-            if (close(c)) drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin);
+            if (close(c)) drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
         }
     }
 }

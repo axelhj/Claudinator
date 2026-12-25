@@ -18,15 +18,16 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     };
     // The kiosk is the primary building. Keep the apron as a separate driveable slab.
     part(white,{0,1.94f,-18.45f},{8.9f,1.94f,3.38f},true);
-    part({Material::Asphalt,{.74f,.75f,.79f}},{0,-.08f,-11},{10,.08f,11},true);
-    part(dark,{0,3.98f,-18.45f},{9.2f,.15f,3.54f});
+    const float slab = std::max(.08f, .5f * (p.base - p.footing));
+    part({Material::Asphalt,{.74f,.75f,.79f}},{0,-slab,-11},{10,slab,11},true);
+    part(dark,{0,3.98f,-18.45f},{9.2f,.15f,3.54f},true);
     part(stripe,{0,3.33f,-14.92f},{9,.33f,.21f});
     part(white,{0,4.85f,-7.95f},{8.8f,.17f,5.7f},true);
-    part(stripe,{0,5.28f,-7.95f},{8.93f,.28f,5.85f});
-    part(sun,{0,5.57f,-7.95f},{8.96f,.066f,5.88f});
+    part(stripe,{0,5.28f,-7.95f},{8.93f,.28f,5.85f},true);
+    part(sun,{0,5.57f,-7.95f},{8.96f,.066f,5.88f},true);
     part(steel,{-9.1f,3.83f,-1.34f},{.21f,3.83f,.21f},true);
-    part(stripe,{-9.1f,7.53f,-1.34f},{.36f,1.02f,1.25f});
-    part(sun,{-9.1f,8.52f,-1.34f},{.4f,.12f,1.3f});
+    part(stripe,{-9.1f,7.53f,-1.34f},{.36f,1.02f,1.25f},true);
+    part(sun,{-9.1f,8.52f,-1.34f},{.4f,.12f,1.3f},true);
     for (float x : {-5.6f,0.f,5.6f}) {
         part(white,{x,2.38f,-7.95f},{.255f,2.38f,.255f},true);
         part(steel,{x,.13f,-7.95f},{.72f,.13f,2.33f},true);

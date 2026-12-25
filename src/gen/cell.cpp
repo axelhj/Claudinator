@@ -382,7 +382,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
             generateBuilding(m, building, lod);
         } else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
         const std::size_t end = v.size();
-        addFoundation(v, first, p);
+        if (!p.fuel) addFoundation(v, first, p);
         if (lod < 2 && !simplified) drawApproach(m,p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
         const glm::vec2 f = p.forward, r(f.y, -f.x);

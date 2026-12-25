@@ -31,8 +31,7 @@
 #error "TOWN_SHADER_DIR must be defined by the build"
 #endif
 namespace {
-using views::kViews;
-using views::View;
+using views::kViews, views::View;
 constexpr long kShotSettleFrames = 3;                                              
 constexpr long kShotTimeoutFrames = 3000;
 bool run(const Options& opt) {
@@ -79,7 +78,7 @@ bool run(const Options& opt) {
     }
     const Camera viewCamera = camera;
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);                                
-    double dayClock = double(opt.time);                                        
+    double dayClock = double(opt.time);
     Sounds sounds;
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
@@ -96,9 +95,10 @@ bool run(const Options& opt) {
         game->play.spawn({at.x, at.y}, camera.yaw);
     } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission)) &&
                !(opt.view == "default" && game->play.spawnStarter())) {
-        const glm::dvec2 at(camera.pos.x, camera.pos.z);
+        glm::dvec2 at(camera.pos.x, camera.pos.z);
         float yaw = camera.yaw;
-        game->play.spawn(opt.view == "default" || std::string_view(view->name) == "megacity" ? Play::onSidewalk(game->world.plan(), at, yaw) : at, yaw);
+        if (opt.carAction() || opt.view == "default" || opt.view == "megacity") at = Play::onSidewalk(game->world.plan(), at, yaw);
+        game->play.spawn(at, yaw);
     }
     FrameStats stats;
     bool running = !quitAsked, shotOk = true;
@@ -241,7 +241,7 @@ bool run(const Options& opt) {
                 demoCarHit(play, camera.yaw);
             phys::DriveInput drive = readDriveInput();
             const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
-            if (opt.act == "drive" || opt.act == "boat" || carView >= 0) {                                    
+            if (opt.carAction() || opt.act == "boat") {
                 if (!play.driving() && !play.boating() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
                     play.setCarView(CarCamera::View(carView));
                 drive.throttle = 1.0f;
@@ -308,7 +308,7 @@ bool run(const Options& opt) {
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
-                          ((opt.act != "drive" && opt.act != "side" && opt.act != "roadside" && opt.act != "cockpit") || play.driving() || play.boating()) && (!opt.act.starts_with("fly") || play.flying())
+                          (!opt.carAction() || play.driving() || play.boating()) && (!opt.act.starts_with("fly") || play.flying())
                       ? settled + 1 : 0;
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
