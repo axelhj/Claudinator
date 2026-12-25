@@ -17,6 +17,25 @@
 
 using gen::Model;
 
+TEST_CASE("new cars enter traffic with distinct sizes and powertrains") {
+    Rng r(42);
+    std::array<int, gen::kModelCount> seen{};
+    for (int i = 0; i < 500; ++i) ++seen[int(gen::pickModel(r, false))];
+    for (Model m : {Model::Hatchback, Model::Estate, Model::Executive, Model::Pickup}) {
+        CHECK(seen[int(m)] > 0);
+        CHECK(gen::carSpec(m).model == m);
+    }
+    const auto compact = gen::carSpec(Model::Hatchback), wagon = gen::carSpec(Model::Estate);
+    const auto pickup = gen::carSpec(Model::Pickup), saloon = gen::carSpec(Model::Executive);
+    CHECK(compact.length < wagon.length);
+    CHECK(compact.mass < wagon.mass);
+    CHECK(wagon.mass < pickup.mass);
+    CHECK(compact.torqueNm < wagon.torqueNm);
+    CHECK(wagon.torqueNm < saloon.torqueNm);
+    CHECK(pickup.dragArea > saloon.dragArea);
+    CHECK(pickup.maxRpm < compact.maxRpm);
+}
+
 TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
     for (Model m : {Model::Van, Model::BoxVan}) {
         CAPTURE(int(m));
@@ -25,7 +44,8 @@ TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
 }
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < 2; ++lod) {                  
@@ -43,7 +63,8 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
 }
 
 TEST_CASE("car interiors: near by behind see-through glass, inside the body; the eye in the cabin") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan, Model::Taxi}) {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi}) {
         CAPTURE(int(m));
         const auto count = [](const std::vector<Vertex>& v, Material mat) {
             return std::count_if(v.begin(), v.end(), [&](const Vertex& x) { return x.material == std::uint32_t(mat); });

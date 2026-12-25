@@ -22,6 +22,9 @@ const Surface kChrome{Material::Aluminum, {0.8f, 0.8f, 0.8f}};
                                                                              
 Surface seatCloth(Model m) {
     switch (m) {
+        case Model::Executive: return {Material::Cloth,{.38f,.19f,.09f}};
+        case Model::Hatchback: return {Material::Cloth,{.13f,.19f,.26f}};
+        case Model::Pickup: return {Material::Cloth,{.22f,.2f,.16f}};
         case Model::Sedan: return {Material::Cloth, {0.42f, 0.36f, 0.29f}};
         case Model::Coupe: return {Material::Cloth, {0.06f, 0.06f, 0.065f}};
         case Model::Suv: return {Material::Cloth, {0.26f, 0.26f, 0.28f}};

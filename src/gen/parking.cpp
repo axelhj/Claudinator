@@ -2,6 +2,7 @@
 
 #include "gen/car.hpp"
 #include "gen/parking_lots.hpp"
+#include "parking_sites.hpp"
 #include "gen/road_parts.hpp"
 #include "rng.hpp"
 
@@ -14,8 +15,11 @@ namespace gen {
 
 Model pickModel(Rng& r, bool work) {
     const float u = r.uniform();
-    if (work) return u < 0.35f ? Model::Van : u < 0.65f ? Model::BoxVan : u < 0.85f ? Model::Suv : Model::Sedan;
-    return u < 0.4f ? Model::Sedan : u < 0.6f ? Model::Coupe : u < 0.88f ? Model::Suv : u < 0.94f ? Model::Van : Model::BoxVan;
+    if (work) return u < .29f ? Model::Van : u < .53f ? Model::BoxVan : u < .77f ? Model::Pickup :
+                     u < .9f ? Model::Suv : Model::Estate;
+    return u < .24f ? Model::Sedan : u < .39f ? Model::Hatchback : u < .54f ? Model::Coupe :
+           u < .67f ? Model::Estate : u < .82f ? Model::Suv : u < .89f ? Model::Executive :
+           u < .94f ? Model::Pickup : u < .98f ? Model::Van : Model::BoxVan;
 }
 
 glm::vec3 pickPaint(Rng& r, Model m) {
@@ -218,6 +222,17 @@ std::vector<Plant> parkCars(const town::Plan& plan, grid::CellCoord cell,
     std::vector<Plant> out;
     lotCars(out, plan, cell);
     atBuildings(out, plan, cell, buildings);
+    if (!out.empty()) {
+        const auto roads = plan.roadsNear(cell, 38.0);
+        std::erase_if(out, [&](const Plant& car) {
+            const auto centre = grid::cellOrigin(cell) + glm::dvec2(car.pos.x, car.pos.z);
+            const glm::dvec2 front(std::sin(car.yaw), std::cos(car.yaw));
+            const auto half = carHalfExtents(car.model);
+            for (const auto& road : roads.roads)
+                if (!town::footprintClearOfRoad(centre, front, {half.x, half.z}, *road.road)) return true;
+            return false;
+        });
+    }
     kerbside(out, plan, cell, buildings);
     std::vector<Plant> clear;
     clear.reserve(out.size());

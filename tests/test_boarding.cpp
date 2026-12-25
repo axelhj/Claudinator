@@ -29,7 +29,8 @@ void run(Sequence& s, F&& each) {
 }              
 
 TEST_CASE("boarding: round the car to the driver's door, in, the door shut behind") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan}) {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (const glm::vec3 from : {glm::vec3(h.x + 1.0f, 0.0f, 0.3f), glm::vec3(-h.x - 1.2f, 0.0f, -1.0f),
@@ -56,7 +57,8 @@ TEST_CASE("boarding: round the car to the driver's door, in, the door shut behin
 }
 
 TEST_CASE("boarding: the stand clear of the door's swing, the pulled driver clear of the player") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Van, Model::BoxVan}) {
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         Sequence s = Sequence::in(m, Sequence::seated(m).standing(), true);

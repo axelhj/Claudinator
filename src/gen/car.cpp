@@ -16,6 +16,24 @@ namespace car_detail {
 Shape shapeOf(Model m) {
     Shape s{};
     switch (m) {
+        case Model::Hatchback:
+            s = {3.94f,1.71f,.305f,2.46f,.26f,.71f,.91f,.86f,1.02f,.23f,-1.23f,-1.77f,1.49f};
+            s.endRound = .31f;
+            return s;
+        case Model::Estate:
+            s = {4.96f,1.87f,.34f,2.91f,.30f,.79f,.99f,.94f,1.11f,.27f,-1.87f,-2.27f,1.53f};
+            s.tumble = .088f;
+            return s;
+        case Model::Pickup:
+            s = {5.36f,1.99f,.406f,3.22f,.435f,1.03f,1.11f,.98f,1.39f,.64f,-.35f,-.54f,1.91f};
+            s.rearGlass = false;
+            s.tumble = .08f;
+            s.endRound = .26f;
+            return s;
+        case Model::Executive:
+            s = {5.23f,1.94f,.357f,3.16f,.285f,.80f,.99f,.91f,1.27f,.47f,-1.19f,-1.94f,1.49f};
+            s.endRound = .29f;
+            return s;
         case Model::Coupe:                                   
             s = {4.45f, 1.84f, 0.34f, 2.6f, 0.27f, 0.68f, 0.88f, 0.92f, 0.85f, -0.05f, -0.65f, -1.85f, 1.3f};
             s.tumble = 0.16f, s.endRound = 0.45f;
@@ -128,16 +146,21 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
 
 CarSpec carSpec(Model m) {
     const Shape s = shapeOf(m);
-    const float mass = m == Model::Coupe ? 1300.0f : m == Model::Sedan || m == Model::Taxi ? 1450.0f
-                     : m == Model::BoxVan ? 2200.0f : 1950.0f;
-    return {s.length, s.width, s.wheelR, s.wheelbase, s.width * 0.5f - kWheelInset,
-            kWheelHalfWidth, mass, carHalfExtents(m),
-            1.12f * (m == Model::Coupe ? .75f * mass : m == Model::Suv ? 300.0f :
-                     m == Model::BoxVan ? 270.0f : m == Model::Van ? 276.0f :
-                     (m == Model::Sedan || m == Model::Taxi) ? 308.0f : 220.0f),
-            m == Model::Coupe ? 7000.0f : m == Model::BoxVan ? 5000.0f : m == Model::Van ? 5500.0f : 6500.0f,
-            m == Model::Coupe ? .58f : m == Model::Suv ? 1.0f : m == Model::Van ? 1.25f : m == Model::BoxVan ? 1.85f : .72f, .012f,
-            m == Model::Sedan || m == Model::Taxi, m};
+    const auto spec = [&](float mass, float torque, float rpm, float drag, bool broad = false) {
+        return CarSpec{s.length,s.width,s.wheelR,s.wheelbase,s.width*.5f-kWheelInset,kWheelHalfWidth,
+                       mass,carHalfExtents(m),torque,rpm,drag,.012f,broad,m};
+    };
+    switch (m) {
+        case Model::Hatchback: return spec(1090,195,6900,.61f);
+        case Model::Estate: return spec(1630,352,6200,.78f,true);
+        case Model::Pickup: return spec(2310,498,5100,1.22f,true);
+        case Model::Executive: return spec(1880,473,6700,.67f,true);
+        case Model::Coupe: return spec(1300,1.12f*.75f*1300,7000,.58f);
+        case Model::Suv: return spec(1950,1.12f*300,6500,1.f);
+        case Model::Van: return spec(1950,1.12f*276,5500,1.25f);
+        case Model::BoxVan: return spec(2200,1.12f*270,5000,1.85f);
+        default: return spec(1450,1.12f*308,6500,.72f,true);
+    }
 }
 
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
@@ -222,6 +245,7 @@ std::vector<Vertex> carWheel(Model model) {
 glm::vec3 carHalfExtents(Model m) {
     const Shape s = shapeOf(m);
     float top = std::max(s.roof, s.boxTop);
+    if (m == Model::Estate || m == Model::Suv) top += .055f;
     if (m == Model::Taxi) top = s.roof + 0.21f;             
     return {(s.width + (s.box() ? s.boxWiden : 0.0f)) * 0.5f, top * 0.5f, s.length * 0.5f};
 }
@@ -239,6 +263,29 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     loftBody(m, s, lod, paint, interior ? kClearGlass : kGlass, interior ? &lining : nullptr, doors);
     if (interior) addInterior(m, s, model, !doors, detailed);
     if (s.box()) addBox(m, s, lod);
+    if (model == Model::Pickup) {
+        const float rear = -half+.16f, front = s.blBase-.025f;
+        const float z = (front+rear)*.5f, depth = (front-rear)*.5f;
+        m.surface = kRubber;
+        m.box({0,1.102f,z},{hw-.12f,.023f,depth});
+        m.surface = paint;
+        for (float side : {-1.f,1.f})
+            m.box({side*(hw-.088f),1.195f,z},{.07f,.22f,depth});
+        m.box({0,1.17f,rear},{hw-.09f,.245f,.07f});
+        m.box({0,1.24f,front},{hw-.09f,.165f,.04f});
+        m.surface = kRubber;
+        m.box({0,1.29f,rear-.077f},{.16f,.035f,.015f});
+        if (!lod) for (int i = -4; i <= 4; ++i)
+            m.box({.16f*i,1.127f,z},{.022f,.012f,depth-.08f});
+    }
+    if (model == Model::Estate || model == Model::Suv) {
+        m.surface = kMetal;
+        for (float x : {hw-.43f,.43f-hw}) {
+            for (float z : {s.roofFront-.21f,s.roofRear+.21f})
+                m.box({x,s.roof-.014f,z},{.03f,.061f,.09f});
+            m.box({x,s.roof+.035f,(s.roofFront+s.roofRear)*.5f},{.025f,.02f,(s.roofFront-s.roofRear)*.47f});
+        }
+    }
     if (model == Model::Taxi) {                                             
         const float z = (s.roofFront + s.roofRear) * 0.5f;
         m.surface = kRubber;
@@ -254,6 +301,38 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
             m.box({0.0f, s.wheelR, z}, {hw - 0.05f, s.wheelR, s.wheelR * 0.85f});
         return v;
     }
+    const auto door = doorSpan(s);
+    const bool chrome = model == Model::Executive || model == Model::Estate;
+    for (int side = 0; side < 2; ++side) {
+        const float sign = side ? -1.f : 1.f;
+        MeshBuilder panel(doors ? *doors->out[side] : v);
+        panel.surface = chrome ? kMetal : kRubber;
+        const float at = door.from+.19f;
+        panel.box({sign*(sectionAt(s,at).halfWidth+.009f),s.belt-.132f,at},{.022f,.023f,.098f});
+        const float extent = s.wheelbase*.5f-s.wheelR-.13f;
+        for (const auto& range : {DoorSpan{-extent,door.from},door,DoorSpan{door.to,extent}}) {
+            const float lo = std::max(-extent,range.from), hi = std::min(extent,range.to);
+            if (hi-lo < .04f) continue;
+            auto& target = range.from == door.from ? panel : m;
+            target.surface = chrome ? kMetal : kRubber;
+            const auto trim = [&](float z) { return glm::vec3(sign*(sectionAt(s,z).halfWidth-.012f),s.sill+.17f,z); };
+            target.beam(trim(lo),trim(hi),{sign*.032f,0,0},{0,chrome ? .028f : .052f,0});
+        }
+        m.surface = model == Model::Pickup || model == Model::Suv ? kRubber : chrome ? kMetal : paint;
+        for (float axle : {s.wheelbase*.5f,-s.wheelbase*.5f}) {
+            const auto arch = [&](int k,float offset) {
+                const float a = float(k)*std::numbers::pi_v<float>/10.f, r = s.wheelR+.078f+offset;
+                return glm::vec3(sign*(hw+.039f),s.wheelR+r*std::sin(a),axle+sign*r*std::cos(a));
+            };
+            for (int k = 0; k < 10; ++k) {
+                const float lip = model == Model::Pickup ? .066f : .038f;
+                const auto a = arch(k,0), b = arch(k+1,0), c = arch(k+1,lip), d = arch(k,lip);
+                m.quad(a,b,c,d,{0,0},{.13f,0},{.13f,lip},{0,lip});
+                const glm::vec3 inset(sign*.072f,0,0);
+                m.quad(d,c,c-inset,d-inset,{0,0},{.13f,0},{.13f,.07f},{0,.07f});
+            }
+        }
+    }
     if (wheels)
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
             for (const float x : {hw - kWheelInset, -hw + kWheelInset}) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
@@ -267,14 +346,18 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.box({0.0f, s.sill + 0.12f, e * (half - 0.07f)}, {bumperW + 0.005f, 0.025f, 0.112f});
     }
     m.box({0.0f, s.nose - 0.26f, half - 0.03f}, {0.3f, 0.07f, 0.04f});
+    if (model == Model::Executive) {
+        m.surface = kMetal;
+        for (int i = -5; i <= 5; ++i) m.box({.05f*i,s.nose-.26f,half+.015f},{.009f,.067f,.01f});
+    }
     const float lightX = hw - s.endRound * 0.5f - 0.2f;
     for (const float x : {lightX, -lightX}) {
         m.surface = kHeadlight;
-        m.box({x, s.nose - 0.2f, half - 0.03f}, {0.17f, 0.06f, 0.04f});
+        m.box({x, s.nose - 0.2f, half - 0.03f}, {chrome ? .214f : .17f, chrome ? .037f : .06f, .04f});
         m.surface = kIndicator;
         m.box({x + (x > 0.0f ? 0.2f : -0.2f), s.nose - 0.2f, half - 0.06f}, {0.04f, 0.04f, 0.04f});
         m.surface = kTaillight;
-        m.box({x, s.tail - 0.2f, -half + 0.03f}, {0.16f, 0.07f, 0.04f});
+        m.box({x, s.tail - 0.2f, -half + 0.03f}, {model == Model::Hatchback ? .085f : .16f, model == Model::Hatchback ? .14f : .07f, .04f});
     }
                                                                                                     
     const float bumperTop = s.sill + 0.26f;
