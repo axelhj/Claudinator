@@ -218,10 +218,9 @@ void Vehicle::drive(const DriveInput& in, float dt) {
             fullLockHold_ = fullLockSpeed_ = unlockedSteering_ = 0.0f;
         }
         if (fullLockSpeed_ >= 74.0f / 3.6f) {
-            const float delay = .25f * (1.0f - glm::smoothstep(74.0f / 3.6f, 94.0f / 3.6f, fullLockSpeed_));
-            const float hold = std::abs(fullLockHold_) - delay;
-            const float progress = serviceBrake_ ? glm::smoothstep(.42f, .82f, hold)
-                                                 : glm::smoothstep(.65f, 1.15f, hold);
+            // Hold the grip-limited angle through a swerve, then ease into and out of the faster rack motion.
+            const float start = serviceBrake_ ? .42f : .50f;
+            const float progress = glm::smoothstep(start, .70f, std::abs(fullLockHold_));
             unlockedSteering_ = std::max(unlockedSteering_, progress);
         }
         const float keyLock = in.handbrake ? 1.0f

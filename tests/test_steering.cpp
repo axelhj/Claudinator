@@ -296,20 +296,27 @@ TEST_CASE("a sustained keyboard turn near 70 km/h keeps grip on dry asphalt") {
     CHECK(car.steering() * phys::Vehicle::kMaxSteer < glm::radians(8.0f));
 }
 
-TEST_CASE("full highway steering held through service braking reaches the physical stop") {
-    for (const bool brake : {false, true}) {
-        phys::World world;
-        steering_test::runway(world);
-        phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
-        steering_test::accelerate(world, car, 125.0f / 3.6f);
-        for (int tick = 0; tick < (brake ? 53 : 73); ++tick) {
-            steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true, .brake = brake});
-            if (tick == 23) CHECK(car.steering() < .23f);
+TEST_CASE("highway steering holds the grip limit, then eases to full lock by 700 ms") {
+    for (const float entryKph : {78.0f, 125.0f})
+        for (const bool brake : {false, true}) {
+            CAPTURE(entryKph);
+            CAPTURE(brake);
+            phys::World world;
+            steering_test::runway(world);
+            phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan), {0, .3f, 0}, 0);
+            steering_test::accelerate(world, car, entryKph / 3.6f);
+            for (int tick = 1; tick <= 42; ++tick) {
+                const float cap = phys::roadKeySteeringLimit(car.forwardSpeed(), car.spec().wheelbase);
+                steering_test::step(world, car, {.throttle = .3f, .steer = 1, .keys = true, .brake = brake});
+                if (tick == (brake ? 24 : 30)) CHECK(car.steering() == doctest::Approx(cap));
+                const float extra = (car.steering() - cap) / (1.0f - cap);
+                if (!brake && tick == 33) CHECK((extra > .1f && extra < .2f));
+                if (!brake && tick == 39) CHECK((extra > .8f && extra < .9f));
+            }
+            CHECK(car.steering() > .99f);
+            REQUIRE(car.forwardSpeed() > 10.0f);
+            const auto tireLateral = glm::normalize(glm::vec3(car.wheels()[0][0]));
+            const auto motion = glm::normalize(car.velocity());
+            CHECK(std::abs(glm::dot(tireLateral, motion)) > std::sin(glm::radians(12.0f)));
         }
-        CHECK(car.steering() > .99f);
-        REQUIRE(car.forwardSpeed() > 15.0f);
-        const auto tyreLateral = glm::normalize(glm::vec3(car.wheels()[0][0]));
-        const auto motion = glm::normalize(car.velocity());
-        CHECK(std::abs(glm::dot(tyreLateral, motion)) > std::sin(glm::radians(12.0f)));
-    }
 }

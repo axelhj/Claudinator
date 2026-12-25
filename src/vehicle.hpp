@@ -47,12 +47,13 @@ inline float resistanceForce(const gen::CarSpec& spec, float speed, bool grounde
     return .5f * 1.225f * spec.dragArea * v * v +
         (grounded ? spec.rolling * spec.mass * 9.81f * glm::smoothstep(.1f, 1.0f, v) : 0.0f);
 }
-inline float roadSteeringLimit(float speed, float wheelbase) {
-    return std::clamp(std::atan(wheelbase * 9.0f / (speed * speed + 20.0f)) / .6f, .01f, 1.0f);
+inline float roadSteeringLimit(float speed, float wheelbase, float lateralAccel = 9.0f) {
+    return std::clamp(std::atan(wheelbase * lateralAccel / (speed * speed + 20.0f)) / .6f, .01f, 1.0f);
 }
 inline float roadKeySteeringLimit(float speed, float wheelbase) {
-    // Add a small tire slip angle to the steering angle for the target cornering acceleration.
-    return std::min(1.0f, roadSteeringLimit(speed, wheelbase) + 0.08f);
+    // Give highway turns a firmer lateral acceleration target while keeping the town-speed calibration.
+    const float highway = glm::smoothstep(70.0f / 3.6f, 100.0f / 3.6f, std::abs(speed));
+    return std::min(1.0f, roadSteeringLimit(speed, wheelbase, glm::mix(9.0f, 11.25f, highway)) + 0.08f);
 }
 JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bottom);
 
