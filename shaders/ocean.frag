@@ -8,6 +8,7 @@
 #include "common.glsl"
 #include "clouds.glsl"
 #include "sea_swell.glsl"
+#include "foreground_alpha.glsl"
 
 layout(location = 0) in vec3 vWorldPos;
 
@@ -177,10 +178,15 @@ void main() {
 
                                            
     float fog = fogAmount(uCameraPos, vWorldPos);
-    oColor = vec4(nightLight(mix(color, fogRadiance(-v, length(uCameraPos - vWorldPos)), fog)), 1.0);
+    vec3 surface = nightLight(mix(color, fogRadiance(-v, dist), fog));
+    vec4 foreground = foregroundAlpha(ivec2(gl_FragCoord.xy), gl_FragCoord.z);
+    // The destination already includes the alpha layers. Apply water only to the uncovered portion.
+    vec3 opacity = 1.0 - (1.0 - fog) * through;
 #ifdef OCEAN_SINGLE_OUTPUT
-    oColor.a = 1.0 - (1.0 - fog) * dot(through, vec3(.2126, .7152, .0722));
+    float coverage = dot(opacity, vec3(.2126, .7152, .0722));
+    oColor = vec4(surface * (1.0 - foreground.a) + foreground.rgb * coverage, coverage);
 #else
-    oOpacity = vec4(1.0 - (1.0 - fog) * through, 1.0);
+    oColor = vec4(surface * (1.0 - foreground.a) + foreground.rgb * opacity, 1.0);
+    oOpacity = vec4(opacity, 1.0);
 #endif
 }

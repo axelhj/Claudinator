@@ -199,7 +199,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             b.writeTexture(5, b.shadowSampler, depth);
             b.writeTexture(11, b.shadowSampler, depth);
             b.lastSceneDepth = depth;
-            b.writeTexture(5, b.shadowSampler, depth, b.upSet);
+            b.writeTexture(5, b.shadowSampler, depth, b.compositeSet);
         }
         const auto size = appSceneTarget().extent();
         b.size = {int(size.width), int(size.height)};

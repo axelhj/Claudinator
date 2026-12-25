@@ -17,11 +17,11 @@ void Renderer::Backend::prepareAlphaTargets() {
         target = vk::BakeTarget::create(appGraphicsContext(), extent, 1, 1, formats, VK_IMAGE_VIEW_TYPE_2D,
                                        VK_FORMAT_D32_SFLOAT);
 
-    constexpr std::array colourSlots{1u, 2u, 3u}, identitySlots{4u, 6u, 7u}, depthSlots{8u, 9u, 12u};
+    constexpr std::array colourSlots{1u, 3u, 4u}, identitySlots{6u, 7u, 9u}, depthSlots{12u, 13u, 14u};
     for (std::size_t i = 0; i < alphaTargets.size(); ++i) {
-        writeTexture(colourSlots[i], shadowSampler, alphaTargets[i]->view(0), upSet);
-        writeTexture(identitySlots[i], shadowSampler, alphaTargets[i]->view(1), upSet);
-        writeTexture(depthSlots[i], shadowSampler, alphaTargets[i]->depth(), upSet);
+        writeTexture(colourSlots[i], shadowSampler, alphaTargets[i]->view(0), compositeSet);
+        writeTexture(identitySlots[i], shadowSampler, alphaTargets[i]->view(1), compositeSet);
+        writeTexture(depthSlots[i], shadowSampler, alphaTargets[i]->depth(), compositeSet);
     }
 
     constexpr std::uint32_t phases = 3;

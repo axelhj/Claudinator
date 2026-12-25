@@ -48,6 +48,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     auto cloudProgram = pipelineFor("bake_clouds.frag", *nextCloud, 1);
     auto environmentProgram = pipelineFor("bake_sky.frag", *nextEnvironment, 1);
     writeTexture(8, linearSampler, nextCloud->view());
+    writeTexture(8, linearSampler, nextCloud->view(), compositeSet);
     constexpr int shLevel = 2, shSize = 128 >> shLevel;
     auto readback = vk::UploadBuffer::create(context, 6 * shSize * shSize * 8, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     bindings->reset();
@@ -85,6 +86,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     cloudMap = std::move(nextCloud);
     environment = std::move(nextEnvironment);
     writeTexture(2, linearSampler, environment->view());
+    writeTexture(2, linearSampler, environment->view(), compositeSet);
     writeTexture(3, linearSampler, materials->view(0));
     writeTexture(4, linearSampler, materials->view(1));
     writeTexture(5, shadowSampler, shadows[0]->depth());

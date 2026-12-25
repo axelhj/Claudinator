@@ -98,7 +98,7 @@ struct Renderer::Backend {
     std::unique_ptr<vk::GraphicsPipeline> oceanPipeline;
     std::unique_ptr<vk::BakeTarget> cloudMarch, cloudBlur;
     std::unique_ptr<vk::GraphicsPipeline> marchPipeline, blurPipeline, upPipeline;
-    VkDescriptorSet blurSet = VK_NULL_HANDLE, upSet = VK_NULL_HANDLE;
+    VkDescriptorSet blurSet = VK_NULL_HANDLE, compositeSet = VK_NULL_HANDLE;
     void prepareCloudTargets();
     void renderCloudTargets(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye,
                             glm::vec2 origin, float time);

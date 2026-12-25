@@ -86,7 +86,7 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     uniforms.uWakeBounds = {lo.x, lo.y, hi.x, hi.y};
     oceanPipeline->bind(commands, appSceneTarget().extent());
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
-                            0, 1, &shadowSet, 0, nullptr);
+                            0, 1, &compositeSet, 0, nullptr);
     bindings->bind(commands, uniforms);
     vkCmdDraw(commands, 32 * 32 * 6, 5, 0, 0);
 }

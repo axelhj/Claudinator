@@ -35,8 +35,8 @@ void Renderer::Backend::prepareCloudTargets() {
     upPipeline = make("cloud_up.frag", appSceneTarget().renderPass(), 1, vk::Blend::transmittance);
     writeTexture(10, shadowSampler, nextMarch->view(0), blurSet);
     writeTexture(11, shadowSampler, nextMarch->view(1), blurSet);
-    writeTexture(10, shadowSampler, nextBlur->view(), upSet);
-    writeTexture(11, shadowSampler, nextMarch->view(1), upSet);
+    writeTexture(10, shadowSampler, nextBlur->view(), compositeSet);
+    writeTexture(11, shadowSampler, nextMarch->view(1), compositeSet);
     cloudMarch = std::move(nextMarch);
     cloudBlur = std::move(nextBlur);
 }
@@ -69,7 +69,7 @@ void Renderer::Backend::drawClouds(VkCommandBuffer commands, const glm::mat4& in
     uniforms.uModel = glm::inverse(invViewProj);
     uniforms.uCameraPos = eye;
     upPipeline->bind(commands, appSceneTarget().extent());
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1, &upSet, 0, nullptr);
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1, &compositeSet, 0, nullptr);
     bindings->bind(commands, uniforms);
     vkCmdDraw(commands, 3, 1, 0, 0);
 }

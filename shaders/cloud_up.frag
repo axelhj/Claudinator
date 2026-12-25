@@ -6,23 +6,13 @@
 
 #include "daylight.glsl"
 #include "cloud_layer.glsl"
-#include "alpha_layers.glsl"
+#include "foreground_alpha.glsl"
 
 layout(location = 0) in vec2 vNdc;
 
 layout(binding = 5) uniform sampler2D uSceneDepth;                                       
 layout(binding = 10) uniform sampler2D uClouds;                                  
 layout(binding = 11) uniform sampler2D uLimit;                        
-
-layout(binding = 1) uniform sampler2D uAlphaColour0;
-layout(binding = 2) uniform sampler2D uAlphaColour1;
-layout(binding = 3) uniform sampler2D uAlphaColour2;
-layout(binding = 4) uniform usampler2D uAlphaId0;
-layout(binding = 6) uniform usampler2D uAlphaId1;
-layout(binding = 7) uniform usampler2D uAlphaId2;
-layout(binding = 8) uniform sampler2D uAlphaDepth0;
-layout(binding = 9) uniform sampler2D uAlphaDepth1;
-layout(binding = 12) uniform sampler2D uAlphaDepth2;
 
 layout(location = 0) out vec4 oColor;
 
@@ -59,17 +49,8 @@ void main() {
     if (clouds.a >= 0.999) discard;
     vec4 foreground = vec4(0.0);
     if (layer.x > 0.0) {
-        uint id[3] = uint[3](texelFetch(uAlphaId0, pixel, 0).r, texelFetch(uAlphaId1, pixel, 0).r,
-                             texelFetch(uAlphaId2, pixel, 0).r);
-        if ((id[0] | id[1] | id[2]) != 0u) {
-            vec4 entry = uModel * vec4(uCameraPos + ray * layer.x, 1.0);
-            float entryDepth = entry.z / entry.w;
-            float depth[3] = float[3](texelFetch(uAlphaDepth0, pixel, 0).r, texelFetch(uAlphaDepth1, pixel, 0).r,
-                                       texelFetch(uAlphaDepth2, pixel, 0).r);
-            vec4 colour[3] = vec4[3](texelFetch(uAlphaColour0, pixel, 0), texelFetch(uAlphaColour1, pixel, 0),
-                                       texelFetch(uAlphaColour2, pixel, 0));
-            foreground = compositeAlphaLayers(colour, depth, id, entryDepth);
-        }
+        vec4 entry = uModel * vec4(uCameraPos + ray * layer.x, 1.0);
+        foreground = foregroundAlpha(pixel, entry.z / entry.w);
     }
     // The blend retains T times the scene. Restore the remaining foreground coverage.
     oColor = vec4(nightLight(clouds.rgb) * (1.0 - foreground.a) + foreground.rgb * (1.0 - clouds.a), clouds.a);

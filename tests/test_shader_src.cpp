@@ -146,10 +146,15 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},
         {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},
         {"fullscreen.vert", "tonemap.frag"}, {"shadow.vert", "shadow.frag"},
-        {"ocean.vert", "ocean.frag"}, {"marker.vert", "marker.frag"},
+        {"ocean.vert", "ocean.frag"}, {"ocean.vert", "ocean_single.frag"}, {"marker.vert", "marker.frag"},
         {"particle.vert", "particle.frag"}, {"fullscreen.vert", "bake_leaves.frag"},
         {"fullscreen.vert", "bake_material.frag"}, {"fullscreen.vert", "bake_clouds.frag"},
         {"fullscreen.vert", "bake_sky.frag"}, {"pbr.vert", "bake_impostor.frag"}
+    };
+    const ShaderLoader load = [](const std::string& name) -> std::optional<std::string> {
+        if (name == "ocean_single.frag")
+            return "#version 460 core\n#define OCEAN_SINGLE_OUTPUT\n#include \"ocean.frag\"\n";
+        return loadProjectShader(name);
     };
     for (const auto& files : programs) {
         CAPTURE(files.vertex);
@@ -157,7 +162,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         std::string log;
         const auto vertex = expandIncludes(files.vertex, loadProjectShader, log);
         REQUIRE_MESSAGE(vertex, log);
-        const auto fragment = expandIncludes(files.fragment, loadProjectShader, log);
+        const auto fragment = expandIncludes(files.fragment, load, log);
         REQUIRE_MESSAGE(fragment, log);
         const auto result = vk::compileProgram(*vertex, *fragment, log);
         CHECK_MESSAGE(static_cast<bool>(result), log);

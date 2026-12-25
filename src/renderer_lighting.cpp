@@ -82,7 +82,7 @@ void Renderer::Backend::initShadow() {
     alloc.pSetLayouts = &shadowLayout;
     vk::require(vkAllocateDescriptorSets(shadowDevice, &alloc, &shadowSet), "vkAllocateDescriptorSets");
     vk::require(vkAllocateDescriptorSets(shadowDevice, &alloc, &blurSet), "vkAllocateDescriptorSets (cloud blur)");
-    vk::require(vkAllocateDescriptorSets(shadowDevice, &alloc, &upSet), "vkAllocateDescriptorSets (cloud composite)");
+    vk::require(vkAllocateDescriptorSets(shadowDevice, &alloc, &compositeSet), "vkAllocateDescriptorSets (scene composite)");
 
     VkSamplerCreateInfo sampler{};
     sampler.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;

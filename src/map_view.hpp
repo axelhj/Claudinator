@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <future>
+#include <optional>
 #include <vector>
 
 class MapView {
@@ -38,6 +39,7 @@ public:
                                                           
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
+        pinClick_ = false;
         if (open_) {
             centre_ = player;
             if (mpp_ == 0.0) mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
@@ -58,7 +60,14 @@ public:
             mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * worldHalf_ / std::max(1.0f, size.y));
             centre_ += under - world(io.MousePos);
         }
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
+        const bool overMap = ImGui::IsMousePosValid() && io.MousePos.x >= 0.0f && io.MousePos.x < size.x &&
+                             io.MousePos.y >= 0.0f && io.MousePos.y < size.y;
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            pinClick_ = overMap && !io.WantCaptureMouse;
+        if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, kPinDragThreshold)) {
+            pinClick_ = false;
+            centre_ -= glm::dvec2(io.MouseDelta.x, io.MouseDelta.y) * mpp_;
+        }
         const auto& harbours = plan_.harbours();
         const auto& airfields = plan_.airfields();
         const bool airports = std::any_of(airfields.begin(), airfields.end(), [](const auto& a) { return !a.military; });
@@ -79,6 +88,15 @@ public:
             mpp_ = metros.front().radius * 1.75 / std::max(1.0f, size.y);
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
+        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+            const ImVec2 drag = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, kPinDragThreshold);
+            if (pinClick_ && overMap && drag.x == 0.0f && drag.y == 0.0f) {
+                const auto at = world(io.MousePos);
+                if (pin_ && glm::distance(at, *pin_) <= 8.0 * mpp_) pin_.reset();
+                else pin_ = at;
+            }
+            pinClick_ = false;
+        }
 
         const glm::dvec2 viewHalf = mid * mpp_;
         ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -154,6 +172,7 @@ public:
             if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlack), true);
             else if (glm::distance(p, player) <= kLandmarkRange) airportMarker(dl, screen(p));
         }
+        if (pin_) drawPin(dl, screen(*pin_), 1.0f);
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
                                     
@@ -161,7 +180,7 @@ public:
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
         char keys[128];
-        std::snprintf(keys, sizeof keys, "M close   drag to pan   zoom with wheel%s%s%s",
+        std::snprintf(keys, sizeof keys, "M close   click to pin   drag to pan   zoom with wheel%s%s%s",
                       harbours.empty() ? "" : "   H harbours", airports ? "   A airports" : "",
                       metros.empty() ? "" : "   C megacity");
         const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
@@ -248,6 +267,8 @@ public:
         }
         if (nearest > edge && nearest < kLandmarkRange)
             airportMarker(dl, screen(player + direction * (edge / nearest)));
+        if (pin_ && glm::distance(*pin_, player) <= edge)
+            drawPin(dl, screen(*pin_), 0.8f);
     }
 
 private:
@@ -255,6 +276,26 @@ private:
     const town::Plan& plan_;
     const double worldHalf_;
     const glm::dvec2 planHalf_;
+
+    std::optional<glm::dvec2> pin_;
+    bool pinClick_ = false;
+    static constexpr float kPinDragThreshold = 4.0f;
+
+    static void drawPin(ImDrawList* dl, ImVec2 p, float scale) {
+        ImVec2 points[12];
+        int i = 0;
+        for (const ImVec2 axis : {ImVec2(1, 0), ImVec2(0, 1), ImVec2(-1, 0), ImVec2(0, -1)}) {
+            const auto corner = [&](float along, float across) {
+                return ImVec2(p.x + scale * (axis.x * along - axis.y * across),
+                              p.y + scale * (axis.y * along + axis.x * across));
+            };
+            points[i++] = corner(1.0f, -1.0f);
+            points[i++] = corner(6.0f, -2.35f);
+            points[i++] = corner(6.0f, 2.35f);
+        }
+        dl->AddConcavePolyFilled(points, 12, IM_COL32(198, 104, 255, 255));
+        dl->AddPolyline(points, 12, IM_COL32(58, 21, 86, 255), ImDrawFlags_Closed, 1.0f);
+    }
 
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
