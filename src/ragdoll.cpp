@@ -230,6 +230,23 @@ void Ragdoll::push(int part, glm::vec3 impulse) {
     world_.bodies().AddImpulse(ragdoll_->GetBodyID(part), phys::toJolt(impulse));
 }
 
+void Ragdoll::tumble(glm::vec3 omega) {
+    auto& bodies = world_.bodies();
+    const auto pivot = hips();
+    for (const auto id : ragdoll_->GetBodyIDs()) {
+        const auto radius = toGlm(bodies.GetCenterOfMassPosition(id)) - pivot;
+        bodies.SetAngularVelocity(id, toJolt(omega));
+        bodies.SetLinearVelocity(id, bodies.GetLinearVelocity(id) + toJolt(glm::cross(omega, radius)));
+    }
+}
+
+float Ragdoll::fallSpeed() const {
+    // Average over the body so a rotating leg alone cannot trigger impact damage.
+    float speed = 0;
+    for (const auto id : ragdoll_->GetBodyIDs()) speed -= world_.bodies().GetLinearVelocity(id).GetY();
+    return speed / kParts;
+}
+
 void Ragdoll::pushAll(glm::vec3 velocityChange) {
     JPH::BodyInterface& bi = world_.bodies();
     for (const JPH::BodyID id : ragdoll_->GetBodyIDs())

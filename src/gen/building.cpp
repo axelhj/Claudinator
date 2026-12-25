@@ -118,6 +118,16 @@ void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {
     m.cylinder({c.x, y + h, c.y}, r, 0.25f, 12, true);
 }
 
+// Keep render, hit tests and the replacement wall colliders on the same module dimensions.
+static void sizeOpenings(FacadeSpec& f) {
+    for (auto* w : {&f.a, &f.b, &f.ground, &f.top}) {
+        if (w->door) continue;
+        w->sill = std::min(w->sill, .34f);
+        w->width = std::max(w->width, 1.62f);
+        w->height = std::max(w->height, 2.92f - w->sill);
+    }
+}
+
 BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front) {
     Rng r(seed);
     BuildingParams p;
@@ -133,6 +143,17 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::Villa: p.villa = randomVilla(r, lot, front, seed); break;
         case BuildingType::Flex: p.flex = randomFlex(r, lot, front, seed); break;
         default: p.type = BuildingType::Office, p.office = randomOffice(r, lot, front, seed); break;
+    }
+    switch (type) {
+        case BuildingType::Victorian: sizeOpenings(p.victorian.facade); break;
+        case BuildingType::Villa: sizeOpenings(p.villa.facade); break;
+        case BuildingType::HighRise:
+            sizeOpenings(p.highRise.podiumFacade);
+            sizeOpenings(p.highRise.tower);
+            break;
+        case BuildingType::Loft:
+        case BuildingType::Office: sizeOpenings(p.office.facade); break;
+        default: break;
     }
     return p;
 }

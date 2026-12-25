@@ -53,8 +53,8 @@ Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay
     Rect rect = openingIn({{a, 0.0f}, {a + bays.step, f.top - f.base}}, spec);
     rect.min += glm::vec2(.08f,.05f);
     rect.max -= glm::vec2(.08f,.06f);
-    rect.min.y = std::max(.48f,rect.min.y);
-    rect.max.y = std::min(f.top-f.base-.28f,rect.max.y);
+    rect.min.y = std::max(.22f,rect.min.y);
+    rect.max.y = std::min(f.top-f.base-.18f,rect.max.y);
     return rect;
 }
 

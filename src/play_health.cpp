@@ -68,5 +68,14 @@ void Play::stepPlayer(const phys::PlayerInput& input) {
     if (at.y < -2.0 && (!plan_.bounds().contains(grid::cellAt(at.x, at.z)) ||
                         plan_.island().shore({at.x, at.z}) < 0.0)) hurtPlayer(1.0f);
     player_->step(input, phys::World::kStep);
+    const auto v = player_->velocity();
+    if (!player_->onGround() && v.y < -6.25f && !doll_) {
+        knockPlayer(v);
+        if (doll_) {
+            fallPeak_ = -v.y;
+            const float yaw = player_->yaw();
+            doll_->tumble({-3.8f * std::cos(yaw), .65f, -3.8f * std::sin(yaw)});
+        }
+    }
     if (!grounded && player_->onGround()) hurtPlayer(std::max(0.0f, (fall - 8.5f) * .075f));
 }

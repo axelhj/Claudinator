@@ -288,6 +288,7 @@ private:
     bool equipped_ = false, aiming_ = false;
     float lastYaw_ = 0.0f;
     std::unique_ptr<phys::Ragdoll> doll_;                                     
+    float fallPeak_ = 0.0f;
     float dollTime_ = 0.0f, getUp_ = 0.0f;
     bool upFront_ = false;
     float health_ = 1.0f, deathAge_ = 0.0f, fadeIn_ = 0.0f;

@@ -58,3 +58,19 @@ TEST_CASE("ragdoll: falls in a heap, joints bend the right way, hands over a pos
     CHECK_FALSE(doll.faceUp());
     CHECK(glm::vec3(again[Head][3]).z < glm::vec3(again[Hips][3]).z);
 }
+
+TEST_CASE("a long drop rotates the full body before impact") {
+    phys::World world;
+    ground(world);
+    const anim::Build build{anim::Sex::Male, 1.8f, 1.f};
+    const auto rig = anim::humanRig(build);
+    auto nodes = anim::globals(rig, anim::restPose(rig));
+    for (auto& m : nodes) m[3].y += 21.f;
+    phys::Ragdoll doll(world, rig, build, nodes, {0,-7,-3}, 0);
+    doll.tumble({-3.8f,.65f,0});
+    for (int i = 0; i < 36; ++i) world.step();
+    doll.nodes(nodes);
+    CHECK(doll.hips().y > 10.f);
+    CHECK(doll.fallSpeed() > 10.f);
+    CHECK(nodes[anim::bone::Head][3].y < doll.hips().y);
+}

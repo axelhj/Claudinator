@@ -46,7 +46,7 @@ void Play::knockPlayer(glm::vec3 vel) {
                          glm::rotate(glm::mat4(1.0f), -player_->yaw(), glm::vec3(0, 1, 0));
     for (glm::mat4& m : nodes) m = at * m;
     doll_ = std::make_unique<phys::Ragdoll>(world_, rig, people_->look(0).build, nodes, vel, phys::tag::kLimb);
-    dollTime_ = 0.0f;
+    dollTime_ = fallPeak_ = 0.0f;
     aiming_ = false;
 }
 
@@ -73,7 +73,20 @@ void Play::explosions() {
                                                                       
 void Play::updateDoll(float dt) {
     if (!doll_ || health_ <= 0.0f) return;
+    const auto hips = doll_->hips();
+    player_->teleport(hips);
+    if (hips.y < -2.f && (!plan_.bounds().contains(grid::cellAt(hips.x, hips.z)) ||
+        plan_.island().shore({hips.x, hips.z}) < 0.0)) hurtPlayer(1.f);
     dollTime_ += dt;
+    if (fallPeak_ > 0) {
+        const float speed = doll_->fallSpeed();
+        fallPeak_ = std::max(fallPeak_, speed);
+        if (speed > fallPeak_ - 3.f) return;
+        hurtPlayer((fallPeak_ - 8.5f) * .075f);
+        fallPeak_ = 0;
+        dollTime_ = 0;
+        return;
+    }
     if (!((dollTime_ > 2.5f && doll_->resting()) || dollTime_ > 7.0f)) return;
     const glm::vec3 h = doll_->hips();
     const float ground = world_.groundBelow(h.x, h.z, h.y + 1.0f, h.y - 3.0f);

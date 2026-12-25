@@ -230,3 +230,24 @@ TEST_CASE("exterior trim and terraces leave the interior stairwell open") {
         }
     }
 }
+
+TEST_CASE("each occupied building family has jumpable broken windows") {
+    using T = gen::BuildingType;
+    for (auto type : {T::Office,T::Villa,T::Victorian,T::Loft,T::HighRise}) {
+        for (int seed = 0; seed < 10; ++seed) {
+            CAPTURE(int(type)); CAPTURE(seed);
+            auto plan = sample(type,seed);
+            const int i = int(plan.floors.size())-1;
+            const auto& f = plan.floors.back();
+            const auto wall = footprintWalls(f.bounds.min,f.bounds.max,f.base)[2];
+            const float edge = std::min(f.facade.corner,wall.width*.25f);
+            const auto bays = repeatAlong(wall.width-2.f*edge,f.facade.bay);
+            REQUIRE(plan.breakWindow(plan.world(wall.frame.at(edge+bays.centre(0),1.4f,-.1f))));
+            const auto r = plan.broken.back().opening;
+            CHECK(r.w() > .85f);
+            CHECK(r.h() > phys::Player::kHeight+.12f);
+            CHECK(r.min.y <= .4f);
+            CHECK(i == plan.broken.back().floor);
+        }
+    }
+}
