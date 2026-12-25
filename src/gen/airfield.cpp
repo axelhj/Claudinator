@@ -1,5 +1,6 @@
 #include "gen/airfield.hpp"
 
+#include "gen/terrain_drape.hpp"
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -14,6 +15,35 @@ constexpr double kTile = 50.0;
 constexpr double kJunctionUv = 1000.0;                                                   
 const Surface kWhitePaint{Material::TrimPaint, {0.92f, 0.92f, 0.9f}};
 const Surface kYellowPaint{Material::TrimPaint, {0.95f, 0.72f, 0.1f}};
+
+const Surface kApron{Material::Concrete, {0.5f, 0.49f, 0.47f}};
+
+Surface runwaySurface(const town::Airfield& airfield) {
+    return airfield.military ? Surface{Material::Concrete, {0.62f, 0.62f, 0.6f}}
+                             : Surface{Material::Asphalt, {0.55f, 0.55f, 0.55f}};
+}
+
+glm::vec2 runwayUv(const town::Airfield& a, double u, double v) {
+    return a.military ? glm::vec2(float(u), float(v)) : glm::vec2(float(v + kJunctionUv), float(u));
+}
+
+void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec2 origin,
+                    const TerrainSurface& terrain, double lift) {
+    const double half = a.length * .5, width = a.width * .5;
+    const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool runway) {
+        const std::vector<glm::dvec2> footprint{
+            a.at(u0, v0) - origin, a.at(u1, v0) - origin, a.at(u1, v1) - origin, a.at(u0, v1) - origin};
+        // Drape on the same triangles that supply the far terrain depth.
+        drape::polygon(out, terrain, footprint, lift, [&](glm::dvec2 p, double y, glm::vec3 normal) {
+            const auto uv = a.local(p + origin);
+            return Vertex{{float(p.x), float(y), float(p.y)}, normal,
+                runway ? runwayUv(a, uv.x, uv.y) : glm::vec2(uv),
+                surface.tint, std::uint32_t(surface.material), 0};
+        });
+    };
+    pavement(-half, half, -width, width, runwaySurface(a), true);
+    pavement(-town::kApronHalf, town::kApronHalf, a.apronFrom(), a.apronTo(), kApron, false);
+}
 
 struct Ctx {
     const town::Airfield& a;
@@ -48,11 +78,11 @@ struct Ctx {
 void runway(const Ctx& c, int lod) {
     const town::Airfield& a = c.a;
     const double half = a.length * 0.5, w = a.width * 0.5;
-    const Surface surface = a.military ? Surface{Material::Concrete, {0.62f, 0.62f, 0.6f}} : Surface{Material::Asphalt, {0.55f, 0.55f, 0.55f}};
+    const Surface surface = runwaySurface(a);
     for (double u = -half; u < half - 1e-6; u += kTile)
         for (const double v0 : {-w, 0.0})
             c.flat(u, std::min(u + kTile, half), v0, v0 + w, kRunwayLift, surface, [&](double pu, double pv) {
-                return a.military ? glm::vec2(float(pu), float(pv)) : glm::vec2(float(pv + kJunctionUv), float(pu));
+                return runwayUv(a, pu, pv);
             });
     if (lod >= 2) return;
                                                                                            
@@ -77,10 +107,9 @@ void runway(const Ctx& c, int lod) {
 
 void apron(const Ctx& c, const Hangar& h, int lod) {
     const town::Airfield& a = c.a;
-    const Surface concrete{Material::Concrete, {0.5f, 0.49f, 0.47f}};
     for (double u = -town::kApronHalf; u < town::kApronHalf - 1e-6; u += kTile)
         for (double v = a.apronFrom(); v < a.apronTo() - 1e-6; v += kTile)
-            c.flat(u, std::min(u + kTile, town::kApronHalf), v, std::min(v + kTile, a.apronTo()), kApronLift, concrete,
+            c.flat(u, std::min(u + kTile, town::kApronHalf), v, std::min(v + kTile, a.apronTo()), kApronLift, kApron,
                    [](double pu, double pv) { return glm::vec2(float(pu), float(pv)); });
     if (lod >= 2) return;
                                                                              
@@ -163,7 +192,7 @@ Hangar hangarOf(const town::Airfield& a) {
     return h;
 }
 
-void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
+void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, const TerrainSurface* terrain) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto local = plan.showcaseAirfields(origin - 190.0, origin + grid::kCellSize + 190.0);
     const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
@@ -172,8 +201,12 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         if (glm::length(origin + grid::kCellSize * 0.5 - a.centre) > reach) continue;
         const Ctx c{a, cell, origin, out};
         const Hangar h = hangarOf(a);
-        runway(c, lod);
-        apron(c, h, lod);
+        if (lod >= 2 && terrain) {
+            drapedPavement(out, a, origin, *terrain, .06);
+        } else {
+            runway(c, lod);
+            apron(c, h, lod);
+        }
         const std::size_t first = out.size();
         MeshBuilder m(out);
         if (c.owns(h.u, (h.front + h.back) * 0.5)) buildings(m, a, h, lod);
@@ -191,6 +224,18 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
         }
         if (mirrored)
             for (std::size_t i = first; i + 2 < out.size(); i += 3) std::swap(out[i + 1], out[i + 2]);
+    }
+}
+
+void addFarAirfields(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin, double size,
+                     const TerrainSurface& terrain) {
+    const auto local = plan.showcaseAirfields(origin - town::kBaseLength * .5, origin + size + town::kBaseLength * .5);
+    const auto& airfields = plan.showcase() == town::Showcase::Airports ? local : plan.airfields();
+    for (const auto& a : airfields) {
+        const double half = a.length * .5;
+        const double reach = std::hypot(half, a.apronTo());
+        if (glm::distance(a.centre, glm::clamp(a.centre, origin, origin + size)) > reach) continue;
+        drapedPavement(out, a, origin, terrain, .12);
     }
 }
 

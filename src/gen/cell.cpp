@@ -344,7 +344,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
-    addAirfields(v, plan, cell, lod);
+    addAirfields(v, plan, cell, lod, &surface);
     addHarbours(v, plan, cell, lod);
     addParkingLots(v, plan, cell, lod);
     addStation(v, plan, cell, lod);

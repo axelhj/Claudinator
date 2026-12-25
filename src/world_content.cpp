@@ -1,8 +1,8 @@
 #include "world.hpp"
 
+#include "gen/airfield.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/terrain_mesh.hpp"
-#include "mesh.hpp"
 #include "terrain_lod.hpp"
 
 #include <cstdio>
@@ -29,20 +29,11 @@ public:
         if (plan_.showcase() != town::Showcase::None) {
             std::vector<Vertex> ground;
             const double size = world::kFarTile[std::size_t(tile.level)];
+            const bool airports = plan_.showcase() == town::Showcase::Airports;
+            gen::TerrainSurface terrain(ground, world::kFarQuads, size);
             gen::addTerrainPatch(ground, plan_.island(), tile.origin(), size, world::kFarQuads,
-                                 tile.level ? 200.0f : 60.0f, 0.0, nullptr, tile.level == 0);
-            if (tile.level == 0 && plan_.showcase() == town::Showcase::Airports) {
-                MeshBuilder mesh(ground);
-                mesh.surface = {Material::Asphalt, {0.64f, 0.64f, 0.64f}};
-                const auto origin = tile.origin();
-                for (const auto& a : plan_.showcaseAirfields(origin, origin + size)) {
-                    const auto p = a.centre - origin;
-                    if (p.x < 0.0 || p.y < 0.0 || p.x >= size || p.y >= size) continue;
-                    mesh.quad({float(p.x), float(a.height + 0.3), float(p.y)},
-                              glm::vec3(-a.along.x, 0.0, -a.along.y) * float(a.length * 0.5),
-                              glm::vec3(a.side.x, 0.0, a.side.y) * float(a.width * 0.5));
-                }
-            }
+                                 tile.level ? 200.0f : 60.0f, 0.0, nullptr, tile.level == 0, airports ? &terrain : nullptr);
+            if (airports) gen::addFarAirfields(ground, plan_, tile.origin(), size, terrain);
             return {tile, pack::indexedCell(ground)};
         }
         return {tile, pack::indexedCell(world::farTerrain(plan_, tile))};

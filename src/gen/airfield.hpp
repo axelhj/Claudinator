@@ -27,7 +27,11 @@ struct Hangar {
 Hangar hangarOf(const town::Airfield& a);
 std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a);
 
-void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod);
+struct TerrainSurface;
+void addFarAirfields(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin, double size,
+                     const TerrainSurface& terrain);
+void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
+                  const TerrainSurface* terrain = nullptr);
                                                                              
 void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::CellCoord cell);
 

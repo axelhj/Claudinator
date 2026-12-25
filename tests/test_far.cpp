@@ -1,5 +1,6 @@
                                                                            
 #include "rng.hpp"
+#include "gen/airfield.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "world.hpp"
@@ -287,4 +288,31 @@ TEST_CASE("far tiles: a distant town's buildings stand on them (small tiles), on
     CHECK(std::any_of(broad.begin(), broad.end(), [](const Vertex& x) {
         return x.material == std::uint32_t(Material::Asphalt) && x.windowId != 0;
     }));
+}
+
+TEST_CASE("far airfield pavement covers the runway and apron across tile boundaries") {
+    const auto& plan = plan42();
+    REQUIRE_FALSE(plan.airfields().empty());
+    const auto& strip = plan.airfields().front();
+    for (const int level : {0, 1}) {
+        const double size = kFarTile[std::size_t(level)];
+        for (const auto point : {strip.at(strip.length * .43, 0), strip.at(0, strip.apronFrom() + 40)}) {
+            const auto corner = glm::floor(point / size) * size;
+            std::vector<Vertex> ground;
+            gen::TerrainSurface terrain(ground, kFarQuads, size);
+            gen::addTerrainPatch(ground, plan.island(), corner, size, kFarQuads, 60, 0, nullptr, false, &terrain);
+            const auto count = ground.size();
+            gen::addFarAirfields(ground, plan, corner, size, terrain);
+            const auto p = point - corner;
+            bool covered = false;
+            for (std::size_t i = count; i + 2 < ground.size(); i += 3) {
+                const auto xz = [&](std::size_t k) { return glm::dvec2(ground[k].pos.x, ground[k].pos.z); };
+                const auto cross = [](glm::dvec2 a, glm::dvec2 b) { return a.x * b.y - a.y * b.x; };
+                const auto a = xz(i), b = xz(i + 1), c = xz(i + 2);
+                covered |= cross(b - a, p - a) <= 1e-6 && cross(c - b, p - b) <= 1e-6
+                    && cross(a - c, p - c) <= 1e-6 && std::abs(cross(b - a, c - a)) > 1e-5;
+            }
+            CHECK(covered);
+        }
+    }
 }

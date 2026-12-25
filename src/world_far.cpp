@@ -1,5 +1,6 @@
 #include "gen/far_terrain.hpp"
 
+#include "gen/airfield.hpp"
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/lake_surface.hpp"
@@ -198,6 +199,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     gen::addLakeSurface(out, plan, t.origin(), size);
     gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size, false, &surface);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
+    gen::addFarAirfields(out, plan, t.origin(), size, surface);
     if (t.level == 1 || t.level == 2) addMetroMasses(out, plan, t);
     if (t.level >= 2) return out;
                                                                               
