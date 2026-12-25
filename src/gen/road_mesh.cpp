@@ -1,6 +1,6 @@
 #include "gen/road_mesh.hpp"
 
-#include "gen/road_parts.hpp"
+#include "gen/road_junction.hpp"
 
 #include "mesh.hpp"
 #include "rng.hpp"
@@ -19,10 +19,6 @@ using town::RoadKind;
 using namespace roadparts;
 
 enum class Band : std::uint8_t { None, Road, Walk };
-
-                                                                                              
-                                                                                   
-                                                                            
 struct Strip {
     glm::dvec2 o, a;
     double len;
@@ -36,10 +32,10 @@ struct Strip {
     const town::Viaduct* deck = nullptr;                                                        
     const town::Road* graded = nullptr;                                                
     double s = 0.0;
+    const std::vector<JunctionGrade>* joins = nullptr;
     bool whole = false;                                                                            
                                                                                              
     double kerbAt = 0.0, kerbSign = 1.0;
-                                                                                              
                                                                            
     double uvAlong = 0.0, median = 0.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
@@ -129,11 +125,10 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         if ((k == 0 || k + 1 == n) && !raised) {
             const Band edge = s.bands[k == 0 ? 0 : n - 2];
             c.m.surface = edge == Band::Walk ? kKerb : kRoadEdge;
-                                                                                        
-                                                                                                
                                                                                        
             const auto across = [&](double t) { return c.hideLine(s.at(t, s.offsets[k])); };
             const bool mouth = edge == Band::Road && c.hideLine && (across(t0) || across((t0 + t1) * 0.5) || across(t1));
+            if (mouth && s.graded) continue;
             if (mouth) c.m.surface = kAsphalt;
             const double kerb = s.bands[k == 0 ? 0 : n - 2] == Band::Walk ? kKerbHeight : 0.0;
             wall(h0[k] - kSkirtDepth, h0[k] + kerb, h1[k] - kSkirtDepth, h1[k] + kerb,
@@ -170,8 +165,6 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         }
 
 }
-
-                                                                                        
                             
 void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     if (s.len <= 0.0) return;
@@ -181,6 +174,7 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         for (std::size_t k = 0; k < h.size(); ++k) {
             const double g = s.graded ? s.graded->gradeAt(s.s + t) : roadHeight(c.island, s.at(t, s.offsets[k]));
             h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift + c.lodLift();
+            if (s.joins) h[k] = junctionHeight(*s.joins, s.s + t, s.at(t, s.offsets[k]), h[k], c);
         }
         return h;
     };
@@ -196,10 +190,15 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         int end = k;
         while (end < pieces && owned(end)) ++end;
         const double runEnd = std::min(end * kRoadPiece, s.len);
-        double t0 = k * kRoadPiece;
+        const double runStart = k * kRoadPiece;
+        double t0 = runStart;
         std::vector<double> h0 = section(t0);
         while (t0 < runEnd - 1e-6) {
-            const double t1 = std::min(t0 + c.step(), runEnd);
+            double t1 = std::min(runStart + (std::floor((t0 - runStart) / c.step()) + 1.0) * c.step(), runEnd);
+            if (s.joins && std::any_of(s.joins->begin(), s.joins->end(), [&](const JunctionGrade& join) {
+                const double nearest = std::clamp(join.arc, s.s + t0, s.s + t1);
+                return join.weight(nearest) > 0.0;
+            })) t1 = std::min(t0 + 2.0, t1);
             std::vector<double> h1 = section(t1);
             emitSection(c, s, t0, t1, h0, h1, lines);
             t0 = t1, h0 = std::move(h1);
@@ -207,12 +206,6 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         k = end;
     }
 }
-
-                                                                                            
-                                                                                           
-                                      
-                                                                                                
-                                                                                                
                             
 void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numeric_limits<double>::quiet_NaN(),
           bool bank = false) {
@@ -254,7 +247,6 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numer
         c.quad(at(rings, k), at(rings, k + 1), qb, qa, t, t, tb, ta, glm::vec3(0.0f, 1.0f, 0.0f));
     }
 }
-
                                                                                           
                                                         
 void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
@@ -325,6 +317,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         c.asphalt = {Material::DirtTrack, {1.0f, 0.92f, 0.80f}};
         lines.clear();
     }
+    const auto joins = junctionGrades(c, near, r, deck);
     const double shift = double((h >> 32) % 4096);
     double at = 0.0;                         
     for (std::size_t i = 0; i < r.pts.size(); ++i) {
@@ -341,7 +334,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
                                                                                                     
             const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
             const bool pinned = std::any_of(r.profile().pins.begin(), r.profile().pins.end(), [&](glm::dvec2 pin) { return std::abs(pin.x - at) < 1e-6; });
-            if (!r.grade || (pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
+            if (!r.grade || (loose && pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
                 disc(c, p, hw, lift - 0.01, std::numeric_limits<double>::quiet_NaN(), loose);
             else if (tight)                                                       
                 disc(c, p, hw * std::sqrt(1.0 + here * here / (hw * hw)) / std::cos(kPi / 16.0), lift - 0.01, r.gradeAt(at));
@@ -363,6 +356,7 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};                                       
         road.deck = deck, road.s = segStart;
         if (r.grade) road.graded = &r;
+        if (!joins.empty()) road.joins = &joins;
         emitStrip(c, road, lines);
         if (r.sidewalk > 0.0 && c.lod < 2) sidewalks(c, near, r, i);
     }

@@ -1,10 +1,13 @@
+#include "cars.hpp"
 #include "gen/cell.hpp"
 #include "gen/colliders.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/terrain_mesh.hpp"
 #include "gen/signs.hpp"
 #include "physics.hpp"
-#include "shared_plan.hpp"
+#include "road_mesh_samples.hpp"
+#include "traffic/driver.hpp"
+#include "vehicle_test.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -103,4 +106,121 @@ TEST_CASE("cell colliders: ground triangles and one box round each building firs
         CHECK(glm::length(glm::vec2(b.centre.x, b.centre.z) - placements[i].centre) <
               glm::length(placements[i].lot.size()));
     }
+}
+
+
+TEST_CASE("vehicle: crosses the graded seed 42 mountain junction in both directions") {
+    const town::Plan& plan = plan42();
+    const glm::dvec2 node(-25660.2, 6743.67);
+    const auto cell = grid::cellAt(node.x, node.y);
+    road_mesh_test::RoadMeshes mesh;
+    phys::World world;
+    for (int x = cell.x - 1; x <= cell.x + 1; ++x)
+        for (int z = cell.z - 1; z <= cell.z + 1; ++z)
+            world.addStatic(gen::cellColliders(plan, {x, z}));
+    const glm::dvec2 branch = glm::normalize(glm::dvec2(24.6, -35.54));
+    const glm::dvec2 highway = glm::normalize(glm::dvec2(6.7, 0.33));
+    for (const glm::dvec2 axis : {branch, highway}) {
+        for (const double sign : {-1.0, 1.0}) {
+            const glm::dvec2 forward = axis * sign;
+            const glm::dvec2 start = node - forward * 34.0;
+            const float ground = world.groundBelow(start.x, start.y, 100.0f, 20.0f);
+            REQUIRE(ground > 20.0f);
+            for (const float speed : {10.0f, 35.0f}) {
+                CAPTURE(axis.x);
+                CAPTURE(sign);
+                CAPTURE(speed);
+                phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan),
+                                  {float(start.x), ground + 0.10f, float(start.y)},
+                                  float(std::atan2(forward.x, forward.y)));
+                vehicle_test::run(world, car, {}, 0.75f);
+                REQUIRE(car.wheelsOnGround() == 4);
+                world.bodies().SetLinearVelocity(car.id(), JPH::Vec3(float(forward.x) * speed, 0.0f, float(forward.y) * speed));
+                double progress = -34.0;
+                double minimumAt = 0.0;
+                int contacts = 4;
+                float slowest = speed;
+                for (int step = 0; step < 420 && progress < 16.0; ++step) {
+                    car.drive({}, phys::World::kStep);
+                    world.step();
+                    car.afterStep();
+                    const glm::vec3 p = car.position();
+                    progress = glm::dot(glm::dvec2(p.x, p.z) - node, forward);
+                    if (progress >= -16.0 && progress <= 16.0) {
+                        if (car.wheelsOnGround() < contacts) {
+                            contacts = car.wheelsOnGround();
+                            minimumAt = progress;
+                        }
+                        slowest = std::min(slowest, car.forwardSpeed());
+                    }
+                }
+                CAPTURE(minimumAt);
+                CHECK(progress >= 16.0);
+                CHECK(contacts >= 2);
+                CHECK(slowest > speed * 0.72f);
+            }
+        }
+    }
+
+    for (const double offset : {-4.25, 4.25}) {
+        const glm::dvec2 across(-branch.y, branch.x);
+        float highestIntrusion = 0.0f;
+        for (double s = -28.0; s <= 28.0; s += 0.5) {
+            const glm::dvec2 p = node + branch * s + across * offset;
+            REQUIRE(mesh.covered(p, Material::Asphalt));
+            highestIntrusion = std::max(highestIntrusion, world.groundBelow(p.x, p.y, 100.0f, 20.0f) - mesh.top);
+        }
+        CAPTURE(offset);
+        CHECK(highestIntrusion < 0.02f);
+    }
+
+    const auto roads = plan.roadsNear(cell, 60.0);
+    traffic::Lanes graph = traffic::buildLanes(plan, &roads);
+    int junction = -1;
+    for (std::size_t n = 0; n < graph.nodes.size(); ++n)
+        if (glm::length(graph.nodes[n].pos - node) < 0.1) junction = int(n);
+    REQUIRE(junction >= 0);
+    CHECK(graph.nodes[std::size_t(junction)].degree == 4);
+    int routes = 0;
+    for (std::size_t id = 0; id < graph.lanes.size(); ++id) {
+        auto& incoming = graph.lanes[id];
+        if (incoming.link || incoming.node != junction) continue;
+        const auto turns = incoming.next;
+        REQUIRE(turns.size() == 3);
+        for (const int turn : turns) {
+            CAPTURE(id);
+            CAPTURE(turn);
+            ++routes;
+            incoming.next = {turn};
+            const auto& link = graph.lanes[std::size_t(turn)];
+            REQUIRE(link.link);
+            const int exit = link.next.front();
+            for (double s = 0.0; s <= link.length(); s += 0.5) {
+                const auto p = link.point(s);
+                REQUIRE(mesh.covered(p, Material::Asphalt));
+                CHECK(std::abs(world.groundBelow(p.x, p.y, 100.0f, 20.0f) - mesh.top) < 0.02f);
+            }
+
+            const double at = std::max(0.0, incoming.length() - 13.0);
+            const glm::dvec2 p = incoming.point(at), d = incoming.dir(at);
+            const float ground = world.groundBelow(p.x, p.y, 100.0f, 20.0f);
+            phys::Vehicle car(world, gen::carSpec(gen::Model::Sedan),
+                              {float(p.x), ground + 0.1f, float(p.y)}, float(std::atan2(d.x, d.y)));
+            vehicle_test::run(world, car, {}, 0.75f);
+            traffic::Driver driver(graph, int(id), at, car.spec().wheelbase, 42);
+            bool arrived = false;
+            for (int step = 0; step < 600 && !arrived; ++step) {
+                const glm::vec3 pos = car.position();
+                const glm::mat4 body = car.body(1.0f);
+                const traffic::Sense sense{{pos.x, pos.z}, {body[2].x, body[2].z}, car.forwardSpeed(), body[1].y > 0.7f};
+                car.drive(driver.update(sense, phys::World::kStep), phys::World::kStep);
+                world.step();
+                car.afterStep();
+                arrived = driver.lane() == exit && driver.along() >= 5.0;
+            }
+            CHECK(arrived);
+        }
+        incoming.next = turns;
+    }
+    CHECK(routes == 12);
 }

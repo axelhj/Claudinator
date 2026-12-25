@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <mutex>
 #include <unordered_map>
 
@@ -14,6 +15,7 @@ constexpr double kPinReach = 40.0;
 constexpr double kPinGrade = 0.08;
 constexpr double kSmooth = 12.0;
 constexpr double kMaxGrade = 0.12;
+constexpr double kMaxJunctionAllowance = 0.25;
 
 std::vector<double> arcsOf(const Road& r) {
     std::vector<double> at(r.pts.size(), 0.0);
@@ -59,14 +61,19 @@ double Road::gradeAt(double s) const {
     return h;
 }
 
+struct GradePin {
+    std::size_t vertex;
+    bool preserveClearance;
+};
+
 struct LazyGrade {
     std::shared_ptr<const terrain::Island> terrain;
-    std::vector<std::size_t> junctions;
+    std::vector<GradePin> junctions;
     std::once_flag ready;
     RoadProfile data;
 };
 
-static RoadProfile buildProfile(const Road& r, const terrain::Island& island, const std::vector<std::size_t>& junctions) {
+static RoadProfile buildProfile(const Road& r, const terrain::Island& island, const std::vector<GradePin>& junctions) {
     const std::vector<double> at = arcsOf(r);
     const int n = int(std::ceil(at.back() / kGradeStep)) + 1;
 
@@ -92,8 +99,13 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
     for (std::size_t i = g.size() - 1; i-- > 0;) g[i] = std::max(g[i], g[i + 1] - drop);
     RoadProfile profile;
     profile.grade.assign(g.begin(), g.end());
-    for (auto k : junctions)
-        profile.pins.push_back({at[k], roadHeight(island, r.pts[k]) - profile.baseHeight(at[k])});
+    for (const auto& pin : junctions) {
+        const double s = at[pin.vertex];
+        const double pull = roadHeight(island, r.pts[pin.vertex]) - profile.baseHeight(s);
+        // Preserve the designed clearance and allow for the approach crossing the terrain at an angle.
+        const double allowance = std::clamp(-0.35 * pull, 0.0, kMaxJunctionAllowance);
+        profile.pins.push_back({s, pin.preserveClearance ? std::max(allowance, pull) : pull});
+    }
     return profile;
 }
 
@@ -106,24 +118,40 @@ const RoadProfile& Road::profile() const {
 
 void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) {
     const auto key = [](glm::dvec2 p) { return grid::pack(std::int32_t(std::llround(p.x * 10.0)), std::int32_t(std::llround(p.y * 10.0))); };
-    std::unordered_map<std::uint64_t, int> roadsAt;
-    for (const Road& r : net.roads) {
+    struct Junction {
+        int count = 0;
+        double narrowestGraded = std::numeric_limits<double>::infinity();
+    };
+    std::unordered_map<std::uint64_t, Junction> roadsAt;
+    std::vector<bool> graded(net.roads.size(), true);
+    for (const Viaduct& v : net.viaducts) graded[v.road] = false;
+    for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
+        const Road& r = net.roads[ri];
+        graded[ri] = graded[ri] && r.hood < 0 && r.kind != RoadKind::Ring && r.pts.size() >= 2 &&
+                     (!onlyExisting || r.grade);
         std::vector<std::uint64_t> mine;
         for (const glm::dvec2 p : r.pts) mine.push_back(key(p));
         std::sort(mine.begin(), mine.end());
         mine.erase(std::unique(mine.begin(), mine.end()), mine.end());
-        for (const std::uint64_t k : mine) ++roadsAt[k];
+        for (const std::uint64_t k : mine) {
+            Junction& at = roadsAt[k];
+            ++at.count;
+            if (graded[ri] && r.sidewalk <= 0.0) at.narrowestGraded = std::min(at.narrowestGraded, r.width);
+        }
     }
     const auto snapshot = std::make_shared<const terrain::Island>(island);
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         Road& r = net.roads[ri];
-        if (r.hood >= 0 || r.kind == RoadKind::Ring || r.pts.size() < 2 || (onlyExisting && !r.grade)) continue;
-        if (std::any_of(net.viaducts.begin(), net.viaducts.end(), [&](const Viaduct& v) { return v.road == ri; })) continue;
+        if (!graded[ri]) continue;
         r.grade = std::make_shared<LazyGrade>();
         r.grade->terrain = snapshot;
-        for (std::size_t k = 0; k < r.pts.size(); ++k)
-            if (k == 0 || k + 1 == r.pts.size() || roadsAt[key(r.pts[k])] >= 2)
-                r.grade->junctions.push_back(k);
+        for (std::size_t k = 0; k < r.pts.size(); ++k) {
+            const bool endpoint = k == 0 || k + 1 == r.pts.size();
+            const auto& at = roadsAt.at(key(r.pts[k]));
+            // The through road sets the junction level. Pulling it to the centreline
+            // terrain can bury its pavement and the approaches that follow its grade.
+            if (endpoint || at.count >= 2) r.grade->junctions.push_back({k, !endpoint && at.narrowestGraded < r.width});
+        }
     }
 }
 
