@@ -152,14 +152,10 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         for (std::size_t i = 0; i < roadAccess_.size(); ++i) roadAccess_[i] = access.contains(network.root(i));
     }
     auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
-    if (int(hoods_.size()) > firstOuterHood) {
-        RoadNet villageStreets;
-        for (const auto& road : roads_.roads)
-            if (road.hood >= firstOuterHood) villageStreets.roads.push_back(road);
-        for (const auto& square : roads_.squares)
-            if (square.hood >= firstOuterHood) villageStreets.squares.push_back(square);
-        auto villages = buildPlots(island_, hoods_, villageStreets);
-        plots_.insert(plots_.end(), std::make_move_iterator(villages.begin()), std::make_move_iterator(villages.end()));
+    for (int i = firstOuterHood; i < int(hoods_.size()); ++i) {
+        if (!hoods_[i].village) continue;
+        const auto tile = layoutAt(hoods_[i].centre);
+        villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
     }
     std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfHighways(p, roads_); });
     studios_ = reserveStudios(island_, plots_);

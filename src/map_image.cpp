@@ -43,9 +43,9 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         return glm::all(glm::lessThanEqual(a, origin + half)) &&
                glm::all(glm::greaterThanEqual(b, origin - half));
     };
-    for (const Plot& p : plan.plots()) {
+    const auto paintPlot = [&](const Plot& p) {
         const double reach = std::max(p.size.x, p.size.y);
-        if (!visible(p.centre - reach, p.centre + reach)) continue;
+        if (!visible(p.centre - reach, p.centre + reach)) return;
         glm::dvec2 lo(1e18), hi(-1e18);
         for (int k = 0; k < 4; ++k) lo = glm::min(lo, mapPixel(p.corner(k), size)), hi = glm::max(hi, mapPixel(p.corner(k), size));
         for (int y = std::max(0, int(std::floor(lo.y))); y <= std::min(size - 1, int(std::ceil(hi.y))); ++y)
@@ -54,6 +54,17 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 if (std::abs(glm::dot(d, p.right())) > p.size.x * 0.5 || std::abs(glm::dot(d, p.front)) > p.size.y * 0.5) continue;
                 blend(x, y, p.square ? glm::dvec3(0.9, 0.88, 0.82) : glm::dvec3(0.74, 0.72, 0.68), 0.75);
             }
+    };
+    for (const Plot& p : plan.plots()) paintPlot(p);
+    // Keep the overview independent of the layout cache. At street scale
+    // the map's matching roads are requested separately by the overlay.
+    if (half <= 12000. && 2.*half/size <= 12.) {
+        const auto first = layoutAt(origin-half), last = layoutAt(origin+half);
+        for (int z=first.y; z<=last.y; ++z) for (int x=first.x; x<=last.x; ++x) {
+            if (plan.villageAt({x,z}) < 0) continue;
+            if (const auto tile = plan.layout({x,z}))
+                for (const auto& plot : tile->plots) paintPlot(plot);
+        }
     }
                                                                                          
     const double texel = 2.0 * half / size;

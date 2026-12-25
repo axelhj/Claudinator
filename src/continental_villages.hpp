@@ -146,6 +146,7 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     const auto clear = [&](glm::dvec2 p, double margin) { return continentalRoadClear(plan, p, margin); };
     const int hood = int(hoods.size()), town = int(towns.size());
     const auto cell = layoutAt(site);
+    if (plan.metro().reserveAt(cell) != ReserveUse::None) return false;
     Rng random(rng::hash(plan.seed(), 0xC711A6E, cell.x, cell.y));
     Neighbourhood neighbourhood;
     neighbourhood.centre = site;
@@ -155,48 +156,24 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     neighbourhood.density = 0.76;
     neighbourhood.town = town;
     neighbourhood.village = true;
-    hoods.push_back(neighbourhood);
-    std::optional<SquareSite> square;
-    RoadNet local;
-    local.roads = buildStreets(land, hoods, hood, square);
-    const auto nearest = [&](glm::dvec2 a, glm::dvec2 b) {
-        return glm::distance(a, anchor) < glm::distance(b, anchor);
-    };
-    std::vector<glm::dvec2> endpoints;
-    for (const auto& road : local.roads) {
-        endpoints.push_back(road.pts.front());
-        endpoints.push_back(road.pts.back());
-    }
-    std::stable_sort(endpoints.begin(), endpoints.end(), nearest);
-    std::vector<glm::dvec2> spur;
+    // Only the access route belongs to the regional graph. Its endpoint is
+    // also the first node of the street network when the player visits.
+    const auto entry = site + glm::normalize(anchor - site) * std::min(neighbourhood.reach + 35., .8 * glm::distance(site, anchor));
     const auto penalty = [&](glm::dvec2 p) { return clear(p, 25.0) ? 0.0 : 1000.0; };
-    for (std::size_t j = 0; j < std::min(endpoints.size(), std::size_t(3)); ++j) {
-        spur = routeOverLand(land, anchor, endpoints[j], penalty, 0.085, kCountryWind);
-        if (continentalPathClear(plan, spur))
-            break;
-        spur.clear();
-    }
-    if (spur.empty()) {
-        hoods.pop_back();
-        return false;
-    }
-
-    local.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(spur)});
-    retainConnectedRoads(local, 0, local.roads.size() - 1);
+    auto spur = routeOverLand(land, anchor, entry, penalty, 0.10, kCountryWind);
+    if (!continentalPathClear(plan, spur)) return false;
+    hoods.push_back(neighbourhood);
     Town village;
     village.centre = site;
+    village.villageEntry = spur.back();
     village.firstHood = hood;
     village.hoods = 1;
     village.continental = true;
     village.village = true;
     village.population = random.range(200, 1400);
     towns.push_back(std::move(village));
-    for (auto& road : local.roads) {
-        road.town = town;
-        road.continental = true;
-        net.roads.push_back(std::move(road));
-    }
-    if (square) net.squares.push_back(*square);
+    net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(spur), 0, town});
+    net.roads.back().continental = true;
     return true;
 }
 
@@ -210,7 +187,7 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
         const auto anchor = field.accessEnd();
         if (!continentalRoadClear(plan, anchor, 35.0)) continue;
         const auto base = layoutAt(anchor);
-        std::vector<glm::dvec2> sites;
+        std::vector<std::pair<double, glm::dvec2>> sites;
         for (int z = -4; z <= 4; ++z)
             for (int x = -4; x <= 4; ++x) {
                 const auto cell = base + glm::ivec2(x, z);
@@ -222,18 +199,15 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
                     std::any_of(hoods.begin(), hoods.end(), [&](const auto& h) {
                         return glm::distance(p, h.centre) < h.reach + 900.0;
                     })) continue;
-                sites.push_back(p);
+                sites.emplace_back(.00005 * distance + 10. * std::abs(slopeAt(land, p) - .09), p);
             }
-        std::stable_sort(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
-            const auto cost = [&](glm::dvec2 p) {
-                return .00005*glm::distance(p,anchor) + 10.*std::abs(slopeAt(land,p)-.09);
-            };
-            return cost(a) < cost(b);
+        std::stable_sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) {
+            return a.first < b.first;
         });
         const std::size_t target = plan.frame().home() ? 2 : 6;
         std::vector<glm::dvec2> accepted;
         for (std::size_t i = 0; i < std::min(sites.size(), target * 6); ++i) {
-            const auto site = sites[i];
+            const auto site = sites[i].second;
             if (std::any_of(accepted.begin(), accepted.end(), [&](glm::dvec2 p) { return glm::distance(site, p) < 2250.0; }))
                 continue;
             if (connectVillageSite(plan, net, hoods, towns, anchor, site)) accepted.push_back(site);
@@ -268,7 +242,7 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
             std::any_of(villages.begin(), villages.end(), [&](glm::dvec2 p) { return glm::distance(p, anchor) < 9500.0; }))
             continue;
         const auto base = layoutAt(anchor);
-        std::vector<glm::dvec2> sites;
+        std::vector<std::pair<double, glm::dvec2>> sites;
         for (int z = -2; z <= 2; ++z)
             for (int x = -2; x <= 2; ++x) {
                 const auto cell = base + glm::ivec2(x, z);
@@ -279,15 +253,12 @@ inline void addContinentalVillages(const Plan& plan, RoadNet& net,
                     std::any_of(hoods.begin(),hoods.end(),[&](const auto& h) {
                         return glm::distance(p,h.centre) < h.reach + 900.;
                     })) continue;
-                sites.push_back(p);
+                sites.emplace_back(.00005 * distance + 10. * std::abs(slopeAt(land, p) - .09), p);
             }
-        std::stable_sort(sites.begin(), sites.end(), [&](glm::dvec2 a, glm::dvec2 b) {
-            const auto cost = [&](glm::dvec2 p) {
-                return .00005*glm::distance(p,anchor) + 10.*std::abs(slopeAt(land,p)-.09);
-            };
-            return cost(a) < cost(b);
+        std::stable_sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) {
+            return a.first < b.first;
         });
-        for (const auto site : sites) {
+        for (const auto& [cost, site] : sites) {
             if (!connectVillageSite(plan, net, hoods, towns, anchor, site)) continue;
             villages.push_back(site);
             break;

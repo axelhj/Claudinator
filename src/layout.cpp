@@ -6,6 +6,7 @@
 #include "rng.hpp"
 #include "road_components.hpp"
 #include "street_setback.hpp"
+#include "village_tile.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -180,6 +181,7 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
 }
 
 District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
+    if (plan.villageAt(cell) >= 0) return District::Suburb;
     const auto at = layoutCentre(cell);
     if (plan.island().massif().reserves(at, kLayoutSize * 0.71) ||
         plan.metro().reserveAt(cell) != ReserveUse::None) return District::Rural;
@@ -236,6 +238,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         net.roads.back().pts.push_back(b);
     }
     const std::size_t first = net.roads.size();
+    if (const int hood = plan.villageAt(cell); hood >= 0) return villageTile(plan, std::move(out), hood);
     if (use == District::Farmstead) {
         const auto farm = plan.farmAt(layoutCentre(cell));
         const auto a = farm.site + farm.v * 44.0, b = a + farm.v * 135.0;
@@ -324,6 +327,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         const auto* district = metro.tile(out.cell);
         const auto* park = plan.metroPark(out.cell);
         const glm::dvec2 lo = glm::dvec2(out.cell) * kLayoutSize, hi = lo + kLayoutSize;
+        const int village = plan.villageAt(out.cell);
         auto plots = buildPlots(land, out.hoods, out.streets, true);
         const auto spans = bridgeReservations(plan, lo, hi);
         std::erase_if(plots, [&](const Plot& p) {
@@ -332,12 +336,13 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
+                const int owner = hoodAt(land, plan.hoods(), q).hood;
                 if (std::any_of(spans.begin(), spans.end(), [&](const auto& span) {
                         return segmentDistance(q, span.a, span.b) <= span.width;
                     })) return true;
                 if (q.x < lo.x || q.x >= hi.x || q.y < lo.y || q.y >= hi.y ||
                     (park && park->coverage(q) > 0.46f) ||
-                    plan.onAirfield(q, 4) || plan.onHarbour(q, 8) || plan.nearRail(q, 10) || hoodAt(land, plan.hoods(), q).hood >= 0) return true;
+                    plan.onAirfield(q, 4) || plan.onHarbour(q, 8) || plan.nearRail(q, 10) || (owner >= 0 && owner != village)) return true;
             }
             return false;
         });

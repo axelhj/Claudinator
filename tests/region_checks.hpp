@@ -109,8 +109,15 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
         CHECK((mainland || airportNetworks.contains(root(i))));
         for (std::size_t j = 0; j < roads.size(); ++j)
             if (roads[j].town == road.town) CHECK(root(j) == root(i));
-        CHECK(std::any_of(plan.plots().begin(), plan.plots().end(),
-                          [&](const auto& plot) { return plot.hood == village.firstHood; }));
+        const auto tile = plan.layout(town::layoutAt(village.centre));
+        REQUIRE(tile);
+        CHECK_FALSE(tile->plots.empty());
+        town::RoadComponents local(tile->streets);
+        const auto entry = local.rootAt(village.villageEntry);
+        REQUIRE(entry.has_value());
+        CHECK(glm::distance(road.pts.back(), village.villageEntry) < .01);
+        for (std::size_t j = 0; j < tile->streets.roads.size(); ++j)
+            if (tile->streets.roads[j].hood >= 0) CHECK(local.root(j) == *entry);
         for (const auto p : road.pts) {
             CHECK(plan.island().shore(p) > 0.0);
             CHECK(plan.island().reliefWeight(p) == 0.0);
@@ -160,20 +167,22 @@ inline void checkOuterIslandSettlements(const town::Plan& plan) {
     for (std::size_t i = 0; i < plan.towns().size(); ++i) {
         const auto& place = plan.towns()[i];
         if (!place.village || !place.continental || !inSample(place.centre)) continue;
-        bool hasStreet = false;
+        bool hasAccess = false;
         for (std::size_t j = 0; j < roads.size(); ++j) {
             if (roads[j].town != int(i)) continue;
             CHECK(network.root(j) == *gate);
-            hasStreet |= roads[j].hood >= 0;
+            hasAccess |= network.rootAt(place.villageEntry) == gate;
         }
-        CHECK(hasStreet);
-        const auto& plots = plan.plots();
+        CHECK(hasAccess);
+        const auto tile = plan.layout(town::layoutAt(place.centre));
+        REQUIRE(tile);
+        const auto& plots = tile->plots;
         const bool hasBuilding = std::any_of(plots.begin(), plots.end(), [&](const town::Plot& p) {
-            if (p.hood != place.firstHood) return false;
+            if (p.hood != 1) return false;
             const auto cell = grid::cellAt(p.centre.x, p.centre.y);
             const auto placements = gen::planCell(plan, cell);
             return std::any_of(placements.begin(), placements.end(), [&](const auto& b) {
-                return b.plot == int(&p - plots.data());
+                return b.plot == -int(&p - plots.data()) - 2;
             });
         });
         if (hasBuilding) {

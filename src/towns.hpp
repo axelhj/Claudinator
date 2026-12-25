@@ -45,6 +45,7 @@ struct Town {
     int firstHood = 0, hoods = 0;                                                       
     int linkedTo = -1;                                                                      
     bool far = false;                                     
+    glm::dvec2 villageEntry{0.0};
     bool continental = false;
     bool village = false;                                                              
     bool city = false;                                                      

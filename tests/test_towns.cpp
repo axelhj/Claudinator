@@ -316,7 +316,9 @@ TEST_CASE("every town road network reaches another settlement or an airport" * d
         std::set<int> served;
         for (std::size_t i = 0; i < roads.size(); ++i) {
             const auto& road = roads[i];
-            if (road.hood < 0 || road.town < 0) continue;
+            if (road.town < 0) continue;
+            const auto& place = plan.towns()[road.town];
+            if (road.hood < 0 && !(place.village && place.continental)) continue;
             towns[network.root(i)].insert(road.town);
             served.insert(road.town);
         }
@@ -339,12 +341,13 @@ TEST_CASE("hillside villages have homes at distinctly different elevations") {
         int homes = 0;
         double low = 1e9, high = -1e9;
         std::set<std::pair<int,int>> cells;
-        for (const auto& plot : plan.plots()) {
-            if (plot.hood != place.firstHood || plot.square || plot.civic) continue;
+        const auto tile = place.continental ? plan.layout(town::layoutAt(place.centre)) : nullptr;
+        for (const auto& plot : tile ? tile->plots : plan.plots()) {
+            if (plot.hood != (tile ? 1 : place.firstHood) || plot.square || plot.civic) continue;
             const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
             if (!cells.emplace(cell.x,cell.z).second) continue;
             for (const auto& p : gen::planCell(plan,cell)) {
-                if (p.plot<0 || plan.plots()[std::size_t(p.plot)].hood!=place.firstHood) continue;
+                if (tile ? p.plot>=-1 : p.plot<0 || plan.plots()[std::size_t(p.plot)].hood!=place.firstHood) continue;
                 if (p.type!=gen::BuildingType::Villa && p.type!=gen::BuildingType::Victorian) continue;
                 low=std::min(low,double(p.base));
                 high=std::max(high,double(p.base));

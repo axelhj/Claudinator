@@ -61,6 +61,10 @@ public:
     const MetroPark* metroPark(glm::ivec2 borough) const;
     float parkCoverage(glm::dvec2 p) const;
     ParkAtlas parkAtlas() const;
+    int villageAt(glm::ivec2 cell) const {
+        const auto it = villageIndex_.find(grid::pack(cell.x, cell.y));
+        return it == villageIndex_.end() ? -1 : it->second;
+    }
     std::shared_ptr<const LayoutTile> layout(glm::ivec2 tile) const { return layouts_.get(*this, tile, true); }
     std::shared_ptr<const RoadNet> roadLayout(glm::ivec2 tile) const {
         const auto layout = layouts_.get(*this, tile, false);
@@ -152,6 +156,7 @@ private:
     std::vector<Track> tracks_;
     std::optional<Station> station_;
     std::vector<Station> studios_;
+    std::unordered_map<std::uint64_t, int> villageIndex_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;
 };
