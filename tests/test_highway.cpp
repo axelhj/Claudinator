@@ -6,6 +6,7 @@
 #include "traffic/driver.hpp"
 #include "traffic/lanes.hpp"
 #include "vehicle.hpp"
+#include "road_mesh_samples.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -318,4 +319,52 @@ TEST_CASE("the strait's bridge: high over the sea, gentle ramps, two pylons over
         }
         CHECK(bridges == 1);
     }
+}
+
+TEST_CASE("the seed 42 highway entrance has continuous pavement through all three mouths") {
+    road_mesh_test::RoadMeshes mesh;
+    const glm::dvec2 node(-134.056, 635.263);
+    const std::array<glm::dvec2, 3> arms{{{-113.830, -62.126}, {-83.533, 103.342}, {9.242, 13.060}}};
+    for (std::size_t first = 0; first < arms.size(); ++first) {
+        const auto start = node + 12.0 * glm::normalize(arms[first]);
+        for (std::size_t second = first + 1; second < arms.size(); ++second) {
+            const auto end = node + 12.0 * glm::normalize(arms[second]);
+            for (const double offset : {-2.0, 0.0, 2.0}) {
+                float previous = 0.0f;
+                for (int i = 0; i <= 200; ++i) {
+                    const double t = i / 200.0;
+                    const auto a = glm::mix(start, node, t), b = glm::mix(node, end, t);
+                    const auto d = glm::normalize(b - a);
+                    const auto p = glm::mix(a, b, t) + offset * glm::dvec2(-d.y, d.x);
+                    CAPTURE(first);
+                    CAPTURE(second);
+                    CAPTURE(offset);
+                    CAPTURE(i);
+                    REQUIRE(mesh.covered(p, Material::Asphalt));
+                    const float height = mesh.top;
+                    if (i > 0) CHECK(std::abs(height - previous) < 0.012f);
+                    CHECK_FALSE((mesh.covered(p, Material::Paving) && mesh.top > height));
+                    previous = height;
+                }
+            }
+        }
+    }
+    const auto lanes = traffic::buildLanes(mesh.plan);
+    int turns = 0;
+    for (const auto& lane : lanes.lanes) {
+        if (!lane.link || glm::distance(lanes.nodes[std::size_t(lane.node)].pos, node) > 0.01) continue;
+        ++turns;
+        for (double s = 0; s <= lane.length(); s += 0.25) {
+            const auto d = lane.dir(s);
+            for (const double offset : {-0.9, 0.9}) {
+                const auto p = lane.point(s) + offset * glm::dvec2(-d.y, d.x);
+                CAPTURE(p.x);
+                CAPTURE(p.y);
+                REQUIRE(mesh.covered(p, Material::Asphalt));
+                const float height = mesh.top;
+                CHECK_FALSE((mesh.covered(p, Material::Paving) && mesh.top > height));
+            }
+        }
+    }
+    CHECK(turns == 6);
 }

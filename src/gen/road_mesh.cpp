@@ -38,6 +38,7 @@ struct Strip {
     double kerbAt = 0.0, kerbSign = 1.0;
                                                                            
     double uvAlong = 0.0, median = 0.0;
+    double trimStart = 0.0, trimEnd = 0.0;
     glm::dvec2 b() const { return {-a.y, a.x}; }
     glm::dvec2 at(double t, double s) const {
         if (t <= 1e-9) t += mitre[0] * s;
@@ -161,12 +162,8 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     const int pieces = int(std::ceil(s.len / kRoadPiece - 1e-9));
     const auto section = [&](double t) {
         std::vector<double> h(s.offsets.size());
-        for (std::size_t k = 0; k < h.size(); ++k) {
-            const double g = s.graded ? s.graded->gradeAt(s.s + t) : roadHeight(c.island, s.at(t, s.offsets[k]));
-            h[k] = (s.deck ? s.deck->top(s.s + t, g) : g) + s.lift;
-            if (s.joins) h[k] = junctionHeight(*s.joins, s.s + t, s.at(t, s.offsets[k]), h[k], c);
-            h[k] += c.lodLift();
-        }
+        for (std::size_t k = 0; k < h.size(); ++k)
+            h[k] = stripHeight(c, s.graded, s.deck, s.joins, s.s + t, s.at(t, s.offsets[k]), s.lift);
         return h;
     };
     int k = 0;
@@ -180,9 +177,9 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
         }
         int end = k;
         while (end < pieces && owned(end)) ++end;
-        const double runEnd = std::min(end * kRoadPiece, s.len);
+        const double runEnd = std::min(end * kRoadPiece, s.len - s.trimEnd);
         const double runStart = k * kRoadPiece;
-        double t0 = runStart;
+        double t0 = std::max(runStart, s.trimStart);
         std::vector<double> h0 = section(t0);
         while (t0 < runEnd - 1e-6) {
             double t1 = std::min(runStart + (std::floor((t0 - runStart) / c.step()) + 1.0) * c.step(), runEnd);
@@ -289,7 +286,8 @@ void bulbWalk(Ctx& c, const town::Road& r) {
     }
 }
 
-void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viaduct* deck) {
+void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viaduct* deck,
+                 glm::dvec2 trim) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
     const double reach = r.halfCorridor() + 12.0;
@@ -324,7 +322,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
                                                                                                 
                                                                                             
                                                                                            
-        if (c.owns(p) && !(deck && deck->over(at))) {
+        const bool trimmed = (i == 0 && trim.x > 0.0) || (i + 1 == r.pts.size() && trim.y > 0.0);
+        if (!trimmed && c.owns(p) && !(deck && deck->over(at))) {
             const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
                                                                          
             const double here = std::abs(halfTurn(r, i)) * hw;
@@ -348,12 +347,14 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, const town::Viad
         const double len = glm::length(q - p);
         if (len <= 1e-9) continue;
         const bool highway = r.kind == RoadKind::Highway;                                
-        Strip road{p, (q - p) / len, len, highway ? std::vector<double>{-hw, -1.5, 1.5, hw} : std::vector<double>{-hw, 0.0, hw},
+        Strip road{p, (q - p) / len, len, pavementOffsets(r),
                    highway ? std::vector<Band>{Band::Road, Band::Road, Band::Road} : std::vector<Band>{Band::Road, Band::Road}, lift};
         road.uvAlong = segStart + shift, road.median = highway ? 1.5 : 0.0;
         road.bank = {r.sidewalk <= 0.0, r.sidewalk <= 0.0};                                 
         road.mitre = {halfTurn(r, i), -halfTurn(r, i + 1)};                                       
         road.deck = deck, road.s = segStart;
+        if (i == 0) road.trimStart = trim.x;
+        if (i + 2 == r.pts.size()) road.trimEnd = trim.y;
         if (r.grade) road.graded = &r;
         if (!joins.empty()) road.joins = &joins;
         emitStrip(c, road, lines);
@@ -384,7 +385,9 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     near.net = &plan.roads();
     const auto roads = plan.roadsNear(cell, 40.0);
     for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
-    for (const town::Road* r : near.roads) addPolyline(c, near, *r, near.deckOf(r));
+    const auto terminals = terminalJunctions(c, near);
+    for (const town::Road* r : near.roads) addPolyline(c, near, *r, near.deckOf(r), terminalTrim(terminals, r));
+    for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if (lod < 2) addCorners(c, near);
 }
 

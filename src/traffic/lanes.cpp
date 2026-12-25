@@ -235,7 +235,16 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
                 const Lane &a = out.lanes[std::size_t(in)], &b = out.lanes[std::size_t(outLane)];
                 const glm::dvec2 p0 = a.pts.back(), p1 = b.pts.front();
                 const glm::dvec2 d0 = a.dir(a.length()), d1 = b.dir(0.0);
-                const double reach = std::max(glm::length(p1 - p0) * 0.4, back ? 7.0 : 0.5);
+                const glm::dvec2 chord = p1 - p0;
+                double reach = std::max(glm::length(chord) * 0.4, back ? 7.0 : 0.5);
+                const double rightTurn = d0.x * d1.y - d0.y * d1.x;
+                if (!back && rightTurn > 0.35 && out.nodes[n].radius > std::max(a.halfWidth, b.halfWidth) + 2.0) {
+                    // A wider third road sets the lane setback. Extend the tangents so the
+                    // connection between the two narrower arms stays inside the corner kerb.
+                    const double entry = (chord.x * d1.y - chord.y * d1.x) / rightTurn;
+                    const double exit = (d0.x * chord.y - d0.y * chord.x) / rightTurn;
+                    reach = std::max(reach, 1.12 * std::min(entry, exit));
+                }
                 const glm::dvec2 c0 = p0 + d0 * reach, c1 = p1 - d1 * reach;
                 Lane link;
                 link.link = true;
