@@ -2,6 +2,7 @@
 
 #include "gen/terrain_drape.hpp"
 #include "scene.hpp"
+#include "noise.hpp"
 #include "terrain.hpp"
 #include "watershed.hpp"
 
@@ -26,9 +27,12 @@ inline glm::vec3 riverbankTint(const terrain::Watershed& water, glm::dvec2 p, do
     const auto sample = water.sample(p);
     if (!sample) return glm::vec3(1.0f);
     const float moisture = riverMoisture(*sample, ground);
-    const float silt = float((1.0 - glm::smoothstep(1.0, 5.0, std::abs(sample->signedBankDistance))) *
-                             (1.0 - glm::smoothstep(0.1, 1.4, std::abs(ground - sample->surface))));
-    const auto tint = glm::mix(glm::vec3(0.70f, 0.90f, 0.79f), glm::vec3(0.87f, 0.75f, 0.60f), silt);
+    const double edge = 10. + 7. * noise::gradient(0xD171, p / 31.);
+    const float silt = float((1.0 - glm::smoothstep(2.0, edge, std::abs(sample->signedBankDistance))) *
+                             (1.0 - glm::smoothstep(0.3, 2.3, std::abs(ground - sample->surface))));
+    const float dry = float(glm::smoothstep(-.4, .45, noise::gradient(0x51A7, p / 76.)));
+    const auto mud = glm::mix(glm::vec3(.69f, .52f, .44f), glm::vec3(1.09f, .82f, .68f), dry);
+    const auto tint = glm::mix(glm::vec3(.70f, .90f, .79f), mud, silt);
     return glm::mix(glm::vec3(1.0f), tint, moisture);
 }
 

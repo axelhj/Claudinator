@@ -312,7 +312,8 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
     const float age = float(h & 0xffff) / 65535.0f, warm = float((h >> 16) & 0xffff) / 65535.0f;
     c.asphalt = {Material::Asphalt, glm::vec3(0.88f + 0.26f * age) * glm::vec3(1.0f, 1.0f - 0.03f * warm, 1.0f - 0.07f * warm)};
     if (r.dirt) {
-        c.asphalt = {Material::DirtTrack, {1.0f, 0.92f, 0.80f}};
+        const glm::vec3 soils[] = {{1.0f,.92f,.8f},{1.35f,1.47f,1.65f},{.62f,.55f,.52f},{1.24f,.89f,.7f}};
+        c.asphalt = {Material::DirtTrack, soils[(h>>24)%4]};
         lines.clear();
     }
     const auto joins = junctionGrades(c, near, r);

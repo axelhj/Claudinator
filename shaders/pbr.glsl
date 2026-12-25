@@ -8,8 +8,7 @@
 #include "sign.glsl"
 const uint kCarPaintMaterial = 19u;
 const uint kCorrugatedMaterial = 7u;
-const uint kLampMaterial = 28u;
-const uint kCarGlassMaterial = 29u;
+const uint kLampMaterial = 28u, kCarGlassMaterial = 29u;
 const uint kCropMaterial = 15u;
 const uint kSkinMaterial = 21u;
 const uint kClothMaterial = 22u, kPlaidMaterial = 24u;
@@ -317,6 +316,7 @@ void shadeMain() {
         if (uFarTileLevel >= 0 && vWindowId != 0u) farRoadPaint(vUv, vWindowId, base);
     }
     else if (vMaterial == kKerbMaterial) base *= 1.0 - 0.6 * kerbJoints(vUv.x, max(fwidth(vUv.x), 1e-4));
+    else if (vMaterial == kDirtTrackMaterial) dirtFinish(vWorldPos.xz + uRenderOrigin, vColor, base, roughness);
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
     bool paint = vMaterial == kCarPaintMaterial;
     if (paint) roughness = 0.42, metallic = 0.12;

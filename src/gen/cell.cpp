@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/hillside.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/plant_parts.hpp"
@@ -31,7 +32,6 @@
 namespace gen {
 namespace {
 
-                                                           
 struct Mix {
     float build;
     std::array<float, kBuildingTypes> weight;                                                                                 
@@ -43,23 +43,15 @@ constexpr std::array<Mix, 5> kMixes{{
     {0.75f, {0.10f, 0.0f, 0.0f, 0.0f, 0.90f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},                
     {1.0f, {0.0f, 0.0f, 0.30f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},            
 }};
-                                                            
 constexpr Mix kSuburb{0.85f, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.92f, 0.0f}};
-                                                                          
 constexpr Mix kDense{0.9f, {0.02f, 0.0f, 0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}};
-                                                                            
-                                                                   
 constexpr Mix kMetroCore{1.0f, {0.32f, 0.39f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.29f, 0.0f, 0.0f}};
 constexpr Mix kMetroMidtown{0.97f, {0.42f, 0.13f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
-                                                                             
 constexpr Mix kMetroHousing{0.93f, {0.0f, 0.56f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.44f, 0.0f, 0.0f}};
 constexpr Mix kMetroSuburb{0.88f, {0.0f, 0.0f, 0.58f, 0.0f, 0.0f, 0.0f, 0.0f, 0.31f, 0.11f, 0.0f}};
 constexpr float kTightPull = 3.4f;                                                                                 
-                                                                                           
 constexpr Mix kCentre{0.95f, {0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f}};
-                                                                                                  
 constexpr Mix kCity{0.95f, {0.4f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.0f, 0.0f}};
-                                                                                  
 constexpr Mix kLowDowntown{0.9f, {0.35f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.45f, 0.0f, 0.0f}};
 
 BuildingType pickType(float sample, const Mix& mix) {
@@ -73,16 +65,13 @@ BuildingType pickType(float sample, const Mix& mix) {
     return BuildingType::Office;
 }
 
-                                                                                            
-                                                                                          
-                           
 Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     float fw = 1.0f, fd = 1.0f, set = 0.0f;
     switch (t) {
         case BuildingType::Office: fw = r.uniform(0.55f, 0.9f), fd = r.uniform(0.5f, 0.85f), set = r.uniform(2.0f, 8.0f); break;
         case BuildingType::Warehouse: fw = r.uniform(0.65f, 0.95f), fd = r.uniform(0.6f, 0.9f), set = r.uniform(3.0f, 8.0f); break;
-        case BuildingType::HighRise: fw = r.uniform(0.8f, 1.0f), fd = r.uniform(0.8f, 1.0f), set = r.uniform(0.0f, 2.0f); break;
-        case BuildingType::Loft: fw = r.uniform(0.85f, 1.0f), fd = r.uniform(0.7f, 0.95f), set = r.uniform(0.0f, 1.5f); break;
+        case BuildingType::HighRise: fw = r.uniform(0.8f, 1.0f), fd = r.uniform(0.8f, 1.0f), set = r.uniform(1.6f, 3.6f); break;
+        case BuildingType::Loft: fw = r.uniform(0.85f, 1.0f), fd = r.uniform(0.7f, 0.95f), set = r.uniform(1.9f, 3.4f); break;
         default: return plot;
     }
     const glm::vec2 size = plot.size();
@@ -93,9 +82,7 @@ Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
 }
 
-                                                                                              
-                                      
-bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
+bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, float plotFront = 0) {
     const Footprint& f = p.footprint;
     const glm::vec2 right(p.forward.y, -p.forward.x);
     const glm::vec2 span = f.size();
@@ -113,18 +100,11 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p) {
     if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
     p.base = hi + 0.08f;
     p.footing = lo - 0.5f;
-    return true;
+    return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
 
-                                                                                                
-                                                                                            
-                                                                                               
-                                                                                            
-                                                                                             
-                                                          
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
     const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
-                                                                                      
     const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
     const std::size_t end = v.size();
     for (std::size_t i = first; i + 2 < end; i += 3) {
@@ -248,7 +228,24 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                                                                            : kMixes[std::size_t(plot.zone)];
         const auto use = ref.index < -1 ? plots.tile->use : district;
         mix.weight = plan.cityPlan().buildings(use, plot.zone, mix.weight);
-        const float density = plan.cityPlan().density(use, plot.zone, mix.build * nb.density / .85f);
+        float density = plan.cityPlan().density(use, plot.zone, mix.build * nb.density / .85f);
+        if (plan.showcase() == town::Showcase::None) {
+            // Share occupancy and building preferences over several adjacent blocks.
+            const float patch = float(noise::fbm(rng::hash(plan.seed(),0xB10C),plot.centre/310.,3));
+            const auto* tile = plan.metro().tile(town::layoutAt(plot.centre));
+            const auto& towns = plan.towns();
+            const auto centre = nb.town > 0 && std::size_t(nb.town) < towns.size()
+                                ? towns[std::size_t(nb.town)].centre : grid::kTownCentre;
+            const double radius = nb.village ? nb.reach : nb.town > 0 ? 1200. : 2600.;
+            const double distance = tile ? glm::distance(plot.centre,plan.metro().metros()[tile->metro].centre) /
+                                           plan.metro().metros()[tile->metro].radius :
+                                           glm::distance(plot.centre,centre)/radius;
+            const float edge = float(glm::smoothstep(.24,1.08,distance));
+            density *= std::clamp(1.09f-.30f*edge+patch*(city ? .35f : .76f),.38f,1.32f);
+            mix.weight[std::size_t(BuildingType::HighRise)] *= std::clamp(1.35f-edge+patch, .15f,1.9f);
+            if (plot.zone == grid::Zone::Residential && !nb.dense && mix.weight[std::size_t(BuildingType::Victorian)] > 0)
+                mix.weight[std::size_t(BuildingType::Villa)] += std::clamp(.17f+.47f*edge-.7f*patch,0.f,.85f);
+        }
         const float envelope = ref.index < -1 && plots.tile->use != town::District::Farmstead &&
             plan.metro().tile(town::layoutAt(plot.centre)) ? plan.metro().builtCoverage(plot.centre) : 1.0f;
         if (isPark(plot) || !r.chance(density * envelope) ||
@@ -257,7 +254,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.plot = ref.index;
         float sample = r.uniform();
         if (plan.showcase() == town::Showcase::Industry) {
-                                                                                  
             const auto pair = rng::hash(plan.seed(), 0x97B, ref.index / 2);
             const int half = (ref.index & 1) ^ int(pair & 1);
             sample = 0.25f + 0.5f * float(half);
@@ -272,16 +268,14 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
         if (p.type == BuildingType::Victorian || p.type == BuildingType::Barn || p.type == BuildingType::Villa) {
-                                                                  
             const float a = r.uniform(-0.06f, 0.06f), c = std::cos(a), s = std::sin(a);
             p.forward = {c * p.forward.x - s * p.forward.y, s * p.forward.x + c * p.forward.y};
             p.centre += glm::vec2(p.forward.y, -p.forward.x) * r.uniform(-0.8f, 0.8f);
         }
-        if (overlapsRoad(p) || !fitPad(plan.island(), origin, p)) continue;
+        if (overlapsRoad(p) || !fitPad(plan.island(), origin, p, half.y)) continue;
         out.push_back(p);
         if (plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
-                                                                        
         Placement shed;
         shed.type = BuildingType::Shed;
         shed.seed = r.next();
@@ -297,7 +291,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         const glm::vec2 reach = shed.footprint.size() * 0.5f + glm::vec2(std::max(hs.x, hs.y));
         if ((d.x > reach.x || d.y > reach.y) && fitPad(plan.island(), origin, shed)) out.push_back(shed);
     }
-                                                                       
     for (const Farmstead& f : farmsteadsIn(plan, cell)) {
         Rng r(f.seed);
         for (const BuildingType type : {BuildingType::Barn, BuildingType::Victorian}) {
@@ -383,8 +376,8 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         } else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
         const std::size_t end = v.size();
         addFoundation(v, first, p);
+        if (lod < 2 && !simplified) drawApproach(m,p);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
-                                                                         
         const glm::vec2 f = p.forward, r(f.y, -f.x);
         for (std::size_t i = first; i < v.size(); ++i) {
             const glm::vec3 q = v[i].pos, n = v[i].normal;

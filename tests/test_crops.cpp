@@ -125,6 +125,7 @@ TEST_CASE("crop plants: all generated plants avoid roads and follow rows" * doct
 
 TEST_CASE("regional fields include convex cut corners and substantially different parcel sizes") {
     double smallest = 1e9, largest = 0.0;
+    int smallSquares = 0, largeFields = 0;
     for (int z = -12; z <= 12; ++z) {
         for (int x = -12; x <= 12; ++x) {
             const auto farm = town::farm(42, x, z);
@@ -137,10 +138,14 @@ TEST_CASE("regional fields include convex cut corners and substantially differen
                 const auto a = parcel[k] - farm.site, b = parcel[(k + 1) % parcel.size()] - farm.site;
                 area += a.x * b.y - a.y * b.x;
             }
+            smallSquares += area < 9800. && std::abs(farm.field.x-farm.field.y) < 5.;
+            largeFields += area > 80000. && parcel.size() >= 6;
             smallest = std::min(smallest, area);
             largest = std::max(largest, area);
         }
     }
     CHECK(smallest > 1e3);
-    CHECK(largest > smallest * 8);
+    CHECK(largest > smallest * 30);
+    CHECK(smallSquares > 10);
+    CHECK(largeFields > 10);
 }

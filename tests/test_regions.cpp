@@ -8,6 +8,7 @@
 #include "terrain_outer.hpp"
 #include "player.hpp"
 #include <doctest.h>
+#include <set>
 #include <unordered_set>
 TEST_CASE("region catalogue: deterministic local frames and wide separation") {
     const auto regions = town::catalogue(42);
@@ -203,10 +204,16 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     const auto walks = crowd::buildSidewalks(plan, &query);
     CHECK(lanes.lanes.size() > 20);
     CHECK(walks.lanes.size() > 20);
-    const auto groundCell = grid::cellAt(a->plots.front().centre.x, a->plots.front().centre.y);
-    const auto view = plan.plotsAt(groundCell);
-    CHECK(view.tile == a);
-    CHECK(!gen::planCell(plan, groundCell).empty());
+    // Sparse districts may leave the first cell vacant. Sample the whole district.
+    std::set<std::uint64_t> checked;
+    int developed = 0;
+    for (const auto& plot : a->plots) {
+        const auto cell = grid::cellAt(plot.centre.x, plot.centre.y);
+        if (!checked.insert(grid::key(cell)).second) continue;
+        CHECK(plan.plotsAt(cell).tile == a);
+        if (!gen::planCell(plan, cell).empty()) ++developed;
+    }
+    CHECK(developed >= 3);
     const grid::CellCoord edge{frame.bounds.halfCells.x - 1, -frame.bounds.halfCells.y};
     CHECK(frame.bounds.contains(edge));
     CHECK_FALSE(grid::inWorld(edge));

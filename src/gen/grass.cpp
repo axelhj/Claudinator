@@ -122,12 +122,13 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (inside) continue;
             const auto river = island.watershed().sample(p);
             const float damp = river ? riverMoisture(*river, y) : 0.0f;
-            if (river && m == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 5.0 &&
+            if (river && m == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 8.0 &&
                 damp > 0.65f && r.chance(std::clamp(float(patch) * 1.6f - 0.03f, 0.0f, 0.63f))) {
                 out.push_back({Model::Reeds, {f.x, y, f.y}, r.uniform(0.0f, 2.0f * kPi),
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
                 continue;
             }
+            if (river && river->signedBankDistance < 6. && damp > .72f && patch < .43) continue;
             const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},

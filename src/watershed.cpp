@@ -1,6 +1,7 @@
 #include "watershed.hpp"
 
 #include "drainage.hpp"
+#include "noise.hpp"
 #include "grid.hpp"
 #include "rng.hpp"
 #include "terrain.hpp"
@@ -32,8 +33,6 @@ struct ProfileBlock {
 };
 
 void fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
-                                                                             
-                                                                            
     constexpr double grade = 0.00055;
     std::vector<double> distance(points.size());
     std::vector<ProfileBlock> blocks;
@@ -152,12 +151,12 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     for (const auto i : reachesNear(point)) {
         const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
-                                                                            
-                                                                               
         const double bank = hit->signedBankDistance;
         const double reach = std::min(kMaxBankReach, 26.0 + 1.6 * hit->halfWidth);
         const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
-        const double profile = hit->surface - hit->depth + 0.19 * std::max(bank, 0.0);
+        const double shelf = glm::smoothstep(-.36,.27,noise::gradient(0xB4A7,point/190.));
+        const double grade = glm::mix(.19,.035,shelf*(1.-glm::smoothstep(8.,23.,bank)));
+        const double profile = hit->surface - hit->depth + grade * std::max(bank, 0.0);
         if (bank <= 0.0) wetBed = std::min(wetBed, profile);
         const double weight = blend * blend / (2.0 + std::max(bank, 0.0));
         weightedBank += weight * profile;
@@ -250,8 +249,6 @@ void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
     }
 
     std::vector<RiverReach> river;
-                                                                              
-                                                                               
     const auto interpolate = [](const RiverPoint& a, const RiverPoint& b, double t) {
         return RiverPoint{glm::mix(a.position, b.position, t), glm::mix(a.surface, b.surface, t),
                           a.halfWidth + t * (b.halfWidth - a.halfWidth)};
@@ -366,8 +363,6 @@ Watershed addInlandWater(const Island& land) {
         }
     }
 
-                                                                             
-                                                                           
     std::size_t pools = 0, last = 0;
     for (std::size_t i = main.size() / 2; i < main.size() && pools < 4; ++i) {
         if (pools > 0 && i < last + 8) continue;

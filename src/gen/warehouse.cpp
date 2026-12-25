@@ -36,7 +36,7 @@ WarehouseParams randomWarehouse(Rng& r, Footprint lot, int front, std::uint64_t 
     const float D = (front == 0 || front == 2) ? f.size().y : f.size().x;
     const float apron = 2.2f;                                      
     const float depth = apron + (D - apron) * r.uniform(0.75f, 1.0f);
-    const float aw = r.chance(0.75f) ? r.uniform(7.0f, 10.0f) : 0.0f;                
+    const float aw = W >= 16.f && r.chance(0.75f) ? r.uniform(7.0f, 10.0f) : 0.0f;
     const bool annexLeft = r.chance(0.5f);
     p.hall = annexLeft ? sub(f, front, aw, W, apron, depth) : sub(f, front, 0.0f, W - aw, apron, depth);
     if (aw > 0.0f) {

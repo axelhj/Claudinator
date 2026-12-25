@@ -41,6 +41,18 @@ Farm farm(std::uint64_t seed, int i, int j) {
     const double scale = glm::smoothstep(-.40, .40, noise::fbm(seed + 0xFA2E, f.site / 3300.0, 2));
     f.field = glm::mix(glm::dvec2(60, 46), glm::dvec2(235, 182), scale)
         * glm::dvec2(r.uniform(.83f, 1.15f), r.uniform(.81f, 1.16f));
+    // Give neighbouring farms a regional bias, while mixing holdings within each belt.
+    Rng holding(rng::hash(seed,0xF13D,i,j));
+    const double kind = holding.uniform()*.76 + scale*.24;
+    if (kind < .245) {
+        const double side = holding.uniform(35.f,69.f);
+        f.field = {side,side*holding.uniform(.94f,1.06f)};
+    } else if (kind > .71) {
+        // Long contour strips leave room for the farmyard and access lane in the central row.
+        f.field = {holding.uniform(265.f,kind > .89 ? 520.f : 395.f),holding.uniform(85.f,172.f)};
+    } else if (holding.chance(.32f)) {
+        f.field = {holding.uniform(75.f,120.f),holding.uniform(125.f,215.f)};
+    }
     f.stone = r.chance(0.35f);
     f.seed = r.next();
     return f;
@@ -78,13 +90,15 @@ std::vector<glm::dvec2> Farm::parcel(glm::ivec2 id) const {
     glm::dvec2 rim[4];
     for (int i = 0; i < 4; ++i) rim[i] = pos(corners[i].x, corners[i].y);
     const int first = int(cuts.below(4));
+    const bool small = std::max(field.x,field.y) < 75.;
+    const float bevel = small ? .035f : cuts.uniform(.21f,.47f);
     std::vector<glm::dvec2> polygon;
     polygon.reserve(8);
     for (int corner = 0; corner < 4; ++corner) {
         const auto p = rim[corner];
-        if (corner == first || cuts.chance(.62f)) {
-            polygon.push_back(glm::mix(p, rim[(corner + 3) % 4], double(cuts.uniform(.12f, .43f))));
-            polygon.push_back(glm::mix(p, rim[(corner + 1) % 4], double(cuts.uniform(.12f, .43f))));
+        if (corner == first || (!small && cuts.chance(.62f))) {
+            polygon.push_back(glm::mix(p, rim[(corner + 3) % 4], double(cuts.uniform(.022f,bevel))));
+            polygon.push_back(glm::mix(p, rim[(corner + 1) % 4], double(cuts.uniform(.022f,bevel))));
         } else {
             polygon.push_back(p);
         }

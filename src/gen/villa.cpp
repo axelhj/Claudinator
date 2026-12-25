@@ -54,14 +54,21 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     FacadeSpec& f = p.facade;
     f.seed = seed;
     f.floors = r.chance(0.6f) ? 1 : 2;
-    const float w = f.floors == 1 ? r.uniform(10.0f, 13.5f) : r.uniform(8.5f, 11.0f);
+    const auto style = rng::hash(seed,0x510E)%5;
+    if (style == 0) f.floors = 1;
+    if (style == 1) f.floors = 2;
+    float w = f.floors == 1 ? r.uniform(10.0f, 13.5f) : r.uniform(8.5f, 11.0f);
     const float d = r.uniform(8.5f, 10.5f);
     const bool alongX = front == 0 || front == 2;
     const float lotW = alongX ? lot.size().x : lot.size().y, lotD = alongX ? lot.size().y : lot.size().x;
+    if (style == 0) w = std::min(w+3.1f,16.3f);
+    if (style == 1) w -= 1.1f;
+    w = std::min(w,std::max(6.f,lotW-1.1f));
     p.garageWidth = r.chance(0.65f) ? (r.chance(0.6f) ? r.uniform(5.6f, 6.4f) : r.uniform(3.4f, 3.8f)) : 0.0f;
-    if (w + p.garageWidth > lotW - 3.0f) p.garageWidth = 0.0f;
+    if (w + p.garageWidth > std::min(lotW - 3.0f,20.8f)) p.garageWidth = 0.0f;
     p.garageDepth = r.uniform(6.2f, 7.0f);
     p.garageSet = r.uniform(0.4f, 1.4f);
+    if (style == 2 && lotD > 18.f) p.garageSet = -.68f;
     p.garageSide = r.chance(0.5f) ? 1 : -1;
     const float setback = std::min(r.uniform(5.0f, 9.0f), std::max(lotD - d - 8.0f, 1.0f));
     const Footprint all = frontBox(lot, front, w + p.garageWidth, d, setback);
@@ -94,6 +101,20 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     p.roof = r.chance(0.7f) ? Surface{Material::Shingles, glm::vec3(r.uniform(0.45f, 0.75f))}
                             : Surface{Material::Shingles, {0.6f, 0.45f, 0.35f}};
     p.chimney = r.chance(0.4f);
+    if (style == 0) {
+        p.pitch = .23f;
+        p.hip = true;
+        f.groundWall = f.wall = {Material::Brick,{.77f,.55f,.42f}};
+    } else if (style == 3) {
+        p.pitch = 0;
+        f.groundWall = {Material::Concrete,{.8f,.77f,.7f}};
+        f.wall = {Material::TrimPaint,{.32f,.36f,.38f}};
+        f.a.shutters = f.b.shutters = false;
+        p.chimney = false;
+    } else if (style == 1) {
+        p.hip = false;
+        p.roof = {Material::StandingSeam,{.29f,.37f,.4f}};
+    }
     return p;
 }
 
@@ -115,7 +136,14 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
     }
     m.surface = p.roof;
     const float rise = p.pitch * ((p.hip ? std::min(hw, hd) : hd) + kOverhang);
-    if (p.hip) m.hipRoof(house.min, house.max, H, rise, kOverhang);
+    if (p.pitch == 0) {
+        flatRoof(m,house,H,.36f,trim,lod);
+        if (lod < 2) {
+            m.surface = {Material::Aluminum,{.18f,.22f,.24f}};
+            m.trimBand(house.min,house.max,H-.16f,H,.28f);
+            if (f.floors > 1) m.trimBand(house.min,house.max,f.groundHeight-.1f,f.groundHeight,.23f);
+        }
+    } else if (p.hip) m.hipRoof(house.min, house.max, H, rise, kOverhang);
     else m.gableRoof(house.min, house.max, H, rise, true, kOverhang, &f.wall);
     if (p.garageWidth <= 0.0f) m.roofTrim.reset();
 
@@ -149,6 +177,21 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         const float x = -hw + f.corner + rep.centre(rep.count / 2);
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
         m.box({x, 0.08f, hd + 0.45f}, {0.9f, 0.08f, 0.45f}, kNoBottom);
+        const auto style = rng::hash(p.seed,0x510E)%5;
+        if (style != 2) {
+            const float span = std::min(hw-std::abs(x)-.15f,style == 0 ? 3.4f : 1.55f);
+            m.surface = trim;
+            m.box({x,2.52f,hd+.54f},{span,.089f,.58f});
+            if (style == 1) {
+                m.surface = p.roof;
+                m.gableRoof({x-span,hd},{x+span,hd+1.04f},2.61f,.72f,false,.08f,&f.wall);
+            }
+            if (style != 3 && span > 1.f) {
+                m.surface = trim;
+                for (float end : {-1.f,1.f})
+                    m.box({x+end*(span-.11f),1.23f,hd+.81f},{.073f,1.23f,.073f},kNoBottom);
+            }
+        }
     }
     placeFrom(m, first, p.box.centre(), p.front);
 }

@@ -150,3 +150,16 @@ void farRoadPaint(vec2 uv, uint layoutCode, inout vec3 base) {
     base = mix(base, vec3(0.8, 0.55, 0.08), clamp(yellow, 0.0, 1.0));
     base = mix(base, vec3(0.85), clamp(white, 0.0, 1.0));
 }
+
+void dirtFinish(vec2 world, vec3 tint, inout vec3 base, inout float roughness) {
+    float patchiness = roadNoise(world*.68, 0xD187u);
+    if (tint.b > tint.r*1.1) {
+        float grit = roadNoise(world*13., 0xA117u);
+        base = mix(base,vec3(.36,.34,.31),smoothstep(.59,.82,grit)*.76);
+        roughness = .96;
+    } else if (tint.r < .75 && tint.b < tint.r*.95) {
+        float wet = smoothstep(.34,.72,patchiness);
+        base *= 1.-.43*wet;
+        roughness = mix(.94,.24,wet);
+    } else base *= .82+.36*patchiness;
+}

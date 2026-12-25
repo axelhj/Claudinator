@@ -232,6 +232,10 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
     for (const town::Track& t : plan.tracks()) {
         if (glm::any(glm::lessThan(t.hi + half, o)) || glm::any(glm::greaterThan(t.lo - half, mx))) continue;
         const auto seed = rng::hash(plan.seed(), t.farmI, t.farmJ);
+        const auto surfaceKind = seed%5;
+        const glm::vec3 soil = surfaceKind == 2 ? glm::vec3(1.4f,1.48f,1.64f) :
+                               surfaceKind == 3 ? glm::vec3(.64f,.58f,.52f) :
+                               surfaceKind == 4 ? glm::vec3(1.25f,.91f,.76f) : glm::vec3(1);
         for (std::size_t k = 1; k < t.pts.size(); ++k) {
             const P2 a = t.pts[k - 1], b = t.pts[k], side = normal(b - a);
             if (glm::dot(side, side) < 0.5 || glm::any(glm::lessThan(glm::max(a, b) + half, o)) ||
@@ -247,7 +251,8 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
             const auto section = [&](int j, int sign) {
                 const double u = double(j) / steps;
                 const P2 p = glm::mix(a, b, u), across = glm::mix(first, last, u);
-                const double outer = lod == 0 ? half - 0.12 + 0.12 * noise::gradient(seed, p / 12.0 + double(sign)) : half;
+                const double fade = surfaceKind < 2 ? 1. : 1.-.24*(double(k-1)+u)/double(t.pts.size()-1);
+                const double outer = fade*(half-.1+.13*noise::gradient(seed,p/12.+double(sign)));
                 const double inner = 0.56 + 0.23 * noise::gradient(seed, p / 9.0 + P2(5.2 * sign, 7.3));
                 return std::pair{p + across * (sign * outer) - o, p + across * (sign * inner) - o};
             };
@@ -259,7 +264,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                 drape::polygon(out, surface, local, lift, [&](P2 p, double y, glm::vec3 n) {
                     const P2 w = p + o;
                     const float tint = 0.88f + 0.25f * float(noise::gradient(seed, w / 22.0));
-                    return Vertex{{float(p.x), float(y), float(p.y)}, n, glm::vec2(w), glm::vec3(tint),
+                    return Vertex{{float(p.x), float(y), float(p.y)}, n, glm::vec2(w), soil*tint,
                                   std::uint32_t(Material::DirtTrack), 0};
                 });
             };
@@ -268,7 +273,7 @@ void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
                 const auto [left1, leftInner1] = section(j + 1, -1);
                 const auto [right0, rightInner0] = section(j, 1);
                 const auto [right1, rightInner1] = section(j + 1, 1);
-                if (lod == 0) {
+                if (lod == 0 && surfaceKind < 2) {
                     draw({left0, left1, leftInner1, leftInner0});
                     draw({rightInner0, rightInner1, right1, right0});
                 } else draw({left0, left1, right1, right0});

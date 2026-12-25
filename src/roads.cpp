@@ -319,7 +319,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
 
                                                                                              
     for (std::size_t h = 1; h < hoods.size(); ++h) {
-        if (!hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
+        if (hoods[h].town != 0 || !hoods[h].suburb || verts[h].empty() || ringed[h]) continue;
         const glm::dvec2 a = nearestPoint(ring, hoods[h].centre), b = nearestPoint(verts[h], a);
         net.roads.push_back({RoadKind::Arterial, kArterialWidth, 0.0, -1, false, {a, b}});
     }
@@ -334,7 +334,7 @@ RoadNet buildRoads(const terrain::Island& island, const std::vector<Neighbourhoo
     std::vector<bool> seeded(towns.size() + 1, false);
     seeded[0] = true;
     for (int h = 1; h < int(hoods.size()); ++h) {
-        if (verts[std::size_t(h)].empty() || hoods[std::size_t(h)].suburb) continue;
+        if (verts[std::size_t(h)].empty() || (hoods[std::size_t(h)].suburb && hoods[std::size_t(h)].town == 0)) continue;
         const std::size_t t = std::size_t(hoods[std::size_t(h)].town);
         if (t < seeded.size() && !seeded[t]) seeded[t] = true, joined.push_back(h);
         else waiting.push_back(h);

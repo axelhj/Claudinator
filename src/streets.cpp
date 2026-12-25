@@ -1,8 +1,3 @@
-                                                                                          
-                                                                                               
-                                                                                            
-                                                                                             
-                                                                                
 #include "roads.hpp"
 #include "rng.hpp"
 
@@ -61,7 +56,6 @@ struct Ctx {
         const Region g = regionAt(island, hoods, p);
         if (g.hood != hood || g.green) return false;
         if (hood != 0) return true;
-                                                                                            
         const double r = glm::length(p - grid::kTownCentre);
         const double deg = std::clamp(ringDegrees(island, p), kRingArc0, kRingArc1);
         return r >= kPlazaClear && r < ringRadius(island, hoods, deg) - kRingInside;
@@ -73,7 +67,6 @@ struct Hit {
     glm::dvec2 at;
 };
 
-                                                                                
 std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec2 q, bool fresh) {
     std::optional<Hit> best;
     double bestT = 2.0;
@@ -87,7 +80,6 @@ std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec
     return best;
 }
 
-                                                                                    
 glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     for (const std::size_t k : {seg, seg + 1})
         if (glm::length(road.pts[k] - at) < 2.0) return road.pts[k];
@@ -95,8 +87,6 @@ glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     return at;
 }
 
-                                                                                              
-                                                                                      
 constexpr double kStreetGrade = 0.07;
 double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     constexpr double e = 6.0;
@@ -112,7 +102,6 @@ double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     return std::atan2(d.y, d.x);
 }
 
-                                                                                               
 Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& st,
           RoadKind kind, double drift) {
     Road road{kind, st.width, st.sidewalk, c.hood, false, {start}};
@@ -122,14 +111,14 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     while (len < maxLen && !joined) {
         turn = std::clamp(turn * 0.8 + c.r.uniform(-1.0f, 1.0f) * drift, -2.0 * drift, 2.0 * drift);
         heading += turn;
-        if (c.hoods[std::size_t(c.hood)].town > 0) heading = contour(c.island, p, heading);
+        const auto& place = c.hoods[std::size_t(c.hood)];
+        if (place.town > 0 || place.village || place.suburb) heading = contour(c.island, p, heading);
         const glm::dvec2 q = p + kStep * glm::dvec2(std::cos(heading), std::sin(heading));
         if (const auto hit = crossing(c.streets, p, q, len == 0.0)) {
             road.pts.push_back(insertPoint(c.streets[hit->road], hit->seg, hit->at));
             joined = true;
             break;
         }
-                                                                                             
         const auto joinNear = [&] {
             std::optional<Hit> near;
             double nearD = kJoin;
@@ -160,7 +149,6 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     return road;
 }
 
-                                                                    
 void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
     const std::vector<glm::dvec2> pts = c.streets[i].pts;                                
     double arc = 0.0, next = c.r.uniform(0.4f, 0.9f) * st.spacing0;
@@ -176,7 +164,16 @@ void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
             if (s != first && !both) break;
             const double h = heading + s * (kPi * 0.5 + c.r.uniform(-0.4f, 0.4f));
             const double len = c.r.uniform(float(st.length0), float(st.length1)) * (gen ? 0.6 : 1.0);
-            Road b = grow(c, pts[k], h, len, st, RoadKind::Street, st.drift);
+            Style branch = st;
+            const auto& hood = c.hoods[std::size_t(c.hood)];
+            if (hood.suburb || hood.village) {
+                Rng detail(rng::hash(c.island.seed(),c.hood,i,k,gen,int(s)));
+                const double factor = gen ? .72 : detail.uniform(.8f,.98f);
+                branch.width = std::max(5.2,st.width*factor);
+                branch.sidewalk = std::max(1.15,st.sidewalk*factor);
+                if (gen || hood.village || hood.town > 0) branch.drift *= detail.uniform(1.15f,1.8f);
+            }
+            Road b = grow(c, pts[k], h, len, branch, RoadKind::Street, branch.drift);
             if (b.pts.empty()) continue;
             c.streets.push_back(std::move(b));
             if (gen == 0 && c.r.chance(st.sub)) branchOff(c, c.streets.size() - 1, gen + 1, st);
@@ -184,14 +181,11 @@ void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
     }
 }
 
-                                                                                             
-                                      
 struct GridStyle {
     float block0, block1, pitch0, pitch1;
     double width, sidewalk, extent;
 };
 
-                                                                                   
 std::vector<double> gridLines(Rng& r, const GridStyle& g) {
     const double h = r.uniform(g.block0, g.block1) * 0.5;
     std::vector<double> o{-h, h};
@@ -200,8 +194,6 @@ std::vector<double> gridLines(Rng& r, const GridStyle& g) {
     return o;
 }
 
-                                                                                               
-                                                                         
 template <typename Inside>
 std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array<glm::dvec2, 4>* middle = nullptr,
                            bool* hasMiddle = nullptr) {
@@ -224,7 +216,6 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
         const glm::dvec2 mid = (pos[at(i, j)] + pos[at(i2, j2)]) * 0.5;
         return inside(mid) && c.ok(mid);
     };
-                                    
     int best = -1;
     std::size_t bestSize = 0;
     for (std::size_t s = 0; s < pos.size(); ++s) {
@@ -258,7 +249,6 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
         *hasMiddle = live(i, j, true) && live(i, j + 1, true) && live(i, j, false) && live(i + 1, j, false);
         *middle = {pos[at(i, j)], pos[at(i + 1, j)], pos[at(i + 1, j + 1)], pos[at(i, j + 1)]};
     }
-                                                                                
     for (const bool alongU : {true, false})
         for (int a = 0; a < (alongU ? nv : nu); ++a) {
             Road road{alongU ? RoadKind::Collector : RoadKind::Street, g.width, g.sidewalk, c.hood, false, {}};
@@ -275,10 +265,6 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
     return out;
 }
 
-                                                                                            
-                                                                                              
-                                                                                            
-                                                                                             
 std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
     Road& col = c.streets[0];
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
@@ -319,7 +305,6 @@ std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
                         room = segmentDistance(q, col.pts[k - 1], col.pts[k]) > hw + 0.5;
                 }
             if (!room) continue;
-                                                                    
             const glm::dvec2 a1 = insertPoint(col, segAt(t + legs), p1), a0 = insertPoint(col, segAt(t - legs), p0);
             const glm::dvec2 b0 = mid - dir * legs + side * D, b1 = mid + dir * legs + side * D;
             for (const std::vector<glm::dvec2>& pts : {std::vector{a0, b0}, std::vector{b0, b1}, std::vector{b1, a1}})
@@ -338,9 +323,6 @@ std::optional<SquareSite> squareOnCollector(Ctx& c, const Style& st) {
     return std::nullopt;
 }
 
-                                                                                               
-                                                                                       
-                                                                               
 std::vector<Road> centreStreets(Ctx& c, const Style& st, std::optional<SquareSite>& square) {
     const Neighbourhood& h = c.hoods[std::size_t(c.hood)];
     std::array<glm::dvec2, 4> block;
@@ -396,7 +378,6 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
                    : styleOf(h.zone, h.village, h.dense);
     const bool squared = (h.zone == grid::Zone::Residential || h.zone == grid::Zone::Office) && !h.suburb && !h.village;
     if (h.centreReach > 0.0) return centreStreets(c, st, square);
-                                                                                   
     const double heading = h.angle + c.r.uniform(-0.2f, 0.2f);
     Road a = grow(c, h.centre, heading, h.reach * 1.6, st, RoadKind::Collector, st.drift * 0.6);
     if (!a.pts.empty()) c.streets.push_back(a);

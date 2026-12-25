@@ -18,10 +18,10 @@ constexpr double kRouteClear = 800.0;
 constexpr double kTownClear = 1500.0;                                               
 
                                                                              
-bool gentle(const terrain::Island& island, glm::dvec2 p, double span, double rise) {
+bool gentle(const terrain::Island& island, glm::dvec2 p, double span, double rise, double altitude = 90.) {
     const terrain::Sample s = island.sample(p);
     if (island.massif().reserves(p, span) || island.reservesWater(p, 32.0) ||
-        s.shore < 350.0 || s.height < 3.0 || s.height > 90.0) return false;
+        s.shore < 350.0 || s.height < 3.0 || s.height > altitude) return false;
     if (s.weight[std::size_t(terrain::Landscape::Mountains)] > 0.25) return false;
     for (int k = 0; k < 8; ++k) {
         const double a = k * kPi / 4.0;
@@ -157,7 +157,9 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             Neighbourhood o = h;
             o.centre = p + out * glm::dvec2(std::cos(a), std::sin(a));
                                                                                        
-            if (hoodDistance(hoods, o.centre) < (twin ? 600.0 : city ? out - 1.0 : kHoodSpacing) || !gentle(island, o.centre, 90.0, twin && k == 0 ? 30.0 : city ? 16.0 : 7.0)) continue;
+            const double rise = twin && k == 0 ? 30.0 : city ? 16.0 : regional ? 12.0 : 7.0;
+            if (hoodDistance(hoods, o.centre) < (twin ? 600.0 : city ? out - 1.0 : kHoodSpacing) ||
+                !gentle(island, o.centre, 90.0, rise, regional ? 155. : 90.)) continue;
             o.angle = double(r.below(6)) * kStep;
             o.reach = 330.0;
             o.centreReach = 0.0;
@@ -180,7 +182,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             bool apart = glm::length(c.pos - grid::kTownCentre) >= (city ? kCityMin : 0.0);
             for (std::size_t t = 1; t < towns.size() && apart; ++t) apart = glm::length(c.pos - towns[t].centre) >= spacing;
             if (!apart || hoodDistance(hoods, c.pos) < (village ? kVillageSpacing * 0.6 : city ? 2.0 * kTownClear : kTownClear) ||
-                !gentle(island, c.pos, village ? 110.0 : city ? 220.0 : 150.0, city ? 12.0 : 9.0) ||
+                !gentle(island, c.pos, village ? 110.0 : city ? 220.0 : 150.0,
+                        regional ? (city ? 18.0 : village ? 15.0 : 14.0) : (city ? 12.0 : 9.0), regional ? 155. : 90.) ||
                 routeDistance(towns, c.pos) < (village ? kRouteClear * 0.6 : kRouteClear))
                 continue;
             if (!found(c.pos, far, kind, false)) continue;
@@ -210,6 +213,12 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Residential || nb.suburb || nb.village || nb.centreReach > 0.0) continue;
         const bool city = nb.town > 0 && towns[std::size_t(nb.town)].city;
+        // Expand residential outskirts once the intercity corridors have been chosen.
+        if (regional && nb.town > 0 && rng::hash(island.seed(), nb.town, h) % 3 != 0) {
+            nb.suburb = true;
+            nb.reach += 55.0 + double(rng::hash(island.seed(), h, nb.town) % 108);
+            continue;
+        }
         nb.dense = rng::hash(island.seed(), 0xDE45, h) % 100 < (city ? 50u : 25u);
     }
 

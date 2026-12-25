@@ -25,16 +25,12 @@ static void addDistantTower(MeshBuilder& m, const HighRiseParams& tower) {
         m.box({c.x, y + h + crown * .5f, c.y}, {r.x, crown * .5f, r.y}, kNoBottom);
         return y + h;
     };
-    float base = 0.0f;
-    if (tower.podium) base = block(tower.box, tower.podiumFacade, base, .35f);
-    FacadeSpec floor = tower.tower;
-    floor.floors = tower.floors;
-    floor.groundHeight = tower.podium ? floor.floorHeight : 5.0f;
-    floor.seed = rng::hash(tower.seed, 10);
-    const auto shaft = tower.podium ? tower.box.inset(tower.towerInset) : tower.box;
-    const auto& walls = tower.tower;
-    block(shaft, floor, base, tower.crown == Crown::Flat ? .7f :
-          std::min(tower.crownHeight, 2.0f * walls.floorHeight));
+    const auto sections = highRiseSections(tower);
+    for (const auto& s : sections) {
+        const float crown = &s != &sections.back() ? .35f : tower.crown == Crown::Flat ? .7f :
+                            std::min(tower.crownHeight,2.f*s.facade.floorHeight);
+        block(s.box,s.facade,s.base,crown);
+    }
 }
 
 void addDistantBuilding(MeshBuilder& m, const Placement& p) {

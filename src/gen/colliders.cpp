@@ -128,6 +128,11 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         porches.insert(porches.end(), b.begin() + 1, b.end());
     }
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());
+    for (const auto& p : buildings)
+        for (int i = 0; i < p.entry.count; ++i) {
+            const auto b = p.entry.step(i);
+            c.boxes.push_back(placeBox(p,b.min,b.max));
+        }
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);

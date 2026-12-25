@@ -38,7 +38,7 @@ TEST_CASE("streets: inside their neighbourhood, not a grid, some cul-de-sacs") {
             const glm::dvec2 mid = (r.pts[i - 1] + r.pts[i]) * 0.5;
             if (r.hood > 0 && (onRing(r.pts[i - 1]) || onRing(r.pts[i]))) continue;                       
             const Region g = plan.region(mid);
-            CHECK(g.hood == r.hood);
+            CHECK_MESSAGE(g.hood == r.hood, "segment midpoint ", mid.x, ", ", mid.y, " at index ", i);
             if (r.hood == 0) CHECK(glm::length(mid) >= kPlazaClear - 1.0);
         }
     }

@@ -192,7 +192,7 @@ District settlementDistrict(const Plan& plan, glm::ivec2 cell) {
     const double trade = noise::fbm(rng::hash(plan.seed(), 0x7ADE), at / 23500.0, 3);
     if (chance > .045f + .095f * std::clamp(trade + .5, 0.0, 1.0) ||
         !plan.bounds().contains(grid::cellAt(at.x, at.y)) || land.shore(at) < 550.0 ||
-        slopeAt(land, at) > .10 || hoodAt(land, plan.hoods(), at).hood >= 0 ||
+        slopeAt(land, at) > .15 || hoodAt(land, plan.hoods(), at).hood >= 0 ||
         plan.onAirfield(at, 560.0) || plan.onHarbour(at, 440.0) || plan.nearRail(at, 440.0))
         return District::Rural;
     constexpr std::array types{District::Farmstead, District::Suburb, District::Upscale,
@@ -268,7 +268,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 const double jx = r.uniform(0.39f, 0.61f), jz = r.uniform(0.39f, 0.61f);
                 const glm::dvec2 p = lo + pitch * glm::dvec2(x + jx, z + jz);
                 if ((park && park->coverage(p) > 0.35f) || (district && metro.builtCoverage(p) < .15f)) continue;
-                if (land.shore(p) < 180.0 || slopeAt(land, p) > 0.14 || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
+                if (land.shore(p) < 180.0 || slopeAt(land, p) > (zone == grid::Zone::Residential ? kMaxBuildSlope : .14) || plan.onAirfield(p, 200) || plan.onHarbour(p, 180) ||
                     plan.nearRail(p, 180) || hoodAt(land, plan.hoods(), p).hood >= 0) continue;
                 Neighbourhood hood;
                 hood.centre = p;
@@ -280,6 +280,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.dense = use == District::InnerResidential;
                 hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;
+                if (hood.suburb) hood.reach *= 1.06 + .2*double(rng::hash(salt,x,z)%101)/100.;
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }

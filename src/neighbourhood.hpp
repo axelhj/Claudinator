@@ -26,7 +26,7 @@ namespace town {
 inline constexpr double kHoodSpacing = 600.0;                                              
 inline constexpr double kDowntownSpacing = 820.0;                                                 
 inline constexpr double kGreenbelt = 22.0;                                      
-inline constexpr double kMaxBuildSlope = 0.14;                                         
+inline constexpr double kMaxBuildSlope = 0.18;
 inline constexpr double kBeachBelt = 60.0;                                              
 inline constexpr double kDowntownReach = 380.0;                                             
 inline constexpr double kRingMinRadius = 330.0, kRingMaxRadius = 650.0;

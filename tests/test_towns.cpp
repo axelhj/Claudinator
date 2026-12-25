@@ -1,5 +1,8 @@
 #include "route.hpp"
 #include "shared_plan.hpp"
+#include "road_components.hpp"
+#include <map>
+#include <set>
 
 #include <doctest.h>
 
@@ -288,6 +291,31 @@ TEST_CASE("airfields: the home strip, regional strips and bases are level, clear
             CAPTURE(a.centre.y);
             CHECK(across == 0);
             CHECK(reached);
+        }
+    }
+}
+
+TEST_CASE("every town road network reaches another settlement or an airport" * doctest::test_suite("full")) {
+    for (const auto seed : {42ull, 7ull}) {
+        const auto& plan = planOf(seed);
+        const auto& roads = plan.roads().roads;
+        town::RoadComponents network(plan.roads());
+        std::set<std::size_t> airports;
+        for (const auto& field : plan.airfields())
+            if (const auto root = network.rootAt(field.gate())) airports.insert(*root);
+        std::map<std::size_t, std::set<int>> towns;
+        std::set<int> served;
+        for (std::size_t i = 0; i < roads.size(); ++i) {
+            const auto& road = roads[i];
+            if (road.hood < 0 || road.town < 0) continue;
+            towns[network.root(i)].insert(road.town);
+            served.insert(road.town);
+        }
+        CAPTURE(seed);
+        CHECK(served.size() == plan.towns().size());
+        for (const auto& [root, places] : towns) {
+            CAPTURE(*places.begin());
+            CHECK((places.size() > 1 || airports.contains(root)));
         }
     }
 }

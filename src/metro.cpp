@@ -215,7 +215,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
                                                                                  
                 if (use == District::Suburb && distance > metro.radius * 0.6) {
                     const double open = noise::fbm(openSeed, p / 6800.0, 2);
-                    if (open + 1.4 * steep > 0.24) continue;
+                    if (open + .48 * steep > .29) continue;
                 }
                 out.districts_.insert_or_assign(grid::pack(x, z), DistrictTile{cell, i, use});
             }

@@ -79,7 +79,10 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     p.podium = r.chance(0.65f);
     p.towerInset = p.podium ? r.uniform(1.5f, 3.0f) : 0.0f;
     p.floors = r.range(9, 22);
+    const auto form = rng::hash(p.seed,0xA110)%6;
+    if (form == 0 && std::min(p.box.size().x,p.box.size().y) > 18.f) p.floors += 11;
     p.tiers = r.range(1, 3);
+    if (form == 1 || form == 2) p.tiers = 3;
     p.setback = r.uniform(1.5f, 3.0f);
 
     FacadeSpec& pf = p.podiumFacade;
@@ -162,6 +165,12 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
         sections.push_back({tb, f, y});
         y += facadeHeight(f);
         tb = tb.inset(p.setback);
+        const auto style = rng::hash(p.seed,0xA110)%6;
+        if (style == 1 || style == 2) {
+            const glm::vec2 shift = style == 1 ? glm::vec2(.65f,0) : glm::vec2(-.5f,.5f);
+            tb.min += p.setback*shift;
+            tb.max += p.setback*shift;
+        }
     }
     return sections;
 }
@@ -172,8 +181,17 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
         const auto& section = sections[i];
         facadeAround(m, section.box, section.facade, p.front, lod, section.base);
         const float top = section.base + facadeHeight(section.facade);
+        if (lod < 2 && rng::hash(p.seed,0xA110)%3 == 0) {
+            m.surface = {Material::Aluminum,{.48f,.5f,.55f}};
+            const auto& box = section.box;
+            for (float x : {box.min.x,box.max.x}) for (float z : {box.min.y,box.max.y})
+                m.box({x,(section.base+top)*.5f,z},{.185f,(top-section.base)*.5f,.185f},kNoBottom);
+            for (float y = section.base+section.facade.groundHeight; y < top-.5f; y += 4*section.facade.floorHeight)
+                m.trimBand(box.min,box.max,y-.24f,y,.28f);
+        }
         if (i + 1 == sections.size()) crown(m, p, section.box, top, lod);
-        else flatRoof(m, section.box, top, p.podium && i == 0 ? 0.9f : 0.6f, section.facade.wall, lod);
+        else flatRoof(m, section.box, top, p.podium && i == 0 ? 0.9f : 0.6f,
+                      section.facade.wall, lod, &sections[i + 1].box);
     }
 }
 

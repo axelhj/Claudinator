@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/hillside.hpp"
 #include "gen/colliders.hpp"
 #include "gen/vegetation.hpp"
 #include "shared_plan.hpp"
@@ -8,6 +9,22 @@
 #include <cmath>
 
 using namespace gen;
+
+TEST_CASE("a hillside front stair joins the threshold to the ground within the plot") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) { return 45.0 - .06 * p.y; });
+    Placement p;
+    p.type = BuildingType::Villa;
+    p.lot = {{-12, -15}, {12, 15}};
+    p.seed = 42;
+    p.base = 46.4f;
+    REQUIRE(fitEntrance(land, {0, 0}, p, 16.f));
+    REQUIRE(p.entry.count >= 2);
+    const auto last = p.entry.step(p.entry.count - 1);
+    CHECK(last.max.z <= 16.25f);
+    CHECK(p.entry.rise <= .31f);
+    CHECK(last.max.y + p.base - land.ground({last.max.x, last.max.z}) == doctest::Approx(p.entry.rise).epsilon(.0001));
+}
 
 TEST_CASE("benches: on wide sidewalks and in parks downtown, off the carriageways, each with a collider" * doctest::test_suite("full")) {
     const town::Plan& plan = planOf(42);

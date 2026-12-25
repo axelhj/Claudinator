@@ -133,6 +133,21 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const Surface parapetWall = p.style == OfficeStyle::Curtain
                                     ? Surface{Material::Aluminum, {0.7f, 0.72f, 0.74f}}
                                     : f.wall;
+    const auto variant = rng::hash(p.seed,0xC055)%4;
+    if (lod < 2 && p.style != OfficeStyle::Loft) {
+        m.surface = {Material::Aluminum,variant == 1 ? glm::vec3(.23f,.27f,.3f) : glm::vec3(.81f,.77f,.68f)};
+        if (variant == 0 || variant == 1)
+            for (float y = f.groundHeight; y < H-.5f; y += f.floorHeight)
+                m.trimBand(p.box.min,p.box.max,y-.16f,y+.06f,variant ? .27f : .45f);
+        if (variant == 2)
+            for (const auto& w : footprintWalls(p.box.min,p.box.max,0)) {
+                const auto bays = repeatAlong(w.width-2.f*f.corner,f.bay);
+                for (int i = 1; i < bays.count; i += 2) {
+                    const float x = f.corner+i*bays.step;
+                    m.block(w.frame,{{x-.08f,f.groundHeight},{x+.08f,H+.24f}},.01f,.43f);
+                }
+            }
+    }
     const bool access = accessibleRoof(p);
     const auto stairs = stairFootprint(p.box, false, p.seed);
     flatRoof(m, p.box, H, p.parapet, parapetWall, lod, access ? &stairs : nullptr);
