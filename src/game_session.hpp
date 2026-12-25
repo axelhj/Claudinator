@@ -96,7 +96,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     const std::string_view name = view.name;
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
-    if (name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb")
+    if (name=="landmark" || name=="estate" ||
+        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb")
         return views::settlementView(view,game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
@@ -177,32 +178,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         at.pos = {float(from.x), 1200.0f, float(from.y)};
         at.target = {float(to.x), 180.0f, float(to.y)};
     }
-    if (name == "doorway" || name == "house-doorway") {
-        std::optional<gen::InteriorPlan> nearest;
-        double best = 1e9;
-        const glm::dvec2 anchor(view.pos.x, view.pos.z);
-        const auto centre = grid::cellAt(anchor.x, anchor.y);
-        for (int z = -1; z <= 1; ++z)
-            for (int x = -1; x <= 1; ++x) {
-                const grid::CellCoord cell{centre.x + x, centre.z + z};
-                for (const auto& building : gen::planCell(game.world.plan(), cell)) {
-                    const bool house = building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa;
-                    const bool office = building.type == gen::BuildingType::Office || building.type == gen::BuildingType::Loft;
-                    if (!(name == "house-doorway" ? house : office)) continue;
-                    auto p = gen::interiorPlan(building, grid::cellOrigin(cell));
-                    if (!p) continue;
-                    const double d = glm::distance(anchor, glm::dvec2(p->origin.x, p->origin.z));
-                    if (d < best) nearest = std::move(p), best = d;
-                }
-            }
-        if (nearest) {
-            const auto pose = [&](float offset) {
-                const auto p = nearest->world(nearest->door + glm::vec3(0, 1.65f, offset));
-                return glm::vec3(float(p.x), float(p.y - game.world.island().ground({p.x, p.z})), float(p.z));
-            };
-            at.pos = pose(1.35f), at.target = pose(-1.5f);
-        }
-    }
+    if (name=="lift-lobby" || name=="house-stairs" || name=="doorway" || name=="house-doorway")
+        return views::entranceView(view,game.world.plan());
     const auto& plan = game.world.plan();
     if (name == "showcase-shops" && plan.showcase() == town::Showcase::Industry)
         return showcaseShopView(plan, view);
@@ -365,6 +342,21 @@ inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& 
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
     if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
     const auto& p = *play.interior();
+    if (opt.view=="lift-lobby" && p.shaft) {
+        const auto a=p.liftAt(0);
+        camera.place(p.world(a+glm::vec3(1.95f,1.58f,2.1f)));
+        camera.lookAt(p.world(a+glm::vec3(0,1.5f,-1.f)));
+        return;
+    }
+    if (opt.view=="house-stairs" && p.stairs) {
+        const auto& s=*p.stairs;
+        const float side=s.centre().x<p.floors.front().bounds.centre().x ? 1.f : -1.f;
+        const float x=p.switchback ? s.min.x+s.size().x*.25f : s.centre().x;
+        const float z=p.reverse ? s.max.y : s.min.y, sign=p.reverse ? -1.f : 1.f;
+        camera.place(p.world({x+side*.36f,p.door.y+1.6f,z-sign*1.22f}));
+        camera.lookAt(p.world({x,p.door.y+1.44f,z+sign*2.35f}));
+        return;
+    }
     const auto& b = p.floors.front().bounds;
     const glm::vec3 at(p.world({glm::mix(b.min.x, b.max.x, .19f), p.door.y + 1.8f,
                                glm::mix(b.min.y, b.max.y, .24f)}));

@@ -21,8 +21,13 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
+    {"lift-lobby",{}, {},65.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
+    {"port-city",{}, {},56.f}, {"port-terminal",{}, {},58.f},
+    {"distant-town",{}, {},55.f}, {"distant-airport",{}, {},55.f},
     {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},
     {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f},
+    {"estate",{}, {},58.f}, {"landmark",{}, {},65.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
     {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},
     {"showcase-farms", {-800.0f, 105.0f, 850.0f}, {290.0f, 44.0f, -560.0f}, 63.0f},

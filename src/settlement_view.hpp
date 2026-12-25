@@ -1,7 +1,41 @@
 #pragma once
 #include "views.hpp"
+#include "gen/parking.hpp"
+#include "gen/interior.hpp"
 
 namespace views {
+inline View entranceView(View view, const town::Plan& plan) {
+    auto at=view;
+    const std::string_view name=view.name;
+    std::optional<gen::InteriorPlan> nearest;
+    double best = 1e9;
+    const glm::dvec2 anchor(view.pos.x, view.pos.z);
+    const auto centre = grid::cellAt(anchor.x, anchor.y);
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x) {
+            const grid::CellCoord cell{centre.x + x, centre.z + z};
+            for (const auto& building : gen::planCell(plan, cell)) {
+                const bool house = building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa;
+                const bool office = building.type == gen::BuildingType::Office || building.type == gen::BuildingType::Loft;
+                const bool tower = building.type == gen::BuildingType::HighRise;
+                if (!(name == "lift-lobby" ? tower : name == "doorway" ? office : house)) continue;
+                auto p = gen::interiorPlan(building, grid::cellOrigin(cell));
+                if (!p || (name=="lift-lobby" && (!p->shaft || p->atrium))) continue;
+                if (name=="house-stairs" && (!p->stairs || !p->enclosed)) continue;
+                const double d = glm::distance(anchor, glm::dvec2(p->origin.x, p->origin.z));
+                if (d < best) nearest = std::move(p), best = d;
+            }
+        }
+    if (nearest) {
+        const auto pose = [&](float offset) {
+            const auto p = nearest->world(nearest->door + glm::vec3(0, 1.65f, offset));
+            return glm::vec3(float(p.x), float(p.y - plan.island().ground({p.x, p.z})), float(p.z));
+        };
+        at.pos = pose(1.35f), at.target = pose(-1.5f);
+    }
+    return at;
+}
+
 inline View settlementView(View v, const town::Plan& plan) {
     const std::string_view name=v.name;
     const auto& land=plan.island();
@@ -10,6 +44,52 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name.starts_with("auto-")) {
+        const auto model = name=="auto-classic" ? gen::Model::Executive : gen::Model::Sedan;
+        for (int z=-1;z<=1;++z) for (int x=-1;x<=1;++x) {
+            const grid::CellCoord cell{x,z};
+            const auto cars=gen::parkCars(plan,cell,gen::planCell(plan,cell));
+            for (const auto& c : cars) {
+                if (c.model!=model) continue;
+                const auto p=grid::cellOrigin(cell)+glm::dvec2(c.pos.x,c.pos.z);
+                const glm::dvec2 forward(std::sin(c.yaw),std::cos(c.yaw));
+                const auto eye=p+forward*(name=="auto-tail" ? -5.05 : 5.05)+glm::dvec2(forward.y,-forward.x)*2.25;
+                return frame(eye,p,1.17f,.78f);
+            }
+        }
+    }
+    if (name=="port-city") for (const auto& h : plan.harbours()) {
+        if (glm::length(h.shore)>900000.) return frame(h.at(590.,870.),h.at(0.,-2100.),330.f,8.f);
+    }
+    if (name=="port-terminal") for (const auto& a : plan.airfields()) {
+        if (a.length>=3000.) return frame(a.at(58.,-14.),a.at(-14.,122.),32.f,7.f);
+    }
+    if (name=="distant-town" || name=="distant-airport") {
+        glm::dvec2 p(0.);
+        const auto farther = [&](glm::dvec2 q) { if (glm::length(q)>glm::length(p)) p=q; };
+        if (name=="distant-town") {
+            for (const auto& t : plan.towns()) if (t.village) farther(t.centre);
+            return frame(p+glm::dvec2(-143,135),p,56.f,5.f);
+        }
+        for (const auto& a : plan.airfields()) farther(a.centre);
+        return frame(p+glm::dvec2(520,540),p,220.f,5.f);
+    }
+    if (name=="estate" || name=="landmark") {
+        const bool tower = name=="landmark";
+        for (const auto& plot : plan.plots()) {
+            if (plot.size.x<34 || plot.size.y<34) continue;
+            const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
+            for (const auto& b : gen::planCell(plan,cell)) {
+                if (b.plot!=int(&plot-plan.plots().data()) || b.fuel ||
+                    b.type!=(tower ? gen::BuildingType::HighRise : gen::BuildingType::Villa)) continue;
+                const auto size = b.footprint.size();
+                if (size.x*size.y < (tower ? 1100.f : 300.f)) continue;
+                const auto eye=plot.centre+plot.front*(tower?128.:36.)+plot.right()*(tower?81.:13.);
+                return frame(eye,plot.centre,tower?134.f:9.f,tower?75.f:3.f);
+            }
+        }
+        return v;
+    }
     if (name=="parcels") {
         // Find a group of real crop meshes, including patches cut by roads or water.
         const auto start=grid::cellAt(v.pos.x,v.pos.z);
