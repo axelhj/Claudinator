@@ -85,6 +85,11 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
             m.block(w.frame, {{0, 0}, {w.width, kPlinth}}, 0.0f, 0.06f, kFront | kTop);
         }
     }
+    constexpr glm::vec3 livery[]={{1.f,.46f,.075f},{.025f,.5f,.64f},{.82f,.12f,.064f},{.12f,.27f,.63f}};
+    const auto stripe=livery[p.seed%4];
+    m.surface={Material::TrimPaint,stripe};
+    for (const Wall& w : walls)
+        m.face(w.frame, {{0,p.height-1.42f},{w.width,p.height-.72f}},.038f);
     flatRoof(m, p.hall, p.height, 0.7f, p.cladding, lod);
 
     if (lod == 2) {
@@ -96,7 +101,29 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
         m.surface = {Material::Aluminum, {0.3f, 0.3f, 0.32f}};                          
         m.block(f, {{doorX.front() - 2.2f, cellTop + 0.1f}, {doorX.back() + 2.2f, cellTop + 0.3f}}, 0.0f, 2.0f);
         if (lod == 0) {
+            int bay=0;
             for (const float x : doorX) {
+                ++bay;
+                m.surface={Material::TrimPaint,{1.f,.65f,.06f}};
+                for (float side : {-1.f,1.f}) {
+                    const float edge=x+1.62f*side;
+                    m.block(f,{{edge-.085f,0},{edge+.085f,1.43f}},.28f,.47f);
+                    m.surface={Material::TrimPaint,{.06f,.06f,.07f}};
+                    m.face(f,{{edge-.085f,.81f},{edge+.085f,1.f}},.48f);
+                    m.surface={Material::TrimPaint,{1.f,.65f,.06f}};
+                }
+                // High-contrast bay numbers above the canopy lip.
+                m.surface={Material::TrimPaint,stripe};
+                m.block(f,{{x-.44f,cellTop+.1f},{x+.44f,cellTop+1.f}},1.94f,2.025f);
+                constexpr int digits[]={0,6,91,79,102};
+                constexpr float offsets[][2]={{0,.3f},{.16f,.15f},{.16f,-.15f},{0,-.3f},
+                                               {-.16f,-.15f},{-.16f,.15f},{0,0}};
+                m.surface={Material::TrimPaint,{1.27f,1.27f,1.19f}};
+                for (int k=0;k<7;++k) if (digits[bay] & (1<<k)) {
+                    const glm::vec2 c(x+offsets[k][0],cellTop+.55f+offsets[k][1]);
+                    const glm::vec2 half=k%3==0 ? glm::vec2(.15f,.042f) : glm::vec2(.042f,.14f);
+                    m.face(f,{c-half,c+half},2.038f);
+                }
                 m.surface = {Material::Asphalt, {0.5f, 0.5f, 0.5f}};                   
                 m.block(f, {{x - 1.35f, 0.7f}, {x - 1.1f, 1.15f}}, 0.06f, 0.2f);
                 m.block(f, {{x + 1.1f, 0.7f}, {x + 1.35f, 1.15f}}, 0.06f, 0.2f);

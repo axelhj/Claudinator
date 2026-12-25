@@ -1,4 +1,5 @@
 #include "gen/building.hpp"
+#include "gen/house_finish.hpp"
 
 #include <array>
 #include <cmath>
@@ -145,8 +146,15 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         default: p.type = BuildingType::Office, p.office = randomOffice(r, lot, front, seed); break;
     }
     switch (type) {
-        case BuildingType::Victorian: sizeOpenings(p.victorian.facade); break;
-        case BuildingType::Villa: sizeOpenings(p.villa.facade); break;
+        case BuildingType::Victorian:
+            sizeOpenings(p.victorian.facade);
+            houseFinish(p.victorian.facade,p.victorian.roofSurface,seed);
+            if (seed%4==0) p.victorian.pitch*=.63f;
+            break;
+        case BuildingType::Villa:
+            sizeOpenings(p.villa.facade);
+            if (p.villa.pitch>0.f) houseFinish(p.villa.facade,p.villa.roof,seed);
+            break;
         case BuildingType::HighRise:
             sizeOpenings(p.highRise.podiumFacade);
             sizeOpenings(p.highRise.tower);

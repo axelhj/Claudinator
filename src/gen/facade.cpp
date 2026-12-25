@@ -1,4 +1,5 @@
 #include "gen/facade.hpp"
+#include "gen/house_finish.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -111,12 +112,16 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     const bool front = face == 0;
 
                                               
-    m.surface = s.groundWall;
-    m.face(f, {{0, 0}, {c, gh}});
-    m.face(f, {{w - c, 0}, {w, gh}});
+    const bool continuous = lod >= 2 && s.groundWall.material == s.wall.material && s.groundWall.tint == s.wall.tint;
+    if (!continuous) {
+        m.surface = s.groundWall;
+        m.face(f, {{0, 0}, {c, gh}});
+        m.face(f, {{w - c, 0}, {w, gh}});
+    }
+    const float start = continuous ? 0.f : gh;
     m.surface = s.wall;
-    m.face(f, {{0, gh}, {c, H}});
-    m.face(f, {{w - c, gh}, {w, H}});
+    m.face(f, {{0, start}, {c, H}});
+    m.face(f, {{w - c, start}, {w, H}});
 
     if (lod >= 2) {
         const unsigned variant = unsigned(rng::hash(s.seed, face)) & 3u;
@@ -161,6 +166,8 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             const std::uint32_t id = windowId(rng::hash(s.seed, face, floor, i), spec.glass);
             if (spec.kind == WindowKind::Bay) addBay(m, f, cell, spec, wallS, spec.trimSurface, id, modLod);
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
+            if (spec.glass==Glass::Home && s.floors<=3 && (front || face==2))
+                windowGarden(m,f,cell,spec,rng::hash(s.seed,face,floor,i,0xB100),lod);
         }
     }
     if (strips && lod == 0 && s.a.kind == WindowKind::CurtainWall && s.floors > 1) {

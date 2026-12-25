@@ -175,9 +175,11 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
         const glm::vec2 pc = roof.min + ph + (rs - 2.0f * ph) * glm::vec2(r.uniform(), r.uniform());
         m.surface = {Material::Concrete, {0.8f, 0.8f, 0.78f}};
         m.box({pc.x, H + 1.6f, pc.y}, {ph.x, 1.6f, ph.y}, kNoBottom);
+        std::vector<std::pair<glm::vec2, glm::vec2>> occupied{{pc, ph}};
         if (p.waterTank) {
             const glm::vec2 tc = roof.min + 2.2f + (rs - 4.4f) * glm::vec2(r.uniform(), r.uniform());
             if (glm::any(glm::greaterThan(glm::abs(tc - pc), ph + 2.0f))) {
+                occupied.emplace_back(tc, glm::vec2(1.8f));
                 m.surface = {Material::Aluminum, {0.18f, 0.18f, 0.18f}};
                 for (const glm::vec2 d : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
                     m.cylinder({tc.x + d.x * 1.1f, H, tc.y + d.y * 1.1f}, 0.12f, 3.0f, lod == 0 ? 6 : 4, false);
@@ -192,7 +194,11 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
         for (int i = 0; i < p.hvac; ++i) {
             const glm::vec2 half{r.uniform(0.8f, 1.4f), r.uniform(0.6f, 1.0f)};
             const glm::vec2 c = roof.min + half + (rs - 2.0f * half) * glm::vec2(r.uniform(), r.uniform());
-            if (glm::all(glm::lessThan(glm::abs(c - pc), ph + half + 0.3f))) continue;
+            if (glm::any(glm::greaterThan(half * 2.f, rs)) ||
+                std::any_of(occupied.begin(), occupied.end(), [&](const auto& other) {
+                    return glm::all(glm::lessThan(glm::abs(c - other.first), other.second + half + .3f));
+                })) continue;
+            occupied.emplace_back(c, half);
             hvacUnit(m, c, half, H, lod);
         }
     }

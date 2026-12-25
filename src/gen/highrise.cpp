@@ -80,7 +80,8 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     p.towerInset = p.podium ? r.uniform(1.5f, 3.0f) : 0.0f;
     p.floors = r.range(9, 22);
     const auto form = rng::hash(p.seed,0xA110)%6;
-    if (form == 0 && std::min(p.box.size().x,p.box.size().y) > 18.f) p.floors += 11;
+    if (form == 0 && std::min(p.box.size().x,p.box.size().y) > 18.f) p.floors += 28;
+    if (form == 3 && std::min(p.box.size().x,p.box.size().y)>22.f) p.floors += 15;
     p.tiers = r.range(1, 3);
     if (form == 1 || form == 2) p.tiers = 3;
     p.setback = r.uniform(1.5f, 3.0f);
@@ -188,6 +189,18 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
                 m.box({x,(section.base+top)*.5f,z},{.185f,(top-section.base)*.5f,.185f},kNoBottom);
             for (float y = section.base+section.facade.groundHeight; y < top-.5f; y += 4*section.facade.floorHeight)
                 m.trimBand(box.min,box.max,y-.24f,y,.28f);
+        }
+        if (p.seed%4==2 || p.seed%4==3) {
+            const auto& box=section.box;
+            m.surface={Material::Aluminum,p.seed%2 ? glm::vec3(.87f,.52f,.23f) : glm::vec3(.12f,.25f,.34f)};
+            for (const Wall& wall : footprintWalls(box.min,box.max,section.base)) {
+                const auto& f=section.facade;
+                const auto bays=repeatAlong(wall.width-2.f*f.corner,f.bay);
+                for (int j=0; j<=bays.count; j+=2) {
+                    const float x=f.corner+j*bays.step;
+                    m.block(wall.frame,{{x-.119f,.08f},{x+.119f,top-section.base}},0,.45f);
+                }
+            }
         }
         if (i + 1 == sections.size()) crown(m, p, section.box, top, lod);
         else flatRoof(m, section.box, top, p.podium && i == 0 ? 0.9f : 0.6f,

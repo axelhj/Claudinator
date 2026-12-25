@@ -80,6 +80,7 @@ glm::dvec3 InteriorPlan::world(glm::vec3 at) const {
 }
 
 std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
+    if (p.fuel) return std::nullopt;
     const auto b = randomBuilding(p.type, p.seed, p.lot, 0);
     const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
     InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};

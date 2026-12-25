@@ -10,7 +10,12 @@
 namespace gen {
 namespace {
 
-constexpr float kGarageHeight = 2.9f, kOverhang = 0.5f;
+constexpr float kGarageHeight = 2.48f, kOverhang = 0.5f;
+
+float garageRise(const VillaParams& p) {
+    // Keep the entire roof below the eaves on a single-storey house.
+    return p.facade.floors == 1 ? .24f : std::min(.84f, .20f * p.garageWidth);
+}
 constexpr std::array<glm::vec3, 7> kPaints{{{0.86f, 0.82f, 0.72f},
                                             {0.78f, 0.8f, 0.74f},
                                             {0.76f, 0.8f, 0.84f},
@@ -152,9 +157,9 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         const float gx = (g.x0 + g.x1) * 0.5f, gz = (g.z0 + g.z1) * 0.5f;
         m.surface = f.wall;
         m.box({gx, kGarageHeight * 0.5f, gz}, {(g.x1 - g.x0) * 0.5f, kGarageHeight * 0.5f, (g.z1 - g.z0) * 0.5f},
-              kNoBottom & ~(p.garageSide > 0 ? kLeft : kRight));
+              kNoBottom & ~kTop & ~(p.garageSide > 0 ? kLeft : kRight));
         m.surface = p.roof;
-        m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, 0.45f * (g.x1 - g.x0) * 0.5f, false, 0.3f, &f.wall);
+        m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, garageRise(p), false, 0.f, &f.wall);
         m.roofTrim.reset();
         if (lod < 2) {                                             
             const Frame fr{{g.x0, 0.0f, g.z1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
@@ -205,7 +210,7 @@ Footprint villaFootprint(const VillaParams& p) {
 std::vector<LocalBox> villaBoxes(const VillaParams& p) {
     if (p.garageWidth <= 0.0f) return {};
     const Garage g = garageOf(p);
-    return {placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + 0.45f * (g.x1 - g.x0) * 0.5f, g.z1})};
+    return {placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + garageRise(p), g.z1})};
 }
 
 }                  

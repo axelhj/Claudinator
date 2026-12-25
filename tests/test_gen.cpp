@@ -1,12 +1,9 @@
-                                                                                    
 #include "gen/cell.hpp"
 #include "gen/facade.hpp"
 #include "gen/windows.hpp"
 #include "mesh_checks.hpp"
 #include "showcase_land.hpp"
-
 #include <doctest.h>
-
 using namespace gen;
 using namespace mesh_checks;
 
@@ -279,6 +276,7 @@ TEST_CASE("villa: low and modest, a garage beside the house now and then, in its
         const glm::vec2 gap = glm::max(v.box.min - gmax, gmin - v.box.max);
         CHECK(std::max(gap.x, gap.y) == doctest::Approx(0.0f).epsilon(0.01));
         CHECK(g[0].max.y < top);
+        if (v.facade.floors == 1) CHECK(g[0].max.y < v.facade.groundHeight - .1f);
     }
     CHECK(garages > 25);
     CHECK(oneFloor > 20);
