@@ -42,10 +42,9 @@ void Play::knockPlayer(glm::vec3 vel) {
     if (!player_ || !animator_ || !people_ || doll_ || cars_.driving() || boating()) return;
     const anim::Rig& rig = people_->rig(0);
     std::vector<glm::mat4> nodes = anim::globals(rig, animator_->pose());
-    const glm::mat4 at = glm::translate(glm::mat4(1.0f), player_->feet()) *
-                         glm::rotate(glm::mat4(1.0f), -player_->yaw(), glm::vec3(0, 1, 0));
+    const glm::mat4 at = glm::rotate(glm::mat4(1.0f), -player_->yaw(), glm::vec3(0, 1, 0));
     for (glm::mat4& m : nodes) m = at * m;
-    doll_ = std::make_unique<phys::Ragdoll>(world_, rig, people_->look(0).build, nodes, vel, phys::tag::kLimb);
+    doll_ = std::make_unique<phys::Ragdoll>(world_, rig, people_->look(0).build, nodes, vel, phys::tag::kLimb, player_->position());
     dollTime_ = fallPeak_ = 0.0f;
     aiming_ = false;
 }
@@ -73,7 +72,7 @@ void Play::explosions() {
                                                                       
 void Play::updateDoll(float dt) {
     if (!doll_ || health_ <= 0.0f) return;
-    const auto hips = doll_->hips();
+    const auto hips = doll_->preciseHips();
     player_->teleport(hips);
     if (hips.y < -2.f && (!plan_.bounds().contains(grid::cellAt(hips.x, hips.z)) ||
         plan_.island().shore({hips.x, hips.z}) < 0.0)) hurtPlayer(1.f);
@@ -88,15 +87,15 @@ void Play::updateDoll(float dt) {
         return;
     }
     if (!((dollTime_ > 2.5f && doll_->resting()) || dollTime_ > 7.0f)) return;
-    const glm::vec3 h = doll_->hips();
-    const float ground = world_.groundBelow(h.x, h.z, h.y + 1.0f, h.y - 3.0f);
+    const glm::dvec3 origin(hips.x, 0., hips.z);
+    const float ground = world_.groundBelow(hips.x, hips.z, hips.y + 1.0f, hips.y - 3.0f);
     glm::vec3 feet;
     float yaw = 0.0f;
-    animator_->takeOver(doll_->standFrame(ground, feet, yaw));
+    animator_->takeOver(doll_->standFrame(ground, feet, yaw, origin));
     upFront_ = !doll_->faceUp();
     getUp_ = upFront_ ? crowd::Walker::kGetUpFrontTime : crowd::Walker::kGetUpTime;
     doll_.reset();
-    player_->teleport(feet + glm::vec3(0.0f, 0.02f, 0.0f));
+    player_->teleport(origin + glm::dvec3(feet) + glm::dvec3(0., .02, 0.));
     player_->face(yaw);
     lastYaw_ = yaw;
 }

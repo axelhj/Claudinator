@@ -327,12 +327,10 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     }
     if (doll_) {                                         
         std::vector<glm::mat4> nodes;
-        doll_->nodes(nodes);
-        const glm::vec3 o = doll_->hips();
-        const glm::mat4 back = glm::translate(glm::mat4(1.0f), -o);
-        for (const anim::Joint& j : people_->rig(0).joints) joints.push_back(back * nodes[std::size_t(j.node)] * j.inverseBind);
+        feet = doll_->preciseHips();
+        doll_->nodes(nodes,feet);
+        for (const anim::Joint& j : people_->rig(0).joints) joints.push_back(nodes[std::size_t(j.node)] * j.inverseBind);
         joints.push_back(glm::mat4(0.0f));
-        feet = glm::dvec3(o);
         return true;
     }
     feet = player_->drawnPosition(world_.alpha());

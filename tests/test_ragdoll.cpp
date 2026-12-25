@@ -74,3 +74,21 @@ TEST_CASE("a long drop rotates the full body before impact") {
     CHECK(doll.fallSpeed() > 10.f);
     CHECK(nodes[anim::bone::Head][3].y < doll.hips().y);
 }
+
+TEST_CASE("a falling body keeps its joint spacing millions of metres from the origin") {
+    phys::World world;
+    const anim::Build build{anim::Sex::Male,1.8f,1.f};
+    const auto rig=anim::humanRig(build);
+    auto nodes=anim::globals(rig,anim::restPose(rig));
+    const auto head=glm::vec3(nodes[anim::bone::Head][3]);
+    const glm::dvec3 at(4100000.017,21.,-4000000.033);
+    phys::Ragdoll doll(world,rig,build,nodes,{0,-9,0},0,at);
+    doll.nodes(nodes,at);
+    CHECK(glm::distance(head,glm::vec3(nodes[anim::bone::Head][3]))<.001f);
+    doll.tumble({3.f,0.f,.65f});
+    for (int i=0;i<50;++i) world.step();
+    doll.nodes(nodes,doll.preciseHips());
+    const auto delta=glm::vec3(nodes[anim::bone::Head][3]-nodes[anim::bone::Hips][3]);
+    CHECK(glm::length(delta)>.38f);
+    CHECK(glm::length(delta)<1.2f);
+}

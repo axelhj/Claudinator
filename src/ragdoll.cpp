@@ -37,10 +37,10 @@ JPH::Mat44 toJolt(const glm::mat4& m) {
     return r;
 }
 
-glm::mat4 toGlm(const JPH::RMat44& m) {
+glm::mat4 toGlm(const JPH::RMat44& m, glm::dvec3 origin) {
     glm::mat4 r;
     for (int c = 0; c < 3; ++c) r[c] = {phys::toGlm(m.GetColumn3(c)), 0.0f};
-    r[3] = {phys::toGlm(m.GetTranslation()), 1.0f};
+    r[3] = {glm::vec3(phys::fromJoltPos(m.GetTranslation()) - origin), 1.0f};
     return r;
 }
 
@@ -89,7 +89,7 @@ std::atomic<JPH::CollisionGroup::GroupID> gNextGroup{1};
 }              
 
 Ragdoll::Ragdoll(World& world, const anim::Rig& rig, const anim::Build& build, const std::vector<glm::mat4>& nodes,
-                 glm::vec3 velocity, std::uint64_t tag)
+                 glm::vec3 velocity, std::uint64_t tag, glm::dvec3 origin)
     : world_(world), rig_(rig) {
     const auto j = anim::humanJoints(build);
     const float s = build.height / 1.8f, w = s * std::sqrt(build.girth);
@@ -144,14 +144,14 @@ Ragdoll::Ragdoll(World& world, const anim::Rig& rig, const anim::Build& build, c
     ragdoll_->AddToPhysicsSystem(JPH::EActivation::Activate);
     JPH::Mat44 pose[kParts];
     for (int i = 0; i < kParts; ++i) pose[i] = toJolt(nodes[std::size_t(kDefs[i].bone)]);
-    ragdoll_->SetPose(JPH::RVec3::sZero(), pose);
+    ragdoll_->SetPose(toJoltPos(origin), pose);
     JPH::BodyInterface& bi = world.bodies();
     for (const JPH::BodyID id : ragdoll_->GetBodyIDs()) bi.SetLinearVelocity(id, phys::toJolt(velocity));
 }
 
 Ragdoll::~Ragdoll() { ragdoll_->RemoveFromPhysicsSystem(); }
 
-void Ragdoll::nodes(std::vector<glm::mat4>& out) const {
+void Ragdoll::nodes(std::vector<glm::mat4>& out, glm::dvec3 origin) const {
     out.assign(rig_.nodes.size(), glm::mat4(1.0f));
     int driven[Count];
     std::fill(std::begin(driven), std::end(driven), -1);
@@ -160,7 +160,7 @@ void Ragdoll::nodes(std::vector<glm::mat4>& out) const {
     for (std::size_t n = 0; n < out.size(); ++n) {
         const int part = n < std::size_t(Count) ? driven[n] : -1;
         if (part >= 0) {
-            out[n] = toGlm(bi.GetWorldTransform(ragdoll_->GetBodyID(part)));
+            out[n] = toGlm(bi.GetWorldTransform(ragdoll_->GetBodyID(part)),origin);
             continue;
         }
         const int parent = rig_.nodes[n].parent;
@@ -170,8 +170,10 @@ void Ragdoll::nodes(std::vector<glm::mat4>& out) const {
     out[Root] = out[Hips] * glm::translate(glm::mat4(1.0f), -rig_.nodes[Hips].rest.t);
 }
 
-glm::vec3 Ragdoll::hips() const {
-    return phys::toGlm(world_.system().GetBodyInterfaceNoLock().GetPosition(ragdoll_->GetBodyID(0)));
+glm::vec3 Ragdoll::hips() const { return glm::vec3(preciseHips()); }
+
+glm::dvec3 Ragdoll::preciseHips() const {
+    return phys::fromJoltPos(world_.system().GetBodyInterfaceNoLock().GetPosition(ragdoll_->GetBodyID(0)));
 }
 
 bool Ragdoll::resting() const {
@@ -189,9 +191,9 @@ bool Ragdoll::faceUp() const {
     return front.GetY() > 0.0f;
 }
 
-anim::Pose Ragdoll::standFrame(float groundY, glm::vec3& feet, float& yaw) const {
+anim::Pose Ragdoll::standFrame(float groundY, glm::vec3& feet, float& yaw, glm::dvec3 origin) const {
     std::vector<glm::mat4> g;
-    nodes(g);
+    nodes(g,origin);
     const glm::vec3 hip(g[Hips][3]), head(g[Head][3]);
     glm::vec2 d(head.x - hip.x, head.z - hip.z);
     d = glm::length(d) > 1e-4f ? glm::normalize(d) : glm::vec2(0.0f, 1.0f);
@@ -232,9 +234,9 @@ void Ragdoll::push(int part, glm::vec3 impulse) {
 
 void Ragdoll::tumble(glm::vec3 omega) {
     auto& bodies = world_.bodies();
-    const auto pivot = hips();
+    const auto pivot = preciseHips();
     for (const auto id : ragdoll_->GetBodyIDs()) {
-        const auto radius = toGlm(bodies.GetCenterOfMassPosition(id)) - pivot;
+        const glm::vec3 radius(fromJoltPos(bodies.GetCenterOfMassPosition(id)) - pivot);
         bodies.SetAngularVelocity(id, toJolt(omega));
         bodies.SetLinearVelocity(id, bodies.GetLinearVelocity(id) + toJolt(glm::cross(omega, radius)));
     }

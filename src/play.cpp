@@ -247,7 +247,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const auto cameraTarget = car ? car->precisePosition(world_.alpha()) : walkPose;
     const auto cell = grid::cellOrigin(grid::cellAt(cameraTarget.x, cameraTarget.z));
     const bool walking = !car && !plane && !boat && !doll_ && !boarding() && !riding();
-    const glm::dvec3 localOrigin = walking || boat || plane || (car && !boarding()) ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
+    const glm::dvec3 localOrigin = walking || doll_ || boat || plane || (car && !boarding()) ? glm::dvec3(cell.x, 0.0, cell.y) : glm::dvec3(0);
     const glm::vec3 shift(followOrigin_ - localOrigin);
     follow_.focus += shift;
     if (carCam_.roadside) *carCam_.roadside += shift;
@@ -263,7 +263,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     if (car) follow_.update(glm::vec3(cameraTarget - localOrigin), car->velocity(), car->heading(), look, dt, cast);
     else if (boat) follow_.update(glm::vec3(walkPose - localOrigin), boat->velocity(), boat->heading(), look, dt, cast);
     else if (plane) follow_.focus = glm::vec3(walkPose - localOrigin);
-    else if (doll_) follow_.update(doll_->hips() - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
+    else if (doll_) follow_.update(glm::vec3(doll_->preciseHips() - localOrigin) - glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f), player_->yaw(), look, dt, cast);
     else if (boarding()) {
         const glm::mat4 body = cars_.driven()->body(world_.alpha());
         const boarding::Person p = board_->player();

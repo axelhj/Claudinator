@@ -95,7 +95,7 @@ bool run(const Options& opt) {
         game->play.spawn({at.x, at.y}, camera.yaw);
     } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission)) &&
                !(opt.view == "default" && game->play.spawnStarter())) {
-        glm::dvec2 at(camera.pos.x, camera.pos.z);
+        glm::dvec2 at(camera.precisePosition().x, camera.precisePosition().z);
         float yaw = camera.yaw;
         if (opt.carAction() || opt.view == "default" || opt.view == "megacity") at = Play::onSidewalk(game->world.plan(), at, yaw);
         game->play.spawn(at, yaw);
@@ -142,7 +142,7 @@ bool run(const Options& opt) {
                     if (menu.open) break;
                     if (event.key.key == SDLK_L && !event.key.repeat) showCoordinates = !showCoordinates;
                     if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))                        
-                        game->toggleMap(playing ? game->at() : glm::dvec2(camera.pos.x, camera.pos.z), !playing), captured = false;
+                        game->toggleMap(playing ? game->at() : glm::dvec2(camera.precisePosition().x, camera.precisePosition().z), !playing), captured = false;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();
@@ -334,7 +334,7 @@ bool run(const Options& opt) {
                 playing = true;
                 if (!game->play.spawnStarter()) {
                     float yaw = camera.yaw;
-                    const glm::dvec2 at = Play::onSidewalk(game->world.plan(), {camera.pos.x, camera.pos.z}, yaw);
+                    const glm::dvec2 at = Play::onSidewalk(game->world.plan(), {camera.precisePosition().x, camera.precisePosition().z}, yaw);
                     game->play.spawn(at, yaw);
                 }
                 sceneVisible = showImmediately; menu.open = false, menu.inGame = true;
