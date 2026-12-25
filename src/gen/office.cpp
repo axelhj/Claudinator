@@ -3,6 +3,7 @@
                                                                                              
 #include "gen/building.hpp"
 #include "gen/shopfront.hpp"
+#include "gen/office_roof.hpp"
 
 #include <algorithm>
 #include <array>
@@ -132,7 +133,9 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     const Surface parapetWall = p.style == OfficeStyle::Curtain
                                     ? Surface{Material::Aluminum, {0.7f, 0.72f, 0.74f}}
                                     : f.wall;
-    flatRoof(m, p.box, H, p.parapet, parapetWall, lod);
+    const bool access = accessibleRoof(p);
+    const auto stairs = stairFootprint(p.box, false, p.seed);
+    flatRoof(m, p.box, H, p.parapet, parapetWall, lod, access ? &stairs : nullptr);
     if (p.style == OfficeStyle::Loft && lod < 2) {                                        
         m.surface = {Material::Concrete, {0.78f, 0.74f, 0.66f}};
         m.trimBand(p.box.min, p.box.max, H - 0.5f, H, 0.3f);
@@ -140,34 +143,45 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     }
 
                                                                                
-    Rng r(rng::hash(p.seed, 77));
-    const Footprint roof = p.box.inset(2.5f);
-    const glm::vec2 rs = glm::max(roof.size(), glm::vec2(0.1f));
-                                                                 
-    const glm::vec2 ph{r.uniform(1.6f, 2.5f), r.uniform(1.4f, 2.0f)};
-    const glm::vec2 pc = roof.min + ph + (rs - 2.0f * ph) * glm::vec2(r.uniform(), r.uniform());
-    m.surface = {Material::Concrete, {0.8f, 0.8f, 0.78f}};
-    m.box({pc.x, H + 1.6f, pc.y}, {ph.x, 1.6f, ph.y}, kNoBottom);
-    if (p.waterTank) {                                                                      
-        const glm::vec2 tc = roof.min + 2.2f + (rs - 4.4f) * glm::vec2(r.uniform(), r.uniform());
-        if (glm::any(glm::greaterThan(glm::abs(tc - pc), ph + 2.0f))) {
-            m.surface = {Material::Aluminum, {0.18f, 0.18f, 0.18f}};
-            for (const glm::vec2 d : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
-                m.cylinder({tc.x + d.x * 1.1f, H, tc.y + d.y * 1.1f}, 0.12f, 3.0f, lod == 0 ? 6 : 4, false);
-            m.surface = {Material::Clapboard, {0.42f, 0.3f, 0.2f}};
-            m.cylinder({tc.x, H + 3.0f, tc.y}, 1.6f, 3.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6, true);
-            m.surface = {Material::StandingSeam, {0.3f, 0.3f, 0.3f}};
-            m.cone({tc.x, H + 6.2f, tc.y}, 1.75f, 1.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6);
+    if (access) {
+        for (const auto& part : roofEntry(stairs,H)) {
+            const auto& b = part.bounds;
+            m.surface = part.finish;
+            m.box((b.min+b.max)*.5f,(b.max-b.min)*.5f);
+        }
+        const auto unit = roofUnit(p.box,H);
+        hvacUnit(m, {(unit.min.x+unit.max.x)*.5f,(unit.min.z+unit.max.z)*.5f}, {1.25f,.85f}, H, lod);
+    } else {
+        Rng r(rng::hash(p.seed, 77));
+        const Footprint roof = p.box.inset(2.5f);
+        const glm::vec2 rs = glm::max(roof.size(), glm::vec2(0.1f));
+
+        const glm::vec2 ph{r.uniform(1.6f, 2.5f), r.uniform(1.4f, 2.0f)};
+        const glm::vec2 pc = roof.min + ph + (rs - 2.0f * ph) * glm::vec2(r.uniform(), r.uniform());
+        m.surface = {Material::Concrete, {0.8f, 0.8f, 0.78f}};
+        m.box({pc.x, H + 1.6f, pc.y}, {ph.x, 1.6f, ph.y}, kNoBottom);
+        if (p.waterTank) {
+            const glm::vec2 tc = roof.min + 2.2f + (rs - 4.4f) * glm::vec2(r.uniform(), r.uniform());
+            if (glm::any(glm::greaterThan(glm::abs(tc - pc), ph + 2.0f))) {
+                m.surface = {Material::Aluminum, {0.18f, 0.18f, 0.18f}};
+                for (const glm::vec2 d : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
+                    m.cylinder({tc.x + d.x * 1.1f, H, tc.y + d.y * 1.1f}, 0.12f, 3.0f, lod == 0 ? 6 : 4, false);
+                m.surface = {Material::Clapboard, {0.42f, 0.3f, 0.2f}};
+                m.cylinder({tc.x, H + 3.0f, tc.y}, 1.6f, 3.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6, true);
+                m.surface = {Material::StandingSeam, {0.3f, 0.3f, 0.3f}};
+                m.cone({tc.x, H + 6.2f, tc.y}, 1.75f, 1.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6);
+            }
+        }
+        if (lod >= 2) return;
+
+        for (int i = 0; i < p.hvac; ++i) {
+            const glm::vec2 half{r.uniform(0.8f, 1.4f), r.uniform(0.6f, 1.0f)};
+            const glm::vec2 c = roof.min + half + (rs - 2.0f * half) * glm::vec2(r.uniform(), r.uniform());
+            if (glm::all(glm::lessThan(glm::abs(c - pc), ph + half + 0.3f))) continue;
+            hvacUnit(m, c, half, H, lod);
         }
     }
     if (lod >= 2) return;
-
-    for (int i = 0; i < p.hvac; ++i) {
-        const glm::vec2 half{r.uniform(0.8f, 1.4f), r.uniform(0.6f, 1.0f)};
-        const glm::vec2 c = roof.min + half + (rs - 2.0f * half) * glm::vec2(r.uniform(), r.uniform());
-        if (glm::all(glm::lessThan(glm::abs(c - pc), ph + half + 0.3f))) continue;          
-        hvacUnit(m, c, half, H, lod);
-    }
     if (p.shops) shopfront(m, footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)], f, p.seed, lod);
     else if (p.canopy) {                        
         const Wall w = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];

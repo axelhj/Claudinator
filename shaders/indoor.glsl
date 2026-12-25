@@ -1,8 +1,15 @@
                                                                                        
 vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
     const uint kFloorBoards = 31u, kFloorTile = 32u;
-    if (material != kConcreteLayer && material != kFloorBoards && material != kFloorTile)
-        return tint * (0.65 + 0.18 * abs(normal.y) + 0.065 * normal.x);
+    if (material != kConcreteLayer && material != kFloorBoards && material != kFloorTile) {
+        vec3 light = normalize(vec3(0.52, 0.91, -0.37));
+        float diffuse = 0.49 + 0.32 * max(0.0, dot(light, normal)) + 0.09 * normal.y;
+        vec4 finish = texture(uAlbedo, vec3(uv / kMaterialTile, float(material)));
+        float grain = dot(finish.rgb, vec3(.33));
+        float weight = material == 22u ? .36 : .14;
+        vec3 reflected = vec3(.06,.046,.03) * max(0.,-normal.y);
+        return tint * (diffuse * mix(1.,.6 + grain,weight) + reflected);
+    }
 
     vec3 tile = vec3(uv / kMaterialTile, float(material));
     vec4 colour = texture(uAlbedo, tile), detail = texture(uDetail, tile);

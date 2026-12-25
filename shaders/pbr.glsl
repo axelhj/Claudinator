@@ -178,12 +178,11 @@ void shadeMain() {
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) fragmentAlpha *= 0.5;
-    if (uInteriorDoor.w > 0.0) {
-        vec3 p = vWorldPos - uInteriorDoor.xyz;
-        vec2 f = uInteriorPlane.xy;
-        if (p.y >= -0.02 && p.y < uInteriorPlane.z &&
-            abs(dot(p.xz, vec2(f.y, -f.x))) < uInteriorDoor.w &&
-            abs(dot(p.xz, f)) < uInteriorPlane.w) discard;
+    for (int i = 0; i < uOpeningCount; ++i) {
+        vec4 hole = uOpenings[2*i], plane = uOpenings[2*i+1];
+        vec3 p = vWorldPos - hole.xyz;
+        if (p.y >= -0.02 && p.y < plane.z && abs(dot(p.xz, vec2(plane.y, -plane.x))) < hole.w &&
+            abs(dot(p.xz, plane.xy)) < plane.w) discard;
     }
     if (vWindowId == 0x7FFFE130u) {
 #ifdef PBR_ALPHA_TARGET

@@ -119,6 +119,9 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);
         c.boxes.push_back(b[0]);
+        if (p.type == BuildingType::HighRise)
+            for (std::size_t i = 1; i < b.size(); ++i)
+                c.towerSections.emplace_back(c.boxes.size()-1,buildings.size()+porches.size()+i-1);
         porches.insert(porches.end(), b.begin() + 1, b.end());
     }
     c.boxes.insert(c.boxes.end(), porches.begin(), porches.end());

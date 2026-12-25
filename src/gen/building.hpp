@@ -256,7 +256,7 @@ void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
                       const std::vector<Opening>& openings, const Surface& wall, int lod);
                                                                                            
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
-              int lod);
+              int lod, const Footprint* opening = nullptr);
                                                               
 void hvacUnit(MeshBuilder& m, glm::vec2 centre, glm::vec2 half, float y, int lod);
 

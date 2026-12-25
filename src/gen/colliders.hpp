@@ -35,6 +35,8 @@ struct CellColliders {
     grid::CellCoord cell;
     std::vector<glm::vec3> triangles;                                              
     std::vector<ColliderBox> boxes;
+    // Upper tower sections must also be removed when switching to the playable shell.
+    std::vector<std::pair<std::size_t,std::size_t>> towerSections;
     std::vector<Placement> buildings;                                                   
     std::vector<Plant> cars;                       
     std::vector<ColliderPost> posts;            

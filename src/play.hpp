@@ -197,17 +197,18 @@ private:
         grid::CellCoord cell;
         bool loaded = false;
         std::vector<JPH::BodyID> bodies;
-        std::vector<JPH::BodyID> buildingBodies;
+        std::vector<std::vector<JPH::BodyID>> buildingBodies;
         std::vector<gen::Placement> buildings;
     };
     struct ActiveInterior {
         gen::InteriorPlan plan;
-        JPH::BodyID replaced;
+        std::vector<JPH::BodyID> replaced;
         std::vector<JPH::BodyID> bodies;
         grid::CellCoord cell;
         int floor = 0;
     };
     void closeInterior();
+    void rebuildInterior(int floor);
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
     std::optional<ActiveInterior> interior_;

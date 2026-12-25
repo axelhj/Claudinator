@@ -56,10 +56,10 @@ TEST_CASE("room layouts stay inside the floor and stairs reach its next storey")
                 CHECK(glm::all(glm::lessThan(room.bounds.max, floor.bounds.max)));
             }
             const auto flight = gen::interiorStairs(plan, i);
-            if (i + 1 == int(plan.floors.size())) CHECK(flight.empty());
+            if (i + 1 == int(plan.floors.size()) && !plan.roofParapet) CHECK(flight.empty());
             else {
                 REQUIRE_FALSE(flight.empty());
-                CHECK(flight.back().hi.y == doctest::Approx(plan.floors[std::size_t(i + 1)].base));
+                CHECK(flight.back().hi.y == doctest::Approx(floor.top));
                 for (std::size_t k = 1; k < flight.size(); ++k)
                     CHECK(flight[k].hi.y - flight[k - 1].hi.y <= phys::Player::kStepUp);
             }
@@ -125,4 +125,81 @@ TEST_CASE("selected towers have two or three storey atriums with a real floor vo
     }
     CHECK(doubleHeight > 0);
     CHECK(tripleHeight > 0);
+}
+
+TEST_CASE("a roof stair opens onto the deck and a player can return") {
+    auto p = sample(gen::BuildingType::Office,0);
+    for (int seed = 1; seed < 80 && !p.roofParapet; ++seed) p = sample(gen::BuildingType::Office,seed);
+    REQUIRE(p.roofParapet > 0);
+    REQUIRE(p.stairs);
+    const auto& stair = *p.stairs;
+    const auto& floor = p.floors.back();
+    const float x = stair.centre().x;
+    const auto shell = gen::interiorShell(p,int(p.floors.size())-1);
+    phys::World world;
+    const auto bodies = world.addStatic(shell.collision);
+    phys::Player player(world,p.world({x,floor.base+.02f,stair.min.y-.52f}));
+    for (float direction : {1.f,-1.f}) {
+        for (int i = 0; i < 700; ++i) {
+            player.step({.move = {0,direction},.walk = true},phys::World::kStep);
+            world.step();
+            if (direction > 0 ? player.feet().z > stair.max.y+.8f : player.feet().z < stair.min.y-.38f) break;
+        }
+        CHECK(player.feet().y == doctest::Approx(direction > 0 ? floor.top : floor.base).epsilon(.01));
+    }
+    world.remove(bodies);
+}
+
+TEST_CASE("a shot opens only the hit window and a player can jump through") {
+    auto p = sample(gen::BuildingType::Office,0);
+    for (int seed = 1; seed < 100 && p.floors.front().facade.a.kind != gen::WindowKind::CurtainWall; ++seed)
+        p = sample(gen::BuildingType::Office,seed);
+    const auto& f = p.floors[1];
+    REQUIRE(f.facade.a.kind == gen::WindowKind::CurtainWall);
+    const auto bays = repeatAlong(f.bounds.size().x,f.facade.bay);
+    const float x = f.bounds.min.x+bays.centre(bays.count/2);
+    const glm::vec3 from(x,f.base+1.5f,f.bounds.max.y-.8f);
+    phys::World world;
+    auto bodies = world.addStatic(gen::interiorShell(p,1).collision);
+    JPH::BodyID id;
+    glm::vec3 hit;
+    REQUIRE(world.castRay(from,{0,0,1},2.f,id,hit));
+    CHECK_FALSE(p.breakWindow(hit-glm::vec3(0,1.4f,0)));
+    REQUIRE(p.breakWindow(hit));
+    CHECK_FALSE(p.breakWindow(hit));
+    world.remove(bodies);
+    bodies = world.addStatic(gen::interiorShell(p,1).collision);
+    CHECK_FALSE(world.castRay(from,{0,0,1},2.f,id,hit));
+    CHECK(world.castRay(from+glm::vec3(bays.step,0,0),{0,0,1},2.f,id,hit));
+    phys::Player player(world,p.world({x,f.base+.02f,f.bounds.max.y-2.1f}));
+    for (int i = 0; i < 120; ++i) {
+        player.step({.move = {0,1},.jump = i == 12},phys::World::kStep);
+        world.step();
+    }
+    CHECK(player.feet().z > f.bounds.max.y+.4f);
+    world.remove(bodies);
+}
+
+TEST_CASE("house layouts vary while reserving stairs and one cooking area") {
+    int least = 10000, most = 0;
+    for (int seed = 0; seed < 40; ++seed) {
+        const auto p = sample(gen::BuildingType::Villa,seed);
+        const auto layout = gen::interiorLayout(p,0);
+        int kitchens = 0, living = 0;
+        for (const auto& room : layout.rooms) {
+            kitchens += room.use == gen::RoomUse::Kitchen;
+            living += room.use == gen::RoomUse::Living;
+        }
+        CHECK(kitchens == 1);
+        CHECK(living == 1);
+        int walls = 0;
+        for (const auto& part : layout.parts) {
+            walls += part.hi.y-part.lo.y > 2.1f;
+            if (p.stairs) CHECK((part.lo.x >= p.stairs->max.x || part.hi.x <= p.stairs->min.x ||
+                                part.lo.z >= p.stairs->max.y || part.hi.z <= p.stairs->min.y));
+        }
+        least = std::min(least,walls);
+        most = std::max(most,walls);
+    }
+    CHECK(most > least);
 }

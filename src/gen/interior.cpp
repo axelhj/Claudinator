@@ -1,6 +1,7 @@
 #include "gen/interior.hpp"
 
 #include "gen/windows.hpp"
+#include "gen/office_roof.hpp"
 #include "rng.hpp"
 
 #include <algorithm>
@@ -46,30 +47,22 @@ void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
     p.aperture = {std::max(.46f, width * .5f - .04f), height, std::max(spec.depth + .15f, .34f)};
 }
 
+Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay) {
+    const float a = edge + bays.step * float(bay);
+    const auto& spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
+    Rect rect = openingIn({{a, 0.0f}, {a + bays.step, f.top - f.base}}, spec);
+    rect.min += glm::vec2(.08f,.05f);
+    rect.max -= glm::vec2(.08f,.06f);
+    rect.min.y = std::max(.48f,rect.min.y);
+    rect.max.y = std::min(f.top-f.base-.28f,rect.max.y);
+    return rect;
+}
+
 void tower(InteriorPlan& out, const HighRiseParams& p) {
     float y = 0.0f;
-    Footprint box = p.box;
-    if (p.podium) {
-        entrance(out, box, p.podiumFacade, y);
-        addLevels(out, box, p.podiumFacade, y);
-        box = box.inset(p.towerInset);
-    }
-    int tiers = 1;
-    for (Footprint f = box.inset(p.setback); tiers < p.tiers && std::min(f.size().x, f.size().y) >= 9.0f;
-         f = f.inset(p.setback)) ++tiers;
-    constexpr std::array shares{.6f, .25f, .15f};
-    float total = 0.0f;
-    for (int i = 0; i < tiers; ++i) total += shares[std::size_t(i)];
-    int left = p.floors;
-    for (int i = 0; i < tiers; ++i) {
-        FacadeSpec f = p.tower;
-        const int requested = std::max(1, int(std::lround(float(p.floors) * shares[std::size_t(i)] / total)));
-        f.floors = i == tiers - 1 ? left : std::min(requested, left - (tiers - i - 1));
-        left -= f.floors;
-        f.groundHeight = i == 0 && !p.podium ? 5.0f : f.floorHeight;
-        if (i == 0 && !p.podium) entrance(out, box, f, y);
-        addLevels(out, box, f, y);
-        box = box.inset(p.setback);
+    for (const auto& section : highRiseSections(p)) {
+        if (out.floors.empty()) entrance(out,section.box,section.facade,y);
+        addLevels(out,section.box,section.facade,y);
     }
 }
 
@@ -103,6 +96,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
             break;
         case BuildingType::Loft:
         case BuildingType::Office:
+            if (accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
             out.use = b.office.shops ? InteriorUse::Shop : InteriorUse::Office;
             entrance(out, b.office.box, b.office.facade, floor);
             addLevels(out, b.office.box, b.office.facade, floor);
@@ -116,6 +110,33 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
     }
     planInteriorCore(out);
     return out;
+}
+
+bool InteriorPlan::breakWindow(glm::dvec3 hit) {
+    if (broken.size() >= kMaxBrokenPanes) return false;
+    const auto at = local(hit);
+    const int level = floorAt(at.y);
+    const auto& floor = floors[std::size_t(level)];
+    const auto walls = footprintWalls(floor.bounds.min,floor.bounds.max,floor.base);
+    for (int face = 0; face < 4; ++face) {
+        const Wall& wall = walls[std::size_t(face)];
+        const auto d = at - wall.frame.origin;
+        const float distance = glm::dot(d,wall.frame.out);
+        if (distance < -kInteriorWallDepth-.025f || distance > .01f) continue;
+        const float edge = std::min(floor.facade.corner,wall.width*.25f);
+        const auto bays = repeatAlong(wall.width-2.f*edge,floor.facade.bay);
+        const float x = glm::dot(d,wall.frame.right);
+        const int bay = int(std::floor((x-edge)/bays.step));
+        if (bay < 0 || bay >= bays.count || (!level && !face && bay == bays.count/2)) continue;
+        const auto rect = paneRect(floor,edge,bays,face,bay);
+        if (rect.w() < .45f || rect.h() < .42f || x < rect.min.x || x > rect.max.x ||
+            d.y < rect.min.y || d.y > rect.max.y) continue;
+        for (const auto& pane : broken)
+            if (pane.floor == level && pane.face == face && pane.opening.min == rect.min) return false;
+        broken.push_back({level,face,rect});
+        return true;
+    }
+    return false;
 }
 
 InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
@@ -139,7 +160,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     constexpr Surface light{Material::TrimPaint, {2.1f, 1.9f, 1.45f}};
     const auto holesAt = [&](int floor) {
         std::vector<Footprint> holes;
-        if (floor <= 0 || floor >= int(p.floors.size())) return holes;
+        if (floor <= 0 || floor >= int(p.floors.size()) + int(p.roofParapet > 0)) return holes;
         if (p.stairs) holes.push_back(*p.stairs);
         if (p.atrium && floor < p.atriumStoreys) holes.push_back(*p.atrium);
         return holes;
@@ -183,7 +204,37 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const Footprint area{{x0, z0}, {x1, z1}};
         slabWithVoids(area, int(i), y0 - .12f, y0, &floor);
         slabWithVoids(area, int(i) + 1, y1, y1 + .14f);
-        for (const auto& step : interiorStairs(p, int(i))) block(step.lo, step.hi, step.surface);
+        const bool toRoof = p.roofParapet > 0 && i+1 == p.floors.size();
+        if (toRoof) {
+            const float h = f.top, top = h+p.roofParapet+.08f;
+            for (const auto& part : roofEntry(*p.stairs,h))
+                block(part.bounds.min,part.bounds.max,guard,true,false);
+            const auto hvac = roofUnit(f.bounds,h);
+            block(hvac.min,hvac.max,guard,true,false);
+            for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
+            for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
+        }
+        const auto steps = interiorStairs(p, int(i));
+        for (std::size_t k = 0; k < steps.size(); ++k) {
+            const auto& step = steps[k];
+            block(step.lo, step.hi, p.use == InteriorUse::House ? step.surface : slab);
+            for (float x : {step.lo.x+.045f,step.hi.x-.045f}) {
+                const float y = step.hi.y, z = (step.lo.z+step.hi.z)*.5f;
+                block({x-.04f,y-.29f,step.lo.z},{x+.04f,y+.06f,step.hi.z},guard,false);
+                if (k%4 == 0 || k+1 == steps.size())
+                    block({x-.024f,y,z-.024f},{x+.024f,y+.93f,z+.024f},guard,false);
+            }
+        }
+        if (!steps.empty()) {
+            const auto& stair = *p.stairs;
+            const float rise = steps.back().hi.y-y0, length = std::hypot(rise,stair.size().y);
+            const glm::vec3 run(0,rise/length,stair.size().y/length);
+            for (float x : {stair.min.x+.045f,stair.max.x-.045f}) {
+                const Frame rail{{x,y0+1.f,stair.min.y},run,{0,run.z,-run.y},{-1,0,0}};
+                m.surface = guard;
+                m.block(rail,{{0,-.04f},{length,.04f}},-.045f,.045f);
+            }
+        }
         if (p.atrium && i > 0 && int(i) < p.atriumStoreys) {
             const auto& a = *p.atrium;
             for (const float x : {a.min.x, a.max.x}) {
@@ -224,29 +275,65 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             };
             const float edge = std::min(f.facade.corner, side.width * .25f);
             const Repeat bays = repeatAlong(side.width - 2.0f * edge, f.facade.bay);
+            std::vector<Rect> exits;
             if (i == 0 && face == 0) {
-                const float a = p.door.x - side.frame.origin.x - p.aperture.x, b = a + 2.0f * p.aperture.x;
-                part(0.0f, a, y0, y1, true);
-                part(b, side.width, y0, y1, true);
-                part(a, b, y0 + p.aperture.y, y1, true);
-            } else part(0.0f, side.width, y0, y1, true);
+                const float a = p.door.x - side.frame.origin.x - p.aperture.x;
+                exits.push_back({{a,y0},{a + 2.0f*p.aperture.x,y0 + p.aperture.y}});
+            }
+            for (const auto& pane : p.broken) {
+                if (pane.floor != int(i) || pane.face != face) continue;
+                const glm::vec2 offset(0,f.base);
+                exits.push_back({pane.opening.min+offset,pane.opening.max+offset});
+            }
+            std::sort(exits.begin(),exits.end(),[](Rect a, Rect b) { return a.min.x < b.min.x; });
+            float solid = 0;
+            for (const auto& hole : exits) {
+                part(solid,hole.min.x,y0,y1,true);
+                part(hole.min.x,hole.max.x,y0,hole.min.y,true);
+                part(hole.min.x,hole.max.x,hole.max.y,y1,true);
+                solid = hole.max.x;
+            }
+            part(solid,side.width,y0,y1,true);
             float cursor = 0.0f;
             for (int bay = 0; bay < bays.count; ++bay) {
                 const bool door = i == 0 && face == 0 && bay == bays.count / 2;
-                const float a = edge + bays.step * float(bay);
-                const auto& spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
-                const Rect opening = openingIn({{a, 0.0f}, {a + bays.step, f.top - f.base}}, spec);
-                const float lo = door ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x + .08f;
-                const float hi = door ? lo + 2.0f * p.aperture.x : opening.max.x - .08f;
-                const float bottom = door ? y0 : std::max(y0 + .48f, f.base + opening.min.y + .05f);
-                const float top = door ? y0 + p.aperture.y : std::min(y1 - .12f, f.base + opening.max.y - .06f);
+                const Rect opening = paneRect(f,edge,bays,face,bay);
+                const float lo = door ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x;
+                const float hi = door ? lo + 2.0f * p.aperture.x : opening.max.x;
+                const float bottom = door ? y0 : f.base + opening.min.y;
+                const float top = door ? y0 + p.aperture.y : f.base + opening.max.y;
                 if (hi - lo < .45f || top - bottom < .42f || lo < cursor) continue;
                 part(cursor, lo, y0, y1, false);
                 part(lo, hi, y0, bottom, false);
+                if (!door && std::abs(int(i)-detail) <= 1) {
+                    const auto a = side.frame.at(lo-.04f,bottom-f.base-.06f,-.21f);
+                    const auto b = side.frame.at(hi+.04f,bottom-f.base,-.31f);
+                    block(glm::min(a,b),glm::max(a,b),slab,false);
+                }
                 part(lo, hi, top, y1, false);
+                if (!door && std::abs(int(i)-detail) <= 1 &&
+                    std::none_of(exits.begin(),exits.end(),[&](Rect r) { return r.min.x == lo; })) {
+                    const float x = (lo+hi)*.5f;
+                    const auto a = side.frame.at(x-.018f,bottom-f.base,-.20f);
+                    const auto b = side.frame.at(x+.018f,top-f.base,-.23f);
+                    block(glm::min(a,b),glm::max(a,b),guard,false);
+                }
                 cursor = hi;
             }
             part(cursor, side.width, y0, y1, false);
+            if (std::abs(int(i)-detail) <= 1) {
+                const auto trim = [&](float a, float b) {
+                    if (b-a < .05f) return;
+                    const auto l = side.frame.at(a,y0-f.base,-.225f);
+                    const auto h = side.frame.at(b,y0-f.base+.125f,-.265f);
+                    block(glm::min(l,h),glm::max(l,h),slab,false);
+                };
+                if (!i && !face) {
+                    const float x = p.door.x-side.frame.origin.x;
+                    trim(0,x-p.aperture.x);
+                    trim(x+p.aperture.x,side.width);
+                } else trim(0,side.width);
+            }
         }
         if (i == 0) {
             const float a = p.door.x - p.aperture.x;

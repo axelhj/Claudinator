@@ -17,6 +17,12 @@ struct InteriorFloor {
     int storey;
 };
 
+struct BrokenPane {
+    int floor, face;
+    Rect opening; // Along the wall, with height relative to the storey.
+};
+inline constexpr std::size_t kMaxBrokenPanes = 16;
+
 struct InteriorPlan {
     InteriorUse use;
     std::uint64_t seed;
@@ -27,6 +33,9 @@ struct InteriorPlan {
     glm::vec3 aperture;
     std::optional<Footprint> stairs, atrium;
     int atriumStoreys = 0;
+    float roofParapet = 0;
+    std::vector<BrokenPane> broken{};
+    bool breakWindow(glm::dvec3 hit);
     int floorAt(float localY) const;
     glm::vec3 liftAt(int floor) const;
     glm::vec3 local(glm::dvec3 world) const;
@@ -40,7 +49,7 @@ struct InteriorGeometry {
     CellColliders collision;
 };
 
-enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby };
+enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting };
 struct InteriorRoom { RoomUse use; Footprint bounds; };
 struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
 struct InteriorLayout {

@@ -5,7 +5,7 @@
 void Play::closeInterior() {
     if (!interior_) return;
     world_.remove(interior_->bodies);
-    world_.bodies().AddBody(interior_->replaced, JPH::EActivation::DontActivate);
+    for (auto id : interior_->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
     interior_.reset();
 }
 
@@ -13,6 +13,10 @@ bool Play::insideBuilding() const {
     if (!interior_ || !player_) return false;
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
+    const auto& roof = p.floors.back();
+    if (p.roofParapet && at.y >= roof.top-.3f && at.y < roof.top+4.5f &&
+        at.x >= roof.bounds.min.x && at.x <= roof.bounds.max.x &&
+        at.z >= roof.bounds.min.y && at.z <= roof.bounds.max.y) return true;
     for (const auto& f : p.floors)
         if (at.y >= f.base - .3f && at.y < f.top && at.x >= f.bounds.min.x && at.x <= f.bounds.max.x &&
             at.z >= f.bounds.min.y && at.z <= f.bounds.max.y) return true;
@@ -55,7 +59,7 @@ bool Play::openInterior(glm::vec2 input) {
     if (!find) return false;
     auto geometry = gen::interiorShell(find->plan);
     find->bodies = world_.addStatic(geometry.collision);
-    world_.bodies().RemoveBody(find->replaced);
+    for (auto id : find->replaced) world_.bodies().RemoveBody(id);
     interior_ = std::move(find);
     return true;
 }
@@ -79,21 +83,32 @@ bool Play::takeLift(int floor) {
     return true;
 }
 
+void Play::rebuildInterior(int floor) {
+    auto& in = *interior_;
+    auto geometry = gen::interiorShell(in.plan,floor);
+    auto bodies = world_.addStatic(geometry.collision);
+    world_.remove(in.bodies);
+    in.bodies = std::move(bodies);
+    in.floor = floor;
+}
+
 void Play::updateInterior(const phys::PlayerInput& input) {
     if (interior_) {
-        if (spawnPending_ || !player_ || (!insideBuilding() &&
-            glm::distance(player_->position(), interior_->plan.world(interior_->plan.door)) > 2.8))
+        if (spawnPending_ || !player_) {
             closeInterior();
-        else if (insideBuilding()) {
-            auto& in = *interior_;
-            const int floor = in.plan.floorAt(in.plan.local(player_->position()).y);
-            if (floor != in.floor) {
-                auto geometry = gen::interiorShell(in.plan, floor);
-                auto bodies = world_.addStatic(geometry.collision);
-                world_.remove(in.bodies);
-                in.bodies = std::move(bodies);
-                in.floor = floor;
-            }
+            return;
+        }
+        const auto& plan = interior_->plan;
+        const auto at = plan.local(player_->position());
+        if (insideBuilding()) {
+            const int floor = plan.floorAt(at.y);
+            if (floor != interior_->floor) rebuildInterior(floor);
+        } else if (glm::distance(at,plan.door) > 2.8f) {
+            // Wait for the whole capsule to clear the shell before restoring the solid building.
+            const auto& b = plan.floors[std::size_t(plan.floorAt(at.y))].bounds;
+            const glm::vec2 xz(at.x,at.z);
+            if (glm::distance(xz,glm::clamp(xz,b.min,b.max)) > .85f || at.y < -.5f)
+                closeInterior();
         }
     } else if (glm::dot(input.move, input.move) > .01f) {
         openInterior(input.move);

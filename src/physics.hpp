@@ -67,7 +67,7 @@ public:
     void step();              
 
                                                                                  
-    std::vector<JPH::BodyID> addStatic(const gen::CellColliders& c, std::vector<JPH::BodyID>* buildings = nullptr);
+    std::vector<JPH::BodyID> addStatic(const gen::CellColliders& c, std::vector<std::vector<JPH::BodyID>>* buildings = nullptr);
     void remove(const std::vector<JPH::BodyID>& ids);
 
                                                                                                 

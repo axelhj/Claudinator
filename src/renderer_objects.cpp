@@ -141,7 +141,8 @@ void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {
         return;
     }
     if (b.interiorPlan && b.interiorPlan->seed == plan->seed
-        && b.interiorPlan->origin == plan->origin && detail == b.interiorDetail) return;
+        && b.interiorPlan->origin == plan->origin && detail == b.interiorDetail
+        && b.interiorPlan->broken.size() == plan->broken.size()) return;
     b.interiorPlan = *plan;
     b.interiorDetail = detail;
     b.interiorMesh = upload(gen::interiorShell(*plan, detail).mesh);

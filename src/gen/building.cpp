@@ -82,7 +82,7 @@ void wallWithOpenings(MeshBuilder& m, const Wall& w, float height,
 }
 
 void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const Surface& wall,
-              int lod) {
+              int lod, const Footprint* opening) {
     const glm::vec2 c = f.centre(), h = f.size() * 0.5f;
     const Surface roof{Material::Concrete, {0.6f, 0.6f, 0.58f}};
     if (lod >= 2) {                     
@@ -93,7 +93,15 @@ void flatRoof(MeshBuilder& m, const Footprint& f, float y, float parapet, const 
         return;
     }
     m.surface = roof;
-    m.quad({c.x, y, c.y}, {0, 0, h.y}, {h.x, 0, 0});
+    const auto deck = [&](float x0, float z0, float x1, float z1) {
+        m.quad({(x0+x1)*.5f,y,(z0+z1)*.5f}, {0,0,(z1-z0)*.5f}, {(x1-x0)*.5f,0,0});
+    };
+    if (opening) {
+        deck(f.min.x,f.min.y,opening->min.x,f.max.y);
+        deck(opening->max.x,f.min.y,f.max.x,f.max.y);
+        deck(opening->min.x,f.min.y,opening->max.x,opening->min.y);
+        deck(opening->min.x,opening->max.y,opening->max.x,f.max.y);
+    } else deck(f.min.x,f.min.y,f.max.x,f.max.y);
     m.surface = wall;
     ring(m, f, y, y + parapet, 0.3f, 0.0f);
     m.surface = {Material::Concrete, {0.85f, 0.85f, 0.82f}};           

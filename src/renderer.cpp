@@ -1,5 +1,5 @@
 #include "renderer_backend.hpp"
-
+#include "interior_draw.hpp"
 #include "app_window.hpp"
 #include "cull.hpp"
 #include "vulkan_context.hpp"
@@ -10,11 +10,8 @@
 #include "vulkan_pipeline.hpp"
 #include "vulkan_scene_target.hpp"
 #include "vulkan_shader.hpp"
-
 #include <stdexcept>
-
 namespace {
-
 constexpr int kGroundBackup = -2;
 constexpr glm::vec3 kLodTint[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                  {0.45f, 0.6f, 1.0f}};
@@ -304,8 +301,10 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             }
         };
         if (!backup && !glass) {
+            if (b.interiorPlan) interiorOpenings(uniforms,*b.interiorPlan,origin);
             drawMeshes(b.cells, 0);
             drawMeshes(b.leaving, 1);
+            uniforms.uOpeningCount = 0;
         }
         uniforms.uFarMask = {b.coverageOrigin - glm::ivec2(cell.x, cell.z), 1};
         if (!glass) drawMeshes(b.far, -1);
