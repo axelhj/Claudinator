@@ -87,11 +87,22 @@ Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
     return followContour(land, farmAt(land.seed(), p));
 }
 
+// The neighbours on each side share the same surveyed boundary.
+// Keep the yard centred and vary the spacing beyond the first two lines.
+static double surveyLine(std::uint64_t seed, int axis, int line) {
+    if (line==0 || line==1) return double(line);
+    return line + Rng(rng::hash(seed,0xF137,axis,line)).uniform(-.235f,.235f);
+}
+
 // Shared survey lines on small level plots. On larger holdings the
 // neighbouring sites define oblique boundaries in contour coordinates.
 glm::dvec2 Farm::nucleus(glm::ivec2 id) const {
     const auto centre = glm::dvec2(id)+.5;
-    if (surveyed() || id == glm::ivec2(0)) return centre;
+    if (surveyed()) {
+        const auto mid=[&](int axis,int i) { return .5*(surveyLine(seed,axis,i)+surveyLine(seed,axis,i+1)); };
+        return {mid(0,id.x),mid(1,id.y)};
+    }
+    if (id == glm::ivec2(0)) return centre;
     Rng r(rng::hash(seed,id.x,id.y,0xF13D));
     const double x = r.uniform(-.305f,.305f);
     return centre+glm::dvec2(x,r.uniform(-.305f,.305f));
@@ -100,7 +111,13 @@ glm::dvec2 Farm::nucleus(glm::ivec2 id) const {
 glm::ivec2 Farm::fieldOf(glm::dvec2 p) const {
     auto q = local(p);
     const glm::ivec2 cell(glm::floor(q));
-    if (surveyed()) return cell;
+    if (surveyed()) {
+        const auto index=[&](int axis,int i,double d) {
+            if (d<surveyLine(seed,axis,i)) return i-1;
+            return d>=surveyLine(seed,axis,i+1) ? i+1 : i;
+        };
+        return {index(0,cell.x,q.x),index(1,cell.y,q.y)};
+    }
     glm::ivec2 owner = cell;
     double best = 1e9;
     for (int j=-1; j<=1; ++j) for (int i=-1; i<=1; ++i) {
@@ -117,7 +134,8 @@ std::vector<glm::dvec2> Farm::parcel(glm::ivec2 id) const {
     const auto centre = pos(siteUV.x,siteUV.y);
     const double inset = std::clamp(.007 * std::min(field.x,field.y), .36, 1.1);
     if (surveyed()) {
-        const auto x = u * (.5 * field.x - inset), y = v * (.5 * field.y - inset);
+        const auto x = u * ((siteUV.x-surveyLine(seed,0,id.x))*field.x - inset);
+        const auto y = v * ((siteUV.y-surveyLine(seed,1,id.y))*field.y - inset);
         return {centre-x-y, centre+x-y, centre+x+y, centre-x+y};
     }
     std::vector<glm::dvec2> poly{{-1,-1},{1,-1},{1,1},{-1,1}};
@@ -154,7 +172,10 @@ bool Farm::contains(glm::ivec2 id, glm::dvec2 p) const {
 
 Crop cropOf(const Farm& f, glm::ivec2 field) {
     if (field == glm::ivec2(0)) return Crop::Pasture;                 
-    Rng r(rng::hash(f.seed, field.x, field.y));
+    // Grow crops in neighbouring blocks with occasional individual rotations.
+    const auto block = glm::ivec2(glm::floor(glm::dvec2(field)/glm::dvec2(2.,3.)));
+    const auto key = f.surveyed() && rng::hash(f.seed,field.x,field.y)%4 != 0 ? block : field;
+    Rng r(rng::hash(f.seed, key.x, key.y));
     if (f.riverside && std::max(f.field.x,f.field.y) < 120.)
         return r.chance(.62f) ? Crop::Pasture : Crop::Greens;
     constexpr std::array<Crop, 6> kCrops{Crop::Pasture, Crop::Wheat, Crop::Greens,

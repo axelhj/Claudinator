@@ -145,6 +145,8 @@ TEST_CASE("compact farm subdivisions and large oblique parcels share economical 
             concave += inward;
             if (farm.surveyed()) {
                 auto next = farm.parcel({2,-1});
+                CHECK(farm.fieldOf(parcel[1]) == glm::ivec2(1,-1));
+                CHECK(farm.fieldOf(next[0]) == glm::ivec2(2,-1));
                 const auto gap = glm::distance(parcel[1], next[0]);
                 CHECK(gap > 0.);
                 CHECK(gap < 1.41);
