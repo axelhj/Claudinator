@@ -1,61 +1,18 @@
 #include "watershed.hpp"
-
 #include "drainage.hpp"
 #include "river_profile.hpp"
 #include "grid.hpp"
 #include "rng.hpp"
 #include "terrain.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
-
 namespace terrain {
 namespace {
-
 glm::ivec2 bucket(glm::dvec2 position) {
     return glm::ivec2(glm::floor(position / Watershed::kLookupPitch));
 }
-
-glm::dvec2 joinedBank(glm::dvec2 incoming, glm::dvec2 outgoing, double width) {
-    const auto normal = glm::normalize(glm::dvec2(-incoming.y, incoming.x));
-    const auto next = glm::normalize(glm::dvec2(-outgoing.y, outgoing.x));
-    const auto sum = normal + next;
-    const auto bisector = glm::dot(sum, sum) > 0.001 ? glm::normalize(sum) : normal;
-    return bisector * (width / std::max(0.65, glm::dot(normal, bisector)));
-}
-
-struct ProfileBlock {
-    std::size_t first, past;
-    double sum, weight;
-    double mean() const { return sum / weight; }
-};
-
-void fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
-    constexpr double grade = 0.00055;
-    std::vector<double> distance(points.size());
-    std::vector<ProfileBlock> blocks;
-    for (std::size_t i = 0; i + 1 < points.size(); ++i) {
-        const double segment = glm::distance(points[i].position, points[i + 1].position);
-        distance[i + 1] = distance[i] + segment;
-        const double target = land.height(points[i].position) - 0.65 + grade * distance[i];
-        blocks.push_back({i, i + 1, target * segment, segment});
-        while (blocks.size() > 1 && blocks[blocks.size() - 2].mean() < blocks.back().mean()) {
-            const auto upper = blocks.back();
-            blocks.pop_back();
-            auto& lower = blocks.back();
-            lower.past = upper.past;
-            lower.sum += upper.sum;
-            lower.weight += upper.weight;
-        }
-    }
-    const double outlet = points.back().surface + grade * distance.back();
-    for (const auto& block : blocks)
-        for (auto i = block.first; i < block.past; ++i)
-            points[i].surface = std::max(outlet, block.mean()) - grade * distance[i];
-}
-
 std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array<glm::dvec2, 2>& edges, glm::dvec2 point) {
     const auto along = reach.to.position - reach.from.position;
     const double length = glm::length(along);
@@ -152,7 +109,9 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
         const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
         const double bank = hit->signedBankDistance;
-        const double reach = std::min(kMaxBankReach, 26.0 + 1.6 * hit->halfWidth);
+        const double cut = std::max(0., original - hit->surface);
+        const double reach = std::min(kMaxBankReach, 26. + .55 * hit->halfWidth + 2. * cut);
+        if (bank >= reach) continue;
         const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
         const double shelf = glm::smoothstep(-.36,.27,noise::gradient(0xB4A7,point/190.));
         const double grade = glm::mix(.19,.035,shelf*(1.-glm::smoothstep(8.,23.,bank)));
@@ -165,7 +124,7 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
     }
     if (sum <= 0.0) return original;
     const double shaped = std::min(wetBed, glm::mix(original, weightedBank / sum, influence));
-    return original <= 0.0 ? std::min(original, shaped) : shaped;
+    return std::min(original, shaped);
 }
 
 namespace {
@@ -233,7 +192,7 @@ std::optional<RiverPoint> seaOutlet(const Island& land, glm::dvec2 from, glm::dv
     return std::nullopt;
 }
 
-void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<RiverPoint>>& joins,
+bool addChannel(std::vector<RiverReach>& network, std::vector<std::optional<RiverPoint>>& joins,
                 const Island& land, const DrainageGrid& grid, std::span<const std::size_t> route, RiverPoint outlet) {
     const auto salt = rng::hash(land.seed(), route.front(), 0xC071);
     const auto& heights = grid.heights;
@@ -292,8 +251,9 @@ void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
             last = here;
         }
     }
-    fitWaterLevels(refined, land);
     shapeChannel(refined, salt);
+    if (!fitWaterLevels(refined, land)) return false;
+    if (network.empty() && refined.front().surface < 60.) return false;
     for (std::size_t i = 1; i < refined.size(); ++i)
         network.push_back({ids[i - 1], refined[i - 1], refined[i]});
 
@@ -305,6 +265,7 @@ void addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
                glm::distance(p, refined[nearest + 1].position) < glm::distance(p, refined[nearest].position)) ++nearest;
         joins[route[k]] = refined[nearest];
     }
+    return true;
 }
 
 } // namespace
@@ -329,8 +290,7 @@ Watershed buildWatershed(const Island& land) {
             auto junction = *joins[*shared];
             const double area = grid.flow.catchment[route[length-1]];
             junction.halfWidth = std::min({20., .39 * junction.halfWidth, 2. + 1.35 * std::sqrt(area)});
-            addChannel(reaches, joins, land, grid, route.first(length + 1), junction);
-            ++tributaries;
+            if (addChannel(reaches, joins, land, grid, route.first(length + 1), junction)) ++tributaries;
             continue;
         }
         if (mouths.size() >= 26) continue;
@@ -341,7 +301,7 @@ Watershed buildWatershed(const Island& land) {
         for (; end < route.size() && !outlet; ++end)
             outlet = seaOutlet(land, grid.at(route[end - 1]), grid.at(route[end]), width);
         if (!outlet || std::any_of(mouths.begin(), mouths.end(), [&](auto at) { return glm::distance(at, outlet->position) < 1450.0; })) continue;
-        addChannel(reaches, joins, land, grid, route.first(end), *outlet);
+        if (!addChannel(reaches, joins, land, grid, route.first(end), *outlet)) continue;
         mouths.push_back(outlet->position);
     }
     return Watershed(std::move(reaches));

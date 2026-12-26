@@ -133,19 +133,17 @@ TEST_CASE("river bed and surface match across a cell seam") {
     CHECK(shared >= 2);
 }
 
-TEST_CASE("distant river remains visible over a coarse terrain triangle") {
+TEST_CASE("coarse river stays on the hydraulic profile including the rounded spring") {
     const terrain::Watershed channel({{12, {{45.0, 60.0}, 18.0, 7.0}, {{210.0, 60.0}, 17.0, 9.0}}});
-    terrain::Island island(42);
-    island.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.0; });
-    std::vector<Vertex> terrainMesh;
-    gen::TerrainSurface ground(terrainMesh, 2, 256);
-    gen::addTerrainPatch(terrainMesh, island, {0.0, 0.0}, 256.0, 2, 3.0f, 0.0, nullptr, false, &ground);
-    std::vector<Vertex> river;
-    gen::addRiverSurface(river, channel, {0.0, 0.0}, 256.0, false, &ground);
-    REQUIRE_FALSE(river.empty());
-    CHECK(std::all_of(river.begin(), river.end(), [](const auto& v) { return v.pos.y > 20.0f; }));
-    CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x == 45.0f; }));
-    CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x == 210.0f; }));
+    for (bool fine : {false,true}) {
+        std::vector<Vertex> river;
+        gen::addRiverSurface(river, channel, {0.0, 0.0}, 256.0, fine);
+        REQUIRE_FALSE(river.empty());
+        for (const auto& v : river)
+            CHECK(v.pos.y == doctest::Approx(18.f - std::max(0.f,v.pos.x-45.f)/165.f));
+        CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x < 39.f; }));
+        CHECK(std::any_of(river.begin(), river.end(), [](const auto& v) { return v.pos.x == 210.f; }));
+    }
 }
 
 TEST_CASE("river bed depth tapers to zero at the same bank used by the water mesh") {
@@ -273,4 +271,39 @@ TEST_CASE("seed 42 bridge supports a player and car on the streamed collision de
     const auto end = car.position();
     CHECK(town::arcLength(road, {end.x, end.z}) >= bridge->a1 + 4.0);
     CHECK(car.wheelsOnGround() >= 2);
+}
+
+TEST_CASE("continental water stays below both banks after regional relief and drains to sea") {
+    const auto& plan = plan42();
+    const auto& land = plan.island();
+    const auto& water = land.watershed();
+    double lift = 0, cut = 0, maxFill = 0;
+    int mouths = 0;
+    glm::dvec2 worst{};
+    for (std::size_t i = 0; i < water.reaches().size(); ++i) {
+        const auto& r = water.reaches()[i];
+        if (r.kind != terrain::Watercourse::River) continue;
+        if (r.to.surface == 0.) {
+            ++mouths;
+            CHECK(land.shore(r.to.position)<0.);
+        }
+        for (double t : {0., .25, .5, .75}) {
+            const auto mid = glm::mix(r.from.position, r.to.position, t);
+            const auto height = glm::mix(r.from.surface, r.to.surface, t);
+            cut = std::max(cut, land.height(mid)-height);
+            for (double k : {-1., -.75, -.5, -.25, 0., .25, .5, .75, 1.}) {
+                const auto p = mid + k * water.bankOffset(i,t);
+                const double raw = land.height(p);
+                if (raw < 1.) continue;
+                if (height - raw > lift) { lift = height - raw; worst = mid; }
+                maxFill = std::max(maxFill, water.shapeGround(p,raw)-raw);
+            }
+        }
+    }
+    MESSAGE("mouths ",mouths);
+    MESSAGE("highest water over land ",lift," fill ",maxFill," max incision ",cut," location ",worst.x," ",worst.y);
+    CHECK(mouths >= 16);
+    CHECK(lift < .3);
+    CHECK(maxFill == 0.);
+    CHECK(cut < 85.);
 }

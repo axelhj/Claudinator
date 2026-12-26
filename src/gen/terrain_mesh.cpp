@@ -34,16 +34,16 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
     const auto& water = island.watershed();
     const double size = grid::kCellSize;
     const auto nearby = water.reachesNear(origin + size * 0.5);
-    const bool riverBank = lod <= 1 && std::any_of(nearby.begin(), nearby.end(), [&](std::size_t i) {
+    const bool riverBank = std::any_of(nearby.begin(), nearby.end(), [&](std::size_t i) {
         const auto& r = water.reaches()[i];
         if (r.kind == terrain::Watercourse::Wetland) return false;
         const double reach = 1.6 * std::max(r.from.halfWidth, r.to.halfWidth) + kTerrainEdgePitch;
         return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
-    const int quads = riverBank ? 64 : terrainQuads(lod);
+    const int quads = riverBank ? (lod <= 1 ? 64 : 32) : terrainQuads(lod);
     addTerrainPatch(out, island, origin, size, quads, skirtDepth(lod), lod > 0 ? 4.0 : 0.0, city, true,
-                    surface, riverBank ? 2 : 1);
+                    surface, quads == 64 ? 2 : 1);
 }
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gen/terrain_drape.hpp"
+#include "grid.hpp"
 #include "scene.hpp"
 #include "noise.hpp"
 #include "terrain.hpp"
@@ -59,7 +59,7 @@ inline std::size_t clip(const std::array<Vertex, 9>& in, std::size_t n, std::arr
 }
 
 inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water,
-                     std::size_t i, glm::dvec2 origin, double size, bool fine, const TerrainSurface* ground) {
+                     std::size_t i, glm::dvec2 origin, double size, bool fine) {
     const auto reaches = water.reaches();
     const auto& r = reaches[i];
     const auto end = origin + size;
@@ -112,6 +112,28 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     };
     const int steps = std::max(1, int(std::ceil(length / 6.0)));
     auto from = section(0.0);
+    // The bed has a rounded head. Close the spring against that same
+    // contour, including when the head straddles the edge of a cell.
+    const auto near = water.reachesNear(r.from.position);
+    if (r.kind == terrain::Watercourse::River && std::none_of(near.begin(), near.end(), [&](auto j) {
+            return reaches[j].to.position == r.from.position;
+        })) {
+        auto previous = from;
+        for (int j = 1; j <= 10; ++j) {
+            auto row = from;
+            const double angle = .15707963267948966 * j;
+            for (auto& v : row) {
+                const auto p = glm::dvec2(v.position.x, v.position.z) - r.from.position;
+                const auto q = p * std::cos(angle) - direction * (std::sin(angle) * (r.from.halfWidth + 2.));
+                const auto at = r.from.position + q;
+                v = {{at.x, r.from.surface, at.y},
+                     terrain::Watershed::channelDepth(r.kind,r.from.halfWidth,glm::length(q)-r.from.halfWidth)};
+            }
+            for (std::size_t b = 1; b < row.size(); ++b)
+                emit(row[b-1], row[b], previous[b-1], previous[b]);
+            previous = row;
+        }
+    }
     for (int k = 1; k <= steps; ++k) {
         const auto to = section(double(k) / steps);
         // Keep the canonical fine polyline where a strip can intersect a tile boundary.
@@ -122,22 +144,8 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
         const auto cellMargin = glm::abs(cell - glm::round(cell)) * grid::kCellSize;
         if (!fine && k != steps && k % 4 && glm::min(margin, cellMargin).x > extent + 24.0 &&
             glm::min(margin, cellMargin).y > extent + 24.0) continue;
-        if (ground && r.kind == terrain::Watercourse::River && !estuary) {
-            // Coarse terrain can miss the channel. Keep the distant water continuous over its triangles.
-            const auto local = [&](const Vertex& v) { return glm::dvec2(v.position.x, v.position.z) - origin; };
-            drape::polygon(out, *ground, {local(from[1]), local(from[5]), local(to[5]), local(to[1])},
-                           0.12, [&](glm::dvec2 p, double terrainHeight, glm::vec3) {
-                p += origin;
-                const double t = glm::clamp(glm::dot(p - r.from.position, direction) / length, 0.0, 1.0);
-                const double level = glm::mix(r.from.surface, r.to.surface, t);
-                const auto bed = water.sample(p);
-                const double y = glm::mix(level, std::max(level, terrainHeight), glm::smoothstep(1.15, 2.5, level));
-                return renderVertex({{p.x, y, p.y}, bed ? bed->depth : 0.0});
-            });
-        } else {
-            for (std::size_t bank = 1; bank < from.size(); ++bank)
-                emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
-        }
+        for (std::size_t bank = 1; bank < from.size(); ++bank)
+            emit(from[bank - 1], from[bank], to[bank - 1], to[bank]);
         from = to;
     }
 }
@@ -145,13 +153,13 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
 }                    
 
 inline void addRiverSurface(std::vector<Vertex>& out, const terrain::Watershed& water, glm::dvec2 origin, double size,
-                            bool fine = false, const TerrainSurface* ground = nullptr) {
+                            bool fine = false) {
     const auto reaches = water.reaches();
     if (size <= terrain::Watershed::kLookupPitch) {
-        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine, ground);
+        for (const auto i : water.reachesNear(origin + size * 0.5)) river::addReach(out, water, i, origin, size, fine);
         return;
     }
-    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine, ground);
+    for (std::size_t i = 0; i < reaches.size(); ++i) river::addReach(out, water, i, origin, size, fine);
 }
 
 }                  

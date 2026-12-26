@@ -139,6 +139,7 @@ constexpr View kViews[] = {
     {"mountain-valley", {}, {}, 54.0f},
     {"mountain-face", {}, {}, 65.0f},
     {"mountain-approach", {}, {}, 54.0f},
+    {"river-bank", {-43800.f, 180.f, 35790.f}, {-43602.f, 0.f, 35655.f}, 61.f},
     {"river-source", {}, {}, 61.0f},
     {"river-lowland", {}, {}, 61.0f},
     {"river-outlet", {}, {}, 61.0f},

@@ -45,7 +45,7 @@ public:
     double shapeGround(glm::dvec2 point, double original) const;
 
     static constexpr double kLookupPitch = 256.0;
-    static constexpr double kMaxBankReach = 64.0;
+    static constexpr double kMaxBankReach = 192.0;
 
 private:
     std::vector<RiverReach> reaches_;

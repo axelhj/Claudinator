@@ -180,6 +180,15 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             for (int i = 0; i < 3 && !highland; ++i)
                 highland = land.ground(lo + glm::dvec2(i, j) * (size * .5)) > 450.0;
         if (highland) quads *= alpine ? 4 : 2;
+        // Refine the valley instead of lifting a water sheet onto the hills.
+        if (quads < kFarQuads * 4) {
+            for (const auto& r : land.watershed().reaches()) {
+                const double margin = r.from.halfWidth + 100.;
+                if (glm::distance(r.from.position, glm::clamp(r.from.position, lo, hi)) > margin) continue;
+                quads = kFarQuads * 4;
+                break;
+            }
+        }
     }
     gen::TerrainSurface surface(out, quads, size);
     gen::addTerrainPatch(out, plan.island(), t.origin(), size, quads, t.level ? 200.0f : 60.0f,
@@ -229,7 +238,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             -l.paved * glm::smoothstep(2.0f, 12.0f, v.pos.y) * glm::smoothstep(.94f, .987f, v.normal.y);
     }
     gen::addLakeSurface(out, plan, t.origin(), size);
-    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size, false, &surface);
+    gen::addRiverSurface(out, plan.island().watershed(), t.origin(), size);
     gen::addFarRoads(out, plan, t.origin(), size, surface, t.level == 0);
     gen::addFarAirfields(out, plan, t.origin(), size, surface);
     if (t.level == 1 || t.level == 2) addMetroMasses(out, plan, t, surface);

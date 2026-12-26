@@ -8,10 +8,8 @@
 #include <array>
 #include <future>
 #include <iterator>
-
 namespace town {
 namespace {
-
 void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& fields, const Railway& rail) {
     std::vector<glm::dvec2> junctions, remote;
     for (const Road& road : net.roads)
@@ -80,7 +78,6 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
                 break;
             }
         }
-                                                                                        
         junctions.push_back(a);
     }
 }
@@ -95,7 +92,10 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
           if (frame.home()) land.placeMassif();
-          land.setWatershed(terrain::buildWatershed(land));
+          // Resolve outlets against the final coast before laying out local roads.
+          auto basin = land;
+          if (frame.home()) basin.extendMainland();
+          land.setWatershed(terrain::buildWatershed(basin));
           if (frame.home()) land.setLake(buildLake(land));
           land.setWatershed(terrain::addInlandWater(land));
           return land;
@@ -193,6 +193,10 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& track : tracks_) protectPath(track.pts, 120.0);
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
+    // Retain the catchment used by drainage. Replacing a broad ridge with
+    // a narrow one here can otherwise lower an entire bank by hundreds of metres.
+    for (const auto& r : island_.watershed().reaches())
+        protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
     island_.setRoadCuts(roadCuts(roads_, island_));
     planMetroParks();
