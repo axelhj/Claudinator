@@ -97,18 +97,20 @@ inline View settlementView(View v, const town::Plan& plan) {
         for (const auto& a : plan.airfields()) farther(a.centre);
         return frame(p+glm::dvec2(520,540),p,220.f,5.f);
     }
-    if (name=="estate" || name=="landmark") {
+    if (name=="estate" || name=="grand-estate" || name=="landmark") {
+        const bool grand = name=="grand-estate";
         const bool tower = name=="landmark";
         for (const auto& plot : plan.plots()) {
-            if (plot.size.x<34 || plot.size.y<34) continue;
+            if (plot.size.x<(grand ? 84 : 34) || plot.size.y<34) continue;
             const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
             for (const auto& b : gen::planCell(plan,cell)) {
                 if (b.plot!=int(&plot-plan.plots().data()) || b.fuel ||
                     b.type!=(tower ? gen::BuildingType::HighRise : gen::BuildingType::Villa)) continue;
                 const auto size = b.footprint.size();
                 if (size.x*size.y < (tower ? 1100.f : 300.f)) continue;
-                const auto eye=plot.centre+plot.front*(tower?128.:36.)+plot.right()*(tower?81.:13.);
-                return frame(eye,plot.centre,tower?134.f:9.f,tower?75.f:3.f);
+                if (!tower && grand != (size.x*size.y >= 1900.f)) continue;
+                const auto eye=plot.centre+plot.front*(tower?128.:grand?65.:36.)+plot.right()*(tower?81.:grand?6.:13.);
+                return frame(eye,plot.centre,tower?134.f:grand?10.f:9.f,tower?75.f:grand?4.f:3.f);
             }
         }
         return v;

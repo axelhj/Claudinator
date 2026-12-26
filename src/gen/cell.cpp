@@ -145,7 +145,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     std::optional<town::RoadView> roads;
     const auto overlapsRoad = [&](const Placement& p) {
         if (plan.showcase() != town::Showcase::None ||
-            (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft)) return false;
+            (p.type != BuildingType::Office && p.type != BuildingType::HighRise && p.type != BuildingType::Loft &&
+             !(p.type == BuildingType::Villa && p.lot.size().x >= 84.f))) return false;
         if (!roads) roads.emplace(plan.roadsNear(cell, 112.0));
         const auto mid = glm::dvec2(p.footprint.centre());
         const glm::dvec2 front(p.forward), right(front.y, -front.x);

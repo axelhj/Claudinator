@@ -83,7 +83,6 @@ Model gardenBush(Rng& r, float palmetto) {
     return Model(int(Model::BushA) + int(r.below(3)));
 }
 
-                               
 Model townTree(Rng& r, double shore, bool garden) {
     const float u = r.uniform();
     if (shore < 300.0) {
@@ -96,8 +95,6 @@ Model townTree(Rng& r, double shore, bool garden) {
                      : Model(int(Model::LiveOakA) + int(r.below(2)));
 }
 
-                                                                                           
-                                                                                     
 void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
     std::optional<roadparts::Near> near;
     const town::Plan& plan = c.plan;
@@ -133,15 +130,12 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
                     if (!c.owns(p) || !r.chance(density * (pits ? .85f : ring ? .55f : .62f))) continue;
                     if (ring && plan.region(p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
-                                                                                              
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = r.chance(.55f) ? lead : townTree(r, plan.island().shore(p), false);
                     if (zone == grid::Zone::Office && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
                 }
-                                                                                               
-                                                                 
                 if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0xBE4C, int(ri), int(k), step, int(s)));
@@ -160,8 +154,6 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
     }
 }
 
-                                                                                           
-                                            
 void park(Ctx& c, const town::Plot& plot) {
     const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
     const double shore = c.plan.island().shore(plot.centre);
@@ -172,7 +164,6 @@ void park(Ctx& c, const town::Plot& plot) {
             if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, shore, false), p, t, 0.95f);
         }
     if (!c.bushes) return;
-                                                                                      
     Rng b(rng::hash(plot.seed, 0x9A4B));
     for (const glm::dvec2 n : {plot.front, -plot.front, right, -right}) {
         const double reach = std::abs(glm::dot(n, plot.front)) > 0.5 ? h.y + 1.5 : h.x + 1.5;
@@ -192,7 +183,6 @@ void park(Ctx& c, const town::Plot& plot) {
     }
 }
 
-                                                                                       
 void squareTrees(Ctx& c, const town::Plot& plot) {
     const SquareLayout l = squareLayout(plot);
     Rng t(rng::hash(plot.seed, 0x5A7E));
@@ -204,8 +194,6 @@ void squareTrees(Ctx& c, const town::Plot& plot) {
         }
 }
 
-                                                                                             
-                                                                                              
 void gardens(Ctx& c) {
     const town::Plan& plan = c.plan;
     const auto plots = plan.plotsAt(c.cell);
@@ -229,7 +217,6 @@ void gardens(Ctx& c) {
                 if (std::abs(x) > 3.0 && c.clear(at(x, h.y - 1.2), 0.6)) c.put(m, at(x, h.y - 1.2), r);
             continue;
         }
-                                                                                         
         Rng t(rng::hash(plot.seed, 0x7EE));
         const bool wooded = ref.index >= 0 && plot.hood >= 0 && plan.hoods()[std::size_t(plot.hood)].village;
         const int count = wooded ? t.range(3, 6) : t.range(1, 4);
@@ -241,8 +228,25 @@ void gardens(Ctx& c) {
             const auto tree = townTree(t, coast, true);
             c.put(tree, p, t, k == 0 ? (wooded ? 1.65f : 1.33f) : .93f);
         }
+        if (plot.size.x>=84. && plot.size.y>=64.) {
+            for (const Placement& b : c.buildings) {
+                if (b.plot!=ref.index || b.type!=BuildingType::Villa || b.walk.width<=0) continue;
+                const auto& path = b.walk;
+                const float length = path.gate.y-path.start.y;
+                for (float side : {-1.f,1.f}) {
+                    for (float d=3.f; d<length-1.f; d+=.86f) {
+                        const auto q = b.centre+path.at(d/length)+side*2.15f*path.right();
+                        const auto p = c.origin+glm::dvec2(q);
+                        if (c.bushes && c.clear(p,.5)) c.put(Model::BushB,p,t,.86f);
+                    }
+                    for (float x : {8.f,18.f}) {
+                        const auto p = c.origin+glm::dvec2(b.centre+path.at(.65f)+side*x*path.right());
+                        if (c.clear(p,1.8,2.4f) && c.clearOfTrees(p,4.)) c.put(Model::BroadleafC,p,t,.67f);
+                    }
+                }
+            }
+        }
         if (!c.bushes) continue;
-                                                       
         for (const Placement& b : c.buildings) {
             if (b.plot != ref.index || (b.type != BuildingType::Victorian && b.type != BuildingType::Villa)) continue;
             const Model m = gardenBush(r, palmetto * 0.5f);
@@ -255,7 +259,6 @@ void gardens(Ctx& c) {
                 if (c.clear(p, 0.5)) c.put(r.chance(0.75f) ? m : gardenBush(r, palmetto), p, r, 0.85f);
             }
         }
-                                                                                     
         const bool row = r.chance(.5f);
         const Model rowModel = Model(int(Model::BushA) + int(r.below(3)));
         for (double x = -h.x + 0.8; x < h.x - 0.8; x += row ? .87 : r.uniform(1.15f, 3.8f)) {
@@ -272,7 +275,6 @@ void gardens(Ctx& c) {
     }
 }
 
-                                                                                           
 void verges(Ctx& c) {
     const town::Plan& plan = c.plan;
     for (std::size_t ri = 0; ri < plan.roads().roads.size(); ++ri) {
@@ -291,7 +293,6 @@ void verges(Ctx& c) {
                 if (glm::length(mid - (c.origin + grid::kCellSize * 0.5)) > grid::kCellSize) continue;
                 for (const double s : {-1.0, 1.0}) {
                     Rng r(rng::hash(plan.seed(), 0x7E46E, int(ri), int(k), step, int(s)));
-                                                                 
                     Rng clump(rng::hash(plan.seed(), 0xC1, int(ri), int(k), step / 6, int(s)));
                     const town::Region reg = plan.region(mid);
                     const bool town = reg.hood >= 0;
@@ -310,7 +311,6 @@ void verges(Ctx& c) {
     }
 }
 
-                                                                 
 std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord cell) {
     std::vector<Placement> out;
     const glm::dvec2 origin = grid::cellOrigin(cell);
@@ -326,7 +326,6 @@ std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord c
     return out;
 }
 
-                                                                      
 float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     float room = 1e9f;
     for (const Placement& b : buildings) {

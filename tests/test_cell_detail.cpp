@@ -132,22 +132,38 @@ TEST_CASE("hedge crowns follow the slope and keep a consistent collision run at 
 
 TEST_CASE("large sites accommodate estates, industrial halls and landmark towers" * doctest::test_suite("full")) {
     const auto& plan = plan42();
-    int homes=0, warehouses=0, offices=0, towers=0;
+    int homes=0, manors=0, warehouses=0, offices=0, towers=0;
     for (const auto& plot : plan.plots()) {
         if (plot.size.x < 34. || plot.size.y < 34.) continue;
         for (const auto& b : planCell(plan,grid::cellAt(plot.centre.x,plot.centre.y))) {
             if (b.plot != int(&plot - plan.plots().data()) || b.fuel) continue;
             const auto size = b.footprint.size();
             const float area = size.x * size.y;
-            homes += b.type==BuildingType::Villa && area>=300;
+            homes += b.type==BuildingType::Villa && area>=300 && area<1900;
+            manors += b.type==BuildingType::Villa && area>=1900;
             warehouses += b.type==BuildingType::Warehouse && area>=2300;
             offices += b.type==BuildingType::Office && area>=1500;
             towers += b.type==BuildingType::HighRise && area>=1100;
         }
     }
-    MESSAGE("large footprints ", homes, " estates, ", warehouses, " warehouses, ", offices, " offices, ", towers, " towers");
+    MESSAGE("large footprints ", homes, " estates, ", manors, " grand estates, ", warehouses, " warehouses, ", offices, " offices, ", towers, " towers");
     CHECK(homes>0);
+    CHECK(manors>0);
     CHECK(warehouses>0);
     CHECK(offices>0);
     CHECK(towers>0);
+}
+
+TEST_CASE("grand estates offer five times the footprint of the same regular estate") {
+    for (int seed=0; seed<64; ++seed) {
+        const auto regular=randomBuilding(BuildingType::Villa,seed,{{-21,-21},{21,21}},seed%4);
+        const auto grand=randomBuilding(BuildingType::Villa,seed,{{-45,-45},{45,45}},seed%4);
+        CHECK_FALSE(regular.villa.grand);
+        CHECK(grand.villa.grand);
+        const auto footprint=footprintOf(grand);
+        const auto a=footprintOf(regular).size(), b=footprint.size();
+        CHECK(b.x*b.y == doctest::Approx(5.f*a.x*a.y));
+        CHECK(glm::all(glm::greaterThan(footprint.min,glm::vec2(-45.f))));
+        CHECK(glm::all(glm::lessThan(footprint.max,glm::vec2(45.f))));
+    }
 }

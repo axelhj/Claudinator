@@ -183,6 +183,7 @@ struct VillaParams {
     Footprint box;                                            
     int front = 0;
     FacadeSpec facade;
+    bool grand = false;
     bool hip = true;
     float pitch = 0.4f;                     
     Surface roof{Material::Shingles};

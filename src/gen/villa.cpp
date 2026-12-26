@@ -37,8 +37,49 @@ Size houseSize(const VillaParams& p) {
 float porchSpan(float half, float centre) {
     return std::min(half - std::abs(centre) - .85f, 8.6f);
 }
-constexpr float kPorchPost = 2.17f;
+constexpr float kPorchPost = 2.17f, kBaseHalf = .19f;
 constexpr std::array<float, 3> kPostSpacing{.29f, .61f, .96f};
+
+// Full-height entrance pavilion, side galleries and paired stacks.
+void pavilion(MeshBuilder& m, const VillaParams& p, const Surface& trim, float x,
+              float hw, float hd, float height, float rise, int lod) {
+    constexpr float wing = 13.f, middle = 5.1f;
+    const float z = hd + kPorchPost;
+    m.surface = trim;
+    m.box({x,height-.16f,hd+1.23f},{middle,.16f,1.24f});
+    m.surface = p.roof;
+    m.gableRoof({x-middle,hd+.51f},{x+middle,hd+2.47f},height,1.82f,false,.08f,&trim);
+    for (float end : {-1.f,1.f}) {
+        const float cx = (hw-.76f*hd)*end, top = height+rise+1.f;
+        m.surface = {Material::Brick,{.58f,.39f,.32f}};
+        m.box({cx,top-rise*.26f,-2.f},{.64f,rise*.26f,.53f},kNoBottom);
+        m.surface = trim;
+        m.box({cx,top+.11f,-2.f},{.79f,.11f,.66f});
+        const float wx = x+end*(middle+wing)*.5f;
+        m.box({wx,2.65f,hd+1.23f},{(wing-middle)*.5f,.13f,1.24f});
+        if (lod==2) continue;
+        m.box({wx,3.55f,z},{(wing-middle)*.5f,.06f,.085f});
+        if (lod==0) for (int j=1; j<24; ++j) {
+            const float px = x+end*glm::mix(middle,wing,float(j)/24.f);
+            m.box({px,3.135f,z},{.046f,.355f,.046f},kNoBottom);
+        }
+    }
+    m.trimBand({-hw,-hd},{hw,hd},height-.28f,height-.09f,.20f);
+}
+
+constexpr std::array<float,5> kGrandPosts{2.27f,4.81f,5.41f,9.06f,12.67f};
+
+template<class Fn>
+void porchPosts(float hw, float x, const VillaParams& p, Fn visit) {
+    for (float end : {-1.f,1.f}) {
+        if (p.grand) {
+            for (float offset : kGrandPosts)
+                visit(x+end*offset,offset<5.f ? facadeHeight(p.facade)-.32f : 2.52f);
+        } else {
+            for (float u : kPostSpacing) visit(x+end*porchSpan(hw,x)*u,2.52f);
+        }
+    }
+}
 
 struct Garage {
     float x0, x1, z0, z1;
@@ -82,12 +123,21 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
         d=estate.uniform(15.5f,20.f);
         f.floors=style==0 ? 1 : 2;
         p.garageWidth=estate.uniform(5.8f,6.6f);
+        p.grand = lotW >= 84.f && lotD >= 64.f;
+        if (p.grand) {
+            // Scale the complete footprint, keeping doors, porches and cars human-sized.
+            const float scale = std::sqrt(5.f), porch = kPorchPost + kBaseHalf;
+            w = (w + p.garageWidth)*scale - 9.f;
+            p.garageWidth = 9.f;
+            d = (d + porch)*scale - porch;
+            f.floors = 2;
+        }
     } else if (w+p.garageWidth>std::min(lotW-3.f,20.8f)) p.garageWidth=0.f;
     p.garageDepth = r.uniform(6.2f, 7.0f);
     p.garageSet = r.uniform(0.4f, 1.4f);
     if (style == 2 && lotD > 18.f) p.garageSet = -.68f;
     p.garageSide = r.chance(0.5f) ? 1 : -1;
-    const float setback = std::min(r.uniform(5.0f, 9.0f), std::max(lotD - d - 8.0f, 1.0f));
+    const float setback = std::min(p.grand ? r.uniform(12.f,18.f) : r.uniform(5.0f, 9.0f), std::max(lotD - d - 8.0f, 1.0f));
     const Footprint all = frontBox(lot, front, w + p.garageWidth, d, setback);
     const glm::vec3 shift = turnFront({-float(p.garageSide) * p.garageWidth * 0.5f, 0.0f, 0.0f}, front);
     const glm::vec2 c = all.centre() + glm::vec2(shift.x, shift.z);
@@ -132,6 +182,16 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
         p.hip = false;
         p.roof = {Material::StandingSeam,{.29f,.37f,.4f}};
     }
+    if (p.grand) {
+        p.hip = true;
+        p.pitch = .21f;
+        p.roof = {Material::StandingSeam,{.23f,.31f,.39f}};
+        p.chimney = false;
+        f.groundWall = f.wall = style < 3 ? Surface{Material::Brick,{.74f,.43f,.32f}}
+                                          : Surface{Material::TrimPaint,{.92f,.84f,.67f}};
+        f.a.shutters = f.b.shutters = true;
+        f.a.shutterTint = f.b.shutterTint = {.085f,.17f,.17f};
+    }
     return p;
 }
 
@@ -175,12 +235,24 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.roofTrim.reset();
         if (lod < 2) {                                             
             const Frame fr{{g.x0, 0.0f, g.z1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-            const float gw = g.x1 - g.x0, dw = gw > 5.0f ? gw - 1.0f : gw - 0.8f, x0 = (gw - dw) * 0.5f;
-            m.surface = {Material::TrimPaint, {0.93f, 0.93f, 0.9f}};
-            m.block(fr, {{x0, 0.0f}, {x0 + dw, 2.2f}}, 0.0f, 0.04f);
-            if (lod == 0) {
-                m.surface = {Material::TrimPaint, {0.6f, 0.6f, 0.58f}};
-                for (int k = 1; k < 4; ++k) m.face(fr, {{x0 + 0.05f, 0.55f * float(k) - 0.02f}, {x0 + dw - 0.05f, 0.55f * float(k) + 0.02f}}, 0.045f);
+            const int bays = p.grand ? 3 : 1;
+            const float gw = (g.x1 - g.x0)/float(bays);
+            const float dw = gw - (p.grand ? .41f : gw > 5.f ? 1.f : .8f);
+            for (int i=0; i<bays; ++i) {
+                const float x0 = (gw - dw) * 0.5f + float(i)*gw;
+                m.surface = {Material::TrimPaint, {0.93f, 0.93f, 0.9f}};
+                m.block(fr, {{x0, 0.0f}, {x0 + dw, 2.2f}}, 0.0f, 0.04f);
+                if (lod == 0) {
+                    m.surface = {Material::TrimPaint, {0.6f, 0.6f, 0.58f}};
+                    for (int k = 1; k < 4; ++k) m.face(fr, {{x0 + 0.05f, 0.55f * float(k) - 0.02f}, {x0 + dw - 0.05f, 0.55f * float(k) + 0.02f}}, 0.045f);
+                }
+                if (p.grand) {
+                    m.surface = {Material::TrimPaint,{.12f,.18f,.22f}};
+                    for (int j=0; j<4; ++j) {
+                        const float left=x0+.12f+float(j)*.61f;
+                        m.face(fr,{{left,1.76f},{left+.5f,2.08f}},.052f);
+                    }
+                }
             }
         }
     }
@@ -189,22 +261,22 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.surface = {Material::Brick, {0.7f, 0.45f, 0.38f}};
         m.box({x, (H - 0.5f + H + rise + 0.9f) * 0.5f, -hd * 0.3f}, {0.45f, (rise + 1.4f) * 0.5f, 0.35f}, kNoBottom);
     }
-    if (lod < 2) {                                                       
+    if (lod < 2 || p.grand) {
         const Repeat rep = repeatAlong(s.w - 2.0f * f.corner, f.bay);
         const float x = -hw + f.corner + rep.centre(rep.count / 2);
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
         m.box({x, 0.08f, hd + 0.45f}, {0.9f, 0.08f, 0.45f}, kNoBottom);
         const auto style = rng::hash(p.seed,0x510E)%5;
         if (s.w>20.f) {
-            // A broad colonnade spans the ground floor of the largest homes.
-            const float span=porchSpan(hw,x);
             m.surface=trim;
-            m.box({x,2.65f,hd+1.23f},{span,.13f,1.24f});
-            for (float end : {-1.f,1.f}) for (float u : kPostSpacing) {
-                const float px=x+end*span*u;
-                m.box({px,1.26f,hd+kPorchPost},{.12f,1.26f,.12f},kNoBottom);
-                m.box({px,.23f,hd+kPorchPost},{.19f,.23f,.19f},kNoBottom);
-            }
+            if (p.grand) pavilion(m,p,trim,x,hw,hd,H,rise,lod);
+            else m.box({x,2.65f,hd+1.23f},{porchSpan(hw,x),.13f,1.24f});
+            porchPosts(hw,x,p,[&](float px, float h) {
+                const float radius = h>3.f ? .17f : .12f;
+                m.box({px,.5f*h,hd+kPorchPost},{radius,.5f*h,radius},kNoBottom);
+                m.box({px,.23f,hd+kPorchPost},{kBaseHalf,.23f,kBaseHalf},kNoBottom);
+                if (p.grand && lod<2) m.box({px,h-.11f,hd+kPorchPost},{.24f,.11f,.24f});
+            });
         } else if (style != 2) {
             const float span = std::min(hw-std::abs(x)-.15f,style == 0 ? 3.4f : 1.55f);
             m.surface = trim;
@@ -238,12 +310,10 @@ std::vector<LocalBox> villaBoxes(const VillaParams& p) {
         const auto& f = p.facade;
         const auto rep = repeatAlong(size.w - 2.f*f.corner, f.bay);
         const float x = -.5f*size.w + f.corner + rep.centre(rep.count/2);
-        const float span = porchSpan(.5f*size.w,x);
         const float z = .5f*size.d + kPorchPost;
-        for (float end : {-1.f,1.f}) for (float u : kPostSpacing) {
-            const float px=x+end*span*u;
-            boxes.push_back(placed(p,{px-.19f,0.f,z-.19f},{px+.19f,2.52f,z+.19f}));
-        }
+        porchPosts(.5f*size.w,x,p,[&](float px, float h) {
+            boxes.push_back(placed(p,{px-kBaseHalf,0.f,z-kBaseHalf},{px+kBaseHalf,h,z+kBaseHalf}));
+        });
     }
     return boxes;
 }

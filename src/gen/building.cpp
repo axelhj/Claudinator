@@ -153,7 +153,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
             break;
         case BuildingType::Villa:
             sizeOpenings(p.villa.facade);
-            if (p.villa.pitch>0.f) houseFinish(p.villa.facade,p.villa.roof,seed);
+            if (!p.villa.grand && p.villa.pitch>0.f) houseFinish(p.villa.facade,p.villa.roof,seed);
             break;
         case BuildingType::HighRise:
             sizeOpenings(p.highRise.podiumFacade);

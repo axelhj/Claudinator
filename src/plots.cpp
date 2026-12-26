@@ -222,10 +222,14 @@ struct Builder {
             const bool home=zone==grid::Zone::Residential;
             const bool centre=zone==grid::Zone::Downtown;
             const bool office=zone==grid::Zone::Office;
-            if (!dense && !cottage && !touching && sites.chance(home ? .11f : centre ? .26f : .22f)) {
-                const double width=home ? sites.uniform(35,47) : centre ? sites.uniform(43,77) :
+            const bool available = !dense && !cottage && !touching;
+            const bool standard = available && sites.chance(home ? .11f : centre ? .26f : .22f);
+            Rng grounds(rng::hash(seed,0xC4571E,int(here.x),int(here.y)));
+            const bool grand = available && home && !standard && grounds.chance(.08f);
+            if (standard || grand) {
+                const double width=grand ? grounds.uniform(87,101) : home ? sites.uniform(35,47) : centre ? sites.uniform(43,77) :
                                    office ? sites.uniform(67,94) : sites.uniform(80,109);
-                const double reach=home ? sites.uniform(35,49) : centre ? sites.uniform(37,61) :
+                const double reach=grand ? grounds.uniform(67,83) : home ? sites.uniform(35,49) : centre ? sites.uniform(37,61) :
                                    office ? sites.uniform(47,67) : sites.uniform(54,80);
                 if (t+width<=arc.back()) {
                     const auto mid=at(t+.5*width,dir);
