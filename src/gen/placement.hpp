@@ -44,6 +44,18 @@ struct FrontWalk {
     }
 };
 
+struct Patio {
+    Footprint bounds{};
+    float top=0, bottom=0;
+    bool pool=false;
+    int steps=0;
+    float rise=0;
+    bool present() const { return bounds.max.x>bounds.min.x; }
+    float distance(glm::vec2 p) const {
+        return glm::length(glm::max(glm::max(bounds.min-p,p-bounds.max),glm::vec2(0.f)));
+    }
+};
+
 struct Placement {
     BuildingType type = BuildingType::Office;
     Footprint lot;                                                                       
@@ -54,6 +66,8 @@ struct Placement {
     Approach entry{};
     FrontWalk walk{}, drive{};
     bool fuel = false;
+    Patio patio{};
+    bool mediterranean=false;
     int plot = -1;                                                     
 };
 

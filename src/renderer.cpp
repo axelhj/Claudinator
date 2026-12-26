@@ -218,7 +218,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
-        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, 0.0f});
+        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun});
         vk::DrawUniforms uniforms{};
         uniforms.uInvViewProj = glm::inverse(viewProj);
         uniforms.uCameraPos = localEye;

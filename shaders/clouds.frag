@@ -45,5 +45,6 @@ void main() {
     float jitter = stepOffset(uvec2(gl_FragCoord.xy));
     vec3 origin = vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y) + uCameraPos;
     oColor = marchClouds(origin, dir, uCloudTime, jitter, maxT);
+    oColor = mix(oColor, vec4(0.0, 0.0, 0.0, 1.0), 0.84 * uDaylight.w);
     oLimit = min(maxT, kSkyLimit);
 }

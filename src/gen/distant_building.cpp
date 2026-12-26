@@ -34,7 +34,7 @@ static void addDistantTower(MeshBuilder& m, const HighRiseParams& tower) {
 }
 
 void addDistantBuilding(MeshBuilder& m, const Placement& p) {
-    const auto model = randomBuilding(p.type, p.seed, p.lot, 0);
+    const auto model = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
     float h = 0.0f, rise = 0.0f;
     Surface wall{Material::Concrete}, roof{Material::Concrete};
     const auto facade = [&](const FacadeSpec& f) { h = facadeHeight(f); wall = f.wall; };

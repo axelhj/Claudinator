@@ -1,5 +1,6 @@
 #pragma once
 #include "views.hpp"
+#include "regional_style.hpp"
 #include "gen/parking.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
@@ -45,6 +46,50 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name.starts_with("costa")) {
+        for (const auto& city : plan.metro().metros()) {
+            if (town::mediterraneanSun(plan,city.centre)<.5f) continue;
+            const auto tile=plan.layout(town::layoutAt(city.centre));
+            if (!tile) continue;
+            for (const auto& plot : tile->plots) {
+                if (plot.hood<=0 || !tile->hoods[plot.hood].oldTown ||
+                    glm::dot(plot.front,glm::dvec2(.45,.3))<.32) continue;
+                const auto curb=plot.centre+plot.front*(plot.size.y*.5+plot.verge);
+                if (name!="costa" && std::none_of(tile->streets.roads.begin(),tile->streets.roads.end(),
+                        [&](const auto& road) {
+                            if (road.hood!=plot.hood || road.width>5.1) return false;
+                            for (std::size_t i=1;i<road.pts.size();++i)
+                                if (town::segmentDistance(curb,road.pts[i-1],road.pts[i])<=road.halfCorridor()+.02 &&
+                                    glm::distance((road.pts[i-1]+road.pts[i])*.5,curb)<12.) return true;
+                            return false;
+                        })) continue;
+                const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+                for (const auto& b : gen::planCell(plan,cell)) {
+                    if (b.plot!=-int(&plot-tile->plots.data())-2 || !b.mediterranean ||
+                        b.type!=gen::BuildingType::Loft) continue;
+                    const auto eye=plot.centre+plot.front*(plot.size.y*.5+4.4);
+                    if (name=="costa-street") return frame(eye,eye+plot.right()*27.-plot.front*2.,1.85f,6.f);
+                    if (name=="costa-wide") return frame(eye-plot.right()*126.,eye,79.f,4.f);
+                    return frame(eye+plot.right()*4.,plot.centre+plot.front*plot.size.y*.5,4.2f,6.6f);
+                }
+            }
+        }
+    }
+    if (name=="pool" || name=="patio" || name=="terrace") {
+        for (const auto& plot : plan.plots()) {
+            if (plot.zone!=grid::Zone::Residential || plot.size.y<28. || plot.size.x<17.) continue;
+            const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+            for (const auto& b : gen::planCell(plan,cell)) {
+                if (b.plot!=int(&plot-plan.plots().data()) || !b.patio.present() ||
+                    b.patio.pool!=(name=="pool") || (name!="pool" &&
+                    (b.patio.bounds.size().x<7 || (b.seed%3==0)!=(name=="terrace")))) continue;
+                const auto f=glm::dvec2(b.forward),s=glm::dvec2(f.y,-f.x);
+                const auto c=b.patio.bounds.centre();
+                const auto at=grid::cellOrigin(cell)+glm::dvec2(b.centre)+f*double(c.y)+s*double(c.x);
+                return frame(at-f*(b.patio.pool ? 8. : 6.)-s*(b.patio.pool ? 1.5 : 4.2),at,b.patio.pool ? 6.2f : 3.3f,1.f);
+            }
+        }
+    }
     if (name=="bench") {
         const auto cell = grid::cellAt(v.pos.x,v.pos.z);
         const auto objects = gen::plantCell(plan,cell,0);

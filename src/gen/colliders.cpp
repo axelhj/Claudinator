@@ -17,6 +17,7 @@
 #include "gen/terrain_mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/yard.hpp"
+#include "gen/patio.hpp"
 #include "gen/forecourt.hpp"
 
 #include <algorithm>
@@ -62,7 +63,7 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
         });
         return boxes;
     }
-    const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0);
+    const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
     if (p.type == BuildingType::HighRise) {
         std::vector<ColliderBox> out;
         const auto sections = highRiseSections(params.highRise);
@@ -145,6 +146,8 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
             const auto b = p.entry.step(i);
             c.boxes.push_back(placeBox(p,b.min,b.max));
         }
+    for (const auto& p : buildings) if (p.patio.present())
+        for (const auto& b : patioBoxes(p)) c.boxes.push_back(placeBox(p,b.min,b.max));
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);

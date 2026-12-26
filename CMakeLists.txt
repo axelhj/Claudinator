@@ -112,7 +112,7 @@ add_library(town_generation STATIC
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
     src/gen/shopfront.cpp src/gen/train.cpp src/gen/news.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/distant_building.cpp
-    src/gen/city_ground.cpp src/gen/metro_skyline.cpp src/gen/square.cpp src/gen/fence.cpp src/gen/yard.cpp
+    src/gen/city_ground.cpp src/gen/metro_skyline.cpp src/gen/square.cpp src/gen/fence.cpp src/gen/yard.cpp src/gen/patio.cpp
     src/gen/rural.cpp src/gen/road_mesh.cpp src/gen/road_corner.cpp src/gen/terrain_mesh.cpp src/gen/field_mesh.cpp
     src/gen/plants.cpp src/gen/props.cpp src/gen/plant_parts.cpp src/gen/tree.cpp src/gen/bush.cpp src/gen/vegetation.cpp
     src/gen/forest.cpp src/gen/grass.cpp src/gen/windows.cpp src/gen/windows_compound.cpp src/gen/facade.cpp

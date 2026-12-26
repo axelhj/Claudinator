@@ -134,17 +134,34 @@ vec3 plateAlbedo(uint id, vec2 uv, vec2 size) {
                                                                                                
                                                                                  
 const uint kShopSign = 4u;
-const uint kShopNames[128] = uint[](
+const uint kShopNames[256] = uint[](
     12u, 10u, 15u, 14u, 37u, 37u, 37u, 37u, 11u, 10u, 20u, 14u, 27u, 34u, 37u, 37u, 11u, 24u, 24u, 20u, 28u, 37u, 37u, 37u,
     13u, 18u, 23u, 14u, 27u, 37u, 37u, 37u, 25u, 17u, 10u, 27u, 22u, 10u, 12u, 34u, 11u, 10u, 27u, 11u, 14u, 27u, 37u, 37u,
     13u, 14u, 21u, 18u, 37u, 37u, 37u, 37u, 17u, 10u, 27u, 13u, 32u, 10u, 27u, 14u, 15u, 21u, 24u, 32u, 14u, 27u, 28u, 37u,
     25u, 18u, 35u, 35u, 10u, 37u, 37u, 37u, 22u, 10u, 27u, 20u, 14u, 29u, 37u, 37u, 29u, 10u, 18u, 21u, 24u, 27u, 37u, 37u,
     11u, 10u, 27u, 37u, 37u, 37u, 37u, 37u, 16u, 27u, 24u, 12u, 14u, 27u, 34u, 37u, 28u, 17u, 24u, 14u, 28u, 37u, 37u, 37u,
-    11u, 10u, 23u, 20u, 37u, 37u, 37u, 37u);
+    11u, 10u, 23u, 20u, 37u, 37u, 37u, 37u,
+    // Spanish storefronts, same 8-glyph format.
+    17u, 24u, 27u, 23u, 24u, 37u, 37u, 37u,
+    29u, 10u, 25u, 10u, 28u, 37u, 37u, 37u,
+    21u, 18u, 11u, 27u, 24u, 28u, 37u, 37u,
+    11u, 24u, 13u, 14u, 16u, 10u, 37u, 37u,
+    15u, 10u, 27u, 22u, 10u, 12u, 18u, 10u,
+    22u, 24u, 13u, 10u, 37u, 37u, 37u, 37u,
+    17u, 14u, 21u, 10u, 13u, 24u, 28u, 37u,
+    10u, 12u, 14u, 18u, 29u, 14u, 28u, 37u,
+    15u, 21u, 24u, 27u, 14u, 28u, 37u, 37u,
+    25u, 18u, 35u, 35u, 10u, 37u, 37u, 37u,
+    22u, 14u, 27u, 12u, 10u, 13u, 24u, 37u,
+    28u, 10u, 28u, 29u, 27u, 14u, 37u, 37u,
+    11u, 10u, 27u, 37u, 37u, 37u, 37u, 37u,
+    15u, 27u, 30u, 29u, 10u, 28u, 37u, 37u,
+    35u, 10u, 25u, 10u, 29u, 24u, 28u, 37u,
+    11u, 10u, 23u, 12u, 24u, 37u, 37u, 37u);
 
 vec3 shopAlbedo(uint id, vec2 m, vec3 board) {
     float w = float((id >> 4) & 255u) * 0.1, h = 0.6, th = 0.34;
-    uint name = (id >> 12) & 15u;
+    uint name = (id >> 12) & 31u;
     int n = 0;
     for (int k = 0; k < 8; ++k)
         if (kShopNames[name * 8u + uint(k)] != kGlyphSpace) n = k + 1;

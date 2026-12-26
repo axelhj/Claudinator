@@ -1,4 +1,5 @@
 #include "app_window.hpp"
+#include "regional_style.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "game_session.hpp"
@@ -32,8 +33,7 @@
 #endif
 namespace {
 using views::kViews, views::View;
-constexpr long kShotSettleFrames = 3;                                              
-constexpr long kShotTimeoutFrames = 3000;
+constexpr long kShotSettleFrames = 3, kShotTimeoutFrames = 3000;
 bool run(const Options& opt) {
     const auto launched = std::chrono::steady_clock::now();
     const View* view = findView(opt.view);
@@ -351,7 +351,7 @@ bool run(const Options& opt) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);                                        
-        renderer.setDaylight(dayclock::at(dayClock));
+        renderer.setDaylight(town::regionalLight(world.plan(),camera.precisePosition(),dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);

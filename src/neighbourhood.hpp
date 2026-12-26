@@ -52,6 +52,8 @@ struct Neighbourhood {
     int town = 0;                                                        
     bool village = false;                                                         
     bool dense = false;                                                                           
+    bool mediterranean = false;
+    bool oldTown = false;
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

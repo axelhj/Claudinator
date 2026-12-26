@@ -225,7 +225,7 @@ struct BuildingParams {
     VillaParams villa;
     FlexParams flex;
 };
-BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front);
+BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front, bool mediterranean=false);
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod);
                                                                    
 Footprint footprintOf(const BuildingParams& p);

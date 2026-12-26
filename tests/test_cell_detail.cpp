@@ -1,4 +1,7 @@
 #include "gen/cell.hpp"
+#include "gen/patio.hpp"
+#include "regional_style.hpp"
+#include <unordered_set>
 #include "gen/interior.hpp"
 #include "gen/square.hpp"
 #include "mesh.hpp"
@@ -179,4 +182,109 @@ TEST_CASE("grand estates offer five times the footprint of the same regular esta
         CHECK(glm::all(glm::greaterThan(footprint.min,glm::vec2(-45.f))));
         CHECK(glm::all(glm::lessThan(footprint.max,glm::vec2(45.f))));
     }
+}
+
+TEST_CASE("backyard decks respect lot edges, support furniture and retain water at distance" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    int homes=0, pools=0, dining=0, pergolas=0;
+    std::unordered_set<std::uint64_t> seen;
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone!=grid::Zone::Residential) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        if (!seen.insert(grid::key(cell)).second) continue;
+        for (const auto& b : planCell(plan,cell)) {
+            if (b.plot<0 || (b.type!=BuildingType::Villa && b.type!=BuildingType::Victorian)) continue;
+            ++homes;
+            const auto& patio=b.patio;
+            if (!patio.present()) continue;
+            const auto& lot=plan.plots()[b.plot];
+            CHECK_FALSE(b.mediterranean);
+            CHECK(patio.bounds.max.y<b.footprint.min.y);
+            CHECK(patio.top>patio.bottom);
+            CHECK(patio.rise<=.215f);
+            const auto f=glm::dvec2(b.forward), r=glm::dvec2(f.y,-f.x);
+            for (float x : {patio.bounds.min.x,patio.bounds.max.x})
+                for (float z : {patio.bounds.min.y,patio.bounds.max.y}) {
+                    const auto d=grid::cellOrigin(cell)+glm::dvec2(b.centre)+r*double(x)+f*double(z)-lot.centre;
+                    CHECK(std::abs(glm::dot(d,lot.right()))<lot.size.x*.5-1.4);
+                    CHECK(std::abs(glm::dot(d,lot.front))<lot.size.y*.5-1.4);
+                }
+            const auto boxes=patioBoxes(b);
+            REQUIRE_FALSE(boxes.empty());
+            CHECK(boxes.front().max.y==patio.top);
+            if (patio.pool) {
+                ++pools;
+                REQUIRE(boxes.size()>=7);
+                CHECK(boxes[4].max.y==doctest::Approx(patio.top-.43f));
+                CHECK(boxes[4].max.y<boxes[5].max.y);
+                CHECK(boxes[5].max.y<boxes[6].max.y);
+            } else {
+                ++dining;
+                pergolas+=b.seed%3==0 && patio.bounds.size().x>7.f;
+            }
+            if ((patio.pool ? pools : dining)>3) continue;
+            for (int lod=0;lod<3;++lod) {
+                std::vector<Vertex> mesh;
+                MeshBuilder builder(mesh);
+                drawPatio(builder,b,lod);
+                int water=0;
+                for (const auto& v : mesh) if (v.material==std::uint32_t(Material::LakeWater)) {
+                    ++water;
+                    CHECK(v.windowId==2);
+                    CHECK(v.pos.y==doctest::Approx(b.base+patio.top-.105f));
+                }
+                CHECK(water==(patio.pool ? 6 : 0));
+            }
+        }
+    }
+    MESSAGE("Seed 42 home plots ",homes,", pools ",pools,", dining patios ",dining,", including pergolas ",pergolas);
+    CHECK(pools>=3);
+    CHECK(dining>10);
+    CHECK(pergolas>=2);
+}
+
+TEST_CASE("old town streets and balconies follow the opposite continent" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    const auto& cities=plan.metro().metros();
+    REQUIRE_FALSE(cities.empty());
+    CHECK(town::mediterraneanSun(plan,cities[0].centre)==0.f);
+    int regions=0;
+    for (const auto& city : cities) {
+        const auto pos=city.centre;
+        if (town::mediterraneanSun(plan,pos)<.5f) continue;
+        ++regions;
+        CHECK(glm::dot(pos-plan.island().mainCentre(),plan.island().beachDir())>165000.);
+        const glm::dvec3 eye(pos.x,50,pos.y);
+        CHECK(town::regionalLight(plan,eye,200.).clearSun>.95f);
+        CHECK(town::regionalLight(plan,eye,480.).clearSun==0.f);
+        const auto tile=plan.layout(town::layoutAt(pos));
+        REQUIRE(tile);
+        int narrow=0, broad=0, homes=0;
+        for (const auto& road : tile->streets.roads) {
+            if (road.hood<=0 || !tile->hoods[road.hood].oldTown) continue;
+            narrow+=road.width<=5.1;
+            broad+=road.width>=6.;
+        }
+        for (const auto& [key,refs] : tile->byCell) {
+            if (refs.empty()) continue;
+            const auto c=tile->plots[refs.front()].centre;
+            for (const auto& b : planCell(plan,grid::cellAt(c.x,c.y))) {
+                if (!b.mediterranean || b.type!=BuildingType::Loft) continue;
+                const auto model=randomBuilding(b.type,b.seed,b.lot,0,true);
+                const auto& f=model.office.facade;
+                CHECK(f.frenchBalconies);
+                CHECK(f.a.height>2.2f);
+                CHECK(f.a.sill<.3f);
+                CHECK_FALSE(randomBuilding(b.type,b.seed,b.lot,0).office.facade.frenchBalconies);
+                CHECK(footprintOf(model).size()==b.footprint.size());
+                ++homes;
+            }
+            if (homes>30) break;
+        }
+        MESSAGE("Metro ",&city-cities.data(),", lanes ",narrow,", broader streets ",broad,", apartments sampled ",homes);
+        CHECK(narrow>5);
+        CHECK(broad>0);
+        CHECK(homes>10);
+    }
+    CHECK(regions>=2);
 }

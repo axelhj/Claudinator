@@ -36,6 +36,7 @@ struct FacadeSpec {
     int detailFloors = 1000;                                                          
     Surface wall{Material::Brick}, groundWall{Material::Brick};
     std::uint64_t seed = 0;               
+    bool frenchBalconies = false;
 };
 
 float facadeHeight(const FacadeSpec& s);

@@ -1,5 +1,6 @@
 #include "layout.hpp"
 #include "plan.hpp"
+#include "regional_style.hpp"
 #include "noise.hpp"
 #include "parking_sites.hpp"
 #include "rng.hpp"
@@ -9,15 +10,12 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-
 namespace town {
 namespace {
-
 struct BridgeReservation {
     glm::dvec2 a, b;
     double width;
 };
-
 std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
     std::vector<BridgeReservation> out;
     for (const auto& deck : plan.roads().viaducts) {
@@ -37,7 +35,6 @@ std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 l
     }
     return out;
 }
-
 void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::size_t targetBegin,
                    std::size_t targetEnd, int town, bool seam = false) {
     const auto& land = plan.island();
@@ -78,7 +75,6 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
         points.insert(points.begin() + std::ptrdiff_t(segment), b);
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
-
 // Local layout roads are loaded by tile, so a connection must stay in the tile
 // and use an existing vertex of the persistent road network.
 bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std::size_t first, bool dirt = false) {
@@ -131,7 +127,6 @@ bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std
     }
     return false;
 }
-
 }              
 
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
@@ -277,7 +272,12 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.angle = double(r.below(12)) * std::numbers::pi / 12.0;
                 hood.reach = district || count > 1 ? pitch * r.uniform(0.59f, 0.70f) : r.uniform(150.0f, 375.0f);
                 hood.zone = zone;
+                hood.mediterranean = district && zone!=grid::Zone::Industrial &&
+                    mediterraneanSun(plan,metro.metros()[district->metro].centre)>.5f;
+                hood.oldTown = hood.mediterranean && zone==grid::Zone::Downtown &&
+                    (use!=District::Downtown || (x+2*z+int(salt%4))%4!=0);
                 hood.density = use == District::Upscale ? 0.55f : use == District::Industrial ? 1.0f : 0.9f;
+                if (hood.oldTown) hood.density=1.15f;
                 hood.dense = use == District::InnerResidential;
                 hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;

@@ -7,6 +7,7 @@
 #include "gen/river_surface.hpp"
 #include "gen/metro_skyline.hpp"
 #include "gen/distant_building.hpp"
+#include "regional_style.hpp"
 #include "rng.hpp"
 
 #include "gen/forest.hpp"
@@ -81,13 +82,17 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
         const auto* district = plan.metro().tile(firstCell+glm::ivec2(x,z));
         if (!district) continue;
         const auto centre = town::layoutCentre(district->cell);
+        const bool mediterranean=town::mediterraneanSun(plan,plan.metro().metros()[district->metro].centre)>.5f;
         const int rows = skylineRows(district->use);
         const auto salt = rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
         // Keep the same blocks at both distances. Below 60 km show groups
         // of roofs sharing one bearing along each residential street.
         for (int i=0; i<rows*rows; ++i) {
             Rng placement(rng::hash(salt,i));
-            const auto type = skylineType(district->use,i);
+            auto type = skylineType(district->use,i);
+            if (mediterranean && type!=gen::BuildingType::Villa &&
+                (district->use==town::District::Midtown || district->use==town::District::InnerResidential ||
+                 (district->use==town::District::Downtown && i%4!=0))) type=gen::BuildingType::Loft;
             const bool homes = type==gen::BuildingType::Villa;
             if (homes && tile.level>1) continue;
             const double pitch = (district->use==town::District::Downtown ? 1180. : 1700.)/rows;
@@ -104,8 +109,9 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
                 const std::uint64_t seed = rng::hash(salt,0xC17B,i,j);
                 const glm::vec2 half = skylineLot(type) * 0.5f;
                 const gen::Footprint lot{-half, half};
-                const auto model = gen::randomBuilding(type, seed, lot, 0);
+                const auto model = gen::randomBuilding(type, seed, lot, 0, mediterranean);
                 gen::Placement building;
+                building.mediterranean=mediterranean;
                 building.type = type;
                 building.seed = seed;
                 building.lot = lot;

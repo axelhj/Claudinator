@@ -1,9 +1,30 @@
 #pragma once
 
 #include "roads.hpp"
+#include "rng.hpp"
 #include <cmath>
 
 namespace town {
+
+// Width can change at an intersection. Reuse its exact centre on both
+// segments so routing, intersection paving and plot setbacks agree.
+inline std::vector<Road> oldTownStreets(std::vector<Road> lines,Rng& r) {
+    std::vector<Road> out;
+    for (auto& line : lines) {
+        const bool main=line.kind==RoadKind::Collector && r.chance(.62f);
+        const double width=main ? r.uniform(6.7f,8.f) : r.uniform(4.05f,5.55f);
+        if (r.chance(.5f)) std::reverse(line.pts.begin(),line.pts.end());
+        for (std::size_t first=0;first+1<line.pts.size();) {
+            const auto last=std::min(first+2+r.below(3),line.pts.size()-1);
+            const double w=std::max(3.9,width-.46*double(first));
+            Road road{line.kind,w,main ? 1.65 : 1.32,line.hood,false,{}};
+            road.pts.assign(line.pts.begin()+first,line.pts.begin()+last+1);
+            out.push_back(std::move(road));
+            first=last;
+        }
+    }
+    return out;
+}
 
 // Run a climbing high street diagonally across the fall line. Neighbourhood
 // loops start and end on actual collector nodes, with narrower return lanes.

@@ -24,6 +24,7 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
                                    {35.0, 70.0, 35.0, 58.0, 0.2f, 4.0, 16.0, 0.15f},
                                    {16.0, 30.0, 26.0, 42.0, 0.45f, 2.0, 12.0, 0.14f},
                                    {45.0, 85.0, 45.0, 75.0, 0.1f, 6.0, 20.0, 0.2f}};
+constexpr Frontage kOldTown{10.5,16.,13.,21.,.95f,.4,1.2,.015f};
 constexpr Frontage kSubdivision{15.5,23.,25.,34.,.57f,.8,2.4,.05f};
 constexpr Frontage kCottage{12.2, 19.5, 19., 31., .65f, 1., 4., .045f};
 constexpr Frontage kDense{11.0, 15.0, 22.0, 27.0, 0.75f, 1.0, 2.5, 0.04f};                         
@@ -105,7 +106,7 @@ struct Builder {
             const auto it = plots.find(key(p.corner(k)));
             if (it == plots.end()) continue;
             for (const std::uint32_t o : it->second)
-                if (overlap(p, out[o], 0.3)) return false;
+                if (overlap(p,out[o],hoods[p.hood].oldTown && p.hood==out[o].hood ? -.19 : .3)) return false;
         }
         return true;
     }
@@ -176,8 +177,40 @@ struct Builder {
                                                                                           
                                                                                         
                                                                                             
+    // Fit a row to each straight block. Starting a fresh run at every turn
+    // keeps the doors aligned and leaves space for corner sight lines.
+    void oldTownRow(const Road& road,std::size_t ri,double side) {
+        Rng r(rng::hash(island.seed(),0xCAB0,ri,side>0.));
+        for (std::size_t i=1;i<road.pts.size();++i) {
+            const auto start=road.pts[i-1], delta=road.pts[i]-start;
+            const double length=glm::length(delta), usable=length-12.;
+            if (usable<10.) continue;
+            const auto along=delta/length;
+            const int count=std::max(1,int(std::round(usable/r.uniform(11.5f,15.f))));
+            double offset=6.;
+            for (int j=0;j<count;++j) {
+                const double end=6.+usable*(j+1)/count+(j+1==count ? 0. : r.uniform(-.7f,.7f));
+                const auto centre=start+along*((offset+end)*.5);
+                Plot p;
+                p.hood=road.hood;
+                p.zone=grid::Zone::Downtown;
+                p.seed=rng::hash(island.seed(),0xC057,int(centre.x),int(centre.y),j,side>0.);
+                p.front=side*glm::dvec2(along.y,-along.x);
+                p.verge=.9f;
+                p.size.x=end-offset-.68;
+                for (double depth : {double(r.uniform(14.f,19.f)),11.5,9.5}) {
+                    p.size.y=depth;
+                    p.centre=centre-p.front*(road.halfCorridor()+p.verge+depth*.5);
+                    if (fits(p)) { add(p); break; }
+                }
+                offset=end;
+            }
+        }
+    }
+
     void line(std::size_t ri, double s) {
         const Road& road = net.roads[ri];
+        if (road.hood>0 && hoods[road.hood].oldTown) return oldTownRow(road,ri,s);
         const bool main = road.hood < 0;
         const double setback = road.halfCorridor() + (main ? kVerge : 0.0) + 0.4;
         const auto hoodOf = [&](glm::dvec2 p) { return main ? hoodAt(island, hoods, p).hood : road.hood; };
@@ -211,7 +244,7 @@ struct Builder {
             const bool cottage = hoods[std::size_t(hood)].village && zone == grid::Zone::Residential;
             const auto& nb = hoods[std::size_t(hood)];
             const bool subdivision = nb.suburb && nb.density>1.f && zone==grid::Zone::Residential;
-            const Frontage& f = cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
+            const Frontage& f = nb.oldTown ? kOldTown : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;
                 continue;
@@ -221,12 +254,12 @@ struct Builder {
             // Reserve whole frontages before subdivision. Retry the original
             // single lot at this same station if the larger parcel won't fit.
             auto seed = rng::hash(island.seed(),0x9108,ri,s>0.,n);
-            if (subdivision) seed=rng::hash(seed,int(here.x),int(here.y));
+            if (subdivision || nb.mediterranean) seed=rng::hash(seed,int(here.x),int(here.y));
             Rng sites(rng::hash(seed,0xF107));
             const bool home=zone==grid::Zone::Residential;
             const bool centre=zone==grid::Zone::Downtown;
             const bool office=zone==grid::Zone::Office;
-            const bool available = !dense && !cottage && !touching;
+            const bool available = !nb.oldTown && !dense && !cottage && !touching;
             const bool standard = available && sites.chance(home ? .11f : centre ? .26f : .22f);
             Rng grounds(rng::hash(seed,0xC4571E,int(here.x),int(here.y)));
             const bool grand = available && home && !standard && grounds.chance(.08f);
@@ -319,6 +352,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
     for (std::size_t h = 0; h < hoods.size(); ++h) {
         const Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Downtown && !metro) continue;
+        if (nb.oldTown && h%3) continue;
         for (int k = 0; k < (h == 0 || nb.zone != grid::Zone::Downtown ? 1 : 2); ++k) {
             Rng r(rng::hash(island.seed(), 0x9A4D, h, k));
             const double a = r.uniform(0.0f, 6.2831853f);

@@ -1,5 +1,6 @@
 #include "gen/building.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/mediterranean.hpp"
 
 #include <array>
 #include <cmath>
@@ -129,7 +130,7 @@ static void sizeOpenings(FacadeSpec& f) {
     }
 }
 
-BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front) {
+BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front, bool mediterranean) {
     Rng r(seed);
     BuildingParams p;
     p.type = type;
@@ -163,6 +164,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::Office: sizeOpenings(p.office.facade); break;
         default: break;
     }
+    if (mediterranean) mediterraneanFinish(p,lot,r);
     return p;
 }
 

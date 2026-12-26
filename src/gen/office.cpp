@@ -4,6 +4,7 @@
 #include "gen/building.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/office_roof.hpp"
+#include "gen/mediterranean.hpp"
 
 #include <algorithm>
 #include <array>
@@ -175,6 +176,8 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
         }
         const auto unit = roofUnit(p.box,stairs,H);
         hvacUnit(m, {(unit.min.x+unit.max.x)*.5f,(unit.min.z+unit.max.z)*.5f}, {1.25f,.85f}, H, lod);
+    } else if (f.frenchBalconies) {
+        mediterraneanRoof(m,p,H,lod);
     } else {
         Rng r(rng::hash(p.seed, 77));
         const Footprint roof = p.box.inset(2.5f);

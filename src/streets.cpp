@@ -5,12 +5,10 @@
 #include <optional>
 namespace town {
 namespace {
-
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kStep = 16.0;                               
 constexpr double kJoin = 22.0;                                                           
 constexpr double kRingInside = 40.0;                                                         
-
 struct Style {
     double width, sidewalk;
     double spacing0, spacing1;                                           
@@ -28,10 +26,8 @@ Style styleOf(grid::Zone z, bool village, bool dense) {
         default: return {9.0, 2.0, 60.0, 115.0, 90.0, 300.0, 0.08, 0.55f, 0.5f};
     }
 }
-
 constexpr double kCivicDepth = 30.0, kCivicWidth = 36.0;                     
 constexpr double kLotGap = 0.8;                                        
-
 struct Box {                       
     glm::dvec2 centre, u, half;
     bool contains(glm::dvec2 p, double margin = 0.0) const {
@@ -39,7 +35,6 @@ struct Box {
         return std::abs(glm::dot(d, u)) < half.x + margin && std::abs(d.x * u.y - d.y * u.x) < half.y + margin;
     }
 };
-
 struct Ctx {
     const terrain::Island& island;
     const std::vector<Neighbourhood>& hoods;
@@ -47,7 +42,6 @@ struct Ctx {
     Rng r;
     std::vector<Road> streets;
     std::vector<Box> keepOut;                                                            
-
     bool ok(glm::dvec2 p) const {
         for (const Box& b : keepOut)
             if (b.contains(p, 4.0)) return false;
@@ -206,6 +200,9 @@ std::vector<Road> cityGrid(Ctx& c, const GridStyle& g, Inside inside, std::array
             Rng jr(rng::hash(c.island.seed(), 0x5D07 + std::uint64_t(c.hood), i, j));
             pos[at(i, j)] = h.centre + h.u() * us[std::size_t(i)] + h.v() * vs[std::size_t(j)] +
                             glm::dvec2(jr.uniform(-2.5f, 2.5f), jr.uniform(-2.5f, 2.5f));
+            if (h.oldTown)
+                pos[at(i,j)] += h.u()*(18.*std::sin(vs[j]*.012+h.angle))+
+                                h.v()*(25.*std::sin(us[i]*.010-h.angle));
             if (inside(pos[at(i, j)]) && c.ok(pos[at(i, j)])) comp[at(i, j)] = -1;
         }
     const auto link = [&](int i, int j, bool alongU) {
@@ -371,8 +368,11 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     Ctx c{island, hoods, hood, Rng(rng::hash(seed, 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
+    if (h.oldTown)
+        return oldTownStreets(cityGrid(c,{50,64,46,76,5.3,1.45,h.reach},[](glm::dvec2){return true;}),c.r);
     const bool subdivision = layoutSalt && h.suburb && h.density>1.f && rng::hash(seed,hood,0xC017)%3!=0;
-    const Style st = subdivision ? Style{7.3,1.85,73.,94.,145.,342.,.038,.78f,.52f}
+    const Style st = h.mediterranean && h.suburb ? Style{6.2,1.45,64.,91.,152.,335.,.074,.75f,.49f}
+                   : subdivision ? Style{7.3,1.85,73.,94.,145.,342.,.038,.78f,.52f}
                    : layoutSalt != 0 && h.zone == grid::Zone::Office
                    ? Style{12.0, 3.0, 65.0, 110.0, 75.0, 235.0, 0.04, 0.55f, 0.45f}
                    : styleOf(h.zone, h.village, h.dense);

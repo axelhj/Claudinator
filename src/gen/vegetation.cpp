@@ -19,7 +19,6 @@
 
 namespace gen {
 namespace {
-
 constexpr float kPi = 3.14159265f;
 
 struct Ctx {
@@ -68,6 +67,7 @@ struct Ctx {
             if (b.walk.covers(q-b.centre,std::max(.82f,float(margin)*.85f)) || b.drive.covers(q-b.centre,std::max(.82f,float(margin)*.85f))) return false;
             const glm::vec2 d = q - b.centre, right(b.forward.y, -b.forward.x);
             const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
+            if (b.patio.present() && b.patio.distance(l)<room+1.15f) return false;
             if (glm::all(glm::greaterThan(l, b.footprint.min - room)) &&
                 glm::all(glm::lessThan(l, b.footprint.max + room)))
                 return false;
@@ -333,6 +333,7 @@ float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
         const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
         const glm::vec2 out = glm::max(glm::max(b.footprint.min - l, l - b.footprint.max), glm::vec2(0.0f));
         room = std::min(room, glm::length(out));
+        if (b.patio.present()) room=std::min(room,b.patio.distance(l));
     }
     return room;
 }

@@ -1,4 +1,5 @@
 #include "gen/trails.hpp"
+#include "gen/patio.hpp"
 #include "gen/building_mix.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/cell.hpp"
@@ -72,7 +73,6 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
     p.footing = lo - 0.5f;
     return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
-
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
     const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
     const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
@@ -94,7 +94,6 @@ void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p
         addQuad(v, glm::vec3((a.x + b.x) * 0.5f, mid, (a.z + b.z) * 0.5f), u, w, side);
     }
 }
-
 void addRiverStones(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell) {
     const auto& land = plan.island();
     const auto& water = land.watershed();
@@ -250,12 +249,15 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         // Keep shallow or narrow infill parcels for low and mid-rise buildings.
         if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
             p.type = BuildingType::Office;
+        if (nb.oldTown) p.type=BuildingType::Loft;
+        if (nb.mediterranean && p.type==BuildingType::Victorian) p.type=BuildingType::Villa;
         p.seed = r.next();
+        p.mediterranean=nb.mediterranean;
         const glm::vec2 half(plot.size * 0.5);
-        p.lot = buildingLot(p.type, {-half, half}, r);
+        p.lot = nb.oldTown ? Footprint{-half,half} : buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
-        const auto model = randomBuilding(p.type, p.seed, p.lot, 0);
+        const auto model = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
         p.footprint = footprintOf(model);
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
@@ -274,8 +276,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
         if (p.type == BuildingType::Villa) planDrive(p, model.villa, plot, origin);
+        if (plan.showcase()==town::Showcase::None) planPatio(p,plan.island(),plot,origin);
         out.push_back(p);
-        if (p.fuel || plan.showcase() != town::Showcase::None) continue;
+        if (p.patio.present() || p.fuel || plan.showcase() != town::Showcase::None) continue;
         if ((p.type != BuildingType::Victorian && p.type != BuildingType::Villa) || !r.chance(0.6f)) continue;
         Placement shed;
         shed.type = BuildingType::Shed;
@@ -372,15 +375,16 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         if (p.fuel) drawForecourt(m, p, lod);
         else if (simplified) addDistantBuilding(m, p);
         else if (plan.showcase() == town::Showcase::Industry) {
-            auto building = randomBuilding(p.type, p.seed, p.lot, 0);
+            auto building = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
             if (p.type == BuildingType::Warehouse)
                 building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
             if (p.type == BuildingType::Loft) building.office.shops = true;
             generateBuilding(m, building, lod);
-        } else generateBuilding(m, p.type, p.seed, p.lot, 0, lod);
+        } else generateBuilding(m,randomBuilding(p.type,p.seed,p.lot,0,p.mediterranean),lod);
         const std::size_t end = v.size();
         if (!p.fuel) addFoundation(v, first, p);
         if (lod < 2 && !simplified) drawApproach(m,p);
+        if (p.patio.present() && !simplified) drawPatio(m,p,lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;
         const glm::vec2 f = p.forward, r(f.y, -f.x);
         for (std::size_t i = first; i < v.size(); ++i) {

@@ -64,7 +64,7 @@ float cloudShadow(vec3 p, float seconds) {
     vec2 sampleAt = p.xz + kSunDir.xz * t - kCloudWind * seconds;
     // Projection onto roads must agree across triangles, mesh LODs and alpha passes.
     vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
-    return mix(1.0, mix(0.43, 0.26, c.g), smoothstep(0.12, 0.54, c.r));
+    return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - 0.84 * uDaylight.w) * smoothstep(0.12, 0.54, c.r));
 }
 
                                                                                               

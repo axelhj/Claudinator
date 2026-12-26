@@ -1,5 +1,6 @@
 #include "gen/facade.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/mediterranean.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -166,7 +167,9 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             const std::uint32_t id = windowId(rng::hash(s.seed, face, floor, i), spec.glass);
             if (spec.kind == WindowKind::Bay) addBay(m, f, cell, spec, wallS, spec.trimSurface, id, modLod);
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
-            if (spec.glass==Glass::Home && s.floors<=3 && (front || face==2))
+            if (s.frenchBalconies && floor>0 && (front || face==2))
+                juliet(m,f,openingIn(cell,spec),rng::hash(s.seed,face,floor,i,0x68A),lod);
+            else if (spec.glass==Glass::Home && s.floors<=3 && (front || face==2))
                 windowGarden(m,f,cell,spec,rng::hash(s.seed,face,floor,i,0xB100),lod);
         }
     }

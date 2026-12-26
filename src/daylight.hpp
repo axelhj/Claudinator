@@ -40,6 +40,7 @@ struct Light {
     float light = 1.0f;                                       
     float night = 0.0f;                                     
     float glow = 0.0f;                                                                       
+    float clearSun = 0.0f;
 };
 
                                                               
