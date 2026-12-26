@@ -6,6 +6,7 @@
 #include "camera.hpp"
 #include "renderer.hpp"
 #include "views.hpp"
+#include "country_view.hpp"
 #include "world.hpp"
 
 #include <algorithm>
@@ -56,6 +57,20 @@ struct FlyoverPath {
 
 inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bool descent) {
     const auto& land = plan.island();
+    if (view == "country-lane") {
+        const auto lane = views::countryLane({"country-lane", {}, {}}, plan);
+        const glm::dvec2 end(lane.target.x, lane.target.z);
+        const auto dir = glm::normalize(end - glm::dvec2(lane.pos.x, lane.pos.z));
+        FlyoverPath path{{}, {}, 410.0f, 245.0f, 0.0f};
+        for (int i = 0; i <= 56; ++i) {
+            const auto p = end + dir * (125.0 * i - 7000.0);
+            path.to = {float(p.x), float(std::max(0.0, land.ground(p)) + 125.0), float(p.y)};
+            if (i == 0) path.from = path.to;
+            const float distance = i == 0 ? 0.0f : path.length() + glm::distance(path.waypoints.back().position, path.to);
+            path.waypoints.push_back({distance, path.to});
+        }
+        return path;
+    }
     if (view == "beach") {
         const auto shore = land.beachDir()*terrain::kBeachInland;
         const auto rise = [&](double x, double z) { return land.shore(shore+glm::dvec2(x,z)); };

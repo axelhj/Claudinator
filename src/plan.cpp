@@ -106,7 +106,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
-                                                                                           
     const auto policy = std::launch::async;
     addRiverBridges(roads_, island_);
     auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
@@ -272,6 +271,7 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
         }
         if (intersects(roads_.roads[i])) view.roads.push_back({&roads_.roads[i], i});
     }
+    country_.append(*this, view, lo, hi);
     if (metro_.metros().empty()) return view;
     const auto min = layoutAt(lo), max = layoutAt(hi);
     for (int z = min.y; z <= max.y; ++z)

@@ -171,6 +171,8 @@ GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
     local_.reserve(view->roads.size());
     original_.reserve(view->roads.size());
     for (const auto& ref : view->roads) {
+        // One-lane logging spurs cannot accommodate two opposing traffic lanes.
+        if (ref.road->dirt && ref.road->width < 5.0) continue;
         local_.push_back(*ref.road);
         original_.push_back(ref.seedId < base_.size() && &base_[std::size_t(ref.seedId)] == ref.road
                             ? int(ref.seedId) : -1);

@@ -3,6 +3,7 @@
 #include "camera.hpp"
 #include "flyover.hpp"
 #include "game_session.hpp"
+#include "map_script.hpp"
 #include "ticket_menu.hpp"
 #include "input.hpp"
 #include "boot_menu.hpp"
@@ -82,6 +83,7 @@ bool run(const Options& opt) {
     Sounds sounds;
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
+    MapScript mapScript;
     bool mapLoading = false;
     bool sceneVisible = showImmediately, playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
@@ -302,7 +304,7 @@ bool run(const Options& opt) {
         mapLoading = false;
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;                                  
-        openScriptedMap(*game, opt, acted);
+        mapScript.update(*game, opt, acted);
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
@@ -354,7 +356,7 @@ bool run(const Options& opt) {
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);
         const bool streetDone = street && street->done();
-        const bool mapReady = opt.act != "map" || game->map.captureReady();
+        const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
         const bool takeShot = !opt.shot.empty() && mapReady
                            && (street ? streetDone : settled >= kShotSettleFrames || shotTimeout);
         if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();
@@ -367,7 +369,7 @@ bool run(const Options& opt) {
         if (takeShot) {
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr)
-                     && (!opt.captureFades || fadeCapture.save(opt.shot));
+                     && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));
             running = false;
         }
         if (loadingInitialFrame) boot.scenePresented(playing && !menu.open, launched, initialStreaming);

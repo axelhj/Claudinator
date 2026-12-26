@@ -99,21 +99,24 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
         roadRibbon(out, surface, road.a - origin, road.b - origin, width, highway, paint, 0.0);
     }
     if (!smallTile) return;
+    const auto drawLocal = [&](const town::Road& road) {
+        const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);
+        double arc = 0.0;
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const auto a = road.pts[k - 1], b = road.pts[k];
+            roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc,
+                       roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
+                       road.dirt ? Material::DirtTrack : Material::Asphalt);
+            arc += glm::distance(a, b);
+        }
+    };
+    const auto country = plan.countryRoads(origin - 8.0, origin + size + 8.0);
+    for (const auto& ref : country.roads) drawLocal(*ref.road);
     if (hasLayoutBuildings(plan, town::layoutAt(origin))) {
         const auto layout = plan.roadLayout(town::layoutAt(origin));
         if (layout)
-            for (const auto& road : layout->roads) {
-                if (road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Arterial) continue;
-                const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);
-                double arc = 0.0;
-                for (std::size_t k = 1; k < road.pts.size(); ++k) {
-                    const auto a = road.pts[k - 1], b = road.pts[k];
-                    roadRibbon(out, surface, a - origin, b - origin, road.width, false, paint, arc,
-                               roadparts::halfTurn(road, k - 1), -roadparts::halfTurn(road, k),
-                               road.dirt ? Material::DirtTrack : Material::Asphalt);
-                    arc += glm::distance(a, b);
-                }
-            }
+            for (const auto& road : layout->roads)
+                if (road.kind != town::RoadKind::Highway && road.kind != town::RoadKind::Arterial) drawLocal(road);
     }
 }
 

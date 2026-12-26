@@ -5,6 +5,7 @@
 
 #include "airfields.hpp"
 #include "city_plan.hpp"
+#include "country_roads.hpp"
 #include "fields.hpp"
 #include "grid.hpp"
 #include "harbour.hpp"
@@ -71,6 +72,11 @@ public:
         return layout ? std::shared_ptr<const RoadNet>(layout, &layout->streets) : nullptr;
     }
     PlotView plotsAt(grid::CellCoord cell) const;
+    RoadView countryRoads(glm::dvec2 lo, glm::dvec2 hi) const {
+        RoadView view;
+        country_.append(*this, view, lo, hi);
+        return view;
+    }
     RoadView roadsNear(glm::dvec2 lo, glm::dvec2 hi) const;
     RoadView roadsNear(grid::CellCoord cell, double margin = 0.0) const {
         const glm::dvec2 at = grid::cellOrigin(cell);
@@ -148,6 +154,7 @@ private:
     std::unordered_map<std::uint64_t, std::size_t> parksByBorough_;
     void planMetroParks();
     LayoutCache layouts_;
+    CountryRoads country_;
     std::vector<Harbour> harbours_;
     RoadNet roads_;
     std::vector<bool> roadAccess_;

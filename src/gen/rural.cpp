@@ -98,6 +98,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
 
                                                                               
     const glm::dvec2 mn = o - 30.0, mx = o + grid::kCellSize + 30.0;
+    const auto links = plan.countryRoads(mn, mx);
     for (const town::Road& road : plan.roads().roads) {
         if (road.kind != town::RoadKind::Arterial && road.kind != town::RoadKind::Highway) continue;
         for (std::size_t i = 1; i < road.pts.size(); ++i) {
@@ -113,6 +114,10 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                 const auto owned = [&](int k) {
                     const glm::dvec2 c = start + a * ((k + 0.5) * kPiece);
                     if (grid::cellAt(c.x, c.y) != cell || !plan.farmland(c, false)) return false;
+                    for (const auto& ref : links.roads)
+                        for (std::size_t j = 1; j < ref.road->pts.size(); ++j)
+                            if (town::segmentDistance(c, ref.road->pts[j - 1], ref.road->pts[j]) <
+                                ref.road->halfCorridor() + kPiece * 0.5 + 1.0) return false;
                     const auto f = plan.farmAt(c);
                     return town::cropOf(f, f.fieldOf(c)) == town::Crop::Pasture &&
                            town::trackDistance(plan.tracks(), c, 10.0) > kPiece * 0.5 + town::kTrackHalf + 0.5;

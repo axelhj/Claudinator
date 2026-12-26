@@ -140,7 +140,6 @@ public:
 
     const MapTileImage* minimap(const town::Plan& plan, glm::dvec2 player, double range,
                                 glm::dvec2& origin, double& half) {
-        requestOverview(plan);
         mini_.upload(kMiniSize);
         if (mini_.texture) {
             miniImage_ = std::move(mini_.texture);

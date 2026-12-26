@@ -4,7 +4,8 @@
 #include "noise.hpp"
 #include "parking_sites.hpp"
 #include "rng.hpp"
-#include "road_components.hpp"
+#include "outlying_streets.hpp"
+#include "country_homes.hpp"
 #include "street_setback.hpp"
 #include "village_tile.hpp"
 #include <algorithm>
@@ -75,58 +76,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
         points.insert(points.begin() + std::ptrdiff_t(segment), b);
     net.roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false, {a, b}, 0, town});
 }
-// Local layout roads are loaded by tile, so a connection must stay in the tile
-// and use an existing vertex of the persistent road network.
-bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std::size_t first, bool dirt = false) {
-    if (first == net.roads.size()) return false;
-    const auto lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
-    const auto centre = (lo + hi) * 0.5;
-    struct Link { double distance; glm::dvec2 local, network; std::size_t road; };
-    std::vector<Link> links;
-    const auto& roads = plan.roads();
-    for (std::size_t i = 0; i < roads.roads.size(); ++i) {
-        const auto& main = roads.roads[i];
-        if (main.kind == RoadKind::Highway || main.dirt || !plan.roadHasAccess(i) || !roads.near(i, centre, kLayoutSize)) continue;
-        for (const auto p : main.pts) {
-            if (glm::any(glm::lessThanEqual(p, lo + 1.0)) || glm::any(glm::greaterThanEqual(p, hi - 1.0))) continue;
-            for (std::size_t j = first; j < net.roads.size(); ++j) {
-                const auto& road = net.roads[j];
-                for (const auto end : {road.pts.front(), road.pts.back()}) {
-                    const double distance = glm::distance(p, end);
-                    if (distance < 1350.0) links.push_back({distance, end, p, j});
-                }
-            }
-        }
-    }
-    std::stable_sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.distance < b.distance; });
-    for (std::size_t i = 0; i < std::min(links.size(), std::size_t(32)); ++i) {
-        const auto& link = links[i];
-        if (link.distance < 1e-6) {
-            retainConnectedRoads(net, first, link.road);
-            return true;
-        }
-        const auto& land = plan.island();
-        const int steps = std::max(2, int(std::ceil(link.distance / 28.0)));
-        std::vector<glm::dvec2> path{link.local};
-        double last = land.ground(link.local);
-        for (int j = 1; j <= steps; ++j) {
-            const auto p = glm::mix(link.local, link.network, double(j) / steps);
-            const double height = land.ground(p);
-            if (std::abs(height - last) > .10 * link.distance / steps ||
-                land.shore(p) < 70.0 || plan.waterReserved(p, 22.0) || plan.onAirfield(p, 35.0) ||
-                plan.onHarbour(p, 25.0) || plan.nearRail(p, 28.0)) break;
-            path.push_back(p);
-            last = height;
-        }
-        if (path.size() != std::size_t(steps + 1)) continue;
-        net.roads.push_back({dirt ? RoadKind::Collector : RoadKind::Arterial, dirt ? 4.2 : kCountryWidth,
-                             0.0, -1, false, std::move(path)});
-        net.roads.back().dirt = dirt;
-        retainConnectedRoads(net, first, net.roads.size() - 1);
-        return true;
-    }
-    return false;
-}
+
 }              
 
 std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
@@ -320,6 +270,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
 }
 
 void populatePlots(const Plan& plan, LayoutTile& out) {
+    if (out.use == District::Rural && out.streets.roads.empty() && settlementDistrict(plan, out.cell) == District::Rural) {
+        std::call_once(out.buildings->plotsReady, [&] { countryHomes(plan, out); });
+        return;
+    }
     if (out.hoods.size() <= 1) return;
     std::call_once(out.buildings->plotsReady, [&] {
         const auto& land = plan.island();
@@ -330,9 +284,12 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         const int village = plan.villageAt(out.cell);
         auto plots = buildPlots(land, out.hoods, out.streets, true);
         const auto spans = bridgeReservations(plan, lo, hi);
+        const auto links = district || village >= 0 ? RoadView{} : plan.countryRoads(lo - 10.0, hi + 10.0);
         std::erase_if(plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
             if (!plotClearOfHighways(p, plan.roads())) return true;
+            for (const auto& ref : links.roads)
+                if (!footprintClearOfRoad(p.centre, p.front, p.size * 0.5, *ref.road)) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);
@@ -373,7 +330,8 @@ grid::Zone districtZone(District district) {
 
 std::shared_ptr<const LayoutTile> LayoutCache::get(const Plan& plan, glm::ivec2 cell, bool plots) const {
     const auto& metro = plan.metro();
-    if (!metro.tile(cell) && metro.roadsIn(cell).empty() && settlementDistrict(plan, cell) == District::Rural) return {};
+    if (!metro.tile(cell) && metro.roadsIn(cell).empty() && settlementDistrict(plan, cell) == District::Rural &&
+        (!plots || plan.showcase() != Showcase::None)) return {};
     const std::uint64_t key = grid::pack(cell.x, cell.y);
     Shard& shard = shards_[rng::hash(plan.seed(), cell.x, cell.y) % shards_.size()];
     std::unique_lock lock(shard.mutex);

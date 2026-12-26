@@ -254,6 +254,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
         for (int x = 0; x < blocks; ++x) {
             const glm::ivec2 block = first + glm::ivec2(x, z);
             const bool urban = gen::hasLayoutBuildings(plan, block);
+            const auto country = !urban && t.level == 0 ? plan.layout(block) : nullptr;
             // Regional tiles use district silhouettes. Only the local tile needs its street layout.
             if (t.level == 1 && urban && plan.metro().tile(block)) continue;
             constexpr int side = town::kCellsPerLayoutSide;
@@ -261,7 +262,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
                 for (int cx = 0; cx < side; ++cx) {
                     const grid::CellCoord cell{block.x * side + cx, block.y * side + cz};
                     const auto origin = grid::cellOrigin(cell);
-                    if (!plan.bounds().contains(cell) || (!urban && plan.plotsIn(cell).empty() &&
+                    const bool roadside = country && country->byCell.contains(grid::key(cell));
+                    if (!plan.bounds().contains(cell) || (!roadside && !urban && plan.plotsIn(cell).empty() &&
                         (t.level != 0 || !plan.farmland(origin + grid::kCellSize * .5)))) continue;
                     buildings.clear();
                     gen::addCellBuildings(buildings, plan, cell, gen::kLodCount - 1, urban || t.level > 0, t.level > 0);

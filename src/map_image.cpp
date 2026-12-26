@@ -98,6 +98,28 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     };
                                                                                 
                                                                                 
+    // Resolve only the requested area. A regional tile covers about 14 km,
+    // while the whole-world overview must never enumerate layout districts.
+    const glm::dvec3 gravel(0.94, 0.72, 0.44);
+    if (texel <= 72.0 && half <= 8500.0) {
+        const auto low = origin - half - 2.0 * texel, high = origin + half + 2.0 * texel;
+        const auto local = texel <= 12.0 ? plan.roadsNear(low, high) : plan.countryRoads(low, high);
+        for (const auto& ref : local.roads) {
+            if (ref.seedId < plan.roads().roads.size()) continue;
+            const auto& road = *ref.road;
+            if (road.kind == RoadKind::Highway || (road.deadEnd && texel > 24.0)) continue;
+            const auto colour = road.dirt ? gravel : glm::dvec3(0.89, 0.87, 0.80);
+            const double radius = std::max(road.dirt ? 0.26 : 0.36, road.width * 0.5 / texel);
+            for (std::size_t k = 1; k < road.pts.size(); ++k)
+                stroke(road.pts[k - 1], road.pts[k], radius, [&](glm::dvec2) { return colour; });
+        }
+        if (texel <= 12.0)
+            for (const auto& track : plan.tracks()) {
+                if (!visible(track.lo, track.hi)) continue;
+                for (std::size_t k = 1; k < track.pts.size(); ++k)
+                    stroke(track.pts[k - 1], track.pts[k], 0.28, [&](glm::dvec2) { return gravel; });
+            }
+    }
     const auto& roads = plan.roads();
     for (int rank = 0; rank < 2; ++rank)
         for (std::size_t i = 0; i < roads.roads.size(); ++i) {
@@ -110,7 +132,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
                 if (!visible(box.lo - 2.0 * texel, box.hi + 2.0 * texel)) continue;
             }
             const double radius = std::max(0.5, road.width * 0.5 / texel) + (street || texel > 256.0 ? 0.0 : 0.5);
-            const glm::dvec3 c = texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
+            const glm::dvec3 c = road.dirt ? gravel : texel > 256.0 ? glm::dvec3(0.79, 0.76, 0.65)
                                                : street ? glm::dvec3(0.86, 0.85, 0.82) : glm::dvec3(0.98);
             for (std::size_t i = 1; i < road.pts.size(); ++i)
                 stroke(road.pts[i - 1], road.pts[i], radius, [&](glm::dvec2) { return c; });

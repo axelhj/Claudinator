@@ -55,3 +55,43 @@ TEST_CASE("map teleport: distant arrival on foot and in a helicopter") {
     CHECK(play.health() == 1.0f);
     CHECK(play.controllable());
 }
+
+TEST_CASE("map teleport: a fighter leaves the apron at flying speed") {
+    phys::World world;
+    phys::Aircraft jet(world, gen::Craft::Fighter, plan42().island(), {0, 500, 0}, 0.47f);
+    const glm::dvec3 target(480123.25, 3000, -180321.75);
+    jet.teleport(target);
+    CHECK(glm::distance(jet.precisePosition(0.0f), target) < 0.01);
+    world.step();
+    jet.afterStep();
+    CHECK_FALSE(jet.crashed());
+    CHECK(glm::length(jet.velocity()) > jet.spec().vTakeoff);
+}
+
+TEST_CASE("map teleport: a driver arrives in the same car facing the same way") {
+    const auto& plan = plan42();
+    Play play(plan, nullptr);
+    Camera camera;
+    float yaw = 0.0f;
+    const auto start = Play::onSidewalk(plan, {0.0, 0.0}, yaw);
+    play.spawn(start, yaw);
+    REQUIRE(settleAfterTravel(play, camera));
+    REQUIRE(play.toggleCar(85.0f));
+    for (int i = 0; i < 900 && !play.driving(); ++i) play.update({}, {}, 1.0f / 60.0f, camera);
+    REQUIRE(play.driving());
+    const auto* car = play.car();
+    const float heading = car->heading();
+    const auto target = plan.airfields().back().gate();
+    play.teleport(target, camera);
+    for (int i = 0; i < 6000 && !play.controllable(); ++i) {
+        play.update({}, {}, 1.0f / 60.0f, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.controllable());
+    REQUIRE(play.driving());
+    REQUIRE(play.car() == car);
+    const auto p = car->precisePosition();
+    CHECK(glm::distance(glm::dvec2(p.x, p.z), target) < 0.4);
+    CHECK(std::cos(car->heading() - heading) > 0.999f);
+    CHECK(glm::length(car->velocity()) < 1.0f);
+}

@@ -2,6 +2,10 @@
 #include "map_lod.hpp"
 #include "map_places.hpp"
 #include "shared_plan.hpp"
+#include "gen/cell.hpp"
+#include "gen/road_mesh.hpp"
+#include "road_surface.hpp"
+#include "road_components.hpp"
 
 #include <doctest.h>
 
@@ -132,4 +136,140 @@ TEST_CASE("map places: separate, complete cycles independent of player distance"
     }
     const glm::dvec2 distant(421503.125, -150034.789);
     CHECK(mapDestination(distant, bounds) == distant);
+}
+
+
+TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped valleys") {
+    const auto& plan = plan42();
+    const auto& land = plan.island();
+    const auto& net = plan.roads();
+    RoadComponents network(net);
+    int dry = 0, served = 0, gravel = 0, spurs = 0, paved = 0, hills = 0, joins = 0;
+    int cabins = 0, houses = 0, lots = 0, turns = 0, shared = 0, accesses = 0;
+    REQUIRE(plan.lake());
+    for (auto centre : {land.mainCentre() - land.beachDir() * 215000.0,
+                        land.mainCentre() + land.beachDir() * 550000.0,
+                        (plan.lake()->lo + plan.lake()->hi) * 0.5}) {
+        const auto base = layoutAt(centre);
+        for (int z = -6; z <= 6; ++z)
+            for (int x = -6; x <= 6; ++x) {
+                const auto cell = base + glm::ivec2(x, z);
+                const auto p = layoutCentre(cell);
+                if (land.shore(p) < 40.0 || plan.metro().tile(cell)) continue;
+                ++dry;
+                const auto roads = plan.countryRoads(p - 1024.0, p + 1023.9);
+                served += !roads.roads.empty();
+                if (settlementDistrict(plan, cell) == District::Rural && !roads.roads.empty()) {
+                    if (const auto layout = plan.layout(cell)) {
+                        lots += int(layout->plots.size());
+                        if (!layout->plots.empty() && houses < 20) {
+                            const auto at = layout->plots.front().centre;
+                            const auto buildings = gen::planCell(plan, grid::cellAt(at.x, at.y));
+                            for (const auto& building : buildings)
+                                if (building.plot < -1 && building.walk.width > 0) ++houses;
+                        }
+                    }
+                }
+                for (auto ref : roads.roads) {
+                    const auto& r = *ref.road;
+                    if (layoutAt(r.pts.front()) != cell) continue;
+                    REQUIRE(r.pts.size() >= 2);
+                    gravel += r.dirt && !r.deadEnd;
+                    paved += !r.dirt;
+                    spurs += r.deadEnd;
+                    if (r.deadEnd) {
+                        const auto end = r.pts.back();
+                        if (const auto layout = plan.layout(layoutAt(end)))
+                            for (const auto& plot : layout->plots)
+                                if (std::abs(glm::distance(plot.centre, end) - 20.0) < 0.01) ++cabins;
+                    }
+                    double low = 1e9, high = -1e9, bend = 0.0;
+                    for (auto q : r.pts) {
+                        REQUIRE_FALSE(plan.waterReserved(q, 12.0));
+                        REQUIRE(land.ground(q) >= 1.0);
+                        low = std::min(low, land.ground(q));
+                        high = std::max(high, land.ground(q));
+                        bend = std::max(bend, segmentDistance(q, r.pts.front(), r.pts.back()));
+                    }
+                    turns += bend > 35.0;
+                    hills += high - low > 65.0;
+                    for (auto q : {r.pts.front(), r.pts.back()}) {
+                        const auto links = plan.countryRoads(q - 1.0, q + 1.0);
+                        const auto same = [&](const RoadRef& other) { return ref.seedId == other.seedId && r.pts == other.road->pts; };
+                        REQUIRE(std::any_of(links.roads.begin(), links.roads.end(), same));
+                        shared += links.roads.size() > 1;
+                        if (r.deadEnd && q == r.pts.front()) {
+                            const bool attached = links.roads.size() > 1 || network.rootAt(q).has_value();
+                            REQUIRE(attached);
+                        }
+                        if (network.rootAt(q)) ++joins;
+                        if (network.rootAt(q) && links.roads.size() > 1) ++accesses;
+                    }
+                }
+            }
+    }
+    MESSAGE(dry, " dry districts, ", served, " served, ", paved, " paved, ", gravel, " gravel, ",
+            spurs, " spurs, ", joins, " permanent connections, ", accesses, " interchanges, ",
+            lots, " lots, ", cabins, " cabin lots, ", hills, " hill roads");
+    CHECK(served > dry * 0.55);
+    CHECK(served < dry * 0.96);
+    CHECK(paved > 100);
+    CHECK(gravel > 80);
+    CHECK(spurs > 15);
+    CHECK(cabins > 0);
+    CHECK(shared > paved + gravel);
+    CHECK(joins > 15);
+    CHECK(turns > 100);
+    CHECK(hills > 5);
+    CHECK(lots > 80);
+    CHECK(houses > 5);
+}
+
+TEST_CASE("country roads: gravel visible in regional tiles and cell meshes has unpaved handling") {
+    const auto& plan = plan42();
+    const auto& land = plan.island();
+    const auto centre = land.mainCentre() - land.beachDir() * 215000.0;
+    const auto view = plan.countryRoads(centre - 5500.0, centre + 5500.0);
+    const auto found = std::find_if(view.roads.begin(), view.roads.end(), [](const auto& ref) {
+        return ref.road->dirt && !ref.road->deadEnd;
+    });
+    REQUIRE(found != view.roads.end());
+    const auto& pts = found->road->pts;
+    const auto p = pts[pts.size() / 2];
+    CHECK_FALSE(pavedForDriving(plan, {p.x, land.ground(p), p.y}));
+    for (const int texel : {2, 12, 72}) {
+        const auto map = mapImage(plan, 64, texel * 32.0, p);
+        const auto i = (32 * 64 + 32) * 4;
+        CHECK(map[i] > map[i + 1]);
+        CHECK(map[i + 1] > map[i + 2] + 35);
+    }
+    for (int lod = 0; lod < 3; ++lod) {
+        std::vector<Vertex> vertices;
+        gen::addRoads(vertices, plan, grid::cellAt(p.x, p.y), lod);
+        CHECK(std::any_of(vertices.begin(), vertices.end(), [](const auto& v) {
+            return v.material == std::uint32_t(Material::DirtTrack);
+        }));
+    }
+}
+
+TEST_CASE("country roads: dry land coverage across the map" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    const auto half = plan.bounds().half();
+    int dry = 0, served = 0, country = 0, remote = 0;
+    for (int i = 1; i <= 8000 && dry < 256; ++i) {
+        const auto sample = (glm::fract(glm::dvec2(0.7548776662, 0.5698402910) * double(i)) * 2.0 - 1.0) * half;
+        const auto cell = layoutAt(sample);
+        const auto p = layoutCentre(cell);
+        if (plan.island().shore(p) < 40.0 || plan.waterReserved(p, 20.0)) continue;
+        ++dry;
+        const auto lo = p - 1024.0, hi = p + 1023.9;
+        country += !plan.countryRoads(lo, hi).roads.empty();
+        if (!plan.roadsNear(lo, hi).roads.empty()) ++served;
+        else if (plan.roadsNear(lo - 1024.0, hi + 1024.0).roads.empty()) ++remote;
+    }
+    MESSAGE(dry, " scattered dry districts, ", served, " with roads, ", country,
+            " with country roads, ", remote, " with no roads within the wider 4 km square");
+    REQUIRE(dry == 256);
+    CHECK(served > dry / 2);
+    CHECK(remote > 5);
 }

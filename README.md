@@ -10,6 +10,17 @@ third-person game: walking, driving, traffic, pedestrians and shooting, with mis
 | [Source index](CLAUDE.md#where-things-are) | Where to find each subsystem |
 | [Test guide](tests/README.md) | Test presets and targeted checks |
 
+## Map and travel
+
+Press M to open the map. A cycles civilian airports, Shift+A cycles Miljet bases,
+H cycles harbours, C cycles cities and Shift+C cycles overseas cities. Zoom in
+to see country roads, then local streets and farm tracks. Gravel roads appear in ochre.
+Drag to pan, scroll to zoom and left-click to place a pin. Right-click to travel
+and close the map. In debug flight the camera keeps its height above the surface.
+Cars and boats travel with you and stop. Aircraft arrive in level flight.
+On foot or by car, a click on open water seeks dry land. A bridge remains a valid
+destination. Travelling from a train leaves you on foot.
+
 ## Tech stack
 - Vulkan, SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
   Ninja

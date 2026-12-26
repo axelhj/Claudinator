@@ -7,6 +7,7 @@ inline bool pavedForDriving(const Plan& plan, glm::vec3 at) {
     const auto cell = grid::cellAt(p.x, p.y);
     for (const auto& ref : plan.roadsNear(cell, 12).roads) {
         const auto& road = *ref.road;
+        if (road.dirt) continue;
         for (std::size_t k = 1; k < road.pts.size(); ++k)
             if (segmentDistance(p, road.pts[k-1], road.pts[k]) <= road.width * .5 + .4) {
                 const double y = !road.grade ? plan.island().ground(p) : road.gradeAt(arcLength(road, p));

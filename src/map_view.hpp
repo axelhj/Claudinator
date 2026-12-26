@@ -3,6 +3,7 @@
 #include "hud.hpp"
 #include "map_tiles.hpp"
 #include "map_places.hpp"
+#include "map_labels.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -88,7 +89,7 @@ public:
             }
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
-        if (overMap && !io.WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+        if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
             open_ = pinClick_ = false;
             return;
@@ -113,7 +114,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
-                        dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major), roadWidth(road.major));
+                        dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major, road.dirt), roadWidth(road.major));
         }
 
 
@@ -159,28 +160,19 @@ public:
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
-        const auto label = [&](ImVec2 p, const char* name, ImU32 colour, double threshold) {
-            const float dx = io.MousePos.x - p.x, dy = io.MousePos.y - p.y;
-            if (mpp_ > threshold && dx * dx + dy * dy > 100.0f) return;
-            const ImVec2 extent = ImGui::CalcTextSize(name);
-            const float x = p.x + 14.0f + extent.x + 4.0f <= size.x ? p.x + 14.0f : p.x - extent.x - 14.0f;
-            const ImVec2 text(x, std::clamp(p.y - extent.y * 0.5f, 0.0f, std::max(0.0f, size.y - extent.y)));
-            dl->AddRectFilled({text.x - 4.0f, text.y - 2.0f},
-                              {text.x + extent.x + 4.0f, text.y + extent.y + 2.0f}, IM_COL32(15, 20, 28, 235), 4.0f);
-            dl->AddText(text, colour, name);
-        };
+        MapLabels labels(mpp_);
         for (const auto& harbour : harbours) {
             const auto p = screen(harbour.gate());
             if (!visible(p)) continue;
             constexpr auto cyan = IM_COL32(109, 225, 233, 255);
             landmark(dl, p, cyan);
-            label(p, harbour.terminal() ? "Cargo port" : "Marina", cyan, 70.0);
+            labels.add(p, harbour.terminal() ? "Cargo port" : "Marina", cyan, 70.0);
         }
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
             airportMarker(dl, p);
-            label(p, "Airport", IM_COL32(137, 209, 255, 255), 35.0);
+            labels.add(p, "Airport", IM_COL32(137, 209, 255, 255), 35.0);
         }
         for (std::size_t n = 0; n < places.cities.size(); ++n) {
             const auto& city = places.cities[n];
@@ -191,7 +183,7 @@ public:
             dl->AddCircleFilled(p, radius, IM_COL32(118, 223, 246, 255));
             char name[32];
             std::snprintf(name, sizeof name, "City %zu", n + 1);
-            label(p, name, IM_COL32(218, 245, 251, 255), 120.0);
+            labels.add(p, name, IM_COL32(218, 245, 251, 255), 120.0);
         }
         if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
         const float f = glm::length(facing);
@@ -201,8 +193,9 @@ public:
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 12.0f);
-            label(p, "Miljet base", hud::kBaseGold, 145.0);
+            labels.add(p, "Miljet base", hud::kBaseGold, 145.0, true);
         }
+        labels.draw(dl, size);
         const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));                      
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
@@ -274,7 +267,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
-                        line(road.a, road.b, roadWidth(road.major), roadColour(road.major));
+                        line(road.a, road.b, roadWidth(road.major), roadColour(road.major, road.dirt));
         for (const town::MapLine& l : highways_)
             line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
                  l.deck ? IM_COL32(255, 206, 91, 255) : IM_COL32(246, 145, 56, 255));
@@ -333,7 +326,8 @@ private:
                glm::all(glm::greaterThanEqual(glm::max(a, b), lo));
     }
     static float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
-    static ImU32 roadColour(bool major) {
+    static ImU32 roadColour(bool major, bool dirt) {
+        if (dirt) return IM_COL32(241, 183, 109, 250);
         return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
     }
     static void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
@@ -344,7 +338,7 @@ private:
 
     struct LocalRoad {
         glm::dvec2 a, b;
-        bool major;
+        bool major, dirt;
     };
     struct LocalRoads {
         glm::dvec2 lo{1e9}, hi{-1e9};
@@ -369,8 +363,14 @@ private:
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
-                        result.segments.push_back({a, b, road.kind != town::RoadKind::Street});
+                        result.segments.push_back({a, b, !road.dirt && road.kind != town::RoadKind::Street, road.dirt});
                 }
+            }
+            for (const auto& track : plan->tracks()) {
+                if (!intersects(track.lo, track.hi, lo, hi)) continue;
+                for (std::size_t k = 1; k < track.pts.size(); ++k)
+                    if (intersects(track.pts[k - 1], track.pts[k], lo, hi))
+                        result.segments.push_back({track.pts[k - 1], track.pts[k], false, true});
             }
             return result;
         });

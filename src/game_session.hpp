@@ -10,6 +10,7 @@
 #include "showcase_view.hpp"
 #include "views.hpp"
 #include "settlement_view.hpp"
+#include "country_view.hpp"
 #include <algorithm>
 #include <chrono>
 #include <future>
@@ -100,6 +101,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         name=="bench" || name.starts_with("landmark") || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
         name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
+    if (name == "country-lane") return views::countryLane(view, game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
@@ -303,12 +305,6 @@ inline std::unique_ptr<Game> warmGame(town::RegionFrame frame, int threads, cons
 inline std::unique_ptr<Game> finishGame(std::future<std::unique_ptr<Game>>& pending, const std::function<void()>& loading) {
     while (pending.wait_for(std::chrono::milliseconds(16)) != std::future_status::ready) loading();
     return pending.get();
-}
-inline void openScriptedMap(Game& game, const Options& opt, float acted) {
-    if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
-    const auto& metros = game.world.plan().metro().metros();
-    if (metros.empty() || opt.view == "megacity-boundary") game.map.toggle(game.at());
-    else game.map.toggle(metros.front().centre, metros.front().radius * 2.45);
 }
 inline bool captureScene(const std::string& path, int w, int h, long frame, const World& world,
                          const Renderer& renderer, const Play* play) {

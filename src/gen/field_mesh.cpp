@@ -73,10 +73,30 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
     constexpr double gap=town::kArterialWidth*.5+3.;
     double margin=0.;
     std::vector<std::pair<P2,P2>> highways;
+    std::vector<town::Plot> homes;
     const auto gather=[&](double reach) {
         if (reach<=margin) return;
         margin=std::max(400.,reach*1.5);
         highways.clear();
+        const auto local = plan.countryRoads(o - margin, mx + margin);
+        homes.clear();
+        if (!local.roads.empty()) {
+            const auto first = town::layoutAt(o - margin - 60.0), last = town::layoutAt(mx + margin + 60.0);
+            for (int z = first.y; z <= last.y; ++z)
+                for (int x = first.x; x <= last.x; ++x) {
+                    if (plan.metro().tile({x, z}) || town::settlementDistrict(plan, {x, z}) != town::District::Rural) continue;
+                    if (const auto tile = plan.layout({x, z}))
+                        homes.insert(homes.end(), tile->plots.begin(), tile->plots.end());
+                }
+        }
+        for (const auto& ref : local.roads) {
+            const auto& points = ref.road->pts;
+            for (std::size_t k = 1; k < points.size(); ++k) {
+                if (glm::any(glm::greaterThan(glm::min(points[k - 1], points[k]), mx + margin)) ||
+                    glm::any(glm::lessThan(glm::max(points[k - 1], points[k]), o - margin))) continue;
+                highways.emplace_back(points[k - 1], points[k]);
+            }
+        }
         const auto& net=plan.roads();
         for (std::size_t ri=0;ri<net.roads.size();++ri) {
             const auto& road=net.roads[ri];
@@ -112,10 +132,16 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     for (const P2 p : poly) pl = glm::min(pl, p), ph = glm::max(ph, p);
                     if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
                                                                                         
-                    gather(glm::length(ph-pl)+gap);
+                    if (!plan.farmland(centre)) continue;
+                    gather(glm::length(ph - pl) + 60.0);
                     const auto suitable = [&](P2 q) {
                         for (const auto& [x,y] : highways)
                             if (town::segmentDistance(q,x,y)<=gap) return false;
+                        for (const auto& plot : homes) {
+                            const auto delta = q - plot.centre;
+                            if (std::abs(glm::dot(delta, plot.right())) < plot.size.x * 0.5 + 6.0 &&
+                                std::abs(glm::dot(delta, plot.front)) < plot.size.y * 0.5 + 6.0) return false;
+                        }
                         // Ownership only needs the nearest site, not its contour.
                         return town::farmAt(plan.island().seed(),q)==f && plan.farmland(q);
                     };
