@@ -4,8 +4,12 @@ void applyCoverage() {
 #else
     // Let the coastal swell shade the bed through the shallow end of the river surface.
     if (vMaterial == 33u && vWindowId == 1u) fragmentAlpha *= smoothstep(0.25, 1.15, vWorldPos.y);
-    vec2 sampleAt = farCoveragePosition(vWorldPos.xz, vMaterial == kGroundMaterial);
-    fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, vMaterial == kGroundMaterial);
+    bool pavement = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
+    // Ground and its draped roads must switch together. An ancestor road
+    // blended onto a different terrain mesh can disappear inside a hillside.
+    bool surface = vMaterial == kGroundMaterial || pavement;
+    vec2 sampleAt = farCoveragePosition(vWorldPos.xz, surface);
+    fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, surface);
     fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
     bool ground = vMaterial == kGroundMaterial;
     if (ground && (uFadeMode == 2 || uFadeMode == 4)) discard;
@@ -18,13 +22,12 @@ void applyCoverage() {
         float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
         if ((rank < incoming) != (uTransitionSide == 0)) discard;
     } else if (!ground) {
-        bool pavement = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
-        if (!pavement || uTransitionSide < 0) fragmentAlpha *= uCellOpacity;
+        if (!pavement) fragmentAlpha *= uCellOpacity;
     }
     if (uFarMask.z != 0) {
         uint cover = nearCellCoverage(sampleAt);
         if ((cover & 256u) != 0u) {
-            if (vMaterial == kGroundMaterial) {
+            if (surface) {
                 if (nearCellCoversGround(cover)) discard;
             } else {
                 bool retiring = (cover & 1024u) != 0u;

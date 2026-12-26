@@ -52,11 +52,8 @@ inline void drawPin(ImDrawList* dl, ImVec2 p, float scale, ImU32 colour) {
     dl->AddPolyline(points, 12, IM_COL32(58, 21, 86, 255), ImDrawFlags_Closed, 1.0f);
 }
 
-inline constexpr auto kBaseGold = IM_COL32(255, 209, 69, 255);
-
 inline void militaryMarker(ImDrawList* dl, ImVec2 p, float radius) {
-    arrow(dl, p, {0.0f, -1.0f}, radius + 3.0f, kBaseGold);
-    arrow(dl, p, {0.0f, -1.0f}, radius - 2.0f, colourOf(kAirbaseBlack));
+    arrow(dl, p, {0.0f, -1.0f}, radius, colourOf(kAirbaseBlack));
 }
 
 inline void offer(glm::vec3 colour) {

@@ -6,6 +6,8 @@
 inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     if (opt.act != "map" || acted <= 1.0f || game.map.open()) return;
     const auto& metros = game.world.plan().metro().metros();
+    if (opt.view == "county-village") return game.map.toggle(game.at(), 3200.0);
+    if (opt.view == "outer-coast") return game.map.toggle({}, 5900000.0);
     if (opt.view == "airbase" || opt.view == "pilot") {
         for (const auto& field : game.world.plan().airfields())
             if (field.military) return game.map.toggle(field.gate(), opt.view == "pilot" ? 2800.0 : 36000.0);

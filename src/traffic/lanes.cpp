@@ -213,7 +213,7 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
             l.pts = trimLine(offsetLine(p, laneOffset(r)), out.nodes[std::size_t(from)].radius, out.nodes[std::size_t(to)].radius);
             measure(l);
             l.node = to;
-            l.speed = speedOf(r.kind);
+            l.speed = r.intercity ? 22.0f : speedOf(r.kind);
             l.halfWidth = r.width * 0.5;
             l.road = graph.baseIndex(e.road);
             const int id = int(out.lanes.size());

@@ -27,6 +27,7 @@ class CityGround {
 public:
     CityGround(const town::Plan& plan, grid::CellCoord cell);
     float paved(glm::dvec2 p) const;
+    const town::RoadView& roads() const { return roads_; }
     bool nearHighway() const { return highway_; }
 
 private:

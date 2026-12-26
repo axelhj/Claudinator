@@ -35,14 +35,17 @@ class MapTiles {
     };
     struct Job {
         town::MapTileKey key;
+        std::vector<town::VillageMarker> villages;
         Image image;
     };
     struct Tile {
+        std::vector<town::VillageMarker> villages;
         std::unique_ptr<MapTileImage> texture;
         std::uint64_t used = 0;
     };
 
 public:
+    const auto& villages() const { return villages_; }
     bool ready() const { return ready_; }
     bool overviewReady() const { return bool(overview_.texture); }
 
@@ -72,11 +75,12 @@ public:
             drawImage(overview_.texture.get(), a, b, glm::dvec2(-half), half * 2.0);
         };
 
+        villages_.clear();
         ++frame_;
         for (auto& job : jobs_) {
             job.image.upload(kSize);
             if (job.image.texture)
-                cache_.insert_or_assign(job.key, Tile{std::move(job.image.texture), frame_});
+                cache_.insert_or_assign(job.key, Tile{std::move(job.villages), std::move(job.image.texture), frame_});
         }
         ready_ = true;
         if (level == town::kMapTileLevels) {
@@ -101,6 +105,9 @@ public:
                             continue;
                         }
                         it->second.used = frame_;
+                        for (const auto& village : it->second.villages)
+                            if (glm::all(glm::greaterThanEqual(village.at, a)) && glm::all(glm::lessThan(village.at, b)))
+                                villages_.push_back(village);
                         const double texel = town::mapTileTexel(fallback);
                         drawImage(it->second.texture.get(), a, b, town::mapTileCorner(tileKey) - kBorder * texel,
                                   kSize * texel);
@@ -175,12 +182,19 @@ private:
         job.key = key;
         const double texel = town::mapTileTexel(key.level);
         const auto at = town::mapTileCorner(key) + town::mapTileSpan(key.level) * 0.5;
-        job.image.pending = std::async(std::launch::async, [&plan, at, texel] {
-            return town::mapImage(plan, kSize, kSize * texel * 0.5, at);
+        job.image.pending = std::async(std::launch::async, [&plan, at, texel, &job] {
+            auto pixels = town::mapImage(plan, kSize, kSize * texel * 0.5, at);
+            job.villages.clear();
+            if (texel <= 72.0) {
+                const double half = town::kMapTilePixels * texel * 0.5;
+                job.villages = town::villageMarkers(plan, at - half, at + half);
+            }
+            return pixels;
         });
         return true;
     }
 
+    std::vector<town::VillageMarker> villages_;
     Image overview_, mini_;
     std::array<Job, 4> jobs_;
     std::map<town::MapTileKey, Tile> cache_;

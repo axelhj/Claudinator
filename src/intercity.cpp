@@ -1,0 +1,204 @@
+#include "intercity.hpp"
+
+#include "plan.hpp"
+#include "noise.hpp"
+#include "road_components.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <numeric>
+#include <queue>
+
+namespace town {
+namespace {
+using Point = glm::dvec2;
+
+// A 120 m routing grid would have billions of nodes here. Search a coarse
+// corridor aligned with the two terminals, then fit a smooth alignment inside it.
+std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
+    const auto distance = glm::distance(a, b);
+    const int count = std::max(3, int(std::ceil(distance / 22000.0)));
+    const auto along = (b - a) / double(count);
+    const Point side(-along.y, along.x);
+    const double pitch = glm::length(along);
+    const int margin = std::max(6, count / 2);
+    const int width = count + 2 * margin + 1;
+    const auto start = margin * width + margin, goal = start + count;
+    const auto position = [&](int id) {
+        return a + along * double(id % width - margin) + side * double(id / width - margin);
+    };
+    struct Step {
+        double cost = 1e20;
+        int previous = -1;
+        bool visited = false;
+    };
+    std::vector<Step> path(width * (2 * margin + 1));
+    using Entry = std::pair<double, int>;
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
+    path[start].cost = 0;
+    open.emplace(0, start);
+    while (!open.empty()) {
+        const auto id = open.top().second;
+        open.pop();
+        auto& current = path[id];
+        if (current.visited) continue;
+        current.visited = true;
+        if (id == goal) {
+            std::vector<Point> points{b};
+            for (int i = current.previous; i != start; i = path[i].previous) points.push_back(position(i));
+            points.push_back(a);
+            std::reverse(points.begin(), points.end());
+            return points;
+        }
+        const auto p = position(id);
+        for (int z = -1; z <= 1; ++z)
+            for (int x = -1; x <= 1; ++x) {
+                const int next = id + z * width + x;
+                if (id % width + x < 0 || id % width + x >= width || next < 0 ||
+                    next >= int(path.size()) || path[next].visited) continue;
+                const auto q = position(next);
+                const double base = current.cost + glm::distance(p, q);
+                if (path[next].cost <= base) continue;
+                const double buffer = std::min(pitch * 0.55, 9500.0);
+                if ((next != goal && land.shore(q) < buffer) || land.shore((p + q) * 0.5) < buffer) continue;
+                const double height = land.ground(q);
+                const double cost = base + std::max(0.0, height - 90.0) * 24.0;
+                if (cost >= path[next].cost) continue;
+                path[next] = {cost, id};
+                open.emplace(cost + 1.12 * glm::distance(q, b), next);
+            }
+    }
+    return {};
+}
+
+std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
+    const auto& land = plan.island();
+    auto way = corridor(land, a, b);
+    if (way.empty()) return {};
+    // On broad plains the coarse path is often a straight line. Follow
+    // regional variations in relief, fading the deviation at the coast.
+    const auto axis = glm::normalize(b - a);
+    const Point lateral(-axis.y, axis.x);
+    for (std::size_t i = 1; i + 1 < way.size(); ++i) {
+        const auto p = way[i];
+        const double edge = std::min({land.shore(p), glm::distance(p, a), glm::distance(p, b)});
+        const double drift = 53000.0 * noise::fbm(land.seed(), p / 215000.0, 3);
+        way[i] += lateral * (drift * glm::smoothstep(25000.0, 130000.0, edge));
+    }
+    for (int pass = 0; pass < 3; ++pass) {
+        std::vector<Point> smooth{a};
+        for (std::size_t i = 1; i < way.size(); ++i) {
+            smooth.push_back(glm::mix(way[i - 1], way[i], 0.25));
+            smooth.push_back(glm::mix(way[i - 1], way[i], 0.75));
+        }
+        smooth.push_back(b);
+        way = std::move(smooth);
+    }
+    // Bias the route towards low passes, limiting the lateral deflection
+    // so the curvature stays gentle at highway speeds.
+    for (std::size_t i = 1; i + 1 < way.size(); ++i) {
+        const auto d = way[i + 1] - way[i - 1];
+        const Point n = glm::normalize(Point(-d.y, d.x));
+        const double reach = std::min(550.0, glm::length(d) * 0.09);
+        auto best = way[i];
+        double cost = 1e15;
+        for (const double sign : {0.0, -0.5, 0.5, -1.0, 1.0}) {
+            const auto p = way[i] + n * (reach * sign);
+            if (land.shore(p) < 150.0 || plan.onAirfield(p, 350.0)) continue;
+            const double score = land.ground(p) + 10.0 * std::abs(sign);
+            if (score < cost) {
+                best = p;
+                cost = score;
+            }
+        }
+        way[i] = best;
+    }
+    std::vector<Point> line{a};
+    for (std::size_t i = 1; i < way.size(); ++i) {
+        const auto from = way[i - 1], to = way[i];
+        const auto m = (to - way[i > 1 ? i - 2 : 0]) * 0.5;
+        const auto n = (way[std::min(i + 1, way.size() - 1)] - from) * 0.5;
+        const int steps = std::max(1, int(std::ceil(glm::distance(from, to) / 480.0)));
+        for (int j = 1; j <= steps; ++j) {
+            const double t = double(j) / steps, u = 1.0 - t;
+            const auto p = glm::mix(from, to, t * t * (3.0 - 2.0 * t)) + (m * u - n * t) * (t * u);
+            const auto mid = (line.back() + p) * 0.5;
+            const double reach = glm::distance(p, mid) + 24.0;
+            if (land.shore(mid) < reach || plan.onAirfield(mid, reach) ||
+                plan.onHarbour(mid, reach) || plan.nearRail(mid, reach)) return {};
+            line.push_back(p);
+        }
+    }
+    line.back() = b;
+    return line;
+}
+
+void publish(RoadNet& net, const std::vector<Point>& points) {
+    // Limit lazy grading, traffic queries and cut generation to short runs.
+    for (std::size_t i = 0; i + 1 < points.size(); i += 32) {
+        const auto last = std::min(i + 32, points.size() - 1);
+        Road road{RoadKind::Arterial, 12.0, 0.0, -1, false,
+                  {points.begin() + i, points.begin() + last + 1}, 0, -1};
+        road.continental = road.intercity = true;
+        net.roads.push_back(std::move(road));
+    }
+}
+}
+
+void connectRemoteCities(const Plan& plan, RoadNet& net) {
+    RoadComponents components(net);
+    const auto& land = plan.island();
+    // Build a spanning tree per continent. An island without a land route
+    // retains its airport. Start and finish on real junction vertices.
+    std::map<std::size_t, std::vector<Point>> terminals;
+    for (const auto& city : plan.metro().metros())
+        if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back(city.centre);
+    for (const auto& field : plan.airfields()) {
+        if (field.town >= 0) continue;
+        const auto root = components.rootAt(field.accessEnd());
+        // Include outlying regional airfields as waypoints too. The many
+        // small strips near the capital already have local access routes.
+        if (root && (terminals.contains(*root) || glm::length(field.centre) > 800000.0))
+            terminals[*root].push_back(field.accessEnd());
+    }
+    for (auto& road : net.roads) {
+        if (!road.continental || road.town >= 0 || road.kind != RoadKind::Arterial || road.dirt) continue;
+        if (glm::distance(road.pts.front(), road.pts.back()) < 1000.0) continue;
+        road.intercity = true;
+        road.width = 12.0;
+    }
+    struct Link {
+        double distance;
+        std::size_t u, v;
+        Point a, b;
+    };
+    std::vector<Link> links;
+    const auto overseas = [&](Point p) { return glm::dot(p - land.mainCentre(), land.beachDir()) > 120000.0; };
+    for (const auto& [u, first] : terminals)
+        for (const auto& [v, second] : terminals) {
+            if (u >= v) continue;
+            for (auto a : first)
+                for (auto b : second) {
+                    const double distance = glm::distance(a, b);
+                    if (distance > 1000.0 && overseas(a) == overseas(b)) links.push_back({distance, u, v, a, b});
+                }
+        }
+    std::stable_sort(links.begin(), links.end(), [](const auto& a, const auto& b) { return a.distance < b.distance; });
+    std::vector<std::size_t> parent(net.roads.size());
+    std::iota(parent.begin(), parent.end(), 0);
+    const auto root = [&](std::size_t i) {
+        while (i != parent[i]) i = parent[i];
+        return i;
+    };
+    std::map<std::pair<std::size_t, std::size_t>, int> attempts;
+    for (const auto& link : links) {
+        const auto u = root(link.u), v = root(link.v);
+        if (u == v || ++attempts[{link.u, link.v}] > 8) continue;
+        auto path = alignment(plan, link.a, link.b);
+        if (path.empty()) continue;
+        publish(net, path);
+        parent[u] = v;
+    }
+}
+}

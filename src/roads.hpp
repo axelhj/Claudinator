@@ -65,6 +65,8 @@ struct Road {
     const RoadProfile& profile() const;
     bool continental = false;                                                    
     bool dirt = false;
+    bool intercity = false;  // Two-lane highway with shoulders, no divided median.
+    bool highwayRoute() const { return kind == RoadKind::Highway || intercity; }
     double gradeAt(double s) const;                  
                                                                 
     double halfCorridor() const { return width * 0.5 + sidewalk; }

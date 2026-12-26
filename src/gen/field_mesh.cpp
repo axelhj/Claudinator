@@ -198,7 +198,9 @@ void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid
 void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
                const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell);
-    const double lift = lod == 0 ? 0.04 : lod == 1 ? 0.1 : 0.3;
+    // Fields and pavement are clipped to these same terrain triangles.
+    // Keep crops below the road bed even on the coarsest streamed cells.
+    const double lift = lod == 0 ? 0.025 : 0.04;
     forEachField(plan, cell, [&](const CropField& fl) {
         const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
         std::vector<P2> local;

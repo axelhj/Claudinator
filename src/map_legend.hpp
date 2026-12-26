@@ -41,8 +41,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         };
         if (!places.bases.empty()) {
             const auto p = symbol();
-            if (paint) hud::militaryMarker(dl, {p.x, p.y + 2}, px * 0.44f);
-            text("Miljet Shift+A", hud::kBaseGold);
+            if (paint) {
+                dl->AddCircleFilled(p, px * 0.56f, IM_COL32(197, 204, 207, 255));
+                hud::militaryMarker(dl, {p.x, p.y + 1}, px * 0.43f);
+            }
+            text("Miljet Shift+A");
         }
         if (!places.airports.empty()) {
             const auto p = symbol();

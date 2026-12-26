@@ -61,8 +61,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     if (half <= 12000. && 2.*half/size <= 12.) {
         const auto first = layoutAt(origin-half), last = layoutAt(origin+half);
         for (int z=first.y; z<=last.y; ++z) for (int x=first.x; x<=last.x; ++x) {
-            if (plan.villageAt({x,z}) < 0) continue;
-            if (const auto tile = plan.layout({x,z}))
+            const glm::ivec2 cell(x, z);
+            if (const auto tile = plan.villageAt(cell) >= 0 ? plan.layout(cell) : plan.countryVillage(cell))
                 for (const auto& plot : tile->plots) paintPlot(plot);
         }
     }
@@ -124,7 +124,7 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     for (int rank = 0; rank < 2; ++rank)
         for (std::size_t i = 0; i < roads.roads.size(); ++i) {
             const Road& road = roads.roads[i];
-            if (road.kind == RoadKind::Highway || (texel > 256.0 && !road.continental)) continue;
+            if (road.highwayRoute() || (texel > 256.0 && !road.continental)) continue;
             const bool street = road.kind == RoadKind::Street || road.kind == RoadKind::Collector;
             if ((street ? 0 : 1) != rank || (street && texel > 256.0)) continue;
             if (i < roads.bounds.size()) {
@@ -165,19 +165,35 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     return out;
 }
 
+std::vector<VillageMarker> villageMarkers(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
+    std::vector<VillageMarker> marks;
+    const auto first = layoutAt(lo), last = layoutAt(hi);
+    for (int z = first.y; z <= last.y; ++z)
+        for (int x = first.x; x <= last.x; ++x) {
+            const auto tile = plan.countryVillage({x, z});
+            if (!tile) continue;
+            const auto p = tile->hoods.front().centre;
+            if (glm::any(glm::lessThan(p, lo)) || glm::any(glm::greaterThanEqual(p, hi))) continue;
+            const auto lots = tile->plots.size();
+            marks.push_back({p, lots < 15 ? 2.0f : lots < 32 ? 2.7f : 3.5f});
+        }
+    return marks;
+}
+
 std::vector<MapLine> mapHighways(const Plan& plan) {
     std::vector<MapLine> out;
     const std::vector<Road>& roads = plan.roads().roads;
     for (std::size_t ri = 0; ri < roads.size(); ++ri) {
         const Road& r = roads[ri];
-        if (r.kind != RoadKind::Highway) continue;
-        const Viaduct* deck = nullptr;
+        if (!r.highwayRoute()) continue;
+        std::vector<const Viaduct*> decks;
         for (const Viaduct& v : plan.roads().viaducts)
-            if (v.road == ri) deck = &v;
+            if (v.road == ri) decks.push_back(&v);
         double s = 0.0;
         for (std::size_t i = 1; i < r.pts.size(); ++i) {
             const double len = glm::length(r.pts[i] - r.pts[i - 1]);
-            out.push_back({r.pts[i - 1], r.pts[i], r.width, deck && deck->over(s + len * 0.5)});
+            const bool bridge = std::any_of(decks.begin(), decks.end(), [&](const auto* v) { return v->over(s + len * 0.5); });
+            out.push_back({r.pts[i - 1], r.pts[i], r.width, bridge});
             s += len;
         }
     }

@@ -22,7 +22,17 @@ class MapView {
 public:
     explicit MapView(const town::Plan& plan)
         : plan_(plan), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
-          highways_(town::mapHighways(plan)) {}
+          highways_(town::mapHighways(plan)) {
+        // Keep the per-frame minimap cost local on continental routes.
+        for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
+            town::RoadNet::Box bounds;
+            for (auto k = i; k < std::min(i + kBatch, highways_.size()); ++k) {
+                bounds.lo = glm::min(bounds.lo, glm::min(highways_[k].a, highways_[k].b));
+                bounds.hi = glm::max(bounds.hi, glm::max(highways_[k].a, highways_[k].b));
+            }
+            highwayBounds_.push_back(bounds);
+        }
+    }
 
     std::optional<glm::dvec2> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
     bool open() const { return open_; }
@@ -144,6 +154,11 @@ public:
                 dl->AddCircleFilled(p, 3.2f, IM_COL32(32, 38, 37, 235));
                 dl->AddCircleFilled(p, 2.0f, mapkey::kVillage);
             }
+        for (const auto& marker : tiles_.villages()) {
+            const auto p = screen(marker.at);
+            dl->AddCircleFilled(p, marker.radius + 1.3f, IM_COL32(32, 38, 37, 235));
+            dl->AddCircleFilled(p, marker.radius, mapkey::kVillage);
+        }
         if (!tiles_.overviewReady() && !tiles_.ready())
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
         for (const missions::Blip& b : blips) {
@@ -184,7 +199,7 @@ public:
         for (const auto i : places.bases) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
-            hud::militaryMarker(dl, p, 12.0f);
+            hud::militaryMarker(dl, p, 8.5f);
         }
         mapkey::draw(dl, size, mpp_, places, !harbours.empty());
     }
@@ -241,9 +256,15 @@ public:
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
                         line(road.a, road.b, roadWidth(road.major), roadColour(road.major, road.dirt));
-        for (const town::MapLine& l : highways_)
-            line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
-                 l.deck ? IM_COL32(255, 206, 91, 255) : IM_COL32(246, 145, 56, 255));
+        for (std::size_t i = 0; i < highwayBounds_.size(); ++i) {
+            const auto& box = highwayBounds_[i];
+            if (!intersects(box.lo, box.hi, player - range, player + range)) continue;
+            for (auto k = i * kBatch; k < std::min((i + 1) * kBatch, highways_.size()); ++k) {
+                const auto& l = highways_[k];
+                line(l.a, l.b, std::clamp(float(l.width * r / range), 2.1f, 4.0f),
+                     l.deck ? IM_COL32(255, 206, 91, 255) : IM_COL32(246, 145, 56, 255));
+            }
+        }
 
         const auto mark = [&](glm::dvec2 at, ImU32 colour) {
             if (glm::distance(at, player) <= range * (1.0 - 7.0 / r))
@@ -332,7 +353,7 @@ private:
             const auto view = plan->roadsNear(lo, hi);
             for (const auto& ref : view.roads) {
                 const auto& road = *ref.road;
-                if (road.kind == town::RoadKind::Highway) continue;
+                if (road.highwayRoute()) continue;
                 for (std::size_t i = 1; i < road.pts.size(); ++i) {
                     const auto a = road.pts[i - 1], b = road.pts[i];
                     if (intersects(a, b, lo, hi))
@@ -351,6 +372,8 @@ private:
 
     std::optional<town::MapPlaces> places_;
     std::optional<glm::dvec2> teleport_;
+    static constexpr std::size_t kBatch = 64;
+    std::vector<town::RoadNet::Box> highwayBounds_;
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};

@@ -2,6 +2,7 @@
 #include "parking_sites.hpp"
 #include "continental_villages.hpp"
 #include "regional_cities.hpp"
+#include "intercity.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -82,10 +83,8 @@ void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::v
     }
 }
 
-}              
-
+}
 Plan::Plan(std::uint64_t seed) : Plan(RegionFrame{.worldSeed = seed, .terrainSeed = seed}) {}
-
 Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     : cityPlan_(std::move(cityPlan)), frame_(frame),
       island_([&] {
@@ -136,6 +135,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         addAirportCities(*this,metro_,roads_,towns_,hoods_);
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
+    if (frame.home()) connectRemoteCities(*this, roads_);
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     finalizeRoads(roads_, island_, towns_.size(), true);

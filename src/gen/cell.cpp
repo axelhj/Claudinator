@@ -18,6 +18,7 @@
 #include "gen/field_mesh.hpp"
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
+#include "gen/metro_skyline.hpp"
 #include "parking_sites.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
@@ -316,6 +317,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addFrontWalks(v, plan, cell, lod, surface);
     addTrails(v, plan, cell, lod, surface);
     addTracks(v, plan, cell, lod, surface);
+    addRoadBed(v, plan, cell, surface, city.roads());
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);

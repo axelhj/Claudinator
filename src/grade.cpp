@@ -276,7 +276,7 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         const Road& r = net.roads[ri];
         graded[ri] = graded[ri] && r.hood < 0 && r.kind != RoadKind::Ring && r.pts.size() >= 2 &&
-                     (!onlyExisting || r.grade);
+                     (!onlyExisting || r.grade || r.intercity);
         std::vector<std::uint64_t> mine;
         for (const glm::dvec2 p : r.pts) mine.push_back(key(p));
         std::sort(mine.begin(), mine.end());

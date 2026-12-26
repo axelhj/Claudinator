@@ -58,7 +58,7 @@ bool footprintClearOfRoad(glm::dvec2 centre, glm::dvec2 front, glm::dvec2 half, 
 static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, bool highwaysOnly) {
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         const auto& road = net.roads[ri];
-        if (highwaysOnly && road.kind != RoadKind::Highway) continue;
+        if (highwaysOnly && !road.highwayRoute()) continue;
         const double reach = glm::length(half) + road.halfCorridor() + 1.0;
         if (ri < net.bounds.size()) {
             const auto& box = net.bounds[ri];

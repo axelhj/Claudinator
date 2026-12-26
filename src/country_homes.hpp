@@ -8,16 +8,63 @@
 
 namespace town {
 
+// Build a residential loop back to a real vertex on the through road.
+// This is part of the survey so homes and the visible road share one layout.
+template<class Clear>
+void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dvec2 centre,
+                   double radius, Rng& rng, Clear clear) {
+    for (const auto& ref : links.roads) {
+        const auto& line = ref.road->pts;
+        if (ref.road->deadEnd || (line.front() != centre && line.back() != centre)) continue;
+        for (std::size_t i = 1; i < line.size(); ++i) {
+            const auto end = line.front() == centre ? line[i] : line[line.size() - i - 1];
+            if (glm::distance(centre, end) < radius * 0.55) continue;
+            if (layoutAt(end) != tile.cell || glm::distance(centre, end) > radius) break;
+            const auto axis = glm::normalize(end - centre);
+            const auto side = glm::dvec2(-axis.y, axis.x) * (rng.chance(0.5f) ? -1.0 : 1.0);
+            for (double offset : {radius * 0.38, -radius * 0.36}) {
+                const auto bend = side * offset;
+                std::vector<glm::dvec2> path{centre, centre + bend * 0.74, centre + bend + axis * 30.0,
+                    glm::mix(centre, end, 0.52) + bend * 1.09, end + bend - axis * 30.0, end + bend * 0.74, end};
+                if (!clear(path)) continue;
+                bool blocked = false;
+                for (std::size_t k = 1; k < path.size(); ++k) {
+                    const auto a = path[k - 1], b = path[k];
+                    const auto touches = [&](const Road& road) {
+                        for (std::size_t j = 1; j < road.pts.size(); ++j) {
+                            const auto hit = segmentCross(a, b, road.pts[j - 1], road.pts[j]);
+                            if (hit && !(k == 1 && hit->x < 0.001) &&
+                                !(k + 1 == path.size() && hit->x > 0.999)) return true;
+                        }
+                        return false;
+                    };
+                    for (const auto& other : links.roads) blocked |= touches(*other.road);
+                    const auto& net = plan.roads();
+                    for (std::size_t j = 0; j < net.roads.size(); ++j)
+                        if (net.near(j, centre, radius)) blocked |= touches(net.roads[j]);
+                }
+                if (blocked) continue;
+                tile.streets.roads.push_back({RoadKind::Street, 7.0, 1.35, -1, false, std::move(path), 5, -1});
+                links.roads.push_back({&tile.streets.roads.front(), rng.next()});
+                return;
+            }
+            break;
+        }
+    }
+}
+
 // Frontage lots reuse the same entrances, gardens, foliage exclusion and
 // collision as in town. Only the owner of the whole lot may publish it.
-inline void countryHomes(const Plan& plan, LayoutTile& tile) {
+inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& links, glm::dvec2 centre, double radius) {
     const auto cell = tile.cell;
     if (plan.metro().tile(cell) || plan.metro().reserveAt(cell) != ReserveUse::None) return;
-    const auto lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;
-    const auto links = plan.countryRoads(lo - 36.0, hi + 36.0);
+    const bool village = radius > 0.0;
     if (links.roads.empty()) return;
     const auto& land = plan.island();
     const auto& net = plan.roads();
+    std::vector<const Road*> permanent;
+    for (std::size_t i = 0; i < net.roads.size(); ++i)
+        if (net.near(i, layoutCentre(cell), kLayoutSize * 0.5 + 65.0)) permanent.push_back(&net.roads[i]);
     const auto fits = [&](const Plot& plot) {
         const auto p = plot.centre;
         if (layoutAt(p) != cell || land.shore(p) < 70.0 || plan.waterReserved(p, 40.0) ||
@@ -33,12 +80,14 @@ inline void countryHomes(const Plan& plan, LayoutTile& tile) {
             if (glm::distance(p, hood.centre) < hood.reach * 1.4 + 135.0) return false;
         for (const auto& ref : links.roads)
             if (!footprintClearOfRoad(p, plot.front, plot.size * 0.5, *ref.road)) return false;
-        for (std::size_t i = 0; i < net.roads.size(); ++i)
-            if (net.near(i, p, 60.0) && !footprintClearOfRoad(p, plot.front, plot.size * 0.5 + 6.0, net.roads[i])) return false;
+        for (const auto* road : permanent)
+            if (!footprintClearOfRoad(p, plot.front, plot.size * 0.5 + 6.0, *road)) return false;
         return true;
     };
     Neighbourhood hood;
-    hood.centre = layoutCentre(cell);
+    hood.centre = centre;
+    hood.village = village;
+    if (village) hood.reach = radius;
     hood.density = 1.19f;
     hood.suburb = true;
     tile.hoods.push_back(hood);
@@ -52,6 +101,36 @@ inline void countryHomes(const Plan& plan, LayoutTile& tile) {
         const auto& road = *ref.road;
         const auto& line = road.pts;
         Rng rng(rng::hash(ref.seedId, 0xCAB1));
+        if (village) {
+            if (road.deadEnd || (line.front() != centre && line.back() != centre)) continue;
+            // Small hamlets follow one lane. Bigger settlements fill several
+            // arms of the junction, including the road towards the next village.
+            const bool reverse = line.back() == centre;
+            for (std::size_t i = 1; i < line.size(); ++i) {
+                const auto a = reverse ? line[line.size() - i] : line[i - 1];
+                const auto b = reverse ? line[line.size() - 1 - i] : line[i];
+                if (glm::distance(a, centre) > radius) break;
+                const double length = glm::distance(a, b);
+                if (length < 26.0) continue;
+                const auto d = (b - a) / length;
+                for (const double sign : {-1.0, 1.0}) {
+                    const auto front = sign * glm::dvec2(-d.y, d.x);
+                    const double pitch = rng.uniform(40.0f, 50.0f);
+                    for (double t = rng.uniform(15.0f, 25.0f); t < length - 10.0; t += pitch) {
+                        const auto gate = a + d * t;
+                        if (glm::distance(gate, centre) > radius || rng.chance(0.09f)) continue;
+                        const double depth = rng.uniform(23, 31);
+                        const auto p = gate - front * (depth * 0.5 + road.halfCorridor() + 2.8);
+                        Plot lot{p, front, {rng.uniform(21, 28), depth}, 0, grid::Zone::Residential, rng.next()};
+                        lot.verge = 2.8f;
+                        if (radius > 300.0 && glm::distance(gate, centre) < 190.0 && rng.chance(0.15f))
+                            lot.zone = grid::Zone::Office;
+                        add(lot);
+                    }
+                }
+            }
+            continue;
+        }
         if (road.deadEnd) {
             if (!rng.chance(0.58f)) continue;
             const auto front = glm::normalize(line[line.size() - 2] - line.back());
@@ -60,7 +139,7 @@ inline void countryHomes(const Plan& plan, LayoutTile& tile) {
             add(cabin);
             continue;
         }
-        if (!rng.chance(road.dirt ? 0.28f : 0.65f)) continue;
+        if (!rng.chance(road.dirt ? 0.17f : 0.43f)) continue;
         const double centre = rng.uniform(0.18f, 0.82f);
         const double spread = rng.uniform(0.065f, 0.23f);
         for (std::size_t i = 1; i < line.size(); ++i) {
@@ -79,6 +158,18 @@ inline void countryHomes(const Plan& plan, LayoutTile& tile) {
             }
         }
     }
+}
+
+inline void countryHomes(const Plan& plan, LayoutTile& tile) {
+    if (auto village = plan.countryVillage(tile.cell)) {
+        tile.plots = village->plots;
+        tile.hoods = village->hoods;
+        tile.byCell = village->byCell;
+        return;
+    }
+    const auto lo = glm::dvec2(tile.cell) * kLayoutSize;
+    const auto links = plan.countryRoads(lo - 36.0, lo + kLayoutSize + 36.0);
+    countryLots(plan, tile, links, layoutCentre(tile.cell), 0.0);
 }
 
 }

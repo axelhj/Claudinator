@@ -19,7 +19,7 @@ std::uint32_t roadPaint(town::RoadKind kind, double width, bool exterior) {
 
 void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 a, glm::dvec2 b,
                 double width, bool highway, std::uint32_t paint, double arc, double mitreStart = 0.0,
-                double mitreEnd = 0.0, Material material = Material::Asphalt) {
+                double mitreEnd = 0.0, Material material = Material::Asphalt, double lift = 0.0) {
     const auto start = a, end = b;
     const double limit = surface.step * surface.n;
     if (!town::cropLine(a, b, glm::dvec2(-width), glm::dvec2(limit + width))) return;
@@ -41,7 +41,7 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
         const double pieceArc = arc + glm::dot(p - start, along);
         drape::polygon(out, surface, {p - side - startShift, p + side + startShift,
                                      q + side + endShift, q - side - endShift},
-                       highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
+                       lift > 0.0 ? lift : highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
             const double x = glm::dot(at - p, across);
             // Both sides of a mitred join use the same centreline distance for the paint phase.
             const double span = pieceLength + x * (endMitre - startMitre);
@@ -53,6 +53,35 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
 }
 
 }              
+
+// The physical road is owned by the cell containing the centre of each
+// eight-metre piece. Its shoulders can fall in a different streaming cell.
+// Give each terrain triangle its own clipped pavement below the driving
+// surface. This also covers any coarse terrain that cuts across the grade.
+void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
+                const TerrainSurface& surface, const town::RoadView& view) {
+    const auto origin = grid::cellOrigin(cell);
+    const auto& net = plan.roads();
+    for (const auto& ref : view.roads) {
+        const auto& r = *ref.road;
+        if (r.hood >= 0 || r.sidewalk > 0.0 || r.kind == town::RoadKind::Street) continue;
+        const double half = r.width * 0.5;
+        double arc = 0.0;
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const auto a = r.pts[k - 1] - origin, b = r.pts[k] - origin;
+            const double start = arc;
+            arc += glm::distance(a, b);
+            if (glm::any(glm::greaterThan(glm::min(a, b), glm::dvec2(grid::kCellSize + half))) ||
+                glm::any(glm::lessThan(glm::max(a, b), glm::dvec2(-half)))) continue;
+            // Do not paint the waterbed, underpasses or a road below a viaduct.
+            if (ref.seedId < net.roads.size() && std::any_of(net.viaducts.begin(), net.viaducts.end(),
+                [&](const auto& v) { return v.road == ref.seedId && v.s0 < arc && v.s1 > start; })) continue;
+            roadRibbon(out, surface, a, b, r.width, r.highwayRoute(), 0, start,
+                       roadparts::halfTurn(r, k - 1), -roadparts::halfTurn(r, k),
+                       r.dirt ? Material::DirtTrack : Material::Asphalt, 0.075);
+        }
+    }
+}
 
 bool hasLayoutBuildings(const town::Plan& plan, glm::ivec2 cell) {
     if (const auto* district = plan.metro().tile(cell))
@@ -66,7 +95,7 @@ void addFarRoads(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 or
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const town::Road& road = net.roads[i];
         if (!smallTile && road.kind == town::RoadKind::Street) continue;
-        const bool major = road.kind == town::RoadKind::Highway || road.kind == town::RoadKind::Ring;
+        const bool major = road.highwayRoute() || road.kind == town::RoadKind::Ring;
         const double width = std::max(road.width, surface.step * (major ? .21 : .12));
         if (!net.near(i, origin + 0.5 * size, 0.5 * size + width)) continue;
         const auto paint = road.dirt ? 0u : roadPaint(road.kind, road.width, road.hood < 0);

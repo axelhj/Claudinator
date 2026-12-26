@@ -74,9 +74,18 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     }
     MESSAGE(big, " regional centres at city scale, ", onBackbone, " regional centres on the connected road network");
     CHECK(big >= 3);
-    // All 24 regional centres remain on the highway network. Both landmasses
-    // also have a port city and inland cities on separate airport networks.
-    CHECK(onBackbone == 24);
+    // The original 24 regional centres and additional remote cities now
+    // share the main network. Across the strait there is a second network.
+    CHECK(onBackbone > 24);
+    std::size_t overseas = 0;
+    for (const auto& [id, cities] : citiesByNetwork)
+        if (id != main->first && cities.size() > 1) {
+            CHECK(overseas == 0);
+            overseas = cities.size();
+        }
+    CHECK(overseas >= 3);
+    CHECK(main->second.size() + overseas + 2 >= centres.size());
+    const auto mainlandRoot = main->first;
     int distant[2]{};
     for (const auto& city : centres) {
         const auto& land=plan.island();
@@ -97,7 +106,7 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     for (std::size_t n=2; n<centres.size(); ++n) {
         if (main->second.contains(n)) continue;
         CHECK(std::any_of(airportNetworks.begin(), airportNetworks.end(), [&](auto root) {
-            return citiesByNetwork[root].contains(n);
+            return citiesByNetwork.contains(root) && citiesByNetwork.at(root).contains(n);
         }));
     }
     int villages = 0, linkedToStart = 0, airportOnly = 0, mainlandVillages = 0;
@@ -109,14 +118,14 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
         const auto& village = plan.towns()[std::size_t(road.town)];
         CAPTURE(village.centre.x);
         CAPTURE(village.centre.y);
-        const bool mainland = citiesByNetwork[root(i)].size() >= 2;
-        mainlandVillages += mainland;
-        if (!mainland && airportNetworks.contains(root(i))) {
+        const bool intercity = citiesByNetwork[root(i)].size() >= 2;
+        mainlandVillages += root(i) == mainlandRoot;
+        if (!intercity && airportNetworks.contains(root(i))) {
             if (airportOnly == 0) MESSAGE("airport village sample ", plan.towns()[std::size_t(road.town)].centre.x,
                                           " ", plan.towns()[std::size_t(road.town)].centre.y);
             ++airportOnly;
         }
-        CHECK((mainland || airportNetworks.contains(root(i))));
+        CHECK((intercity || airportNetworks.contains(root(i))));
         for (std::size_t j = 0; j < roads.size(); ++j)
             if (roads[j].town == road.town) CHECK(root(j) == root(i));
         const auto tile = plan.layout(town::layoutAt(village.centre));
@@ -137,7 +146,9 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     CHECK(villages >= 12);
     MESSAGE("villages on their local airport network without a mainland road link: ", airportOnly);
     CHECK(airportOnly > 0);
-    if (plan.seed() == 42) CHECK(linkedToStart >= mainlandVillages);
+    CHECK(mainlandVillages > 0);
+    CHECK(villages > mainlandVillages + airportOnly);
+    if (plan.seed() == 42) CHECK(linkedToStart == mainlandVillages);
 
     const auto& land = plan.island();
     const auto inland = -land.beachDir();

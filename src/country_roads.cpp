@@ -1,5 +1,6 @@
 #include "country_roads.hpp"
 
+#include "country_homes.hpp"
 #include "noise.hpp"
 #include "plan.hpp"
 #include "rng.hpp"
@@ -116,7 +117,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
     if (!plan.bounds().contains(grid::cellAt(centre.x, centre.y)) || plan.metro().tile(cell) ||
         !plan.metro().roadsIn(cell).empty() || plan.villageAt(cell) >= 0 || land.shore(centre) < -1250.0) return {};
     Rng rng(rng::hash(plan.seed(), 0xC011, cell.x, cell.y));
-    const auto wish = centre + Point{rng.uniform(-560, 560), rng.uniform(-560, 560)};
+    const auto wish = centre + Point{rng.uniform(-850, 850), rng.uniform(-850, 850)};
     const auto& net = plan.roads();
     const auto lo = Point(cell) * kLayoutSize;
     const Corridor clear(plan, lo, lo + kLayoutSize);
@@ -140,7 +141,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
     if (!existing || best > 390.0) {
         double lowest = 1e9;
         for (int i = 0; i < 6; ++i) {
-            const auto p = i == 0 ? wish : centre + Point{rng.uniform(-810, 810), rng.uniform(-810, 810)};
+            const auto p = i == 0 ? wish : centre + Point{rng.uniform(-872, 872), rng.uniform(-872, 872)};
             if (land.shore(p) < 45.0 || plan.waterReserved(p, 35.0) || clear.blocked(p)) continue;
             const double score = land.ground(p) + 360.0 * slopeAt(land, p) + 0.025 * glm::distance(p, wish);
             if (score < lowest) lowest = score, at = p;
@@ -193,18 +194,29 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         auto link = corridor.connect(a.access, a.at, rng, a.mountain);
         if (!link.empty()) routes.push_back({RoadKind::Collector, 6.8, 0.0, -1, false, std::move(link), 3, -1});
     }
-    for (const auto delta : {glm::ivec2(1, 0), glm::ivec2(0, 1)}) {
+    // Keep the shorter diagonal in each quadrilateral and favour short links.
+    for (const auto delta : {glm::ivec2(1, 0), {0, 1}, {1, 1}, {-1, 1}}) {
         const auto b = get(plan, cell + delta)->junction;
         if (b.density <= 0.0 || glm::distance(a.at, b.at) < 120.0) continue;
         if (a.existing && b.existing && a.road == b.road && a.at == a.access && b.at == b.access) continue;
-        Rng rng(rng::hash(plan.seed(), 0xC013, cell.x, cell.y, delta.x));
-        if (rng.uniform() > (a.density + b.density) * 0.5) continue;
-        const Corridor corridor(plan, lo, lo + (Point(delta) + 1.0) * kLayoutSize);
+        const bool diagonal = delta.x != 0 && delta.y != 0;
+        const double length = glm::distance(a.at, b.at);
+        if (diagonal) {
+            const auto c = get(plan, cell + glm::ivec2(delta.x, 0))->junction;
+            const auto d = get(plan, cell + glm::ivec2(0, delta.y))->junction;
+            if (c.density > 0 && d.density > 0 && glm::distance(c.at, d.at) < length) continue;
+        }
+        Rng rng(rng::hash(plan.seed(), 0xC013, cell.x, cell.y, delta.x, delta.y));
+        const double weight = 1.0 - 0.55 * glm::smoothstep(1650.0, 3450.0, length);
+        const double activity = (a.density + b.density) * 0.5;
+        if (rng.uniform() > activity * weight * (diagonal ? 0.83 : 0.76)) continue;
+        const auto other = Point(cell + delta) * kLayoutSize;
+        const Corridor corridor(plan, glm::min(lo, other), glm::max(lo, other) + kLayoutSize);
         const bool pass = a.mountain || b.mountain;
         auto path = corridor.connect(a.at, b.at, rng, pass);
         if (path.empty()) continue;
         const bool gravel = rng.chance(a.settled || b.settled ? 0.29f : pass ? 0.56f : 0.44f);
-        routes.push_back({RoadKind::Collector, gravel ? 5.6 : 7.2, 0.0, -1, false, std::move(path), delta.x, -1});
+        routes.push_back({RoadKind::Collector, gravel ? 5.6 : 7.2, 0.0, -1, false, std::move(path), diagonal ? 4 : delta.x, -1});
         routes.back().dirt = gravel;
     }
     if (routes.empty() && !a.existing) return;
@@ -236,59 +248,43 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     routes.back().dirt = true;
 }
 
-// Do not publish a handful of disconnected segments on a hillside. A
-// regional network may extend far beyond the active window. Stop the search
-// at a permanent junction or a component spanning six districts.
-bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
-    std::vector<glm::ivec2> queue{cell};
-    for (std::size_t n = 0; n < queue.size(); ++n) {
-        const auto here = queue[n];
-        const auto current = get(plan, here);
-        const auto& junction = current->junction;
-        if (junction.existing && junction.at == junction.access) return true;
-        for (const auto offset : {glm::ivec2(0, 0), {-1, 0}, {0, -1}}) {
-            const auto owner = here + offset;
-            const auto tile = get(plan, owner);
-            std::call_once(tile->routed, [&] { route(plan, owner, *tile); });
-            for (const auto& road : tile->routes.roads) {
+void CountryRoads::settle(const Plan& plan, glm::ivec2 cell, Survey& tile) const {
+    std::call_once(tile.settled, [&] {
+        const auto& j = tile.junction;
+        if (j.density <= 0.0 || plan.showcase() != Showcase::None) return;
+        tile.access = j.existing && j.at == j.access;
+        for (const auto offset : {glm::ivec2(0, 0), {-1, 0}, {0, -1}, {-1, -1}, {1, -1}}) {
+            const auto owner = cell + offset;
+            const auto source = get(plan, owner);
+            std::call_once(source->routed, [&] { route(plan, owner, *source); });
+            for (const auto& road : source->routes.roads) {
                 if (road.deadEnd) continue;
                 const auto a = road.pts.front(), b = road.pts.back();
-                if (a != junction.at && b != junction.at) continue;
-                const auto other = a == junction.at ? b : a;
-                if (junction.existing && other == junction.access) return true;
-                const auto next = layoutAt(other);
-                if (std::find(queue.begin(), queue.end(), next) != queue.end()) continue;
-                queue.push_back(next);
-                if (queue.size() >= 6) return true;
+                if (a != j.at && b != j.at) continue;
+                const auto other = a == j.at ? b : a;
+                if (j.existing && other == j.access) tile.access = true;
+                else tile.neighbours.push_back(layoutAt(other));
             }
         }
-    }
-    return false;
+        if (tile.neighbours.empty() && !tile.access) return;
+        Rng rng(rng::hash(plan.seed(), 0xC017, cell.x, cell.y));
+        const bool terminal = tile.neighbours.size() == 1 && !tile.access;
+        if (!rng.chance(terminal ? 0.58f : j.settled ? 0.43f : j.mountain ? 0.16f : 0.25f) ||
+            settlementDistrict(plan, cell) != District::Rural || plan.metro().reserveAt(cell) != ReserveUse::None) return;
+        const auto scale = rng.uniform();
+        const double radius = scale < 0.44f ? 215.0 : scale < 0.8f ? 355.0 : 680.0;
+        RoadView raw;
+        collect(plan, raw, j.at - radius - 85.0, j.at + radius + 85.0, true);
+        auto homes = std::make_shared<LayoutTile>();
+        homes->cell = cell;
+        if (radius > 300.0 || terminal) {
+            const auto lo = Point(cell) * kLayoutSize;
+            const Corridor corridor(plan, lo, lo + kLayoutSize);
+            villageStreet(plan, *homes, raw, j.at, radius, rng, [&](const auto& path) { return corridor.clear(path); });
+        }
+        countryLots(plan, *homes, raw, j.at, radius);
+        if (homes->plots.size() >= 6) tile.homes = std::move(homes);
+    });
 }
 
-void CountryRoads::append(const Plan& plan, RoadView& view, Point lo, Point hi) const {
-    if (plan.showcase() != Showcase::None) return;
-    const auto first = layoutAt(lo) - 1, last = layoutAt(hi);
-    for (int z = first.y; z <= last.y; ++z)
-        for (int x = first.x; x <= last.x; ++x) {
-            const auto tile = get(plan, {x, z});
-            std::call_once(tile->routed, [&] { route(plan, {x, z}, *tile); });
-            if (tile->routes.roads.empty()) continue;
-            std::call_once(tile->checked, [&] { tile->connected = connected(plan, {x, z}); });
-            const auto before = view.roads.size();
-            for (std::size_t i = 0; i < tile->routes.roads.size(); ++i) {
-                const auto& road = tile->routes.roads[i];
-                if (!tile->connected && !(road.deadEnd && tile->junction.existing &&
-                    road.pts.front() == tile->junction.access)) continue;
-                for (std::size_t j = 1; j < road.pts.size(); ++j) {
-                    const auto a = road.pts[j - 1], b = road.pts[j];
-                    if (glm::any(glm::lessThan(glm::max(a, b), lo)) ||
-                        glm::any(glm::greaterThan(glm::min(a, b), hi))) continue;
-                    view.roads.push_back({&road, rng::hash(plan.seed(), 0xC015, x, z, i)});
-                    break;
-                }
-            }
-            if (view.roads.size() != before) view.tiles.emplace_back(tile, &tile->routes);
-        }
-}
 }

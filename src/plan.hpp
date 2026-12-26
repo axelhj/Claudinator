@@ -72,6 +72,9 @@ public:
         return layout ? std::shared_ptr<const RoadNet>(layout, &layout->streets) : nullptr;
     }
     PlotView plotsAt(grid::CellCoord cell) const;
+    std::shared_ptr<const LayoutTile> countryVillage(glm::ivec2 cell) const {
+        return country_.village(*this, cell);
+    }
     RoadView countryRoads(glm::dvec2 lo, glm::dvec2 hi) const {
         RoadView view;
         country_.append(*this, view, lo, hi);

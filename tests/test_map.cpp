@@ -3,6 +3,8 @@
 #include "map_places.hpp"
 #include "shared_plan.hpp"
 #include "gen/cell.hpp"
+#include "gen/metro_skyline.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "gen/road_mesh.hpp"
 #include "road_surface.hpp"
 #include "road_components.hpp"
@@ -10,6 +12,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <map>
 
 using namespace town;
 
@@ -59,7 +62,7 @@ TEST_CASE("map: the highways as lines, on their viaducts where they are") {
     CHECK(decks == on);
     CHECK(far > 20);
     std::size_t total = 0;
-    for (const Road& r : plan.roads().roads) total += r.kind == RoadKind::Highway ? r.pts.size() - 1 : 0;
+    for (const Road& r : plan.roads().roads) total += r.highwayRoute() ? r.pts.size() - 1 : 0;
     CHECK(lines.size() == total);
 }
 
@@ -145,12 +148,31 @@ TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped 
     const auto& net = plan.roads();
     RoadComponents network(net);
     int dry = 0, served = 0, gravel = 0, spurs = 0, paved = 0, hills = 0, joins = 0;
+    int small = 0, medium = 0, large = 0, loops = 0, diagonal = 0;
     int cabins = 0, houses = 0, lots = 0, turns = 0, shared = 0, accesses = 0;
     REQUIRE(plan.lake());
     for (auto centre : {land.mainCentre() - land.beachDir() * 215000.0,
                         land.mainCentre() + land.beachDir() * 550000.0,
                         (plan.lake()->lo + plan.lake()->hi) * 0.5}) {
         const auto base = layoutAt(centre);
+        const auto origin = glm::dvec2(base) * kLayoutSize;
+        const auto villages = villageMarkers(plan, origin - 6.0 * kLayoutSize, origin + 7.0 * kLayoutSize);
+        for (const auto& village : villages) {
+            const auto tile = plan.layout(layoutAt(village.at));
+            REQUIRE(tile);
+            REQUIRE(tile->plots.size() >= 6);
+            const auto nearby = plan.countryRoads(village.at - 1.0, village.at + 1.0);
+            REQUIRE_FALSE(nearby.roads.empty());
+            small += village.radius == 2.0f;
+            medium += village.radius == 2.7f;
+            large += village.radius == 3.5f;
+            for (const auto& ref : nearby.roads) {
+                if (ref.road->kind != RoadKind::Street) continue;
+                ++loops;
+                const auto end = ref.road->pts.back();
+                CHECK(plan.countryRoads(end - 0.1, end + 0.1).roads.size() >= 2);
+            }
+        }
         for (int z = -6; z <= 6; ++z)
             for (int x = -6; x <= 6; ++x) {
                 const auto cell = base + glm::ivec2(x, z);
@@ -175,7 +197,9 @@ TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped 
                     if (layoutAt(r.pts.front()) != cell) continue;
                     REQUIRE(r.pts.size() >= 2);
                     gravel += r.dirt && !r.deadEnd;
-                    paved += !r.dirt;
+                    paved += !r.dirt && r.kind != RoadKind::Street;
+                    const auto delta = layoutAt(r.pts.back()) - cell;
+                    diagonal += delta.x != 0 && delta.y != 0;
                     spurs += r.deadEnd;
                     if (r.deadEnd) {
                         const auto end = r.pts.back();
@@ -193,11 +217,13 @@ TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped 
                     }
                     turns += bend > 35.0;
                     hills += high - low > 65.0;
+                    bool junction = false;
                     for (auto q : {r.pts.front(), r.pts.back()}) {
                         const auto links = plan.countryRoads(q - 1.0, q + 1.0);
                         const auto same = [&](const RoadRef& other) { return ref.seedId == other.seedId && r.pts == other.road->pts; };
                         REQUIRE(std::any_of(links.roads.begin(), links.roads.end(), same));
                         shared += links.roads.size() > 1;
+                        junction |= links.roads.size() > 1 || network.rootAt(q).has_value();
                         if (r.deadEnd && q == r.pts.front()) {
                             const bool attached = links.roads.size() > 1 || network.rootAt(q).has_value();
                             REQUIRE(attached);
@@ -205,12 +231,19 @@ TEST_CASE("country roads: connected roads, remote homes, passes and undeveloped 
                         if (network.rootAt(q)) ++joins;
                         if (network.rootAt(q) && links.roads.size() > 1) ++accesses;
                     }
+                    CHECK(junction);
                 }
             }
     }
     MESSAGE(dry, " dry districts, ", served, " served, ", paved, " paved, ", gravel, " gravel, ",
             spurs, " spurs, ", joins, " permanent connections, ", accesses, " interchanges, ",
             lots, " lots, ", cabins, " cabin lots, ", hills, " hill roads");
+    MESSAGE(small, " small villages, ", medium, " medium, ", large, " large, ", loops, " side streets, ", diagonal, " diagonal links");
+    CHECK(small > 0);
+    CHECK(medium > 0);
+    CHECK(large > 0);
+    CHECK(loops > 0);
+    CHECK(diagonal > 20);
     CHECK(served > dry * 0.55);
     CHECK(served < dry * 0.96);
     CHECK(paved > 100);
@@ -272,4 +305,83 @@ TEST_CASE("country roads: dry land coverage across the map" * doctest::test_suit
     REQUIRE(dry == 256);
     CHECK(served > dry / 2);
     CHECK(remote > 5);
+}
+
+TEST_CASE("intercity highways: remote metros share continental networks and keep airport access") {
+    const auto& plan = plan42();
+    const auto& net = plan.roads();
+    RoadComponents network(net);
+    std::map<std::size_t, int> cities, airports;
+    for (const auto& field : plan.airfields())
+        if (auto id = network.rootAt(field.gate())) ++airports[*id];
+    int multiple = 0;
+    for (const auto& city : plan.metro().metros()) {
+        const auto id = network.rootAt(city.centre);
+        REQUIRE(id);
+        CHECK(airports[*id] > 0);
+        ++cities[*id];
+        if (city.population < 600000) continue;
+        const auto nearby = std::count_if(plan.airfields().begin(), plan.airfields().end(), [&](const auto& field) {
+            return !field.military && glm::distance(city.centre, field.centre) < 40000.0 &&
+                   network.rootAt(field.gate()) == id;
+        });
+        if (nearby > 1) ++multiple;
+    }
+    MESSAGE(multiple, " large cities with multiple road-connected civilian airports within 40 km");
+    CHECK(multiple > 0);
+    int shared = 0, isolated = 0;
+    for (auto [id, count] : cities) {
+        MESSAGE(count, " metros with ", airports[id], " airports on one network");
+        shared += count >= 2;
+        isolated += count == 1;
+    }
+    CHECK(shared == 2);
+    CHECK(isolated <= 2);  // The two offshore archipelagos.
+    double distance = 0;
+    int checked = 0;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const auto& r = net.roads[i];
+        if (!r.intercity || glm::length(r.pts.front()) < 800000.0) continue;
+        REQUIRE(plan.roadHasAccess(i));
+        REQUIRE(r.grade);
+        REQUIRE(r.width >= 11.0);
+        for (std::size_t n = 1; n < r.pts.size(); ++n) {
+            distance += glm::distance(r.pts[n - 1], r.pts[n]);
+            REQUIRE(plan.island().shore((r.pts[n - 1] + r.pts[n]) * 0.5) > 0.0);
+        }
+        if (i % 79 == 0) {
+            const auto p = r.pts[r.pts.size() / 2];
+            std::vector<Vertex> vertices;
+            gen::addRoads(vertices, plan, grid::cellAt(p.x, p.y), 1);
+            REQUIRE(std::any_of(vertices.begin(), vertices.end(), [](const auto& v) {
+                return v.material == std::uint32_t(Material::Asphalt);
+            }));
+            ++checked;
+        }
+    }
+    MESSAGE((distance / 1000.0), " km of remote highway, ", checked, " streamed road meshes");
+    CHECK(checked >= 3);
+    CHECK(distance > 5000000.0);
+}
+
+TEST_CASE("road bed: each side of a highway seam covers its own terrain at every detail level") {
+    const auto& plan = plan42();
+    const glm::dvec2 seam(-25600.0, 6746.65);
+    for (int lod = 0; lod < 3; ++lod)
+        for (double offset : {-0.1, 0.1}) {
+            const auto cell = grid::cellAt(seam.x + offset, seam.y);
+            std::vector<Vertex> mesh;
+            gen::TerrainSurface terrain(mesh, gen::terrainQuads(lod), grid::kCellSize);
+            gen::addTerrain(mesh, plan.island(), cell, lod, nullptr, &terrain);
+            const auto start = mesh.size();
+            gen::addRoadBed(mesh, plan, cell, terrain, plan.roadsNear(cell, 32.0));
+            const auto edge = seam - grid::cellOrigin(cell);
+            bool reaches = false;
+            for (std::size_t i = start; i < mesh.size(); ++i) {
+                const auto p = mesh[i].pos;
+                if (mesh[i].material == std::uint32_t(Material::Asphalt) &&
+                    std::abs(p.x - edge.x) < 0.01 && std::abs(p.z - edge.y) < 12.0) reaches = true;
+            }
+            CHECK(reaches);
+        }
 }

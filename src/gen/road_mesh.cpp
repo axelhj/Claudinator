@@ -388,7 +388,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     near.collectBulbs();
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
-        c.lod = r->kind == RoadKind::Highway ? 0 : lod;
+        c.lod = r->highwayRoute() ? 0 : lod;
         addPolyline(c, near, *r, terminalTrim(terminals, r));
     }
     c.lod = lod;
