@@ -61,6 +61,8 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     uniforms.uRenderOrigin = glm::vec2(origin);
     uniforms.uTime = float(seconds);
     uniforms.uCloudTime = float(cloudSeconds);
+    const auto rings = sea::oceanGrid(origin, {eye.x,eye.z});
+    for (std::size_t i=0; i<rings.size(); ++i) uniforms.uOceanRing[i].value = rings[i];
     const auto& swell = sea::swellTerms();
     for (std::size_t i = 0; i < swell.size(); ++i) {
         uniforms.uSwell[i].value = swell[i];
@@ -70,6 +72,8 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     const auto& chop = chopTerms();
     for (std::size_t i = 0; i < chop.size(); ++i) {
         uniforms.uChop[i].value = chop[i];
+        const double phase = glm::dot(glm::dvec2(chop[i]),origin) - double(chop[i].z)*seconds + 2.399963*i;
+        uniforms.uChopPhase[i/4].value[int(i%4)] = float(std::remainder(phase, 2.*std::numbers::pi));
         uniforms.uChopTotal += chop[i].w;
     }
     glm::vec2 lo(1e9f), hi(-1e9f);
@@ -88,5 +92,6 @@ void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& vie
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                             0, 1, &compositeSet, 0, nullptr);
     bindings->bind(commands, uniforms);
-    vkCmdDraw(commands, 32 * 32 * 6, 5, 0, 0);
+    vkCmdDraw(commands, sea::kOceanSide * sea::kOceanSide * 6, sea::kOceanLevels, 0, 0);
+    vkCmdDraw(commands, 24, 1, 0, sea::kOceanLevels);
 }

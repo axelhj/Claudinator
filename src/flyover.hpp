@@ -56,6 +56,17 @@ struct FlyoverPath {
 
 inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bool descent) {
     const auto& land = plan.island();
+    if (view == "beach") {
+        const auto shore = land.beachDir()*terrain::kBeachInland;
+        const auto rise = [&](double x, double z) { return land.shore(shore+glm::dvec2(x,z)); };
+        const auto inland = glm::normalize(glm::dvec2(rise(1,0)-rise(-1,0), rise(0,1)-rise(0,-1)));
+        const auto along = glm::dvec2(-inland.y,inland.x);
+        const auto eye = [&](double x) {
+            const auto p = shore + inland*9. + along*x;
+            return glm::vec3(float(p.x),3.7f,float(p.y));
+        };
+        return {eye(-18.),eye(18.),3.f,0.f,0.f,glm::vec3(float(shore.x),.03f,float(shore.y))};
+    }
     if (view == "warehouse-seam") {
         const auto near = views::warehouseView(views::kWarehouseSeam, plan);
         const glm::dvec2 focus(near.target.x, near.target.z), eye(near.pos.x, near.pos.z);

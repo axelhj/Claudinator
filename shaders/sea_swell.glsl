@@ -4,11 +4,17 @@ float swellPhase(vec4 w, vec2 local, int i) {
     return dot(w.xy, local) + uSwellPhase[i];
 }
 
-float swellHeight(vec2 local) {
+// Keep the short riding wave close to the observer, where its wavelength
+// spans enough mesh samples. Fade the same component out of the normal.
+float resolvedSwell(vec4 wave, float distanceToEye) {
+    return 1.0 - smoothstep(13.0, 23.0, distanceToEye * length(wave.xy));
+}
+
+float swellHeight(vec2 local, float distanceToEye) {
     float h = 0.0;
     for (int i = 0; i < 4; ++i) {
         vec4 w = uSwell[i];
-        h += w.w * sin(swellPhase(w, local, i));
+        h += resolvedSwell(w, distanceToEye) * w.w * sin(swellPhase(w, local, i));
     }
     return h;
 }
@@ -23,7 +29,7 @@ vec2 swellSlope(vec2 local, vec2 toEye) {
     vec2 s = vec2(0.0);
     for (int i = 0; i < 4; ++i) {
         vec4 w = uSwell[i];
-        s += w.w * cos(swellPhase(w, local, i)) * w.xy;
+        s += resolvedSwell(w, length(toEye)) * w.w * cos(swellPhase(w, local, i)) * w.xy;
     }
     return s * fade;
 }

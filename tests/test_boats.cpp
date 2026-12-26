@@ -118,3 +118,24 @@ TEST_CASE("a fast boat can clear a wave crest and make contact again") {
     CHECK(airborne);
     CHECK(landed);
 }
+
+TEST_CASE("ocean rings stay on world nodes during motion and render-origin crossings") {
+    for (double offset : {0., -3304960., 4100096.}) {
+        for (int i=-520; i<520; ++i) {
+            glm::dvec2 eye(offset+i*.55,offset-i*.29);
+            const auto origin=glm::floor(eye/256.)*256.;
+            const auto grid=sea::oceanGrid(origin,glm::vec2(eye-origin));
+            const auto other=sea::oceanGrid(origin+256.,glm::vec2(eye-origin-256.));
+            for (int level=0; level<sea::kOceanLevels; ++level) {
+                const glm::dvec2 centre=origin+glm::dvec2(grid[level]);
+                const double step=double(1<<level);
+                CHECK(centre==origin+256.+glm::dvec2(other[level]));
+                CHECK(glm::mod(centre,2.*step)==glm::dvec2(0.));
+                if (!level) continue;
+                const auto shift=glm::dvec2(grid[level].z,grid[level].w);
+                CHECK(centre+shift*step==origin+glm::dvec2(grid[level-1]));
+                CHECK(glm::all(glm::lessThanEqual(glm::abs(shift),glm::dvec2(1.))));
+            }
+        }
+    }
+}

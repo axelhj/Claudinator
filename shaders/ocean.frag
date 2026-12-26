@@ -33,9 +33,14 @@ float hash2(ivec2 c) {
     return float(h) / 4294967296.0;
 }
 
-float valueNoise(vec2 p) {
+// Split integral render origins before scaling. Even at distant beaches
+// the fractional samples keep the precision of the local cell.
+float anchoredNoise(vec2 local, int numerator, int denominator) {
+    ivec2 scaled = ivec2(uRenderOrigin) * numerator;
+    ivec2 base = scaled / denominator;
+    vec2 p = (vec2(scaled-base*denominator) + local*float(numerator))/float(denominator);
     vec2 f = fract(p);
-    ivec2 i = ivec2(floor(p));
+    ivec2 i = base + ivec2(floor(p));
     f = f * f * (3.0 - 2.0 * f);
     float a = hash2(i), b = hash2(i + ivec2(1, 0));
     float c = hash2(i + ivec2(0, 1)), d = hash2(i + ivec2(1, 1));
@@ -47,8 +52,8 @@ float valueNoise(vec2 p) {
 vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
     vec2 slope = vec2(0.0);
     lost = uChopTotal;
-    vec2 drift = 26.0 * (vec2(valueNoise(p / 97.0), valueNoise(p / 89.0 + vec2(71.0, 37.0))) - 0.5);
-    float gust = mix(0.65, 1.28, valueNoise((p - vec2(1.7, 0.4) * uTime) / 58.0));
+    vec2 drift = 26.0 * (vec2(anchoredNoise(p,1,97), anchoredNoise(p + vec2(71.0,37.0)*89.0,1,89)) - 0.5);
+    float gust = mix(0.65, 1.28, anchoredNoise(p - vec2(1.7,0.4)*uTime,1,58));
     for (int i = 0; i < kWaves; ++i) {
         vec4 w = uChop[i];
         float len = 2.0 * PI * 9.81 / (w.z * w.z);
@@ -58,7 +63,7 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
         fade *= smoothstep(1.5, 3.0, len / footprint);
         lost -= w.w * fade;
         if (fade > 0.0) {
-            float phase = dot(w.xy, p + drift) - w.z * uTime + 2.399963 * i;
+            float phase = dot(w.xy, p + drift) + uChopPhase[i/4][i%4];
             slope += w.xy * (len / (2.0 * PI) * w.w * fade * cos(phase));
         }
     }
@@ -66,10 +71,12 @@ vec2 waveSlope(vec2 p, vec2 dx, vec2 dy, float footprint, out float lost) {
     for (int o = 0; o < 2; ++o) {
         float cell = o == 0 ? 9.0 : 3.5;
         float fade = smoothstep(2.0, 5.0, cell / footprint);
-        vec2 q = p / cell + uTime * (o == 0 ? vec2(0.05, 0.03) : vec2(-0.04, 0.07));
-        const float e = 0.05;
-        float c = valueNoise(q);
-        vec2 g = vec2(valueNoise(q + vec2(e, 0.0)) - c, valueNoise(q + vec2(0.0, e)) - c) / e;
+        vec2 q = p + cell*uTime*(o==0 ? vec2(.05,.03) : vec2(-.04,.07));
+        const float e = .05;
+        int divisor = o==0 ? 18 : 7;
+        float c = anchoredNoise(q,2,divisor);
+        vec2 g = vec2(anchoredNoise(q+vec2(cell*e,0),2,divisor)-c,
+                      anchoredNoise(q+vec2(0,cell*e),2,divisor)-c)/e;
         slope += 0.05 * fade * g;
         lost += 0.05 * (1.0 - fade);
     }
@@ -111,7 +118,7 @@ void main() {
 
     float lost;
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
-    vec2 s = waveSlope(world, dx, dy, footprint, lost) + swellSlope(vWorldPos.xz, toCam.xz);
+    vec2 s = waveSlope(vWorldPos.xz, dx, dy, footprint, lost) + swellSlope(vWorldPos.xz, toCam.xz);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
     float roughness = clamp(0.06 + 0.6 * lost, 0.06, 0.45);
 
@@ -156,14 +163,19 @@ void main() {
                                                                                                 
                                                                     
                                                                                              
-    float coarse = valueNoise(world * 1.3 + vec2(uTime * 0.15, 0.0));
-    float fine = valueNoise(world * 4.1 - vec2(0.0, uTime * 0.2));
+    vec2 local = vWorldPos.xz;
+    float coarse = anchoredNoise(local+vec2(uTime*(.15/1.3),0),13,10);
+    float fine = anchoredNoise(local-vec2(0,uTime*(.2/4.1)),41,10);
     float grain = 0.6 * mix(coarse, 0.5, smoothstep(0.2, 0.7, footprint)) +
                   0.4 * mix(fine, 0.5, smoothstep(0.06, 0.2, footprint));
-    float rim = 1.0 - smoothstep(0.0, 0.06 + 0.1 * grain, depth);
-    float wave = fract(depth * 2.2 + uTime * 0.12 + 0.3 * valueNoise(world * 0.02));
-    float surf = smoothstep(0.82, 0.97, wave) * (1.0 - smoothstep(0.3, 1.5, depth));
-    surf *= smoothstep(0.35, 0.65, valueNoise(world * 0.05 + uTime * 0.02));                  
+    float blur = min(.24, .5*fwidth(depth));
+    float rim = 1.0 - smoothstep(0.0, .06+.1*grain+blur, depth);
+    // A continuous crest on both sides of the wrap avoids a hard white
+    // flash as a depth sample crosses the end of the breaking wave.
+    float phase = depth*2.2 + uTime*.12 + .3*anchoredNoise(local,1,50);
+    float crest = abs(fract(phase-.45)-.5);
+    float surf = (1.-smoothstep(.02,.135+blur,crest))*(1.-smoothstep(.3,1.5,depth));
+    surf *= (1.-smoothstep(.035,.18,blur))*smoothstep(.35,.65,anchoredNoise(local+uTime*.4,1,20));
     float foam = clamp(rim * smoothstep(0.2, 0.5, grain) + surf * smoothstep(0.4, 0.75, grain),
                        0.0, 1.0) * 0.9;
     if (uWakeCount > 0) foam = max(foam, wakeFoam(vWorldPos.xz, footprint) * smoothstep(0.2, 0.62, grain));

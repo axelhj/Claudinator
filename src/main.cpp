@@ -363,7 +363,7 @@ bool run(const Options& opt) {
         presentWindow(window);
         renderer.collectGpuTimes();
         if (opt.captureFades && fly == Fly::Flying) {
-            if (opt.view == "warehouse-seam" || opt.view == "clouds-in") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
+            if (opt.view == "beach" || opt.view == "warehouse-seam" || opt.view == "clouds-in") fadeCapture.sampleRoute(report.flown / path.length(), w, h, camera);
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
         if (takeShot) {
