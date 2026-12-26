@@ -48,9 +48,15 @@ void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
     p.aperture = {std::max(.46f, width * .5f - .04f), height, std::max(spec.depth + .15f, .34f)};
 }
 
-Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay) {
+Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay, bool broken = false) {
     const float a = edge + bays.step * float(bay);
-    const auto& spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
+    auto spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
+    // Only the shattered opening needs jump clearance. French balconies
+    // have their own openings, which never used the generic height limits.
+    if (broken && !spec.door && !f.facade.frenchBalconies) {
+        spec.sill = std::min(spec.sill, .34f);
+        spec.height = std::max(spec.height, 2.92f - spec.sill);
+    }
     Rect rect = openingIn({{a, 0.0f}, {a + bays.step, f.top - f.base}}, spec);
     rect.min += glm::vec2(.08f,.05f);
     rect.max -= glm::vec2(.08f,.06f);
@@ -146,8 +152,8 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
         if (rect.w() < .45f || rect.h() < .42f || x < rect.min.x || x > rect.max.x ||
             d.y < rect.min.y || d.y > rect.max.y) continue;
         for (const auto& pane : broken)
-            if (pane.floor == level && pane.face == face && pane.opening.min == rect.min) return false;
-        broken.push_back({level,face,rect});
+            if (pane.floor == level && pane.face == face && pane.opening.min.x == rect.min.x) return false;
+        broken.push_back({level,face,paneRect(floor,edge,bays,face,bay,true)});
         return true;
     }
     return false;

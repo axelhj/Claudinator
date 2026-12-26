@@ -120,13 +120,11 @@ void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {
     m.cylinder({c.x, y + h, c.y}, r, 0.25f, 12, true);
 }
 
-// Keep render, hit tests and the replacement wall colliders on the same module dimensions.
-static void sizeOpenings(FacadeSpec& f) {
+// Preserve the designed sill and head heights on intact facades.
+static void ensureWindowWidth(FacadeSpec& f) {
     for (auto* w : {&f.a, &f.b, &f.ground, &f.top}) {
         if (w->door) continue;
-        w->sill = std::min(w->sill, .34f);
         w->width = std::max(w->width, 1.62f);
-        w->height = std::max(w->height, 2.92f - w->sill);
     }
 }
 
@@ -148,20 +146,20 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
     }
     switch (type) {
         case BuildingType::Victorian:
-            sizeOpenings(p.victorian.facade);
+            ensureWindowWidth(p.victorian.facade);
             houseFinish(p.victorian.facade,p.victorian.roofSurface,seed);
             if (seed%4==0) p.victorian.pitch*=.63f;
             break;
         case BuildingType::Villa:
-            sizeOpenings(p.villa.facade);
+            ensureWindowWidth(p.villa.facade);
             if (!p.villa.grand && p.villa.pitch>0.f) houseFinish(p.villa.facade,p.villa.roof,seed);
             break;
         case BuildingType::HighRise:
-            sizeOpenings(p.highRise.podiumFacade);
-            sizeOpenings(p.highRise.tower);
+            ensureWindowWidth(p.highRise.podiumFacade);
+            ensureWindowWidth(p.highRise.tower);
             break;
         case BuildingType::Loft:
-        case BuildingType::Office: sizeOpenings(p.office.facade); break;
+        case BuildingType::Office: ensureWindowWidth(p.office.facade); break;
         default: break;
     }
     if (mediterranean) mediterraneanFinish(p,lot,r,avenue);

@@ -383,3 +383,17 @@ TEST_CASE("a player can turn from a compact villa landing into the bedroom hall"
     CHECK(player.feet().y==doctest::Approx(p.floors[1].base).epsilon(.02));
     world.remove(ids);
 }
+
+TEST_CASE("a villa keeps its raised sill until a shot hits glass") {
+    auto p=sample(gen::BuildingType::Villa,42);
+    const auto& f=p.floors.back();
+    CHECK(f.facade.a.sill==doctest::Approx(.9f));
+    CHECK(f.facade.a.height<=1.5f);
+    const auto wall=footprintWalls(f.bounds.min,f.bounds.max,f.base)[2];
+    const auto bays=repeatAlong(wall.width-2.f*f.facade.corner,f.facade.bay);
+    const float x=f.facade.corner+bays.centre(0);
+    CHECK_FALSE(p.breakWindow(p.world(wall.frame.at(x,.6f,-.1f))));
+    REQUIRE(p.breakWindow(p.world(wall.frame.at(x,1.4f,-.1f))));
+    CHECK(p.broken.back().opening.min.y<=.4f);
+    CHECK_FALSE(p.breakWindow(p.world(wall.frame.at(x,1.4f,-.1f))));
+}
