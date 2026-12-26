@@ -36,6 +36,29 @@ inline void arrow(ImDrawList* dl, ImVec2 p, glm::vec2 d, float s, ImU32 fill) {
 }
 
                                                                                            
+inline void drawPin(ImDrawList* dl, ImVec2 p, float scale, ImU32 colour) {
+    ImVec2 points[12];
+    int i = 0;
+    for (const ImVec2 axis : {ImVec2(1, 0), ImVec2(0, 1), ImVec2(-1, 0), ImVec2(0, -1)}) {
+        const auto corner = [&](float along, float across) {
+            return ImVec2(p.x + scale * (axis.x * along - axis.y * across),
+                          p.y + scale * (axis.y * along + axis.x * across));
+        };
+        points[i++] = corner(1.0f, -1.0f);
+        points[i++] = corner(6.0f, -2.35f);
+        points[i++] = corner(6.0f, 2.35f);
+    }
+    dl->AddConcavePolyFilled(points, 12, colour);
+    dl->AddPolyline(points, 12, IM_COL32(58, 21, 86, 255), ImDrawFlags_Closed, 1.0f);
+}
+
+inline constexpr auto kBaseGold = IM_COL32(255, 209, 69, 255);
+
+inline void militaryMarker(ImDrawList* dl, ImVec2 p, float radius) {
+    arrow(dl, p, {0.0f, -1.0f}, radius + 3.0f, kBaseGold);
+    arrow(dl, p, {0.0f, -1.0f}, radius - 2.0f, colourOf(kAirbaseBlack));
+}
+
 inline void offer(glm::vec3 colour) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
@@ -131,7 +154,7 @@ inline void draw(const Camera& cam, glm::dvec2 player, float playerY, const std:
             dl->AddText({c.x - ImGui::CalcTextSize(text).x * 0.5f, c.y + 14.0f}, IM_COL32(255, 255, 255, 230), text);
         } else {
             const glm::vec2 q = dir * (range > 0.0f ? std::min(kR - 6.0f, dist * kR / range) : (kR - 6.0f) * std::min(1.0f, 0.25f + dist / 1200.0f));
-            if (b.airbase) arrow(dl, {c.x + q.x, c.y + q.y}, {0.0f, -1.0f}, 8.0f, colourOf(b.colour));
+            if (b.airbase) militaryMarker(dl, {c.x + q.x, c.y + q.y}, 8.0f);
             else {
                 dl->AddCircleFilled({c.x + q.x, c.y + q.y}, 5.5f, colourOf(b.colour));
                 dl->AddCircle({c.x + q.x, c.y + q.y}, 5.5f, IM_COL32(0, 0, 0, 200), 12, 1.5f);

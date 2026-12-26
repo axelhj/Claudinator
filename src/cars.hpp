@@ -58,6 +58,7 @@ public:
                                                                           
     void adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint);
     gen::Model drivenModel() const { return driving() ? driven_[std::size_t(driving_)].model : gen::Model::Count; }
+    phys::Vehicle* driven() { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }
     const phys::Vehicle* driven() const { return driving() ? driven_[std::size_t(driving_)].vehicle.get() : nullptr; }
 
     void drive(const phys::DriveInput& in, float dt);                           

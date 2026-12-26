@@ -2,6 +2,8 @@
 #pragma once
 
 #include "aircraft.hpp"
+#include "play.hpp"
+#include "options.hpp"
 #include "camera.hpp"
 #include "player.hpp"
 #include "vehicle.hpp"
@@ -63,4 +65,19 @@ inline phys::FlightInput readFlightInput() {
     in.aerobatic = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT];
     in.brake = k[SDL_SCANCODE_SPACE];
     return in;
+}
+
+inline void setFlightControls(Play& play, const Options& opt) {
+    auto flight = readFlightInput();
+    if (opt.act == "eyes" || opt.act == "fly-cockpit" || opt.act == "knife") play.setCarView(CarCamera::View::FirstPerson);
+    if (opt.act.starts_with("knife")) play.selectWeapon(1);
+    if (opt.act == "fly" || opt.act == "fly-cockpit") {
+        if (!play.flying() && play.settled()) play.toggleCar();
+        flight.throttle = 1.0f;
+        const phys::Aircraft* a = play.plane();
+        flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)
+                       : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
+        if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);
+    }
+    play.setFlight(flight);
 }

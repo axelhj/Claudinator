@@ -58,6 +58,7 @@ public:
 
     void fly(const FlightInput& in, float dt);                                   
     void afterStep();                                                                         
+    void teleport(glm::dvec3 at);
     void toggleGear();                                                
 
     glm::mat4 body(float alpha) const;                                 

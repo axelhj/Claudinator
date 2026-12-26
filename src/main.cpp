@@ -82,6 +82,7 @@ bool run(const Options& opt) {
     Sounds sounds;
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
+    bool mapLoading = false;
     bool sceneVisible = showImmediately, playing = opt.play, travelled = false;
     if (playing && ticketAct && game->mainStation() >= 0) game->arrive(game->mainStation(), camera);
     else if (street) {
@@ -143,6 +144,7 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_L && !event.key.repeat) showCoordinates = !showCoordinates;
                     if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))                        
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.precisePosition().x, camera.precisePosition().z), !playing), captured = false;
+                    if (game->map.open() || event.key.key == SDLK_M) break;
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();
@@ -204,6 +206,14 @@ bool run(const Options& opt) {
                 continue;
             }
         }
+        if (const auto point = game->map.takeTeleport()) {
+            game->teleport(*point, camera, !playing);
+            rightHeld = aimOn = false;
+            captured = playing;
+            sceneVisible = false;
+            mapLoading = playing;
+            mouseDelta = {};
+        }
         const bool looking = captured || rightHeld;
         if (looking != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, looking);
@@ -228,7 +238,7 @@ bool run(const Options& opt) {
         } else if (menu.open || tickets.open() || game->map.open()) {                               
         } else if (!sceneVisible) {
             if (playing) {
-                play.update({}, glm::vec2(0.0f), dt, camera);
+                if (!mapLoading || !play.controllable()) play.update({}, glm::vec2(0.0f), dt, camera);
                 if (opt.act == "watch" || opt.act == "train") camera = viewCamera;
                 populateScene(play, camera, dt, true);
             }
@@ -249,18 +259,7 @@ bool run(const Options& opt) {
                 drive.throttle = 1.0f;
             }
             play.setDrive(drive);
-            phys::FlightInput flight = readFlightInput();
-            if (opt.act == "eyes" || opt.act == "fly-cockpit" || opt.act == "knife") play.setCarView(CarCamera::View::FirstPerson);
-            if (opt.act.starts_with("knife")) play.selectWeapon(1);
-            if (opt.act == "fly" || opt.act == "fly-cockpit") {                                                      
-                if (!play.flying() && play.settled()) play.toggleCar();
-                flight.throttle = 1.0f;
-                const phys::Aircraft* a = play.plane();
-                flight.pitch = a && a->heli() ? (a->altitude() > 40.0f ? -1.0f : 0.0f)                                
-                               : a && a->altitude() < 60.0f && glm::length(a->velocity()) > 60.0f ? 0.6f : 0.0f;
-                if (a && !a->heli()) flight.roll = std::clamp(-3.0f * a->body(1.0f)[0].y, -1.0f, 1.0f);                                                     
-            }
-            play.setFlight(flight);
+            setFlightControls(play, opt);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
             game->updateMissions(dt, camera);
             scriptedInteriorView(opt, play, camera, acted);
@@ -300,6 +299,7 @@ bool run(const Options& opt) {
                 continue;
             }
         }
+        mapLoading = false;
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
         acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;                                  
         openScriptedMap(*game, opt, acted);

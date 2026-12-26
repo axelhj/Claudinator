@@ -80,6 +80,7 @@ public:
     void puncture(int wheel);
                                                                                               
                                                         
+    void teleport(glm::dvec3 at);
     bool flip();
     static constexpr float kUpset = 0.5f;                           
                                                                                            

@@ -43,6 +43,21 @@ struct Game {
         : seed(std::uint32_t(frame.worldSeed)), world(frame, threads, showcase), people(seed),
           play(world.plan(), &people), missions(world.plan(), {}), map(world.plan()) {}
 
+    void teleport(glm::dvec2 at, Camera& camera, bool free) {
+        if (free) {
+            const auto eye = camera.precisePosition();
+            const auto& land = world.island();
+            const auto surface = [&](glm::dvec2 p) {
+                return std::max({0.0, land.ground(p), land.inlandWaterLevel(p).value_or(0.0)});
+            };
+            const double clearance = std::max(2.0, eye.y - surface({eye.x, eye.z}));
+            camera.place({at.x, surface(at) + clearance, at.y});
+            return;
+        }
+        givers.stopTalk();
+        play.teleport(at, camera);
+    }
+
     int mainStation() const { return world.plan().railway().mainStation(world.plan().towns()); }
     void arrive(int station, Camera& camera) {
         if (!play.spawnAtStation(station) || play.spawned()) return;
@@ -119,7 +134,8 @@ struct Game {
                                                                                              
     void overlay(const Camera& cam, bool free = false) {
         const auto colour = [&](int id) { return missions::seriesColour(missions.missions()[std::size_t(id)].series); };
-        const glm::dvec2 here = free ? glm::dvec2(cam.pos.x, cam.pos.z) : at();
+        const auto eye = cam.precisePosition();
+        const glm::dvec2 here = free ? glm::dvec2(eye.x, eye.z) : at();
         std::vector<missions::Blip> blips = missions.blips(here, play.inTaxi());
         const town::Airfield* base = nullptr;
         double baseDistance = 1e30;

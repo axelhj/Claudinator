@@ -361,3 +361,20 @@ TEST_CASE("vehicle: dry tires share their grip between cornering and braking") {
     CHECK(glm::length(braking) < 1.55f);
     CHECK(glm::length(loose) < glm::length(braking) - .08f);
 }
+
+TEST_CASE("vehicle: map teleport resets motion and interpolation without changing identity") {
+    phys::World w;
+    floor(w);
+    phys::Vehicle car(w, gen::carSpec(gen::Model::Sedan), {0.0, 0.3, 0.0}, 0.43f);
+    run(w, car, {1.0f}, 2.0f);
+    const auto id = car.id();
+    const float heading = car.heading();
+    REQUIRE(car.forwardSpeed() > 1.0f);
+    const glm::dvec3 target(610024.215, 72.0, -582456.937);
+    car.teleport(target);
+    CHECK(car.id() == id);
+    CHECK(car.heading() == doctest::Approx(heading));
+    CHECK(glm::length(car.velocity()) < 0.001f);
+    CHECK(glm::distance(car.precisePosition(0.0f), target) < 0.001);
+    CHECK(glm::distance(car.precisePosition(), target) < 0.001);
+}

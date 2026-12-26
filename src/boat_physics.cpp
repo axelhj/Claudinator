@@ -54,6 +54,12 @@ Boat::Pose Boat::read() const {
 
 glm::vec3 Boat::velocity() const { return toGlm(world_.bodies().GetLinearVelocity(body_)); }
 
+void Boat::teleport(glm::dvec3 at) {
+    const auto f = forward();
+    world_.relocate(body_, at, std::atan2(f.x, f.z));
+    previous_ = current_ = read();
+}
+
 float Boat::heading() const {
     const auto f = forward();
     return std::atan2(f.x, -f.z);

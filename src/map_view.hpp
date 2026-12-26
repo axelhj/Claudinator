@@ -1,13 +1,8 @@
-                                                                                           
-                                                                                                
-                                                                                               
-                                                                                                
-                                                                                            
-                                                                                           
 #pragma once
 
 #include "hud.hpp"
 #include "map_tiles.hpp"
+#include "map_places.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -19,6 +14,7 @@
 #include <cstdint>
 #include <future>
 #include <optional>
+#include <utility>
 #include <vector>
 
 class MapView {
@@ -27,6 +23,7 @@ public:
         : plan_(plan), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
           highways_(town::mapHighways(plan)) {}
 
+    std::optional<glm::dvec2> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
     bool open() const { return open_; }
     bool captureReady() const {
         if (!open_) return false;
@@ -36,17 +33,18 @@ public:
                (glm::all(glm::greaterThanEqual(centre_ - half, localRoads_.lo)) &&
                 glm::all(glm::lessThanEqual(centre_ + half, localRoads_.hi))));
     }
-                                                          
+
     void toggle(glm::dvec2 player, double height = 2500.0) {
         open_ = !open_;
         pinClick_ = false;
         if (open_) {
+            if (!places_) places_.emplace(plan_);
             centre_ = player;
             if (mpp_ == 0.0) mpp_ = height / std::max(1.0f, ImGui::GetIO().DisplaySize.y);
         }
     }
 
-                                                                                    
+
     void draw(glm::dvec2 player, glm::vec2 facing, const std::vector<missions::Blip>& blips) {
         if (!open_) return;
         ImGuiIO& io = ImGui::GetIO();
@@ -54,7 +52,7 @@ public:
         const glm::dvec2 mid(size.x * 0.5, size.y * 0.5);
         const auto screen = [&](glm::dvec2 w) { const glm::dvec2 s = mid + (w - centre_) / mpp_; return ImVec2(float(s.x), float(s.y)); };
         const auto world = [&](ImVec2 s) { return centre_ + (glm::dvec2(s.x, s.y) - mid) * mpp_; };
-                                              
+
         if (io.MouseWheel != 0.0f) {
             const glm::dvec2 under = world(io.MousePos);
             mpp_ = std::clamp(mpp_ * std::pow(0.8, double(io.MouseWheel)), 0.4, 2.0 * worldHalf_ / std::max(1.0f, size.y));
@@ -70,33 +68,31 @@ public:
         }
         const auto& harbours = plan_.harbours();
         const auto& airfields = plan_.airfields();
-        const bool airports = std::any_of(airfields.begin(), airfields.end(), [](const auto& a) { return !a.military; });
+        auto& places = *places_;
+        const float height = std::max(1.0f, size.y);
         if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
-            centre_ = harbours[nextHarbour_ % harbours.size()].gate();
-            ++nextHarbour_;
-            mpp_ = 1600.0 / std::max(1.0f, size.y);
+            centre_ = harbours[places.nextHarbour++ % harbours.size()].gate();
+            mpp_ = 1600.0 / height;
         }
-        if (airports && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-            while (airfields[nextAirport_].military) nextAirport_ = (nextAirport_ + 1) % airfields.size();
-            centre_ = airfields[nextAirport_].centre;
-            nextAirport_ = (nextAirport_ + 1) % airfields.size();
-            mpp_ = 1800.0 / std::max(1.0f, size.y);
-        }
-        const auto& metros = plan_.metro().metros();
-        if (!metros.empty() && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
-            if (io.KeyShift && plan_.frame().home()) {
-                const auto& land=plan_.island();
-                for (std::size_t n=0; n<metros.size(); ++n) {
-                    const auto p=metros[nextCity_ % metros.size()].centre;
-                    if (glm::dot(p-land.mainCentre(),land.beachDir())>365000.) break;
-                    ++nextCity_;
-                }
+        if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+            if (const auto id = places.cycleAirfield(io.KeyShift)) {
+                const auto& field = airfields[*id];
+                centre_ = field.gate();
+                mpp_ = std::max(1600.0, field.length * 1.15) / height;
             }
-            const auto& city = metros[nextCity_++ % metros.size()];
-            centre_ = city.centre;
-            mpp_ = city.radius * (io.KeyShift ? 5.2 : 2.2) / std::max(1.0f, size.y);
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+            if (const auto city = places.cycleCity(io.KeyShift)) {
+                centre_ = city->centre;
+                mpp_ = city->radius * (io.KeyShift ? 5.2 : 2.2) / height;
+            }
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
+        if (overMap && !io.WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+            teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
+            open_ = pinClick_ = false;
+            return;
+        }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
             const ImVec2 drag = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, kPinDragThreshold);
             if (pinClick_ && overMap && drag.x == 0.0f && drag.y == 0.0f) {
@@ -120,7 +116,7 @@ public:
                         dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major), roadWidth(road.major));
         }
 
-                                                                                          
+
         const float wide = mpp_ > 250.0 ? 1.7f : 2.5f;
         for (int pass = 0; pass < 2; ++pass)
             for (const town::MapLine& l : highways_) {
@@ -131,7 +127,7 @@ public:
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
-                                                                                    
+
         for (const auto& field : airfields) {
             const ImVec2 a = screen(field.at(-field.length * 0.5, 0.0));
             const ImVec2 b = screen(field.at(field.length * 0.5, 0.0));
@@ -160,64 +156,74 @@ public:
                 dl->AddCircleFilled(p, 6.0f, hud::colourOf(b.colour));
             }
         }
-        const auto labelLandmark = [&](glm::dvec2 at, const char* label, ImU32 colour, bool triangle = false) {
-            if (glm::distance(at, player) > kLandmarkRange) return;
-            const ImVec2 p = screen(at);
-            if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) return;
-            if (triangle) hud::arrow(dl, p, {0.0f, -1.0f}, 8.5f, colour);
-            else landmark(dl, p, colour);
-            if (mpp_ > 100.0) return;
-            const ImVec2 extent = ImGui::CalcTextSize(label);
-            const float x = p.x + 12.0f + extent.x + 4.0f <= size.x ? p.x + 12.0f : p.x - extent.x - 12.0f;
+        const auto visible = [&](ImVec2 p) {
+            return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
+        };
+        const auto label = [&](ImVec2 p, const char* name, ImU32 colour, double threshold) {
+            const float dx = io.MousePos.x - p.x, dy = io.MousePos.y - p.y;
+            if (mpp_ > threshold && dx * dx + dy * dy > 100.0f) return;
+            const ImVec2 extent = ImGui::CalcTextSize(name);
+            const float x = p.x + 14.0f + extent.x + 4.0f <= size.x ? p.x + 14.0f : p.x - extent.x - 14.0f;
             const ImVec2 text(x, std::clamp(p.y - extent.y * 0.5f, 0.0f, std::max(0.0f, size.y - extent.y)));
             dl->AddRectFilled({text.x - 4.0f, text.y - 2.0f},
                               {text.x + extent.x + 4.0f, text.y + extent.y + 2.0f}, IM_COL32(15, 20, 28, 235), 4.0f);
-            dl->AddText(text, colour, label);
+            dl->AddText(text, colour, name);
         };
-        for (const town::Harbour& harbour : harbours)
-            labelLandmark(harbour.gate(), harbour.terminal() ? "Cargo port" : "Marina", IM_COL32(109, 225, 233, 255));
-        for (const auto& field : airfields) {
-            const auto p = field.gate();
-            if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlack), true);
-            else if (glm::distance(p, player) <= kLandmarkRange) airportMarker(dl, screen(p));
+        for (const auto& harbour : harbours) {
+            const auto p = screen(harbour.gate());
+            if (!visible(p)) continue;
+            constexpr auto cyan = IM_COL32(109, 225, 233, 255);
+            landmark(dl, p, cyan);
+            label(p, harbour.terminal() ? "Cargo port" : "Marina", cyan, 70.0);
         }
-        if (mpp_>=5.) for (std::size_t n=0; n<metros.size(); ++n) {
-            const auto& city = metros[n];
+        for (const auto i : places.airports) {
+            const auto p = screen(airfields[i].gate());
+            if (!visible(p)) continue;
+            airportMarker(dl, p);
+            label(p, "Airport", IM_COL32(137, 209, 255, 255), 35.0);
+        }
+        for (std::size_t n = 0; n < places.cities.size(); ++n) {
+            const auto& city = places.cities[n];
             const auto p = screen(city.centre);
-            if (p.x<0 || p.y<0 || p.x>size.x || p.y>size.y) continue;
-            const float radius = city.radius>=12000. ? 5.f : 3.5f;
-            dl->AddCircleFilled(p,radius+1.5f,IM_COL32(23,27,35,245));
-            dl->AddCircleFilled(p,radius,IM_COL32(118,223,246,255));
-            if (mpp_>450.) continue;
-            char label[32];
-            std::snprintf(label,sizeof label,"City %zu",n+1);
-            const auto w=ImGui::CalcTextSize(label);
-            dl->AddRectFilled({p.x+9,p.y-10},{p.x+17+w.x,p.y+10},IM_COL32(15,20,28,235),3.f);
-            dl->AddText({p.x+13,p.y-.5f*w.y},IM_COL32(218,245,251,255),label);
+            if (!visible(p)) continue;
+            const float radius = city.radius >= 12000.0 ? 5.0f : 3.5f;
+            dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
+            dl->AddCircleFilled(p, radius, IM_COL32(118, 223, 246, 255));
+            char name[32];
+            std::snprintf(name, sizeof name, "City %zu", n + 1);
+            label(p, name, IM_COL32(218, 245, 251, 255), 120.0);
         }
-        if (pin_) drawPin(dl, screen(*pin_), 1.0f);
+        if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
-                                    
+
+        for (const auto i : places.bases) {
+            const auto p = screen(airfields[i].gate());
+            if (!visible(p)) continue;
+            hud::militaryMarker(dl, p, 12.0f);
+            label(p, "Miljet base", hud::kBaseGold, 145.0);
+        }
         const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));                      
         const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
         const float px = float(metres / mpp_), y = size.y - 23.0f;
-        char keys[128];
-        std::snprintf(keys, sizeof keys, "M close   click to pin   drag to pan   zoom with wheel%s%s%s",
-                      harbours.empty() ? "" : "   H harbours", airports ? "   A airports" : "",
-                      metros.empty() ? "" : plan_.frame().home() ? "   C cities   Shift+C overseas" : "   C next city");
-        const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
-        dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
+        const char* keys = "M close   Left click pin   Right click teleport   Drag pan   Wheel zoom";
+        char placesKeys[144];
+        std::snprintf(placesKeys, sizeof placesKeys, "%s%s%s%s%s",
+                      places.bases.empty() ? "" : "Shift+A Miljet bases   ",
+                      places.airports.empty() ? "" : "A airports   ", harbours.empty() ? "" : "H harbours   ",
+                      places.cities.empty() ? "" : "C cities   ", places.overseas.empty() ? "" : "Shift+C overseas");
+        const float panelWidth = std::max(ImGui::CalcTextSize(keys).x, ImGui::CalcTextSize(placesKeys).x) + 38.0f;
+        const float line = ImGui::GetTextLineHeight() + 4.0f;
+        dl->AddRectFilled({16.0f, y - 2.7f * line}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 210));
+        dl->AddText({26.0f, y - 1.5f * line}, hud::kBaseGold, placesKeys);
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
         char text[64];
         std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
         dl->AddText({34.0f + px, y - ImGui::GetTextLineHeight() * 0.5f}, IM_COL32(255, 255, 255, 255), text);
-        dl->AddText({26.0f, y - 43.0f}, IM_COL32(220, 220, 220, 255), keys);
+        dl->AddText({26.0f, y - 2.5f * line}, IM_COL32(220, 220, 220, 255), keys);
     }
 
-                                                                                              
-                                                                                            
-                                             
+
     void mini(ImDrawList* dl, ImVec2 c, float r, glm::dvec2 player, float yaw, double range) {
         glm::dvec2 origin;
         double half;
@@ -294,7 +300,7 @@ public:
             const auto delta = *pin_ - player;
             const double distance = glm::length(delta);
             if (distance <= edge) {
-                drawPin(dl, screen(*pin_), 0.8f);
+                hud::drawPin(dl, screen(*pin_), 0.8f, kPinColour);
             } else {
                 const auto bearing = delta / distance;
                 const glm::vec2 direction(glm::dot(bearing, right), -glm::dot(bearing, fwd));
@@ -314,22 +320,6 @@ private:
     bool pinClick_ = false;
     static constexpr float kPinDragThreshold = 4.0f;
     static constexpr ImU32 kPinColour = IM_COL32(198, 104, 255, 255);
-
-    static void drawPin(ImDrawList* dl, ImVec2 p, float scale) {
-        ImVec2 points[12];
-        int i = 0;
-        for (const ImVec2 axis : {ImVec2(1, 0), ImVec2(0, 1), ImVec2(-1, 0), ImVec2(0, -1)}) {
-            const auto corner = [&](float along, float across) {
-                return ImVec2(p.x + scale * (axis.x * along - axis.y * across),
-                              p.y + scale * (axis.y * along + axis.x * across));
-            };
-            points[i++] = corner(1.0f, -1.0f);
-            points[i++] = corner(6.0f, -2.35f);
-            points[i++] = corner(6.0f, 2.35f);
-        }
-        dl->AddConcavePolyFilled(points, 12, kPinColour);
-        dl->AddPolyline(points, 12, IM_COL32(58, 21, 86, 255), ImDrawFlags_Closed, 1.0f);
-    }
 
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
@@ -386,7 +376,8 @@ private:
         });
     }
 
-    std::size_t nextHarbour_ = 0, nextAirport_ = 0, nextCity_ = 0;
+    std::optional<town::MapPlaces> places_;
+    std::optional<glm::dvec2> teleport_;
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};

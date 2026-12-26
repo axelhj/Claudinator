@@ -84,6 +84,20 @@ float Aircraft::groundAt(glm::dvec3 p) const {
     return std::max(h, world_.groundBelow(p.x, p.z, p.y + 0.5f, h - 1.0f));
 }
 
+void Aircraft::teleport(glm::dvec3 at) {
+    const auto f = forward();
+    const float yaw = std::atan2(f.x, f.z);
+    const float speed = heli() ? 0.0f : std::max(spec_.vTakeoff * 1.8f, glm::length(velocity()));
+    lastVel_ = glm::vec3(std::sin(yaw), 0.0f, std::cos(yaw)) * speed;
+    world_.relocate(body_, at, yaw, lastVel_);
+    prev_ = cur_ = read();
+    wheels_ = 0;
+    collective_ = 0.5f;
+    throttle_ = heli() ? 1.0f : std::max(throttle_, 0.65f);
+    reverse_ = rudder_ = 0.0f;
+    altitude_ = float(at.y - std::max(0.0, island_.ground({at.x, at.z})));
+}
+
 void Aircraft::toggleGear() {
     if (wheels_ == 0 && !crashed_ && !heli()) gearDown_ = !gearDown_;
 }

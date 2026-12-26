@@ -34,6 +34,7 @@ public:
     std::optional<glm::dvec3> leave();                                                         
     void abandon() { flown_ = -1, input_ = {}; }                                         
     bool flying() const { return flown_ >= 0; }
+    phys::Aircraft* flown() { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }
     const phys::Aircraft* flown() const { return flown_ >= 0 ? planes_[std::size_t(flown_)].craft.get() : nullptr; }
     void setInput(const phys::FlightInput& in) { input_ = in; }
     void toggleGear();

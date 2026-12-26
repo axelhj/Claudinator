@@ -340,6 +340,14 @@ void Vehicle::trip() {
     }
 }
 
+void Vehicle::teleport(glm::dvec3 at) {
+    const auto f = cur_.rot * glm::vec3(0, 0, 1);
+    world_.relocate(body_, at, std::atan2(f.x, f.z));
+    for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
+    steer_ = load_ = braking_ = held_ = tripped_ = 0.0f;
+    prev_ = cur_ = read();
+}
+
 bool Vehicle::flip() {
     const glm::vec3 up = cur_.rot * glm::vec3(0, 1, 0);
     if (up.y > kUpset || glm::length(velocity()) > 5.0f) return false;

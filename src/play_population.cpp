@@ -87,3 +87,89 @@ void Play::debugFlight(const Camera& camera, float dt) {
     cars_.update(focus);
     populateAround(focus, SpawnView(camera, 1.0f, SpawnView::Mode::DebugFlight), dt);
 }
+
+bool Play::arrivalReady(glm::dvec2 at) const {
+    for (double z : {-16.0, 16.0})
+        for (double x : {-16.0, 16.0})
+            if (plan_.bounds().contains(grid::cellAt(at.x + x, at.y + z)) && !loaded(at + glm::dvec2(x, z)))
+                return false;
+    return loaded(at);
+}
+
+void Play::teleport(glm::dvec2 at, Camera& camera) {
+    closeInterior();
+    const auto& land = plan_.island();
+    const auto dry = [&](glm::dvec2 p) {
+        return plan_.bounds().contains(grid::cellAt(p.x, p.y)) && land.ground(p) > 0.2 && !land.inlandWaterLevel(p);
+    };
+    // Swimming is not supported. Keep bridge clicks exact and seek a bank
+    // for open water. Even the outer sea has a guaranteed fallback on land.
+    if (!flying() && !boating() && !dry(at)) {
+        bool bridge = false;
+        for (const auto& deck : plan_.roads().viaducts) {
+            const auto& road = plan_.roads().roads[deck.road];
+            if (!plan_.roads().near(deck.road, at, road.width)) continue;
+            for (std::size_t k = 1; k < road.pts.size(); ++k)
+                if (town::segmentDistance(at, road.pts[k - 1], road.pts[k]) < road.width * 0.5)
+                    bridge = true;
+        }
+        if (!bridge) {
+            glm::dvec2 best = plan_.towns().empty() ? glm::dvec2(0) : plan_.towns().front().centre;
+            for (const auto& place : plan_.towns())
+                if (glm::distance(at, place.centre) < glm::distance(at, best)) best = place.centre;
+            for (double r = 6.0; r < glm::distance(at, best); r *= 1.6) {
+                for (int i = 0; i < 24; ++i) {
+                    const double a = i * 6.283185307179586 / 24;
+                    const auto q = at + glm::dvec2(std::cos(a), std::sin(a)) * r;
+                    if (!dry(q)) continue;
+                    auto wet = at;
+                    best = q;
+                    while (glm::distance(wet, best) > 4.0) {
+                        const auto mid = (wet + best) * 0.5;
+                        if (dry(mid)) best = mid;
+                        else wet = mid;
+                    }
+                    break;
+                }
+            }
+            at = best;
+        }
+    }
+    spawn(at, camera.yaw);
+    mapArrival_ = arrival_ = true;
+    drive_ = {};
+    planes_.setInput({});
+    camera.place({at.x, std::max(0.0, land.ground(at)) + 3.0, at.y});
+}
+
+glm::dvec3 Play::moveToDestination(glm::dvec3 feet) {
+    if (auto* plane = planes_.flown()) {
+        const double ground = std::max(0.0, plan_.island().ground({feet.x, feet.z}));
+        feet.y = std::max(feet.y, ground) + std::max(plane->heli() ? 50.0f : 220.0f, plane->altitude());
+        plane->teleport(feet);
+    } else if (auto* car = cars_.driven()) {
+        const auto half = car->spec().half;
+        const auto rot = glm::mat3(car->body(1.0f));
+        for (const double side : {-1.0, 1.0})
+            for (const double end : {-1.0, 1.0}) {
+                const auto p = feet + glm::dvec3(rot[0]) * (side * half.x) + glm::dvec3(rot[2]) * (end * half.z);
+                feet.y = std::max(feet.y, world_.groundBelow(p.x, p.z, float(feet.y + 1600), float(feet.y - 1)) + 0.08);
+            }
+        car->teleport(feet);
+    } else if (auto* boat = boats_.driven()) {
+        feet.y = std::max(0.0, feet.y + 0.8);
+        boat->teleport(feet);
+    }
+    return feet;
+}
+
+bool Play::spawnAtStation(int station) {
+    const town::Railway& rail = plan_.railway();
+    if (station < 0 || std::size_t(station) >= rail.stations.size()) return false;
+    const auto& stop = rail.stations[std::size_t(station)];
+    const auto platform = rail.platform(stop, stop.side);
+    const glm::dvec2 along = rail.dir(stop.s);
+    spawn({platform.arrival.x, platform.arrival.z}, float(std::atan2(along.x, -along.y)));
+    spawnFloor_ = float(platform.arrival.y);
+    return true;
+}

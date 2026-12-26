@@ -1,5 +1,6 @@
 #include "map_image.hpp"
 #include "map_lod.hpp"
+#include "map_places.hpp"
 #include "shared_plan.hpp"
 
 #include <doctest.h>
@@ -100,4 +101,35 @@ TEST_CASE("map tiles cover close, regional and distant views with aligned fallba
         CHECK(glm::all(glm::greaterThanEqual(lo, parentLo)));
         CHECK(glm::all(glm::lessThanEqual(hi, parentHi)));
     }
+}
+
+TEST_CASE("map places: separate, complete cycles independent of player distance") {
+    const auto& plan = plan42();
+    MapPlaces places(plan);
+    REQUIRE(places.bases.size() == kMilitaryBases);
+    REQUIRE(!places.airports.empty());
+    CHECK(places.airports.size() + places.bases.size() == plan.airfields().size());
+    bool remote = false;
+    for (const auto i : places.airports) {
+        CHECK(places.cycleAirfield(false) == i);
+        CHECK_FALSE(plan.airfields()[i].military);
+        remote |= glm::length(plan.airfields()[i].gate()) > 100000.0;
+    }
+    CHECK(remote);
+    for (const auto i : places.bases) {
+        CHECK(places.cycleAirfield(true) == i);
+        CHECK(plan.airfields()[i].military);
+    }
+    CHECK(places.cycleAirfield(true) == places.bases.front());
+    CHECK(places.cycleAirfield(false) == places.airports.front());
+    REQUIRE(!places.overseas.empty());
+    CHECK(places.cycleCity(true)->centre == places.cities[places.overseas.front()].centre);
+    CHECK(places.cycleCity(false)->centre == places.cities.front().centre);
+    const auto bounds = plan.bounds();
+    for (const double sign : {-1.0, 1.0}) {
+        const auto edge = mapDestination(sign * bounds.half() * 2.0, bounds);
+        CHECK(bounds.contains(grid::cellAt(edge.x, edge.y)));
+    }
+    const glm::dvec2 distant(421503.125, -150034.789);
+    CHECK(mapDestination(distant, bounds) == distant);
 }

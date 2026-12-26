@@ -19,6 +19,7 @@ public:
     bool hijack(float seconds);
     std::optional<glm::dvec3> leave();
     void abandon() { driven_ = nullptr; }
+    phys::Boat* driven() { return driven_; }
     const phys::Boat* driven() const { return driven_; }
     void stream(glm::dvec2 focus, float seconds);
     void step(const phys::DriveInput& in, float seconds);
