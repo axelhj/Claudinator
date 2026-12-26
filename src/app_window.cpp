@@ -16,6 +16,8 @@
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <cstdlib>
+
+extern "C" void townDisableCloseShortcuts(void);
 #endif
 
 #include <chrono>
@@ -160,6 +162,9 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     if (opt.shot.empty()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
     teardown.window = SDL_CreateWindow("town", size.x, size.y, flags);
     if (!teardown.window) throw std::runtime_error(SDL_GetError());
+#if defined(__APPLE__)
+    townDisableCloseShortcuts();
+#endif
     auto context = vk::Context::create(teardown.window);
     graphics = std::make_unique<Graphics>();
     graphics->context = std::move(context);
