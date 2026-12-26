@@ -124,18 +124,15 @@ void addRiverStones(std::vector<Vertex>& out, const town::Plan& plan, grid::Cell
     }
 }
 }              
-
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double out = glm::length(p - grid::kTownCentre);
     if (out < kLowFromCentre) return false;
     const double n = noise::fbm(rng::hash(plan.seed(), 0x10DA), p / 260.0, 2);
     return n + 0.25 * glm::smoothstep(kLowFromCentre, kLowFromCentre + 150.0, out) > 0.36;
 }
-
 std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
     return planCell(town::Plan(seed), cell);
 }
-
 static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
@@ -360,11 +357,14 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                       bool simplified, bool skylineOnly) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
-    const std::size_t limit = skylineOnly ? 5 : 16;
+    // A tower disappearing at the edge of a crowded cell changes the skyline.
+    const std::size_t towers = std::count_if(placements.begin(), placements.end(),
+        [](const Placement& p) { return p.type == BuildingType::HighRise; });
+    const std::size_t limit = std::max<std::size_t>(skylineOnly ? 5 : 16, towers);
     if (simplified && placements.size() > limit) {
         const auto rank = [](const Placement& p) {
-            const bool landmark = p.type == BuildingType::HighRise || p.type == BuildingType::Warehouse;
-            return std::pair(!landmark, rng::hash(p.seed, 0xD1574));
+            const int priority = p.type == BuildingType::HighRise ? 0 : p.type == BuildingType::Warehouse ? 1 : 2;
+            return std::pair(priority, rng::hash(p.seed, 0xD1574));
         };
         std::partial_sort(placements.begin(), placements.begin() + std::ptrdiff_t(limit), placements.end(),
                           [&](const Placement& a, const Placement& b) { return rank(a) < rank(b); });

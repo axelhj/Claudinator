@@ -27,3 +27,71 @@ TEST_CASE("distant residential and office walls retain emissive-window metadata"
         CHECK(walls >= 12);
     }
 }
+
+TEST_CASE("painted upper rows advance the same light circuit as each detailed elevation") {
+    for (auto kind : {gen::WindowKind::Punched, gen::WindowKind::Ribbon, gen::WindowKind::CurtainWall}) {
+        gen::FacadeSpec f;
+        f.seed = 78903;
+        f.floors = 43;
+        f.groundHeight = 5.f;
+        f.floorHeight = 3.76f;
+        f.a = f.b = gen::defaultWindow(kind);
+        const auto walls = footprintWalls({-14,-12}, {14,12}, 0);
+        std::set<unsigned> floors;
+        for (int face = 0; face < 4; ++face) {
+            std::vector<Vertex> painted;
+            MeshBuilder far(painted);
+            gen::buildFacade(far,walls[face],f,face,2);
+            unsigned salt = 256;
+            for (const auto& v : painted) {
+                if (!(v.windowId >> 31) || v.pos.y > .001f) continue;
+                salt = v.windowId & 255;
+            }
+            REQUIRE(salt < 256);
+            for (const auto& v : painted) if (v.windowId >> 31) {
+                const bool upper = v.pos.y > f.groundHeight || (v.pos.y == f.groundHeight && v.uv.y == 0.f);
+                CHECK((v.windowId & 255) == ((salt + (upper ? 73 : 0)) & 255));
+                if (upper && v.uv.y > 0) CHECK(v.uv.y == f.floors - 1);
+            }
+            for (int lod : {0,1}) {
+                std::vector<Vertex> near;
+                MeshBuilder detail(near);
+                gen::buildFacade(detail,walls[face],f,face,lod);
+                std::set<unsigned> circuits;
+                for (std::size_t i=0; i<near.size(); i+=3) {
+                    const auto id=near[i].windowId;
+                    if (!id || near[i].material != std::uint32_t(Material::Glass)) continue;
+                    const float y=(near[i].pos.y+near[i+1].pos.y+near[i+2].pos.y)/3.f;
+                    const unsigned floor=y<f.groundHeight ? 0u : 1u+unsigned((y-f.groundHeight)/f.floorHeight);
+                    CHECK(((id >> 20) & 255u) == ((salt + 73u*floor) & 255u));
+                    circuits.insert((id >> 20) & 255u);
+                }
+                CHECK(circuits.size() == std::size_t(f.floors));
+                if (floors.empty()) floors=circuits;
+                CHECK(floors == circuits);
+            }
+        }
+    }
+}
+
+TEST_CASE("distant tower keeps the exact painted facade and crown across the tile handoff") {
+    for (unsigned seed : {17u, 42u, 142u, 250u}) {
+        gen::Placement p;
+        p.type=gen::BuildingType::HighRise;
+        p.seed=seed;
+        p.lot={{-22,-18},{22,18}};
+        const auto model=gen::randomBuilding(p.type,seed,p.lot,0);
+        p.footprint=gen::footprintOf(model);
+        std::vector<Vertex> a,b;
+        MeshBuilder local(a), distant(b);
+        gen::generateBuilding(local,model,2);
+        gen::addDistantBuilding(distant,p);
+        REQUIRE(a.size()==b.size());
+        for (std::size_t i=0; i<a.size(); ++i) {
+            CHECK(a[i].windowId==b[i].windowId);
+            CHECK(a[i].pos==b[i].pos);
+            CHECK(a[i].color==b[i].color);
+            CHECK(a[i].uv==b[i].uv);
+        }
+    }
+}

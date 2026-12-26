@@ -21,8 +21,8 @@ unsigned quantize(float v, float scale, unsigned max) {
 void paintedRegion(MeshBuilder& m, const Frame& f, Rect r, const Surface& s, std::uint32_t id,
                    glm::vec2 count) {
     if (r.w() <= 0.0f || r.h() <= 0.0f) return;
-    const glm::vec2 module{float((id >> 22) & 127u) * 0.1f, float((id >> 16) & 63u) * 0.1f};
-    const glm::vec2 uv = count * module;
+    // Counts remain exact in the UVs even on a 100-storey face.
+    const glm::vec2 uv = count;
     m.surface = s;
     m.windowId = id;
     m.quad(f.at(r.min.x, r.min.y), f.at(r.max.x, r.min.y), f.at(r.max.x, r.max.y),
@@ -99,10 +99,21 @@ const WindowSpec& windowAt(const FacadeSpec& s, int floor, int bay, int bays, bo
 std::uint32_t paintedFacadeId(float bay, float floorHeight, const WindowSpec& w,
                               unsigned variant) {
     const Rect o = openingIn({{0, 0}, {bay, floorHeight}}, w);
-    return 0x80000000u | (std::uint32_t(w.glass) & 3u) << 29 | quantize(bay, 10, 127) << 22 |
-           quantize(floorHeight, 10, 63) << 16 | quantize(o.w() / bay, 31, 31) << 11 |
-           quantize(o.h() / floorHeight, 31, 31) << 6 |
-           quantize(o.min.y / floorHeight, 15, 15) << 2 | (variant & 3u);
+    const auto tone = [](float channel) { return quantize(channel - .5f, 6, 3); };
+    const auto tint = tone(w.glassTint.r) | tone(w.glassTint.g) << 2 | tone(w.glassTint.b) << 4;
+    return 0x80000000u | (std::uint32_t(w.glass) & 3u) << 29 | tint << 22 |
+           quantize(o.w() / bay, 31, 31) << 17 | quantize(o.h() / floorHeight, 31, 31) << 12 |
+           quantize(o.min.y / floorHeight, 15, 15) << 8 | (variant & 255u);
+}
+
+// One light circuit per floor across all four elevations. The same stride
+// advances a painted row in window.glsl. Lower bits still vary per room.
+static unsigned circuit(const FacadeSpec& s, int floor) {
+    return (unsigned(rng::hash(s.seed, 0xC17)) + 73u * unsigned(floor)) & 255u;
+}
+
+static std::uint32_t paneId(const FacadeSpec& s, int face, int floor, int bay, Glass glass) {
+    return (windowId(rng::hash(s.seed, face, floor, bay), glass) & ~0x0FF00000u) | (circuit(s, floor) << 20);
 }
 
 void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face, int lod) {
@@ -125,13 +136,14 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     m.face(f, {{w - c, start}, {w, H}});
 
     if (lod >= 2) {
-        const unsigned variant = unsigned(rng::hash(s.seed, face)) & 3u;
         const WindowSpec& g = windowAt(s, 0, 0, rep.count, false);
         paintedRegion(m, f, {{c, 0}, {w - c, gh}}, s.groundWall,
-                      paintedFacadeId(rep.step, gh, g, variant), {float(rep.count), 1.0f});
+                      paintedFacadeId(rep.step, gh, g, circuit(s, 0)), {float(rep.count), 1.0f});
+        const auto upper = s.a.kind == WindowKind::Ribbon && s.b.kind == s.a.kind && !s.topOwn
+            ? repeatAlong(w - 2.f*c, 1.4f) : rep;
         paintedRegion(m, f, {{c, gh}, {w - c, H}}, s.wall,
-                      paintedFacadeId(rep.step, s.floorHeight, s.a, variant),
-                      {float(rep.count), float(s.floors - 1)});
+                      paintedFacadeId(upper.step, s.floorHeight, s.a, circuit(s, 1)),
+                      {float(upper.count), float(s.floors - 1)});
         return;
     }
     if (lod == 1) {                                                 
@@ -156,7 +168,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             const int panes = s.a.kind == WindowKind::Ribbon ? repeatAlong(w - 2.0f * c, 1.4f).count
                                                              : rep.count;
             stripFloor(m, f, {{c, y0}, {w - c, y1}}, s.a, wallS, panes,
-                       windowId(rng::hash(s.seed, face, floor, 999), s.a.glass),
+                       paneId(s, face, floor, 999, s.a.glass),
                        floor >= detail ? std::max(lod, 1) : lod);
             continue;
         }
@@ -164,7 +176,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
         for (int i = 0; i < rep.count; ++i) {
             const Rect cell{{c + rep.step * float(i), y0}, {c + rep.step * float(i + 1), y1}};
             const WindowSpec& spec = windowAt(s, floor, i, rep.count, front);
-            const std::uint32_t id = windowId(rng::hash(s.seed, face, floor, i), spec.glass);
+            const std::uint32_t id = paneId(s, face, floor, i, spec.glass);
             if (spec.kind == WindowKind::Bay) addBay(m, f, cell, spec, wallS, spec.trimSurface, id, modLod);
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
             if (s.frenchBalconies && floor>0 && (front || face==2))

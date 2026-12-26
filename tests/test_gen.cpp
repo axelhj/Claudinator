@@ -172,14 +172,13 @@ TEST_CASE("glass strips carry the strip bit and count panes in uv.x; single wind
     }
 }
 
-TEST_CASE("painted facade id packs the module") {
+TEST_CASE("painted facade id packs glazing ratios, tint and full floor circuit") {
     const WindowSpec w = defaultWindow(WindowKind::Punched);
     const std::uint32_t id = paintedFacadeId(3.0f, 3.3f, w, 2);
     CHECK((id >> 31) == 1u);
-    CHECK(((id >> 22) & 127u) == 30u);
-    CHECK(((id >> 16) & 63u) == 33u);
-    CHECK((id & 3u) == 2u);
-    const float wFrac = float((id >> 11) & 31u) / 31.0f;
+    CHECK(((id >> 22) & 63u) == 63u);
+    CHECK((id & 255u) == 2u);
+    const float wFrac = float((id >> 17) & 31u) / 31.0f;
     CHECK(wFrac * 3.0f == doctest::Approx(w.width).epsilon(0.05));
 }
 

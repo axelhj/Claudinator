@@ -15,7 +15,6 @@ namespace {
 constexpr int kGroundBackup = -2;
 constexpr glm::vec3 kLodTint[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                  {0.45f, 0.6f, 1.0f}};
-
 } // namespace
 
 Renderer::Renderer() : backend_(std::make_unique<Backend>()) {}
@@ -268,7 +267,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         }
 
         const auto drawMeshes = [&](const auto& meshes, int transitionSide) {
-            uniforms.uSkipGround = transitionSide == 1;
             for (const auto& [key, item] : meshes) {
                 if (item.mesh->count() == 0) continue;
                 const bool distant = transitionSide < 0;
@@ -286,8 +284,10 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 uniforms.uTransitionSide = item.fadeStart ? transitionSide : -1;
                 uniforms.uCellLodPair = !distant && item.fadeStart &&
                     b.cells.contains(key) && b.leaving.contains(key);
+                uniforms.uSkipGround = transitionSide == 1 && !uniforms.uCellLodPair;
                 float weight = item.fadeStart ? float(std::clamp((b.now - *item.fadeStart) / b.kFadeSeconds, 0.0, 1.0))
                                               : 1.0f;
+                if (uniforms.uCellLodPair) weight = glm::smoothstep(0.f, 1.f, weight);
                 if (item.replacesFar && transitionSide == 0) weight = std::floor(weight * 255.0f) / 255.0f;
                 uniforms.uFieldProxyWeight = item.replacesFar && !distant && transitionSide == 0 ? 1.0f - weight : 0.0f;
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;

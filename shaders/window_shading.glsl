@@ -31,21 +31,23 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
             float pixelSpan = max(uvFootprint.x, uvFootprint.y);
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
                                   pixelSpan, base, roughness, f0);
-            float unresolved = smoothstep(0.15, 0.8, pixelSpan);
-            if (unresolved > 0.0)
-                emissive = mix(emissive, cityRoomLight(vWorldPos, geomN), unresolved);
+            if ((vWindowId & kWindowStrip) != 0u)
+                emissive *= bayTransmission((id >> 20) & 255u, vUv.x, uvFootprint.x);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
                 stripMullions(id, vUv, metres, dpdu / metres.x, dpdv / metres.y, geomN, vColor,
                               base, roughness, metallic, f0, occlusion, n, emissive);
         }
         if ((vWindowId >> 31) != 0u && abs(geomN.y) < .3 && (uDebugOff & 8u) == 0u) {                                                   
-            uint winId;
-            float resolved;
-            float cover = paintedWindow(vWindowId, vUv, winId, resolved);
+            uint tenant;
+            float lit;
+            vec3 tint;
+            float cover = paintedWindow(vWindowId, vUv, tenant, tint, lit);
+            uint cls = (vWindowId >> 29) & 3u;
             float distanceToWindow = length(uCameraPos - vWorldPos);
             float visibleLight = 1.0 - smoothstep(150000.0, 350000.0, distanceToWindow);
-            vec3 gEmit = cityRoomLight(vWorldPos, geomN) * visibleLight;
-            vec3 gBase = vec3(0.07), gF0 = vec3(0.06);
+            vec3 gEmit = glassMean(cls, tenant, tint, lit) * visibleLight;
+            vec3 gBase = vec3(cls == kGlassHome || cls == kGlassShop ? .09 : .07);
+            vec3 gF0 = glassReflectance(cls, tint);
             float gRough = 0.09;
             base = mix(base, gBase, cover);
             roughness = mix(roughness, gRough, cover);

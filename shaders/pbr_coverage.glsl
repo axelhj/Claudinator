@@ -7,21 +7,19 @@ void applyCoverage() {
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, vMaterial == kGroundMaterial);
     fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, vMaterial == kGroundMaterial);
     fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
-    if (vMaterial == kGroundMaterial) {
-        if (uFadeMode == 2 || uFadeMode == 4) discard;
-    } else {
-        fragmentAlpha *= lodOpacity(vFade);
-        // The distant road is draped on a different terrain mesh and can be behind the
-        // new ground before its fade has finished. Keep the resident pavement solid.
+    bool ground = vMaterial == kGroundMaterial;
+    if (ground && (uFadeMode == 2 || uFadeMode == 4)) discard;
+    if (!ground) fragmentAlpha *= lodOpacity(vFade);
+    // Matched cell meshes share a screen-door mask, including their ground.
+    // Exactly one side owns a pixel even when the terrain triangles differ.
+    if (uCellLodPair) {
+        uvec2 pixel = uvec2(gl_FragCoord.xy);
+        float rank = float(foliageHash(pixel.x ^ foliageHash(pixel.y)) >> 8) * (1.0 / 16777216.0);
+        float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
+        if ((rank < incoming) != (uTransitionSide == 0)) discard;
+    } else if (!ground) {
         bool pavement = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
-        if (pavement && uTransitionSide >= 0) {
-            if (uCellLodPair && uTransitionSide == 1) discard;
-        } else if (uCellLodPair) {
-            uvec2 pixel = uvec2(gl_FragCoord.xy);
-            float rank = float(foliageHash(pixel.x ^ foliageHash(pixel.y)) >> 8) * (1.0 / 16777216.0);
-            float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
-            if ((rank < incoming) != (uTransitionSide == 0)) discard;
-        } else fragmentAlpha *= uCellOpacity;
+        if (!pavement || uTransitionSide < 0) fragmentAlpha *= uCellOpacity;
     }
     if (uFarMask.z != 0) {
         uint cover = nearCellCoverage(sampleAt);

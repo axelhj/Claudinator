@@ -257,7 +257,9 @@ void shadeMain() {
         occlusion = t.occlusion;
         n = t.n;
     } else {
-        vec3 tc = vec3(vUv / kMaterialTile, float(vMaterial));
+        vec2 materialUv = (vWindowId >> 31) != 0u && !leaf && abs(geomN.y) < .3
+            ? vUv * vec2(3., 3.5) : vUv;
+        vec3 tc = vec3(materialUv / kMaterialTile, float(vMaterial));
         vec4 albedoRough = texture(uAlbedo, tc);
         vec4 detail = texture(uDetail, tc);
         vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);

@@ -130,6 +130,34 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
                                                                                              
                                                                                              
                                                            
+// Floors use a section-local circuit, independent of world coordinates,
+// viewing distance, facade orientation and which geometry is resident.
+float floorLight(uint cls, uint tenant) {
+    if (cls == kGlassShop) return 1.0;
+    return step(windowRand(tenant, 1u), cls == kGlassHome ? .19 : .30);
+}
+
+// Blinds dim groups of adjacent bays without changing which floors are on.
+float bayTransmission(uint tenant, float bay, float width) {
+    float dim = windowRand(tenant ^ uint(max(floor(bay * .5), 0.)) * 0x9E3779B9u, 24u);
+    return mix(.52 + .48 * dim, .76, smoothstep(.5, 1.6, width));
+}
+
+vec3 lampTint(uint cls, uint tenant) {
+    if (cls == kGlassHome) return vec3(1., .78, .50);
+    return mix(vec3(1., .79, .58), vec3(.87, .94, 1.), windowRand(tenant, 27u));
+}
+
+vec3 glassReflectance(uint cls, vec3 tint) {
+    return cls == kGlassCurtain ? tint * .185 : vec3(cls == kGlassOffice ? .07 : .045);
+}
+
+vec3 glassMean(uint cls, uint tenant, vec3 tint, float lit) {
+    vec3 transmit = cls == kGlassCurtain ? tint * .55 : mix(vec3(1.), tint, .5);
+    float day = mix(.027, .004, uDaylight.z);
+    return transmit * (day + lampTint(cls,tenant) * lit * (cls == kGlassHome ? .16 : .23));
+}
+
 vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint, float pixelSpan,
                 inout vec3 base, inout float roughness, inout vec3 f0) {
     uint cls = (id >> 28) & 3u;
@@ -137,18 +165,12 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                                                                               
     bool commercial = cls == kGlassOffice || cls == kGlassCurtain;
     uint tenant = (id >> 20) & 0xFFu;
-    float lit = cls == kGlassShop ? 1.0
-              : commercial ? step(windowRand(tenant, 1u), 0.3) * step(windowRand(room, 1u), 0.85)
-                           : step(windowRand(room, 1u), 0.15);
-    vec3 lamp = cls == kGlassHome ? vec3(1.0, 0.78, 0.5) : vec3(0.92, 0.96, 1.0);
-
-                                                                              
-                                                                            
-    float resolved = 1.0 - smoothstep(0.15, 0.8, pixelSpan);
-    float litMean = cls == kGlassShop ? 1.0 : commercial ? 0.255 : 0.15;
-    vec3 transmit = cls == kGlassCurtain ? tint * 0.55 : mix(vec3(1.0), tint, 0.5);
-    vec3 mean = transmit * (vec3(0.035) + litMean * lamp * (commercial ? 0.34 : 0.19));
-    vec3 meanF0 = cls == kGlassCurtain ? tint * 0.185 : vec3(cls == kGlassOffice ? 0.07 : 0.045);
+    float lit = floorLight(cls, tenant);
+    vec3 lamp = lampTint(cls, tenant);
+    float resolved = 1.0 - smoothstep(.08, .42, pixelSpan);
+    vec3 transmit = cls == kGlassCurtain ? tint * .55 : mix(vec3(1.), tint, .5);
+    vec3 mean = glassMean(cls, tenant, tint, lit);
+    vec3 meanF0 = glassReflectance(cls, tint);
     if (resolved <= 0.0) {
         base = vec3(commercial ? 0.07 : 0.09);
         roughness = 0.09;
@@ -192,34 +214,28 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                                                                                              
                                                                                              
                                                                                    
-float paintedWindow(uint id, vec2 uv, out uint winId, out float resolved) {
-    vec2 module = vec2(float((id >> 22) & 127u), float((id >> 16) & 63u)) * 0.1;
-    vec2 size = vec2(float((id >> 11) & 31u), float((id >> 6) & 31u)) / 31.0 * module;
-    float sill = float((id >> 2) & 15u) / 15.0 * module.y;
-    vec2 cell = floor(uv / module);
-    vec2 local = uv - cell * module;
-    vec2 lo = vec2(0.5 * (module.x - size.x), sill), hi = lo + size;
-
+// Integrate each direction separately so an oblique view can lose
+// individual bays without losing the floor pattern. UVs count bays and rows.
+float paintedWindow(uint id, vec2 uv, out uint tenant, out vec3 tint, out float lit) {
+    vec2 size = vec2(float((id >> 17) & 31u), float((id >> 12) & 31u)) / 31.;
+    vec2 lo = vec2(.5 * (1. - size.x), float((id >> 8) & 15u) / 15.);
+    vec2 local = fract(uv);
     vec2 fw = max(fwidth(uv), vec2(1e-4));
-    vec2 c = clamp((min(local + 0.5 * fw, hi) - max(local - 0.5 * fw, lo)) / fw, 0.0, 1.0);
-    float mean = size.x * size.y / (module.x * module.y);
-    float far = smoothstep(0.25, 0.8, max(fw.x / module.x, fw.y / module.y));
+    vec2 c = clamp((min(local + .5 * fw, lo + size) - max(local - .5 * fw, lo)) / fw, 0., 1.);
+    c = mix(c, size, smoothstep(vec2(.20), vec2(.85), fw));
     uint cls = (id >> 29) & 3u;
-    uint seed = windowHash(uint(int(cell.x) + 4096) * 73856093u ^ uint(int(cell.y) + 4096) * 19349663u
-                           ^ (id & 3u) * 83492791u);
-    uint tenant = windowHash(uint(int(cell.y) + 4096) ^ (id & 3u) * 83492791u) & 0xFFu;              
-    winId = (seed & 0x000FFFFFu) | 1u | (tenant << 20) | (cls << 28);
-    resolved = 1.0 - far;
-    return mix(c.x * c.y, mean, far);
-}
-
-                                                                            
-                                                                             
-vec3 paintedRoomLight(uint id, float resolved) {
-    uint tenant = (id >> 20) & 255u;
-    float floorUse = windowRand(tenant, 31u);
-    float lit = floorUse < 0.05 ? 1.0
-              : floorUse < 0.35 ? step(windowRand(id, 32u), 0.22) : 0.0;
-    float coverage = mix(0.05 + 0.30 * 0.22, lit, resolved);
-    return vec3(1.0, 0.76, 0.41) * (0.28 * coverage);
+    tint = .5 + vec3(uvec3(id >> 22, id >> 24, id >> 26) & 3u) / 6.;
+    tenant = (id + 73u * uint(max(floor(uv.y), 0.))) & 255u;
+    lit = floorLight(cls, tenant);
+    if (size.x > .97) {
+        lit *= bayTransmission(tenant, uv.x, fw.x);
+        vec2 edge = min(local, 1. - local);
+        vec2 bars = clamp((vec2(.024, .012) + .5*fw - edge) / fw, 0., 1.);
+        bars = mix(bars, vec2(.048, .024), smoothstep(vec2(.12), vec2(.55), fw));
+        c *= 1. - bars;
+    }
+    // Filter into the neighbourhood only once a storey is subpixel.
+    float expected = cls == kGlassShop ? 1. : cls == kGlassHome ? .19 : .30;
+    lit = mix(lit, expected, smoothstep(.55, 1.7, fw.y));
+    return c.x * c.y;
 }
