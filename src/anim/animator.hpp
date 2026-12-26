@@ -80,12 +80,13 @@ private:
     int idleClip_, walkClip_, runClip_, jumpClip_, leapClip_, aimClip_, downClip_, upFrontClip_;
     int sitClip_, getInClip_, reachClip_;
     float actPhase_ = 0.0f, steer_ = 0.0f;
-    int handNode_, hipNode_, jawNode_;
+    int handNode_, hipNode_, jawNode_, chestNode_, headNode_;
     int armNodes_[4];                                                                   
     Talk talk_;
     std::vector<float> armMask_;
     Loco state_ = Loco::Idle;
     float time_ = 0.0f, phase_ = 0.0f, air_ = 0.0f, run_ = 0.0f;
+    float lookTurn_=0.f, drive_=0.f, lastSpeed_=0.f;
     float leap_ = 0.0f;                                                                        
     float fade_ = 1.0f, fadeLen_ = 0.2f;
     Pose from_, pose_;

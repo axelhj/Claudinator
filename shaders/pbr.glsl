@@ -322,7 +322,11 @@ void shadeMain() {
         strand = dp2 * du1.x - dp1 * du2.x;
         strand = dot(strand, strand) > 1e-20 ? normalize(strand) : normalize(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4);
     }
-    if (fabric && !hair) n = weave(n, vWorldPos, vUv);
+    if (fabric && !hair) {
+        n = weave(n, vWorldPos, vUv);
+        roughness = max(roughness, .89);
+        f0 *= .34;
+    }
     float a = roughness * roughness;
     vec3 diffuseColor = base * (1.0 - metallic);
     float NdotV = max(dot(n, v), 1e-4);
@@ -335,8 +339,9 @@ void shadeMain() {
     vec3 diffuse = (1.0 - F) * diffuseColor / PI;
     const vec3 kWrap = vec3(0.5, 0.25, 0.18);
     vec3 diffuseL = skin ? max((dot(n, l) + kWrap) / (1.0 + kWrap), 0.0) : vec3(NdotL);
+    if (fabric && !hair) diffuseL = vec3(max((dot(n,l) + .21) / 1.21, 0.0));
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
-        (leaf || skin || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
+        (leaf || skin || fabric || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
     shadow *= road ? 1.0 : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;

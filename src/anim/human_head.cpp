@@ -46,7 +46,7 @@ private:
         glm::vec3 p = d * r_;
         if (d.y < 0.0f) {                                   
             const float t = -d.y;
-            p.x *= 1.0f - 0.3f * t * t;
+            p.x *= 1.0f - 0.17f * t * t;
             if (d.z > 0.0f) p.z *= 1.0f - 0.4f * t * d.z;
             if (d.z < 0.0f) p.z *= 1.0f - 0.1f * t;
         }
@@ -69,7 +69,7 @@ private:
         float r = bridge * lump(th, 0.0f, .064f + .065f * along);                                                 
         r += 0.007f * lump(a, 0.12f, 0.05f) * lump(ph, -0.13f, 0.035f);                   
         r += 0.004f * lump(ph, 0.2f, 0.06f) * lump(a, 0.35f, 0.3f);                            
-        r -= 0.006f * lump(a, 0.38f, 0.14f) * lump(ph, 0.07f, 0.09f);                       
+        r -= 0.0038f * lump(a, 0.40f, 0.19f) * lump(ph, 0.07f, 0.09f);
         r += 0.004f * lump(a, 0.62f, 0.18f) * lump(ph, -0.08f, 0.1f);                      
         r += 0.004f * lump(th, 0.0f, 0.35f) * lump(ph, -0.43f, 0.1f);                     
         r += 0.006f * lump(th, 0.0f, 0.22f) * lump(ph, -0.66f, 0.08f);                   
@@ -105,26 +105,11 @@ private:
 
     void face() {
         const float s = s_ * (female_ ? 0.88f : 1.0f);
-        const int e = fine_ ? 2 : 1;                                         
         for (float x : {-1.0f, 1.0f}) {
-            if (fine_) {
-                eye(x);
-                b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 16, 12, skin(), head());
-                continue;
-            }
-                                                          
-            const glm::vec3 eye = at(x * 0.38f, 0.07f, -0.004f * s_);
-            b_.ellipsoid(eye, glm::vec3(0.012f, 0.008f, 0.006f) * s_, 8 * e, 6 * e, {{0.7f, 0.68f, 0.64f}, Material::TrimPaint}, head());
-            b_.ellipsoid(eye + glm::vec3(0.0f, 0.0f, -0.0045f) * s_, glm::vec3(0.0055f, 0.0055f, 0.003f) * s_, 8 * e, 6 * e,
-                         {look_.eyes, Material::Glass}, head());
-            const glm::mat3 tilt = glm::mat3(glm::rotate(glm::mat4(1.0f), x * -0.12f, glm::vec3(0, 0, 1)));
-            b_.box(at(x * 0.37f, 0.21f, 0.001f), glm::vec3(0.017f, 0.0035f, 0.004f) * s_, tilt,
-                   {look_.hairColor, Material::Cloth}, head());
-                                             
-            b_.ellipsoid(at(x * 0.5f * kPi, -0.05f, 0.002f), glm::vec3(0.012f, 0.03f, 0.02f) * s_, 8 * e, 6 * e, skin(), head());
+            eye(x);
+            b_.ellipsoid(at(x*.5f*kPi,-.05f,.002f), glm::vec3(.012f,.03f,.02f)*s_,
+                         fine_ ? 16 : 8, fine_ ? 12 : 6, skin(),head());
         }
-                                                                                              
-                                                                      
         const Paint lips{look_.skin * glm::vec3(0.8f, 0.55f, 0.55f), Material::Skin};
         const glm::vec3 upper = at(0.0f, -0.42f, -0.001f), lower = at(0.0f, -0.465f, -0.001f);
         if (fine_) {
@@ -154,28 +139,50 @@ private:
                                                                                                   
                                                                                
     void eye(float x) {
-        const float re = 0.0118f * s_;
-        const glm::vec3 g(0.0f, 0.0f, -1.0f), side(1.0f, 0.0f, 0.0f), up(0.0f, 1.0f, 0.0f);
-        const glm::vec3 c = at(x * 0.36f, 0.075f) - g * (re - 0.0015f * s_);
-        b_.ellipsoid(c, glm::vec3(re), 16, 12, {{0.74f, 0.7f, 0.66f}, Material::TrimPaint}, head());
-        b_.ellipsoid(c + g * (re - 0.0013f * s_), glm::vec3(0.0054f, 0.0054f, 0.0017f) * s_, 16, 8, {look_.eyes, Material::Glass}, head());
-        b_.ellipsoid(c + g * (re - 0.0005f * s_), glm::vec3(0.0022f, 0.0022f, 0.0009f) * s_, 12, 6, {glm::vec3(0.008f), Material::Glass}, head());
-        const auto lid = [&](float e0, float e1, float grow, const Paint& p) {
-            b_.surface([&](float u, float v) {
-                const float a = glm::mix(-1.25f, 1.25f, u), el = glm::mix(e0, e1, v);
-                return c + (re + grow) * (std::sin(a) * std::cos(el) * side + std::sin(el) * up + std::cos(a) * std::cos(el) * g);
-            }, 14, 6, c, p, [&](glm::vec3) { return head(); });
+        // Lay the aperture onto the sculpted face. All layers share a corneal
+        // bulge so the sockets cannot hide the whites when viewed obliquely.
+        const auto surface=[&](float u,float v,float lift) {
+            const float arc=1.f-u*u;
+            const float h=.071f+.012f*u+v*.061f;
+            auto p=at(x*(.401f+.216f*u),h,.0015f*s_);
+            p.z-=s_*(lift+.006f*std::max(0.f,arc-.30f*v*v));
+            return p;
         };
-        const Paint lidSkin{look_.skin * glm::vec3(0.92f, 0.86f, 0.84f), Material::Skin};
-        lid(0.3f, 1.35f, 0.0009f * s_, lidSkin);                                               
-        lid(-1.35f, -0.42f, 0.0008f * s_, lidSkin);                                            
-        lid(0.27f, 0.42f, 0.0013f * s_, {glm::vec3(0.02f, 0.015f, 0.012f), Material::Cloth});           
-                                                                           
-        b_.surface([&](float u, float v) {
-            const float t = x * glm::mix(0.17f, 0.56f, u), mid = 0.2f + 0.025f * std::sin(u * kPi) - 0.02f * u;
-            const float half = 0.022f * (1.0f - 0.55f * u);
-            return at(t, mid + (v - 0.5f) * 2.0f * half, 0.0012f * s_);
-        }, 10, 3, c_, {look_.hairColor * 0.9f, Material::Cloth}, [&](glm::vec3) { return head(); });
+        const auto fixed=[&](glm::vec3){return head();};
+        const int slices=fine_ ? 18 : 8;
+        b_.surface([&](float u,float v) {
+            const float t=2*u-1;
+            return surface(t,(1-t*t)*glm::mix(-.82f,1.f,v),0);
+        },slices,fine_ ? 6 : 3,c_,{{.85f,.81f,.74f},Material::TrimPaint},fixed);
+        const auto iris=[&](float radius,float lift,glm::vec3 colour) {
+            b_.surface([&](float u,float v) {
+                const float a=(u-.5f)*kPi;
+                const float t=.41f*radius*std::sin(a)-.035f;
+                const float h=.94f*radius*std::cos(a);
+                return surface(t,glm::clamp(.06f+(2*v-1)*h,-.82f*(1-t*t),1-t*t),lift);
+            },slices,fine_ ? 5 : 2,c_,{colour,Material::Glass},fixed);
+        };
+        iris(1.f,.00045f,look_.eyes*1.35f);
+        if (fine_) {
+            iris(.51f,.00083f,glm::vec3(.005f));
+            b_.ellipsoid(surface(-.035f+.13f*x,.37f,.0011f),glm::vec3(.00125f)*s_,8,5,
+                         {{1.f,.97f,.92f},Material::TrimPaint},head());
+        }
+        const auto lid=[&](float edge,float width,const Paint& paint) {
+            b_.surface([&](float u,float v) {
+                const float t=2*u-1;
+                return surface(t,(1-t*t)*(edge+v*width),.0014f-.001f*v);
+            },slices,fine_ ? 3 : 1,c_,paint,fixed);
+        };
+        if (fine_) {
+            lid(1.f,.76f,{look_.skin*glm::vec3(.87f,.74f,.70f),Material::Skin});
+            lid(-.82f,-.57f,{look_.skin*.9f,Material::Skin});
+        }
+        lid(.89f,.25f,{look_.hairColor*.36f,Material::Cloth});
+        b_.surface([&](float u,float v) {
+            const float mid=.206f+.038f*std::sin(u*kPi)-.019f*u;
+            return at(x*glm::mix(.165f,.67f,u),mid+(v-.5f)*.055f*(1-.64f*u),.0016f*s_);
+        },fine_ ? 12 : 6,2,c_,{look_.hairColor*.9f,Material::Cloth},fixed);
     }
 
     void hair() {

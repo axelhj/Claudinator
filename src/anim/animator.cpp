@@ -40,7 +40,7 @@ Animator::Animator(const Rig& rig)
       reachClip_(rig.clip("Reach")),
       handNode_(std::max(rig.node("Hand.R"), 0)),
       hipNode_(std::max(rig.node("Hips"), 0)),
-      jawNode_(rig.node("Jaw")),
+      jawNode_(rig.node("Jaw")), chestNode_(rig.node("Chest")), headNode_(rig.node("Head")),
       armNodes_{rig.node("UpperArm.L"), rig.node("LowerArm.L"), rig.node("UpperArm.R"), rig.node("LowerArm.R")} {
     const int shoulder = rig.node("Shoulder.R");
     armMask_ = shoulder >= 0 ? subtreeMask(rig, shoulder) : std::vector<float>(rig.nodes.size(), 0.0f);
@@ -113,6 +113,13 @@ void Animator::update(const MotionInput& in, float dt) {
     const float lean = std::clamp(in.turnRate * in.speed * 0.04f, -0.25f, 0.25f);
     lean_ += (lean - lean_) * (1.0f - std::exp(-6.0f * dt));
 
+    const float response=1.f-std::exp(-8.f*dt);
+    const float change=(in.speed-lastSpeed_)/std::max(dt,.001f);
+    lastSpeed_=in.speed;
+    const bool free=state_==Loco::Move || state_==Loco::Idle;
+    lookTurn_+=((free ? std::clamp(in.turnRate*.095f,-.41f,.41f) : 0.f)-lookTurn_)*response;
+    drive_+=((free ? std::clamp(change*.012f,-.095f,.13f) : 0.f)-drive_)*response;
+
     fade_ = std::min(fade_ + dt / std::max(fadeLen_, 1e-3f), 1.0f);
     pose_ = from_;
     blend(pose_, evaluate(), smooth(fade_));
@@ -174,6 +181,13 @@ Pose Animator::evaluate() const {
     const auto turn = [&](int node, float angle, glm::vec3 axis) {
         if (node >= 0 && angle != 0.0f) p[std::size_t(node)].r = glm::angleAxis(angle, axis) * p[std::size_t(node)].r;
     };
+    if (state_==Loco::Move || state_==Loco::Idle) {
+        const float free=1.f-aim_;
+        turn(headNode_,-.73f*lookTurn_*free,{0,1,0});
+        turn(chestNode_,-.27f*lookTurn_*free,{0,1,0});
+        turn(chestNode_,-drive_*free,{1,0,0});
+        turn(headNode_,.6f*drive_*free,{1,0,0});
+    }
     const float slash = knife_ ? knifePose(slash_).pitch : 0.0f;
     turn(armNodes_[2], kick_ + .75f * slash - .28f * heavy_ * aim_, {1, 0, 0});
     turn(armNodes_[2], knife_ ? knifePose(slash_).roll : 0.0f, {0, 0, 1});

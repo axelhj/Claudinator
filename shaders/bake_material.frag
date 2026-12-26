@@ -324,10 +324,10 @@ Surface material(int id, vec2 p) {
     } else if (id == PLAID) {
                                                                                         
                                                
-        vec2 f = fract(p / (kMaterialTile / 16.0));
+        vec2 f = fract(p / (kMaterialTile / 28.0));
         float bandX = step(f.x, 0.38), bandY = step(f.y, 0.38);
         float line = max(step(abs(f.x - 0.69), 0.03), step(abs(f.y - 0.69), 0.03));
-        float shade = (1.0 - 0.5 * bandX) * (1.0 - 0.5 * bandY);
+        float shade = (1.0 - .38 * bandX) * (1.0 - .38 * bandY);
         s.albedo = vec3(0.85) * mix(shade, 1.15, line) * (0.92 + 0.12 * noise(p, 256, 360));
         s.roughness = 0.95;
         s.height = 0.0004 * noise(p, 256, 365);

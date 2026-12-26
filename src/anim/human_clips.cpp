@@ -84,16 +84,28 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
         const float phase = float(k % kKeys) / kKeys, c = std::cos(2.0f * kPi * phase);
         Poser p(rig, b);
                                                                                              
-        p.hips({-g.sway * s * c, hipY[std::size_t(k % kKeys)] - rest, 0.0f},
-               euler(-0.4f * g.lean, -g.pelvisYaw * c));
-        p.torso(g.lean, g.twist * c + g.pelvisYaw * c);
-        for (int side = 0; side < 2; ++side) {
-            const Foot f = foot(std::fmod(phase + 0.5f * float(side), 1.0f));
-            const glm::vec3 a = p.joint(side == 0 ? bone::FootL : bone::FootR);
-            p.leg(side, {a.x, f.y, a.z - f.fwd}, f.pitch);
-                                                 
-            const float swing = (side == 0 ? -1.0f : 1.0f) * c;
-            p.arm(side, g.armSwing * swing, g.armOut, g.elbow + g.elbowSwing * std::max(swing, 0.0f));
+        // Transfer weight over the planted foot. The chest absorbs the
+        // pelvic tilt and the gaze stays steady through the heel strike.
+        const float a=2.f*kPi*phase, load=std::sin(a-.15f);
+        const float roll=-.042f*load, beat=std::sin(2*a-.52f);
+        p.hips({-g.sway*s*load,hipY[std::size_t(k%kKeys)]-rest,0.f},
+               euler(-.4f*g.lean,-g.pelvisYaw*c,roll));
+        p.torso(g.lean+.017f*beat,g.twist*std::cos(a-.26f)+g.pelvisYaw*c,.016f*beat);
+        p.pose[bone::Spine].r*=euler(0,0,-.8f*roll);
+        p.pose[bone::Chest].r*=euler(0,0,-.65f*roll);
+        p.pose[bone::Neck].r*=euler(0,0,.45f*roll);
+        for (int side=0;side<2;++side) {
+            const Foot f=foot(std::fmod(phase+.5f*float(side),1.f));
+            const glm::vec3 ankle=p.joint(side==0 ? bone::FootL : bone::FootR);
+            p.leg(side,{ankle.x,f.y,ankle.z-f.fwd},f.pitch);
+
+            const float sign=side==0 ? -1.f : 1.f;
+            const float swing=sign*std::cos(a-.19f), trail=sign*std::sin(a-.19f);
+            const float elbow=g.elbow+g.elbowSwing*(.35f+.62f*swing+.34f*trail);
+            p.arm(side,g.armSwing*swing-.06f,g.armOut+.027f*trail,elbow,
+                  -.037f+.036f*swing+.012f*beat);
+            const int hand=side==0 ? bone::HandL : bone::HandR;
+            p.pose[hand].r*=euler(.12f*trail,sign*.08f*swing,-.07f*sign*trail);
         }
         times.push_back(g.duration * float(k) / kKeys);
         poses.push_back(p.pose);
@@ -102,14 +114,29 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
 }
 
 Clip idleClip(const Rig& rig, const Build& b) {
-    constexpr int kKeys = 16;
-    constexpr float kDuration = 4.0f;
+    constexpr int kKeys=64;
+    constexpr float kDuration=10.f;
     std::vector<float> times;
     std::vector<Pose> poses;
-    for (int k = 0; k <= kKeys; ++k) {
-        const float a = 2.0f * kPi * float(k % kKeys) / kKeys;
-        times.push_back(kDuration * float(k) / kKeys);
-        poses.push_back(standing(rig, b, std::sin(2.0f * a), 0.012f * std::sin(a)));
+    for (int k=0;k<=kKeys;++k) {
+        const float a=2.f*kPi*float(k%kKeys)/kKeys;
+        const float weight=std::tanh(1.7f*std::sin(a)), breath=std::sin(3*a+.26f*std::sin(a));
+        const float glance=.19f*std::pow(std::max(0.f,std::sin(a-.6f)),6.f)
+                           -.125f*std::pow(std::max(0.f,-std::sin(a+.23f)),8.f);
+        Poser p(rig,b);
+        p.hips(glm::vec3(.034f*weight,-.017f+.0035f*breath,.005f*std::sin(2*a))*p.scale(),
+               euler(0,.045f*weight,.033f*weight));
+        p.torso(.026f-.022f*breath,-.078f*weight,.022f*std::sin(2*a));
+        p.pose[bone::Spine].r*=euler(0,0,-.055f*weight);
+        p.pose[bone::Head].r*=euler(-.035f*std::sin(a),glance,.02f*weight);
+        p.feet();
+        for (int side=0;side<2;++side) {
+            const float bias=(side ? 1.f : -1.f)*weight;
+            p.arm(side,-.068f+.044f*bias+.017f*breath,.122f-.017f*bias,
+                  .24f+.069f*bias-.033f*breath,-.066f+.024f*breath-.028f*bias);
+        }
+        times.push_back(kDuration*float(k)/kKeys);
+        poses.push_back(p.pose);
     }
     return makeClip("Idle", times, poses);
 }

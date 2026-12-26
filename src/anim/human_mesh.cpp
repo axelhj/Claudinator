@@ -24,13 +24,13 @@ struct Profile {
 constexpr Profile kMaleTorso[] = {
     {0.465f, 0.115f, 0.085f, 0.0f},  {0.5f, 0.165f, 0.105f, 0.005f}, {0.54f, 0.17f, 0.11f, 0.012f},
     {0.58f, 0.158f, 0.1f, 0.008f},   {0.62f, 0.15f, 0.098f, 0.005f}, {0.67f, 0.155f, 0.105f, 0.004f},
-    {0.72f, 0.165f, 0.115f, -0.004f}, {0.77f, 0.17f, 0.115f, -0.002f}, {0.795f, 0.178f, 0.1f, 0.004f},
-    {0.815f, 0.162f, 0.086f, 0.008f}, {0.832f, 0.118f, 0.07f, 0.011f}, {0.845f, 0.065f, 0.06f, 0.012f}};                                  
+    {0.72f, 0.165f, 0.115f, -0.004f}, {0.77f, 0.17f, 0.115f, -0.002f}, {0.795f, 0.188f, 0.1f, 0.004f},
+    {0.815f, 0.196f, 0.089f, 0.008f}, {0.832f, 0.154f, 0.074f, 0.011f}, {0.845f, 0.065f, 0.06f, 0.012f}};
 constexpr Profile kFemaleTorso[] = {
     {0.465f, 0.12f, 0.085f, 0.0f},   {0.5f, 0.175f, 0.11f, 0.006f},  {0.54f, 0.18f, 0.115f, 0.014f},
     {0.58f, 0.155f, 0.1f, 0.008f},   {0.62f, 0.13f, 0.09f, 0.004f},  {0.67f, 0.14f, 0.095f, 0.0f},
     {0.715f, 0.15f, 0.118f, -0.018f}, {0.755f, 0.15f, 0.11f, -0.01f}, {0.785f, 0.164f, 0.098f, 0.0f},
-    {0.807f, 0.158f, 0.085f, 0.006f}, {0.827f, 0.114f, 0.068f, 0.01f}, {0.845f, 0.055f, 0.052f, 0.012f}};
+    {0.807f, 0.174f, 0.085f, 0.006f}, {0.827f, 0.146f, 0.068f, 0.01f}, {0.845f, 0.055f, 0.052f, 0.012f}};
 
 class Body {
 public:
@@ -63,7 +63,7 @@ private:
     }
     float topHem() const {
         switch (look_.top) {
-            case Top::Flannel: return 0.6f;                              
+            case Top::Flannel: return 0.543f;
             case Top::TrackJacket: return 0.55f;
             case Top::Blazer: return 0.5f;
             case Top::Dress: return 0.0f;
@@ -95,8 +95,14 @@ private:
     void torso() {
         std::vector<SkinBuilder::Station> st;
         for (const Profile& p : female_ ? kFemaleTorso : kMaleTorso) {
+            // Gathered material above the waistband.
+            if (p.y==.58f && look_.bottom!=Bottom::Skirt && look_.top!=Top::Dress) for (float f : {.551f,.565f}) {
+                const auto q=profile(f);
+                st.push_back({{0,f*h_,q.z},q.rx+.014f,q.rz+.014f,torsoBind(f*h_)});
+            }
             const Profile q = profile(p.y);
-            st.push_back({{0.0f, p.y * h_, q.z}, q.rx, q.rz, torsoBind(p.y * h_)});
+            const float ease=p.y>=.58f && p.y<.815f ? .009f : 0.f;
+            st.push_back({{0.0f, p.y * h_, q.z}, q.rx+ease, q.rz+ease, torsoBind(p.y * h_)});
         }
         const float hem = topHem();
         b_.tube(st, kX, kZ, 24, [&](glm::vec3 p, float t) {
@@ -125,13 +131,17 @@ private:
             else k += 0.05f * lump(y, 0.748f, 0.032f) * lump(side, 0.5f, 0.3f) * fr;
             k += 0.035f * lump(y, 0.765f, 0.035f) * lump(side, 0.45f, 0.25f) * bk;
             k += (female_ ? 0.11f : 0.08f) * lump(y, 0.49f, 0.035f) * lump(side, 0.45f, 0.3f) * bk;
+            const float fold=y-.014f*std::cos(t)-.009f*std::sin(3*t);
+            k+=.056f*lump(fold,.59f,.014f)-.025f*lump(fold,.61f,.009f);
+            k+=.042f*lump(y+.018f*std::sin(2*t),.645f,.015f)*side;
+            k+=.032f*std::cos(7*t+12*y)*lump(y,.64f,.075f);
             return k;
         });
     }
 
     void neck() {
         const glm::vec3 n = j_[bone::Neck];
-        const float r = (female_ ? 0.047f : 0.055f) * s_ * std::sqrt(g_);
+        const float r = (female_ ? 0.043f : 0.049f) * s_ * std::sqrt(g_);
         std::vector<SkinBuilder::Station> st;
         for (float f : {0.825f, 0.85f, 0.875f, 0.905f}) {
             const float y = f * h_;
@@ -148,22 +158,25 @@ private:
         const glm::vec3 sh = j_[std::size_t(bone::UpperArmL + o)], el = j_[std::size_t(bone::LowerArmL + o)],
                         wr = j_[std::size_t(bone::HandL + o)];
         const float k = s_ * (female_ ? 0.84f : 1.0f) * std::sqrt(g_);
-        const float cloth = (look_.top == Top::TrackJacket || look_.top == Top::Blazer) ? 0.008f : 0.003f;
+        const bool longSleeve=look_.top==Top::TrackJacket || look_.top==Top::Blazer || look_.top==Top::Flannel;
+        const float cloth=longSleeve ? .012f : .004f;
         const int upper = bone::UpperArmL + o, lower = bone::LowerArmL + o, hand = bone::HandL + o;
         struct A {
             float t;                                                             
             float ra, rb;
         };
-        constexpr A kArm[] = {{-0.2f, 0.012f, 0.014f}, {-0.1f, 0.042f, 0.045f}, {0.0f, 0.054f, 0.056f},
+        constexpr A kArm[] = {{-.2f,.018f,.024f}, {-.1f,.041f,.049f}, {0,.046f,.054f},
+                              {.11f,.058f,.059f},
                               {0.25f, 0.05f, 0.052f},   {0.6f, 0.043f, 0.045f},  {1.0f, 0.037f, 0.038f},
-                              {1.2f, 0.041f, 0.039f},   {1.55f, 0.034f, 0.031f}, {2.0f, 0.026f, 0.021f}};
+                              {1.2f, 0.041f, 0.039f},   {1.55f, 0.034f, 0.031f}, {1.8f,.031f,.028f},
+                              {1.9f,.029f,.026f}, {2.0f, 0.026f, 0.021f}};
         std::vector<SkinBuilder::Station> st;
         for (const A& a : kArm) {
             glm::vec3 c;
             Bind bb;
             if (a.t < 0.0f) {
-                c = sh + glm::vec3(x * a.t * 0.22f, -a.t * 0.1f * k, 0.0f);                                                   
-                bb = bind(bone::ShoulderL + o, upper, 0.6f);
+                c = sh + glm::vec3(x * a.t * .27f, -a.t * .165f * k, 0.0f);
+                bb = bind(bone::ShoulderL + o, upper, .6f + a.t*2.f);
             } else if (a.t <= 1.0f) {
                 c = glm::mix(sh, el, a.t);
                 bb = a.t < 0.15f ? bind(bone::ShoulderL + o, upper, 0.6f + 0.4f * a.t / 0.15f)
@@ -173,7 +186,8 @@ private:
                 bb = a.t - 1.0f < 0.15f ? bind(upper, lower, 0.5f + 0.5f * (a.t - 1.0f) / 0.15f)
                                         : bind(lower, hand, std::max(a.t - 1.85f, 0.0f) / 0.15f * 0.5f);
             }
-            const float add = a.t >= 0.0f ? cloth * (a.t < 1.9f ? 1.0f : 0.0f) : 0.0f;
+            const float ease=a.t<0.f ? 0.f : a.t<.11f ? .4f : a.t<1.9f ? 1.f : .43f;
+            const float add=!longSleeve && a.t>.5f ? 0.f : cloth*ease;
             st.push_back({c, a.ra * k + add, a.rb * k + add, bb});
         }
         float sleeve = wr.y + 0.012f * s_;                                  
@@ -189,7 +203,10 @@ private:
             const std::size_t i = std::min(std::size_t(s), std::size(kArm) - 2);
             const float u = glm::mix(kArm[i].t, kArm[i + 1].t, s - float(i));
             const float fr = std::max(0.0f, -std::sin(t)), bk = std::max(0.0f, std::sin(t)), out = std::max(0.0f, x * std::cos(t));
-            return 1.0f + m * (0.06f * lump(u, 0.15f, 0.12f) * (0.4f + 0.6f * out) + 0.1f * lump(u, 0.5f, 0.17f) * fr +
+            const float crease=u+.064f*std::cos(t)+.032f*std::sin(3*t);
+            const float folds=longSleeve ? .115f*lump(crease,.85f,.075f)+.094f*lump(crease,1.14f,.061f)
+                +.105f*lump(crease,1.73f,.064f)-.066f*lump(crease,1.88f,.042f) : 0.f;
+            return 1.f + folds + m * (0.06f * lump(u, 0.15f, 0.12f) * (0.4f + 0.6f * out) + 0.1f * lump(u, 0.5f, 0.17f) * fr +
                                0.06f * lump(u, 0.45f, 0.2f) * bk + 0.08f * lump(u, 1.25f, 0.15f) * (0.6f + 0.4f * std::max(out, fr)));
         });
     }
@@ -237,7 +254,7 @@ private:
         const float knee = j_[std::size_t(lo)].y / h_, ankle = j_[std::size_t(ft)].y / h_;
         const bool pants = longPants();
         float upperAdd = 0.0f, lowerAdd = 0.0f;
-        if (pants) upperAdd = look_.bottom == Bottom::Jeans ? 0.006f : 0.012f, lowerAdd = upperAdd + 0.006f;
+        if (pants) upperAdd = look_.bottom == Bottom::Jeans ? 0.011f : 0.014f, lowerAdd = upperAdd + 0.006f;
         if (look_.bottom == Bottom::Shorts && look_.top != Top::Dress) upperAdd = 0.015f;
         struct L {
             float y, ra, rb, z;
@@ -270,7 +287,10 @@ private:
         }, false, false, 2.0f, [this, hem, knee_, pants](glm::vec3 c, float t, float) {                                  
             const float y = c.y / h_, fr = std::max(0.0f, -std::sin(t)), bk = std::max(0.0f, std::sin(t));
             const float cloth = y > hem ? (pants ? 0.4f : 0.7f) : 1.0f;
-            return 1.0f + cloth * (0.07f * lump(y, 0.43f, 0.06f) * fr + 0.04f * lump(y, 0.45f, 0.05f) * bk +
+            const float crease=y+.011f*std::cos(t)+.005f*std::sin(3*t);
+            const float folds=pants ? .092f*lump(crease,knee_+.022f,.012f)+.071f*lump(crease,knee_-.02f,.011f)
+                +.12f*lump(crease,.093f,.014f)+.056f*lump(crease,.13f,.01f) : 0.f;
+            return 1.f + folds + cloth * (0.07f * lump(y, 0.43f, 0.06f) * fr + 0.04f * lump(y, 0.45f, 0.05f) * bk +
                                    0.06f * lump(y, knee_ + 0.008f, 0.014f) * fr * fr + 0.12f * lump(y, 0.215f, 0.04f) * bk);
         });
     }
@@ -301,47 +321,60 @@ private:
         const bool dress = look_.top == Top::Dress;
         const float knee = j_[bone::LowerLegL].y / h_;
         const float hem = dress ? knee + 0.02f : knee + 0.06f;
-        std::vector<SkinBuilder::Station> st;
-        for (float f : {0.6f, 0.54f, 0.47f, (0.47f + hem) * 0.5f, hem}) {
-            const Profile p = profile(std::max(f, 0.5f));
-            const float flare = std::max(0.0f, 0.5f - f) / (0.5f - hem);
-            const float ra = std::max(p.rx, 0.17f * s_ * g_) + 0.012f + 0.05f * s_ * flare;
-            const float rb = std::max(p.rz, 0.11f * s_ * g_) + 0.012f + 0.06f * s_ * flare;
-            Bind bb = bind(bone::Hips);
-            if (f < 0.5f) {                                         
-                const float w = 0.3f * flare;
-                bb = {glm::u8vec4(bone::Hips, bone::UpperLegL, bone::UpperLegR, 0), {1.0f - 2.0f * w, w, w, 0.0f}};
-            }
-            st.push_back({{0.0f, f * h_, p.z}, ra, rb, bb});
-        }
-        b_.tube(st, kX, kZ, 24, [&](glm::vec3, float) { return bottom(); }, false, false, 2.2f);
+        // Follow each advancing thigh independently and blend across the
+        // centre pleat. The waistband follows the torso above the hips.
+        b_.surface([&](float u,float v) {
+            const float f=glm::mix(.583f,hem,v), t=6.2831853f*u;
+            const Profile p=profile(std::max(f,.5f));
+            const float flare=std::max(0.f,.5f-f)/(.5f-hem);
+            const float fold=1.f+.048f*flare*std::cos(10*t+.3f*std::sin(3*t));
+            const float ra=p.rx+.022f+.048f*s_*flare;
+            const float rb=p.rz+.021f+.075f*s_*flare;
+            return glm::vec3(ra*fold*std::cos(t),f*h_,p.z+rb*fold*std::sin(t));
+        },b_.detail>1 ? 64 : 24,b_.detail>1 ? 15 : 5,{0,.48f*h_,0},bottom(),[&](glm::vec3 p) {
+            const float f=p.y/h_;
+            if (f>.52f) return torsoBind(p.y);
+            const float right=glm::smoothstep(-.095f*s_,.095f*s_,p.x);
+            const float duty=.88f*glm::smoothstep(0.f,.115f,.52f-f);
+            return mix(bind(bone::Hips),bind(bone::UpperLegL,bone::UpperLegR,right),duty);
+        });
     }
 
     void details() {
         const glm::vec3 n = j_[bone::Neck];
-        const float r = (female_ ? 0.047f : 0.055f) * s_ * std::sqrt(g_);
+        const float r = (female_ ? 0.043f : 0.049f) * s_ * std::sqrt(g_);
         const bool collar = look_.top == Top::Polo || look_.top == Top::Flannel || look_.top == Top::Blazer ||
                             look_.top == Top::TrackJacket;
         if (collar) {
             const Paint c = look_.top == Top::Blazer ? accent() : top();
-            const float tall = look_.top == Top::TrackJacket ? 0.045f : 0.03f;
+            const float tall = look_.top == Top::TrackJacket ? .070f : .059f;
             b_.tube({{{0.0f, 0.828f * h_, n.z}, r + 0.016f, r * 0.92f + 0.016f, torsoBind(0.828f * h_)},
                      {{0.0f, 0.828f * h_ + tall * s_, n.z}, r + 0.01f, r * 0.92f + 0.01f, bind(bone::Neck)}},
                     kX, kZ, 14, [c](glm::vec3, float) { return c; }, false, false);
+        }
+        if (b_.detail>1 && (look_.top==Top::Flannel || look_.top==Top::Polo)) {
+            const Paint fold{look_.topColor*1.28f,Material::Cloth};
+            for (float side : {-1.f,1.f})
+                b_.surface([&](float u,float v) {
+                    const float x=glm::mix(.006f+.06f*u,.061f,v);
+                    const float y=glm::mix(.855f-.007f*u,.789f,v);
+                    const float z=glm::mix(-.058f+.021f*u,-.122f,v)-.012f*std::sin(3.14f*v);
+                    return glm::vec3(side*x*s_*g_,y*h_,z*s_*g_);
+                },6,8,n,fold,[&](glm::vec3 p){return torsoBind(p.y);},true);
         }
         const bool buttons = look_.top == Top::Flannel || look_.top == Top::Polo || look_.top == Top::Blouse;
         if (buttons) {
             const float from = look_.top == Top::Polo ? 0.76f : 0.62f;
             for (float f = from; f < 0.815f; f += 0.04f) {
                 const Profile p = profile(f);
-                b_.box({0.0f, f * h_, p.z - p.rz - 0.002f}, {0.006f, 0.006f, 0.003f}, glm::mat3(1.0f),
+                b_.ellipsoid({0,f*h_,p.z-p.rz-.012f},{.0055f,.0055f,.003f},8,4,
                        {{0.85f, 0.82f, 0.75f}, Material::TrimPaint}, torsoBind(f * h_));
             }
         }
         if (look_.top == Top::Blazer)                                 
             for (float f : {0.61f, 0.65f}) {
                 const Profile p = profile(f);
-                b_.box({0.0f, f * h_, p.z - p.rz - 0.002f}, {0.008f, 0.008f, 0.003f}, glm::mat3(1.0f),
+                b_.box({0.0f, f * h_, p.z - p.rz - .011f}, {0.008f, 0.008f, 0.003f}, glm::mat3(1.0f),
                        {look_.topColor * 0.5f, Material::CarPaint}, torsoBind(f * h_));
             }
     }

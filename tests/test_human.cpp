@@ -193,19 +193,47 @@ float rayHit(const std::vector<anim::SkinVertex>& m, glm::vec3 o, glm::vec3 d, M
 TEST_CASE("human face up close: both eyes stand out of the skin alike (the face sculpted on both halves)") {
     for (std::uint64_t seed : {1u, 2u}) {
         const anim::Look look = anim::randomLook(seed, seed % 2 ? anim::Sex::Female : anim::Sex::Male);
-        const std::vector<anim::SkinVertex> m = anim::humanMesh(look, 3);
-        float skin[2], white[2];
-        for (int side = 0; side < 2; ++side) {
-            glm::vec3 c(0.0f);
-            int n = 0;
-            for (const anim::SkinVertex& v : m)
-                if (v.material == Material::Glass && v.pos.y > 0.8f * look.build.height && (v.pos.x > 0.0f) == (side == 1)) c += v.pos, ++n;
-            REQUIRE(n > 0);
-            c /= float(n);
-            skin[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::Skin);
-            white[side] = rayHit(m, c, {0.0f, 0.0f, -1.0f}, Material::TrimPaint);
-            CHECK(skin[side] < white[side]);                                               
+        for (int detail : {1,3}) {
+            const auto m=anim::humanMesh(look,detail);
+            const float scale=look.build.height/1.8f;
+            float depth[2]{};
+            for (int side=0;side<2;++side) {
+                const float sign=side ? 1.f : -1.f;
+                const float x=sign*scale*(look.build.sex==anim::Sex::Female ? .028f : .03f);
+                const glm::vec3 origin{x,.935f*look.build.height+.008f*scale,-.25f};
+                const glm::vec3 dir{0,0,1};
+                const float iris=rayHit(m,origin,dir,Material::Glass);
+                const float white=rayHit(m,origin,dir,Material::TrimPaint);
+                depth[side]=rayHit(m,origin,dir,Material::Skin);
+                CHECK(iris<white);
+                CHECK(white<depth[side]);
+                CHECK(depth[side]<.25f);
+                // Both corners of the visible opening span at least 22 mm.
+                for (float dx : {-.011f,.011f}) {
+                    auto corner=origin+glm::vec3(dx*scale,0,0);
+                    CHECK(rayHit(m,corner,dir,Material::TrimPaint)<rayHit(m,corner,dir,Material::Skin));
+                }
+            }
+            CHECK(depth[0]==doctest::Approx(depth[1]).epsilon(.01));
         }
-        CHECK(skin[0] == doctest::Approx(skin[1]).epsilon(0.05));
+    }
+}
+
+TEST_CASE("weight transfer, wrist follow-through and idle glances keep a seamless loop") {
+    const auto rig=anim::humanRig({anim::Sex::Male,1.8f,1.f});
+    for (const char* name : {"Idle","Walking","Running"}) {
+        const auto& clip=rig.clips[std::size_t(rig.clip(name))];
+        auto first=sampled(rig,name,0);
+        auto last=anim::restPose(rig);
+        anim::sample(clip,clip.duration,false,last);
+        float excursion=0;
+        const int node=clip.name=="Idle" ? anim::bone::Head : anim::bone::HandR;
+        for (int k=1;k<24;++k) {
+            const auto pose=sampled(rig,name,clip.duration*k/24.f);
+            excursion=std::max(excursion,glm::angle(pose[node].r*glm::inverse(first[node].r)));
+        }
+        CHECK(excursion>.10f);
+        for (int j=0;j<anim::bone::Count;++j)
+            CHECK(glm::distance(at(rig,first,j),at(rig,last,j))<.0001f);
     }
 }

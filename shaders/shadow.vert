@@ -13,6 +13,7 @@ layout(location = 7) in vec4 iTintScale;
 #endif
 #ifdef PBR_GPU_SKIN
 #include "skin.glsl"
+#include "packed_normal.glsl"
 #endif
 
 #include "bend.glsl"
@@ -35,7 +36,7 @@ void main() {
     vFade = uFade;
     #ifdef PBR_GPU_SKIN
     if (skinned()) {
-        vec3 n = vec3(0.0, 1.0, 0.0);
+        vec3 n = octNormal(aNormalMaterial);
         skin(pos, n, aMaterial == 20u);
     }
     #endif
