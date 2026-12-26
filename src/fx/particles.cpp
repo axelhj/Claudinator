@@ -47,6 +47,21 @@ void Particles::burst(glm::dvec3 at) {
     for (int i = 0; i < 40; ++i) add(Kind::Smoke, 6.0f, 2.5f, 2.0f, 1.4f, 7.0f, 0.12f);               
 }
 
+void Particles::flameJet(glm::dvec3 at, glm::vec3 dir, float reach) {
+    // Overlap expanding volumes along the central ray. Fewer samples are
+    // needed at the wide end, where their footprints already overlap.
+    for (float d=.04f; d<reach && p_.size()<kMax;) {
+        const float span=.39f+.19f*d;
+        const glm::vec3 swirl(rng_.uniform(-1,1),rng_.uniform(-.3f,1.f),rng_.uniform(-1,1));
+        const auto drift=swirl*(span*.095f);
+        const float life=.15f+.014f*d;
+        const float speed=std::min(5.f,(reach-d)/life);
+        p_.push_back({at+glm::dvec3(dir*d+drift),dir*speed+swirl*(.4f+.05f*d),0.f,
+                      life,span,span*1.35f,1.f-.028f*d,Kind::Jet,rng_.uniform(0,6.28f)});
+        d+=span*.46f;
+    }
+}
+
 void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
     for (int i = 0; i < 8 && p_.size() < kMax; ++i) {
         const float offset = reach * rng_.uniform(0.0f, 1.0f);
@@ -93,7 +108,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
             continue;
         }
                                                                                       
-        const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : 1.5f;
+        const float drag = p.kind == Kind::Smoke ? 0.8f : 0.4f, lift = p.kind == Kind::Smoke ? 0.35f : p.kind == Kind::Jet ? 8.f : 1.5f;
         p.vel += (w - p.vel) * std::min(drag * dt, 1.0f) * glm::vec3(1.0f, 0.5f, 1.0f) + glm::vec3(0.0f, lift * dt, 0.0f);
         p.pos += glm::dvec3(p.vel * dt);
         p.size = std::max(p.size + p.grow * dt, 0.05f);

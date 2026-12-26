@@ -130,6 +130,7 @@ public:
     bool onFoot() const { return player_ && !spawnPending_ && !cars_.driving() && !flying() && !boating() && !riding() && !down(); }
     bool shoot(const Camera& camera, bool held = false);
     void trigger(bool held) { trigger_ = held; }
+    void equipFlamethrower() { inventory_.receive(weapons::Id::Flame); equipped_ = true; }
     void selectWeapon(int group) { if (onFoot() && inventory_.select(group)) equipped_ = true; }
     void cycleWeapon(int direction) { if (onFoot() && inventory_.cycle(direction)) equipped_ = true; }
     const weapons::Inventory& inventory() const { return inventory_; }
@@ -222,7 +223,7 @@ private:
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
     void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
-    void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
+    void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central);
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);
     void rocketBurst(glm::vec3 at);

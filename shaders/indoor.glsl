@@ -37,6 +37,7 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
 
                                                                                        
 vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
+    if (material == 28u) return tint * 2.5;
 
 
     if (material == 9u || material == 25u) {

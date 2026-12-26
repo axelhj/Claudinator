@@ -89,7 +89,8 @@ void Renderer::Backend::updateEffects(const Camera& camera, double seconds) {
         const auto i = entry.second;
         const auto& particle = particles[i];
         vertices.push_back({{glm::vec3(particle.pos - eye), particle.size},
-                            {float(particle.kind), particle.fade(), particle.shade, float(i % 97) * 0.37f}});
+                            {float(particle.kind), particle.fade(), particle.shade,
+                             particle.kind == fx::Kind::Jet ? particle.phase : float(i % 97) * 0.37f}});
     }
     particleCount = static_cast<std::uint32_t>(sorted.size());
     if (vertices.empty()) return;

@@ -65,17 +65,17 @@ bool Play::fire(glm::vec3 from, glm::vec3 dir, bool held) {
     Rng spread(rng::hash(plan_.seed(), shots_, int(lastWeapon_)));
     for (int i = 0; i < spec.rays; ++i) {
         const glm::vec3 ray = weapons::spreadRay(dir, spec.spread, spread);
-        strike(from, flame && i == 0 ? dir : ray, spec, flame);
+        strike(from, flame && i == 0 ? dir : ray, spec, flame, i == 0);
     }
     return true;
 }
 
-void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
+void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame, bool central) {
     JPH::BodyID id;
     glm::vec3 point;
     const bool any = world_.castRay(from, dir, spec.range, id, point);
     const float range = any ? glm::distance(from, point) : spec.range;
-    if (flame && range > 0.6f) particles_.stream(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
+    if (flame && central && range > 0.6f) particles_.flameJet(glm::dvec3(from + dir * 0.6f), dir, range - 0.6f);
     if (!flame && spec.group > 1) {
         const auto tyre = planes_.wheelOnRay(from, dir, range);
         std::vector<phys::Vehicle*> vs;

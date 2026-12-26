@@ -137,6 +137,15 @@ void reserveParking(std::vector<Plot>& plots, const terrain::Island& land, const
         if (!chosen || p.size.x * p.size.y > chosen->size.x * chosen->size.y) chosen = &p;
     }
     for (const auto& [key, p] : garages) p->parking = ParkingUse::Garage;
+    std::unordered_map<std::uint64_t, Plot*> malls;
+    for (auto& p : plots) {
+        if (p.zone != grid::Zone::Office || p.size.x < 48. || p.size.y < 42. ||
+            p.parking != ParkingUse::None || !usable(land,p)) continue;
+        const auto tile = glm::ivec2(glm::floor(p.centre/2100.));
+        auto& best = malls[grid::pack(tile.x,tile.y)];
+        if (!best || p.size.x*p.size.y > best->size.x*best->size.y) best = &p;
+    }
+    for (auto& [key, p] : malls) p->site = PublicSite::Mall;
     if (roads) for (auto& plot : plots)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, *roads)) plot.parking = ParkingUse::None;
 }

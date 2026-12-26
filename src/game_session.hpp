@@ -123,13 +123,13 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             break;
         }
     }
-    if (name == "parking" || name == "station-parking" || name == "garage" || name == "garage-deck") {
+    if (name == "mall" || name == "parking" || name == "station-parking" || name == "garage" || name == "garage-deck") {
         const town::Plot* lot = nullptr;
         double best = 1e18;
         for (const auto& plot : game.world.plan().plots()) {
             const auto need = name == "parking" ? town::ParkingUse::Surface
                             : name == "station-parking" ? town::ParkingUse::Station : town::ParkingUse::Garage;
-            if (plot.parking != need) continue;
+            if (name == "mall" ? plot.site != town::PublicSite::Mall : plot.parking != need) continue;
             const double d = glm::dot(plot.centre, plot.centre);
             if (d < best) best = d, lot = &plot;
         }
@@ -366,8 +366,11 @@ inline void demoCarHit(Play& play, float yaw) {
     play.hurtPlayer(.73f);
     play.knockPlayer({std::sin(yaw) * 7.0f, 3.0f, -std::cos(yaw) * 7.0f});
 }
-inline void updateTrigger(Play& play, const Camera& camera, bool captured) {
-    const bool held = captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK);
+inline void updateTrigger(Play& play, const Camera& camera, bool captured, bool aimOn, std::string_view action) {
+    const bool scripted = action == "flame";
+    if (scripted && !play.inventory().owns(weapons::Id::Flame)) play.equipFlamethrower();
+    play.setAiming((captured && aimOn) || action == "aim" || action == "shoot" || scripted);
+    const bool held = scripted || (captured && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK));
     play.trigger(held);
     if (held) play.shoot(camera, true);
 }

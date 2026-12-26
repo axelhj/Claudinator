@@ -9,6 +9,7 @@
 layout(location = 2) in vec2 vUv;
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 9) flat in vec4 vInfo;
+layout(location = 10) flat in float vRadius;
 layout(binding = 5) uniform sampler2D uSceneDepth;
 layout(location = 0) out vec4 fragColor;
 
@@ -18,6 +19,28 @@ float viewDistance(float depth) {
 }
 
 void main() {
+    if (vInfo.x > 3.5) {
+        float r2 = dot(vUv,vUv);
+        if (r2 >= 1.0) discard;
+        float age = vInfo.y;
+        vec2 flow = vUv * 2.25 + vec2(vInfo.w + age, -2.7 * age);
+        float curl = periodicNoise(flow,ivec2(64),17);
+        float detail = periodicNoise(flow * 2.6 + vec2(curl,age*3.0),ivec2(64),23);
+        float field = 0.72 - r2 + .76 * (curl - .5) + .38 * (detail - .5);
+        // Integrate the visible chord of the turbulent plume up to scene depth.
+        float chord = sqrt(max(0.0,field)) * vRadius;
+        float scene = viewDistance(texelFetch(uSceneDepth,ivec2(gl_FragCoord.xy),0).r);
+        float here = viewDistance(gl_FragCoord.z);
+        float lengthInside = clamp(scene - here + chord,0.0,2.0 * chord);
+        float density = lengthInside / vRadius * smoothstep(.05,.4,field)
+                      * (1.0-smoothstep(.25,1.0,age)) * smoothstep(.25,.95,here);
+        float heat = clamp(vInfo.z + .42 * (detail-.5) - .55*age - .45*r2,0.0,1.0);
+        vec3 fire = mix(vec3(.65,.025,.002),vec3(3.2,.43,.018),smoothstep(.0,.54,heat));
+        fire = mix(fire,vec3(6.8,4.6,1.45),smoothstep(.46,1.0,heat));
+        float alpha = 1.0 - exp(-.48*density);
+        fragColor = vec4(fire*alpha,alpha);
+        return;
+    }
     if (vInfo.x > 2.5) {
 
         float edge = .35 * (1.0 - vUv.y) - abs(vUv.x + .21 * vUv.y);

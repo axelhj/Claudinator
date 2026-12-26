@@ -13,7 +13,7 @@
 
 namespace fx {
 
-enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass };
+enum class Kind : std::uint8_t { Smoke, Fire, Impact, Glass, Jet };
 
 struct Particle {
     glm::dvec3 pos{0.0};
@@ -22,6 +22,7 @@ struct Particle {
     float size = 0.5f, grow = 0.0f;                      
     float shade = 1.0f;                                                                   
     Kind kind = Kind::Smoke;
+    float phase = 0.f;
     float fade() const { return age / life; }           
 };
 
@@ -44,6 +45,7 @@ public:
     void burst(glm::dvec3 at);
     void shatter(glm::dvec3 at, glm::vec3 dir);
     void impact(glm::dvec3 at, glm::vec3 dir);
+    void flameJet(glm::dvec3 at, glm::vec3 dir, float reach);
     void stream(glm::dvec3 at, glm::vec3 dir, float reach);
     const std::vector<Particle>& all() const { return p_; }
     void clear() { p_.clear(), carry_.clear(); }

@@ -67,3 +67,20 @@ TEST_CASE("particles: the same seed and steps give the same particles; frame rat
     for (std::size_t i = 0; i < a.all().size(); ++i) CHECK(a.all()[i].pos == b.all()[i].pos);
     CHECK(std::abs(int(a.all().size()) - int(c.all().size())) <= 2);
 }
+
+TEST_CASE("flamethrower volumes overlap from muzzle to target and cool after release") {
+    Particles p(13);
+    p.flameJet({0.,0.,0.},{0,0,1},17.f);
+    REQUIRE(p.all().size()>8);
+    double end=0.;
+    for (const auto& q : p.all()) {
+        CHECK(q.kind==Kind::Jet);
+        CHECK(q.pos.z-.5*q.size<end);
+        end=q.pos.z+.5*q.size;
+    }
+    CHECK(end>16.);
+    p.update({}, {},.12f);
+    CHECK(p.all().back().vel.y>0);
+    p.update({}, {},.4f);
+    CHECK(p.all().empty());
+}

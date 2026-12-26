@@ -19,12 +19,8 @@ void plantPublicSpace(Context& c,const town::Plot& p) {
         c.put(model,onPlot(p,{x,z}),r,scale);
     };
     if (p.site==Site::Mall) {
-        const double edge=(h.x-3.-.46*(h.y-3.))*.66;
-        for (double x : {-edge,edge})
-            for (double z=-h.y*.29;z<h.y*.78;z+=9.) {
-                plant(Model::PalmB,x,z,.98f);
-                if (c.bushes) plant(Model::AzaleaA,x+.84,z,.95f);
-            }
+        for (double side : {-1.,1.})
+            for (double x=8.; x<h.x-2.; x+=9.) plant(Model::PalmB,x*side,h.y-2.8,.94f);
     } else if (p.site==Site::Garden) {
         for (double x=5.;x<h.x-2.;x+=7.) for (double z=5.;z<h.y-2.;z+=7.)
             for (double a : {-1.,1.}) for (double b : {-1.,1.}) {

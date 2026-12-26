@@ -1,4 +1,5 @@
 #include "gen/public_space.hpp"
+#include "gen/interior.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/road_mesh.hpp"
 #include <algorithm>
@@ -78,62 +79,79 @@ void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod) {
 
 
 void shoppingCentre(MeshBuilder& m,const town::Plot& p,float h,int lod) {
-    const glm::vec2 half(p.size*.5-3.);
-    const float x=half.x,z=half.y,depth=.46f*z;
-    const auto wing=[&](glm::vec2 lo,glm::vec2 hi,int face,int index) {
-        const auto centre=(lo+hi)*.5f,extent=(hi-lo)*.5f;
-        const float height=index ? 10.8f : 15.f;
-        m.surface=stone;
-        m.box({centre.x,h+height*.5f-2.5f,centre.y},{extent.x,height*.5f+2.5f,extent.y},kNoBottom);
-        m.surface=copper;
-        m.trimBand(lo,hi,h+height-.82f,h+height,.58f);
-        m.surface=iron;
-        m.trimBand(lo,hi,h+5.f,h+5.34f,1.12f);
-        m.surface={Material::Glass,{.19f,.44f,.53f}};
-        m.box({centre.x,h+height+.61f,centre.y},{extent.x*.71f,.61f,extent.y*.37f},kNoBottom);
-        const auto w=footprintWalls(lo,hi,h)[face];
-        const float width=w.width;
-        for (int k=0;k<2;++k) {
-            const float bottom=k ? 5.38f : -2.f;
-            const float top=k ? 9.4f : 4.65f;
-            m.surface={Material::Glass,{.22f,.53f,.62f}};
-            m.block(w.frame,{{.3f,bottom},{width-.3f,top}},0,.14f);
-            if (lod==2) continue;
-            m.surface=chalk;
-            for (float j=.6f;j<width-.3f;j+=3.8f)
-                m.block(w.frame,{{j-.13f,bottom},{j+.13f,top}},.13f,.29f);
-        }
-        if (lod<2) {
-            FacadeSpec f;
-            f.frenchBalconies=true;
-            f.groundHeight=5.f;
-            f.bay=3.8f;
-            Wall front=w;
-            front.frame.origin+=front.frame.out*.31f;
-            shopfront(m,front,f,rng::hash(p.seed,index),lod);
-        }
+    const float x=float(p.size.x*.5)-2.f, z=float(p.size.y*.5)-6.f;
+    const float aisle=std::min(x*.48f,13.f), span=x-aisle;
+    const Surface glass{Material::Glass,{.32f,.64f,.72f}};
+    const Surface light{Material::Lamp,{1.f,.87f,.62f}};
+    const auto box=[&](Surface s,float u,float y,float v,float a,float b,float c) {
+        m.surface=s;
+        m.windowId=kIndoorSurface;
+        m.box({u,h+y,v},{a,b,c});
+        m.windowId=0;
     };
-    wing({-x,-z},{x,-z+depth},0,0);
-    wing({-x,-z+depth+.9f},{-x+depth,z-4},1,1);
-    wing({x-depth,-z+depth+.9f},{x,z-4},3,2);
-    fountain(m,h,lod);
-    if (lod<2) for (float sign : {-1.f,1.f}) {
-        for (float v=-9;v<z-8;v+=6.f)
-            outdoorCafe(m,sign*(x-depth)*.43f,h,v,lod);
-        for (float u=6;u<x-depth-6;u+=6.f)
-            marketStall(m,sign*u,h,-z+depth+7.f,int(u/6),lod);
-        for (float v=7;v<z-5;v+=8.f)
-            bench(m,{sign*5.4f,h,v},{-sign,0},lod);
+    box(stone,0,-2.55f,0,x,2.5f,z);
+    box({Material::FloorTile,{.91f,.86f,.75f}},0,-.04f,0,x,.04f,z);
+    box(stone,0,3.8f,-z,x,3.8f,.17f);
+    box(glass,0,6.1f,z,x,1.5f,.14f);
+    box(copper,0,4.45f,z,x,.18f,.54f);
+    box(iron,0,3.91f,z+1.f,5.6f,.13f,1.7f);
+    box(glass,0,7.7f,0,aisle,.09f,z);
+    const int bays=std::max(3,int(std::round(2*z/9.f)));
+    const float pitch=2*z/bays;
+    for (float side : {-1.f,1.f}) {
+        const float u=side*(x+aisle)*.5f;
+        box(stone,side*x,3.8f,0,.18f,3.8f,z);
+        box(chalk,u,7.6f,0,span*.5f,.21f,z);
+        box(stone,u,2.16f,z,span*.5f,2.16f,.2f);
+        box(glass,side*(aisle+2.6f)*.5f,2.13f,z,(aisle-2.6f)*.5f,2.13f,.13f);
+        box(iron,side*2.6f,2.14f,z,.13f,2.14f,.22f);
+        box(chalk,side*aisle,6.f,0,.27f,1.6f,z);
+        box(copper,side*aisle,4.64f,0,.42f,.12f,z);
+        if (lod>=2) continue;
+        box(light,side*(aisle-.32f),4.8f,0,.04f,.05f,z);
+        box({Material::FloorTile,{.43f,.64f,.67f}},side*(aisle-2.f),.006f,0,.46f,.006f,z);
+        for (int i=0;i<bays;++i) {
+            const float edge=-z+i*pitch, v=edge+.5f*pitch;
+            box(stone,u,3.8f,edge,span*.5f,3.8f,.12f);
+            box(iron,side*aisle,2.2f,edge,.24f,2.2f,.24f);
+            for (float sign : {-1.f,1.f}) {
+                box(glass,side*aisle,1.92f,v+sign*(pitch+3.f)*.25f,.07f,1.92f,(pitch-3.f)*.25f);
+                box(iron,side*aisle,1.95f,v+sign*1.5f,.1f,1.95f,.065f);
+            }
+            FacadeSpec f;
+            f.frenchBalconies=p.size.x>80.;
+            f.groundHeight=4.7f;
+            f.bay=pitch*.5f;
+            const auto front=footprintWalls({u-span*.5f,edge},{u+span*.5f,edge+pitch},h)[side>0 ? 3 : 1];
+            shopfront(m,front,f,rng::hash(p.seed,i,side>0),1);
+            box(light,u,7.32f,v,span*.38f,.06f,.23f);
+            if (lod) continue;
+            const auto tint = i%2 ? copper : Surface{Material::TrimPaint,{.12f,.37f,.33f}};
+            box(tint,side*(aisle+4.f),.48f,v-1.6f,1.7f,.48f,.65f);
+            box(chalk,side*(aisle+4.f),1.f,v-1.6f,1.8f,.05f,.75f);
+            for (int shelf=0;shelf<4;++shelf) {
+                box(iron,u,.45f+shelf*.54f,edge+.62f,span*.33f,.048f,.45f);
+                for (int j=-3;j<=3;++j)
+                    box((j+shelf)%2 ? chalk : tint,u+j*span*.085f,.66f+shelf*.54f,edge+.6f,span*.034f,.16f,.28f);
+            }
+        }
+        if (!lod) for (float v=7;v<z-3;v+=8)
+            bench(m,{side*5.4f,h,v},{-side,0},lod);
     }
-    m.surface=iron;
-    for (float side : {-1.f,1.f}) for (float v=-z+depth+2.f;v<z-4;v+=8.f)
-        m.box({side*(x-depth-3.1f),h+3.f,v},{.18f,8.f,.18f},kNoBottom);
-    m.surface=chalk;
-    for (float side : {-1.f,1.f})
-        m.box({side*(x-depth-1.6f),h+10.98f,depth*.5f-2},{2.f,.18f,z-depth*.5f-2.f});
+    if (lod<2) {
+        for (int i=0;i<=bays*2;++i) {
+            const float v=-z+i*pitch*.5f;
+            box(iron,0,7.48f,v,aisle,.14f,.09f);
+            for (float s : {-1.f,1.f}) {
+                box(iron,s*aisle*.42f,6.93f,v,.025f,.44f,.025f);
+                box(light,s*aisle*.42f,6.43f,v,.46f,.10f,.20f);
+            }
+        }
+        for (int i=-2;i<=2;++i) box(iron,i*aisle*.4f,7.56f,0,.06f,.08f,z);
+        fountain(m,h,lod);
+        if (z>17.f) for (float sign : {-1.f,1.f}) marketStall(m,sign*5.7f,h,-10.f,int(sign),lod);
+    }
 }
-
-
 
 void arena(MeshBuilder& m,glm::vec2 half,float y,int lod) {
     const float x=half.x*.65f,z=half.y*.61f;
@@ -235,7 +253,14 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
         m.quad(a,b,c,d,uv(a),uv(b),uv(c),uv(d));
     }
     if (p.site==Site::Arena) arena(m,half,high+.05f,lod);
-    else if (p.site==Site::Mall) shoppingCentre(m,p,height(0,0),lod);
+    else if (p.site==Site::Mall) {
+        const float floor=high+.06f;
+        shoppingCentre(m,p,floor,lod);
+        const float z=half.y-6.f;
+        m.surface=stone;
+        m.quad({-3.5f,floor,z},{-3.5f,height(-3.5f,half.y),half.y},
+               {3.5f,height(3.5f,half.y),half.y},{3.5f,floor,z},{0,0},{0,6},{7,6},{7,0});
+    }
     else {
         if (p.site==Site::Plaza) {
             const bool market=half.x<20 && p.seed%2;

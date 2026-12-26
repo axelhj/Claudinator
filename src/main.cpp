@@ -248,8 +248,7 @@ bool run(const Options& opt) {
             phys::PlayerInput in = game->lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw);
             scriptedWalk(opt, camera, in, acted);
             if (play.driving() || play.flying() || play.boating() || play.down()) aimOn = false;
-            play.setAiming((captured && aimOn) || opt.act == "aim" || opt.act == "shoot");
-            updateTrigger(play, camera, captured);
+            updateTrigger(play, camera, captured, aimOn, opt.act);
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 demoCarHit(play, camera.yaw);

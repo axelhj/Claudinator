@@ -155,6 +155,20 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     p.crown = cu < 0.3f ? Crown::Flat : cu < 0.5f ? Crown::Spire : cu < 0.7f ? Crown::Pyramid
               : cu < 0.85f ? Crown::Stepped : Crown::Mast;
     p.crownHeight = r.uniform(5.0f, 16.0f);
+    const auto rank = rng::hash(seed,0x71E5);
+    const bool tall = narrow >= 20.f && rank % 100 < (narrow >= 40.f ? 14 : 36);
+    if (!tall) {
+        const int levels = 6 + int((rank >> 16) % 7);
+        p.floors = levels - (p.podium ? pf.floors : 0);
+        p.tiers = p.floors >= 7 && form == 1 ? 2 : 1;
+        p.towerInset = std::min(p.towerInset, 1.3f);
+        p.crown = form == 4 ? Crown::Stepped : Crown::Flat;
+        p.crownHeight = 3.f;
+    } else {
+        p.towerInset = std::min(p.towerInset, (narrow - 20.f) * .5f);
+        if (p.towerInset < .7f) p.podium = false, p.towerInset = 0.f;
+        p.floors = std::clamp(p.floors, 16, int((narrow-2.f*p.towerInset)*1.5f));
+    }
     return p;
 }
 
@@ -171,7 +185,7 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
     }
                                                                                           
     int tiers = 1;
-    for (Footprint f = tb.inset(p.setback); tiers < p.tiers && std::min(f.size().x, f.size().y) >= kMinTower;
+    for (Footprint f = tb.inset(p.setback); tiers < p.tiers && std::min(f.size().x, f.size().y) >= (p.floors >= 16 ? 20.f : kMinTower);
          f = f.inset(p.setback))
         ++tiers;
     static constexpr float kShare[3] = {0.6f, 0.25f, 0.15f};
