@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace terrain {
 
@@ -16,6 +17,11 @@ struct Massif {
     static constexpr double kReach = 6200.0;
     glm::dvec2 summit{}, valley{}, axis{1.0, 0.0};
     bool placed = false;
+    static constexpr int kSamples = 257;
+    static constexpr double kPitch = 38.;
+    std::vector<float> incision{};
+    void erode(std::uint64_t seed);
+    double cutAt(glm::dvec2 local) const;
 
                                                                          
     bool reserves(glm::dvec2 at, double margin = 0.0) const {
@@ -64,7 +70,7 @@ struct Massif {
             const double ledge = glm::smoothstep(80., 340., rock) * (1. - glm::smoothstep(370., 520., rock));
             rock += ledge * 95. * glm::smoothstep(.2, .8, spur);
         }
-        return rock + skirt * (150.0 - 150.0 * erosion * gullies);
+        return rock + skirt * (150.0 - 150.0 * erosion * gullies) - cutAt(p);
     }
 };
 

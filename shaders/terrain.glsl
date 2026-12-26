@@ -127,15 +127,19 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                         
                                                                                                 
     float n4 = terrainNoise(r4 * world / 25.0 + 17.0, noiseSpan / 25.0);
-    float threshold = 0.33 + 0.26 * (n4 - 0.5) + 0.12 * wobble;
-    float rock = smoothstep(threshold - 0.05, threshold + 0.05, slope);
+    // Exposed rock follows long ridges and escarpments. Small colour noise
+    // should not switch entire patches of the hillside between grass and stone.
+    float mountain = smoothstep(90., 430., h);
+    float threshold = mix(.33, .235, mountain) + mix(.22, .052, mountain) * (n4-.5) + .05*wobble;
+    float transition = .055 + .085*mountain;
+    float rock = smoothstep(threshold - transition, threshold + transition, slope);
     float exposed = smoothstep(480.0, 1050.0, h + 140.0 * (n3 - 0.5));
     rock = max(rock, 0.62 * exposed * smoothstep(0.035, 0.25, slope));
                                                                                 
     rock = max(rock, smoothstep(980.0, 1310.0, h));
                                                                                              
     float edgeN = terrainNoise(r1 * world / 1.3 + 9.0, noiseSpan / 1.3) - 0.5;
-    float upland = smoothstep(300.0, 900.0, h);
+    float upland = smoothstep(160.0, 640.0, h);
     float rockEdge = rock + 0.5 * edgeN * (1.0 - smoothstep(0.1, 0.5, noiseSpan));
     rock = mix(smoothstep(0.38, 0.62, rockEdge), smoothstep(0.04, 0.96, rockEdge), upland);
 
@@ -171,7 +175,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     float c7 = luma(texture(uAlbedo, vec3(turn7 * world / 7.1 + warp, 0.0)).rgb) / mean;
     float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0 - warp.yx, 0.0)).rgb) / mean;
     grass *= pow(c7, 0.85 * faded) * pow(c23, 0.65 * faded7);
-    grass *= 1.0 + m * (0.08 + 0.1 * faded);
+    grass *= 1.0 + m * (0.08 + 0.1 * faded) * (1.-.67*mountain);
+    grass = mix(grass, luma(grass)*vec3(.92,1.05,.75), .32*mountain);
                                                                             
                                                                              
     float tussock = mix(n5, 0.5, smoothstep(0.8, 2.4, fp));
@@ -202,7 +207,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                  
     vec3 aerialPark = mix(vec3(0.046, 0.117, 0.033), vec3(0.024, 0.065, 0.028), meadowPatch);
     grass = mix(grass, aerialPark, park * smoothstep(5.0, 40.0, span));
-    float bare = smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
+    float bare = (1.-.8*mountain) * smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
     grass = mix(grass, earth, bare * (1.0 - park));
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
@@ -242,9 +247,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                        
         float face = smoothstep(0.3, 0.7, slope);
         float strata = 0.6 * terrainNoise(vec2(h / 3.2 + 1.5 * wobble, 0.5), heightSpan / 3.2) + 0.4 * terrainNoise(vec2(h / 11.0 + n3, 7.5), heightSpan / 11.0);
-        vec2 down = normalize(geomN.xz + vec2(1e-5));
-        float gully = terrainNoise(vec2(dot(world, vec2(-down.y, down.x)) / 3.5, h / 30.0) + 11.0, max(noiseSpan / 3.5, heightSpan / 30.0));
-        a.rgb *= mix(1.0, 0.7 + 0.5 * strata, face) * (1.0 - 0.35 * face * smoothstep(0.6, 0.8, gully));
+        a.rgb *= mix(1., .78 + .37*strata, face);
         a.rgb *= mix(1.05, 0.72, smoothstep(0.35, 0.9, slope));
         a.rgb *= mix(1.0, 0.68, smoothstep(1100.0, 1700.0, h));
         float rubble = smoothstep(0.25, 0.75, n0);
@@ -290,14 +293,31 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                        
                                                                            
     if (h > 50. && geomN.y < .97) {
-        float folds = terrainNoise(r3 * world / 148.,noiseSpan/148.);
-        vec2 fault = r3 * world + vec2(.37, -.19) * h;
-        float cracks = terrainNoise(fault / vec2(26., 92.) + 2. * n4, noiseSpan / 26.);
-        float rockFace = smoothstep(.064,.31,1.-geomN.y + .08 * (n3-.5)) * smoothstep(50.,210.,h);
-        float seam = smoothstep(.22,.62,cracks + .4 * (n1-.5));
-        vec3 granite = mix(vec3(.145,.153,.177), vec3(.47,.425,.364), smoothstep(.25,.78,folds));
-        granite *= (.47 + .86*n3) * (.66 + .47*seam);
-        t.albedo = mix(t.albedo, .66 * granite + .34 * t.albedo, rockFace);
+        // Fixed vertical projections stay registered when the mesh normal
+        // changes. Blend the two sides instead of rotating a world coordinate.
+        float face = smoothstep(.032,.27,1.-geomN.y) * smoothstep(50.,230.,h);
+        float span = max(noiseSpan, heightSpan);
+        vec2 axis = geomN.xz * geomN.xz;
+        float weight = axis.x / max(.001, axis.x+axis.y);
+        vec2 bend = vec2(12.*(n3-.5) + .115*h, h);
+        vec2 a = (vec2(world.y,0.)+bend)/vec2(34.,175.);
+        vec2 b = (vec2(world.x,0.)+bend)/vec2(34.,175.);
+        float folds = mix(terrainNoise(b, span/34.),terrainNoise(a, span/34.),weight);
+        float split = mix(terrainNoise(4.6*b+.8*folds,span/7.4),terrainNoise(4.6*a+.8*folds,span/7.4),weight);
+        float fine = 1.-smoothstep(2.,9.,span);
+        float flutes = smoothstep(.18,.84,folds);
+        float crack = smoothstep(.56,.93,.8*split+.2*folds) * fine;
+        // Narrow chipped faces catch light across the fall line. Roll this
+        // relief into the broad normal when the grooves are below pixel size.
+        vec3 contour = normalize(vec3(-geomN.z, 0., geomN.x));
+        float facet = .28*(folds-.5) + .43*(split-.5)*fine;
+        t.n = normalize(t.n + contour*facet*face);
+        float seam = terrainNoise(vec2(h*.075+1.5*(n3-.5), belt*4.),span/13.);
+        float patina = smoothstep(.25,.78,.62*belt+.38*meadowPatch);
+        vec3 granite = mix(vec3(.129,.147,.179), vec3(.282,.251,.217),patina);
+        granite *= (.78 + .23*flutes + .28*seam) * (1.-.31*crack);
+        t.albedo = mix(t.albedo, granite, .64*face);
+        t.occlusion *= 1.-.15*face*crack;
     }
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));

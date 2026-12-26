@@ -279,3 +279,23 @@ TEST_CASE("mainland ridge has a saddle, unequal flanks, and a continuous foothil
         CHECK(std::abs(h(5300.0, z) - h(5300.0, z + 0.01)) < 0.08);
     }
 }
+
+TEST_CASE("runoff cuts continuous branching channels into the upper massif") {
+    terrain::Island land(42);
+    land.placeMassif();
+    const auto& m=land.massif();
+    REQUIRE(m.incision.size()==std::size_t(m.kSamples*m.kSamples));
+    int channels=0;
+    for (float depth : m.incision) {
+        REQUIRE(depth>=0.f);
+        REQUIRE(depth<=92.f);
+        channels+=depth>10.f;
+    }
+    CHECK(channels>500);
+    CHECK(m.cutAt({0.,0.})==0.);
+    CHECK(m.cutAt({m.kReach,0.})==0.);
+    for (int k=-100; k<=100; ++k) {
+        const double x=k*m.kPitch;
+        CHECK(std::abs(m.cutAt({x-.001,420.})-m.cutAt({x+.001,420.})) < .01);
+    }
+}

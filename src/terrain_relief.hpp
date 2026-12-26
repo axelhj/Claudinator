@@ -45,6 +45,17 @@ private:
 
                                                                             
                                                                          
+// Tributaries diverge uphill, then converge into a shared runout.
+// local.x follows the contour, local.y runs down the face.
+inline double ravine(std::uint64_t seed, glm::dvec2 local) {
+    const double warp = 91.*noise::gradient(seed,local/glm::dvec2(850.,710.));
+    const auto uv = glm::dvec2((local.x+warp)/330.,local.y/1560.);
+    const double trunk = noise::gradient(seed+1,uv);
+    const double branch = noise::gradient(seed+2,uv*glm::dvec2(2.4,1.7));
+    const double d = std::min(std::abs(trunk),.08+std::abs(trunk+.34*branch));
+    return 1.-glm::smoothstep(.0,.32,d);
+}
+
 inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::dvec2 b,
                           double width, double scale) {
     const glm::dvec2 axis = b - a;
@@ -69,7 +80,8 @@ inline double ridgeHeight(std::uint64_t seed, glm::dvec2 p, glm::dvec2 a, glm::d
     const double bed = crest + .036 * (ribs - .55) + .05 * slow;
     const double scarp = glm::smoothstep(.36, .59, bed) * (1. - glm::smoothstep(.63, .92, bed));
     const double top = 470. + 120. * slow + 105. * ribs + 115. * scarp + 64. * std::max(0., ribs - .63);
-    return 52.0 + 29.0 * foothill + glm::smoothstep(0.002, 0.018, crest) * crest * saddle * scale * top;
+    const double cut = 53. * ravine(seed+0xA555,local) * (1.-glm::smoothstep(.65,.97,crest));
+    return 52.0 + 29.0 * foothill + glm::smoothstep(0.002, 0.018, crest) * crest * saddle * scale * (top-cut);
 }
 
 }                      

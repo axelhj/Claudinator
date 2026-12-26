@@ -307,3 +307,14 @@ TEST_CASE("continental water stays below both banks after regional relief and dr
     CHECK(maxFill == 0.);
     CHECK(cut < 85.);
 }
+
+TEST_CASE("a broad channel meets the bank continuously through the terrain grid") {
+    const terrain::RiverPoint mid{{100.,0.},20.,120.};
+    const terrain::Watershed water({{1,{{0.,0.},20.02,120.},mid},{2,mid,{{200.,0.},19.98,120.}}});
+    const auto h=[&](double z){return water.shapeGround({50.,z}, 42.);};
+    CHECK(h(120.)==doctest::Approx(20.01));
+    CHECK(h(120.01)-h(119.99)<.01);
+    CHECK(h(119.)<19.9);
+    CHECK(h(121.)>20.04);
+    CHECK(water.shapeGround({50.,120.}, 5.)==5.);
+}

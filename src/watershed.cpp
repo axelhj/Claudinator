@@ -89,7 +89,10 @@ glm::dvec2 Watershed::bankOffset(std::size_t reach, double t) const {
 
 double Watershed::channelDepth(Watercourse kind, double width, double signedBankDistance) {
     const double scale = kind == Watercourse::Wetland ? 0.32 : 1.0;
-    return scale * (0.65 + 0.045 * width) * glm::smoothstep(0.0, 0.6 * width, -signedBankDistance);
+    // A nonzero shoreline grade keeps the interpolated terrain/water
+    // intersection from following the corners of the terrain triangles.
+    const double t = glm::clamp(-signedBankDistance / (.6 * width), 0., 1.);
+    return scale * (.65 + .045 * width) * t * (2.-t);
 }
 
 std::optional<RiverSample> Watershed::sample(glm::dvec2 point) const {
@@ -103,28 +106,28 @@ std::optional<RiverSample> Watershed::sample(glm::dvec2 point) const {
 }
 
 double Watershed::shapeGround(glm::dvec2 point, double original) const {
-    double weightedBank = 0.0, sum = 0.0, influence = 0.0;
-    double wetBed = std::numeric_limits<double>::infinity();
+    double shaped = original;
+    double shelf = -1.;
     for (const auto i : reachesNear(point)) {
         const auto hit = sampleReach(reaches_[i], banks_[i], point);
         if (!hit) continue;
         const double bank = hit->signedBankDistance;
-        const double cut = std::max(0., original - hit->surface);
+        if (bank <= 0.) {
+            shaped = std::min(shaped, hit->surface - hit->depth);
+            continue;
+        }
+        const double cut = original - hit->surface;
+        if (cut <= 0.) continue;
         const double reach = std::min(kMaxBankReach, 26. + .55 * hit->halfWidth + 2. * cut);
         if (bank >= reach) continue;
-        const double blend = 1.0 - glm::smoothstep(0.0, reach, bank);
-        const double shelf = glm::smoothstep(-.36,.27,noise::gradient(0xB4A7,point/190.));
+        if (shelf < 0.) shelf = glm::smoothstep(-.36,.27,noise::gradient(0xB4A7,point/190.));
         const double grade = glm::mix(.19,.035,shelf*(1.-glm::smoothstep(8.,23.,bank)));
-        const double profile = hit->surface - hit->depth + grade * std::max(bank, 0.0);
-        if (bank <= 0.0) wetBed = std::min(wetBed, profile);
-        const double weight = blend * blend / (2.0 + std::max(bank, 0.0));
-        weightedBank += weight * profile;
-        sum += weight;
-        influence = std::max(influence, blend);
+        const double profile = hit->surface + grade*bank;
+        // The lowest cut wins continuously through a bend. Averaging the
+        // neighbouring dry banks here produced a step at the wet edge.
+        shaped = std::min(shaped, glm::mix(profile, original, glm::smoothstep(0.,reach,bank)));
     }
-    if (sum <= 0.0) return original;
-    const double shaped = std::min(wetBed, glm::mix(original, weightedBank / sum, influence));
-    return std::min(original, shaped);
+    return shaped;
 }
 
 namespace {
