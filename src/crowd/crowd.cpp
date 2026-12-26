@@ -266,7 +266,8 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const double s = double(r.uniform(1.0f, float(l.length()) - 1.0f));
         const glm::dvec2 p = l.point(s);
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
-        if (dist < kSpawnNear || dist > kSpawnFar || !loaded(p)) continue;
+        const float minimum = view && view->unrestricted() ? 6.0f : kSpawnNear;
+        if (dist < minimum || dist > kSpawnFar || !loaded(p)) continue;
         if (busy_ && r.uniform() > busy_(p)) continue;                          
         bool clear = true;
         for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
@@ -274,7 +275,7 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const auto h = walks_->height(lane, p);                                     
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 100.0f, player.y - 100.0f);
-        if (view && !view->hidden({float(p.x), y, float(p.y)}, 1.5f)) continue;
+        if (view && !view->unrestricted() && !view->hidden({float(p.x), y, float(p.y)}, 1.5f)) continue;
         add(lane, s, p, y, 1 + int(r.below(std::uint32_t(People::kVariants - 1))));
         return;
     }

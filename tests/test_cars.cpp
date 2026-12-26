@@ -11,6 +11,10 @@
 #include <doctest.h>
 
 #include "cars.hpp"
+#include "play.hpp"
+
+#include <chrono>
+#include <thread>
 
 #include <algorithm>
 #include <cmath>
@@ -217,4 +221,68 @@ TEST_CASE("parking slots on different decks remain independent") {
     CHECK(cars.drivenId() != first);
     REQUIRE(cars.hidden().size() == 2);
     CHECK(cars.hidden().back().y == doctest::Approx(3.35));
+}
+
+TEST_CASE("downtown grid streets have visible kerb parking on the wide roads") {
+    const auto& plan = plan42();
+    int parked = 0;
+    for (const grid::CellCoord cell : {grid::CellCoord{0, 0}, {-1, 0}, {0, -1}, {-1, -1}}) {
+        const auto origin = grid::cellOrigin(cell);
+        const auto roads = plan.roadsNear(cell, 20.0);
+        const auto plants = gen::plantCell(plan, cell, 0);
+        for (const auto& group : plants.groups) {
+            if (!gen::isCar(group.model)) continue;
+            for (auto i = group.first; i < group.first + group.count; ++i) {
+                const auto p = plants.data[i].pos;
+                const auto at = origin + glm::dvec2(p.x, p.z);
+                for (const auto& ref : roads.roads) {
+                    const auto& road = *ref.road;
+                    if (road.width != 14.0 || road.hood != 0) continue;
+                    for (std::size_t k = 1; k < road.pts.size(); ++k) {
+                        const double offset = town::segmentDistance(at, road.pts[k - 1], road.pts[k]);
+                        if (std::abs(offset - (road.width * 0.5 - 1.05)) < 0.02) ++parked;
+                    }
+                }
+            }
+        }
+    }
+    MESSAGE("Wide downtown street parking: ", parked);
+    CHECK(parked > 10);
+}
+
+TEST_CASE("debug flight streams a city and keeps local traffic and pedestrians across Tab") {
+    const auto& plan = plan42();
+    People people(plan.seed());
+    Play play(plan, &people);
+    Camera camera;
+    camera.place({0, 250, 30});
+    constexpr float dt = 1.0f / 60.0f;
+    for (int i = 0; i < 5000 && (play.traffic().count() < 5 || play.pedestrianCount() < 5); ++i) {
+        play.debugFlight(camera, dt);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE_FALSE(play.spawned());
+    REQUIRE(play.traffic().count() >= 5);
+    REQUIRE(play.pedestrianCount() >= 5);
+    std::vector<traffic::Traffic::Seat> before;
+    play.traffic().seats(1.0f, before);
+    std::vector<glm::vec2> walkers;
+    for (int i = 0; i < play.pedestrianCount(); ++i)
+        walkers.push_back(play.crowd()->walker(i).pos());
+    const auto land = [&] {
+        play.landFromDebugFlight(camera);
+        play.update({}, {}, dt, camera);
+        play.populate(camera, 1.77f, dt);
+    };
+    land();
+    REQUIRE(play.spawned());
+    for (int i = 0; i < 6; ++i) play.debugFlight(camera, dt);
+    land();
+    std::vector<traffic::Traffic::Seat> after;
+    play.traffic().seats(1.0f, after);
+    for (const auto& seat : before)
+        CHECK(std::any_of(after.begin(), after.end(), [&](const auto& other) { return other.id == seat.id; }));
+    REQUIRE(play.pedestrianCount() >= int(walkers.size()));
+    for (int i = 0; i < int(walkers.size()); ++i)
+        CHECK(glm::distance(play.crowd()->walker(i).pos(), walkers[std::size_t(i)]) < 2.0f);
 }

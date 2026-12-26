@@ -6,9 +6,13 @@
                                                                            
 class SpawnView {
 public:
-    SpawnView(const Camera& camera, float aspect)
-        : eye_(camera.pos), view_(cull::frustum(camera.proj(aspect) * camera.viewRotation())) {}
+    enum class Mode { Gameplay, Arrival, DebugFlight };
 
+    SpawnView(const Camera& camera, float aspect, Mode mode = Mode::Gameplay)
+        : mode_(mode), eye_(camera.pos), view_(cull::frustum(camera.proj(aspect) * camera.viewRotation())) {}
+
+    bool debugFlight() const { return mode_ == Mode::DebugFlight; }
+    bool unrestricted() const { return mode_ != Mode::Gameplay; }
     glm::vec3 eye() const { return eye_; }
 
     bool hidden(glm::vec3 feet, float radius) const {
@@ -18,6 +22,7 @@ public:
     }
 
 private:
+    Mode mode_;
     glm::vec3 eye_;
     cull::Frustum view_;
 };

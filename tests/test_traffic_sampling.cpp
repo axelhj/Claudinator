@@ -72,7 +72,7 @@ TEST_CASE("traffic on sparse highways spawns locally with spacing and loaded cov
     }
 }
 TEST_CASE("driving permits distant visible traffic but on-foot view guard remains") {
-    const auto count = [](bool driving) {
+    const auto count = [](bool driving, SpawnView::Mode mode = SpawnView::Mode::Gameplay) {
         phys::World world;
         road(world);
         traffic::Traffic flow(world, 42);
@@ -80,18 +80,20 @@ TEST_CASE("driving permits distant visible traffic but on-foot view guard remain
         Camera camera;
         camera.pos = {0, 2, 0};
         camera.yaw = 1.57079632679f;
-        SpawnView view(camera, 16.0f / 9.0f);
+        SpawnView view(camera, 16.0f / 9.0f, mode);
         const auto loaded = [](glm::dvec2 p) { return p.x > 0 && glm::length(p) < 210; };
         for (int i = 0; i < 200; ++i)
             flow.populate({0, 0, 0}, loaded, {}, view, 1, driving);
         std::vector<traffic::Obstacle> cars;
         flow.obstacles(cars);
         for (const auto &car : cars)
-            CHECK(car.pos.x >= 170);
+            if (mode == SpawnView::Mode::Gameplay) CHECK(car.pos.x >= 170);
         return flow.count();
     };
     CHECK(count(false) == 0);
     CHECK(count(true) > 0);
+    CHECK(count(false, SpawnView::Mode::Arrival) > 0);
+    CHECK(count(false, SpawnView::Mode::DebugFlight) > 0);
 }
 
 TEST_CASE("driving near traffic requires complete opaque concealment") {

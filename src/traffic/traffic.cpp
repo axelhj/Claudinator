@@ -177,14 +177,17 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const double s = *arc;
         const glm::dvec2 p = l.point(s);
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
-        if (dist < kSpawnNear || dist > (flying ? kDespawn - 12.0f : kSpawnFar) || !loaded(p)) continue;
+        const float minimum = view && view->unrestricted() ? 18.0f : kSpawnNear;
+        if (dist < minimum || dist > (flying ? kDespawn - 12.0f : kSpawnFar) || !loaded(p)) continue;
         bool clear = true;
         for (const Obstacle& o : all) clear = clear && glm::distance(o.pos, glm::vec2(p)) > 15.0f;
         if (!clear) continue;
         const auto h = lanes_->height(lane, p);                                      
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)
                           : world_.groundBelow(float(p.x), float(p.y), player.y + 200.0f, player.y - 200.0f);
-        if (view && (!flying || glm::distance(view->eye(), glm::vec3(float(p.x), y, float(p.y))) < 170.0f) && !view->hidden({float(p.x), y, float(p.y)}, 5.0f)) {
+        const glm::vec3 position(float(p.x), y, float(p.y));
+        if (view && !view->unrestricted() && (!flying || glm::distance(view->eye(), position) < 170.0f) &&
+            !view->hidden(position, 5.0f)) {
             // Distant road traffic is small enough to introduce while driving.
             // Nearer visible candidates require a real opaque obstruction.
             if (!driving && !flying) continue;

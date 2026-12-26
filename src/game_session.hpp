@@ -382,9 +382,9 @@ inline void playerWheel(Play& play, Camera& camera, bool playing, float y) {
     if (playing && play.onFoot()) play.cycleWeapon(y > 0.0f ? 1 : y < 0.0f ? -1 : 0);
     else camera.scaleSpeed(y);
 }
-inline void populateScene(Play& play, const Camera& camera, float dt) {
+inline void populateScene(Play& play, const Camera& camera, float dt, bool loading = false) {
     const ImVec2 size = ImGui::GetIO().DisplaySize;
-    if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt);
+    if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt, loading);
 }
 
                                                                                     

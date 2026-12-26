@@ -154,9 +154,11 @@ bool run(const Options& opt) {
                         dayClock = skipNightOrFlip(play, playing, dayClock);
                     if (event.key.key == SDLK_Q && playing) play.toggleGear();
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
-                    if (event.key.key == SDLK_TAB && fly == Fly::Off) {
+                    if (playing && captured && !event.key.repeat && !game->map.open() &&
+                        (event.key.key == SDLK_LGUI || event.key.key == SDLK_RGUI)) aimOn = !aimOn;
+                    if (event.key.key == SDLK_TAB && !event.key.repeat && fly == Fly::Off) {
                         playing = !playing;
-                        if (playing && !(game->missions.run() && play.spawned())) play.spawn({camera.precisePosition().x, camera.precisePosition().z}, camera.yaw);
+                        if (playing) play.landFromDebugFlight(camera, game->missions.run() != nullptr);
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -228,7 +230,7 @@ bool run(const Options& opt) {
             if (playing) {
                 play.update({}, glm::vec2(0.0f), dt, camera);
                 if (opt.act == "watch" || opt.act == "train") camera = viewCamera;
-                populateScene(play, camera, dt);
+                populateScene(play, camera, dt, true);
             }
         } else if (playing) {
             phys::PlayerInput in = game->lift.open() ? phys::PlayerInput{} : readPlayerInput(camera.yaw);
@@ -270,22 +272,18 @@ bool run(const Options& opt) {
             populateScene(play, camera, dt);
         } else {
             camera.update(readCameraInput(looking, mouseDelta), dt);
+            if (opt.shot.empty() && !opt.lineup) play.debugFlight(camera, dt);
         }
-        {
-            glm::dvec3 feet;
-            std::vector<glm::mat4> joints;
-            std::vector<glm::dvec3> feetOf;
-            std::vector<int> variants;
-            const bool talk = game->givers.talking() >= 0;                                          
-            if (playing && opt.act != "watch" && !talk && play.body(feet, joints)) feetOf.push_back(feet), variants.push_back(0);
-            if (playing) play.walkers(variants, feetOf, joints), game->givers.draws(variants, feetOf, joints);
-            if (opt.lineup)                                                    
-                lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
-                       viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
-                       opt.view.starts_with("player-face"));
-            renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
-            feedRenderer(renderer, *game, playing, camera, float(now));
-        }
+        std::vector<glm::mat4> joints;
+        std::vector<glm::dvec3> feetOf;
+        std::vector<int> variants;
+        collectCharacters(*game, playing, opt.act == "watch", variants, feetOf, joints);
+        if (opt.lineup)
+            lineup(game->people, {view->target.x, world.island().ground({view->target.x, view->target.z}), view->target.z},
+                   viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
+                   opt.view.starts_with("player-face"));
+        renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
+        feedRenderer(renderer, *game, playing, camera, float(now));
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         streamWorld(world, renderer, camera, !sceneVisible);

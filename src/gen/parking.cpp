@@ -80,7 +80,6 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
         const auto& road = *ref.road;
         const auto ri = ref.seedId;
         if (road.kind != town::RoadKind::Street && road.kind != town::RoadKind::Collector) continue;
-        if (road.width > 12.0) continue;
         if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth || road.pts.size() < 2) continue;
         if (!sharedBuilt) shared = junctions(view.roads), sharedBuilt = true;
 

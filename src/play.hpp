@@ -79,7 +79,9 @@ public:
                                                                                               
     void update(const phys::PlayerInput& in, glm::vec2 look, float dt, Camera& camera);
                                                                          
-    void populate(const Camera& camera, float aspect, float dt);
+    void populate(const Camera& camera, float aspect, float dt, bool loading = false);
+    void debugFlight(const Camera& camera, float dt);
+    void landFromDebugFlight(const Camera& camera, bool resumeMission = false);
                                                                
     void toggleHolster() { equipped_ = !equipped_; }
     void setAiming(bool aiming) { aiming_ = aiming && !cars_.driving() && !boating() && !down(); }
@@ -214,7 +216,7 @@ private:
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
     std::optional<ActiveInterior> interior_;
-    void streamColliders(glm::dvec2 at);
+    void streamColliders(glm::dvec2 at, bool debug = false);
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
@@ -232,6 +234,7 @@ private:
     void explosions();                                                                
     void clearBoarding();
     void updateGraphs(glm::dvec2 at);
+    void populateAround(glm::vec3 focus, const SpawnView& view, float dt);
     void updateBoarding(float dt);                   
                                                                                                  
     static void inCar(const glm::mat4& body, const boarding::Person& p, const std::vector<glm::mat4>& pose,
@@ -285,6 +288,7 @@ private:
     float spawnYaw_ = 0.0f;
     std::optional<float> spawnFloor_;
     int settledSteps_ = 0;
+    bool arrival_ = true;
     float populationBoost_ = 0.0f;
     std::optional<anim::Animator> animator_;
     bool equipped_ = false, aiming_ = false;

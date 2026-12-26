@@ -77,7 +77,7 @@ bool Play::loaded(glm::dvec2 at) const {
     return it != cells_.end() && it->second.loaded;
 }
 
-void Play::streamColliders(glm::dvec2 at) {
+void Play::streamColliders(glm::dvec2 at, bool debug) {
     {
         std::lock_guard lock(doneMutex_);
         for (gen::CellColliders& c : done_) {
@@ -108,6 +108,8 @@ void Play::streamColliders(glm::dvec2 at) {
     std::erase_if(cells_, [&](auto& entry) {
         const grid::CellCoord c = entry.second.cell;
         if (std::max(std::abs(c.x - centre.x), std::abs(c.z - centre.z)) <= kDropRing) return false;
+        const auto home = grid::cellAt(focus_.x, focus_.z);
+        if (debug && player_ && std::max(std::abs(c.x - home.x), std::abs(c.z - home.z)) <= kColliderRing) return false;
         workers_.cancel(entry.first);
         if (interior_ && interior_->cell == c) closeInterior();
         world_.remove(entry.second.bodies);
@@ -136,6 +138,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     const float water = waterTime_.value_or(float(time_));
     boats_.stream(at, water);
     streamColliders(at);
+    if (spawnPending_) updateGraphs(at);
     if (spawnPending_ && loaded(spawnAt_)) {
                                                                       
         const double x = spawnAt_.x, z = spawnAt_.y;

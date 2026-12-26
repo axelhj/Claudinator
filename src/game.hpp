@@ -183,11 +183,23 @@ private:
 
                                                                                             
                                   
+inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<int>& variants,
+                              std::vector<glm::dvec3>& positions, std::vector<glm::mat4>& joints) {
+    glm::dvec3 feet;
+    if (playing && !watch && game.givers.talking() < 0 && game.play.body(feet, joints)) {
+        positions.push_back(feet);
+        variants.push_back(0);
+    }
+    game.play.walkers(variants, positions, joints);
+    if (playing) game.givers.draws(variants, positions, joints);
+}
+
 inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera& camera, float seconds) {
     std::vector<VehicleDraw> cars;
     std::vector<AircraftDraw> planes;
     std::vector<TrainDraw> trains;
-    if (playing) g.play.vehicles(cars), g.play.planes(planes);
+    g.play.vehicles(cars);
+    if (playing) g.play.planes(planes);
     g.play.trains(glm::dvec3(g.at().x, 0.0, g.at().y), trains);
     std::vector<BoatDraw> boats;
     g.play.boats(camera.precisePosition(), seconds, boats);
@@ -197,7 +209,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     r.setBoatWake(g.play.wake());
     r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
-    r.setHiddenCars(playing ? g.play.hiddenCars() : std::vector<glm::dvec3>{});
+    r.setHiddenCars(g.play.hiddenCars());
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});
     r.setParticles(playing ? g.play.particles() : std::vector<fx::Particle>{});
     std::vector<phys::FenceDraw> panels;
