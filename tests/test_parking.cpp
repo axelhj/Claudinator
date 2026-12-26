@@ -9,6 +9,7 @@
 #include "vehicle.hpp"
 
 #include <doctest.h>
+#include <set>
 
 TEST_CASE("surface parking reserves real plots and supplies floors, entrances and usable spaces") {
     const auto& plan = plan42();
@@ -249,4 +250,32 @@ TEST_CASE("the entire fuel and truck entrance stays open through the kerb lane")
     MESSAGE("Fuel stations " << pumps << ", truck entrances " << loading);
     CHECK(pumps>=3);
     CHECK(loading>=8);
+}
+
+TEST_CASE("streamed and permanent streets keep clear of residential plots including hedges") {
+    const auto& plan = plan42();
+    std::set<std::pair<int,int>> cells;
+    for (const auto& plot : plan.plots()) {
+        const auto c = grid::cellAt(plot.centre.x,plot.centre.y);
+        cells.emplace(c.x,c.z);
+    }
+    int checked=0;
+    for (auto [x,z] : cells) {
+        const auto view = plan.plotsAt({x,z});
+        const auto roads = plan.roadsNear(grid::CellCoord{x,z}, 96.);
+        for (const auto& ref : view.plots) {
+            const auto& p = *ref.plot;
+            if (p.zone != grid::Zone::Residential && !p.park) continue;
+            ++checked;
+            for (const auto& link : roads.roads) {
+                CAPTURE(p.centre.x);
+                CAPTURE(p.centre.y);
+                CAPTURE(ref.index);
+                CAPTURE(link.seedId);
+                CHECK(town::footprintClearOfRoad(p.centre,p.front,p.size*.5+town::kPlotGap,*link.road));
+            }
+        }
+    }
+    MESSAGE("checked ",checked," yards in ",cells.size()," cells");
+    CHECK(checked>100);
 }

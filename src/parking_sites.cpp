@@ -1,7 +1,7 @@
 #include "parking_sites.hpp"
 
 #include "railway.hpp"
-#include "layout.hpp"
+#include "plan.hpp"
 #include "roads.hpp"
 #include "rng.hpp"
 
@@ -87,6 +87,39 @@ static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, boo
 bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
     return clearOfRoads(p, net, parkingHalf(p), false);
 }
+// Evaluate original parcels against the same street network the renderer and
+// physics will see. Query once per cell and preserve plot order for site IDs.
+void removeRoadConflicts(std::vector<Plot>& plots, const Plan& plan) {
+    struct Batch {
+        grid::CellCoord cell{};
+        double margin = 0;
+        std::vector<std::size_t> indices;
+    };
+    std::unordered_map<std::uint64_t, Batch> batches;
+    for (std::size_t i = 0; i < plots.size(); ++i) {
+        const auto& p = plots[i];
+        const auto cell = grid::cellAt(p.centre.x,p.centre.y);
+        auto& batch = batches[grid::key(cell)];
+        batch.cell = cell;
+        batch.margin = std::max(batch.margin, glm::length(p.size*.5 + kPlotGap) + kHighwayWidth);
+        batch.indices.push_back(i);
+    }
+    std::vector<bool> blocked(plots.size());
+    for (const auto& [key, batch] : batches) {
+        const auto roads = plan.roadsNear(batch.cell, batch.margin);
+        for (const auto i : batch.indices) {
+            const auto& p = plots[i];
+            blocked[i] = std::any_of(roads.roads.begin(), roads.roads.end(), [&](const RoadRef& ref) {
+                return !footprintClearOfRoad(p.centre, p.front, p.size*.5 + kPlotGap, *ref.road);
+            });
+        }
+    }
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < plots.size(); ++i)
+        if (!blocked[i]) plots[count++] = plots[i];
+    plots.resize(count);
+}
+
 bool plotClearOfRoads(const Plot& p, const RoadNet& net) {
     const auto half = p.size * .5 + kPlotGap;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {

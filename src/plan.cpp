@@ -157,15 +157,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         const auto tile = layoutAt(hoods_[i].centre);
         villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
     }
-    std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfRoads(p, roads_); });
-    studios_ = reserveStudios(island_, plots_);
-    if (!studios_.empty()) station_ = studios_.front();
-    reserveParking(plots_, island_, &rail_, &roads_);
-    for (std::uint32_t i = 0; i < plots_.size(); ++i)
-        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
-    for (auto& plot : plots_)
-        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
-                                                                                        
     tracks_ = tracks.get();
     std::erase_if(tracks_, [&](const Track& t) {
         return std::any_of(t.pts.begin(), t.pts.end(), [&](glm::dvec2 p) {
@@ -199,6 +190,14 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     island_.setReliefMask(std::move(relief));
     island_.setRoadCuts(roadCuts(roads_, island_));
     planMetroParks();
+    removeRoadConflicts(plots_, *this);
+    studios_ = reserveStudios(island_, plots_);
+    if (!studios_.empty()) station_ = studios_.front();
+    reserveParking(plots_, island_, &rail_, &roads_);
+    for (std::uint32_t i = 0; i < plots_.size(); ++i)
+        plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
+    for (auto& plot : plots_)
+        if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
 }
 
 Land Plan::land(glm::dvec2 p) const {

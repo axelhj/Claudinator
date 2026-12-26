@@ -79,7 +79,7 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         for (const auto& hood : plan.hoods())
             if (glm::distance(p, hood.centre) < hood.reach * 1.4 + 135.0) return false;
         for (const auto& ref : links.roads)
-            if (!footprintClearOfRoad(p, plot.front, plot.size * 0.5, *ref.road)) return false;
+            if (!footprintClearOfRoad(p, plot.front, plot.size * 0.5 + kPlotGap, *ref.road)) return false;
         for (const auto* road : permanent)
             if (!footprintClearOfRoad(p, plot.front, plot.size * 0.5 + 6.0, *road)) return false;
         return true;
