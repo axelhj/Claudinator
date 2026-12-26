@@ -41,6 +41,15 @@ inline void setFlat(glm::mat4& wheel, float sag, float rolling) {
 }
 
                                                                            
+inline glm::mat4 wheelTransform(glm::mat4 wheel) {
+    const float sag = wheel[0][3], radius = wheel[1][3];
+    if (sag <= 0.f) return wheel;
+    wheel[0][3] = wheel[1][3] = 0.f;
+    // Compress along world up so the flat never rotates around the axle.
+    for (int i=0; i<3; ++i) wheel[i].y *= radius/(radius+sag);
+    return wheel;
+}
+
 inline glm::mat4 movedJoint(glm::mat4 m, glm::vec3 t) {
     const glm::vec4 data(m[0][3], m[1][3], m[2][3], m[3][3]);
     m[0][3] = m[1][3] = m[2][3] = 0.0f, m[3][3] = 1.0f;

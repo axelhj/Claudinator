@@ -287,6 +287,17 @@ bool Traffic::boardHostile(glm::vec3 at, int variant) {
     return true;
 }
 
+std::optional<Traffic::Taken> Traffic::takeBurning(JPH::BodyID id) {
+    for (auto it = cars_.begin(); it != cars_.end(); ++it) {
+        if (it->vehicle->id() != id || it->vehicle->impactJoules() < phys::Vehicle::kIgniteJ) continue;
+        Taken result{std::move(it->vehicle), it->model, it->paint, {}, it->id};
+        std::erase_if(held_, [&](const auto& entry) { return entry.second == it->id; });
+        cars_.erase(it);
+        return result;
+    }
+    return {};
+}
+
 void Traffic::ignite(JPH::BodyID id) {
     for (Car& c : cars_)
         if (c.vehicle->id() == id && c.burning == 0.0f) c.burning = .01f;
@@ -297,6 +308,8 @@ void Traffic::fires(std::vector<fx::Source>& out) const {
         if (c.burning > 0.0f)
             out.push_back({glm::dvec3(c.vehicle->position() + glm::vec3(0, .8f, 0)),
                            c.vehicle->velocity(), c.burning < 8.0f ? 1.0f : .45f, c.burning < 8.0f ? .8f : 0.0f});
+        else if (c.vehicle->impactJoules() >= phys::Vehicle::kSmokeJ)
+            out.push_back({c.vehicle->precisePosition(1.) + glm::dvec3(0, .8, 0), c.vehicle->velocity(), .35f, 0.f});
 }
 
 void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {

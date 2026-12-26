@@ -73,6 +73,7 @@ public:
     };
                                                                                              
     std::optional<Taken> takeCar(glm::vec3 feet, float reach);
+    std::optional<Taken> takeBurning(JPH::BodyID id);
     void afterStep();
     void ignite(JPH::BodyID id);
     void fires(std::vector<fx::Source>& out) const;

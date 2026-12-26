@@ -14,15 +14,15 @@ namespace {
 constexpr std::array<Spec, kCount> kSpecs{{
                                                                                                    
     {"Knife",           1,   0, .48f, .00f, .02f,   1.8f,  .8f, 1, false, false, 1.5f},
-    {"Pistol",          2,  45, .26f, .002f, .07f, 150.0f, 1.0f, 1, false, false, 1.0f},
-    {"Heavy pistol",    2,  32, .36f, .003f, .13f, 140.0f, 1.4f, 1, false, false,  .8f},
-    {"Compact SMG",     3,  90, .10f, .04f, .05f,  90.0f,  .8f, 1, true,  false, 1.2f},
-    {"Machine gun",     3, 100, .13f, .03f, .08f, 160.0f, 1.1f, 1, true,  true,   .9f},
-    {"Pump shotgun",    4,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f},
-    {"Auto shotgun",    4,  30, .30f, .12f, .12f,  42.0f,  .5f, 6, true,  true,   .76f},
+    {"Pistol",          2,  45, .26f, .002f, .07f, 150.0f, 1.0f, 1, false, false, 1.0f, 500},
+    {"Heavy pistol",    2,  32, .36f, .003f, .13f, 140.0f, 1.4f, 1, false, false,  .8f, 1000},
+    {"Compact SMG",     3,  90, .10f, .04f, .05f,  90.0f,  .8f, 1, true,  false, 1.2f, 500},
+    {"Machine gun",     3, 100, .13f, .03f, .08f, 160.0f, 1.1f, 1, true,  true,   .9f, 2500},
+    {"Pump shotgun",    4,  24, .82f, .10f, .19f,  48.0f,  .6f, 7, false, true,   .7f, 450},
+    {"Auto shotgun",    4,  30, .30f, .12f, .12f,  42.0f,  .5f, 6, true,  true,   .76f, 400},
     {"Rocket launcher", 5,   8, .96f, .02f, .14f, 180.0f, 1.0f, 1, false, true,   .6f},
     {"Flamethrower",    5, 120, .08f, .07f, .02f,  18.0f,  .0f, 3, true,  true,   .5f},
-    {"Minigun",         5, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f},
+    {"Minigun",         5, 180, .06f, .07f, .06f, 130.0f, 1.0f, 1, true,  true,  1.1f, 3500},
 }};
 
 void addTablePickups(std::vector<Pickup>& out, const Table& table, int first, int end) {

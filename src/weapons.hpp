@@ -24,6 +24,7 @@ struct Spec {
     int rays;
     bool repeat, heavy;
     float soundPitch;
+    int joules = 0; // Per ray, including individual shotgun pellets.
 };
 
 const Spec& spec(Id id);

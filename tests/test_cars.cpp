@@ -286,3 +286,46 @@ TEST_CASE("debug flight streams a city and keeps local traffic and pedestrians a
     for (int i = 0; i < int(walkers.size()); ++i)
         CHECK(glm::distance(play.crowd()->walker(i).pos(), walkers[std::size_t(i)]) < 2.0f);
 }
+
+TEST_CASE("bullets penetrate the damage thresholds once, smoke alone never starts a fire") {
+    phys::World world;
+    Cars cars(world);
+    gen::CellColliders cell;
+    cell.cell = {0,0};
+    cell.cars = {{Model::Sedan,{10,0,10},0.f,1.f,{1,0,0}}};
+    cars.addCell(cell);
+    JPH::BodyID body;
+    glm::vec3 hit;
+    REQUIRE(world.castRay({10,.8f,2},{0,0,1},16,body,hit));
+    auto* car = cars.target(body);
+    REQUIRE(car);
+    REQUIRE(cars.enter({11,0,10}));
+    const auto id = cars.drivenId();
+    const auto& pistol = weapons::spec(weapons::Id::Pistol);
+    const auto& pump = weapons::spec(weapons::Id::Pump);
+    CHECK(pump.joules * pump.rays == 3150);
+    for (int i=0; i<25; ++i) car->bulletHit(pistol.joules);
+    cars.hurt({},30.f);
+    CHECK(cars.damage(id)==.5f);
+    CHECK(cars.smoking(id)==0.f);
+    CHECK(cars.takeBlasts().empty());
+    car->bulletHit(7500);
+    cars.hurt({},6.9f);
+    CHECK(cars.smoking(id)>=Cars::kFireAfter);
+    CHECK(cars.takeBlasts().empty());
+    SUBCASE("continued fire triggers an immediate blast") {
+        car->bulletHit(4999);
+        cars.hurt({},0.f);
+        CHECK(cars.takeBlasts().empty());
+        car->bulletHit(1);
+        cars.hurt({},0.f);
+    }
+    SUBCASE("burning for seven seconds also detonates") { cars.hurt({},.11f); }
+    auto blasts=cars.takeBlasts();
+    REQUIRE(blasts.size()==1);
+    CHECK(blasts.front().driven);
+    CHECK_FALSE(cars.driving());
+    CHECK(cars.damage(id)==1.f);
+    cars.hurt({},30.f);
+    CHECK(cars.takeBlasts().empty());
+}

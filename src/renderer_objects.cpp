@@ -67,7 +67,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         add(meshes[0], car.origin, body, paint, true, car.cockpit);
         add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
-        for (int i = 1; i < 5; ++i) add(meshes[1], car.origin, car.joints[i]);
+        for (int i = 1; i < 5; ++i)
+            add(meshes[1], car.origin, wheelTransform(car.joints[i]));
         for (int side = 0; side < 2; ++side)
             add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
     }

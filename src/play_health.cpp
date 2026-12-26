@@ -13,17 +13,21 @@ void Play::hurtPlayer(float damage) {
     aiming_ = false;
 }
 
-bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage) {
+bool Play::hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, weapons::Id weapon) {
     if (!player_ || spawnPending_ || health_ <= 0.0f) return false;
     const glm::vec3 chest = (cars_.driving() || flying() || boating() ? focus_ : player_->feet()) + glm::vec3(0, 1.15f, 0);
     const float along = glm::dot(chest - from, dir);
-    if (along <= 0.0f || along > reach) return false;
     glm::vec3 gap = from + along * dir - chest;
     gap.y *= .55f;
-    if (glm::length(gap) > .42f) return false;
+    const bool aimed = along > 0.f && along <= reach && glm::length(gap) <= .42f;
     JPH::BodyID body;
     glm::vec3 hit;
-    if (world_.castRay(from, dir, std::max(along - .42f, 0.0f), body, hit)) return false;
+    if (world_.castRay(from, dir, aimed ? std::max(along - .42f, 0.f) : reach, body, hit)) {
+        if ((world_.userData(body) & phys::tag::kKind) == phys::tag::kCar)
+            bulletHit(body, hit, dir, weapons::spec(weapon));
+        return false;
+    }
+    if (!aimed) return false;
     particles_.impact(glm::dvec3(from + along * dir), dir);
     hurtPlayer(damage);
     return true;

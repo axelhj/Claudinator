@@ -234,7 +234,8 @@ void Vehicle::drive(const DriveInput& in, float dt) {
     const float front = (1.0f - 0.55f * lock) * push, rear = (1.0f - lock * (0.2f + 0.6f * fast)) * power;
     for (int i = 0; i < 4; ++i) setGrip(i, i < 2 ? front : in.handbrake ? std::min(rear, 0.15f) : rear, surfaceChanged);
     load_ = std::abs(forward);
-    if (forward != 0.0f || brake != 0.0f || in.steer != 0.0f || in.handbrake)
+    const bool braking = brake != 0.f || in.handbrake;
+    if (forward != 0.f || in.steer != 0.f || (braking && std::abs(speed) > .05f))
         world_.bodies().ActivateBody(body_);
 }
 

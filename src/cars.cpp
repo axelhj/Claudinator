@@ -123,11 +123,11 @@ int Cars::promote(Parked p) {
     return int(driven_.size()) - 1;
 }
 
-void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint) {
-    if (driving()) return;
+void Cars::adopt(std::unique_ptr<phys::Vehicle> vehicle, gen::Model model, glm::vec3 paint, bool drive) {
+    if (drive && driving()) return;
                                                                    
     driven_.push_back({std::move(vehicle), model, paint, (std::uint64_t(1) << 63) | ++adopted_, {}});
-    driving_ = int(driven_.size()) - 1;
+    if (drive) driving_ = int(driven_.size()) - 1;
 }
 
 glm::vec3 Cars::leave() {
@@ -144,18 +144,19 @@ void Cars::drive(const phys::DriveInput& in, float dt) {
         driven_[i].vehicle->drive(int(i) == driving_ ? in : phys::DriveInput{0.0f, 0.0f, true}, dt);
 }
 
-void Cars::ignite(JPH::BodyID id) {
+phys::Vehicle* Cars::target(JPH::BodyID id) {
     for (Driven& d : driven_)
-        if (d.vehicle->id() == id) {
-            if (!d.burnt) d.smoke = std::max(d.smoke, kFireAfter);
-            return;
-        }
+        if (d.vehicle->id() == id) return d.burnt ? nullptr : d.vehicle.get();
     for (auto& [key, list] : cells_)
         for (const Parked& p : list)
-            if (p.body == id) {
-                driven_[std::size_t(promote(p))].smoke = kFireAfter;
-                return;
-            }
+            if (p.body == id) return driven_[std::size_t(promote(p))].vehicle.get();
+    return nullptr;
+}
+
+void Cars::ignite(JPH::BodyID id) {
+    const auto* v = target(id);
+    for (Driven& d : driven_)
+        if (d.vehicle.get() == v) d.smoke = std::max(d.smoke, kFireAfter);
 }
 
 void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
@@ -166,6 +167,9 @@ void Cars::hurt(const std::vector<phys::Crash>& crashes, float dt) {
                 d.damage += std::max(c.speed - 4.0f, 0.0f) / kWreck;
                 if (c.speed > kSmokeSpeed && d.smoke < 0.0f) d.smoke = 0.0f;
             }
+        const int impact = d.vehicle->impactJoules();
+        if (impact >= phys::Vehicle::kIgniteJ) d.smoke = std::max(d.smoke,kFireAfter);
+        if (impact >= phys::Vehicle::kBlastJ) d.smoke = std::max(d.smoke,kFireAfter+kBurnTime);
         if (d.smoke >= 0.0f) d.smoke += dt;
         if (!d.burnt && d.smoke >= kFireAfter + kBurnTime) explode(d);
         d.tipped = d.vehicle->body(1.0f)[1].y < 0.4f ? d.tipped + dt : 0.0f;
@@ -188,20 +192,20 @@ void Cars::explode(Driven& d) {
 
 float Cars::smoking(std::uint64_t id) const {
     for (const Driven& d : driven_)
-        if (d.slot == id) return d.smoke;
+        if (d.slot == id) return d.smoke < 0 && d.vehicle->impactJoules() >= phys::Vehicle::kSmokeJ ? 0.f : d.smoke;
     return -1.0f;
 }
 
 void Cars::fires(std::vector<fx::Source>& out) const {
     for (const Driven& d : driven_) {
-        if (d.smoke < 0.0f) continue;
+        if (d.smoke < 0.0f && d.vehicle->impactJoules() < phys::Vehicle::kSmokeJ) continue;
         const glm::vec3 h = gen::carHalfExtents(d.model);
         const glm::mat4 body = d.vehicle->body(1.0f);
         const glm::vec3 engine(body * glm::vec4(0.0f, h.y * 1.6f, h.z * 0.6f, 1.0f));                     
         fx::Source s;
         s.at = glm::dvec3(engine);
         s.vel = d.vehicle->velocity();
-        s.smoke = std::min(0.35f + d.smoke / kFireAfter, 1.0f);
+        s.smoke = std::min(0.35f + std::max(d.smoke,0.f) / kFireAfter, 1.0f);
         s.fire = d.smoke >= kFireAfter ? std::min((d.smoke - kFireAfter) / 1.5f, 1.0f) : 0.0f;
         if (d.burnt) {                                                                      
             const float after = d.smoke - kFireAfter - kBurnTime;
@@ -214,7 +218,7 @@ void Cars::fires(std::vector<fx::Source>& out) const {
 
 float Cars::damage(std::uint64_t id) const {
     for (const Driven& d : driven_)
-        if (d.slot == id) return d.damage;
+        if (d.slot == id) return std::min(1.f, d.damage + float(d.vehicle->impactJoules()) / phys::Vehicle::kBlastJ);
     return 1.0f;
 }
 

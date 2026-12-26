@@ -60,6 +60,14 @@ void Vehicle::puncture(int wheel) {
 
     JPH::WheelSettingsWV& s = *wheelSettings_[std::size_t(wheel)];
     s.mRadius = spec_.wheelR * kFlatRadius;
+    // Opposite flats otherwise rock between two diagonal contact pairs.
+    // Share that diagonal height difference across both suspension mounts.
+    const float sag = (spec_.wheelR - s.mRadius) * (wheel==0 || wheel==3 ? 1.f : -1.f);
+    for (int i=0; i<4; ++i) {
+        auto& mount = wheelSettings_[i]->mPosition;
+        const float side = i==0 || i==3 ? -1.f : 1.f;
+        mount.SetY(mount.GetY() + side * sag * .25f);
+    }
     s.mLongitudinalFriction.Clear();
     s.mLongitudinalFriction.AddPoint(0.0f, 0.0f);
     s.mLongitudinalFriction.AddPoint(0.1f, kFlatGrip);

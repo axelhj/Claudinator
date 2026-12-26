@@ -113,11 +113,25 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
             cars_.ignite(id);
             traffic_.ignite(id);
         } else if (spec.group > 1) {
-            JPH::BodyInterface& bi = world_.bodies();
-            bi.AddImpulse(id, phys::toJolt(dir * (kShotImpulse * 20.0f * spec.oomph)), JPH::RVec3(point.x, point.y, point.z));
-            bi.ActivateBody(id);
+            bulletHit(id,point,dir,spec);
         }
     }
+}
+
+void Play::bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec) {
+    if (!spec.joules) return;
+    auto* vehicle = cars_.target(id);
+    if (!vehicle) {
+        std::vector<phys::Vehicle*> traffic;
+        traffic_.vehicles(traffic);
+        for (auto* v : traffic) if (v->id() == id) vehicle = v;
+        if (!vehicle) return;
+    }
+    vehicle->bulletHit(spec.joules);
+    world_.bodies().AddImpulse(vehicle->id(), phys::toJolt(dir * (kShotImpulse * 20.f * spec.oomph)),
+                               JPH::RVec3(point.x,point.y,point.z));
+    if (auto wreck = traffic_.takeBurning(id))
+        cars_.adopt(std::move(wreck->vehicle), wreck->model, wreck->paint, false);
 }
 
 void Play::rocketBurst(glm::vec3 at) {
@@ -244,6 +258,6 @@ void Play::updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic
     for (const auto& shot : crowd_->takeShots()) {
         if (hostileShots_.size() < 32) hostileShots_.push_back(shot);
         const float damage = shot.id == weapons::Id::HeavyPistol ? .24f : shot.id == weapons::Id::Compact ? .12f : .16f;
-        hitByShot(shot.at, shot.dir, weapons::spec(shot.id).range, damage);
+        hitByShot(shot.at, shot.dir, weapons::spec(shot.id).range, damage, shot.id);
     }
 }

@@ -146,7 +146,7 @@ public:
     float deathFade() const;
     int deaths() const { return deaths_; }
     void hurtPlayer(float damage);
-    bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage);
+    bool hitByShot(glm::vec3 from, glm::vec3 dir, float reach, float damage, weapons::Id weapon = weapons::Id::Pistol);
     int shotsFired() const { return shots_; }
     std::vector<weapons::Fired> takeHostileShots() { return std::exchange(hostileShots_, {}); }
                                                                                             
@@ -221,6 +221,7 @@ private:
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);
     void addWeaponTableCollider(const weapons::Table& table);
+    void bulletHit(JPH::BodyID id, glm::vec3 point, glm::vec3 dir, const weapons::Spec& spec);
     void strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame);
     void updateWeapons(float dt);
     void updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic::Obstacle>& cars, float dt);

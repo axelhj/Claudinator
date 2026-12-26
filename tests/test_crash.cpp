@@ -63,9 +63,40 @@ TEST_CASE("vehicle: a shot tyre goes flat and that corner sags") {
     CHECK(joints[0][0][3] == doctest::Approx(spec.wheelR * (1.0f - phys::Vehicle::kFlatRadius)));
     CHECK(joints[0][1][3] == doctest::Approx(spec.wheelR * phys::Vehicle::kFlatRadius));
     for (int i = 1; i < 4; ++i) CHECK(joints[std::size_t(i)][0][3] == 0.0f);
+    const auto flat = wheelTransform(joints[0]);
+    CHECK(flat[3] == joints[0][3]);
+    CHECK(glm::length(glm::vec3(flat[0].y,flat[1].y,flat[2].y)) == doctest::Approx(phys::Vehicle::kFlatRadius));
     const glm::mat4 moved = movedJoint(joints[0], {10.0f, 0.0f, -5.0f});
     CHECK(moved[0][3] == joints[0][0][3]);
     CHECK(moved[1][3] == joints[0][1][3]);
     CHECK(glm::vec3(moved[3]) == glm::vec3(joints[0][3]) + glm::vec3(10.0f, 0.0f, -5.0f));
     CHECK(glm::vec3(moved[0]) == glm::vec3(joints[0][0]));                           
+}
+
+TEST_CASE("a punctured car at rest keeps a stable hub and body under the parking brake") {
+    phys::World world;
+    JPH::BodyCreationSettings ground(new JPH::BoxShape(JPH::Vec3(50,1,50)), JPH::RVec3(0,-1,0),
+                                     JPH::Quat::sIdentity(), JPH::EMotionType::Static, phys::layers::kStatic);
+    world.bodies().CreateAndAddBody(ground, JPH::EActivation::DontActivate);
+    for (auto model : {gen::Model::Sedan,gen::Model::Coupe,gen::Model::Van}) {
+        phys::Vehicle car(world,gen::carSpec(model),{0,0,0},0.f);
+        for (int wheel : {0,3,1,2}) {
+            car.puncture(wheel);
+            float motion=0.f;
+            glm::mat4 rest;
+            for (int step=0; step<240; ++step) {
+                car.drive({.handbrake=true,.brake=true},phys::World::kStep);
+                world.step();
+                car.afterStep();
+                auto body=car.visualBody(1.f);
+                if (step==120) rest=body;
+                if (step>120)
+                    for (int i=0;i<4;++i) motion=std::max(motion,glm::length(body[i]-rest[i]));
+            }
+            CAPTURE(wheel);
+            CAPTURE(int(model));
+            MESSAGE(wheel, " motion ", motion, " speed ", glm::length(car.velocity()), " roll ", car.body(1.f)[0].y);
+            CHECK(motion<.005f);
+        }
+    }
 }

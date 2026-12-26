@@ -15,6 +15,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include <algorithm>
 #include <array>
 
 namespace phys {
@@ -78,6 +79,9 @@ public:
                                                                                   
     int wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const;
     void puncture(int wheel);
+    static constexpr int kSmokeJ = 12500, kIgniteJ = 20000, kBlastJ = 25000;
+    int impactJoules() const { return impactJ_; }
+    void bulletHit(int joules) { impactJ_ = std::min(kBlastJ, impactJ_ + joules); }
                                                                                               
                                                         
     void teleport(glm::dvec3 at);
@@ -88,7 +92,7 @@ public:
                                                                                            
                                                      
     float grip(int wheel) const { return grip_[std::size_t(wheel)]; }
-    static constexpr float kFlatRadius = 0.62f;                                              
+    static constexpr float kFlatRadius = 0.80f;
     static constexpr float kLockAfter = 2.0f;                                             
     static constexpr float kTripSpeed = 4.0f;                                              
     int trips() const { return trips_; }                                      
@@ -117,7 +121,7 @@ private:
     float landed_ = 0.0f;                                
     std::array<float, 4> suspension_{0.3f, 0.3f, 0.3f, 0.3f};                        
     float tripped_ = 0.0f;                          
-    int trips_ = 0;
+    int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true;
     KeyboardSteering roadKeys_;
