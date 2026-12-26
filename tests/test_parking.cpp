@@ -131,13 +131,32 @@ TEST_CASE("highway plot protection catches crossings even when every plot corner
     net.roads.front().kind = town::RoadKind::Street;
     CHECK(town::plotClearOfHighways(plot, net));
 }
-TEST_CASE("final highway corridors contain no original village or city plots") {
+TEST_CASE("a late street or turning bulb cannot cut through a yard or its hedge") {
+    town::Plot plot;
+    plot.size = {20, 32};
+    plot.front = glm::normalize(glm::dvec2(1, 2));
+    town::RoadNet net;
+    auto& road = net.roads.emplace_back();
+    road.kind = town::RoadKind::Street;
+    road.width = 8;
+    road.sidewalk = 2;
+    for (double offset : {0., 22.65, 22.9}) {
+        const auto p = plot.front * offset;
+        road.pts = {p - plot.right()*50., p + plot.right()*50.};
+        CHECK(town::plotClearOfRoads(plot, net) == (offset > 22.75));
+    }
+    road.pts = {plot.front * 60., plot.front * 24.};
+    CHECK(town::plotClearOfRoads(plot, net));
+    road.deadEnd = true;
+    CHECK_FALSE(town::plotClearOfRoads(plot, net));
+}
+TEST_CASE("final road corridors contain no original village or city plots") {
     const auto& plan = plan42();
     for (const auto& plot : plan.plots()) {
         CAPTURE(plot.centre.x);
         CAPTURE(plot.centre.y);
         CAPTURE(plot.hood);
-        CHECK(town::plotClearOfHighways(plot, plan.roads()));
+        CHECK(town::plotClearOfRoads(plot, plan.roads()));
     }
 }
 

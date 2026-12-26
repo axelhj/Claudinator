@@ -109,7 +109,7 @@ struct Builder {
                     const auto [id, k] = segList[s];
                     const auto& road = net.roads[id];
                     auto a = local(road.pts[k]), b = local(road.pts[k + 1]);
-                    const auto bound = p.size * .5 + road.halfCorridor() + .25;
+                    const auto bound = p.size * .5 + kPlotGap + road.halfCorridor() + .25;
                     if (cropLine(a, b, -bound, bound)) return false;
                 }
             }

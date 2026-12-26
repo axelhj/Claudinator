@@ -157,7 +157,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         const auto tile = layoutAt(hoods_[i].centre);
         villageIndex_.emplace(grid::pack(tile.x, tile.y), i);
     }
-    std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfHighways(p, roads_); });
+    std::erase_if(plots_, [&](const Plot& p) { return !plotClearOfRoads(p, roads_); });
     studios_ = reserveStudios(island_, plots_);
     if (!studios_.empty()) station_ = studios_.front();
     reserveParking(plots_, island_, &rail_, &roads_);

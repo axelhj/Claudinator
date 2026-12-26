@@ -57,7 +57,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     };
                                                                  
     const glm::vec2 c(plot.centre - origin), f(plot.front), r(plot.right());
-    const glm::vec2 h = glm::vec2(plot.size * 0.5) + 0.5f;
+    const glm::vec2 h = glm::vec2(plot.size * 0.5) + 0.25f;
     const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
     const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 1.14f) / h.x;
 

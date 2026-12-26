@@ -300,7 +300,7 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         std::erase_if(plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
             for (const auto& ref : links.roads)
-                if (!footprintClearOfRoad(p.centre, p.front, p.size * 0.5, *ref.road)) return true;
+                if (!footprintClearOfRoad(p.centre, p.front, p.size * 0.5 + kPlotGap, *ref.road)) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;
             for (int i = 0; i < 4; ++i) {
                 const glm::dvec2 q = p.corner(i);

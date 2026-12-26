@@ -1,23 +1,18 @@
 #include "gen/road_mesh.hpp"
-
 #include "gen/road_junction.hpp"
-
+#include "gen/sidewalk_fill.hpp"
 #include "mesh.hpp"
 #include "rng.hpp"
-
 #include <algorithm>
 #include <array>
 #include <functional>
 #include <cmath>
 #include <limits>
 #include <tuple>
-
 namespace gen {
 namespace {
-
 using town::RoadKind;
 using namespace roadparts;
-
 enum class Band : std::uint8_t { None, Road, Walk };
 struct Strip {
     glm::dvec2 o, a;
@@ -44,13 +39,11 @@ struct Strip {
         return o + a * t + b() * s;
     }
 };
-
 struct Line {
     double offset;
     const Surface* surface;
     double dash, period;                          
 };
-
 void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
                   const std::vector<double>& h1, const std::vector<Line>& lines) {
     const std::size_t n = s.offsets.size();
@@ -79,7 +72,6 @@ void emitMarkings(Ctx& c, const Strip& s, double t0, double t1, const std::vecto
         }
     }
 }
-
 void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector<double>& h0,
                  const std::vector<double>& h1, const std::vector<Line>& lines) {
     const std::size_t n = s.offsets.size();
@@ -152,7 +144,6 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
                        {0, 1}, f);
             }
         }
-
 }
 void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
     if (s.len <= 0.0) return;
@@ -247,8 +238,15 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
     const double m0 = halfTurn(r, i), m1 = -halfTurn(r, i + 1);
     const bool in0 = i > 0, in1 = i + 2 < r.pts.size();                                     
     const glm::dvec2 a = (q - p) / len;
-    for (const double s : {-1.0, 1.0})
+    for (const double s : {-1.0, 1.0}) {
+        double last = 0.;
+        const auto fill = [&](double stop) {
+            for (double t=last; t<stop-1e-5; t+=kRoadPiece)
+                fillWalk(c,near,r,p+a*t,a,s,std::min(stop-t,kRoadPiece));
+        };
         for (const auto [t0, t1] : sidewalkRuns(near, r, i, s)) {
+            fill(t0);
+            last = t1;
             const std::vector<double> offs = s < 0 ? std::vector<double>{-hw - sw, -hw}
                                                    : std::vector<double>{hw, hw + sw};
             Strip w{p + a * t0, a, t1 - t0, offs, {Band::Walk}, 0.0, true};
@@ -258,8 +256,9 @@ void sidewalks(Ctx& c, const Near& near, const town::Road& r, std::size_t i) {
             if (t1 == len && in1) w.mitre[1] = m1, w.joined[1] = true;
             emitStrip(c, w);
         }
+        fill(len);
+    }
 }
-
 void bulbWalk(Ctx& c, const town::Road& r) {
     const glm::dvec2 e = r.pts.back();
     const double r0 = bulbRadius(r), sw = r.sidewalk;
@@ -277,7 +276,6 @@ void bulbWalk(Ctx& c, const town::Road& r) {
         emitStrip(c, w);
     }
 }
-
 void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim) {
     const double hw = r.width * 0.5;
     const double lift = liftOf(r.kind) + town::kLayerLift * r.layer;
@@ -358,15 +356,11 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
     }
     c.asphalt = kAsphalt;
 }
-
 }              
-
 double roadHeight(const terrain::Island& island, glm::dvec2 p) { return town::roadHeight(island, p); }
-
 double deckHeight(const terrain::Island& island, const town::Viaduct& v, double s, glm::dvec2 p) {
     return v.top(s, roadHeight(island, p)) + liftOf(RoadKind::Highway);
 }
-
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool markings) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
     const CityGround city(plan, cell);
@@ -382,6 +376,9 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
         c.surface = &surface;
     }
     near.collectBulbs();
+    c.cornerStart = out.size();
+    if (lod < 2) addCorners(c, near);
+    c.cornerEnd = out.size();
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
         c.lod = r->highwayRoute() ? 0 : lod;
@@ -389,7 +386,5 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     }
     c.lod = lod;
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
-    if (lod < 2) addCorners(c, near);
 }
-
 }                  

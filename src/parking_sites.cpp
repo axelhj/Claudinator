@@ -32,7 +32,7 @@ bool usable(const terrain::Island& land, const Plot& p) {
     if (p.site!=PublicSite::None || p.park || p.square || p.civic || p.news || p.flex || p.tight || p.size.x < 16.8 || p.size.y < 18.3) return false;
     const auto [low, high] = parkingHeights(land, p);
     const double entry = land.ground(p.centre + p.front * (p.size.y * 0.5 + 2.5));
-    return high - low <= 1.75 && std::abs(high - entry) <= .74;
+    return high - low <= (p.parking == ParkingUse::Garage ? 1.75 : 1.15) && std::abs(high - entry) <= .74;
 }
 
 }              
@@ -86,6 +86,16 @@ static bool clearOfRoads(const Plot& p, const RoadNet& net, glm::dvec2 half, boo
 }
 bool parkingClearOfRoads(const Plot& p, const RoadNet& net) {
     return clearOfRoads(p, net, parkingHalf(p), false);
+}
+bool plotClearOfRoads(const Plot& p, const RoadNet& net) {
+    const auto half = p.size * .5 + kPlotGap;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const auto& road = net.roads[i];
+        const double radius = glm::length(half) + road.halfCorridor() + 4.;
+        if (i < net.bounds.size() && !net.near(i, p.centre, radius)) continue;
+        if (!footprintClearOfRoad(p.centre, p.front, half, road)) return false;
+    }
+    return true;
 }
 bool plotClearOfHighways(const Plot& p, const RoadNet& net) {
     return clearOfRoads(p, net, p.size * 0.5, true);

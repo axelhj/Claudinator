@@ -1,5 +1,5 @@
 #include "gen/road_mesh.hpp"
-#include "gen/road_parts.hpp"
+#include "gen/sidewalk_fill.hpp"
 #include "road_mesh_samples.hpp"
 #include <doctest.h>
 #include <cmath>
@@ -23,7 +23,6 @@ RoadMeshes& sharedMeshes() {
     return meshes;
 }
 }              
-
 TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
     const town::Plan& plan = plan42();
     double area[3] = {};
@@ -48,7 +47,6 @@ TEST_CASE("road meshes: on top of the ground, the same roads at every LOD") {
     CHECK(area[1] == doctest::Approx(area[0]).epsilon(0.02));
     for (const int count : paint) CHECK(count > 0);
 }
-
 TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junction mouths)") {
     RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
@@ -87,7 +85,6 @@ TEST_CASE("road meshes: no sidewalk across another road's carriageway (T-junctio
         }
     CHECK(mouths > 400);
 }
-
 namespace {
 void checkBends(bool exhaustive) {
     RoadMeshes& meshes = sharedMeshes();
@@ -131,11 +128,9 @@ void checkBends(bool exhaustive) {
     }
     CHECK(bends > 10);
 }
-
 }
 TEST_CASE("road meshes: representative isolated bends close across road and sidewalk") { checkBends(false); }
 TEST_CASE("road meshes: bends close, carriageway and sidewalks" * doctest::test_suite("full")) { checkBends(true); }
-
 TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-de-sac mouths)" * doctest::test_suite("full")) {
     RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
@@ -162,28 +157,7 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
             }
         return false;
     };
-    std::map<std::uint64_t, town::RoadView> views;
-    const auto thirdRoadBuffer = [&](const town::Road& self, glm::dvec2 p) {
-        const auto cell = grid::cellAt(p.x, p.y);
-        auto it = views.find(grid::key(cell));
-        if (it == views.end()) it = views.emplace(grid::key(cell), meshes.plan.roadsNear(cell, 40.0)).first;
-        for (const auto& ref : it->second.roads) {
-            const auto& other = *ref.road;
-            if (&other == &self) continue;
-            bool incident = false;
-            for (const auto a : self.pts)
-                if (glm::distance(a, p) < 32.0)
-                    for (const auto b : other.pts) incident = incident || glm::distance(a, b) < 1e-6;
-            if (incident) continue;
-
-
-            const double clearance = self.sidewalk * 1.5 + 0.8 + 0.5;
-            for (std::size_t k = 1; k < other.pts.size(); ++k)
-                if (town::segmentDistance(p, other.pts[k-1], other.pts[k]) < other.width * 0.5 + clearance) return true;
-        }
-        return false;
-    };
-    int points = 0, holes = 0, buffered = 0;
+    int points = 0, holes = 0;
     for (const town::Road& r : roads) {
         if (r.sidewalk <= 0.0) continue;
         for (std::size_t k = 1; k < r.pts.size(); ++k) {
@@ -196,7 +170,6 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                     if (!nearSpot(p)) continue;
                     ++points;
                     if (meshes.covered(p, Material::Asphalt) || meshes.covered(p, Material::Paving)) continue;
-                    if (std::abs(o) > r.width * 0.5 && thirdRoadBuffer(r, p)) { ++buffered; --points; continue; }
                     ++holes;
                     if (holes < 40) {
                         FAIL_CHECK("a hole at " << p.x << " " << p.y);
@@ -204,11 +177,10 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                 }
         }
     }
-    MESSAGE(points, " pavement points, ", buffered, " intentional third-road buffer points");
+    MESSAGE(points, " pavement points including third-road overlaps");
     CHECK(points > 40000);
     CHECK(holes == 0);
 }
-
 TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or pale skirt" * doctest::test_suite("full")) {
     RoadMeshes& meshes = sharedMeshes();
     const std::vector<town::Road>& roads = meshes.plan.roads().roads;
@@ -238,7 +210,6 @@ TEST_CASE("road meshes: a road's edge across a junction's mouth shows no bank or
     MESSAGE(mouths, " mouths, ", points, " points");
     CHECK(mouths >= 5);
 }
-
 TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)") {
     RoadMeshes& meshes = sharedMeshes();
     double widest = 0.0;
@@ -259,7 +230,6 @@ TEST_CASE("road meshes: a sidewalk's uv x is metres from its kerb (paving.glsl)"
     CHECK(atKerb > n / 5);
     CHECK(atEdge > n / 5);
 }
-
 TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces marked (asphalt.glsl)") {
     RoadMeshes& meshes = sharedMeshes();
     double widest = 0.0;
@@ -276,7 +246,6 @@ TEST_CASE("road meshes: a carriageway's uv x is metres across, junction pieces m
     CHECK(lanes > 1000);
     CHECK(junctions > 100);
 }
-
 TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (any angle)") {
     RoadMeshes& meshes = sharedMeshes();
     const auto& roads = meshes.plan.roads().roads;
@@ -315,7 +284,6 @@ TEST_CASE("road meshes: a road ending on another leaves its far sidewalk whole (
     }
     CHECK(cases > 20);
 }
-
 TEST_CASE("road meshes: a loose road end's round end has a bank down to the ground (else it floats)") {
     RoadMeshes& m = sharedMeshes();
     const std::vector<town::Road>& roads = m.plan.roads().roads;
@@ -344,8 +312,6 @@ TEST_CASE("road meshes: a loose road end's round end has a bank down to the grou
         }
     CHECK(checked >= 10);
 }
-
-
 TEST_CASE("road meshes: graded seed 42 mountain crossing has a continuous surface") {
     RoadMeshes& mesh = sharedMeshes();
     const glm::dvec2 node(-25660.2, 6743.67);
@@ -373,7 +339,6 @@ TEST_CASE("road meshes: graded seed 42 mountain crossing has a continuous surfac
         }
     }
 }
-
 TEST_CASE("road meshes: highway pavement meets across cells with different detail levels") {
     RoadMeshes mesh;
     RoadMeshes near;
@@ -387,7 +352,34 @@ TEST_CASE("road meshes: highway pavement meets across cells with different detai
         CHECK(std::abs(mesh.top - near.top) < .02f);
     }
 }
-
 #include "district_checks.hpp"
 TEST_CASE("road meshes: streamed streets meet the graded avenue downtown on seed 42") { checkDistrictStreets(); }
 TEST_CASE("downtown and waterfront parks on seed 42") { checkCityParks(); }
+TEST_CASE("clipped sidewalk bands continue right to skew carriageways at a cell edge") {
+    using namespace roadparts;
+    for (double degrees : {7., 19., 43., 90., 128., 163., 177.}) {
+        CAPTURE(degrees);
+        const double a = degrees * kPi / 180.;
+        const glm::dvec2 d(std::cos(a),std::sin(a)), j(255,60);
+        town::RoadNet net;
+        net.roads.resize(2);
+        for (auto& r : net.roads) r.width=8, r.sidewalk=2;
+        net.roads[0].pts={j-glm::dvec2(80,0),j+glm::dvec2(80,0)};
+        net.roads[1].pts={j-d*180.,j+d*180.};
+        Near near;
+        near.net=&net;
+        near.roads={&net.roads[0],&net.roads[1]};
+        double area=0.;
+        for (int x : {0,1}) {
+            std::vector<Vertex> v;
+            Ctx c{plan42().island(),{x,0},grid::cellOrigin({x,0}),0,MeshBuilder(v)};
+            for (int k=-80;k<80;k+=8) fillWalk(c,near,net.roads[0],j+glm::dvec2(k,0),{1,0},1,8);
+            for (std::size_t i=0;i<v.size();i+=3) if (v[i].material==unsigned(Material::Paving))
+                area+=.5*glm::cross(v[i+1].pos-v[i].pos,v[i+2].pos-v[i].pos).y;
+        }
+        double expected=0.;
+        for (double z=4.0005;z<6.;z+=.001)
+            expected+=.001*(160.-std::clamp((z*d.x+4.)/d.y,-80.,80.)+std::clamp((z*d.x-4.)/d.y,-80.,80.));
+        CHECK(area==doctest::Approx(expected).epsilon(.0001));
+    }
+}
