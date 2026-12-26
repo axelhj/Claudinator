@@ -30,7 +30,7 @@ static void planAtrium(InteriorPlan& p) {
     const auto mid = lobby.centre() + glm::vec2(lobby.size().x * .10f, lobby.size().y * .08f);
     const Footprint opening{mid - half, mid + half};
     if (p.stairs && overlaps(*p.stairs, opening)) return;
-    const int want = p.use == InteriorUse::Tower && p.floors.size() > 12 && roll < 17 ? 3 : 2;
+    const int want = p.use == InteriorUse::Tower && roll < 17 ? 3 : 2;
     for (int i = 1; i < want; ++i) {
         const Footprint band = p.floors[std::size_t(i)].bounds.inset(1.25f);
         if (glm::any(glm::lessThan(opening.min, band.min)) || glm::any(glm::greaterThan(opening.max, band.max))) break;
@@ -70,14 +70,15 @@ void planInteriorCore(InteriorPlan& p) {
     if (p.floors.size()<2 || core.size().x<=4.f || core.size().y<=5.f) return;
     const bool home=p.use==InteriorUse::House;
     const auto key=rng::hash(p.seed,0x71A2);
-    p.stairs=stairFootprint(core,home,p.seed);
+    const float rise = p.floors.front().top - p.floors.front().base;
+    p.stairs = stairFootprint(core, home, p.seed, rise);
     p.switchback=(home || p.use==InteriorUse::Tower) && core.size().x>9.f &&
-                 core.size().y>8.5f && key%5 < (home ? 2 : 4);
+                 core.size().y > (home ? 8.5f : 8.75f) && (home ? key % 5 < 2 : rise > 6.f || key % 5 < 4);
     p.reverse=home && !p.switchback && (key/5)%2;
     p.enclosed=p.switchback || key/10%5 < (home ? 4 : 3);
     if (p.switchback) {
         const float width=home ? 2.52f : 3.08f;
-        const float length=home ? 4.1f : 5.78f;
+        const float length = home ? 4.1f : std::clamp(1.19f + rise * .78f, 5.78f, core.size().y - 2.95f);
         const float offset=std::min(core.size().x*.16f,.67f+.39f*float(key/50%4));
         const float x=p.stairs->centre().x < core.centre().x ? core.min.x+offset : core.max.x-offset-width;
         const float z=core.min.y+1.52f+(core.size().y-length-2.55f)*(.18f+.3f*float(key/200%3));

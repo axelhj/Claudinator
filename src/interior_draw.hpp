@@ -3,7 +3,19 @@
 #include "gen/interior.hpp"
 #include "vulkan_draw.hpp"
 
-inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin) {
+inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin, glm::vec4 reception) {
+    const auto& ground = p.floors.front();
+    const float span = ground.bounds.size().x - .62f;
+    const int tracks = std::clamp(int(span / 2.55f), 4, 18);
+    u.uLobbyCeiling = {ground.bounds.min.x + .31f, ground.bounds.min.y + .31f,
+                       span / tracks, ground.top - p.door.y - .16f};
+    u.uLobbyDesk = reception;
+    u.uLobbyLift = glm::vec4(0);
+    if (p.shaft) {
+        const float side = p.stairs && p.switchback && std::abs(p.stairs->max.y + .12f - p.shaft->max.y) < .001f
+                           ? (p.stairs->centre().x > p.shaft->centre().x ? 1.f : -1.f) : 0.f;
+        u.uLobbyLift = {p.shaft->centre().x, p.shaft->max.y + .16f, 1.23f, side};
+    }
     static_assert(2*(gen::kMaxBrokenPanes+1) == std::tuple_size_v<decltype(u.uOpenings)>);
     const auto add = [&](glm::vec3 at, glm::vec2 normal, float halfWidth, float height, float depth) {
         const int i = u.uOpeningCount++;

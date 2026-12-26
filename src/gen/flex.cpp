@@ -2,6 +2,7 @@
                                                                                                 
                                                                             
 #include "gen/building.hpp"
+#include "gen/office_roof.hpp"
 
 #include <algorithm>
 #include <array>
@@ -82,7 +83,9 @@ void generateFlex(MeshBuilder& m, const FlexParams& p, int lod) {
     const Footprint office{{-hw, zo}, {hw, hd}};
     facadeAround(m, office, p.office, 0, lod);
     const float H = facadeHeight(p.office);
-    flatRoof(m, office, H, 0.8f, p.office.wall, lod);
+    const auto stairs = annexStairs(office, true, false, 0);
+    flatRoof(m, office, H, .8f, p.office.wall, lod, &stairs);
+    if (lod < 2) drawEntry(m, stairs, H, true, lod);
     if (lod < 2) {
         hvacUnit(m, {hw * 0.4f, (zo + hd) * 0.5f}, {1.0f, 0.7f}, H, lod);
         const Wall fw = footprintWalls(office.min, office.max, 0.0f)[0];

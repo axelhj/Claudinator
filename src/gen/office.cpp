@@ -22,6 +22,9 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed) 
     if (deepAlongZ) p.box.min.y += shrink * 0.5f, p.box.max.y -= shrink * 0.5f;
     else p.box.min.x += shrink * 0.5f, p.box.max.x -= shrink * 0.5f;
 
+    // Allow a stair and two walkable landings even on a small parcel.
+    const auto half = glm::min(lot.size() * .49f, glm::max(p.box.size() * .5f, glm::vec2(3.55f, 4.1f)));
+    p.box = {lot.centre() - half, lot.centre() + half};
     const float u = r.uniform();
     p.style = u < 0.35f ? OfficeStyle::Curtain : u < 0.75f ? OfficeStyle::Ribbon : OfficeStyle::Punched;
     p.facade.floors = r.range(2, 5);
@@ -31,6 +34,17 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed) 
     p.hvac = r.range(1, 4);
     p.canopy = r.chance(0.7f);
     styleOffice(r, p);
+    const auto size = p.box.size();
+    if (!p.shops && std::min(size.x, size.y) >= 18.f) {
+        auto& f = p.facade;
+        f.groundHeight += std::min(2.f, size.x * .06f);
+        f.floorHeight += .35f;
+        f.groundOwn = true;
+        f.ground = defaultWindow(WindowKind::Storefront);
+        f.ground.height = f.doorSpec.height = f.groundHeight - .65f;
+        f.a.height += .32f;
+        f.b.height += .32f;
+    }
     return p;
 }
 
@@ -159,7 +173,7 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
             }
     }
     const bool access = accessibleRoof(p);
-    const auto stairs = stairFootprint(p.box, false, p.seed);
+    const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
     flatRoof(m, p.box, H, p.parapet, parapetWall, lod, access ? &stairs : nullptr);
     if (p.style == OfficeStyle::Loft && lod < 2) {                                        
         m.surface = {Material::Concrete, {0.78f, 0.74f, 0.66f}};
@@ -168,52 +182,26 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     }
 
                                                                                
-    if (access) {
-        for (const auto& part : roofEntry(stairs,H)) {
-            const auto& b = part.bounds;
-            m.surface = part.finish;
-            m.box((b.min+b.max)*.5f,(b.max-b.min)*.5f);
-        }
-        const auto unit = roofUnit(p.box,stairs,H);
-        hvacUnit(m, {(unit.min.x+unit.max.x)*.5f,(unit.min.z+unit.max.z)*.5f}, {1.25f,.85f}, H, lod);
-    } else if (f.frenchBalconies) {
-        mediterraneanRoof(m,p,H,lod);
-    } else {
-        Rng r(rng::hash(p.seed, 77));
-        const Footprint roof = p.box.inset(2.5f);
-        const glm::vec2 rs = glm::max(roof.size(), glm::vec2(0.1f));
-
-        const glm::vec2 ph{r.uniform(1.6f, 2.5f), r.uniform(1.4f, 2.0f)};
-        const glm::vec2 pc = roof.min + ph + (rs - 2.0f * ph) * glm::vec2(r.uniform(), r.uniform());
-        m.surface = {Material::Concrete, {0.8f, 0.8f, 0.78f}};
-        m.box({pc.x, H + 1.6f, pc.y}, {ph.x, 1.6f, ph.y}, kNoBottom);
-        std::vector<std::pair<glm::vec2, glm::vec2>> occupied{{pc, ph}};
+    if (access && lod < 2) {
+        drawEntry(m, stairs, H, false, lod);
+        const auto unit = roofUnit(p.box, stairs, H);
+        const auto c = (unit.min + unit.max) * .5f;
         if (p.waterTank) {
-            const glm::vec2 tc = roof.min + 2.2f + (rs - 4.4f) * glm::vec2(r.uniform(), r.uniform());
-            if (glm::any(glm::greaterThan(glm::abs(tc - pc), ph + 2.0f))) {
-                occupied.emplace_back(tc, glm::vec2(1.8f));
-                m.surface = {Material::Aluminum, {0.18f, 0.18f, 0.18f}};
-                for (const glm::vec2 d : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
-                    m.cylinder({tc.x + d.x * 1.1f, H, tc.y + d.y * 1.1f}, 0.12f, 3.0f, lod == 0 ? 6 : 4, false);
-                m.surface = {Material::Clapboard, {0.42f, 0.3f, 0.2f}};
-                m.cylinder({tc.x, H + 3.0f, tc.y}, 1.6f, 3.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6, true);
-                m.surface = {Material::StandingSeam, {0.3f, 0.3f, 0.3f}};
-                m.cone({tc.x, H + 6.2f, tc.y}, 1.75f, 1.2f, lod == 0 ? 16 : lod == 1 ? 10 : 6);
+            m.surface = {Material::Aluminum, {.18f, .18f, .18f}};
+            for (float dx : {-1.f, 1.f}) for (float dz : {-1.f, 1.f})
+                m.cylinder({c.x + dx, H, c.z + dz}, .12f, 3.f, lod ? 4 : 6, false);
+            m.surface = {Material::Clapboard, {.42f, .3f, .2f}};
+            m.cylinder({c.x, H + 3.f, c.z}, 1.6f, 3.2f, lod ? 10 : 16, true);
+            m.surface = {Material::StandingSeam, {.3f, .3f, .3f}};
+            m.cone({c.x, H + 6.2f, c.z}, 1.75f, 1.2f, lod ? 10 : 16);
+        } else if (f.frenchBalconies) {
+            if (p.seed % 3 == 2 && p.box.size().x > 14.f) {
+                auto terrace = p;
+                terrace.box = {glm::vec2(c.x, c.z) - 2.6f, glm::vec2(c.x, c.z) + 2.6f};
+                mediterraneanRoof(m, terrace, H, lod);
             }
-        }
-        if (lod >= 2) return;
-
-        for (int i = 0; i < p.hvac; ++i) {
-            const glm::vec2 half{r.uniform(0.8f, 1.4f), r.uniform(0.6f, 1.0f)};
-            const glm::vec2 c = roof.min + half + (rs - 2.0f * half) * glm::vec2(r.uniform(), r.uniform());
-            if (glm::any(glm::greaterThan(half * 2.f, rs)) ||
-                std::any_of(occupied.begin(), occupied.end(), [&](const auto& other) {
-                    return glm::all(glm::lessThan(glm::abs(c - other.first), other.second + half + .3f));
-                })) continue;
-            occupied.emplace_back(c, half);
-            hvacUnit(m, c, half, H, lod);
-        }
-    }
+        } else hvacUnit(m, {c.x, c.z}, {1.25f, .85f}, H, lod);
+    } else if (!access) mediterraneanRoof(m, p, H, lod);
     if (lod >= 2) return;
     if (p.shops) shopfront(m, footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)], f, p.seed, lod);
     else if (p.canopy) {                        

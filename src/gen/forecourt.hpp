@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/placement.hpp"
+#include "gen/office_roof.hpp"
 
 namespace gen {
 
@@ -17,10 +18,31 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         emit(finish,c,h,solid);
     };
     // The kiosk is the primary building. Keep the apron as a separate driveable slab.
-    part(white,{0,1.94f,-18.45f},{8.9f,1.94f,3.38f},true);
+    // A separate maintenance entrance at the end of the shop turns
+    // left onto the stair. Leave the canopy and pump islands untouched.
+    const auto kiosk = [&](float x0, float x1, float z0, float z1, float low, float high, Surface s) {
+        part(s, {(x0 + x1) * .5f, (low + high) * .5f, (z0 + z1) * .5f},
+             {(x1 - x0) * .5f, (high - low) * .5f, (z1 - z0) * .5f}, true);
+    };
+    kiosk(-8.9f, -.3f, -21.83f, -15.07f, 0, 3.83f, white);
+    kiosk(-.3f, 8.9f, -21.83f, -19.3f, 0, 3.83f, white);
+    kiosk(-.3f, 6.9f, -17.58f, -15.07f, 0, 3.83f, white);
+    kiosk(8.55f, 8.9f, -19.3f, -15.07f, 0, 3.83f, white);
+    kiosk(6.9f, 8.55f, -15.28f, -15.07f, 2.45f, 3.83f, white);
+    kiosk(-9.2f, -.3f, -21.99f, -14.91f, 3.83f, 4.13f, dark);
+    kiosk(-.3f, 9.2f, -21.99f, -19.3f, 3.83f, 4.13f, dark);
+    kiosk(-.3f, 9.2f, -17.58f, -14.91f, 3.83f, 4.13f, dark);
+    kiosk(6.9f, 9.2f, -19.3f, -17.58f, 3.83f, 4.13f, dark);
+    for (int i = 0; i < 26; ++i) {
+        const float h = 4.13f * (i + 1) / 26;
+        kiosk(6.9f - 7.2f * (i + 1) / 26, 6.9f - 7.2f * i / 26, -19.3f, -17.58f, 0, h, steel);
+    }
+    for (const auto& piece : roofEntry({{-19.3f, -6.9f}, {-17.58f, .3f}}, 4.13f)) {
+        const auto& b = piece.bounds;
+        kiosk(-b.max.z, -b.min.z, b.min.x, b.max.x, b.min.y, b.max.y, piece.finish);
+    }
     const float slab = std::max(.08f, .5f * (p.base - p.footing));
     part({Material::Asphalt,{.74f,.75f,.79f}},{0,-slab,-11},{10,slab,11},true);
-    part(dark,{0,3.98f,-18.45f},{9.2f,.15f,3.54f},true);
     part(stripe,{0,3.33f,-14.92f},{9,.33f,.21f});
     part(white,{0,4.85f,-7.95f},{8.8f,.17f,5.7f},true);
     part(stripe,{0,5.28f,-7.95f},{8.93f,.28f,5.85f},true);
@@ -32,7 +54,7 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         part(white,{x,2.38f,-7.95f},{.255f,2.38f,.255f},true);
         part(steel,{x,.13f,-7.95f},{.72f,.13f,2.33f},true);
         if (lod==2) continue;
-        part(glass,{x,1.67f,-15.04f},{2.54f,1.17f,.044f});
+        part(glass, {x > 0 ? 4.93f : x, 1.67f, -15.04f}, {x > 0 ? 1.86f : 2.54f, 1.17f, .044f});
         for (float k : {-1.f,1.f}) {
             part(dark,{x+k*1.12f,1.65f,-14.98f},{.038f,1.26f,.032f});
             const float pump = -7.95f+1.39f*k;

@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
+#include "gen/lobby_tree.hpp"
 #include "gen/workplace.hpp"
 
 #include "gen/windows.hpp"
@@ -150,6 +151,32 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
     if (p.hall) {
         buildHall(p, block);
+        if (!p.hall->workshop) {
+            // The loading hall has a separate, full-height service stair.
+            const auto bounds = p.hall->bounds;
+            const auto s = hallStairs(bounds);
+            const float h = p.hall->height;
+            InteriorPlan service{};
+            service.use = InteriorUse::Industrial;
+            service.door = glm::vec3(0);
+            service.floors.push_back({bounds, 0, h, {}, 0});
+            service.stairs = s;
+            service.enclosed = service.switchback = true;
+            service.roofParapet = .7f;
+            buildVerticalCore(m, service, 0, 0, h - .16f, true, block);
+            const auto a = bounds.min, b = bounds.max;
+            const auto deck = [&](float x0, float x1, float z0, float z1) {
+                block({x0, h - .16f, z0}, {x1, h - .02f, z1}, slab);
+            };
+            deck(a.x, s.min.x, a.y, b.y);
+            deck(s.max.x, b.x, a.y, b.y);
+            deck(s.min.x, s.max.x, a.y, s.min.y);
+            deck(s.min.x, s.max.x, s.max.y, b.y);
+            for (float x : {a.x, b.x - .3f}) block({x, h, a.y}, {x + .3f, h + .78f, b.y}, guard, true, false);
+            for (float z : {a.y, b.y - .3f}) block({a.x, h, z}, {b.x, h + .78f, z + .3f}, guard, true, false);
+            for (const auto& part : roofEntry(s, h, true))
+                block(part.bounds.min, part.bounds.max, guard, true, false);
+        }
         if (p.hall->officeFace == -1) return out;
     }
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
@@ -162,16 +189,32 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const auto sameBounds = [&](std::size_t j) {
             return p.floors[j].bounds.min == f.bounds.min && p.floors[j].bounds.max == f.bounds.max;
         };
-        if (i == 0 || !sameBounds(i - 1)) slabWithVoids(area, int(i), y0 - .12f, y0, &floor);
+        const bool grand = !i && (p.use == InteriorUse::Office || p.use == InteriorUse::Tower) &&
+                           y1 - y0 > 5.25f && std::min(x1 - x0, z1 - z0) > 16.52f;
+        constexpr Surface polished{Material::Paving, {.84f, .81f, .75f}};
+        if (i == 0 || !sameBounds(i - 1)) slabWithVoids(area, int(i), y0 - .12f, y0, grand ? &polished : &floor);
         const bool shared = i + 1 < p.floors.size() && sameBounds(i + 1);
         slabWithVoids(area, int(i) + 1, y1, shared ? f.top : f.top - .02f, shared ? &floor : nullptr);
         const bool toRoof = p.roofParapet > 0 && i+1 == p.floors.size();
         if (toRoof) {
             const float h = f.top, top = h+p.roofParapet+.08f;
-            for (const auto& part : roofEntry(*p.stairs,h))
+            for (const auto& part : roofEntry(*p.stairs, h, p.switchback))
                 block(part.bounds.min,part.bounds.max,guard,true,false);
-            const auto hvac = roofUnit(f.bounds,*p.stairs,h);
-            block(hvac.min,hvac.max,guard,true,false);
+            if (p.use == InteriorUse::Tower) {
+                const auto plant = towerPlant(f.bounds, *p.stairs, h, p.crown);
+                block(plant.min, plant.max, guard, true, false);
+            } else if (!p.hall && !f.facade.frenchBalconies) {
+                auto unit = roofUnit(f.bounds, *p.stairs, h);
+                if (p.waterTank) {
+                    unit.min -= glm::vec3(.27f, 0, .68f);
+                    unit.max += glm::vec3(.27f, 4.8f, .68f);
+                }
+                block(unit.min, unit.max, guard, true, false);
+            } else if (p.hall && p.hall->workshop) {
+                const glm::vec3 c(f.bounds.centre().x + f.bounds.size().x * .2f, h + .7f, f.bounds.centre().y);
+                const glm::vec3 half(1, .7f, .7f);
+                block(c - half, c + half, guard, true, false);
+            }
             for (float x : {x0,x1-.25f}) block({x,h,z0},{x+.25f,top,z1},guard,true,false);
             for (float z : {z0,z1-.25f}) block({x0,h,z},{x1,top,z+.25f},guard,true,false);
         }
@@ -196,7 +239,11 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
         }
         if (std::abs(int(i) - detail) <= 1) {
-            for (const auto& part : interiorLayout(p, int(i)).parts) block(part.lo, part.hi, part.surface, part.solid);
+            const auto layout = interiorLayout(p, int(i));
+            if (grand) out.reception = layout.reception;
+            for (const auto& part : layout.parts) block(part.lo, part.hi, part.surface, part.solid);
+            for (std::size_t k = 0; k < layout.trees.size(); ++k)
+                lobbyTree(m, layout.trees[k], rng::hash(p.seed, k, 0xD12));
         }
         const auto walls = footprintWalls(f.bounds.min, f.bounds.max, f.base);
         for (int face = 0; face < 4; ++face) {
@@ -298,6 +345,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             block({a - .055f, y0 + .02f, z1 - 1.65f * p.aperture.x},
                   {a + .015f, y0 + p.aperture.y - .035f, z1 - .07f}, door);
         }
+        if (grand) continue;
         const int nx = std::clamp(int(std::ceil((x1 - x0) / 7.0f)), 1, 8);
         const int nz = std::clamp(int(std::ceil((z1 - z0) / 7.0f)), 1, 8);
         for (int ix = 0; ix < nx; ++ix)

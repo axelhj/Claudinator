@@ -13,7 +13,7 @@ bool Play::insideBuilding() const {
     if (!interior_ || !player_) return false;
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
-    if (p.hall && at.y >= -.3f && at.y < p.hall->height) {
+    if (p.hall && at.y >= -.3f && at.y < p.hall->height + (p.hall->workshop ? 0.f : 4.5f)) {
         const auto& b = p.hall->bounds;
         if (at.x >= b.min.x && at.x <= b.max.x && at.z >= b.min.y && at.z <= b.max.y) return true;
     }

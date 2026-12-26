@@ -42,6 +42,8 @@ struct InteriorPlan {
     std::optional<Footprint> stairs, atrium;
     int atriumStoreys = 0;
     float roofParapet = 0;
+    Crown crown = Crown::Flat;
+    bool waterTank = false;
     std::vector<BrokenPane> broken{};
     std::optional<Footprint> shaft{};
     bool switchback=false, reverse=false, enclosed=false;
@@ -58,6 +60,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& placement, glm::dvec2 
 struct InteriorGeometry {
     std::vector<Vertex> mesh;
     CellColliders collision;
+    glm::vec4 reception{};
 };
 
 enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting, Chamber, Dispatch, Workshop, Storage };
@@ -66,8 +69,11 @@ struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
 struct InteriorLayout {
     std::vector<InteriorRoom> rooms;
     std::vector<InteriorPart> parts;
+    std::vector<glm::vec3> trees;
+    glm::vec4 reception{};
 };
 
+Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSection>& sections, bool& returning);
 void planInteriorCore(InteriorPlan& plan);
 InteriorLayout interiorLayout(const InteriorPlan& plan, int floor);
 std::vector<InteriorPart> interiorStairs(const InteriorPlan& plan, int from);

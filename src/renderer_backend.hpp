@@ -191,6 +191,7 @@ struct Renderer::Backend {
     std::unique_ptr<vk::PackedMesh> interiorMesh;
     std::optional<ActorDraw> interior;
     std::optional<gen::InteriorPlan> interiorPlan;
+    glm::vec4 reception{};
     int interiorDetail = 0;
     int characterJoints = 0;
     std::vector<missions::Marker> markers;

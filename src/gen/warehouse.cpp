@@ -2,6 +2,7 @@
                                                                                              
                                                         
 #include "gen/building.hpp"
+#include "gen/office_roof.hpp"
 
 #include <algorithm>
 #include <array>
@@ -90,7 +91,9 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
     m.surface={Material::TrimPaint,stripe};
     for (const Wall& w : walls)
         m.face(w.frame, {{0,p.height-1.42f},{w.width,p.height-.72f}},.038f);
-    flatRoof(m, p.hall, p.height, 0.7f, p.cladding, lod);
+    const auto service = hallStairs(p.hall);
+    flatRoof(m, p.hall, p.height, .7f, p.cladding, lod, &service);
+    if (lod < 2) drawEntry(m, service, p.height, true, lod);
 
     if (lod == 2) {
         m.surface = {Material::CorrugatedSteel, {0.4f, 0.42f, 0.45f}};                         
@@ -139,6 +142,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
                 for (int j = 0; j < rz.count; ++j) {
                     const glm::vec2 c = roof.min + glm::vec2(rx.centre(i), rz.centre(j));
                     m.surface = {Material::Aluminum, {0.7f, 0.7f, 0.7f}};
+                    if (c.x > service.min.x - 1.1f && c.y < service.max.y + 1.75f) continue;
                     m.box({c.x, p.height + 0.2f, c.y}, {0.7f, 0.2f, 1.3f}, kNoBottom & ~kTop);
                     m.surface = {Material::Glass, {0.7f, 0.8f, 0.85f}};
                     m.quad({c.x, p.height + 0.4f, c.y}, {0, 0, 1.3f}, {0.7f, 0, 0});
@@ -159,8 +163,9 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
     }
     facadeAround(m, p.annex, p.annexFacade, p.front, lod);
     const float ah = facadeHeight(p.annexFacade);
-    flatRoof(m, p.annex, ah, 0.8f, p.annexFacade.wall, lod);
-    if (lod < 2) hvacUnit(m, p.annex.centre(), {1.0f, 0.8f}, ah, lod);
+    const auto stairs = annexStairs(p.annex, false, p.hall.centre().x > p.annex.centre().x, 1.92f);
+    flatRoof(m, p.annex, ah, .8f, p.annexFacade.wall, lod, &stairs);
+    if (lod < 2) drawEntry(m, stairs, ah, true, lod);
 }
 
 }                  

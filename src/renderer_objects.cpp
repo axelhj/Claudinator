@@ -145,7 +145,9 @@ void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {
         && b.interiorPlan->broken.size() == plan->broken.size()) return;
     b.interiorPlan = *plan;
     b.interiorDetail = detail;
-    b.interiorMesh = upload(gen::interiorShell(*plan, detail).mesh);
+    const auto shell = gen::interiorShell(*plan, detail);
+    b.reception = shell.reception;
+    b.interiorMesh = upload(shell.mesh);
     const auto yaw = std::atan2(plan->front.x, plan->front.y);
     b.interior = Backend::ActorDraw{b.interiorMesh.get(), plan->origin,
         glm::rotate(glm::mat4(1), yaw, glm::vec3(0, 1, 0)), glm::vec3(1)};

@@ -1,6 +1,8 @@
                                                                                             
                                                                                
 #include "gen/building.hpp"
+#include "gen/interior.hpp"
+#include "gen/office_roof.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,46 +24,51 @@ void plantBox(MeshBuilder& m, const Footprint& f, float y, float h) {
     m.box({c.x, y + h * 0.5f, c.y}, {half.x, h * 0.5f, half.y}, kNoBottom);
 }
 
-void crown(MeshBuilder& m, const HighRiseParams& p, Footprint top, float y, int lod) {
-    const glm::vec2 c = top.centre(), size = top.size();
-    const float small = std::min(size.x, size.y);
-                                                                                        
+void crown(MeshBuilder& m, const HighRiseParams& p, const std::vector<HighRiseSection>& sections, float y, int lod) {
+    const auto top = sections.back().box;
+    const float small = std::min(top.size().x, top.size().y);
+    if (p.crown == Crown::Pyramid) {
+        m.surface = {Material::StandingSeam, {.45f, .62f, .55f}};
+        m.hipRoof(top.min, top.max, y, std::min(p.crownHeight, small * .9f), .3f);
+        return;
+    }
+    bool returning = false;
+    const auto stair = towerStair(p, sections, returning);
     const Surface wall = p.tower.wall.material == Material::Glass ? kMetal : p.tower.wall;
-    switch (p.crown) {
-        case Crown::Flat:
-            flatRoof(m, top, y, 1.5f, wall, lod);
-            plantBox(m, top.inset(small * 0.22f), y, 5.0f);
-            break;
-        case Crown::Spire:
-            flatRoof(m, top, y, 1.0f, wall, lod);
-            plantBox(m, top.inset(small * 0.3f), y, 4.0f);
-            m.surface = kMetal;
-            m.cone({c.x, y + 4.0f, c.y}, small * 0.12f, p.crownHeight, segmentsFor(lod), false);
-            break;
-        case Crown::Pyramid:
-            m.surface = {Material::StandingSeam, {0.45f, 0.62f, 0.55f}};                     
-            m.hipRoof(top.min, top.max, y, std::min(p.crownHeight, small * 0.9f), 0.3f);
-            break;
-        case Crown::Stepped: {                                              
-            Footprint f = top;
-            float h = y;
-            m.surface = wall;
-            for (int i = 0; i < 3 && std::min(f.size().x, f.size().y) > 4.0f; ++i) {
-                const float step = p.crownHeight / 3.0f;
-                m.box({f.centre().x, h + step * 0.5f, f.centre().y},
-                      {f.size().x * 0.5f, step * 0.5f, f.size().y * 0.5f}, kNoBottom);
-                h += step;
-                f = f.inset(small * 0.12f);
-            }
-            break;
+    flatRoof(m, top, y, crownParapet(p.crown), wall, lod, &stair);
+    if (lod < 2) drawEntry(m, stair, y, returning, lod);
+    const auto plant = towerPlant(top, stair, y, p.crown);
+    const Footprint base{{plant.min.x, plant.min.z}, {plant.max.x, plant.max.z}};
+    const auto c = base.centre();
+    if (p.crown == Crown::Stepped) {
+        m.surface = wall;
+        for (int i = 0; i < 3; ++i) {
+            const float step = p.crownHeight / 3.f;
+            const auto half = base.size() * (.5f - .11f * i);
+            m.box({c.x, y + step * (i + .5f), c.y}, {half.x, step * .5f, half.y}, kNoBottom);
         }
-        case Crown::Mast:
-            flatRoof(m, top, y, 1.2f, wall, lod);
-            plantBox(m, top.inset(small * 0.25f), y, 4.5f);
-            m.surface = {Material::Aluminum, {0.85f, 0.3f, 0.25f}};
-            m.cylinder({c.x, y + 4.5f, c.y}, 0.5f, p.crownHeight, std::max(segmentsFor(lod) / 2, 6), false);
-            m.cone({c.x, y + 4.5f + p.crownHeight, c.y}, 0.5f, 6.0f, std::max(segmentsFor(lod) / 2, 6), false);
-            break;
+        return;
+    }
+    plantBox(m, base, y, plant.max.y - y);
+    if (lod == 0) {
+        const float width = std::min(base.size().x * .39f, 2.25f);
+        for (float side : {-1.f, 1.f}) {
+            const float z = c.y + side * (base.size().y * .5f + .025f);
+            m.surface = {Material::Aluminum, {.14f, .18f, .22f}};
+            m.box({c.x, y + 2.23f, z}, {width, .97f, .04f});
+            m.surface = kMetal;
+            for (int i = 0; i < 12; ++i)
+                m.box({c.x, y + 1.39f + .15f * i, z + side * .06f}, {width, .027f, .053f});
+        }
+    }
+    const glm::vec3 at(c.x, plant.max.y, c.y);
+    if (p.crown == Crown::Spire) {
+        m.surface = kMetal;
+        m.cone(at, std::min(base.size().x * .45f, small * .12f), p.crownHeight, segmentsFor(lod), false);
+    } else if (p.crown == Crown::Mast) {
+        m.surface = {Material::Aluminum, {.85f, .3f, .25f}};
+        m.cylinder(at, .5f, p.crownHeight, std::max(segmentsFor(lod) / 2, 6), false);
+        m.cone(at + glm::vec3(0, p.crownHeight, 0), .5f, 6.f, std::max(segmentsFor(lod) / 2, 6), false);
     }
 }
 
@@ -135,6 +142,15 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     t.doorSpec = defaultWindow(WindowKind::Storefront);
     t.doorSpec.door = true;
 
+    const float grade = glm::clamp((narrow - 14.f) / 14.f, 0.f, 1.f);
+    t.floorHeight += grade * .5f;
+    t.groundHeight = 5.f + 2.f * grade;
+    if (landmark && seed % 3 == 0) t.groundHeight = 8.f + .5f * (seed % 5);
+    pf.groundHeight = t.groundHeight;
+    pf.floorHeight = glm::max(pf.floorHeight, t.floorHeight);
+    pf.ground.height = pf.doorSpec.height = t.doorSpec.height = t.groundHeight - .62f;
+    for (auto* spec : {&t.a, &t.b, &pf.a, &pf.b})
+        if (spec->kind != WindowKind::CurtainWall) spec->height += grade * .58f;
     const float cu = r.uniform();
     p.crown = cu < 0.3f ? Crown::Flat : cu < 0.5f ? Crown::Spire : cu < 0.7f ? Crown::Pyramid
               : cu < 0.85f ? Crown::Stepped : Crown::Mast;
@@ -169,7 +185,7 @@ std::vector<HighRiseSection> highRiseSections(const HighRiseParams& p) {
         f.floors = last ? left : std::min(want, left - (tiers - 1 - i));
         left -= f.floors;
         const bool street = !p.podium && i == 0;
-        f.groundHeight = street ? 5.0f : f.floorHeight;
+        f.groundHeight = street ? p.tower.groundHeight : f.floorHeight;
         f.groundOwn = f.door = street;
         f.seed = rng::hash(p.seed, 10 + i);
         f.detailFloors = std::max(0, p.tower.detailFloors - below);
@@ -236,7 +252,7 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
                 }
             }
         }
-        if (i + 1 == sections.size()) crown(m, p, section.box, top, lod);
+        if (i + 1 == sections.size()) crown(m, p, sections, top, lod);
         else flatRoof(m, section.box, top, p.podium && i == 0 ? 0.9f : 0.6f,
                       section.facade.wall, lod, &sections[i + 1].box);
     }

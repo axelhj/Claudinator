@@ -9,6 +9,33 @@
 namespace gen {
 namespace {
 
+inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
+    float fw = 1.0f, fd = 1.0f, set = 0.0f;
+    switch (t) {
+        case BuildingType::Office: fw = r.uniform(0.55f, 0.9f), fd = r.uniform(0.5f, 0.85f), set = r.uniform(2.0f, 8.0f); break;
+        case BuildingType::Warehouse: fw = r.uniform(0.65f, 0.95f), fd = r.uniform(0.6f, 0.9f), set = r.uniform(3.0f, 8.0f); break;
+        case BuildingType::HighRise: fw = r.uniform(.92f,.99f), fd = r.uniform(.91f,.99f), set = r.uniform(.85f,2.f); break;
+        case BuildingType::Loft: fw = r.uniform(0.85f, 1.0f), fd = r.uniform(0.7f, 0.95f), set = r.uniform(1.9f, 3.4f); break;
+        default: return plot;
+    }
+    const glm::vec2 size = plot.size();
+    if (size.x>=62.f && size.y>=44.f && (t==BuildingType::Office || t==BuildingType::Warehouse)) {
+        fw=std::max(fw,.91f);
+        fd=std::max(fd,.87f);
+        set=std::min(set,5.5f);
+    }
+    if (t == BuildingType::Warehouse) {
+        // The tall bay needs a clear return flight behind the loading aisle.
+        set = std::min(set, std::max(0.f, size.y - 20.f));
+        fd = std::max(fd, 20.f / size.y);
+    }
+    const float minimum = t == BuildingType::Office ? 9.0f : 0.0f;
+    if (t == BuildingType::Office) set = std::min(set, std::max(0.0f, size.y - minimum));
+    const float w = std::min(size.x, std::max(minimum, size.x * fw));
+    const float d = std::min(std::max(minimum, size.y * fd), size.y - set);
+    return {{-w * 0.5f, plot.max.y - set - d}, {w * 0.5f, plot.max.y - set}};
+}
+
 struct Mix {
     float build;
     std::array<float, kBuildingTypes> weight;

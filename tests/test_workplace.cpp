@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/office_floor.hpp"
+#include "gen/office_roof.hpp"
 #include "gen/cell.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
@@ -187,4 +188,128 @@ TEST_CASE("compact towers keep usable workstations above reception") {
             }));
         }
     }
+}
+
+TEST_CASE("return stairs lead through flat roof exits and back down") {
+    using namespace gen;
+    for (auto type : {BuildingType::HighRise, BuildingType::Warehouse, BuildingType::Flex}) {
+        int tested = 0;
+        for (int seed = 0; seed < 80 && tested < 4; ++seed) {
+            Placement plot;
+            plot.type = type;
+            plot.seed = seed;
+            plot.lot = {{-20, -21}, {20, 21}};
+            auto p = *interiorPlan(plot, {0, 0});
+            if (!p.roofParapet || !p.switchback) continue;
+            const auto& floor = p.floors.back();
+            const auto shell = interiorShell(p, int(p.floors.size()) - 1);
+            phys::World world;
+            const auto ids = world.addStatic(shell.collision);
+            const auto traverse = [&](Footprint s, float base, float top) {
+                INFO("type " << int(type) << " seed " << seed << " height " << top - base << " run " << s.size().y);
+                const float left = s.min.x + s.size().x * .25f, right = s.max.x - s.size().x * .25f;
+                const float turn = s.max.y - .59f, landing = s.min.y - .71f;
+                phys::Player player(world, p.world({left, base + .025f, landing}));
+                const auto walk = [&](float x, float z) {
+                    for (int frame = 0; frame < 1100; ++frame) {
+                        const auto at = p.local(player.position());
+                        const auto delta = glm::vec2(x - at.x, z - at.z);
+                        if (glm::length(delta) < .11f) return true;
+                        player.step({.move = glm::normalize(delta), .walk = true}, phys::World::kStep);
+                        world.step();
+                    }
+                    const auto at = p.local(player.position());
+                    MESSAGE("Stopped at " << at.x << ", " << at.y << ", " << at.z);
+                    return false;
+                };
+                REQUIRE(walk(left, turn));
+                REQUIRE(walk(right, turn));
+                REQUIRE(walk(right, landing));
+                CHECK(std::abs(player.feet().y - top) < .08f);
+                REQUIRE(walk(right, turn));
+                REQUIRE(walk(left, turn));
+                REQUIRE(walk(left, landing));
+                CHECK(std::abs(player.feet().y - base) < .08f);
+            };
+            traverse(*p.stairs, floor.base, floor.top);
+            if (type == BuildingType::Warehouse && p.hall->officeFace >= 0)
+                traverse(hallStairs(p.hall->bounds), 0, p.hall->height);
+            if (type == BuildingType::HighRise)
+                traverse(*p.stairs, p.door.y, p.floors.front().top);
+            ++tested;
+            world.remove(ids);
+        }
+        CHECK(tested == 4);
+    }
+}
+
+TEST_CASE("fuel kiosk maintenance stair connects the apron and roof") {
+    gen::Placement station;
+    station.fuel = true;
+    station.footprint = {{-10, -22}, {10, 0}};
+    gen::CellColliders scene{};
+    scene.boxes = gen::buildingBoxes(station);
+    phys::World world;
+    const auto ids = world.addStatic(scene);
+    phys::Player player(world, {7.72f, .02f, -14.f});
+    for (int i = 0; i < 145; ++i) {
+        player.step({.move = {0, -1}, .walk = true}, phys::World::kStep);
+        world.step();
+    }
+    for (int i = 0; i < 440; ++i) {
+        player.step({.move = {-1, 0}, .walk = true}, phys::World::kStep);
+        world.step();
+    }
+    CHECK(player.feet().x < -1.f);
+    CHECK(player.feet().y == doctest::Approx(4.13f).epsilon(.01));
+    world.remove(ids);
+}
+
+TEST_CASE("tower floor heights and deck openings match the exterior including setbacks") {
+    using namespace gen;
+    int landmarks = 0, modest = 0, shop = 0;
+    for (int seed = 0; seed < 96; ++seed) {
+        Placement plot;
+        plot.type = BuildingType::HighRise;
+        plot.seed = seed;
+        const float span = seed % 2 ? 19.f : 8.5f;
+        plot.lot = {{-span, -span}, {span, span}};
+        const auto p = *interiorPlan(plot, {0, 0});
+        const auto tower = randomBuilding(plot.type, seed, plot.lot, 0).highRise;
+        const auto sections = highRiseSections(tower);
+        CHECK((p.roofParapet > 0) == (tower.crown != Crown::Pyramid));
+        CHECK(std::abs(p.floors.back().top - sections.back().base - facadeHeight(sections.back().facade)) < .002f);
+        bool returning = false;
+        const auto entry = towerStair(tower, sections, returning);
+        REQUIRE(p.stairs);
+        CHECK(returning == p.switchback);
+        CHECK(entry.min == p.stairs->min);
+        CHECK(entry.max == p.stairs->max);
+        if (p.roofParapet) {
+            const auto plant = towerPlant(p.floors.back().bounds, entry, p.floors.back().top, p.crown);
+            CHECK((plant.min.x > entry.max.x + .9f || plant.max.x < entry.min.x - .9f));
+        }
+        const auto lobby = interiorLayout(p, 0);
+        if (seed % 2) {
+            CHECK(tower.tower.floorHeight >= 4.1f);
+            CHECK(p.floors.front().top >= 7.f);
+            CHECK_FALSE(lobby.trees.empty());
+            CHECK(lobby.reception.z > 0.f);
+            landmarks += p.floors.front().top >= 8.f;
+        } else {
+            CHECK(lobby.trees.empty());
+            ++modest;
+        }
+        for (auto type : {BuildingType::Office, BuildingType::Loft}) {
+            plot.type = type;
+            const auto office = *interiorPlan(plot, {0, 0});
+            CHECK(office.roofParapet > 0);
+            REQUIRE(office.stairs);
+            CHECK_FALSE(interiorStairs(office, int(office.floors.size()) - 1).empty());
+            shop += office.use == InteriorUse::Shop;
+        }
+    }
+    CHECK(landmarks > 0);
+    CHECK(modest > 0);
+    CHECK(shop > 0);
 }

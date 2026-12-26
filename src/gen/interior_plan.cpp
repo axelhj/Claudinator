@@ -55,6 +55,9 @@ void industrialPlan(InteriorPlan& p, const BuildingParams& model) {
         p.aperture = {.63f, 2.22f, .48f};
         p.floors.push_back({hall, 0, w.height, {}, 0});
         p.hall = IndustrialHall{hall, w.height, -1, p.door, false};
+        p.stairs = hallStairs(hall);
+        p.roofParapet = .7f;
+        p.enclosed = p.switchback = true;
         return;
     }
     const auto& facade = flex ? f.office : w.annexFacade;
@@ -63,20 +66,34 @@ void industrialPlan(InteriorPlan& p, const BuildingParams& model) {
     addLevels(p, office, facade, y);
     const bool right = hall.centre().x > office.centre().x;
     const int face = flex ? 2 : right ? 1 : 3;
-    const float crossAisle = std::max(1.75f, p.aperture.x * 1.65f + .62f);
+    const float crossAisle = 1.92f;
     const glm::vec3 opening = flex ? glm::vec3(p.door.x, 0, office.min.y)
         : glm::vec3(right ? office.max.x : office.min.x, 0, office.max.y - crossAisle);
     p.hall = IndustrialHall{hall, flex ? f.hallHeight : w.height, face, opening, flex};
     // Keep the entire walk between the two doors clear. The return stair runs
     // along the opposite wall, with both landings at the back of the office.
-    const float x = flex || right ? office.min.x + .44f : office.max.x - 2.96f;
-    const float landing = flex ? 1.6f : 1.38f;
-    const float setback = flex ? .65f : crossAisle + .67f;
-    p.stairs = Footprint{{x, office.min.y + landing}, {x + 2.52f, office.max.y - setback}};
+    p.stairs = annexStairs(office, flex, right, crossAisle);
+    p.roofParapet = .8f;
     p.enclosed = p.switchback = true;
 }
 
 } // namespace
+
+Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSection>& sections, bool& returning) {
+    // Core planning needs only the footprints and number of occupied levels.
+    InteriorPlan plan{};
+    plan.seed = tower.seed;
+    plan.use = InteriorUse::Tower;
+    // Only the first three levels and the smallest footprint are queried.
+    plan.floors.reserve(4);
+    for (const auto& section : sections)
+        for (int i = 0; i < section.facade.floors && plan.floors.size() < 3; ++i)
+            plan.floors.push_back({section.box, 0, section.facade.groundHeight, {}, i});
+    plan.floors.push_back({sections.back().box, 0, 0, {}, 0});
+    planInteriorCore(plan);
+    returning = plan.switchback;
+    return plan.stairs.value_or(stairFootprint(sections.back().box, false, tower.seed));
+}
 
 std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
     if (p.fuel) return std::nullopt;
@@ -107,6 +124,7 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
         case BuildingType::Loft:
         case BuildingType::Office:
             if (accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
+            out.waterTank = b.office.waterTank;
             out.use = b.office.shops ? InteriorUse::Shop : InteriorUse::Office;
             entrance(out, b.office.box, b.office.facade, floor);
             addLevels(out, b.office.box, b.office.facade, floor);
@@ -114,11 +132,14 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
         case BuildingType::HighRise:
             out.use = InteriorUse::Tower;
             tower(out, b.highRise);
+            out.crown = b.highRise.crown;
+            out.roofParapet = crownParapet(out.crown);
             break;
         default:
             return std::nullopt;
     }
     planInteriorCore(out);
+    if (!out.stairs) out.roofParapet = 0;
     return out;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/office_roof.hpp"
 #include "rng.hpp"
 
 namespace gen {
@@ -40,7 +41,8 @@ void buildHall(const InteriorPlan& p, Block block) {
     constexpr Surface safety{Material::TrimPaint, {.96f, .56f, .075f}};
     constexpr Surface lit{Material::TrimPaint, {2.1f, 2.05f, 1.94f}};
     block({a.x, -.14f, a.y}, {b.x, 0, b.y}, slab);
-    block({a.x, y, a.y}, {b.x, y + .14f, b.y}, steel);
+    if (hall.workshop) block({a.x, y, a.y}, {b.x, y + .14f, b.y}, steel);
+    const auto service = hallStairs(hall.bounds);
     const auto size = bounds.size();
     if (hall.workshop) {
         const float crane = y - 1.15f, rail = b.y - .37f * size.y;
@@ -59,10 +61,12 @@ void buildHall(const InteriorPlan& p, Block block) {
     const int spans = std::max(1, int(size.y / 5));
     for (int i = 0; i < spans; ++i) {
         const float z = a.y + size.y * (i + .5f) / spans;
-        block({a.x, y - .36f, z - .095f}, {b.x, y, z + .095f}, steel, false);
+        const bool overStair = !hall.workshop && z < service.max.y + .3f;
+        block({a.x, y - .36f, z - .095f}, {overStair ? service.min.x - .14f : b.x, y, z + .095f}, steel, false);
         const int n = std::max(1, int(size.x / 7));
         for (int j = 0; j < n; ++j) {
             const float x = a.x + size.x * (j + .5f) / n;
+            if (overStair && x > service.min.x - 1.f) continue;
             block({x - .85f, y - .46f, z - .14f}, {x + .85f, y - .36f, z + .14f}, lit, false);
         }
     }
@@ -71,7 +75,7 @@ void buildHall(const InteriorPlan& p, Block block) {
     const float end = std::min(b.y - 3.2f, hall.opening.z - 1.85f);
     block({a.x + .5f, -.01f, end}, {b.x - .5f, .009f, end + .11f}, safety, false);
     for (float x = a.x + 1.5f; x < b.x - 1.0f; x += 4.7f) {
-        if (end < a.y + 3) break;
+        if (end < a.y + 3 || (!hall.workshop && x > service.min.x - 2.f)) break;
         block({x + .83f, -.01f, a.y + .7f}, {x + .92f, .012f, end}, safety, false);
         for (float z = a.y + 2; z < end - 1; z += 2.65f) {
             if (hall.workshop) {

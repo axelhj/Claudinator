@@ -9,7 +9,7 @@ namespace gen {
 
 template<class Block>
 void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y0, float y1, bool detail, Block block) {
-    constexpr Surface metal{Material::Aluminum,{.38f,.42f,.44f}};
+    constexpr Surface metal{Material::Aluminum, {.68f, .71f, .74f}};
     constexpr Surface oak{Material::TrimPaint,{.27f,.145f,.073f}};
     constexpr Surface plaster{Material::TrimPaint,{.71f,.67f,.59f}};
     constexpr Surface trim{Material::TrimPaint,{.12f,.15f,.17f}};
