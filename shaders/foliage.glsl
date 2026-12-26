@@ -186,9 +186,9 @@ float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;
     float pixel = max(fwidth(uv.x), fwidth(uv.y));                                               
-    if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.62);              
+    if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.74);
     if (kind == 2u) return frondCard(uv, pixel);
-    if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.5);             
+    if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.71);
     if (kind == 4u || kind == 11u) {
         if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
         vec2 blade = texture(uLeaves, vec3(uv, float(2 + (kind == 11u ? 6 : 4) * kLeafVariants + int(seed & 3u)))).rg;
@@ -200,11 +200,11 @@ float foliageLeaf(uint id, vec2 uv) {
         float cutoff = mix(0.5, 0.27, smoothstep(0.008, 0.05, pixel));
         return strand.g >= cutoff ? 1.5 * strand.r / max(strand.g, 0.001) : 0.0;
     }
-    if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.6);                 
+    if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.7);
     if (kind == 7u) return bakedCard(3, seed, uv, pixel, 5.0, 0.4, 0.5);               
     if (kind == 8u) return fanCard(seed, uv, pixel);
-    if (kind == 9u) return bakedShell(0, seed, uv, pixel, 0.62, 0.45);                   
-    if (kind == 10u) return bakedShell(1, seed, uv, pixel, 0.95, 0.55);                    
+    if (kind == 9u) return bakedShell(0, seed, uv, pixel, 0.62, 0.68);
+    if (kind == 10u) return bakedShell(1, seed, uv, pixel, 0.95, 0.68);
     return 1.0;
 }
 

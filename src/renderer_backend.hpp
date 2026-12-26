@@ -45,6 +45,10 @@ struct Renderer::Backend {
         glm::mat4 transform;
         glm::vec3 tint;
         bool carPaintOnly = false, cabinGlass = false;
+        float radius = 0.f;
+        bool visibleIn(const cull::Frustum& frustum, glm::vec3 offset) const {
+            return radius == 0.f || cull::visible(frustum, {offset - radius, offset + radius});
+        }
     };
 
     struct SkinInfluence {
@@ -144,12 +148,9 @@ struct Renderer::Backend {
     float distanceScale = 1.0f, vegetationScale = 1.0f;
     void initShadow();
     std::array<shadow::Cascade, shadow::kCascades> cachedCascades{};
-    glm::dvec3 shadowOrigin{};
-    glm::vec3 shadowEye{}, shadowForward{};
-    glm::vec2 shadowLens{};
-    double shadowTime = -1.0;
+    std::array<shadow::Sample, shadow::kCascades> shadowSamples{};
     void drawShadows(VkCommandBuffer commands, const std::array<shadow::Cascade, shadow::kCascades>& cascades,
-                     glm::dvec3 origin, glm::vec3 localEye, glm::vec3 forward, glm::vec2 lens);
+                     const shadow::Sample& view, unsigned refresh);
 
     void collectGpuTimes();
     void timestamp(VkCommandBuffer commands, Renderer::GpuSection section, bool end) const;

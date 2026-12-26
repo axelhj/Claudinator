@@ -106,6 +106,33 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
         for (const Vertex& v : detailed)
             if (v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == plant::kMoss)
                 medium.push_back(v);
+        // Fill the shaded core from three directions. Keep palm fronds separate.
+        const bool palm = m >= Model::PalmA && m < Model::PineA;
+        if (!palm && !cards.empty()) {
+            glm::vec3 lo(1e6f), hi(-1e6f);
+            for (const auto i : cards) {
+                const auto centre = (detailed[i].pos + detailed[i + 2].pos) * .5f;
+                lo = glm::min(lo, centre);
+                hi = glm::max(hi, centre);
+            }
+            const auto centre = (hi + lo) * .5f;
+            const auto radii = (hi - lo) * .5f;
+            const bool pine = m >= Model::PineA;
+            for (int k = 0; k < 3; ++k) {
+                const float a = float(k) * 1.04719755f;
+                const auto axis = glm::vec3(std::cos(a), 0, std::sin(a));
+                const auto right = axis * radii * (pine ? .74f : .91f);
+                const auto up = glm::vec3(0, .94f * radii.y, 0);
+                const auto& src = detailed[cards[cards.size() * k / 3]];
+                for (int j : {0, 1, 2, 0, 2, 3}) {
+                    const bool upper = j >= 2;
+                    const float x = j == 0 || j == 3 ? -1.f : 1.f;
+                    const auto p = centre + right * (upper && pine ? .3f*x : x) + (upper ? up : -up);
+                    plant::vertex(medium, p, glm::normalize(p-centre), {x*.5f+.5f, float(upper)},
+                                  {Material::Leaves, src.color * (upper ? .78f : .19f), src.windowId});
+                }
+            }
+        }
         const std::size_t count = std::min(cards.size(), std::size_t(36));
         for (std::size_t k = 0; k < count; ++k) {
             const auto i = cards[(2*k+1)*cards.size()/(2*count)];
@@ -120,7 +147,7 @@ std::vector<Vertex> plantMesh(Model m, int lod) {
 
                 const float height = (v.pos.y - low) / std::max(high - low, 0.01f);
                 v.color *= glm::mix(0.28f, 1.0f, glm::smoothstep(0.0f, 0.85f, height));
-                v.pos = centre + (v.pos - centre) * 1.32f;
+                v.pos = centre + (v.pos - centre) * (palm ? 1.34f : 1.48f);
                 medium.push_back(v);
             }
         }

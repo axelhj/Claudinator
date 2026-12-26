@@ -86,3 +86,28 @@ TEST_CASE("the clock slows at dusk and skips to the next morning") {
     CHECK_FALSE(dayclock::isNight(dayclock::morning(480.0)));
     CHECK(dayclock::morning(480.0) == dayclock::kCycle);
 }
+
+TEST_CASE("shadow cascades age independently and invalidate on motion or origin changes") {
+    const shadow::Sample initial{{0,0,0}, {0,2,0}, {0,0,-1}, {kAspect,kFov}, 1.};
+    auto next = initial;
+    CHECK(shadow::Sample{}.stale(0, next));
+    next.time += .02;
+    CHECK_FALSE(initial.stale(0, next));
+    next.time += .02;
+    CHECK(initial.stale(0, next));
+    CHECK_FALSE(initial.stale(1, next));
+    next.time += .1;
+    CHECK(initial.stale(1, next));
+    next = initial;
+    next.eye.x += 1.f;
+    CHECK(initial.stale(0, next));
+    CHECK_FALSE(initial.stale(1, next));
+    next.forward = {1,0,0};
+    CHECK(initial.stale(1, next));
+    next = initial;
+    next.origin.z += 256.;
+    CHECK(initial.stale(1, next));
+    next = initial;
+    next.lens.y *= .7f;
+    CHECK(initial.stale(1, next));
+}

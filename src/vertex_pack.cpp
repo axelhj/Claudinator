@@ -110,10 +110,16 @@ Mesh indexed(const std::vector<Vertex>& triangles) {
 
 Mesh indexedCell(const std::vector<Vertex>& triangles) {
     Mesh mesh = indexed(triangles);
-    std::vector<std::uint32_t> cutouts, translucent;
+    // Ground and road surfaces never blend during streaming transitions.
+    std::vector<std::uint32_t> ground, pavement, cutouts, translucent;
+    std::size_t ordinary = 0;
     for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
         const auto material = Material(triangles[i + 2].material);                          
-        if (material == Material::Leaves) {
+        if (material == Material::Ground) {
+            ground.insert(ground.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
+        } else if (material == Material::Asphalt || material == Material::DirtTrack) {
+            pavement.insert(pavement.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
+        } else if (material == Material::Leaves) {
             cutouts.insert(cutouts.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else if (material == Material::Fence || material == Material::CarGlass || material == Material::Impostor ||
                    (material == Material::Glass && triangles[i + 2].windowId == gen::kIndoorSurface) ||
@@ -121,8 +127,16 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
             translucent.insert(translucent.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else {
             for (std::size_t j = 0; j < 3; ++j)
-                mesh.indices[mesh.opaqueIndices++] = mesh.indices[i + j];
+                mesh.indices[ordinary++] = mesh.indices[i + j];
         }
+    }
+    mesh.groundIndices = ground.size();
+    mesh.surfaceIndices = ground.size() + pavement.size();
+    mesh.opaqueIndices = ordinary + mesh.surfaceIndices;
+    if (mesh.surfaceIndices) {
+        std::copy_backward(mesh.indices.begin(), mesh.indices.begin() + ordinary, mesh.indices.begin() + mesh.opaqueIndices);
+        std::copy(ground.begin(), ground.end(), mesh.indices.begin());
+        std::copy(pavement.begin(), pavement.end(), mesh.indices.begin() + mesh.groundIndices);
     }
     std::copy(cutouts.begin(), cutouts.end(), mesh.indices.begin() + mesh.opaqueIndices);
     mesh.translucentOffset = mesh.opaqueIndices + cutouts.size();

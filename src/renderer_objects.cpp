@@ -65,12 +65,16 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), half.x * .72f, distance});
         }
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
+        const auto first = b.actors.size();
         add(meshes[0], car.origin, body, paint, true, car.cockpit);
         add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
         for (int i = 1; i < 5; ++i)
             add(meshes[1], car.origin, wheelTransform(car.joints[i]));
         for (int side = 0; side < 2; ++side)
             add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
+        // Include open doors, suspension travel and body sway in the shared car bound.
+        const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;
+        for (auto j = first; j < b.actors.size(); ++j) b.actors[j].radius = radius;
     }
     std::stable_sort(b.headlights.begin(), b.headlights.end(), [](const auto& a, const auto& c) {
         return a.distance < c.distance;

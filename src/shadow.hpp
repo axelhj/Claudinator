@@ -70,6 +70,28 @@ inline Cascade fitCascade(glm::vec3 pos, glm::vec3 forward, float fovY, float as
     return {proj * view, texel, radius};
 }
 
+// Keep the projection and the view that produced each depth map together.
+struct Sample {
+    glm::dvec3 origin{};
+    glm::vec3 eye{}, forward{};
+    glm::vec2 lens{};
+    double time = -1.0;
+
+    bool stale(int level, const Sample& next) const {
+        if (time < 0 || next.time < time || next.time - time >= (level ? .125 : 1.0/30.0) ||
+            origin != next.origin || lens != next.lens) return true;
+        if (eye == next.eye && forward == next.forward) return false;
+        // Bound motion of all slice corners within the shadow scissor margin,
+        // including yaw at steep camera pitches.
+        const float n = kSplits[level] * (level ? .85f : 1.f), f = kSplits[level+1];
+        const auto old = sliceCorners(eye, forward, lens.y, lens.x, n, f);
+        const auto fresh = sliceCorners(next.eye, next.forward, lens.y, lens.x, n, f);
+        for (std::size_t i=0; i<old.size(); ++i)
+            if (glm::distance(old[i], fresh[i]) > f * .015f) return true;
+        return false;
+    }
+};
+
 inline std::array<Cascade, kCascades> fitCascades(glm::vec3 pos, glm::vec3 forward, float fovY,
                                                   float aspect) {
     std::array<Cascade, kCascades> out{};

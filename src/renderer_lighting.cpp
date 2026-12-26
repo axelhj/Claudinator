@@ -275,12 +275,14 @@ void Renderer::Backend::recordCoverage(VkCommandBuffer commands) {
 }
 
 void Renderer::Backend::drawShadows(VkCommandBuffer commands,
-    const std::array<shadow::Cascade, shadow::kCascades>& cascades, glm::dvec3 origin, glm::vec3 localEye,
-    glm::vec3 forward, glm::vec2 lens) {
+    const std::array<shadow::Cascade, shadow::kCascades>& cascades, const shadow::Sample& view, unsigned refresh) {
+    const auto& [origin, localEye, forward, lens, time] = view;
     timestamp(commands, Renderer::kGpuShadows, false);
     const auto originCell = grid::cellAt(origin.x, origin.z);
     const glm::ivec2 nearMaskOrigin = coverageOrigin - glm::ivec2(originCell.x, originCell.z);
     for (int i = 0; i < shadow::kCascades; ++i) {
+        if (!(refresh & (1u << i))) continue;
+        shadowSamples[i] = view;
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
             if (debugOff & Renderer::kNoShadows) return;
@@ -344,6 +346,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                 for (const auto& actor : list) {
                     uniforms.uOffset = glm::vec3(actor.origin - origin);
                     if (glm::distance(uniforms.uOffset, localEye) > shadow::kSplits[i+1] + 30.0f) continue;
+                    if (!actor.visibleIn(frustum, uniforms.uOffset)) continue;
                     uniforms.uModel = actor.transform;
                     bindings->bind(cmd, uniforms);
                     actor.mesh->draw(cmd, 0, actor.mesh->count());

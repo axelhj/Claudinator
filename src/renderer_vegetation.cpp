@@ -17,7 +17,8 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
 void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum,
                                       glm::vec3 eye, glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase,
                                       const std::function<void()>& begin) {
-    const float band = 42.0f * vegetationScale;
+    // Limit the overlap where both complete crowns are drawn and blended.
+    const float band = 16.0f * vegetationScale;
     const bool alpha = phase >= 0;
     const float near = trees.nearDistance() * vegetationScale;
     const float far = trees.farDistance() * vegetationScale;

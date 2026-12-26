@@ -20,6 +20,7 @@ std::unique_ptr<PackedMesh> PackedMesh::create(const Context& context, const pac
 
 std::unique_ptr<PackedMesh> PackedMesh::allocate(const Context& context, const pack::Mesh& mesh) {
     if (mesh.indices.size() > std::numeric_limits<std::uint32_t>::max()
+        || mesh.groundIndices > mesh.surfaceIndices || mesh.surfaceIndices > mesh.opaqueIndices
         || mesh.opaqueIndices > mesh.indices.size() || mesh.translucentOffset > mesh.indices.size()
         || (!mesh.empty() && mesh.vertices.empty()))
         throw std::invalid_argument("Invalid Vulkan packed mesh");
@@ -28,6 +29,8 @@ std::unique_ptr<PackedMesh> PackedMesh::allocate(const Context& context, const p
     if (mesh.empty()) return result;
 
     result->count_ = static_cast<std::uint32_t>(mesh.indices.size());
+    result->groundCount_ = static_cast<std::uint32_t>(mesh.groundIndices);
+    result->surfaceCount_ = static_cast<std::uint32_t>(mesh.surfaceIndices);
     result->opaqueCount_ = static_cast<std::uint32_t>(mesh.opaqueIndices);
     result->translucentOffset_ = static_cast<std::uint32_t>(mesh.translucentOffset);
     result->indexOffset_ = mesh.vertices.size() * sizeof(PackedVertex);

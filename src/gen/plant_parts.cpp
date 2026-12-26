@@ -166,11 +166,11 @@ void addCrown(std::vector<Vertex>& v, const std::vector<Cluster>& clusters, glm:
         }
                                                                                               
                                                                  
-        const float inner = leafy.shellDetail == 0 ? 0.64f : 0.6f;
+        const float inner = leafy.shellDetail == 0 ? 0.81f : 0.78f;
         shell(v, c.centre, c.radii * inner, leafy.shellDetail, leafy.lump, shape, shadeCentre,
               {Material::Leaves, tint * 0.75f, kLeafShell});
         const float mean = (c.radii.x + c.radii.y + c.radii.z) / 3.0f;
-        leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize, shape, shadeCentre,
+        leafCards(v, c.centre, c.radii, leafy.cards, mean * leafy.cardSize * 1.09f, shape, shadeCentre,
                   {Material::Leaves, tint, leafy.pattern});
     }
 }

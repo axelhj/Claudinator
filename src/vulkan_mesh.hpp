@@ -34,6 +34,8 @@ public:
     PackedMesh(const PackedMesh&) = delete;
     PackedMesh& operator=(const PackedMesh&) = delete;
 
+    std::uint32_t groundCount() const { return groundCount_; }
+    std::uint32_t surfaceCount() const { return surfaceCount_; }
     std::uint32_t count() const { return count_; }
     std::uint32_t opaqueCount() const { return opaqueCount_; }
     std::uint32_t translucentOffset() const { return translucentOffset_; }
@@ -45,6 +47,7 @@ private:
 
     std::unique_ptr<UploadBuffer> buffer_;
     VkDeviceSize indexOffset_ = 0;
+    std::uint32_t groundCount_ = 0, surfaceCount_ = 0;
     std::uint32_t count_ = 0;
     std::uint32_t opaqueCount_ = 0;
     std::uint32_t translucentOffset_ = 0;

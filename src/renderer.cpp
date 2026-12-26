@@ -152,7 +152,7 @@ void Renderer::reloadShaders() {
     b.blurPipeline.reset();
     b.upPipeline.reset();
     b.pipeline = std::move(pipeline);
-    b.shadowTime = -1.0;
+    b.shadowSamples = {};
 }
 
 void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, double seconds, double cloudSeconds) {
@@ -178,17 +178,18 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const auto visible = cull::frustum(viewProj, true);
     const glm::vec2 lens(float(width) / float(height), camera.fovY);
     const auto forward = camera.forward();
-    const bool reusableShadow = b.shadowTime >= 0.0 && seconds >= b.shadowTime && seconds - b.shadowTime < 1.0 / 30.0
-        && b.shadowLens == lens && b.shadowOrigin == origin && glm::distance(b.shadowEye, localEye) < .3f
-        && glm::dot(b.shadowForward, forward) > .9999f && b.trees.farDistance() < gen::kTreeFar * .98f;
-    const bool refreshShadows = b.shadowTime < 0.0 || (!(b.debugOff & Renderer::kNoShadows) && !reusableShadow);
+    const shadow::Sample view{origin, localEye, forward, lens, seconds};
+    unsigned refresh = 0;
     auto cascades = b.cachedCascades;
-    if (refreshShadows) {
-        cascades = shadow::fitCascades(localEye, forward, camera.fovY, lens.x);
+    for (int i=0; i<shadow::kCascades; ++i) {
+        const auto& sample = b.shadowSamples[i];
+        if (sample.time >= 0 && ((b.debugOff & Renderer::kNoShadows) || !sample.stale(i, view))) continue;
+        refresh |= 1u << i;
+        cascades[i] = shadow::fitCascade(localEye, forward, lens.y, lens.x, shadow::kSplits[i], shadow::kSplits[i+1]);
         const glm::mat4 clipToVulkan{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -.5f, 0, 0, 0, .5f, 1};
-        for (auto& cascade : cascades) cascade.viewProj = clipToVulkan * cascade.viewProj;
+        cascades[i].viewProj = clipToVulkan * cascades[i].viewProj;
     }
-    auto prepare = [&b, origin, cascades, localEye, forward, lens, seconds, refreshShadows](VkCommandBuffer commands) {
+    auto prepare = [&b, view, cascades, refresh](VkCommandBuffer commands) {
         b.bindings->reset();
         b.recordCoverage(commands);
         if (const auto depth = appSceneTarget().depthSnapshot(); depth != b.lastSceneDepth) {
@@ -203,14 +204,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         b.prepareAlphaTargets();
         if (b.gpuQueries) vkCmdResetQueryPool(commands, b.gpuQueries, 0, 2 * Renderer::kGpuSections);
         b.queriesReady = true;
-        if (refreshShadows) {
-            b.drawShadows(commands, cascades, origin, localEye, forward, lens);
+        if (refresh) {
+            b.drawShadows(commands, cascades, view, refresh);
             b.cachedCascades = cascades;
-            b.shadowOrigin = origin;
-            b.shadowEye = localEye;
-            b.shadowForward = forward;
-            b.shadowLens = lens;
-            b.shadowTime = seconds;
         }
     };
     auto drawGeometry = [&b, localEye, origin, cell, viewProj, visible, cascades,
@@ -272,8 +268,10 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 const bool distant = transitionSide < 0;
                 const bool fading = distant ? (phase <= 1 && item.samplesFarFade) || item.samplesNearFade : item.fadeStart.has_value();
                 if (alpha && (distant ? phase != 0 && !fading : phase != transitionSide)) continue;
-                const auto first = alpha && !fading ? item.mesh->translucentOffset() : 0u;
-                if (first == item.mesh->count()) continue;
+                const bool pair = !distant && item.fadeStart && b.cells.contains(key) && b.leaving.contains(key);
+                const auto first = !alpha ? 0u : fading && !pair ? item.mesh->surfaceCount() : item.mesh->translucentOffset();
+                const auto end = backup ? item.mesh->groundCount() : item.mesh->count();
+                if (first >= end) continue;
                 uniforms.uOffset = glm::vec3(item.origin - origin);
                 if (!cull::visible(visible, item.bounds.offset(uniforms.uOffset))) continue;
                 uniforms.uTint = lodTint ? kLodTint[std::clamp(item.lod, 0, 2)] : glm::vec3(1);
@@ -282,8 +280,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                     uniforms.uFarMask.z = item.lod + 1;
                 }
                 uniforms.uTransitionSide = item.fadeStart ? transitionSide : -1;
-                uniforms.uCellLodPair = !distant && item.fadeStart &&
-                    b.cells.contains(key) && b.leaving.contains(key);
+                uniforms.uCellLodPair = pair;
                 uniforms.uSkipGround = transitionSide == 1 && !uniforms.uCellLodPair;
                 float weight = item.fadeStart ? float(std::clamp((b.now - *item.fadeStart) / b.kFadeSeconds, 0.0, 1.0))
                                               : 1.0f;
@@ -293,7 +290,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
                 b.bindings->bind(commands, uniforms);
                 begin();
-                item.mesh->draw(commands, first, item.mesh->count() - first);
+                item.mesh->draw(commands, first, end - first);
                 if (!alpha && !backup) {
                     ++b.stats.meshes[0];
                     b.stats.triangles[0] += item.mesh->count() / 3;
@@ -321,6 +318,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             const auto first = alpha ? actor.mesh->translucentOffset() : 0u;
             if (first == actor.mesh->count()) return;
             uniforms.uOffset = glm::vec3(actor.origin - origin);
+            if (!actor.visibleIn(visible, uniforms.uOffset)) return;
             uniforms.uModel = actor.transform;
             uniforms.uTint = actor.tint;
             uniforms.uTintCarPaintOnly = actor.carPaintOnly;

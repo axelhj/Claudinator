@@ -40,6 +40,7 @@ struct Mesh {
     std::vector<std::uint32_t> indices;
     std::size_t opaqueIndices = 0;                                                   
     std::size_t translucentOffset = 0;
+    std::size_t groundIndices = 0, surfaceIndices = 0;
     bool empty() const { return indices.empty(); }
     std::size_t bytes() const {
         return vertices.size() * sizeof(PackedVertex) + indices.size() * sizeof(std::uint32_t);

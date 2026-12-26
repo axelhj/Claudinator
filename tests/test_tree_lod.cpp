@@ -29,7 +29,14 @@ TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges
                 CHECK(glm::length(low->color) < glm::length(high->color) * .4f);
         }
         REQUIRE(spans.size() > 20);
-        CHECK(spans.size() <= 60);
+        CHECK(spans.size() <= 39);
+        if (model < int(gen::Model::PalmA) || model >= int(gen::Model::PineA)) {
+            REQUIRE(spans.size() >= 3);
+            // The core spans most of the canopy from three different directions.
+            float lo = spans.front().first, hi = spans.front().second;
+            for (auto [a,b] : spans) { lo = std::min(lo,a); hi = std::max(hi,b); }
+            for (int i=0; i<3; ++i) CHECK(spans[i].second-spans[i].first > .45f*(hi-lo));
+        }
         std::sort(spans.begin(), spans.end());
         float top = spans.front().second, largestGap = 0;
         for (const auto& [low, high] : spans) {

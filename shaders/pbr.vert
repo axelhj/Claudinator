@@ -89,6 +89,15 @@ void main() {
                 vMiddlePhase = incoming < 1.0 ? 1 : 0;
                 vFade *= incoming;
             }
+            // Reject whole opaque tree instances before rasterizing their leaf cards again.
+            if (uTransitionSide < 0 && aMaterial != 18u) {
+                float opacity = uFadeMode == 2 ? 1.0 - vFade : vFade;
+                if ((uAlphaPass && (opacity >= .999 || (uFadeMode == 5 && vMiddlePhase != uAlphaPhase))) ||
+                    (!uAlphaPass && opacity < .999)) {
+                    gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+                    return;
+                }
+            }
             if ((uFadeMode == 5 && vFade <= 0.0) || ((uFadeMode == 1 || uFadeMode == 3) && vFade <= 0.0) || ((uFadeMode == 2 || uFadeMode == 4) && vFade >= 1.0)) {
                 gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
                 return;
