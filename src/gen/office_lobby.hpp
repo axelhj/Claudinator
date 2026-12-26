@@ -1,6 +1,6 @@
 #pragma once
 
-#include "gen/interior.hpp"
+#include "gen/office_floor.hpp"
 
 namespace gen {
 
@@ -16,9 +16,10 @@ inline void pairedCore(InteriorPlan& p, glm::vec2 mid, float side) {
 
 inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b, float y) {
     out.rooms.push_back({RoomUse::Lobby, b});
-    constexpr Surface walnut{Material::TrimPaint, {.30f, .14f, .065f}};
+    const auto style = officeStyle(p);
+    const auto walnut = style.panel;
     constexpr Surface stone{Material::TrimPaint, {.80f, .77f, .68f}};
-    constexpr Surface brass{Material::Aluminum, {.77f, .53f, .22f}};
+    const auto brass = style.metal;
     constexpr Surface dark{Material::TrimPaint, {.055f, .077f, .09f}};
     constexpr Surface leaves{Material::TrimPaint, {.09f, .29f, .12f}};
     const Surface cloth{Material::Cloth, p.seed % 2 ? glm::vec3(.11f, .25f, .28f) : glm::vec3(.42f, .16f, .10f)};
@@ -42,17 +43,30 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
         return true;
     };
     const float ceiling = p.floors.front().top - y - .16f;
+    const auto cladding = [&](float cx, float z, float half) {
+        const int n = int(std::ceil(half * 2 / (style.timber ? .17f : .91f)));
+        const float pitch = half * 2 / n;
+        box(cx, z, half, .04f, 0, ceiling, dark, true);
+        for (int i = 0; i < n; ++i) {
+            const float dx = (i + .5f) * pitch - half;
+            Surface panel = style.panel;
+            panel.tint *= .93f + float(rng::hash(p.seed, i) % 13) * .012f;
+            box(cx + dx, z + .055f, pitch * .5f - .009f, .022f, .13f, ceiling - .18f, panel);
+        }
+        box(cx, z + .06f, half, .03f, .075f, .13f, brass);
+        box(cx, z + .09f, half, .065f, ceiling - .21f, ceiling - .17f, {Material::TrimPaint, {2.3f, 1.92f, 1.42f}});
+    };
     if (p.shaft) {
         const auto& s = *p.shaft;
         const float x = s.centre().x, z = s.max.y;
         if (p.switchback && p.stairs && std::abs(p.stairs->max.y + .12f - z) < .001f) {
             const float cx = p.stairs->centre().x;
             const float half = p.stairs->size().x * .5f + .12f;
-            box(cx, z + .04f, half, .04f, 0, ceiling, walnut);
-            box(cx, z + .085f, half, .012f, .14f, .21f, brass);
-            box(cx, z + .10f, .78f, .02f, .96f, 2.26f, dark);
+            cladding(cx, z + .04f, half);
+            box(cx, z + .129f, half, .012f, .14f, .21f, brass);
+            box(cx, z + .14f, .78f, .02f, .96f, 2.26f, dark);
             for (int i = 0; i < 4; ++i)
-                box(cx - .39f + .26f * i, z + .14f, .13f, .02f, 1.2f, 1.4f + .2f * i, brass);
+                box(cx - .39f + .26f * i, z + .18f, .13f, .02f, 1.2f, 1.4f + .2f * i, brass);
         }
         box(x, z + 1.2f, 1.45f, 1.f, .002f, .018f, dark);
         box(x, z + .26f, 1.35f, .26f, ceiling - .23f, ceiling, walnut);
@@ -71,6 +85,7 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
             const float x = edge - sign * std::clamp(b.size().x * .24f, 2.f, 7.f);
             if (!reserve(x, z, 1.84f, 1.35f)) continue;
             reception = true;
+            cladding(x, z - 1.29f, 1.8f);
             box(x, z, 1.68f, .43f, 0, 1.f, walnut, true);
             box(x, z, 1.76f, .49f, 1.f, 1.09f, stone, true);
             box(x, z + .44f, 1.68f, .016f, .14f, .2f, brass);

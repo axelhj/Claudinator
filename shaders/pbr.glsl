@@ -184,6 +184,13 @@ void shadeMain() {
             abs(dot(p.xz, plane.xy)) < plane.w) discard;
     }
     if (vWindowId == 0x7FFFE130u) {
+        if (vMaterial == kGlassMaterial) {
+            float facing = abs(dot(normalize(vNormal), normalize(uCameraPos - vWorldPos)));
+            fragmentAlpha = .14 + .34 * pow(1.0 - min(facing, 1.0), 3.0);
+            oColor = vec4(vColor, 1.0);
+            alphaOutput();
+            return;
+        }
 #ifdef PBR_ALPHA_TARGET
         discard;
 #endif

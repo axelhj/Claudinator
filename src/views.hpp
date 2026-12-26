@@ -22,7 +22,7 @@ inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}
 constexpr View kViews[] = {
     {"town-hall", {}, {}, 74.f}, {"warehouse-inside", {}, {}, 74.f}, {"workshop", {}, {}, 74.f},
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
-    {"lift-lobby",{}, {},65.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
+    {"office-shared", {}, {}, 78.f}, {"office-open", {}, {}, 78.f}, {"lift-lobby", {}, {}, 78.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
     {"port-city",{}, {},56.f}, {"port-terminal",{}, {},58.f},
     {"distant-town",{}, {},55.f}, {"distant-airport",{}, {},55.f},
     {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},

@@ -4,6 +4,7 @@
 #include "gen/parking.hpp"
 #include "gen/vegetation.hpp"
 #include "gen/interior.hpp"
+#include "gen/office_floor.hpp"
 
 namespace views {
 inline bool workplaceView(std::string_view name) {
@@ -45,6 +46,25 @@ inline void showWorkplace(Camera& camera, const gen::InteriorPlan& p) {
     }
 }
 
+inline bool officeView(std::string_view name) {
+    return name == "lift-lobby" || name == "office-open" || name == "office-shared";
+}
+
+inline void showOffice(Camera& camera, const gen::InteriorPlan& p, std::string_view name) {
+    if (name == "lift-lobby") {
+        camera.place(p.world({p.door.x - 1.f, p.door.y + 1.64f, p.door.z - 1.f}));
+        camera.lookAt(p.world({p.shaft->centre().x, p.door.y + 1.6f, p.shaft->max.y}));
+        return;
+    }
+    const auto core = gen::officeCore(p, 1);
+    const auto b = p.floors[1].bounds;
+    const float side = core.centre().x < b.centre().x ? 1.f : -1.f;
+    const float x = (side > 0 ? core.max.x : core.min.x) + side;
+    const float y = p.floors[1].base + 1.61f;
+    camera.place(p.world({x, y, core.max.y + 1.24f}));
+    camera.lookAt(p.world({x + side * (name == "office-open" ? 5.f : 2.f), y - .27f, core.min.y}));
+}
+
 inline View entranceView(View view, const town::Plan& plan) {
     auto at=view;
     const std::string_view name=view.name;
@@ -59,9 +79,11 @@ inline View entranceView(View view, const town::Plan& plan) {
                 const bool house = building.type == gen::BuildingType::Victorian || building.type == gen::BuildingType::Villa;
                 const bool office = building.type == gen::BuildingType::Office || building.type == gen::BuildingType::Loft;
                 const bool tower = building.type == gen::BuildingType::HighRise;
-                if (!(name == "lift-lobby" ? tower : name == "doorway" ? office : house)) continue;
+                if (!(officeView(name) ? tower : name == "doorway" ? office : house)) continue;
                 auto p = gen::interiorPlan(building, grid::cellOrigin(cell));
-                if (!p || (name=="lift-lobby" && (!p->shaft || p->atrium))) continue;
+                if (!p || (officeView(name) && (!p->shaft || p->atrium || !p->switchback))) continue;
+                if (officeView(name) && p->floors[1].bounds.size().x < 19.f) continue;
+                if (officeView(name) && name != "lift-lobby" && gen::sharedOffice(*p, 1) != (name == "office-shared")) continue;
                 if (name=="house-stairs" && (!p->stairs || !p->enclosed)) continue;
                 const double d = glm::distance(anchor, glm::dvec2(p->origin.x, p->origin.z));
                 if (d < best) nearest = std::move(p), best = d;

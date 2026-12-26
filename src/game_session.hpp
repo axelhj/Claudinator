@@ -179,7 +179,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         at.pos = {float(from.x), 1200.0f, float(from.y)};
         at.target = {float(to.x), 180.0f, float(to.y)};
     }
-    if (name=="lift-lobby" || name=="house-stairs" || name=="doorway" || name=="house-doorway")
+    if (views::officeView(name) || name=="house-stairs" || name=="doorway" || name=="house-doorway")
         return views::entranceView(view,game.world.plan());
     const auto& plan = game.world.plan();
     if (name == "showcase-shops" && plan.showcase() == town::Showcase::Industry)
@@ -344,12 +344,7 @@ inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& c
     if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
     const auto& p = *play.interior();
     if (views::workplaceView(opt.view)) return views::showWorkplace(camera, p);
-    if (opt.view=="lift-lobby" && p.shaft) {
-        const auto a=p.liftAt(0);
-        camera.place(p.world(a+glm::vec3(1.95f,1.58f,2.1f)));
-        camera.lookAt(p.world(a+glm::vec3(0,1.5f,-1.f)));
-        return;
-    }
+    if (views::officeView(opt.view) && p.shaft) return views::showOffice(camera, p, opt.view);
     if (opt.view=="grand-hall" && p.stairs) {
         const auto middle = p.stairs->centre();
         camera.place(p.world({middle.x+1.85f,p.door.y+1.58f,middle.y+9.f}));

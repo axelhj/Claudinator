@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/office_floor.hpp"
 #include "gen/cell.hpp"
 #include "play.hpp"
 #include "shared_plan.hpp"
@@ -111,4 +112,79 @@ TEST_CASE("tower lobbies leave the lift clear and stair spines bridge the slab o
         }
     }
     CHECK(spines > 0);
+}
+
+TEST_CASE("shared and open office floors have a walkable route from the lift and return stairs") {
+    using namespace gen;
+    int shared = 0, direct = 0;
+    for (int seed = 0; seed < 80 && (shared < 4 || direct < 4); ++seed) {
+        Placement tower;
+        tower.type = BuildingType::HighRise;
+        tower.seed = seed;
+        tower.lot = {{-19, -20}, {19, 20}};
+        const auto p = *interiorPlan(tower, {0, 0});
+        if (!p.switchback || p.atrium || !p.shaft) continue;
+        const bool suites = sharedOffice(p, 1);
+        if ((suites ? shared : direct) >= 4) continue;
+        const auto core = officeCore(p, 1);
+        const auto b = p.floors[1].bounds.inset(.31f);
+        const float side = core.centre().x < b.centre().x ? 1.f : -1.f;
+        const float edge = side > 0 ? core.max.x : core.min.x;
+        if (std::abs((side > 0 ? b.max.x : b.min.x) - edge) < 6.1f) continue;
+        INFO("seed " << seed << " shared " << suites << " side " << side);
+        const auto layout = interiorLayout(p, 1);
+        CHECK(layout.rooms.front().use == (suites ? RoomUse::Hall : RoomUse::Work));
+        const auto shell = interiorShell(p, 1);
+        phys::World world;
+        const auto ids = world.addStatic(shell.collision);
+        const auto lift = p.liftAt(1);
+        const auto& t = *p.stairs;
+        const float aisle = edge + side * .99f;
+        const auto walk = [&](glm::vec3 start) {
+            phys::Player player(world, p.world(start));
+            const auto go = [&](glm::vec2 target) {
+                for (int frame = 0; frame < 1100; ++frame) {
+                    const auto at = p.local(player.position());
+                    const glm::vec2 delta = target - glm::vec2(at.x, at.z);
+                    if (glm::length(delta) < .1f) return true;
+                    player.step({.move = glm::normalize(delta), .walk = true}, phys::World::kStep);
+                    world.step();
+                }
+                return false;
+            };
+            REQUIRE(go({aisle, start.z}));
+            const float entry = suites ? b.min.y + 1.48f : b.max.y - 1.5f;
+            REQUIRE(go({aisle, entry}));
+            REQUIRE(go({edge + side * (suites ? 2.71f : 1.79f), entry}));
+            CHECK(p.local(player.position()).y == doctest::Approx(p.floors[1].base).epsilon(.02));
+        };
+        walk(lift);
+        walk({t.centre().x + .74f, lift.y, t.min.y - .83f});
+        world.remove(ids);
+        ++(suites ? shared : direct);
+    }
+    CHECK(shared == 4);
+    CHECK(direct == 4);
+}
+
+TEST_CASE("compact towers keep usable workstations above reception") {
+    using namespace gen;
+    for (int seed = 0; seed < 72; ++seed) {
+        Placement tower;
+        tower.type = BuildingType::HighRise;
+        tower.seed = seed;
+        tower.lot = {{-7.55f, -7.55f}, {7.55f, 7.55f}};
+        const auto p = *interiorPlan(tower, {0, 0});
+        for (int index : {1, int(p.floors.size()) - 1}) {
+            const auto layout = interiorLayout(p, index);
+            const auto core = officeCore(p, index);
+            const auto b = p.floors[index].bounds;
+            INFO("seed " << seed << " floor " << index << " available sides "
+                 << core.min.x - b.min.x << " " << b.max.x - core.max.x);
+            CHECK(std::any_of(layout.parts.begin(), layout.parts.end(), [&](const InteriorPart& part) {
+                return part.solid && part.hi.x - part.lo.x > 1.5f &&
+                       std::abs(part.hi.y - p.floors[index].base - .79f) < .001f;
+            }));
+        }
+    }
 }

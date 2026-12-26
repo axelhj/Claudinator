@@ -1,4 +1,5 @@
 #include "vertex_pack.hpp"
+#include "gen/interior.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -115,6 +116,7 @@ Mesh indexedCell(const std::vector<Vertex>& triangles) {
         if (material == Material::Leaves) {
             cutouts.insert(cutouts.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else if (material == Material::Fence || material == Material::CarGlass || material == Material::Impostor ||
+                   (material == Material::Glass && triangles[i + 2].windowId == gen::kIndoorSurface) ||
                    (material == Material::LakeWater && triangles[i + 2].windowId == 1u)) {
             translucent.insert(translucent.end(), mesh.indices.begin() + i, mesh.indices.begin() + i + 3);
         } else {

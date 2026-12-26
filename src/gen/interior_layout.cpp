@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-
 namespace gen {
 namespace {
 
@@ -272,8 +271,11 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                     box(u,v-.19f,.33f,.04f,.98f,1.37f,dark);
                     box(u,v+.16f,.23f,.09f,.79f,.82f,frame);
                     box(u+.58f,v,.15f,.19f,.79f,.84f,plaster);
-                    if (box(u,v+.76f,.28f,.23f,.33f,.44f,fabric,true))
-                        box(u,v+.98f,.28f,.055f,.44f,.92f,fabric,true);
+                    if (box(u, v + .76f, .28f, .23f, .33f, .44f, fabric, true)) {
+                        box(u, v + .98f, .28f, .055f, .44f, .92f, fabric, true);
+                        box(u, v + .76f, .046f, .046f, 0, .33f, dark);
+                        box(u, v + .76f, .24f, .19f, 0, .055f, frame);
+                    }
                     if (screens) box(u-.92f,v,.04f,.7f,0,1.35f,frame,true);
                 }
             }
@@ -375,22 +377,10 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
         wall({x+.56f,y,z-.07f},{shell.max.x,f.top-.16f,z+.07f});
         furnish(RoomUse::Stock,{b.min,{b.max.x,z-.12f}});
         furnish(RoomUse::Sales,{{b.min.x,z+.12f},b.max});
+    } else if (p.stairs && index) {
+        officeFloor(out, p, index, b, furnish);
     } else {
-        const auto c = b.centre();
-        furnish(index == 0 ? RoomUse::Lobby : RoomUse::Hall, {c-1.15f,c+1.15f});
-        const float aisle = std::min(1.45f,b.size().y*.16f);
-        for (float side : {-1.f,1.f}) {
-            const float z = c.y + side*aisle;
-            Footprint row{{b.min.x,side < 0 ? b.min.y : z},{b.max.x,side < 0 ? z : b.max.y}};
-            if (row.size().x > 13.f && row.size().y > 5.f && r.chance(.72f)) {
-                const float x = row.max.x-r.uniform(5.f,7.f);
-                wall({x,y,row.min.y},{x+.12f,f.top-.16f,row.max.y});
-                wall({x+1.48f,y,z-.06f},{shell.max.x,f.top-.16f,z+.06f});
-                furnish(RoomUse::Meeting,{{x+.18f,row.min.y+.12f},row.max-.12f});
-                row.max.x = x-.16f;
-            }
-            furnish(RoomUse::Work,row);
-        }
+        furnish(RoomUse::Work, b);
     }
     return out;
 }

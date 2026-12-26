@@ -15,7 +15,7 @@ namespace {
 
 Surface floorFinish(const InteriorPlan& plan) {
     const auto finish = rng::hash(plan.seed, 0xF1002) % 12u;
-    if (plan.use == InteriorUse::House || finish >= 9u)
+    if (plan.use == InteriorUse::House || (finish >= 9u && plan.use != InteriorUse::Tower))
         return {Material::FloorBoards, glm::vec3(0.82f + 0.04f * float(finish))};
     if (finish < 4u) return {Material::Concrete, {.77f, .78f, .78f}};
     return {Material::FloorTile, {.94f, .93f, .9f}};
