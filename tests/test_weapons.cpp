@@ -1,8 +1,18 @@
 #include "anim/knife_pose.hpp"
+#include "gen/weapon.hpp"
+#include "mesh_checks.hpp"
+#include "people.hpp"
+#include "play.hpp"
 #include "shared_plan.hpp"
 #include "weapons.hpp"
 
 #include <doctest.h>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <numbers>
+#include <thread>
 
 using weapons::Id;
 
@@ -109,4 +119,94 @@ TEST_CASE("knife cut travels diagonally between wind-up and follow-through") {
     CHECK(glm::length(mid.offset - (start.offset + end.offset) * .5f) < .00001f);
     CHECK(glm::length(anim::knifePose(0).offset) < .00001f);
     CHECK(glm::length(anim::knifePose(1).offset) < .00001f);
+}
+
+TEST_CASE("weapon models keep the original profiles, grips and finishes") {
+    // Muzzle or tip distance in front of the grip. Variants in the same
+    // family shared geometry in the original renderer.
+    constexpr std::array<float, weapons::kCount> reach{
+        .34f, .1955f, .1955f, .34f, .544f, .544f, .544f, .714f, 1.10f, 1.17f
+    };
+    for (int i = 0; i < weapons::kCount; ++i) {
+        CAPTURE(i);
+        const auto id = Id(i);
+        const auto model = gen::weaponParts(id);
+        mesh_checks::checkValid(model.body, 0.5f);
+        CHECK(model.barrels.empty() == (id != Id::Rotary));
+        const auto has = [&](Material material) {
+            return std::any_of(model.body.begin(), model.body.end(), [&](const auto& v) {
+                return v.material == std::uint32_t(material);
+            });
+        };
+        CHECK(has(Material::Rubber));
+        CHECK(has(Material::Aluminum));
+        CHECK(has(Material::TrimPaint) == (id == Id::Flame));
+        float width = 0.0f, length = 0.0f;
+        for (const auto& v : model.body) {
+            length = std::max(length, -v.pos.z);
+            width = std::max(width, std::abs(v.pos.x));
+        }
+        for (const auto& v : model.barrels) length = std::max(length, -v.pos.z);
+        CHECK(length == doctest::Approx(reach[i]));
+        if (id == Id::Rocket) CHECK(width == doctest::Approx(.08f));
+        if (id == Id::Flame) CHECK(width == doctest::Approx(.095f));
+        if (id == Id::Rotary) CHECK(width == doctest::Approx(.13f));
+    }
+    const auto table = gen::weaponTable();
+    mesh_checks::checkValid(table);
+    CHECK(table.front().material == std::uint32_t(Material::FloorBoards));
+    CHECK(table.back().material == std::uint32_t(Material::TrimPaint));
+}
+
+TEST_CASE("minigun has six muzzles and spins in the local frame of the held weapon") {
+    const auto model = gen::weaponParts(Id::Rotary);
+    mesh_checks::checkValid(model.barrels, 0.9f);
+    constexpr float pi = std::numbers::pi_v<float>;
+    for (int i = 0; i < 6; ++i) {
+        const float angle = float(i) * pi / 3.0f;
+        const glm::vec3 muzzle(.085f * std::cos(angle), .085f * std::sin(angle), -1.17f);
+        CHECK(std::any_of(model.barrels.begin(), model.barrels.end(), [&](const Vertex& v) {
+            return glm::distance(muzzle, v.pos) < .00001f;
+        }));
+    }
+    const auto hand = glm::rotate(glm::translate(glm::mat4(1), glm::vec3(2, 1, 4)), .7f, glm::vec3(0, 1, 0));
+    const weapons::Draw item{Id::Rotary, {}, hand, pi * .5f};
+    const auto pose = gen::barrelPose(item);
+    CHECK(pose[3] == hand[3]);
+    CHECK(glm::distance(pose * glm::vec4(.085f, 0, -1.17f, 1), hand * glm::vec4(0, .085f, -1.17f, 1)) < .00001f);
+}
+
+TEST_CASE("military table pickups reach both held weapon views with live spin" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    const People people(plan.seed());
+    Play play(plan, &people);
+    REQUIRE_FALSE(play.weaponTables().empty());
+    const auto centre = play.weaponTables().front().base;
+    Camera camera;
+    play.spawn({centre.x, centre.z}, 0.0f);
+    const auto advance = [&] { play.update({}, {}, 1.0f / 60.0f, camera); };
+    for (int i = 0; i < 5000 && !play.settled(); ++i) {
+        advance();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(play.settled());
+    for (const auto id : {Id::Rocket, Id::Flame, Id::Rotary}) {
+        REQUIRE(play.inventory().owns(id));
+        play.selectWeapon(5);
+        REQUIRE(play.inventory().selected() == id);
+        for (const auto view : {CarCamera::View::Behind, CarCamera::View::FirstPerson}) {
+            play.setCarView(view);
+            play.setAiming(true);
+            play.trigger(id == Id::Rotary);
+            advance();
+            std::vector<weapons::Draw> draws;
+            play.weaponDraws(camera, draws, true);
+            REQUIRE_FALSE(draws.empty());
+            const auto& held = draws.back();
+            CHECK(held.id == id);
+            if (id == Id::Rotary) CHECK(held.barrel > 0.0f);
+            if (view == CarCamera::View::FirstPerson) CHECK(glm::distance(held.at, camera.precisePosition()) < 1.0);
+            else CHECK(glm::distance(held.at, glm::dvec3(play.drawnFeet())) < .05);
+        }
+    }
 }

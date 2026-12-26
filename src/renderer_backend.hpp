@@ -174,7 +174,10 @@ struct Renderer::Backend {
     std::array<std::unique_ptr<vk::PackedMesh>, 4> trainModels;
     std::map<std::tuple<gen::BoatKind, std::uint64_t, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;
     std::map<std::tuple<std::uint32_t, float, float>, std::unique_ptr<vk::PackedMesh>> fenceModels;
-    std::map<weapons::Id, std::unique_ptr<vk::PackedMesh>> weaponModels;
+    struct WeaponModel {
+        std::unique_ptr<vk::PackedMesh> body, barrels;
+    };
+    std::map<weapons::Id, WeaponModel> weaponModels;
     std::unique_ptr<vk::PackedMesh> tableModel;
     struct Headlights {
         glm::dvec3 origin;

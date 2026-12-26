@@ -6,6 +6,7 @@
 #include "gen/car.hpp"
 #include "gen/fence.hpp"
 #include "gen/train.hpp"
+#include "gen/weapon.hpp"
 #include "mesh.hpp"
 
 namespace {
@@ -114,20 +115,16 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     }
     for (const auto& item : items) {
         auto [it, created] = b.weaponModels.try_emplace(item.id);
+        auto& model = it->second;
         if (created) {
-            std::vector<Vertex> vertices;
-            addBox(vertices, {0.0f, 0.03f, -0.10f}, {0.025f, 0.03f, 0.18f},
-                   {Material::Aluminum, glm::vec3(0.20f)});
-            it->second = upload(vertices);
+            const auto parts = gen::weaponParts(item.id);
+            model.body = upload(parts.body);
+            if (!parts.barrels.empty()) model.barrels = upload(parts.barrels);
         }
-        add(it->second, item.at, item.pose);
+        add(model.body, item.at, item.pose);
+        if (model.barrels) add(model.barrels, item.at, gen::barrelPose(item));
     }
-    if (!tables.empty() && !b.tableModel) {
-        std::vector<Vertex> vertices;
-        for (const auto& part : weapons::kTableParts)
-            addBox(vertices, part.centre, part.half, {Material::TrimPaint, {0.32f, 0.19f, 0.10f}});
-        b.tableModel = upload(vertices);
-    }
+    if (!tables.empty() && !b.tableModel) b.tableModel = upload(gen::weaponTable());
     for (const auto& table : tables)
         add(b.tableModel, table.base, glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
 }

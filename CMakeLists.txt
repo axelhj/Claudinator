@@ -137,7 +137,7 @@ add_library(townlib STATIC
     src/cars.cpp src/boarding.cpp src/traffic/lanes.cpp src/traffic/driver.cpp src/traffic/traffic.cpp
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_population.cpp src/aircraft.cpp src/planes.cpp src/trains.cpp
-    src/play_hits.cpp src/play_health.cpp src/play_interior.cpp src/play_weapons.cpp src/weapons.cpp
+    src/play_hits.cpp src/play_health.cpp src/play_interior.cpp src/play_weapons.cpp src/weapons.cpp src/gen/weapon.cpp
     src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp src/anim/rig.cpp
     src/anim/animator.cpp src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
     src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp src/people.cpp
