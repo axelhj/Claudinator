@@ -69,6 +69,18 @@ void tower(InteriorPlan& out, const HighRiseParams& p) {
 
 }              
 
+int InteriorPlan::floorAt(float y) const {
+    for (std::size_t i = floors.size(); i-- > 0;)
+        if (y + .045f >= floors[i].base) return int(i);
+    return 0;
+}
+
+glm::vec3 InteriorPlan::liftAt(int floor) const {
+    const auto& inner = shaft.value();
+    const float y = floor == 0 ? door.y : floors[std::size_t(floor)].base;
+    return {inner.centre().x, y + .05f, inner.max.y + .96f};
+}
+
 glm::vec3 InteriorPlan::local(glm::dvec3 at) const {
     const glm::vec3 p(at - origin);
     const glm::vec2 xz(p.x, p.z), right(front.y, -front.x);

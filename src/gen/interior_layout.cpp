@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/estate_rooms.hpp"
+#include "gen/house_access.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
 
@@ -18,18 +19,6 @@ bool overlaps(Footprint a, Footprint b) {
 }
 
 }              
-
-int InteriorPlan::floorAt(float y) const {
-    for (std::size_t i = floors.size(); i-- > 0;)
-        if (y + .045f >= floors[i].base) return int(i);
-    return 0;
-}
-
-glm::vec3 InteriorPlan::liftAt(int floor) const {
-    const auto& inner = shaft.value();
-    const float y = floor == 0 ? door.y : floors[std::size_t(floor)].base;
-    return {inner.centre().x, y + .05f, inner.max.y + .96f};
-}
 
 static void planAtrium(InteriorPlan& p) {
     const auto& lobby = p.floors.front().bounds;
@@ -132,11 +121,15 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     const Footprint b = f.bounds.inset(.31f);
     const float y = index == 0 ? p.door.y : f.base;
     const Footprint shell = f.bounds.inset(kInteriorWallDepth);
+    const HouseAccess access(p,b,index);
+    const bool house=p.use==InteriorUse::House && !hasGallery(p);
     const auto add = [&](glm::vec3 lo, glm::vec3 hi, Surface surface, bool solid = true, bool partition = false) {
         const Footprint& limit = partition ? shell : b;
         const Footprint spot{{lo.x, lo.z}, {hi.x, hi.z}};
         if (glm::any(glm::lessThan(spot.min, limit.min)) || glm::any(glm::greaterThan(spot.max, limit.max)) ||
             glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.012f)))) return;
+        if (house && ((access.front && overlaps(spot,*access.front)) ||
+                      (access.rear && overlaps(spot,*access.rear)))) return;
         if ((p.stairs && overlaps(spot, {p.stairs->min - glm::vec2(.42f, 1.05f), p.stairs->max + glm::vec2(.42f, 1.05f)})) ||
             (p.atrium && index < p.atriumStoreys && overlaps(spot, {p.atrium->min - .35f, p.atrium->max + .35f}))) return;
         if (p.shaft && overlaps(spot,{p.shaft->min-.18f,p.shaft->max+glm::vec2(.18f,2.f)})) return;
@@ -310,8 +303,8 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
     } else if (p.use == InteriorUse::House) {
         const float mid = glm::mix(b.min.y,b.max.y,r.uniform(.41f,.59f));
         const int scheme = index == 0 ? r.range(0,2) : 0;
-        const float x = b.size().x > 6.f ? glm::clamp(p.door.x,b.min.x+2.55f,b.max.x-2.55f) : b.centre().x;
-        const float hall = b.size().x < 6.f ? .57f : r.uniform(.65f,.91f);
+        const float x = access.x;
+        const float hall = b.size().x < 6.f ? .68f : r.uniform(.69f,.91f);
         const float rearDoor = (mid+b.min.y)*.5f, frontDoor = (mid+b.max.y)*.5f;
         furnish(RoomUse::Hall, {{x-hall,b.min.y},{x+hall,b.max.y}});
         for (const float side : {-1.f,1.f}) {

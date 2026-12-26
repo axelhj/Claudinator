@@ -313,3 +313,73 @@ TEST_CASE("a player climbs both legs of a return stair through the enclosed land
     CHECK(player.feet().y==doctest::Approx(p.floors[1].base).epsilon(.02));
     world.remove(ids);
 }
+
+TEST_CASE("a furnished house leaves a continuous route from the last tread through the upstairs hall") {
+    int checked=0;
+    for (auto type : {gen::BuildingType::Villa,gen::BuildingType::Victorian}) {
+        for (int seed=0;seed<80;++seed) {
+            gen::Placement home;
+            home.type=type;
+            home.seed=seed;
+            const float width=5.5f+float(seed%9);
+            home.lot={{-width,-10},{width,10}};
+            const auto plan=gen::interiorPlan(home,{0,0});
+            REQUIRE(plan);
+            if (!plan->stairs) continue;
+            const auto& s=*plan->stairs;
+            const auto layout=gen::interiorLayout(*plan,1);
+            REQUIRE(layout.rooms.front().use==gen::RoomUse::Hall);
+            const auto hall=layout.rooms.front().bounds;
+            const auto& floor=plan->floors[1];
+            const auto shell=gen::interiorShell(*plan,1);
+            const float x=plan->switchback ? s.centre().x+s.size().x*.25f : s.centre().x;
+            const bool back=plan->reverse || plan->switchback;
+            const float z=back ? s.min.y-.61f : s.max.y+.61f;
+            const auto clear=[&](glm::vec2 a,glm::vec2 b) {
+                // Sweep the body plus 15 cm of steering room on either side.
+                constexpr float radius=phys::Player::kRadius+.15f;
+                const auto lo=glm::min(a,b)-radius, hi=glm::max(a,b)+radius;
+                for (const auto& box : shell.collision.boxes) {
+                    const auto l=box.centre-box.half, h=box.centre+box.half;
+                    if (h.y<=floor.base+.05f || l.y>=floor.base+phys::Player::kHeight) continue;
+                    if (h.x>lo.x && l.x<hi.x && h.z>lo.y && l.z<hi.y) return false;
+                }
+                return true;
+            };
+            INFO("seed " << seed << " width " << width << " exit " << x << ", " << z);
+            const float centre=hall.centre().x;
+            REQUIRE(clear({x,z},{centre,z}));
+            REQUIRE(clear({centre,z},hall.centre()));
+            ++checked;
+        }
+    }
+    CHECK(checked>=60);
+}
+
+TEST_CASE("a player can turn from a compact villa landing into the bedroom hall") {
+    gen::Placement home;
+    home.type=gen::BuildingType::Villa;
+    home.seed=0;
+    home.lot={{-5.5f,-10},{5.5f,10}};
+    const auto p=gen::interiorPlan(home,{0,0}).value();
+    REQUIRE(p.reverse);
+    const auto& stair=*p.stairs;
+    const auto hall=gen::interiorLayout(p,1).rooms.front().bounds.centre();
+    const auto shell=gen::interiorShell(p,1);
+    phys::World world;
+    const auto ids=world.addStatic(shell.collision);
+    phys::Player player(world,p.world({stair.centre().x,p.door.y+.03f,stair.max.y+.58f}));
+    const auto walk=[&](glm::vec2 move,auto reached) {
+        for (int i=0;i<480;++i) {
+            player.step({.move=move,.walk=true},phys::World::kStep);
+            world.step();
+            if (reached(p.local(player.position()))) return true;
+        }
+        return false;
+    };
+    REQUIRE(walk({0,-1},[&](auto v){return v.z<stair.min.y-.57f;}));
+    REQUIRE(walk({1,0},[&](auto v){return v.x>hall.x-.03f;}));
+    REQUIRE(walk({0,1},[&](auto v){return v.z>hall.y;}));
+    CHECK(player.feet().y==doctest::Approx(p.floors[1].base).epsilon(.02));
+    world.remove(ids);
+}
