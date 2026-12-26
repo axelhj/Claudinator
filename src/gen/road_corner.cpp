@@ -207,10 +207,14 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
                                                                                              
                                                      
 void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
-    const glm::dvec2 nA(-A.d.y, A.d.x), nB(B.d.y, -B.d.x);
+    // Continue from the actual strip ends. A sharp bend of a single road
+    // has already used up a width of mitre on each side of the gap.
+    const bool bend = A.road == B.road;
+    const auto nA = glm::dvec2(-A.d.y, A.d.x) - (bend ? A.d : glm::dvec2(0));
+    const auto nB = glm::dvec2(B.d.y, -B.d.x) - (bend ? B.d : glm::dvec2(0));
     const double a0 = std::atan2(nA.y, nA.x);
-    double sweep = std::atan2(nB.y, nB.x) - a0;
-    if (sweep < 0.0) sweep += 2.0 * kPi;
+    const double sweep = std::atan2(nA.x*nB.y-nA.y*nB.x, glm::dot(nA,nB));
+    if (sweep <= 1e-8) return;
     const int segs = std::max(2, int(std::ceil(sweep / (c.lod == 0 ? 0.2 : 0.5))));
     const auto top = [&](glm::dvec2 p) { return c.street(p) + kKerbHeight; };
     const auto road = [&](glm::dvec2 p) { return c.street(p, liftOf(A.road->kind)); };
@@ -218,10 +222,15 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
     for (int k = 0; k <= segs; ++k) {
         const double f = double(k) / segs, a = a0 + sweep * f;
         const double hw = glm::mix(A.road->width, B.road->width, f) * 0.5, sw = glm::mix(A.road->sidewalk, B.road->sidewalk, f);
-        const glm::dvec2 u(std::cos(a), std::sin(a));
-        in.push_back(j + u * (hw * std::cos(kPi / (hw > 4.0 ? 16.0 : 12.0))));
+        const auto u = glm::length(nA) * glm::dvec2(std::cos(a), std::sin(a));
+        in.push_back(j + u * hw);
         out.push_back(j + u * (hw + sw));
     }
+    c.m.surface = kAsphalt;
+    const auto base = [&](glm::dvec2 p) { return c.local(p, road(p) - .005); };
+    const auto uv = [&](glm::dvec2 p) { return glm::vec2(p-j) + glm::vec2(kJunctionUv,0); };
+    for (int k = 1; k <= segs; ++k)
+        upTri(c, base(j), base(in[k-1]), base(in[k]), uv(j), uv(in[k-1]), uv(in[k]));
     c.m.surface = kWalk;
     const KerbUv walk(in);
     for (int k = 1; k <= segs; ++k) {
@@ -311,9 +320,14 @@ void addCorners(Ctx& c, const Near& near) {
             const Arm& b = arms[(i + 1) % arms.size()];
             double turn = b.angle - a.angle;
             if (turn <= 0.0) turn += 2.0 * kPi;
-            if (a.road == b.road || (a.road->sidewalk <= 0.0 && b.road->sidewalk <= 0.0)) continue;
+            if (a.road->sidewalk <= 0.0 && b.road->sidewalk <= 0.0) continue;
             const bool both = a.road->sidewalk > 0.0 && b.road->sidewalk > 0.0;
-            if (both && turn > kPi + 0.05 && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, j, a, b);
+            if (a.road == b.road) {
+                if (turn > 1.5*kPi && arms.size() == 2) outside(c, j, a, b);
+                continue;
+            }
+            if (both && turn > kPi && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, j, a, b);
+            // Rounding is optional. Clipped sidewalk bands cover every angle.
             if (turn < 0.35 || turn > 2.8) continue;              
             const glm::dvec2 na(-a.d.y, a.d.x), nb(b.d.y, -b.d.x);                       
             if (both) corner(c, near, j, a, b);
