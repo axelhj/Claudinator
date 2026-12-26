@@ -82,7 +82,9 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
         const auto* district = plan.metro().tile(firstCell+glm::ivec2(x,z));
         if (!district) continue;
         const auto centre = town::layoutCentre(district->cell);
-        const bool mediterranean=town::mediterraneanSun(plan,plan.metro().metros()[district->metro].centre)>.5f;
+        const auto& city=plan.metro().metros()[district->metro];
+        const bool mediterranean=town::mediterraneanSun(plan,city.centre)>.5f;
+        const bool secondary=district->use==town::District::Downtown && town::layoutAt(city.centre)!=district->cell;
         const int rows = skylineRows(district->use);
         const auto salt = rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
         // Keep the same blocks at both distances. Below 60 km show groups
@@ -92,7 +94,7 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
             auto type = skylineType(district->use,i);
             if (mediterranean && type!=gen::BuildingType::Villa &&
                 (district->use==town::District::Midtown || district->use==town::District::InnerResidential ||
-                 (district->use==town::District::Downtown && i%4!=0))) type=gen::BuildingType::Loft;
+                 (district->use==town::District::Downtown && i%(secondary ? 2 : 4)!=0))) type=gen::BuildingType::Loft;
             const bool homes = type==gen::BuildingType::Villa;
             if (homes && tile.level>1) continue;
             const double pitch = (district->use==town::District::Downtown ? 1180. : 1700.)/rows;

@@ -46,6 +46,21 @@ inline View settlementView(View v, const town::Plan& plan) {
         v.target={float(target.x),y,float(target.y)};
         return v;
     };
+    if (name=="costa-capital" || name=="costa-village" || name=="costa-business") {
+        for (const auto& city : plan.metro().metros()) {
+            if (city.population<1000000 || town::mediterraneanSun(plan,city.centre)<.95f) continue;
+            const auto p=city.centre;
+            if (name=="costa-business" && city.centres.size()>1) {
+                const auto centre=city.centres[1];
+                return frame(centre+glm::dvec2(-730.,410.),centre,292.f,64.f);
+            }
+            if (name=="costa-capital") return frame(p+glm::dvec2(-820.,1150.),p,396.f,45.f);
+            for (const auto& t : plan.towns()) {
+                if (!t.continental || !t.village || glm::distance(t.centre,p)>52000.) continue;
+                return frame(t.centre+glm::dvec2(235.,316.),t.centre,114.f,6.f);
+            }
+        }
+    }
     if (name.starts_with("costa")) {
         for (const auto& city : plan.metro().metros()) {
             if (town::mediterraneanSun(plan,city.centre)<.5f) continue;
@@ -153,9 +168,9 @@ inline View settlementView(View v, const town::Plan& plan) {
         for (const auto& a : plan.airfields()) farther(a.centre);
         return frame(p+glm::dvec2(520,540),p,220.f,5.f);
     }
-    if (name=="estate" || name=="grand-estate" || name=="grand-hall" || name=="landmark") {
+    if (name=="estate" || name=="grand-estate" || name=="grand-hall" || name.starts_with("landmark")) {
         const bool grand = name=="grand-estate" || name=="grand-hall";
-        const bool tower = name=="landmark";
+        const bool tower = name.starts_with("landmark");
         for (const auto& plot : plan.plots()) {
             if (plot.size.x<(grand ? 84 : 34) || plot.size.y<34) continue;
             const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
@@ -172,6 +187,10 @@ inline View settlementView(View v, const town::Plan& plan) {
                     const auto target = hall->world(hall->door+glm::vec3(0,1.65f,-1.5f));
                     const glm::dvec2 a(door.x,door.z), t(target.x,target.z);
                     return frame(a,t,float(door.y-land.ground(a)),float(target.y-land.ground(t)));
+                }
+                if (name=="landmark-range") {
+                    const auto eye=plot.centre+plot.front*701.+plot.right()*147.;
+                    return frame(eye,plot.centre,172.f,108.f);
                 }
                 const auto eye=plot.centre+plot.front*(tower?128.:grand?68.:36.)+plot.right()*(tower?81.:grand?-18.:13.);
                 return frame(eye,plot.centre,tower?134.f:grand?21.f:9.f,tower?75.f:grand?4.f:3.f);

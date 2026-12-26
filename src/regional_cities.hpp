@@ -177,23 +177,104 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
     }
 }
 
+// Build only the regional links here. villageTile supplies streets and plots
+// when a player or a map tile visits the settlement.
+inline void addMarketRoads(const Plan& plan, RoadNet& net, const Airfield& field, const Metro& city,
+                           std::vector<Town>& towns, std::vector<Neighbourhood>& hoods) {
+    const auto& land=plan.island();
+    const auto start=field.accessEnd();
+    const auto core=layoutAt(city.centre);
+    Rng random(rng::hash(plan.seed(),0xCA570,core.x,core.y));
+    const double phase=random.uniform(-.22f,.22f);
+    const int target=random.range(10,14);
+    int built=0;
+    for (double angle : {1.38,-1.38,.68,-.68,0.,1.83,-1.83}) {
+        if (built>=target) break;
+        const auto axis=field.side*std::cos(angle+phase)+field.along*std::sin(angle+phase);
+        const glm::dvec2 side(-axis.y,axis.x);
+        const double bend=random.uniform(-2300.f,2300.f);
+        std::vector<glm::dvec2> road{start};
+        double height=land.ground(start);
+        for (int i=1; i<=196; ++i) {
+            const double t=double(i)/196.;
+            const auto p=start+axis*(i*200.)+side*(bend*std::sin(5.*t)*t);
+            if (!continentalRoadClear(plan,p,55.)) break;
+            const double h=land.ground(p);
+            if (std::abs(h-height)>18.) break;
+            road.push_back(p);
+            height=h;
+        }
+        const int before=built;
+        std::size_t end=0;
+        for (std::size_t j=46; j<road.size() && built<target; j+=6) {
+            const auto anchor=road[j];
+            if (glm::distance(anchor,city.centre)<city.radius*.85) continue;
+            const double sign=random.chance(.5f) ? 1. : -1.;
+            for (double offset : {1900.,-1900.,3700.,-3700.}) {
+                const auto cell=layoutAt(anchor+side*(sign*offset));
+                const auto site=layoutCentre(cell);
+                if (plan.metro().tile(cell) || plan.metro().reserveAt(cell)!=ReserveUse::None ||
+                    !continentalRoadClear(plan,site,500.) || slopeAt(land,site)>.093 ||
+                    std::abs(glm::dot(site-anchor,side))<1100. ||
+                    std::any_of(hoods.begin(),hoods.end(),[&](const auto& h) {
+                        return glm::distance(h.centre,site)<3400.;
+                    })) continue;
+                if (!connectVillageSite(plan,net,hoods,towns,anchor,site)) continue;
+                hoods.back().mediterranean=true;
+                ++built;
+                end=j;
+                j+=17;
+                break;
+            }
+        }
+        if (built==before) continue;
+        road.resize(end+1);
+        net.roads.push_back({RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(road),0,-1});
+        net.roads.back().continental=true;
+    }
+}
+
 // Beyond the highway network, select a few established airports on each
 // large landmass. Keep the remaining airstrips rural and the islands quiet.
 inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net,
-                             const std::vector<Town>& towns) {
+                             std::vector<Town>& towns, std::vector<Neighbourhood>& hoods) {
     const auto& land=plan.island();
     const auto& fields=plan.airfields();
-    int added[2]{};
     for (const auto& field : fields) {
+        const auto gate=field.accessEnd();
+        if (field.length<3000. || glm::dot(gate-land.mainCentre(),land.beachDir())<365000.) continue;
+        for (const auto& city : layout.metros())
+            if (glm::distance(city.centre,gate)<12000.) addMarketRoads(plan,net,field,city,towns,hoods);
+    }
+    int added[2]{};
+    // Prefer airports in different provinces, including the near shore.
+    std::vector<const Airfield*> candidates;
+    for (const auto& f : fields) {
+        const auto p=f.accessEnd();
+        const double across=glm::dot(p-land.mainCentre(),land.beachDir());
+        if (f.town>=0 || f.length>kStripLength || (across<420000. && across>-900000.) ||
+            land.shore(p)<24000. || !continentalRoadClear(plan,p,40.)) continue;
+        candidates.push_back(&f);
+    }
+    while (!candidates.empty() && (added[0]<2 || added[1]<7)) {
+        auto choice=candidates.end();
+        double best=0.;
+        for (auto it=candidates.begin(); it!=candidates.end(); ++it) {
+            const auto p=(*it)->accessEnd();
+            const bool overseas=glm::dot(p-land.mainCentre(),land.beachDir())>0.;
+            if (added[overseas]>=(overseas ? 7 : 2)) continue;
+            double distance=1.e10;
+            for (const auto& m : layout.metros()) distance=std::min(distance,glm::distance(m.centre,p));
+            if (distance>best) { choice=it; best=distance; }
+        }
+        if (choice==candidates.end() || best<185000.) break;
+        const auto& field=**choice;
+        candidates.erase(choice);
         const auto anchor=field.accessEnd();
         const double along=glm::dot(anchor-land.mainCentre(),-land.beachDir());
         const int side=along<0 ? 1 : 0;
-        if (field.town>=0 || field.length>kStripLength || std::abs(along)<900000. ||
-            added[side]>=2 || land.shore(anchor)<18000. ||
-            !continentalRoadClear(plan,anchor,40.)) continue;
-        if (std::any_of(layout.metros().begin(),layout.metros().end(),[&](const Metro& city) {
-                return glm::distance(city.centre,anchor)<185000.;
-            })) continue;
+        constexpr std::array<int,7> population{1450000,825000,1120000,645000,1740000,690000,955000};
+        const int people=side ? population[added[side]] : added[side] ? 710000 : 860000;
         for (double offset : {0.,.64,-.64,1.22,-1.22}) {
             const auto dir = field.side*std::cos(offset)+field.along*std::sin(offset);
             const auto site = layoutCentre(layoutAt(anchor+dir*7900.));
@@ -201,13 +282,14 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
             const auto cost=[&](glm::dvec2 p){return continentalRoadClear(plan,p,32.) ? 0. : 1000.;};
             auto road=routeOverLand(land,anchor,site,cost,kMetroArterialGrade);
             if (!continentalPathClear(plan,road)) continue;
-            auto metro=buildMetros(land,towns,plan.bounds(),fields,added[side] ? 710000 : 860000,site);
+            auto metro=buildMetros(land,towns,plan.bounds(),fields,people,site);
             if (metro.metros().empty() || metro.metros().front().centre!=site || metro.districts().size()<50) continue;
             const auto before=layout.metros().size();
             layout.append(std::move(metro));
             if (before==layout.metros().size()) continue;
             net.roads.push_back({RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(road),0,-1});
             net.roads.back().continental=true;
+            if (side) addMarketRoads(plan,net,field,layout.metros().back(),towns,hoods);
             ++added[side];
             break;
         }

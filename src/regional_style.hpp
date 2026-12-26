@@ -29,6 +29,16 @@ inline void iberianQuarter(Neighbourhood& h,const Metro& city,glm::ivec2 cell,in
     if (salt&2u) x=3-x;
     if (salt&4u) z=3-z;
     const bool core=layoutAt(city.centre)==cell;
+    // A satellite centre has a business district around its own transit
+    // corridor. Keep the low historic blocks and the stadium at the main hub.
+    if (!core && std::any_of(city.centres.begin(),city.centres.end(),[&](auto p) { return layoutAt(p)==cell; })) {
+        const int boulevard=city.population>=1000000 ? 1 : 2;
+        h.avenue=x==0 || z==3 || (boulevard==2 && x==3);
+        if (x==0 && z==1) h.site=PublicSite::Paseo;
+        else if (z==3 && x==boulevard) h.site=PublicSite::Garden;
+        else if (z==0 && x==0) h.site=PublicSite::Plaza;
+        return;
+    }
     const bool historic=core || (rng::hash(salt,0xF09)%5==0);
     h.oldTown=historic && x<2 && z<2;
     h.avenue=!h.oldTown && (x<3 || z==1);

@@ -3,6 +3,7 @@
 #include "gen/public_space.hpp"
 #include "crowd/sidewalks.hpp"
 #include "regional_style.hpp"
+#include "road_components.hpp"
 #include <unordered_set>
 #include "gen/interior.hpp"
 #include "gen/square.hpp"
@@ -347,4 +348,50 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
     CHECK(heights[4]>0);
     CHECK(heights[5]>0);
     CHECK(heights[7]>0);
+}
+
+TEST_CASE("overseas cities have distinct downtowns and road-connected residential villages" * doctest::test_suite("full")) {
+    const auto& plan=plan42();
+    town::RoadComponents roads(plan.roads());
+    int cities=0, regions=0, villages=0;
+    for (const auto& m : plan.metro().metros()) {
+        if (town::mediterraneanSun(plan,m.centre)<.95f) continue;
+        int connected=0, centres=0;
+        for (auto p : m.centres) {
+            if (plan.metro().district(p)!=town::District::Downtown) continue;
+            const auto tile=plan.layout(town::layoutAt(p));
+            REQUIRE(tile);
+            int dense=0;
+            for (const auto& plot : tile->plots) {
+                if (plot.zone==grid::Zone::Downtown) ++dense;
+            }
+            centres+=dense>=30;
+        }
+        const auto network=roads.rootAt(m.centre);
+        for (const auto& t : plan.towns()) {
+            if (!t.continental || !t.village || glm::distance(t.centre,m.centre)>52000.) continue;
+            if (!network || roads.rootAt(t.villageEntry)!=network) continue;
+            const auto tile=plan.layout(town::layoutAt(t.centre));
+            REQUIRE(tile);
+            town::RoadComponents streets(tile->streets);
+            REQUIRE(streets.rootAt(t.villageEntry));
+            int homes=0;
+            for (const auto& [key, refs] : tile->byCell) {
+                if (refs.empty()) continue;
+                const auto p=tile->plots[refs.front()].centre;
+                for (const auto& b : planCell(plan,grid::cellAt(p.x,p.y)))
+                    homes+=b.plot < -1 && (b.type==BuildingType::Villa || b.type==BuildingType::Victorian ||
+                                           b.type==BuildingType::Loft);
+                if (homes>=4) break;
+            }
+            if (homes>=4) ++connected;
+        }
+        MESSAGE("Overseas population ",m.population," downtowns ",centres," villages ",connected);
+        villages+=connected;
+        cities+=centres>0;
+        regions+=centres>=2 && connected>=7;
+    }
+    CHECK(cities>=7);
+    CHECK(regions>=3);
+    CHECK(villages>=28);
 }

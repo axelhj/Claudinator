@@ -31,6 +31,8 @@ constexpr View kViews[] = {
     {"costa-arena",{}, {},62.f}, {"costa-mall",{}, {},66.f}, {"costa-plaza",{}, {},65.f},
     {"costa-garden",{}, {},68.f}, {"costa-paseo",{}, {},66.f}, {"costa-avenue",{}, {},68.f},
     {"costa",{}, {},65.f}, {"costa-street",{}, {},70.f}, {"costa-wide",{}, {},64.f},
+    {"costa-business",{}, {},56.f}, {"costa-capital",{}, {},56.f}, {"costa-village",{}, {},58.f},
+    {"landmark-range",{}, {},27.f},
     {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
     {"airport-city",{}, {},62.f}, {"inland-city",{}, {},62.f}, {"inland-suburb",{}, {},62.f},
@@ -139,7 +141,7 @@ constexpr View kViews[] = {
     {"mountain-valley", {}, {}, 54.0f},
     {"mountain-face", {}, {}, 65.0f},
     {"mountain-approach", {}, {}, 54.0f},
-    {"river-bank", {-43800.f, 180.f, 35790.f}, {-43602.f, 0.f, 35655.f}, 61.f},
+    {"river-bank", {}, {}, 61.f},
     {"river-source", {}, {}, 61.0f},
     {"river-lowland", {}, {}, 61.0f},
     {"river-outlet", {}, {}, 61.0f},
@@ -325,6 +327,15 @@ inline View riverView(View view, const town::Plan& plan) {
     const auto river = reaches.first(mouth == reaches.end() ? reaches.size() : std::size_t(mouth + 1 - reaches.begin()));
     const std::string_view name = view.name;
     std::size_t reach = name == "river-source" ? 0 : name == "river-lowland" ? river.size() * 3 / 4 : river.size() - 1;
+    if (name == "river-bank") {
+        double best = -1.;
+        for (std::size_t i = 0; i < reaches.size(); ++i) {
+            const auto& r = reaches[i];
+            if (r.from.halfWidth < 25. || r.from.surface < 8.) continue;
+            const double cut = land.height(r.from.position) - r.from.surface;
+            if (cut > best) { best = cut; reach = i; }
+        }
+    }
     if (name == "river-confluence") {
         for (std::size_t i = 1; i < reaches.size(); ++i) {
             const auto p = reaches[i].from.position;

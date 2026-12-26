@@ -97,13 +97,13 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name=="pool" || name=="patio" || name=="terrace" || name.starts_with("costa") ||
-        name=="bench" || name=="landmark" || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
+        name=="bench" || name.starts_with("landmark") || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
         name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());
-    if (name.starts_with("river-") && name != "river-bank") return views::riverView(view, game.world.plan());
+    if (name.starts_with("river-")) return views::riverView(view, game.world.plan());
     if (name == "crop-rows") return views::cropRowsView(view, game.world.plan());
     if (name == "warehouse-seam") return views::warehouseView(view, game.world.plan());
     auto at = view;

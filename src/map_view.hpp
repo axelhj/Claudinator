@@ -84,9 +84,17 @@ public:
         }
         const auto& metros = plan_.metro().metros();
         if (!metros.empty() && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+            if (io.KeyShift && plan_.frame().home()) {
+                const auto& land=plan_.island();
+                for (std::size_t n=0; n<metros.size(); ++n) {
+                    const auto p=metros[nextCity_ % metros.size()].centre;
+                    if (glm::dot(p-land.mainCentre(),land.beachDir())>365000.) break;
+                    ++nextCity_;
+                }
+            }
             const auto& city = metros[nextCity_++ % metros.size()];
             centre_ = city.centre;
-            mpp_ = city.radius * 2.2 / std::max(1.0f, size.y);
+            mpp_ = city.radius * (io.KeyShift ? 5.2 : 2.2) / std::max(1.0f, size.y);
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
@@ -197,7 +205,7 @@ public:
         char keys[128];
         std::snprintf(keys, sizeof keys, "M close   click to pin   drag to pan   zoom with wheel%s%s%s",
                       harbours.empty() ? "" : "   H harbours", airports ? "   A airports" : "",
-                      metros.empty() ? "" : "   C next city");
+                      metros.empty() ? "" : plan_.frame().home() ? "   C cities   Shift+C overseas" : "   C next city");
         const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
         dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);

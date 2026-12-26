@@ -134,7 +134,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_, this);
         addContinentalVillages(*this, roads_, hoods_, towns_);
         addPortCities(island_,frame.bounds,hoods_,towns_,airfields_,harbours_,metro_,roads_);
-        addAirportCities(*this,metro_,roads_,towns_);
+        addAirportCities(*this,metro_,roads_,towns_,hoods_);
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
     nodeCrossings(roads_);
