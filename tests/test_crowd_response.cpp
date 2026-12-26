@@ -131,6 +131,9 @@ TEST_CASE("hostile crowd approaches a car door steadily and impact cancels its a
     const auto outward = glm::vec3(car.body[0]);
     auto start = car.door() + outward * 2.0f;
     SUBCASE("driver side") {}
+    SUBCASE("already at the door against the body") {
+        start = car.door() - .18f * outward;
+    }
     SUBCASE("passenger side") { start -= outward * 7.0f; }
     SUBCASE("behind the trunk") { start = glm::vec3(car.body[3]) - glm::vec3(car.body[2]) * 5.0f; }
     start.y = 0;

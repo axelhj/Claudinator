@@ -25,7 +25,8 @@ class CarResponse {
             const auto p = car.body * glm::vec4(x, 0, z, 1);
             return glm::vec2(p.x, p.z);
         };
-        if (local.x < half.x + .32f) {
+        const bool besideDriver = local.x >= half.x && std::abs(local.z) <= half.z;
+        if (!arrived_ && !besideDriver && local.x < half.x + .32f) {
             if (endSign_ == 0) endSign_ = local.z < 0 ? -1 : 1;
             const float z = endSign_ * end;
             if (local.z * endSign_ < end - .16f && local.x < 0) return point(-side, z);
