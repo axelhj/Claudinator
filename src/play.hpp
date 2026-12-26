@@ -284,7 +284,7 @@ private:
     FollowCamera follow_;
     glm::dvec3 followOrigin_{0.0};
     CarCamera carCam_;
-    bool spawnPending_ = false, mapArrival_ = false;
+    bool spawnPending_ = false, mapArrival_ = false, debugLanding_ = false;
     bool arrivalReady(glm::dvec2 at) const;
     glm::dvec3 moveToDestination(glm::dvec3 feet);
     glm::dvec2 spawnAt_{0.0};

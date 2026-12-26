@@ -57,6 +57,7 @@ glm::dvec2 Play::onSidewalk(const town::Plan& plan, glm::dvec2 p, float& yaw) {
 void Play::spawn(glm::dvec2 xz, float yaw) {
     mapArrival_ = false;
     spawnPending_ = true;
+    debugLanding_ = false;
     spawnAt_ = xz;
     spawnYaw_ = yaw;
     spawnFloor_.reset();
@@ -132,7 +133,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     boats_.stream(at, water);
     streamColliders(at);
     if (spawnPending_) updateGraphs(at);
-    if (spawnPending_ && arrivalReady(spawnAt_)) {
+    if (spawnPending_ && (debugLanding_ ? loaded(spawnAt_) : arrivalReady(spawnAt_))) {
         const double x = spawnAt_.x, z = spawnAt_.y;
         const float ground = float(plan_.island().ground(spawnAt_));
         if (!mapArrival_) world_.step();

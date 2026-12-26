@@ -52,6 +52,7 @@ void Play::landFromDebugFlight(const Camera& camera, bool resumeMission) {
     if (resumeMission && player_) return;
     const auto eye = camera.precisePosition();
     spawn({eye.x, eye.z}, camera.yaw);
+    debugLanding_ = true;
 }
 
 void Play::debugFlight(const Camera& camera, float dt) {
