@@ -41,7 +41,10 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
         return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
-    const int quads = riverBank ? (lod <= 1 ? 64 : 32) : terrainQuads(lod);
+    // The highway ribbon keeps its physical elevation through every cell handoff.
+    // Keep its terrain samples stable too so coarse slopes cannot bridge over the cut.
+    const int groundLod = city && city->nearHighway() ? 0 : lod;
+    const int quads = riverBank ? (groundLod <= 1 ? 64 : 32) : terrainQuads(groundLod);
     addTerrainPatch(out, island, origin, size, quads, skirtDepth(lod), lod > 0 ? 4.0 : 0.0, city, true,
                     surface, quads == 64 ? 2 : 1);
 }

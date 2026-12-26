@@ -376,12 +376,14 @@ TEST_CASE("road meshes: graded seed 42 mountain crossing has a continuous surfac
 
 TEST_CASE("road meshes: highway pavement meets across cells with different detail levels") {
     RoadMeshes mesh;
+    RoadMeshes near;
     mesh.mixLods = true;
     const glm::dvec2 seam(-25600.0, 6746.65);
     const auto direction = glm::normalize(glm::dvec2(1.0, 0.0492));
     for (int i = -150; i <= 150; ++i) {
         const auto p = seam + direction * (0.12 * i);
         REQUIRE(mesh.covered(p, Material::Asphalt));
-        CHECK(mesh.top > 60.0f);
+        REQUIRE(near.covered(p, Material::Asphalt));
+        CHECK(std::abs(mesh.top - near.top) < .02f);
     }
 }

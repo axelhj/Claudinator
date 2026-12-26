@@ -270,14 +270,16 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
     const double level = town::roadHeight(c.island, node) + liftOf(RoadKind::Highway) + c.lodLift();
     std::vector<std::vector<std::pair<glm::dvec2, double>>> mouths;
     for (const TerminalArm& a : junction.arms) {
-        const auto joins = junctionGrades(c, near, *a.road);
+        auto arm = c;
+        if (a.road->kind == RoadKind::Highway) arm.lod = 0;
+        const auto joins = junctionGrades(arm, near, *a.road);
         const double arc = a.first ? a.cut : town::arcLength(*a.road, node) - a.cut;
         const auto* deck = near.deckOf(a.road, arc, arc);
         const double lift = liftOf(a.road->kind) + town::kLayerLift * a.road->layer;
         auto& mouth = mouths.emplace_back();
         for (const double offset : pavementOffsets(*a.road)) {
             const auto p = node + a.along * a.cut + a.left() * offset;
-            const double height = stripHeight(c, a.road->grade ? a.road : nullptr, deck, &joins, arc, p, lift);
+            const double height = stripHeight(arm, a.road->grade ? a.road : nullptr, deck, &joins, arc, p, lift);
             mouth.emplace_back(p, height);
         }
     }

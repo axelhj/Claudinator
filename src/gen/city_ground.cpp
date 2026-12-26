@@ -29,7 +29,14 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
             }
         }
     const glm::dvec2 o = grid::cellOrigin(cell);
-    for (const auto& ref : roads_.roads) streets_.push_back(ref.road);
+    for (const auto& ref : roads_.roads) {
+        streets_.push_back(ref.road);
+        if (highway_ || ref.road->kind != town::RoadKind::Highway) continue;
+        const auto& line = ref.road->pts;
+        for (std::size_t k = 1; k < line.size() && !highway_; ++k)
+            highway_ = town::segmentDistance(o + grid::kCellSize * .5, line[k - 1], line[k]) <
+                       grid::kCellSize * .708 + ref.road->halfCorridor() + 8.0;
+    }
     for (const glm::dvec2 c : {o, o + glm::dvec2(grid::kCellSize, 0.0), o + glm::dvec2(0.0, grid::kCellSize),
                                o + glm::dvec2(grid::kCellSize), o + glm::dvec2(grid::kCellSize * 0.5)}) {
         const town::Region r = plan.region(c);

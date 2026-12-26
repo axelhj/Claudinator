@@ -81,7 +81,10 @@ struct Builder {
     MeshBuilder m;
 
     glm::vec3 local(glm::dvec2 p, double y) const { return {float(p.x - origin.x), float(y), float(p.y - origin.y)}; }
-    double lodLift() const { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
+    double lodLift() const {
+        if (plan.roads().roads[v.road].kind == town::RoadKind::Highway) return 0;
+        return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9;
+    }
     double top(const Station& q, double off) const {
         const auto& road = plan.roads().roads[v.road];
         if (road.grade) return road.gradeAt(q.s) + lodLift() + town::kLayerLift * road.layer +

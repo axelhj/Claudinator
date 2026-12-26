@@ -26,7 +26,8 @@ bool isPark(const town::Plot& plot);
 class CityGround {
 public:
     CityGround(const town::Plan& plan, grid::CellCoord cell);
-    float paved(glm::dvec2 p) const;                              
+    float paved(glm::dvec2 p) const;
+    bool nearHighway() const { return highway_; }
 
 private:
     const town::Plan& plan_;
@@ -34,7 +35,7 @@ private:
     std::vector<town::PlotView> plots_;
     std::vector<const town::Plot*> parks_, parking_;
     std::vector<const town::Road*> streets_;                          
-    bool downtown_ = false;                               
+    bool downtown_ = false, highway_ = false;
 };
 
 }                  

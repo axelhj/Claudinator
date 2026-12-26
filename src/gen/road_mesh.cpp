@@ -327,11 +327,9 @@ void addPolyline(Ctx& c, const Near& near, const town::Road& r, glm::dvec2 trim)
         const bool trimmed = (i == 0 && trim.x > 0.0) || (i + 1 == r.pts.size() && trim.y > 0.0);
         if (!trimmed && c.owns(p) && !near.deckOf(&r, at, at)) {
             const double prev = i > 0 ? glm::length(p - r.pts[i - 1]) : 1e9, next = i + 1 < r.pts.size() ? glm::length(r.pts[i + 1] - p) : 1e9;
-                                                                         
             const double here = std::abs(halfTurn(r, i)) * hw;
             const bool tight = (i > 0 && here + std::abs(halfTurn(r, i - 1)) * hw > 0.9 * prev) ||
                                (i + 1 < r.pts.size() && here + std::abs(halfTurn(r, i + 1)) * hw > 0.9 * next);
-                                                                                                    
             const bool loose = (i == 0 || (i + 1 == r.pts.size() && !r.deadEnd)) && !near.meets(p, &r);
             const bool pinned = std::any_of(r.profile().pins.begin(), r.profile().pins.end(), [&](glm::dvec2 pin) { return std::abs(pin.x - at) < 1e-6; });
             if (!r.grade || (loose && pinned && std::abs(r.gradeAt(at) - roadHeight(c.island, p)) < 0.05))
@@ -389,7 +387,11 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     for (const auto& ref : roads.roads) near.roads.push_back(ref.road);
     near.collectBulbs();
     const auto terminals = terminalJunctions(c, near);
-    for (const town::Road* r : near.roads) addPolyline(c, near, *r, terminalTrim(terminals, r));
+    for (const town::Road* r : near.roads) {
+        c.lod = r->kind == RoadKind::Highway ? 0 : lod;
+        addPolyline(c, near, *r, terminalTrim(terminals, r));
+    }
+    c.lod = lod;
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
     if (lod < 2) addCorners(c, near);
 }
