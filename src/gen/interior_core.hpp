@@ -83,6 +83,19 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
     if (p.switchback) {
         const float mid=(y0+top)*.5f, turn=b-1.19f, x=s.centre().x;
         block({x-.05f,y0,a},{x+.05f,y1,turn},plaster);
+        if (home && !p.enclosed) {
+            // Support the exposed half landing and return the rail around it.
+            for (float post : {left+.055f,right-.055f}) {
+                block({post-.055f,y0,b-.11f},{post+.055f,mid-.18f,b},finish);
+                block({post-.045f,mid,turn},{post+.045f,mid+1.f,turn+.09f},finish,false);
+                block({post-.045f,mid+.96f,turn+.09f},{post+.045f,mid+1.04f,b-.09f},finish,false);
+            }
+            block({left,mid+.96f,b-.09f},{right,mid+1.04f,b},finish,false);
+            for (int j=0;j<=10;++j) {
+                const float u=glm::mix(left+.05f,right-.05f,j/10.f);
+                block({u-.025f,mid,b-.07f},{u+.025f,mid+.96f,b-.02f},finish,false);
+            }
+        }
         rail(left+.065f,a,turn,y0,mid);
         rail(right-.065f,turn,a,mid,top);
     } else for (float x : {left+.055f,right-.055f})

@@ -1,4 +1,5 @@
 #include "gen/interior.hpp"
+#include "gen/estate_rooms.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
 
@@ -87,6 +88,12 @@ void planInteriorCore(InteriorPlan& p) {
         const float x=p.stairs->centre().x < core.centre().x ? core.min.x+offset : core.max.x-offset-width;
         const float z=core.min.y+1.52f+(core.size().y-length-2.55f)*(.18f+.3f*float(key/200%3));
         p.stairs=Footprint{{x,z},{x+width,z+length}};
+    }
+    if (hasGallery(p)) {
+        const float z=core.centre().y-3.8f;
+        p.stairs=Footprint{{p.door.x-1.26f,z},{p.door.x+1.26f,z+4.1f}};
+        p.switchback=true;
+        p.enclosed=p.reverse=false;
     }
     planAtrium(p);
     if (p.use==InteriorUse::Tower && !planLift(p,core) && p.atrium) {
@@ -298,7 +305,9 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
             plant(.45f,.46f,0);
         }
     };
-    if (p.use == InteriorUse::House) {
+    if (hasGallery(p)) {
+        estateRooms(p,index,shell,y,f.top-.16f,wall,doorway,furnish,add);
+    } else if (p.use == InteriorUse::House) {
         const float mid = glm::mix(b.min.y,b.max.y,r.uniform(.41f,.59f));
         const int scheme = index == 0 ? r.range(0,2) : 0;
         const float x = b.size().x > 6.f ? glm::clamp(p.door.x,b.min.x+2.55f,b.max.x-2.55f) : b.centre().x;

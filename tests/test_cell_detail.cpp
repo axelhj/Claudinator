@@ -1,4 +1,5 @@
 #include "gen/cell.hpp"
+#include "gen/interior.hpp"
 #include "gen/square.hpp"
 #include "mesh.hpp"
 #include "gen/hillside.hpp"
@@ -140,7 +141,19 @@ TEST_CASE("large sites accommodate estates, industrial halls and landmark towers
             const auto size = b.footprint.size();
             const float area = size.x * size.y;
             homes += b.type==BuildingType::Villa && area>=300 && area<1900;
-            manors += b.type==BuildingType::Villa && area>=1900;
+            if (b.type==BuildingType::Villa && area>=1900) {
+                ++manors;
+                CHECK(b.walk.width>0);
+                CHECK(b.drive.width>0);
+                const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+                const auto home=interiorPlan(b,grid::cellOrigin(cell));
+                REQUIRE(home);
+                REQUIRE(home->stairs);
+                REQUIRE(home->floors.size()==2);
+                CHECK(interiorLayout(*home,0).rooms.size()>=12);
+                CHECK(interiorLayout(*home,1).rooms.size()>=16);
+                CHECK_FALSE(interiorStairs(*home,0).empty());
+            }
             warehouses += b.type==BuildingType::Warehouse && area>=2300;
             offices += b.type==BuildingType::Office && area>=1500;
             towers += b.type==BuildingType::HighRise && area>=1100;
