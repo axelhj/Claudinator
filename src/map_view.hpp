@@ -84,8 +84,9 @@ public:
         }
         const auto& metros = plan_.metro().metros();
         if (!metros.empty() && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
-            centre_ = metros.front().centre;
-            mpp_ = metros.front().radius * 1.75 / std::max(1.0f, size.y);
+            const auto& city = metros[nextCity_++ % metros.size()];
+            centre_ = city.centre;
+            mpp_ = city.radius * 2.2 / std::max(1.0f, size.y);
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
@@ -172,6 +173,20 @@ public:
             if (field.military) labelLandmark(p, "Military airport", hud::colourOf(hud::kAirbaseBlack), true);
             else if (glm::distance(p, player) <= kLandmarkRange) airportMarker(dl, screen(p));
         }
+        if (mpp_>=5.) for (std::size_t n=0; n<metros.size(); ++n) {
+            const auto& city = metros[n];
+            const auto p = screen(city.centre);
+            if (p.x<0 || p.y<0 || p.x>size.x || p.y>size.y) continue;
+            const float radius = city.radius>=12000. ? 5.f : 3.5f;
+            dl->AddCircleFilled(p,radius+1.5f,IM_COL32(23,27,35,245));
+            dl->AddCircleFilled(p,radius,IM_COL32(118,223,246,255));
+            if (mpp_>450.) continue;
+            char label[32];
+            std::snprintf(label,sizeof label,"City %zu",n+1);
+            const auto w=ImGui::CalcTextSize(label);
+            dl->AddRectFilled({p.x+9,p.y-10},{p.x+17+w.x,p.y+10},IM_COL32(15,20,28,235),3.f);
+            dl->AddText({p.x+13,p.y-.5f*w.y},IM_COL32(218,245,251,255),label);
+        }
         if (pin_) drawPin(dl, screen(*pin_), 1.0f);
         const float f = glm::length(facing);
         hud::arrow(dl, screen(player), f > 1e-4f ? facing / f : glm::vec2(0.0f, -1.0f), 13.0f, IM_COL32(255, 255, 255, 255));
@@ -182,7 +197,7 @@ public:
         char keys[128];
         std::snprintf(keys, sizeof keys, "M close   click to pin   drag to pan   zoom with wheel%s%s%s",
                       harbours.empty() ? "" : "   H harbours", airports ? "   A airports" : "",
-                      metros.empty() ? "" : "   C megacity");
+                      metros.empty() ? "" : "   C next city");
         const float panelWidth = ImGui::CalcTextSize(keys).x + 38.0f;
         dl->AddRectFilled({16.0f, y - 49.0f}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 190));
         dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
@@ -363,7 +378,7 @@ private:
         });
     }
 
-    std::size_t nextHarbour_ = 0, nextAirport_ = 0;
+    std::size_t nextHarbour_ = 0, nextAirport_ = 0, nextCity_ = 0;
     std::vector<town::MapLine> highways_;
     bool open_ = false;
     glm::dvec2 centre_{0.0};

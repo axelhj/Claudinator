@@ -29,7 +29,7 @@ constexpr View kViews[] = {
     {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f},
     {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
-    {"inland-city",{}, {},62.f}, {"inland-suburb",{}, {},62.f},
+    {"airport-city",{}, {},62.f}, {"inland-city",{}, {},62.f}, {"inland-suburb",{}, {},62.f},
     {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},
     {"showcase-farms", {-800.0f, 105.0f, 850.0f}, {290.0f, 44.0f, -560.0f}, 63.0f},
     {"showcase-industry", {-435.0f, 115.0f, 710.0f}, {130.0f, 48.0f, -470.0f}, 63.0f},

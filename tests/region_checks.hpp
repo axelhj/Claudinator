@@ -74,8 +74,18 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     }
     MESSAGE(big, " regional centres at city scale, ", onBackbone, " regional centres on the connected road network");
     CHECK(big >= 3);
-    // The two overseas port cities have their own airport networks.
-    CHECK(onBackbone == int(centres.size()) - 4);
+    // All 24 regional centres remain on the highway network. Both landmasses
+    // also have a port city and inland cities on separate airport networks.
+    CHECK(onBackbone == 24);
+    int distant[2]{};
+    for (const auto& city : centres) {
+        const auto& land=plan.island();
+        const double along=glm::dot(city.centre-land.mainCentre(),-land.beachDir());
+        if (std::abs(along)>890000. && city.population>=600000) ++distant[along<0];
+    }
+    MESSAGE("Cities across the two outer landmasses ",distant[0]," and ",distant[1]);
+    CHECK(distant[0]>=3);
+    CHECK(distant[1]>=3);
 
     std::unordered_set<std::size_t> airportNetworks;
     for (const auto& field : plan.airfields()) {
@@ -239,10 +249,14 @@ inline bool suburbanHomes(const town::Plan& plan, const town::DistrictTile& tile
 inline void checkDevelopedCities(const town::Plan& plan) {
     const auto& cities = plan.metro().metros();
     int developed = 0;
+    bool outerLand[2]{};
     double span = 0.;
     for (std::size_t i=0; i<cities.size(); ++i) {
         const auto& city = cities[i];
-        if (city.radius < 12000.) continue;
+        const auto& land=plan.island();
+        const double along=glm::dot(city.centre-land.mainCentre(),-land.beachDir());
+        const bool remote=std::abs(along)>890000.;
+        if (city.radius<12000. || (!remote && developed>=5 && span>120000.)) continue;
         const auto downtown = plan.layout(town::layoutAt(city.centre));
         if (!downtown) continue;
         int towers=0, outer=0;
@@ -259,12 +273,16 @@ inline void checkDevelopedCities(const town::Plan& plan) {
         }
         MESSAGE("City ",i," at ",city.centre.x,", ",city.centre.y," towers sampled ",towers," outer suburbs ",outer);
         if (towers >= 4 && outer >= 3) {
-            ++developed;
-            span=std::max(span,glm::distance(city.centre,cities.front().centre));
+            if (remote) outerLand[along<0]=true;
+            else {
+                ++developed;
+                span=std::max(span,glm::distance(city.centre,cities.front().centre));
+            }
         }
-        if (developed>=5 && span>120000.) break;
     }
-    MESSAGE("Developed city regions ",developed,", sampled extent ",span);
+    CHECK(outerLand[0]);
+    CHECK(outerLand[1]);
+    MESSAGE("Developed highway city regions ",developed,", sampled extent ",span);
     CHECK(span>120000.);
     CHECK(developed>=3);
 }

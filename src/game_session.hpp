@@ -97,7 +97,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name=="bench" || name=="landmark" || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
-        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="inland-city" || name=="inland-suburb")
+        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());

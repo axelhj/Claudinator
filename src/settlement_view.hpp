@@ -172,6 +172,18 @@ inline View settlementView(View v, const town::Plan& plan) {
             }
         }
     }
+    if (name=="airport-city") {
+        for (const auto& city : plan.metro().metros()) {
+            if (glm::length(city.centre)<900000.) continue;
+            const auto& airports=plan.airfields();
+            const auto field=std::find_if(airports.begin(),airports.end(),[&](const auto& a) {
+                return a.length<=town::kStripLength && glm::distance(a.centre,city.centre)<11000.;
+            });
+            if (field==airports.end()) continue;
+            const auto dir=glm::normalize(city.centre-field->centre);
+            return frame(field->centre-1350.*dir,city.centre,550.f,28.f);
+        }
+    }
     const std::size_t metro = name.starts_with("inland-") ? 1 : 0;
     if ((name=="outer-suburb" || name=="inland-city" || name=="inland-suburb") && plan.metro().metros().size()>metro) {
         const auto centre=plan.metro().metros()[metro].centre;

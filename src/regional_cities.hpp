@@ -176,4 +176,42 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         net.roads.back().continental = true;
     }
 }
-}                   
+
+// Beyond the highway network, select a few established airports on each
+// large landmass. Keep the remaining airstrips rural and the islands quiet.
+inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net,
+                             const std::vector<Town>& towns) {
+    const auto& land=plan.island();
+    const auto& fields=plan.airfields();
+    int added[2]{};
+    for (const auto& field : fields) {
+        const auto anchor=field.accessEnd();
+        const double along=glm::dot(anchor-land.mainCentre(),-land.beachDir());
+        const int side=along<0 ? 1 : 0;
+        if (field.town>=0 || field.length>kStripLength || std::abs(along)<900000. ||
+            added[side]>=2 || land.shore(anchor)<18000. ||
+            !continentalRoadClear(plan,anchor,40.)) continue;
+        if (std::any_of(layout.metros().begin(),layout.metros().end(),[&](const Metro& city) {
+                return glm::distance(city.centre,anchor)<185000.;
+            })) continue;
+        for (double offset : {0.,.64,-.64,1.22,-1.22}) {
+            const auto dir = field.side*std::cos(offset)+field.along*std::sin(offset);
+            const auto site = layoutCentre(layoutAt(anchor+dir*7900.));
+            if (!continentalRoadClear(plan,site,470.) || land.height(site)>230. || slopeAt(land,site)>.09) continue;
+            const auto cost=[&](glm::dvec2 p){return continentalRoadClear(plan,p,32.) ? 0. : 1000.;};
+            auto road=routeOverLand(land,anchor,site,cost,kMetroArterialGrade);
+            if (!continentalPathClear(plan,road)) continue;
+            auto metro=buildMetros(land,towns,plan.bounds(),fields,added[side] ? 710000 : 860000,site);
+            if (metro.metros().empty() || metro.metros().front().centre!=site || metro.districts().size()<50) continue;
+            const auto before=layout.metros().size();
+            layout.append(std::move(metro));
+            if (before==layout.metros().size()) continue;
+            net.roads.push_back({RoadKind::Arterial,kCountryWidth,0.,-1,false,std::move(road),0,-1});
+            net.roads.back().continental=true;
+            ++added[side];
+            break;
+        }
+    }
+}
+
+} // namespace town
