@@ -1,5 +1,6 @@
 #include "plots.hpp"
 #include "public_sites.hpp"
+#include "layout.hpp"
 
 #include "rng.hpp"
 
@@ -95,6 +96,23 @@ struct Builder {
 
     bool fits(const Plot& p) const {
         const double hx = p.size.x * 0.5 + kPlotGap, hy = p.size.y * 0.5 + kPlotGap;
+        const double radius = std::hypot(hx, hy);
+        const glm::ivec2 lo(glm::floor((p.centre - radius) / kBucket)), hi(glm::floor((p.centre + radius) / kBucket));
+        const auto local = [&](glm::dvec2 q) {
+            return glm::dvec2(glm::dot(q - p.centre, p.right()), glm::dot(q - p.centre, p.front));
+        };
+        for (int z = lo.y; z <= hi.y; ++z)
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const auto it = segs.find(grid::pack(x, z));
+                if (it == segs.end()) continue;
+                for (const auto s : it->second) {
+                    const auto [id, k] = segList[s];
+                    const auto& road = net.roads[id];
+                    auto a = local(road.pts[k]), b = local(road.pts[k + 1]);
+                    const auto bound = p.size * .5 + road.halfCorridor() + .25;
+                    if (cropLine(a, b, -bound, bound)) return false;
+                }
+            }
         for (int j = -1; j <= 1; ++j)
             for (int i = -1; i <= 1; ++i) {
                 const glm::dvec2 q = p.centre + p.right() * (hx * i) + p.front * (hy * j);

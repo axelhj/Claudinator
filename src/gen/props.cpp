@@ -1,4 +1,5 @@
 #include "gen/props.hpp"
+#include "gen/road_parts.hpp"
 
 #include "gen/car.hpp"
 #include "gen/cell.hpp"
@@ -195,6 +196,8 @@ std::vector<Vertex> propMesh(Model model, int lod) {
 void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCoord cell,
                 const std::vector<Placement>& buildings, const std::vector<const town::Road*>& roads) {
     const auto origin = grid::cellOrigin(cell);
+    roadparts::StreetSurface surface(plan.roads(), origin);
+    for (const auto* road : roads) surface.add(*road);
     const auto put = [&](Model m, glm::dvec2 p, glm::dvec2 face, float radius, const town::Road* kerb = nullptr) {
         if (grid::cellAt(p.x,p.y) != cell || plan.waterReserved(p,radius)) return;
         const glm::vec2 at(p-origin);
@@ -211,7 +214,7 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
             const float size = isCar(t.model) ? 2.6f : t.model == Model::Bench ? 1.f : .53f;
             if (glm::distance(at,glm::vec2(t.pos.x,t.pos.z)) < radius+size) return;
         }
-        const float h = kerb && kerb->sidewalk>=1. ? float(town::roadHeight(plan.island(),p))+kKerbHeight-.025f
+        const float h = kerb && kerb->sidewalk>=1. ? float(surface.height(p, town::roadHeight(plan.island(), p), 0., 0.))+kKerbHeight-.025f
                                                   : float(plan.island().ground(p));
         if (h < kMinPadGround) return;
         plants.push_back({m,{at.x,h,at.y},float(std::atan2(face.x,face.y)),kerb ? 1.12f : 1.f,glm::vec3(1.f)});

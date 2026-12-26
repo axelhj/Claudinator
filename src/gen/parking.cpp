@@ -74,6 +74,8 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
               const std::vector<Placement>& buildings) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto view = plan.roadsNear(cell, 38.0);
+    roadparts::StreetSurface surface(plan.roads(), origin);
+    for (const auto& ref : view.roads) surface.add(*ref.road);
     town::JunctionSet shared;
     bool sharedBuilt = false;
     for (const auto& ref : view.roads) {
@@ -136,7 +138,8 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 const double lift = roadparts::liftOf(road.kind) + town::kLayerLift * road.layer;
                 const auto height = [&](double step) {
                     const double at = s + glm::dot(along - p, dir) + step;
-                    return lift + (road.grade ? road.gradeAt(at) : roadHeight(plan.island(), along + dir * step));
+                    const auto q = along + dir * step;
+                    return road.grade ? lift + road.gradeAt(at) : surface.height(q, roadHeight(plan.island(), q), lift, 0.);
                 };
                 const auto model = taxi ? Model::Taxi : m;
                 const double axle = carSpec(model).wheelbase * 0.5;

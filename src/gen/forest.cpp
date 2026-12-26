@@ -1,4 +1,5 @@
 #include "gen/trails.hpp"
+#include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
 
 #include "gen/city_ground.hpp"
@@ -119,7 +120,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     }
     if (park > 0.0f || outskirts) {
         const double woodland = park > 0.0f ? glm::smoothstep(-0.15, 0.45, noise::fbm(gs, p / 155.0, 3)) : 0.0;
-        return float(std::max(gapGrove, 0.78 * park * woodland));
+        return float(std::max(gapGrove, park * (.13 + .58 * woodland)));
     }
     const town::Land land = r.hood < 0 && !r.green ? plan.land(p) : town::Land{};
     const bool built = r.hood >= 0 && !r.green, farmed = r.hood < 0 && !r.green && land.cultivation > 0.5;
@@ -278,7 +279,14 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
                 (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural) && r.chance(.38f))
                 m = pick(r, Model::BroadleafA, 3);
             const float tone = r.uniform(0.85f, 1.1f);
-            const float yaw = r.uniform(0.0f, 2.0f * kPi), scale = glm::mix(0.55f, 1.75f, st.age) * r.uniform(0.75f, 1.16f);
+            const float yaw = r.uniform(0.0f, 2.0f * kPi);
+            float scale = glm::mix(0.55f, 1.75f, st.age) * r.uniform(0.75f, 1.16f);
+            const auto age = rng::hash(plan.seed(), 0xC208, g.x, g.y);
+            const bool garden = park && park->coverage(p) > .6f;
+            if (age % 100 < (garden ? 16u : 4u) && h < 450.) {
+                m = (age & 256) ? Model::BroadleafC : Model::PineB;
+                scale = matureScale(m, 28.f + float((age >> 12) % 8));
+            }
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));
             const glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
             if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;

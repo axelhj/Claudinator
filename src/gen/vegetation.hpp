@@ -15,5 +15,6 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod);
 inline constexpr float kCrownGap = 0.5f, kMinTreeScale = 0.45f;
                                                                                             
 float crownReach(Model m);
+float matureScale(Model model, float metres);
 
 }                  

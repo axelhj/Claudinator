@@ -1,4 +1,5 @@
 #include "layout.hpp"
+#include "district_junctions.hpp"
 #include "plan.hpp"
 #include "regional_style.hpp"
 #include "noise.hpp"
@@ -61,6 +62,8 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
                 const auto link = (q - from) / gap;
                 if (glm::dot(along, link) < 0.26) continue;
                 if (std::abs(glm::dot(glm::normalize(d), link)) > 0.91) continue;
+                const auto* park = plan.metroPark(layoutAt((q + from) * .5));
+                if (park && segmentDistance(park->centre, from, q) < 52.) continue;
                 a = from, b = q, best = gap, target = j, segment = k;
             }
         }
@@ -181,7 +184,11 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
         net.roads.back().pts.push_back(b);
     }
     const std::size_t first = net.roads.size();
-    if (const int hood = plan.villageAt(cell); hood >= 0) return villageTile(plan, std::move(out), hood);
+    if (const int hood = plan.villageAt(cell); hood >= 0) {
+        auto village = villageTile(plan, std::move(out), hood);
+        joinDistrict(village.streets, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
+        return village;
+    }
     if (use == District::Farmstead) {
         const auto farm = plan.farmAt(layoutCentre(cell));
         const auto a = farm.site + farm.v * 44.0, b = a + farm.v * 135.0;
@@ -246,7 +253,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 for (auto& p : road.pts) p = glm::clamp(p, lo + 4.0, hi - 4.0);
                 road.pts.erase(std::unique(road.pts.begin(), road.pts.end()), road.pts.end());
                 if (road.pts.size() < 2) continue;
-                setback.trim(road);
+                setback.trim(road, park);
                 if (road.pts.size()<2) continue;
                 road.town = town;
                 net.roads.push_back(std::move(road));
@@ -266,6 +273,7 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
         } else nodeCrossings(net, false);
     }
+    if (!net.roads.empty()) joinDistrict(net, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
     return out;
 }
 
@@ -284,10 +292,13 @@ void populatePlots(const Plan& plan, LayoutTile& out) {
         const int village = plan.villageAt(out.cell);
         auto plots = buildPlots(land, out.hoods, out.streets, true);
         const auto spans = bridgeReservations(plan, lo, hi);
-        const auto links = district || village >= 0 ? RoadView{} : plan.countryRoads(lo - 10.0, hi + 10.0);
+        auto links = plan.countryRoads(lo - 18.0, hi + 18.0);
+        const auto& regional = plan.roads();
+        for (std::size_t i = 0; i < regional.roads.size(); ++i)
+            if (regional.near(i, (lo + hi) * .5, kLayoutSize * .5 + 18.0))
+                links.roads.push_back({&regional.roads[i], i});
         std::erase_if(plots, [&](const Plot& p) {
             if (p.hood == 0 || p.square || p.civic || (district && metro.builtCoverage(p.centre) < .25f)) return true;
-            if (!plotClearOfHighways(p, plan.roads())) return true;
             for (const auto& ref : links.roads)
                 if (!footprintClearOfRoad(p.centre, p.front, p.size * 0.5, *ref.road)) return true;
             if (park && park->coverage(p.centre) > 0.30f) return true;

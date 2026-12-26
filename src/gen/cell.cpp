@@ -320,6 +320,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRoadBed(v, plan, cell, surface, city.roads());
     addRoads(v, plan, cell, lod);
     addViaducts(v, plan, cell, lod);
+    addMonument(v, plan, cell, lod);
     addSquares(v, plan, cell, lod);
     addAirfields(v, plan, cell, lod, &surface);
     addHarbours(v, plan, cell, lod);

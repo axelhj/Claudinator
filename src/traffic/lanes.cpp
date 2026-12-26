@@ -1,4 +1,5 @@
 #include "junction.hpp"
+#include "district_junctions.hpp"
 #include "traffic/lanes.hpp"
 #include "traffic/lane_sampling.hpp"
 
@@ -176,6 +177,26 @@ GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
         local_.push_back(*ref.road);
         original_.push_back(ref.seedId < base_.size() && &base_[std::size_t(ref.seedId)] == ref.road
                             ? int(ref.seedId) : -1);
+    }
+    for (std::size_t i = 0; i < local_.size(); ++i) {
+        if (original_[i] < 0) continue;
+        auto& road = local_[i];
+        const auto id = std::size_t(original_[i]);
+        std::vector<std::pair<std::size_t, glm::dvec2>> nodes;
+        for (std::size_t j = 0; j < local_.size(); ++j) {
+            if (original_[j] >= 0) continue;
+            town::districtNodes(plan.roads(), id, local_[j], [&](std::size_t k, glm::dvec2 p) {
+                nodes.emplace_back(k, p);
+            });
+        }
+        if (nodes.empty()) continue;
+        base_[id].profile();
+        std::sort(nodes.begin(), nodes.end(), [&](const auto& a, const auto& b) {
+            if (a.first != b.first) return a.first > b.first;
+            const auto start = road.pts[a.first - 1];
+            return glm::distance(a.second, start) > glm::distance(b.second, start);
+        });
+        for (const auto& [k, p] : nodes) town::insertNode(road, k, p);
     }
 }
 

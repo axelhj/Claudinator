@@ -1,6 +1,7 @@
 #include "gen/colliders.hpp"
 
 #include "gen/square.hpp"
+#include "gen/trails.hpp"
 #include "gen/airfield.hpp"
 #include "gen/harbour.hpp"
 #include "gen/news.hpp"
@@ -126,6 +127,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     addTerrain(v, plan.island(), cell, 0);
     addRoads(v, plan, cell, 0, false);
     addViaducts(v, plan, cell, 0);
+    addMonument(v, plan, cell, 0);
     addSquares(v, plan, cell, 0);
     addRailway(v, plan, cell, 0, true);
     c.triangles.reserve(v.size());

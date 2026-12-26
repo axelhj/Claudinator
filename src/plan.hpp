@@ -37,6 +37,7 @@ struct MetroPark {
     glm::dvec2 along;
     glm::dvec2 radius;
     std::size_t metro;
+    std::vector<glm::dvec2> promenade{};
     float coverage(glm::dvec2 p) const;
 };
 

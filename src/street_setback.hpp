@@ -1,5 +1,6 @@
 #pragma once
 #include "parking_sites.hpp"
+#include "plan.hpp"
 #include "roads.hpp"
 
 namespace town {
@@ -13,8 +14,8 @@ struct StreetSetback {
             if (net.roads[i].kind==RoadKind::Highway && net.near(i,centre,reach))
                 highways.push_back(&net.roads[i]);
     }
-    void trim(Road& street) const {
-        if (highways.empty()) return;
+    void trim(Road& street, const MetroPark* park = nullptr) const {
+        if (highways.empty() && !park) return;
         auto& pts=street.pts;
         std::size_t start=0, first=0, end=0;
         double run=0, longest=0;
@@ -24,7 +25,7 @@ struct StreetSetback {
             const auto mid=(pts[i]+pts[i-1])*.5;
             const double setback=street.halfCorridor()+9.;
             const glm::dvec2 half(setback, length*.5+setback);
-            bool clear=true;
+            bool clear = !park || segmentDistance(park->centre, pts[i-1], pts[i]) > std::min(park->radius.y * .64, 112.);
             for (const auto* highway : highways)
                 if (!footprintClearOfRoad(mid,segment/length,half,*highway)) { clear=false; break; }
             if (!clear) { start=i; run=0; continue; }

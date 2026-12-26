@@ -273,6 +273,7 @@ void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCo
 void addTracks(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
                const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
+    if (plan.metro().tile(town::layoutAt(o + grid::kCellSize * .5))) return;
     const double lift = lod == 0 ? 0.05 : lod == 1 ? 0.12 : 0.32;                              
     constexpr double half = town::kTrackHalf;
     const auto normal = [](P2 d) {

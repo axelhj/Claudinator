@@ -1,4 +1,5 @@
 #include "plan.hpp"
+#include "city_gardens.hpp"
 
 #include "rng.hpp"
 #include "showcase_land.hpp"
@@ -74,6 +75,18 @@ ParkAtlas Plan::parkAtlas() const {
 }
 
 void Plan::planMetroParks() {
+    const auto add = [&](MetroPark park) {
+        const auto tile = layoutAt(park.centre);
+        parksByBorough_.emplace(grid::pack(tile.x, tile.y), parks_.size());
+        parks_.push_back(std::move(park));
+    };
+    for (const auto& reach : island_.watershed().reaches()) {
+        if (reach.kind != terrain::Watercourse::River || reach.from.halfWidth < 7.) continue;
+        for (const double sign : {-1., 1.})
+            if (auto park = riverGarden(*this, reach, sign)) add(std::move(*park));
+    }
+    for (std::size_t i = 0; i < metro_.metros().size(); ++i)
+        if (auto park = centralGarden(*this, i)) add(std::move(*park));
     for (std::size_t i = 0; i < metro_.metros().size(); ++i) {
         const Metro& city = metro_.metros()[i];
         using Candidate = std::pair<std::uint64_t, std::uint64_t>;
@@ -93,7 +106,7 @@ void Plan::planMetroParks() {
             const auto& tile = metro_.districts().at(key);
             Rng r(rank);
             const glm::dvec2 p = layoutCentre(tile.cell) + glm::dvec2(r.uniform(-96, 96), r.uniform(-96, 96));
-            if (metro_.builtCoverage(p) < .25f) continue;
+            if (metroPark(tile.cell) || metro_.builtCoverage(p) < .25f) continue;
             const double spacing = std::clamp(city.radius * 0.17, 2200.0, 6200.0);
             if (std::any_of(parks_.begin() + std::ptrdiff_t(first), parks_.end(),
                             [&](const MetroPark& park) { return glm::distance(park.centre, p) < spacing; })) continue;

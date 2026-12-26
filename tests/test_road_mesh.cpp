@@ -387,3 +387,7 @@ TEST_CASE("road meshes: highway pavement meets across cells with different detai
         CHECK(std::abs(mesh.top - near.top) < .02f);
     }
 }
+
+#include "district_checks.hpp"
+TEST_CASE("road meshes: streamed streets meet the graded avenue downtown on seed 42") { checkDistrictStreets(); }
+TEST_CASE("downtown and waterfront parks on seed 42") { checkCityParks(); }

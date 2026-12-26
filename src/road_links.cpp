@@ -135,7 +135,7 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
     std::unordered_map<int, std::vector<std::size_t>> local;
     for (std::size_t i = 0; i < roads.size(); ++i) {
         refresh(i);
-        if (roads[i].hood >= 0) local[roads[i].hood].push_back(i);
+        if (roads[i].hood >= 0) local[startsWithRing ? roads[i].hood : 0].push_back(i);
     }
     const auto node = [&](std::size_t i, std::size_t j) {
             const auto& [alo, ahi] = boxes[i];

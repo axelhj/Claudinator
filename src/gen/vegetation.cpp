@@ -1,4 +1,5 @@
 #include "gen/parking.hpp"
+#include "gen/park_trees.hpp"
 #include "gen/public_space.hpp"
 #include "regional_style.hpp"
 #include "gen/bench_surface.hpp"
@@ -129,7 +130,10 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
                     Model m = r.chance(.55f) ? lead : townTree(r, plan.island().shore(p), false);
                     if ((zone == grid::Zone::Office || (pits && town::mediterraneanSun(plan,p)>.5f)) && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
+                    const bool mature = rng::hash(plan.seed(), ri, k, step, int(s), 0xBA7) % 8 == 0;
+                    if (mature) m = pits ? Model::PineC : Model::BroadleafC;
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
+                    if (mature) c.out.back().scale = matureScale(m, 27.f + float(step % 7));
                 }
                 if (!pits || road->sidewalk < 3.0 || !c.bushes || step % 3 != 1) continue;
                 for (const double s : {-1.0, 1.0}) {
@@ -350,17 +354,6 @@ void pruneTrees(std::vector<Plant>& plants, const std::vector<Placement>& buildi
 
 }              
 
-float crownReach(Model m) {
-    static const std::array<float, kModelCount> reach = [] {
-        std::array<float, kModelCount> out{};
-        for (int i = 0; i < kFirstBush; ++i)
-            for (const Vertex& v : plantMesh(Model(i), 0))
-                out[std::size_t(i)] = std::max(out[std::size_t(i)], glm::length(glm::vec2(v.pos.x, v.pos.z)));
-        return out;
-    }();
-    return reach[std::size_t(m)];
-}
-
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
     Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
@@ -373,6 +366,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
             for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz}))
                 if (plan.plots()[i].square) c.squares.push_back(plan.plots()[i]);
     c.bushes = lod < 2;                               
+    parkTrees(c);
     avenueGroves(c);
     gardens(c);
     streetTrees(c, roads, lod);
@@ -387,6 +381,11 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (c.bushes) {
         verges(c);
         placeProps(c.out,plan,cell,c.buildings,c.roads);
+    }
+    if (const auto* park = plan.metroPark(town::layoutAt(c.origin + grid::kCellSize * .5))) {
+        std::erase_if(c.out, [&](const Plant& t) {
+            return t.model <= Model::PalmettoB && onTrail(park, c.origin + glm::dvec2(t.pos.x, t.pos.z), 2.45);
+        });
     }
     Driveways(plan,cell,nearby).clear(c.out);
     if (lod == 0) {

@@ -37,6 +37,75 @@ constexpr double kBank = 1.6;
 
 inline double roadLodLift(int lod) { return lod == 0 ? 0.0 : lod == 1 ? 0.25 : 0.9; }
 
+inline double liftOf(RoadKind k) {
+    switch (k) {
+        case RoadKind::Highway: return 0.075;
+        case RoadKind::Ring: return 0.06;
+        case RoadKind::Arterial: return 0.045;
+        case RoadKind::Collector: return 0.03;
+        default: return 0.015;
+    }
+}
+
+class StreetSurface {
+    struct Segment {
+        const town::Road* road;
+        glm::dvec2 a, axis;
+        double length, arc;
+    };
+    const town::RoadNet& net;
+    std::vector<Segment> segments;
+
+public:
+    StreetSurface(const town::RoadNet& roads, glm::dvec2 origin) : net(roads), lo(origin - 58.), hi(origin + grid::kCellSize + 58.) {}
+    const glm::dvec2 lo, hi;
+
+    void add(const town::Road& road) {
+        if (!road.grade || road.sidewalk > 0.) return;
+        double arc = 0.;
+        for (std::size_t k = 1; k < road.pts.size(); ++k) {
+            const auto a = road.pts[k - 1], b = road.pts[k];
+            const double length = glm::distance(a, b);
+            if (length > .001 && glm::all(glm::greaterThanEqual(glm::max(a, b), lo)) &&
+                glm::all(glm::lessThanEqual(glm::min(a, b), hi)))
+                segments.push_back({&road, a, (b - a) / length, length, arc});
+            arc += length;
+        }
+    }
+
+    bool nearby(glm::dvec2 p, double room) const {
+        for (const auto& seg : segments) {
+            const auto d = p - seg.a;
+            const double t = std::clamp(glm::dot(d, seg.axis), 0., seg.length);
+            if (glm::length(d - t * seg.axis) < room + seg.road->width * .5) return true;
+        }
+        return false;
+    }
+
+    double height(glm::dvec2 p, double base, double lift, double lodLift) const {
+        const Segment* best = nullptr;
+        double edge = 18., along = 0.;
+        for (const auto& seg : segments) {
+            const auto d = p - seg.a;
+            const double t = std::clamp(glm::dot(d, seg.axis), 0., seg.length);
+            const double gap = glm::length(d - t * seg.axis) - seg.road->width * .5;
+            if (gap >= edge) continue;
+            bool raised = false;
+            for (const auto& deck : net.viaducts)
+                if (&net.roads[deck.road] == seg.road && deck.over(seg.arc + t)) { raised = true; break; }
+            if (!raised) best = &seg, edge = gap, along = t;
+        }
+        if (!best) return base + lift + lodLift;
+        const auto& road = *best->road;
+        const double a = std::floor(along / kRoadPiece) * kRoadPiece, b = std::min(a + kRoadPiece, best->length);
+        const double y = glm::mix(road.gradeAt(best->arc + a), road.gradeAt(best->arc + b),
+                                  b > a ? (along - a) / (b - a) : 0.);
+        const double through = y + liftOf(road.kind) + town::kLayerLift * road.layer +
+                               (road.highwayRoute() ? 0. : lodLift);
+        return glm::mix(through - .012, base + lift + lodLift, glm::smoothstep(2., 18., edge));
+    }
+};
+
 struct Ctx {
     const terrain::Island& island;
     grid::CellCoord cell;
@@ -54,6 +123,11 @@ struct Ctx {
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
                                                                                         
     double lodLift() const { return roadLodLift(lod); }
+    const StreetSurface* surface = nullptr;
+    double street(glm::dvec2 p, double lift = 0.) const {
+        const double base = roadHeight(island, p);
+        return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();
+    }
     double step() const { return kRoadPiece * double(1 << lod); }
 
                                                             
@@ -63,16 +137,6 @@ struct Ctx {
         else m.quad(a, d, c, b, ta, td, tc, tb);
     }
 };
-
-inline double liftOf(RoadKind k) {
-    switch (k) {
-        case RoadKind::Highway: return 0.075;
-        case RoadKind::Ring: return 0.06;
-        case RoadKind::Arterial: return 0.045;
-        case RoadKind::Collector: return 0.03;
-        default: return 0.015;
-    }
-}
 
 inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::dvec2 qa, glm::dvec2 qb) {
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(0, c.city ? c.city->paved(p) : 0.0f); };

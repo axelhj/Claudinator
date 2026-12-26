@@ -17,7 +17,9 @@ inline std::optional<double> benchSurface(const terrain::Island& land, const roa
     const double edge = kerb + sign * road.sidewalk;
     for (const auto& [start,end] : roadparts::sidewalkRuns(near,road,segment,sign)) {
         if (t-start < 1. || end-t < 1.) continue;
-        const double step = kRoadPiece * (1<<lod);
+        roadparts::StreetSurface surface(*near.net, point - grid::kCellSize * .5);
+        for (const auto* other : near.roads) surface.add(*other);
+        const double step = surface.nearby(point, 26.) ? 2. : kRoadPiece * (1 << lod);
         const double from = start + std::floor((t-start)/step)*step;
         const double to = std::min(from+step,end);
         const auto corner = [&](double u, double v) {
@@ -34,8 +36,10 @@ inline std::optional<double> benchSurface(const terrain::Island& land, const roa
             if (std::abs(area)<1e-7) continue;
             const double u = cross(point-p0,p2-p0)/area, v = cross(vertex-p0,point-p0)/area;
             if (u<-.00001 || v<-.00001 || u+v>1.00001) continue;
-            return town::roadHeight(land,p0)*(1.-u-v) + town::roadHeight(land,vertex)*u +
-                   town::roadHeight(land,p2)*v + kKerbHeight + roadparts::roadLodLift(lod);
+            const auto height = [&](glm::dvec2 p) {
+                return surface.height(p, town::roadHeight(land, p), 0., roadparts::roadLodLift(lod));
+            };
+            return height(p0) * (1. - u - v) + height(vertex) * u + height(p2) * v + kKerbHeight;
         }
     }
     return {};

@@ -6,6 +6,7 @@
 #include "gen/plant_parts.hpp"
 #include "gen/square.hpp"
 #include "gen/tree.hpp"
+#include "gen/vegetation.hpp"
 
 #include <algorithm>
 #include <array>
@@ -37,14 +38,29 @@ std::vector<Vertex> billboard(Model m) {
 
 }              
 
-float crownRadius(Model m) {
-    static const std::array<float, kFirstBush> radii = [] {
-        std::array<float, kFirstBush> out{};
-        for (int i = 0; i < kFirstBush; ++i) out[std::size_t(i)] = impostorFrame(plantMesh(Model(i), 0)).radius;
+struct TreeDimensions {
+    float radius = 0.f, reach = 0.f, height = 0.f;
+};
+
+static TreeDimensions dimensions(Model model) {
+    static const auto trees = [] {
+        std::array<TreeDimensions, kFirstBush> out{};
+        for (int i = 0; i < kFirstBush; ++i) {
+            const auto mesh = plantMesh(Model(i), 0);
+            const auto bounds = impostorFrame(mesh);
+            auto& d = out[std::size_t(i)];
+            d.radius = bounds.radius;
+            d.height = bounds.top;
+            for (const auto& v : mesh) d.reach = std::max(d.reach, glm::length(glm::vec2(v.pos.x, v.pos.z)));
+        }
         return out;
     }();
-    return int(m) < kFirstBush ? radii[std::size_t(m)] : 0.0f;
+    return int(model) < kFirstBush ? trees[std::size_t(model)] : TreeDimensions{};
 }
+
+float crownReach(Model m) { return dimensions(m).reach; }
+float crownRadius(Model m) { return dimensions(m).radius; }
+float matureScale(Model m, float metres) { return metres / std::max(dimensions(m).height, 1.f); }
 
 ImpostorFrame impostorFrame(const std::vector<Vertex>& lod0) {
     ImpostorFrame f{0.0f, 1e9f, -1e9f};

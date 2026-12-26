@@ -15,8 +15,6 @@
 #include <vector>
 
 namespace views {
-
-                                                                 
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
@@ -99,7 +97,6 @@ constexpr View kViews[] = {
     {"people-face", {-1.2f, 1.66f, 45.0f}, {-1.2f, 1.6f, 46.0f}},                                   
     {"plants-close", {-4.0f, 2.0f, 20.0f}, {-14.0f, 4.5f, 34.0f}},
     {"facade", {14.0f, 7.0f, -1.0f}, {40.0f, 6.5f, -1.0f}},                              
-                                                               
     {"downtown", {10.0f, 3.0f, -66.0f}, {-60.0f, 45.0f, -400.0f}},
     {"suburb", {-1690.0f, 40.0f, -890.0f}, {-1600.0f, 0.0f, -790.0f}},
     {"garden", {-1612.0f, 1.8f, -823.0f}, {-1610.0f, 1.5f, -804.0f}},                                      
@@ -120,6 +117,10 @@ constexpr View kViews[] = {
     {"ancient", {-14200.0f, 20.0f, -8700.0f}, {-14156.0f, 26.0f, -8661.0f}},                              
     {"bench", {-216.2f, 1.7f, -420.6f}, {-213.7f, 0.5f, -425.4f}},                                    
     {"sidewalk", {-234.0f, 3.0f, -150.6f}, {-300.0f, 1.2f, -113.8f}},                                   
+    {"junction-city", {-24443.7f, 3.65f, 9536.2f}, {-24420.f, 3.2f, 9568.f}, 62.f},
+    {"civic-garden", {-24956.5f, 3.5f, 9385.f}, {-24959.f, 9.0f, 9450.f}, 65.f},
+    {"bank-garden", {-28177.f, 85.f, -2601.f}, {-28260.f, 3.f, -2662.f}, 68.f},
+    {"junction-plan", {-24444.f, 115.f, 9550.f}, {-24454.f, 0.f, 9525.f}, 65.f},
     {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},                                    
     {"town", {-7180.0f, 190.0f, 3600.0f}, {-7516.0f, 30.0f, 3899.0f}},                                            
     {"graded", {-760.0f, 75.0f, 1400.0f}, {-830.0f, 42.0f, 1500.0f}},                                              
@@ -386,7 +387,6 @@ inline View equipmentView(View view, const weapons::Table& table, const terrain:
     return view;
 }
 
-                                                                                                
 inline void placeView(Camera& cam, const View& v, const terrain::Island& island) {
     const auto lift = [&](glm::vec3 p) {
         return p + glm::vec3(0.0f, float(island.ground({p.x, p.z})), 0.0f);

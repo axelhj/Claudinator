@@ -151,14 +151,26 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     kerb.push_back(cb.kerb);
 
     const double lift = std::min(liftOf(A.road->kind), liftOf(B.road->kind)) - 0.005;
-    const auto road = [&](glm::dvec2 p) { return roadHeight(c.island, p) + lift + c.lodLift(); };
-    const auto top = [&](glm::dvec2 p) { return roadHeight(c.island, p) + kKerbHeight + c.lodLift(); };
+    const auto road = [&](glm::dvec2 p) { return c.street(p, lift); };
+    const auto top = [&](glm::dvec2 p) { return c.street(p) + kKerbHeight; };
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(p - j); };
 
                                                                                                
     std::vector<glm::dvec2> rim{ca.outer};
     rim.insert(rim.end(), kerb.begin(), kerb.end());
     rim.push_back(cb.outer);
+    for (const auto* other : near.roads) {
+        if (other == A.road || other == B.road) continue;
+        for (std::size_t k = 1; k < other->pts.size(); ++k) {
+            const auto a = other->pts[k - 1], b = other->pts[k];
+            if (town::segmentDistance(j, a, b) > kMaxCut + other->width) continue;
+            const auto blocked = [&](glm::dvec2 p) {
+                return town::segmentDistance(p, a, b) < other->width * .5 - .03 && !near.raisedAt(other, p);
+            };
+            if (blocked(outer) || blocked(kerbCorner) || blocked((outer + ca.outer) * .5) ||
+                blocked((outer + cb.outer) * .5)) return;
+        }
+    }
     const KerbUv walk(kerb);
     const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };                   
     const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));                        
@@ -200,8 +212,8 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
     double sweep = std::atan2(nB.y, nB.x) - a0;
     if (sweep < 0.0) sweep += 2.0 * kPi;
     const int segs = std::max(2, int(std::ceil(sweep / (c.lod == 0 ? 0.2 : 0.5))));
-    const auto top = [&](glm::dvec2 p) { return roadHeight(c.island, p) + kKerbHeight + c.lodLift(); };
-    const auto road = [&](glm::dvec2 p) { return roadHeight(c.island, p) + liftOf(A.road->kind) + c.lodLift(); };
+    const auto top = [&](glm::dvec2 p) { return c.street(p) + kKerbHeight; };
+    const auto road = [&](glm::dvec2 p) { return c.street(p, liftOf(A.road->kind)); };
     std::vector<glm::dvec2> in, out;
     for (int k = 0; k <= segs; ++k) {
         const double f = double(k) / segs, a = a0 + sweep * f;
@@ -239,8 +251,8 @@ void squareEnd(Ctx& c, const Near& near, glm::dvec2 j, const Arm& X, bool left, 
     const glm::dvec2 outerEnd = lineCross(b + n * (hw + sw), d, j + nY * hwY, Y.d);
     const glm::dvec2 kerbCut = cx.kerb, outerCut = cx.outer;
     if (glm::dot(kerbEnd - b, d) > cx.local - 0.05 || glm::dot(outerEnd - b, d) > cx.local - 0.05) return;
-    const auto top = [&](glm::dvec2 p) { return roadHeight(c.island, p) + kKerbHeight + c.lodLift(); };
-    const auto road = [&](glm::dvec2 p) { return roadHeight(c.island, p) + liftOf(Y.road->kind) + c.lodLift(); };
+    const auto top = [&](glm::dvec2 p) { return c.street(p) + kKerbHeight; };
+    const auto road = [&](glm::dvec2 p) { return c.street(p, liftOf(Y.road->kind)); };
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(std::abs(glm::dot(p - kerbCut, n)), glm::dot(p - kerbCut, d)); };
     c.m.surface = kWalk;
     upTri(c, c.local(kerbCut, top(kerbCut)), c.local(outerCut, top(outerCut)), c.local(outerEnd, top(outerEnd)), uv(kerbCut),
@@ -277,10 +289,23 @@ void addCorners(Ctx& c, const Near& near) {
             if (i + 1 < r->pts.size()) add(i, true, r->pts[i + 1]);
         }
     for (auto& [key, arms] : junctions) {
-        if (arms.size() < 2) continue;                     
-        std::sort(arms.begin(), arms.end(), [](const Arm& a, const Arm& b) { return a.angle < b.angle; });
         const glm::dvec2 j = arms[0].forward ? arms[0].road->pts[arms[0].seg]
                                               : arms[0].road->pts[arms[0].seg + 1];
+        if (std::any_of(arms.begin(), arms.end(), [](const Arm& a) { return a.road->sidewalk > 0.; })) {
+            for (const auto* r : near.roads) {
+                if (r->sidewalk > 0. || std::any_of(arms.begin(), arms.end(), [r](const Arm& a) { return a.road == r; })) continue;
+                for (std::size_t k = 1; k < r->pts.size(); ++k) {
+                    const auto a = r->pts[k - 1], b = r->pts[k];
+                    if (town::segmentDistance(j, a, b) > .001 || glm::distance(a, b) < .001 || near.raisedAt(r, j)) continue;
+                    const auto axis = glm::normalize(b - a);
+                    arms.push_back({r, k - 1, true, axis, std::atan2(axis.y, axis.x)});
+                    arms.push_back({r, k - 1, false, -axis, std::atan2(-axis.y, -axis.x)});
+                    break;
+                }
+            }
+        }
+        if (arms.size() < 2) continue;
+        std::sort(arms.begin(), arms.end(), [](const Arm& a, const Arm& b) { return a.angle < b.angle; });
         for (std::size_t i = 0; i < arms.size(); ++i) {
             const Arm& a = arms[i];
             const Arm& b = arms[(i + 1) % arms.size()];
@@ -304,8 +329,8 @@ void bulbJoins(Ctx& c, const Near& near, const town::Road& r) {
     const double len = glm::length(q - p), hw = r.width * 0.5;
     const glm::dvec2 u = (q - p) / len;
     const BulbRing ring = bulbRing(r);
-    const auto top = [&](glm::dvec2 x) { return roadHeight(c.island, x) + kKerbHeight + c.lodLift(); };
-    const auto road = [&](glm::dvec2 x) { return roadHeight(c.island, x) + liftOf(r.kind) + c.lodLift(); };
+    const auto top = [&](glm::dvec2 x) { return c.street(x) + kKerbHeight; };
+    const auto road = [&](glm::dvec2 x) { return c.street(x, liftOf(r.kind)); };
     for (const double s : {1.0, -1.0}) {
         const auto runs = sidewalkRuns(near, r, i, s);
         if (runs.empty() || runs.back().second >= len - 1e-6) continue;
