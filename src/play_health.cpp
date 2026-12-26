@@ -67,7 +67,11 @@ void Play::stepPlayer(const phys::PlayerInput& input) {
     const auto at = player_->position();
     if (at.y < -2.0 && (!plan_.bounds().contains(grid::cellAt(at.x, at.z)) ||
                         plan_.island().shore({at.x, at.z}) < 0.0)) hurtPlayer(1.0f);
-    player_->step(input, phys::World::kStep);
+    const bool guided=interior_ && interior_->jump && interior_->jump->step(*player_,interior_->plan);
+    if (!guided) {
+        if (interior_ && interior_->jump) interior_->jump.reset();
+        player_->step(input,phys::World::kStep);
+    }
     const auto v = player_->velocity();
     if (!player_->onGround() && v.y < -6.25f && !doll_) {
         knockPlayer(v);

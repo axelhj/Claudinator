@@ -34,6 +34,7 @@
 #include "workers.hpp"
 #include "weapons.hpp"
 #include "gen/interior.hpp"
+#include "window_jump.hpp"
 
 #include <glm/glm.hpp>
 
@@ -206,6 +207,7 @@ private:
         std::vector<JPH::BodyID> bodies;
         grid::CellCoord cell;
         int floor = 0;
+        std::optional<WindowJump> jump{};
     };
     void closeInterior();
     void rebuildInterior(int floor);

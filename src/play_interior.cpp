@@ -65,8 +65,19 @@ bool Play::openInterior(glm::vec2 input) {
 }
 
 bool Play::toggleInterior() {
-    if (interior_) return insideBuilding();
-    return openInterior(glm::vec2(0.0f));
+    if (!interior_) return openInterior(glm::vec2(0.0f));
+    if (!insideBuilding()) return false;
+    auto& in=*interior_;
+    if (!onFoot() || boarding() || atLift() || in.jump) return true;
+    auto jump=WindowJump::nearby(in.plan,*player_,world_);
+    if (!jump) return true;
+    if (jump->paneIndex==in.plan.broken.size()) {
+        if (!in.plan.breakWindow(jump->glass)) return true;
+        particles_.impact(jump->glass,{jump->outward.x,0,jump->outward.y});
+        rebuildInterior(in.floor);
+    }
+    in.jump=jump;
+    return true;
 }
 
 bool Play::atLift() const {

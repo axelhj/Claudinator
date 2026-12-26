@@ -36,6 +36,7 @@ public:
                                                    
     void step(const PlayerInput& in, float dt);
     void teleport(glm::dvec3 feet, glm::vec3 velocity = glm::vec3(0.0f));
+    void launch(glm::vec3 velocity);
     void face(float yaw) { yaw_ = yaw; }
 
     glm::vec3 feet() const { return glm::vec3(position()); }

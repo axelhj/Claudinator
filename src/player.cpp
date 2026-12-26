@@ -48,8 +48,12 @@ bool Player::onGround() const {
 
 void Player::teleport(glm::dvec3 feet, glm::vec3 velocity) {
     character_->SetPosition(toJoltPos(feet));
-    character_->SetLinearVelocity(toJolt(velocity));
     previous_ = feet;
+    launch(velocity);
+}
+
+void Player::launch(glm::vec3 velocity) {
+    character_->SetLinearVelocity(toJolt(velocity));
     wish_ = {velocity.x, 0.0f, velocity.z};
 }
 

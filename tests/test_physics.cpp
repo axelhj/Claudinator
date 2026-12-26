@@ -8,6 +8,7 @@
 #include "road_mesh_samples.hpp"
 #include "traffic/driver.hpp"
 #include "vehicle_test.hpp"
+#include "window_jump.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -286,4 +287,70 @@ TEST_CASE("graded mountain roads remain above the terrain and its collision surf
         for (int x = -1; x <= 1; ++x)
             world.addStatic(gen::cellColliders(mesh.plan, {cell.x + x, cell.z + z}));
     CHECK(std::abs(world.groundBelow(worst.x, worst.y, mesh.top + 10, mesh.top - 10) - mesh.top) < .07f);
+}
+
+TEST_CASE("window jump crosses a raised sill from rest with no movement input") {
+    gen::Placement home;
+    home.type=gen::BuildingType::Villa;
+    home.seed=42;
+    home.lot={{-25,-24},{25,24}};
+    home.forward={.6f,.8f};
+    const auto plan=gen::interiorPlan(home,{1250000.,-2200000.}).value();
+    const auto& f=plan.floors.back();
+    const auto wall=footprintWalls(f.bounds.min,f.bounds.max,f.base)[2];
+    const auto bays=repeatAlong(wall.width-2.f*f.facade.corner,f.facade.bay);
+    const float x=f.facade.corner+bays.centre(bays.count/2);
+    const float y=plan.floors.size()>1 ? 0.f : plan.door.y-f.base;
+    for (float distance : {.56f,1.f,1.48f}) for (float offset : {0.f,.58f}) {
+        CAPTURE(distance);
+        CAPTURE(offset);
+        auto p=plan;
+        phys::World world;
+        auto bodies=world.addStatic(gen::interiorShell(p).collision);
+        phys::Player player(world,p.world(wall.frame.at(x+offset,y+.01f,-distance)));
+        const auto step=[&] { player.step({},phys::World::kStep); world.step(); };
+        for (int i=0;i<8;++i) step();
+        REQUIRE(player.onGround());
+        auto jump=WindowJump::nearby(p,player,world);
+        REQUIRE(jump);
+        CHECK(jump->paneIndex==p.broken.size());
+        REQUIRE(p.breakWindow(jump->glass));
+        world.remove(bodies);
+        bodies=world.addStatic(gen::interiorShell(p).collision);
+        auto opened=WindowJump::nearby(p,player,world);
+        REQUIRE(opened);
+        CHECK(opened->paneIndex<p.broken.size());
+        if (offset>0) jump=opened;
+        float peak=0.f;
+        for (int i=0;i<60;++i) {
+            if (jump && !jump->step(player,p)) jump.reset();
+            if (!jump) player.step({},phys::World::kStep);
+            world.step();
+            peak=std::max(peak,p.local(player.position()).y-f.base-y);
+        }
+        CHECK(peak>.4f);
+        CHECK(p.local(player.position()).z<f.bounds.min.y-.85f);
+        CHECK(player.velocity().y<0.f);
+        world.remove(bodies);
+    }
+}
+
+TEST_CASE("window jump ignores the entrance and positions away from the glass") {
+    gen::Placement home;
+    home.type=gen::BuildingType::Villa;
+    home.seed=42;
+    home.lot={{-25,-24},{25,24}};
+    auto p=gen::interiorPlan(home,{0,0}).value();
+    phys::World world;
+    auto bodies=world.addStatic(gen::interiorShell(p).collision);
+    for (float distance : {.89f,2.1f}) {
+        phys::Player player(world,p.world(p.door+glm::vec3(0,.01f,-distance)));
+        for (int i=0;i<8;++i) {
+            player.step({},phys::World::kStep);
+            world.step();
+        }
+        REQUIRE(player.onGround());
+        CHECK_FALSE(WindowJump::nearby(p,player,world));
+    }
+    world.remove(bodies);
 }

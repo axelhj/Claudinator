@@ -19,7 +19,6 @@ using phys::Player;
 
 namespace {
 
-                                                                                  
 gen::CellColliders ground(std::vector<glm::vec3> extra = {}, std::vector<gen::ColliderBox> boxes = {}) {
     gen::CellColliders c;
     c.triangles = {{0, 0, 0}, {0, 0, 100}, {100, 0, 0}, {100, 0, 0}, {0, 0, 100}, {100, 0, 100}};
@@ -28,7 +27,6 @@ gen::CellColliders ground(std::vector<glm::vec3> extra = {}, std::vector<gen::Co
     return c;
 }
 
-                                                                            
 std::vector<glm::vec3> ramp(float degrees) {
     const float run = 20.0f, rise = run * std::tan(degrees * std::numbers::pi_v<float> / 180.0f);
     const glm::vec3 a{40, 0, 50}, b{60, 0, 50}, c{60, rise, 30}, d{40, rise, 30};
@@ -97,7 +95,6 @@ TEST_CASE("player: steps up a kerb, climbs 30 degrees, stopped by 60") {
 }
 
 TEST_CASE("porch: the player walks up the steps onto the deck, and the rails stop them") {
-                                                                                         
     gen::Placement pl;
     pl.type = gen::BuildingType::Victorian;
     pl.lot = {{-8.0f, -20.0f}, {8.0f, 20.0f}};
@@ -144,7 +141,6 @@ TEST_CASE("follow camera: swings behind the run, not when running at it") {
     for (int i = 0; i < 300; ++i) toward.update({0, 0, 0}, {0, 0, 5}, 0.0f, {}, 1.0f / 60.0f, {});
     CHECK(toward.yaw == doctest::Approx(0.0f));
 
-                                                             
     FollowCamera looked;
     looked.snap({0, 0, 0}, 0.0f);
     looked.update({0, 0, 0}, {5, 0, 0}, half, {100, 0}, 1.0f / 60.0f, {});
@@ -207,7 +203,6 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     Play play(plan, nullptr);
     Camera camera;
     const auto settle = [&] {
-                                                                                          
         for (int i = 0; i < 6000 && !play.settled(); ++i) {
             play.update({}, glm::vec2(0.0f), 1.0f / 60.0f, camera);
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -364,7 +359,7 @@ TEST_CASE("play opens a real building's front door and restores outside collisio
             }
         }
     REQUIRE(building);
-    const auto& p = *building;
+    const auto& p=*building;
     const auto entrance = p.world(p.door + glm::vec3(0, 0, 1.35f));
     Play play(plan, nullptr);
     Camera camera;
@@ -376,16 +371,27 @@ TEST_CASE("play opens a real building's front door and restores outside collisio
     REQUIRE(play.settled());
     REQUIRE(play.toggleInterior());
     const auto line = [&](glm::vec2 move, int frames) {
-        phys::PlayerInput input;
-        input.move = move;
-        for (int i = 0; i < frames; ++i) play.update(input, {}, 1.0f / 60.0f, camera);
+        for (int i=0;i<frames;++i) play.update({.move=move},{},1.f/60.f,camera);
     };
-    line(-p.front, 84);
-    CHECK(play.insideBuilding());
-    CHECK(glm::abs(play.drawnFeet().y - float(p.origin.y + p.door.y)) < .2f);
-    line(p.front, 150);
+    SUBCASE("leave through the next window with the same interaction key") {
+        const auto& f=p.floors.front();
+        const auto bays=repeatAlong(f.bounds.size().x-2*f.facade.corner,f.facade.bay);
+        line(-p.front,29);
+        line({p.front.y,-p.front.x},int(bays.step*12.f));
+        line({},24);
+        REQUIRE(play.insideBuilding());
+        REQUIRE(play.toggleInterior());
+        REQUIRE(play.interior()->broken.size()==1);
+        line({},90);
+    }
+    SUBCASE("walk back through the door") {
+        line(-p.front,84);
+        CHECK(play.insideBuilding());
+        CHECK(glm::abs(play.drawnFeet().y-float(p.origin.y+p.door.y))<.2f);
+        line(p.front,150);
+    }
     CHECK_FALSE(play.insideBuilding());
-    CHECK(play.interior() == nullptr);
+    CHECK(play.interior()==nullptr);
     JPH::BodyID body;
     glm::vec3 hit;
     const glm::vec3 from(p.world(p.door + glm::vec3(0, 1.15f, 1.0f)));
