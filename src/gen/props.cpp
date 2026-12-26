@@ -11,6 +11,57 @@
 
 namespace gen {
 
+// A single swept mast with a swan neck. The diffuser keeps its full
+// outline at distance, even when the collar and cooling fins are omitted.
+static void streetLight(MeshBuilder& m,int lod) {
+    constexpr Surface graphite{Material::TrimPaint,{.14f,.18f,.21f}};
+    constexpr Surface rim{Material::Aluminum,{.38f,.43f,.46f}};
+    constexpr Surface diffuser{Material::Lamp,{1.f,.87f,.63f}};
+    const int sides=lod ? 6 : 10, bends=lod ? 3 : 6;
+    const auto ring=[&](glm::vec3 centre,glm::vec3 width,glm::vec3 depth,int i) {
+        const float phase=i*6.2831853f/sides;
+        return centre+width*std::cos(phase)+depth*std::sin(phase);
+    };
+    glm::vec3 previous{0,-.22f,0}, wide{.079f,0,0}, deep{0,0,-.079f};
+    const auto sweep=[&](glm::vec3 at,float radius,float angle) {
+        const glm::vec3 w{radius,0,0}, d{0,radius*std::sin(angle),-radius*std::cos(angle)};
+        for (int i=0;i<sides;++i)
+            m.quad(ring(previous,wide,deep,i),ring(previous,wide,deep,i+1),
+                   ring(at,w,d,i+1),ring(at,w,d,i),{0,0},{.04f,0},{.04f,1},{0,1});
+        previous=at; wide=w; deep=d;
+    };
+    m.surface=graphite;
+    m.cylinder({0,-.12f,0},.108f,.34f,sides);
+    if (!lod) {
+        m.surface=rim;
+        m.cylinder({0,.22f,0},.089f,.038f,sides);
+        m.surface=graphite;
+    }
+    sweep({0,4.76f,0},.042f,0);
+    for (int j=1;j<=bends;++j) {
+        const float a=1.57079633f*j/bends;
+        sweep({0,4.76f+.59f*std::sin(a),.59f*(1.f-std::cos(a))},.042f-.008f*j/bends,a);
+    }
+    sweep({0,5.35f,1.04f},.032f,1.57079633f);
+    const auto oval=[&](float y,float size,int i) {
+        return ring({0,y,1.32f},{.16f*size,0,0},{0,0,-.39f*size},i);
+    };
+    for (int i=0;i<sides;++i) {
+        const auto a=oval(5.31f,1,i), b=oval(5.31f,1,i+1);
+        const auto c=oval(5.278f,.81f,i), d=oval(5.278f,.81f,i+1);
+        m.surface=graphite;
+        m.tri(a,b,{0,5.43f,1.32f},{0,0},{.1f,0},{0,.2f});
+        m.surface=rim;
+        m.quad(c,d,b,a,{0,0},{.1f,0},{.1f,.04f},{0,.04f});
+        m.surface=diffuser;
+        m.tri(d,c,{0,5.252f,1.32f},{0,0},{.1f,0},{0,.2f});
+    }
+    if (!lod) {
+        m.surface=graphite;
+        for (int i=-2;i<=2;++i) m.box({.033f*i,5.361f,1.32f},{.005f,.048f,.115f});
+    }
+}
+
 std::vector<Vertex> propMesh(Model model, int lod) {
     std::vector<Vertex> out;
     MeshBuilder m(out);
@@ -42,13 +93,7 @@ std::vector<Vertex> propMesh(Model model, int lod) {
             if (!lod) for (int i=0;i<6;++i) box(black,{0,1.89f-i*.1f,.13f},{.18f,.017f,.012f});
             break;
         case Model::Lantern:
-            drum(black,0,-.22f,.093f,5.51f);
-            drum(black,0,-.21f,.176f,.91f);
-            box(black,{0,5.28f,.61f},{.081f,.077f,.73f});
-            box(green,{0,5.18f,1.18f},{.29f,.123f,.5f});
-            box({Material::TrimPaint,{1.9f,1.65f,.91f}},{0,5.025f,1.18f},{.235f,.042f,.4f});
-            box({Material::Cloth,{.86f,.095f,.028f}},{.45f,3.76f,0},{.35f,.86f,.026f});
-            for (float h : {3.15f,3.35f,4.41f}) box(oak,{.45f,h,0},{.354f,.052f,.03f});
+            streetLight(m,lod);
             break;
         case Model::Chevron:
             drum(metal,0,-.25f,.055f,2.28f);

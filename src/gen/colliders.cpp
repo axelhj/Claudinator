@@ -112,7 +112,8 @@ bool plantPost(Model m, float& radius, float& height) {
     else if (m >= Model::BushA && m <= Model::AzaleaB) radius = 0.55f, height = 0.9f;
     else if (m == Model::Hydrant || m == Model::Mailbox) radius = .16f, height = 1.15f;
     else if (m == Model::Cabinet || m == Model::Bin) radius = .38f, height = 1.25f;
-    else if (m == Model::Transit || m == Model::Lantern || m == Model::Chevron) radius=.12f, height=2.f;
+    else if (m == Model::Lantern) radius=.10f, height=4.76f;
+    else if (m == Model::Transit || m == Model::Chevron) radius=.12f, height=2.f;
     else if (m == Model::Planter) radius = .27f, height = .7f;
     else return false;
     return true;

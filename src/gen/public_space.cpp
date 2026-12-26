@@ -259,11 +259,15 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
                 for (float x=-half.x+12;x<half.x-6;x+=24) {
                     const float y=height(x,z);
                     m.surface=iron;
-                    m.cylinder({x,y-.22f,z},.084f,4.7f,7);
+                    m.cylinder({x,y-.22f,z},.052f,4.7f,7);
+                    m.cylinder({x,y-.12f,z},.093f,.4f,7);
+                    m.cylinder({x,y+4.42f,z},.16f,.06f,8);
                     m.surface={Material::Lamp,{.99f,.89f,.7f}};
-                    m.cylinder({x,y+4.48f,z},.21f,.54f,6);
+                    m.cylinder({x,y+4.48f,z},.126f,.36f,8);
                     m.surface=iron;
-                    m.cone({x,y+5.02f,z},.34f,.31f,6);
+                    m.cone({x,y+4.84f,z},.214f,.16f,8);
+                    if (!lod) for (float dx : {-.092f,.092f}) for (float dz : {-.092f,.092f})
+                        m.cylinder({x+dx,y+4.48f,z+dz},.009f,.36f,4);
                 }
             }
         if (lod<2) for (float s : {-1.f,1.f}) {

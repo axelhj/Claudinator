@@ -386,3 +386,14 @@ TEST_CASE("field crops retain cheap cards in the middle LOD") {
         for (const auto& v : middle) CHECK((v.windowId & 32u) != 0u);
     }
 }
+
+TEST_CASE("slim street lights retain a downward facing lens at both distances") {
+    for (int lod : {0,1}) {
+        int lit=0;
+        for (const auto& v : gen::plantMesh(Model::Lantern,lod)) {
+            CHECK(std::abs(v.pos.x)<(v.pos.y<4.7f ? .11f : .17f));
+            if (Material(v.material)==Material::Lamp && v.normal.y<-.9f && v.pos.z>.8f) ++lit;
+        }
+        CHECK(lit>=18);
+    }
+}
