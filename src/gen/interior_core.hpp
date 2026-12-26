@@ -82,7 +82,9 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
     const float top=steps.back().hi.y;
     if (p.switchback) {
         const float mid=(y0+top)*.5f, turn=b-1.19f, x=s.centre().x;
-        block({x-.05f,y0,a},{x+.05f,y1,turn},plaster);
+        // The entire stair footprint is cut out of the slab. The spine
+        // inside that cut must reach the next floor, past the ceiling.
+        block({x - .05f, y0, a}, {x + .05f, top, turn}, plaster);
         if (home && !p.enclosed) {
             // Support the exposed half landing and return the rail around it.
             for (float post : {left+.055f,right-.055f}) {

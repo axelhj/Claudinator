@@ -1,6 +1,7 @@
 #include "gen/interior.hpp"
 #include "gen/estate_rooms.hpp"
 #include "gen/workplace.hpp"
+#include "gen/office_lobby.hpp"
 #include "gen/house_access.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
@@ -45,6 +46,10 @@ static bool planLift(InteriorPlan& p, Footprint core) {
     const auto mid=core.centre();
     const float nearDoor=core.max.y-5.3f;
     const float aisle=p.stairs->centre().x<mid.x ? 1.f : -1.f;
+    if (p.switchback && !p.atrium && glm::all(glm::greaterThanEqual(core.size(), glm::vec2(12.f)))) {
+        pairedCore(p, mid, aisle);
+        return true;
+    }
     const float side=mid.x+aisle*(core.size().x*.31f);
     for (float z : {nearDoor,mid.y-1.25f,core.min.y+2.f,mid.y+2.6f}) {
         for (float x : {mid.x,mid.x+aisle*1.65f,side,mid.x-aisle*2.4f}) {
@@ -362,6 +367,8 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
             furnish(index ? RoomUse::Bedroom : RoomUse::Kitchen,{{lo,b.min.y},{hi,mid-.1f}});
             furnish(index ? RoomUse::Bedroom : RoomUse::Living,{{lo,mid+.1f},{hi,b.max.y}});
         }
+    } else if (!index && (p.use == InteriorUse::Tower || p.use == InteriorUse::Office)) {
+        officeLobby(out, p, b, y);
     } else if (p.use == InteriorUse::Shop && !index) {
         const float z = glm::mix(b.min.y,b.max.y,r.uniform(.24f,.37f)), x = b.centre().x;
         wall({shell.min.x,y,z-.07f},{x-.56f,f.top-.16f,z+.07f});

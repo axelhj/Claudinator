@@ -71,3 +71,44 @@ TEST_CASE("workplaces have usable entrances and connected production floors") {
         CHECK(found == (type == BuildingType::Warehouse ? 2 : 1));
     }
 }
+
+TEST_CASE("tower lobbies leave the lift clear and stair spines bridge the slab opening") {
+    using namespace gen;
+    int spines = 0;
+    for (int seed = 0; seed < 32; ++seed) {
+        CAPTURE(seed);
+        Placement tower;
+        tower.type = BuildingType::HighRise;
+        tower.seed = seed;
+        const float span = seed % 2 ? 7.55f : 20.f;
+        tower.lot = {{-span, -span}, {span, span}};
+        const auto p = *interiorPlan(tower, {0, 0});
+        const auto ground = interiorLayout(p, 0);
+        REQUIRE(ground.rooms.size() == 1);
+        CHECK(ground.rooms.front().use == RoomUse::Lobby);
+        REQUIRE(p.shaft);
+        const auto a = p.liftAt(0);
+        int furniture = 0;
+        for (const auto& part : ground.parts) {
+            if (!part.solid) continue;
+            ++furniture;
+            CHECK((part.lo.x > a.x + .6f || part.hi.x < a.x - .6f ||
+                   part.lo.z > a.z + .6f || part.hi.z < a.z - .6f));
+        }
+        CHECK(furniture > 0);
+        if (!p.switchback) continue;
+        ++spines;
+        const auto shell = interiorShell(p);
+        const auto origin = grid::cellOrigin(shell.collision.cell);
+        const auto c = p.stairs->centre();
+        for (const auto& floor : p.floors) {
+            if (floor.base == 0) continue;
+            const auto point = p.world({c.x, floor.base - .08f, c.y});
+            const glm::vec3 local(point - glm::dvec3(origin.x, 0, origin.y));
+            CHECK(std::any_of(shell.collision.boxes.begin(), shell.collision.boxes.end(), [&](const auto& box) {
+                return box.half.y > 1.f && glm::all(glm::lessThan(glm::abs(local - box.centre), box.half));
+            }));
+        }
+    }
+    CHECK(spines > 0);
+}
