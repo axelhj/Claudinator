@@ -1,0 +1,103 @@
+#pragma once
+
+#include "hud.hpp"
+#include "map_places.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace mapkey {
+inline constexpr ImU32 kAirport = IM_COL32(96, 188, 255, 255);
+inline constexpr ImU32 kHarbour = IM_COL32(109, 225, 233, 255);
+inline constexpr ImU32 kCity = IM_COL32(118, 223, 246, 255);
+inline constexpr ImU32 kVillage = IM_COL32(228, 223, 195, 255);
+inline constexpr ImU32 kHighway = IM_COL32(242, 128, 20, 255);
+inline constexpr ImU32 kBridge = IM_COL32(255, 200, 64, 255);
+inline constexpr ImU32 kGravel = IM_COL32(241, 183, 109, 250);
+
+inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours) {
+    auto* font = ImGui::GetFont();
+    const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
+    const float row = px * 1.4f, left = 1.45f * px, top = size.y - row * 3.0f - px;
+    const double target = mpp * px * 9.0;
+    const double decade = std::pow(10.0, std::floor(std::log10(target)));
+    const double metres = decade * (target >= 5.0 * decade ? 5.0 : target >= 2.0 * decade ? 2.0 : 1.0);
+    char scale[32];
+    std::snprintf(scale, sizeof scale, metres >= 1000.0 ? "%.0f km" : "%.0f m",
+                  metres >= 1000.0 ? metres / 1000.0 : metres);
+
+    // Measure the same three rows we draw so missing landmarks leave no gaps.
+    const auto layout = [&](bool paint) {
+        float x = left, y = top + row * 0.5f;
+        const auto text = [&](const char* label, ImU32 colour = IM_COL32(233, 239, 244, 255)) {
+            if (paint) dl->AddText(font, px, {x, y - px * 0.5f}, colour, label);
+            x += font->CalcTextSizeA(px, 1e9f, 0.0f, label).x + px;
+        };
+        const auto symbol = [&] {
+            const ImVec2 p(x + px * 0.5f, y);
+            x += px * 1.3f;
+            return p;
+        };
+        if (!places.bases.empty()) {
+            const auto p = symbol();
+            if (paint) hud::militaryMarker(dl, {p.x, p.y + 2}, px * 0.44f);
+            text("Miljet Shift+A", hud::kBaseGold);
+        }
+        if (!places.airports.empty()) {
+            const auto p = symbol();
+            if (paint) hud::arrow(dl, {p.x, p.y + 2}, {0, -1}, px * 0.52f, kAirport);
+            text("Airport A");
+        }
+        if (harbours) {
+            const auto p = symbol();
+            const float r = px * 0.37f;
+            if (paint) dl->AddQuadFilled({p.x, p.y - r}, {p.x + r, p.y}, {p.x, p.y + r}, {p.x - r, p.y}, kHarbour);
+            text("Harbour H");
+        }
+        if (!places.cities.empty()) {
+            const auto p = symbol();
+            if (paint) dl->AddCircleFilled(p, px * 0.32f, kCity);
+            text("City C");
+        }
+        const auto village = symbol();
+        if (paint) dl->AddCircleFilled(village, px * 0.19f, kVillage);
+        text("Village");
+        float width = x;
+        x = left;
+        y += row;
+        const auto road = [&](ImU32 colour, const char* label) {
+            if (paint) dl->AddLine({x, y}, {x + px, y}, colour, 3.0f);
+            x += px * 1.35f;
+            text(label);
+        };
+        road(kHighway, "Highway");
+        road(kBridge, "Bridge");
+        road(kGravel, "Gravel");
+        for (int i = 0; i < missions::kSeries - 1; ++i) {
+            if (paint) dl->AddCircleFilled({x + px * 0.23f, y}, px * 0.23f,
+                                           hud::colourOf(missions::seriesColour(missions::Series(i))));
+            x += px * 0.55f;
+        }
+        x += px * 0.25f;
+        text("Missions");
+        const auto taxi = symbol();
+        if (paint) dl->AddCircle(taxi, px * 0.32f, hud::colourOf(missions::seriesColour(missions::Series::Taxi)), 0, 2.0f);
+        text("Taxi");
+        if (!places.overseas.empty()) text("Overseas Shift+C");
+        width = std::max(width, x);
+        x = left;
+        y += row;
+        text("M close   Left pin   Right teleport   Drag pan   Wheel zoom", IM_COL32(199, 205, 215, 255));
+        const float bar = float(metres / mpp);
+        if (paint) dl->AddLine({x, y}, {x + bar, y}, IM_COL32_WHITE, 2.0f);
+        x += bar + px * 0.45f;
+        text(scale);
+        return std::max(width, x);
+    };
+    const float right = layout(false);
+    dl->AddRectFilled({left - px * 0.65f, top - px * 0.3f}, {right - px * 0.35f, size.y - px * 0.7f},
+                      IM_COL32(12, 18, 26, 220), 5.0f);
+    layout(true);
+}
+}

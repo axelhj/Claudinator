@@ -3,7 +3,7 @@
 #include "hud.hpp"
 #include "map_tiles.hpp"
 #include "map_places.hpp"
-#include "map_labels.hpp"
+#include "map_legend.hpp"
 #include "missions/director.hpp"
 
 #include <imgui.h>
@@ -124,7 +124,7 @@ public:
                 const ImVec2 a = screen(l.a), b = screen(l.b);
                 if (std::max(a.x, b.x) < -50.0f || std::min(a.x, b.x) > size.x + 50.0f || std::max(a.y, b.y) < -50.0f || std::min(a.y, b.y) > size.y + 50.0f) continue;
                 const float w = std::max(wide, float(l.width / mpp_)) + (pass == 0 ? wide * 0.8f : 0.0f);
-                const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? IM_COL32(255, 200, 64, 255) : IM_COL32(242, 128, 20, 255);
+                const ImU32 c = pass == 0 ? IM_COL32(40, 20, 0, 150) : l.deck ? mapkey::kBridge : mapkey::kHighway;
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
@@ -142,7 +142,7 @@ public:
                 const auto p = screen(place.centre);
                 if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) continue;
                 dl->AddCircleFilled(p, 3.2f, IM_COL32(32, 38, 37, 235));
-                dl->AddCircleFilled(p, 2.0f, IM_COL32(228, 223, 195, 255));
+                dl->AddCircleFilled(p, 2.0f, mapkey::kVillage);
             }
         if (!tiles_.overviewReady() && !tiles_.ready())
             dl->AddText({float(mid.x) - 40.0f, float(mid.y)}, IM_COL32(255, 255, 255, 230), "drawing the map...");
@@ -160,30 +160,22 @@ public:
         const auto visible = [&](ImVec2 p) {
             return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y;
         };
-        MapLabels labels(mpp_);
         for (const auto& harbour : harbours) {
             const auto p = screen(harbour.gate());
             if (!visible(p)) continue;
-            constexpr auto cyan = IM_COL32(109, 225, 233, 255);
-            landmark(dl, p, cyan);
-            labels.add(p, harbour.terminal() ? "Cargo port" : "Marina", cyan, 70.0);
+            landmark(dl, p, mapkey::kHarbour);
         }
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
             airportMarker(dl, p);
-            labels.add(p, "Airport", IM_COL32(137, 209, 255, 255), 35.0);
         }
-        for (std::size_t n = 0; n < places.cities.size(); ++n) {
-            const auto& city = places.cities[n];
+        for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
             if (!visible(p)) continue;
             const float radius = city.radius >= 12000.0 ? 5.0f : 3.5f;
             dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
-            dl->AddCircleFilled(p, radius, IM_COL32(118, 223, 246, 255));
-            char name[32];
-            std::snprintf(name, sizeof name, "City %zu", n + 1);
-            labels.add(p, name, IM_COL32(218, 245, 251, 255), 120.0);
+            dl->AddCircleFilled(p, radius, mapkey::kCity);
         }
         if (pin_) hud::drawPin(dl, screen(*pin_), 1.0f, kPinColour);
         const float f = glm::length(facing);
@@ -193,27 +185,8 @@ public:
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
             hud::militaryMarker(dl, p, 12.0f);
-            labels.add(p, "Miljet base", hud::kBaseGold, 145.0, true);
         }
-        labels.draw(dl, size);
-        const double decade = std::pow(10.0, std::floor(std::log10(mpp_ * 200.0)));                      
-        const double metres = decade * (mpp_ * 200.0 >= 5.0 * decade ? 5.0 : mpp_ * 200.0 >= 2.0 * decade ? 2.0 : 1.0);
-        const float px = float(metres / mpp_), y = size.y - 23.0f;
-        const char* keys = "M close   Left click pin   Right click teleport   Drag pan   Wheel zoom";
-        char placesKeys[144];
-        std::snprintf(placesKeys, sizeof placesKeys, "%s%s%s%s%s",
-                      places.bases.empty() ? "" : "Shift+A Miljet bases   ",
-                      places.airports.empty() ? "" : "A airports   ", harbours.empty() ? "" : "H harbours   ",
-                      places.cities.empty() ? "" : "C cities   ", places.overseas.empty() ? "" : "Shift+C overseas");
-        const float panelWidth = std::max(ImGui::CalcTextSize(keys).x, ImGui::CalcTextSize(placesKeys).x) + 38.0f;
-        const float line = ImGui::GetTextLineHeight() + 4.0f;
-        dl->AddRectFilled({16.0f, y - 2.7f * line}, {std::max(panelWidth, 120.0f + px), size.y - 4.0f}, IM_COL32(15, 15, 20, 210));
-        dl->AddText({26.0f, y - 1.5f * line}, hud::kBaseGold, placesKeys);
-        dl->AddLine({26.0f, y}, {26.0f + px, y}, IM_COL32(255, 255, 255, 255), 3.0f);
-        char text[64];
-        std::snprintf(text, sizeof text, metres >= 1000.0 ? "%.0f km" : "%.0f m", metres >= 1000.0 ? metres / 1000.0 : metres);
-        dl->AddText({34.0f + px, y - ImGui::GetTextLineHeight() * 0.5f}, IM_COL32(255, 255, 255, 255), text);
-        dl->AddText({26.0f, y - 2.5f * line}, IM_COL32(220, 220, 220, 255), keys);
+        mapkey::draw(dl, size, mpp_, places, !harbours.empty());
     }
 
 
@@ -276,7 +249,7 @@ public:
             if (glm::distance(at, player) <= range * (1.0 - 7.0 / r))
                 landmark(dl, screen(at), colour);
         };
-        for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), IM_COL32(109, 225, 233, 255));
+        for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
         double nearest = kLandmarkRange;
         glm::dvec2 direction{};
@@ -318,7 +291,7 @@ private:
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;
     static void airportMarker(ImDrawList* dl, ImVec2 p) {
-        hud::arrow(dl, p, {0.0f, -1.0f}, 8.0f, IM_COL32(96, 188, 255, 255));
+        hud::arrow(dl, p, {0.0f, -1.0f}, 8.0f, mapkey::kAirport);
     }
 
     static bool intersects(glm::dvec2 a, glm::dvec2 b, glm::dvec2 lo, glm::dvec2 hi) {
@@ -327,7 +300,7 @@ private:
     }
     static float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
     static ImU32 roadColour(bool major, bool dirt) {
-        if (dirt) return IM_COL32(241, 183, 109, 250);
+        if (dirt) return mapkey::kGravel;
         return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
     }
     static void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
