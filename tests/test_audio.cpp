@@ -320,3 +320,26 @@ TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wi
         CHECK(peak < 0.6f);                 
     }
 }
+
+TEST_CASE("jet air rush brightens and fluctuates near 800 km/h at constant power") {
+    const auto sample = [](float speed) {
+        audio::JetEngine jet(42);
+        jet.set(.8f, speed);
+        std::vector<float> out(audio::kRate * 3);
+        jet.render(out.data(), int(out.size()));
+        return out;
+    };
+    auto slow = sample(300), fast = sample(800);
+    double low = 1, high = 0;
+    for (int i = audio::kRate; i < int(fast.size()); i += 2400) {
+        const double level = rms(fast, i, 2400);
+        low = std::min(low, level);
+        high = std::max(high, level);
+    }
+    CHECK(high > low * 1.25);
+    for (std::size_t i = fast.size() - 1; i > 0; --i) {
+        fast[i] -= fast[i - 1];
+        slow[i] -= slow[i - 1];
+    }
+    CHECK(rms(fast, audio::kRate, audio::kRate) > 1.25 * rms(slow, audio::kRate, audio::kRate));
+}

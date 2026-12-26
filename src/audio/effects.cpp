@@ -13,6 +13,23 @@ float decay(float t, float tau) { return std::exp(-t / tau); }
 
 }              
 
+void JetEngine::render(float* out, int n) {
+    const float speed = std::clamp((speed_ - 470.0f) / 660.0f, 0.0f, 1.0f);
+    for (int i = 0; i < n; ++i) {
+        spool_ += (demand_ - spool_) * (3.4f * kDt);
+        rush_ += (speed - rush_) * (9.0f * kDt);
+        const float noise = noise_.uniform(-1.0f, 1.0f);
+        const float gust = std::clamp(54.0f * gust_(noise, 2.1f) + 9.0f * flutter_(noise, 19.0f), -.7f, .7f);
+        const float pressure = rush_ * (1.0f + gust);
+        const float core = rumble_(noise, 140.0f) * 1.6f + exhaust_(noise, 1300.0f + 1500.0f * spool_);
+        const float air = hiss_(noise, 2200.0f + 6400.0f * rush_) - low_(noise, 300.0f + 1250.0f * rush_);
+        phase_ += kTwoPi * (520.0 + 1450.0 * spool_ + 260.0 * pressure) * kDt;
+        if (phase_ >= kTwoPi) phase_ -= kTwoPi;
+        const float turbine = float(std::sin(phase_) + .35 * std::sin(2.0 * phase_));
+        out[i] = std::clamp((.14f + .46f * spool_) * core + .035f * turbine + pressure * .62f * air, -.98f, .98f);
+    }
+}
+
 void OneShot::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
         out[i] = t_ < length_ ? sample(float(t_)) : 0.0f;

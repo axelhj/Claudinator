@@ -85,7 +85,7 @@ void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
 }
 
 void Sounds::quiet(audio::Mixer& m) {
-    for (int* id : {&engine_, &squeal_, &pilotEngine_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
+    for (int* id : {&engine_, &squeal_, &pilotEngine_, &jet_, &train_, &traffic_[0].voice, &traffic_[1].voice}) m.stop(*id), *id = 0;
     for (int& id : ambience_) m.stop(id), id = 0;
     last_.clear();
     footfalls_ = -1;
@@ -114,7 +114,18 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
 void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     glm::dvec3 at(0.0);
     float rpm = 0.0f, load = 0.0f, range = 300.0f, gain = 0.76f;
-    if (const auto* aircraft = play.plane()) {
+    const auto* aircraft = play.plane();
+    if (aircraft && (aircraft->craft() == gen::Craft::Fighter || aircraft->craft() == gen::Craft::Jet)) {
+        if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
+        at = aircraft->worldPoint(aircraft->spec().hullCentre);
+        if (!m.playing(jet_)) jet_ = m.play(std::make_unique<audio::JetEngine>(seed()), at, 1.25f, 850.0f);
+        m.move(jet_, at);
+        if (auto* engine = as<audio::JetEngine>(m, jet_))
+            engine->set(aircraft->throttle(), glm::length(aircraft->velocity()) * 3.6f);
+        return;
+    }
+    if (jet_) m.stop(jet_), jet_ = 0;
+    if (aircraft) {
         const float throttle = aircraft->throttle();
         const auto& spec = aircraft->spec();
         const glm::vec3 source = aircraft->heli() ? spec.prop : spec.hullCentre;

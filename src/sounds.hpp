@@ -41,7 +41,7 @@ private:
     int shots_ = 0;
     std::size_t blasts_ = 0;                     
     int engine_ = 0, squeal_ = 0;                     
-    int pilotEngine_ = 0;
+    int pilotEngine_ = 0, jet_ = 0;
     int train_ = 0;                                      
     std::array<int, 4> ambience_{};                           
     struct Slot {

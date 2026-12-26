@@ -297,7 +297,12 @@ void Aircraft::rotor() {
     // Blend from the vertical-speed controller to direct rotor thrust as the disk tilts over.
     constexpr float maxRotorAcceleration = 2.2f * kG;
     const float upright = std::max(0.0f, up.y);
-    const float hoverDemand = (kG + 2.0f * (want - v.y * upright)) / std::max(.85f, upright);
+    // Keep forward cruise trim, but a sideways bank spends part of the lift on lateral acceleration.
+    const glm::vec3 right = q * glm::vec3(1, 0, 0);
+    const float bank = glm::smoothstep(.06f, .65f, std::abs(right.y));
+    const float trim = std::lerp(std::max(.85f, upright), 1.0f, bank);
+    const float damping = std::lerp(2.0f, .48f, bank);
+    const float hoverDemand = (kG + 2.0f * want - damping * v.y * upright) / trim;
     const float hoverThrust = std::clamp(hoverDemand, 0.0f, settling ? .74f * kG : maxRotorAcceleration);
     const float tiltedThrust = maxRotorAcceleration * std::clamp(1.0f + command, 0.0f, 1.0f);
     const float tilted = settling ? 0.0f : 1.0f - glm::smoothstep(.25f, .8f, upright);
@@ -314,14 +319,18 @@ void Aircraft::rotor() {
     if (wheels_ > 0) return;
 
     // Cyclic commands rotation about the body axes, including beyond a vertical bank.
-    const float rate = in_.aerobatic ? 1.25f : 1.0f;
+    const float tilt = glm::smoothstep(.015f, .55f, 1.0f - upright);
+    const float rate = std::lerp(.96f, 1.36f, tilt) * (in_.aerobatic ? 1.25f : 1.0f);
     glm::vec3 target(-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate, in_.roll * spec_.rollRate * rate);
+    // Lateral slip builds a small rolling moment until the pilot counters it.
+    const float slip = glm::dot(vh, right);
+    target.z -= std::clamp(slip * .012f, -.19f, .19f) * bank * upright;
     if (std::abs(in_.pitch) < .01f && std::abs(in_.roll) < .01f) {
         const glm::vec3 localVertical = glm::conjugate(q) * glm::vec3(0, 1, 0);
         target += glm::cross(glm::vec3(0, 1, 0), localVertical) * (1.5f * coasting * glm::smoothstep(.5f, .85f, up.y));
     }
     glm::vec3 w = glm::conjugate(q) * toGlm(bi.GetAngularVelocity(body_));
-    w += (target - w) * std::min(1.0f, 8.0f * World::kStep);
+    w += (target - w) * std::min(1.0f, std::lerp(8.0f, 14.0f, tilt) * World::kStep);
     bi.SetAngularVelocity(body_, toJolt(q * w));
 }
 

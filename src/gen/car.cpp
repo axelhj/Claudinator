@@ -58,7 +58,12 @@ static Shape bodyDimensions(Model m) {
 
 Shape shapeOf(Model m) {
     auto s = bodyDimensions(m);
-    s.roof += m == Model::Coupe ? .105f : m == Model::BoxVan || m == Model::Van ? .025f : .065f;
+    // Limit the glass band independently of the cargo box and the chassis.
+    if (m == Model::BoxVan) s.roof = 2.01f; // Driver sits directly above the front wheel arch.
+    else if (m == Model::Van) s.roof = s.belt + .76f;
+    else if (m == Model::Pickup) s.roof = s.belt + .68f;
+    else if (m == Model::Suv) s.roof = s.belt + .61f;
+    else s.roof += m == Model::Coupe ? .105f : .065f;
     s.tumble *= .78f;
     return s;
 }

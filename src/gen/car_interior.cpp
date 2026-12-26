@@ -74,8 +74,10 @@ Cabin cabinOf(const Shape& s) {
     c.dash = s.wsBase - 0.5f;
     c.frontBack = c.dash - 0.85f;
     c.seatX = std::min(0.38f, s.width * 0.21f);
-    c.seatTop = std::max(c.floor + 0.14f, std::min(s.belt - 0.4f, s.roof - 0.9f));
-    c.seatTop = std::max(c.seatTop, underOver(s, c.frontBack, c.frontBack + 0.5f) + 0.16f);                 
+    const bool tallCab = s.roof - s.belt > .60f;
+    const float cushion = tallCab ? .10f : .14f;
+    c.seatTop = std::max(c.floor + cushion, std::min(s.belt - (tallCab ? .48f : .4f), s.roof - .9f));
+    c.seatTop = std::max(c.seatTop, underOver(s, c.frontBack, c.frontBack + 0.5f) + (tallCab ? .13f : .16f));
     const float rearArch = -s.wheelbase * 0.5f + s.wheelR + 0.1f;                          
     c.rear = s.rearGlass;
     c.rearFront = c.frontBack - 0.22f;

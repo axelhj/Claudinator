@@ -130,6 +130,9 @@ TEST_CASE("hostile crowd approaches a car door steadily and impact cancels its a
     car.body = glm::translate(glm::mat4(1), {8, .25f, 8}) * glm::rotate(glm::mat4(1), .4f, glm::vec3(0, 1, 0));
     const auto outward = glm::vec3(car.body[0]);
     auto start = car.door() + outward * 2.0f;
+    SUBCASE("driver side") {}
+    SUBCASE("passenger side") { start -= outward * 7.0f; }
+    SUBCASE("behind the trunk") { start = glm::vec3(car.body[3]) - glm::vec3(car.body[2]) * 5.0f; }
     start.y = 0;
     people.stepOut(start, 0, 1);
     REQUIRE(people.count() == 1);
@@ -148,7 +151,9 @@ TEST_CASE("hostile crowd approaches a car door steadily and impact cancels its a
     std::optional<glm::vec2> stopped;
     float jitter = 0, speed = 0;
     for (int i = 0; i < 300; ++i) {
+        const auto previous = people.walker(0).pos();
         update();
+        REQUIRE(glm::distance(previous, people.walker(0).pos()) < .09f);
         if (const auto &interaction = people.carInteraction()) {
             opened = opened || interaction->door > .5f;
             pulling = pulling || interaction->driver.has_value();

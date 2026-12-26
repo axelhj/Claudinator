@@ -114,7 +114,7 @@ void Walker::keepOutOfCars(const Threats& t) {
         const glm::vec2 half(c.halfLength + kBody, c.halfWidth + kBody), p(glm::dot(d, c.forward), glm::dot(d, r));
         if (std::abs(p.x) >= half.x || std::abs(p.y) >= half.y) continue;
         glm::vec2 out;
-        if (glm::length(vel_) > 0.3f) {                                                
+        if (state_ != WalkerState::Pursue && glm::length(vel_) > 0.3f) {
             glm::vec2 side = rightOf(glm::normalize(vel_));
             if (glm::dot(c.pos - pos_, side) > 0.0f) side = -side;
             const glm::vec2 u(glm::dot(side, c.forward), glm::dot(side, r));
@@ -216,7 +216,8 @@ void Walker::update(const Threats& t, float dt) {
         if (t.pursuit.x < 1e8f) {
             enter(WalkerState::Pursue);
             const glm::vec2 to = t.pursuit - pos_;
-            if (glm::length(to) > t.pursuitStop) moveFree(to, kRunSpeed, t, dt);
+            const float remaining = glm::length(to) - t.pursuitStop;
+            if (remaining > .001f) moveFree(to, std::min(kRunSpeed, remaining / std::max(dt, .001f)), t, dt);
             else {
                 vel_ = glm::vec2(0.0f);
                 if (glm::dot(to, to) > 1e-6f) yaw_ = yawOf(to);

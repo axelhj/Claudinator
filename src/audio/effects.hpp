@@ -103,6 +103,19 @@ private:
     LowPass low_, low2_;
 };
 
+class JetEngine final : public Source {
+public:
+    explicit JetEngine(std::uint64_t seed) : noise_(seed) {}
+    void set(float throttle, float kph) { demand_ = throttle; speed_ = kph; }
+    void render(float* out, int n) override;
+
+private:
+    Rng noise_;
+    LowPass rumble_, exhaust_, hiss_, low_, gust_, flutter_;
+    float demand_ = 0, speed_ = 0, spool_ = 0, rush_ = 0;
+    double phase_ = 0;
+};
+
 class Engine : public Source {
 public:
     explicit Engine(std::uint64_t seed);

@@ -38,9 +38,8 @@ void Crowd::updateHostility(Person& p, Threats& t, glm::vec3 player, float dt, t
     const glm::vec3 at = feet(p.walker, p.y);
     if (carTarget && (d < 12.0f || p.carResponse.arrived() || p.carResponse.sequence())) {
         p.carResponse.update(carTarget, at, dt, !assaultOwner_ || *assaultOwner_ == p.id);
-        const auto door = carTarget->door();
-        t.pursuit = {door.x, door.z};
-        t.pursuitStop = p.carResponse.arrived() ? 1.15f : .45f;
+        t.pursuit = p.carResponse.approach(*carTarget, at);
+        t.pursuitStop = p.carResponse.arrived() ? 1.15f : .08f;
         if (p.carResponse.punch()) p.punch = .3f;
         if (!p.carResponse.sequence() && !p.carResponse.exit() && assaultOwner_ && *assaultOwner_ == p.id)
             assaultOwner_.reset();
