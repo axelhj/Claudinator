@@ -1,4 +1,3 @@
-                                                                    
 #pragma once
 
 #include "camera.hpp"
@@ -21,6 +20,7 @@ namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
 constexpr View kViews[] = {
+    {"town-hall", {}, {}, 74.f}, {"warehouse-inside", {}, {}, 74.f}, {"workshop", {}, {}, 74.f},
     {"auto-front",{}, {},42.f}, {"auto-tail",{}, {},42.f}, {"auto-classic",{}, {},42.f},
     {"lift-lobby",{}, {},65.f}, {"house-stairs",{-1612.f,1.7f,-823.f},{},70.f},
     {"port-city",{}, {},56.f}, {"port-terminal",{}, {},58.f},

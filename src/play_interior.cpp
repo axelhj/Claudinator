@@ -13,6 +13,10 @@ bool Play::insideBuilding() const {
     if (!interior_ || !player_) return false;
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
+    if (p.hall && at.y >= -.3f && at.y < p.hall->height) {
+        const auto& b = p.hall->bounds;
+        if (at.x >= b.min.x && at.x <= b.max.x && at.z >= b.min.y && at.z <= b.max.y) return true;
+    }
     const auto& roof = p.floors.back();
     if (p.roofParapet && at.y >= roof.top-.3f && at.y < roof.top+4.5f &&
         at.x >= roof.bounds.min.x && at.x <= roof.bounds.max.x &&
@@ -41,10 +45,11 @@ bool Play::openInterior(glm::vec2 input) {
             for (std::size_t k = 0; k < c.buildings.size(); ++k) {
                 const auto& b = c.buildings[k];
                 if (walking && glm::dot(input, b.forward) > -.2f) continue;
-                if (std::abs(feet.y - b.base) > 1.6f) continue;
+                if (std::abs(feet.y - b.base) > (b.type == gen::BuildingType::Civic ? 2.0f : 1.6f)) continue;
                 const glm::vec2 right(b.forward.y, -b.forward.x), delta(xz - o - glm::dvec2(b.centre));
                 const float along = glm::dot(right, delta), forward = glm::dot(b.forward, delta);
-                if (std::abs(forward - b.footprint.max.y) > 5.5f || along < b.footprint.min.x - 1.0f ||
+                const float reach = b.type == gen::BuildingType::Civic ? 9.5f : 5.5f;
+                if (std::abs(forward - b.footprint.max.y) > reach || along < b.footprint.min.x - 1.0f ||
                     along > b.footprint.max.x + 1.0f) continue;
                 auto p = gen::interiorPlan(b, o);
                 if (!p) continue;

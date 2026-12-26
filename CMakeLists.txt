@@ -108,7 +108,7 @@ add_library(town_generation STATIC
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
     src/route.cpp src/towns.cpp src/metro.cpp src/layout.cpp src/regions.cpp
     src/plan.cpp src/lakes.cpp src/news.cpp src/railway.cpp src/terrain_cut.cpp src/airfields.cpp
-    src/harbour.cpp src/gen/interior.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/car.cpp
+    src/harbour.cpp src/gen/interior.cpp src/gen/interior_plan.cpp src/gen/interior_layout.cpp src/gen/colliders.cpp src/gen/car.cpp
     src/gen/car_body.cpp src/gen/car_interior.cpp src/gen/parking.cpp src/gen/parking_lots.cpp src/gen/signs.cpp
     src/gen/airfield.cpp src/gen/harbour.cpp src/gen/boat.cpp src/gen/aircraft.cpp src/gen/shapes.cpp
     src/gen/shopfront.cpp src/gen/train.cpp src/gen/news.cpp src/gen/railway.cpp src/gen/cell.cpp src/gen/distant_building.cpp
@@ -184,7 +184,7 @@ set(TOWN_TEST_FILES tests/test_camera.cpp tests/test_shader_src.cpp
     tests/test_mesh.cpp tests/test_ground_surface.cpp tests/test_gen.cpp tests/test_cell.cpp tests/test_cell_detail.cpp tests/test_crops.cpp
     tests/test_terrain.cpp tests/test_terrain_mesh.cpp tests/test_watershed.cpp
     tests/test_neighbourhood.cpp tests/test_roads.cpp tests/test_highway.cpp tests/test_map.cpp tests/test_bushes.cpp tests/test_particles.cpp tests/test_road_mesh.cpp tests/test_parking.cpp
-    tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_weapons.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp
+    tests/test_plants.cpp tests/test_tree_lod.cpp tests/test_vertex.cpp tests/test_physics.cpp tests/test_play.cpp tests/test_interiors.cpp tests/test_workplace.cpp tests/test_weapons.cpp tests/test_cars.cpp tests/test_boarding.cpp tests/test_anim.cpp tests/test_vehicle.cpp tests/test_aircraft.cpp tests/test_rotor.cpp tests/test_traffic.cpp tests/test_crowd.cpp tests/test_crowd_response.cpp tests/test_human.cpp tests/test_ragdoll.cpp tests/test_crash.cpp tests/test_fences.cpp tests/test_missions.cpp tests/test_mission_play.cpp tests/test_audio.cpp
     tests/test_traffic_sampling.cpp tests/test_handgun_accuracy.cpp tests/test_steering.cpp tests/test_urban_area.cpp tests/test_vehicle_resistance.cpp tests/test_window_continuity.cpp)
 add_executable(town_tests tests/test_main.cpp ${TOWN_TEST_FILES})
 target_include_directories(town_tests SYSTEM PRIVATE third_party/doctest)
@@ -196,7 +196,7 @@ town_options(town_tests)
 # retain individual CTest names; every group has case-level fast and full selections.
 set(TOWN_PLAN_core map wild towns railway trains neighbourhood roads)
 set(TOWN_PLAN_geometry cell cell_detail crops terrain_mesh road_mesh parking plants tree_lod highway)
-set(TOWN_PLAN_gameplay harbour boats bushes physics play weapons cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
+set(TOWN_PLAN_gameplay harbour boats bushes physics play workplace weapons cars boarding aircraft rotor traffic crowd fences missions mission_play audio vertex)
 set(TOWN_PLAN_regions regions far world stream_policy watershed)
 set(TOWN_GROUPED)
 foreach(group core geometry gameplay regions)

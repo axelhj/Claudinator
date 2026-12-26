@@ -12,6 +12,8 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
     };
     add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
     const glm::vec2 right(p.front.y,-p.front.x);
+    if (p.hall && p.hall->officeFace >= 0)
+        add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
     for (const auto& pane : p.broken) {
         const auto& f = p.floors[std::size_t(pane.floor)];
         const auto frame = footprintWalls(f.bounds.min,f.bounds.max,f.base)[std::size_t(pane.face)].frame;

@@ -1,4 +1,3 @@
-                                                                        
 #pragma once
 #include "png.hpp"
 #include "flyover.hpp"
@@ -94,6 +93,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view) {
     const std::string_view name = view.name;
+    if (views::workplaceView(name)) return views::workplaceEntrance(view, game.world.plan());
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name=="pool" || name=="patio" || name=="terrace" || name.starts_with("costa") ||
@@ -343,6 +343,7 @@ inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& 
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
     if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
     const auto& p = *play.interior();
+    if (views::workplaceView(opt.view)) return views::showWorkplace(camera, p);
     if (opt.view=="lift-lobby" && p.shaft) {
         const auto a=p.liftAt(0);
         camera.place(p.world(a+glm::vec3(1.95f,1.58f,2.1f)));

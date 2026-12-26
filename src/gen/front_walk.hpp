@@ -19,7 +19,7 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
     glm::vec2 start(landing.x, landing.z + .3f * p.entry.count);
     if (industrial && !steps && (w.truck || p.type == BuildingType::Flex))
         start = {p.footprint.centre().x, p.footprint.max.y};
-    if (p.type == BuildingType::Civic || p.type == BuildingType::Flex)
+    if (!steps && (p.type == BuildingType::Civic || p.type == BuildingType::Flex))
         start = {p.footprint.centre().x, p.footprint.max.y};
     const auto from = glm::vec2(p.forward.y, -p.forward.x) * start.x + p.forward * start.y;
     w.start = {glm::dot(from,w.right()), glm::dot(from,w.front) - (p.fuel ? 0.f : .12f)};

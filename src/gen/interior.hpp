@@ -8,7 +8,7 @@
 
 namespace gen {
 
-enum class InteriorUse { House, Shop, Office, Tower };
+enum class InteriorUse { House, Shop, Office, Tower, Civic, Industrial };
 
 struct InteriorFloor {
     Footprint bounds;
@@ -22,6 +22,14 @@ struct BrokenPane {
     Rect opening; // Along the wall, with height relative to the storey.
 };
 inline constexpr std::size_t kMaxBrokenPanes = 16;
+
+struct IndustrialHall {
+    Footprint bounds;
+    float height;
+    int officeFace; // -1 for a standalone loading hall.
+    glm::vec3 opening;
+    bool workshop;
+};
 
 struct InteriorPlan {
     InteriorUse use;
@@ -37,6 +45,7 @@ struct InteriorPlan {
     std::vector<BrokenPane> broken{};
     std::optional<Footprint> shaft{};
     bool switchback=false, reverse=false, enclosed=false;
+    std::optional<IndustrialHall> hall{};
     bool breakWindow(glm::dvec3 hit);
     int floorAt(float localY) const;
     glm::vec3 liftAt(int floor) const;
@@ -51,7 +60,7 @@ struct InteriorGeometry {
     CellColliders collision;
 };
 
-enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting };
+enum class RoomUse { Hall, Living, Kitchen, Bedroom, Sales, Stock, Work, Lobby, Meeting, Chamber, Dispatch, Workshop, Storage };
 struct InteriorRoom { RoomUse use; Footprint bounds; };
 struct InteriorPart { glm::vec3 lo, hi; Surface surface; bool solid = true; };
 struct InteriorLayout {

@@ -146,7 +146,17 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
         }
     }
 
-    if (p.annex.size().x <= 0.0f) return;
+    if (p.annex.size().x <= 0.0f) {
+        // A ground-level personnel door in the first raised loading shutter.
+        const float x = doorX.front();
+        m.surface = {Material::Aluminum, {.22f, .24f, .27f}};
+        m.block(fw.frame, {{x - .72f, 0}, {x + .72f, 2.32f}}, .08f, .15f);
+        m.surface = {Material::TrimPaint, {.24f, .41f, .46f}};
+        m.face(fw.frame, {{x - .63f, 0}, {x + .63f, 2.22f}}, .16f);
+        m.surface = {Material::Aluminum};
+        m.block(fw.frame, {{x + .32f, 1}, {x + .55f, 1.06f}}, .16f, .24f);
+        return;
+    }
     facadeAround(m, p.annex, p.annexFacade, p.front, lod);
     const float ah = facadeHeight(p.annexFacade);
     flatRoof(m, p.annex, ah, 0.8f, p.annexFacade.wall, lod);

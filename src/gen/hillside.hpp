@@ -7,11 +7,16 @@ namespace gen {
 
 // Continue the front landing down to the actual ground. Avoid extending the flight into a street.
 inline bool fitEntrance(const terrain::Island& land, glm::dvec2 origin, Placement& p, float plotFront) {
-    if (p.type == BuildingType::Shed || p.type == BuildingType::Barn ||
-        p.type == BuildingType::Warehouse || p.type == BuildingType::Flex || p.type == BuildingType::Civic) return true;
+    if (p.type == BuildingType::Shed || p.type == BuildingType::Barn) return true;
     const auto plan = interiorPlan(p,origin);
     if (!plan) return true;
     glm::vec3 start = plan->door;
+    if (p.type == BuildingType::Civic) {
+        const auto steps = civicBoxes(randomBuilding(p.type, p.seed, p.lot, 0).civic);
+        for (const auto& box : steps)
+            if (box.max.z > start.z && box.max.y <= plan->door.y)
+                start = {start.x, box.max.y, box.max.z};
+    }
     if (p.type == BuildingType::Victorian) {
         const auto porch = porchBoxes(randomBuilding(p.type,p.seed,p.lot,0).victorian);
         for (const auto& part : porch) {

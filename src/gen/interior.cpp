@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/interior_core.hpp"
+#include "gen/workplace.hpp"
 
 #include "gen/windows.hpp"
 #include "gen/office_roof.hpp"
@@ -20,34 +21,6 @@ Surface floorFinish(const InteriorPlan& plan) {
     return {Material::FloorTile, {.94f, .93f, .9f}};
 }
 
-void addLevels(InteriorPlan& out, Footprint box, const FacadeSpec& f, float& y) {
-    for (int i = 0; i < f.floors; ++i) {
-        const float h = i == 0 ? f.groundHeight : f.floorHeight;
-        out.floors.push_back({box, y, y + h, f, i});
-        y += h;
-    }
-}
-
-void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
-    const Wall w = footprintWalls(box.min, box.max, y)[0];
-    const float corner = std::min(f.corner, w.width * .25f);
-    const Repeat bays = repeatAlong(w.width - 2.0f * corner, f.bay);
-    const float left = corner + bays.step * float(bays.count / 2);
-    const auto& spec = f.doorSpec;
-    const Rect opening = openingIn({{left, 0.0f}, {left + bays.step, f.groundHeight}}, spec);
-    float width = opening.w();
-    float x = opening.centre().x;
-    if (spec.kind == WindowKind::Storefront) {
-        const Rect inside = opening.inset(spec.frame);
-        const Repeat panes = repeatAlong(inside.w(), 1.6f);
-        width = panes.step;
-        x = inside.min.x + panes.centre(panes.count / 2);
-    }
-    const float height = std::clamp(opening.h(), 2.08f, 2.4f);
-    p.door = w.frame.at(x, opening.min.y);
-    p.aperture = {std::max(.46f, width * .5f - .04f), height, std::max(spec.depth + .15f, .34f)};
-}
-
 Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay, bool broken = false) {
     const float a = edge + bays.step * float(bay);
     auto spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
@@ -63,14 +36,6 @@ Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay
     rect.min.y = std::max(.22f,rect.min.y);
     rect.max.y = std::min(f.top-f.base-.18f,rect.max.y);
     return rect;
-}
-
-void tower(InteriorPlan& out, const HighRiseParams& p) {
-    float y = 0.0f;
-    for (const auto& section : highRiseSections(p)) {
-        if (out.floors.empty()) entrance(out,section.box,section.facade,y);
-        addLevels(out,section.box,section.facade,y);
-    }
 }
 
 }              
@@ -98,47 +63,14 @@ glm::dvec3 InteriorPlan::world(glm::vec3 at) const {
     return origin + glm::dvec3(xz.x, at.y, xz.y);
 }
 
-std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
-    if (p.fuel) return std::nullopt;
-    const auto b = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
-    const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
-    InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};
-    float floor = 0.0f;
-    switch (p.type) {
-        case BuildingType::Victorian:
-            floor = .5f;
-            entrance(out, b.victorian.box, b.victorian.facade, floor);
-            addLevels(out, b.victorian.box, b.victorian.facade, floor);
-            break;
-        case BuildingType::Villa:
-            entrance(out, b.villa.box, b.villa.facade, floor);
-            addLevels(out, b.villa.box, b.villa.facade, floor);
-            break;
-        case BuildingType::Loft:
-        case BuildingType::Office:
-            if (accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
-            out.use = b.office.shops ? InteriorUse::Shop : InteriorUse::Office;
-            entrance(out, b.office.box, b.office.facade, floor);
-            addLevels(out, b.office.box, b.office.facade, floor);
-            break;
-        case BuildingType::HighRise:
-            out.use = InteriorUse::Tower;
-            tower(out, b.highRise);
-            break;
-        default:
-            return std::nullopt;
-    }
-    planInteriorCore(out);
-    return out;
-}
-
 bool InteriorPlan::breakWindow(glm::dvec3 hit) {
-    if (broken.size() >= kMaxBrokenPanes) return false;
+    if (broken.size() + std::size_t(hall.has_value()) >= kMaxBrokenPanes) return false;
     const auto at = local(hit);
     const int level = floorAt(at.y);
     const auto& floor = floors[std::size_t(level)];
     const auto walls = footprintWalls(floor.bounds.min,floor.bounds.max,floor.base);
     for (int face = 0; face < 4; ++face) {
+        if (hall && (hall->officeFace == -1 || hall->officeFace == face)) continue;
         const Wall& wall = walls[std::size_t(face)];
         const auto d = at - wall.frame.origin;
         const float distance = glm::dot(d,wall.frame.out);
@@ -216,6 +148,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         }
     };
     constexpr Surface guard{Material::TrimPaint, {.24f, .29f, .33f}};
+    if (p.hall) {
+        buildHall(p, block);
+        if (p.hall->officeFace == -1) return out;
+    }
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
         const auto& f = p.floors[i];
         const float x0 = f.bounds.min.x + .05f, x1 = f.bounds.max.x - .05f;
@@ -265,6 +201,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const auto walls = footprintWalls(f.bounds.min, f.bounds.max, f.base);
         for (int face = 0; face < 4; ++face) {
             const Wall& side = walls[std::size_t(face)];
+            if (p.hall && p.hall->officeFace == face) {
+                hallWall(side, y0, y1, i == 0 ? &p.hall->opening : nullptr, .91f, 2.45f, block);
+                continue;
+            }
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
                 const auto lo = side.frame.at(a, bottom - f.base, -.05f);

@@ -1,0 +1,125 @@
+#include "gen/interior.hpp"
+#include "gen/office_roof.hpp"
+#include "gen/windows.hpp"
+
+namespace gen {
+namespace {
+
+void addLevels(InteriorPlan& out, Footprint box, const FacadeSpec& f, float& y) {
+    for (int i = 0; i < f.floors; ++i) {
+        const float h = i == 0 ? f.groundHeight : f.floorHeight;
+        out.floors.push_back({box, y, y + h, f, i});
+        y += h;
+    }
+}
+
+void entrance(InteriorPlan& p, Footprint box, const FacadeSpec& f, float y) {
+    const Wall w = footprintWalls(box.min, box.max, y)[0];
+    const float corner = std::min(f.corner, w.width * .25f);
+    const Repeat bays = repeatAlong(w.width - 2.0f * corner, f.bay);
+    const float left = corner + bays.step * float(bays.count / 2);
+    const auto& spec = f.doorSpec;
+    const Rect opening = openingIn({{left, 0.0f}, {left + bays.step, f.groundHeight}}, spec);
+    float width = opening.w();
+    float x = opening.centre().x;
+    if (spec.kind == WindowKind::Storefront) {
+        const Rect inside = opening.inset(spec.frame);
+        const Repeat panes = repeatAlong(inside.w(), 1.6f);
+        width = panes.step;
+        x = inside.min.x + panes.centre(panes.count / 2);
+    }
+    const float height = std::clamp(opening.h(), 2.08f, 2.4f);
+    p.door = w.frame.at(x, opening.min.y);
+    p.aperture = {std::max(.46f, width * .5f - .04f), height, std::max(spec.depth + .15f, .34f)};
+}
+
+void tower(InteriorPlan& out, const HighRiseParams& p) {
+    float y = 0.0f;
+    for (const auto& section : highRiseSections(p)) {
+        if (out.floors.empty()) entrance(out,section.box,section.facade,y);
+        addLevels(out,section.box,section.facade,y);
+    }
+}
+
+void industrialPlan(InteriorPlan& p, const BuildingParams& model) {
+    p.use = InteriorUse::Industrial;
+    const bool flex = model.type == BuildingType::Flex;
+    const auto& w = model.warehouse;
+    const auto& f = model.flex;
+    Footprint office = flex ? f.box : w.annex;
+    if (flex) office.min.y = office.max.y - f.officeDepth;
+    const Footprint hall = flex ? Footprint{{f.box.min.x + .5f, f.box.min.y}, {f.box.max.x - .5f, office.min.y}} : w.hall;
+    if (office.size().x <= 0) {
+        const float bay = (hall.size().x - 2) / float(w.docks);
+        p.door = {hall.min.x + 1 + bay * .5f, 0, hall.max.y};
+        p.aperture = {.63f, 2.22f, .48f};
+        p.floors.push_back({hall, 0, w.height, {}, 0});
+        p.hall = IndustrialHall{hall, w.height, -1, p.door, false};
+        return;
+    }
+    const auto& facade = flex ? f.office : w.annexFacade;
+    float y = 0;
+    entrance(p, office, facade, y);
+    addLevels(p, office, facade, y);
+    const bool right = hall.centre().x > office.centre().x;
+    const int face = flex ? 2 : right ? 1 : 3;
+    const float crossAisle = std::max(1.75f, p.aperture.x * 1.65f + .62f);
+    const glm::vec3 opening = flex ? glm::vec3(p.door.x, 0, office.min.y)
+        : glm::vec3(right ? office.max.x : office.min.x, 0, office.max.y - crossAisle);
+    p.hall = IndustrialHall{hall, flex ? f.hallHeight : w.height, face, opening, flex};
+    // Keep the entire walk between the two doors clear. The return stair runs
+    // along the opposite wall, with both landings at the back of the office.
+    const float x = flex || right ? office.min.x + .44f : office.max.x - 2.96f;
+    const float landing = flex ? 1.6f : 1.38f;
+    const float setback = flex ? .65f : crossAisle + .67f;
+    p.stairs = Footprint{{x, office.min.y + landing}, {x + 2.52f, office.max.y - setback}};
+    p.enclosed = p.switchback = true;
+}
+
+} // namespace
+
+std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
+    if (p.fuel) return std::nullopt;
+    const auto b = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
+    const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
+    InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};
+    float floor = 0.0f;
+    switch (p.type) {
+        case BuildingType::Warehouse:
+        case BuildingType::Flex:
+            industrialPlan(out, b);
+            return out;
+        case BuildingType::Civic:
+            out.use = InteriorUse::Civic;
+            floor = b.civic.plinth;
+            entrance(out, b.civic.box, b.civic.facade, floor);
+            addLevels(out, b.civic.box, b.civic.facade, floor);
+            break;
+        case BuildingType::Victorian:
+            floor = .5f;
+            entrance(out, b.victorian.box, b.victorian.facade, floor);
+            addLevels(out, b.victorian.box, b.victorian.facade, floor);
+            break;
+        case BuildingType::Villa:
+            entrance(out, b.villa.box, b.villa.facade, floor);
+            addLevels(out, b.villa.box, b.villa.facade, floor);
+            break;
+        case BuildingType::Loft:
+        case BuildingType::Office:
+            if (accessibleRoof(b.office)) out.roofParapet = b.office.parapet;
+            out.use = b.office.shops ? InteriorUse::Shop : InteriorUse::Office;
+            entrance(out, b.office.box, b.office.facade, floor);
+            addLevels(out, b.office.box, b.office.facade, floor);
+            break;
+        case BuildingType::HighRise:
+            out.use = InteriorUse::Tower;
+            tower(out, b.highRise);
+            break;
+        default:
+            return std::nullopt;
+    }
+    planInteriorCore(out);
+    return out;
+}
+
+} // namespace gen

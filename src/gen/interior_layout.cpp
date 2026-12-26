@@ -1,5 +1,6 @@
 #include "gen/interior.hpp"
 #include "gen/estate_rooms.hpp"
+#include "gen/workplace.hpp"
 #include "gen/house_access.hpp"
 #include "gen/office_roof.hpp"
 #include "rng.hpp"
@@ -298,7 +299,9 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
             plant(.45f,.46f,0);
         }
     };
-    if (hasGallery(p)) {
+    if (p.use == InteriorUse::Industrial || p.use == InteriorUse::Civic) {
+        publicRooms(out, p, index, b, y, add);
+    } else if (hasGallery(p)) {
         estateRooms(p,index,shell,y,f.top-.16f,wall,doorway,furnish,add);
     } else if (p.use == InteriorUse::House) {
         const float mid = glm::mix(b.min.y,b.max.y,r.uniform(.41f,.59f));

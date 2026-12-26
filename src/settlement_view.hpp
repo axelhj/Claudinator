@@ -6,6 +6,45 @@
 #include "gen/interior.hpp"
 
 namespace views {
+inline bool workplaceView(std::string_view name) {
+    return name == "town-hall" || name == "warehouse-inside" || name == "workshop";
+}
+
+inline View workplaceEntrance(View view, const town::Plan& plan) {
+    const std::string_view name = view.name;
+    const auto type = name == "town-hall" ? gen::BuildingType::Civic :
+                      name == "workshop" ? gen::BuildingType::Flex : gen::BuildingType::Warehouse;
+    for (const auto& plot : plan.plots()) {
+        if (plot.civic != (type == gen::BuildingType::Civic) || plot.flex != (type == gen::BuildingType::Flex)) continue;
+        if (type == gen::BuildingType::Warehouse && plot.zone != grid::Zone::Industrial) continue;
+        const auto cell = grid::cellAt(plot.centre.x, plot.centre.y);
+        for (const auto& b : gen::planCell(plan, cell)) {
+            if (b.type != type || b.fuel) continue;
+            const auto p = gen::interiorPlan(b, grid::cellOrigin(cell));
+            if (!p || (type == gen::BuildingType::Warehouse && p->hall->officeFace >= 0)) continue;
+            const auto pose = [&](float z) {
+                const auto a = p->world({p->door.x, p->door.y + 1.65f, z});
+                return glm::vec3(a.x, a.y - plan.island().ground({a.x, a.z}), a.z);
+            };
+            view.pos = pose(b.footprint.max.y + .85f);
+            view.target = pose(p->door.z - 1);
+            return view;
+        }
+    }
+    return view;
+}
+
+inline void showWorkplace(Camera& camera, const gen::InteriorPlan& p) {
+    if (p.hall) {
+        const auto b = p.hall->bounds;
+        camera.place(p.world({b.min.x + .9f, 1.67f, b.max.y - .88f}));
+        camera.lookAt(p.world({b.centre().x, 1.9f, b.centre().y}));
+    } else {
+        camera.place(p.world(p.door + glm::vec3(0, 1.65f, -1.5f)));
+        camera.lookAt(p.world({p.door.x, p.door.y + 1.42f, p.floors.front().bounds.min.y}));
+    }
+}
+
 inline View entranceView(View view, const town::Plan& plan) {
     auto at=view;
     const std::string_view name=view.name;
