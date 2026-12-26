@@ -67,7 +67,7 @@ struct Placement {
     FrontWalk walk{}, drive{};
     bool fuel = false;
     Patio patio{};
-    bool mediterranean=false;
+    bool mediterranean=false, avenue=false;
     int plot = -1;                                                     
 };
 

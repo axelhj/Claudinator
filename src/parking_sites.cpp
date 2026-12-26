@@ -29,7 +29,7 @@ std::pair<double, double> parkingHeights(const terrain::Island& land, const Plot
 namespace {
 
 bool usable(const terrain::Island& land, const Plot& p) {
-    if (p.park || p.square || p.civic || p.news || p.flex || p.tight || p.size.x < 16.8 || p.size.y < 18.3) return false;
+    if (p.site!=PublicSite::None || p.park || p.square || p.civic || p.news || p.flex || p.tight || p.size.x < 16.8 || p.size.y < 18.3) return false;
     const auto [low, high] = parkingHeights(land, p);
     const double entry = land.ground(p.centre + p.front * (p.size.y * 0.5 + 2.5));
     return high - low <= 1.75 && std::abs(high - entry) <= .74;

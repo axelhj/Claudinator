@@ -1,0 +1,67 @@
+#pragma once
+
+#include "gen/square.hpp"
+#include "gen/plants.hpp"
+#include "rng.hpp"
+#include "regional_style.hpp"
+#include "gen/city_ground.hpp"
+
+namespace gen {
+
+void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod);
+
+template<class Context>
+void plantPublicSpace(Context& c,const town::Plot& p) {
+    using Site=town::PublicSite;
+    const auto h=p.size*.5;
+    Rng r(rng::hash(p.seed,0xF017));
+    const auto plant=[&](Model model,double x,double z,float scale) {
+        c.put(model,onPlot(p,{x,z}),r,scale);
+    };
+    if (p.site==Site::Mall) {
+        const double edge=(h.x-3.-.46*(h.y-3.))*.66;
+        for (double x : {-edge,edge})
+            for (double z=-h.y*.29;z<h.y*.78;z+=9.) {
+                plant(Model::PalmB,x,z,.98f);
+                if (c.bushes) plant(Model::AzaleaA,x+.84,z,.95f);
+            }
+    } else if (p.site==Site::Garden) {
+        for (double x=5.;x<h.x-2.;x+=7.) for (double z=5.;z<h.y-2.;z+=7.)
+            for (double a : {-1.,1.}) for (double b : {-1.,1.}) {
+                const double u=x*a+r.uniform(-1,1),v=z*b+r.uniform(-1,1);
+                if (r.chance(.76f)) plant(r.chance(.45f) ? Model::PineA : Model::BroadleafC,u,v,.95f);
+                if (c.bushes) plant(Model::BushB,u+1,v+1,1.3f);
+            }
+    } else if (p.site==Site::Paseo || p.site==Site::Plaza) {
+        const double edge=h.y-3.;
+        for (double z : {-edge,edge}) for (double x=-h.x+4.;x<=h.x-3.;x+=9.) {
+            if (std::abs(x)<3.) continue;
+            plant(p.site==Site::Paseo ? Model::PalmA : Model::BroadleafA,x,z,.88f);
+            if (c.bushes) plant(Model::BushC,x+1.,z,.85f);
+        }
+    }
+}
+
+// Keep the green gaps between street grids wooded. Exclude neighbouring
+// public sites and parking as well as buildings, routes and reserved land.
+template<class Context>
+void avenueGroves(Context& c) {
+    const auto middle=c.origin+grid::kCellSize*.5;
+    if (town::mediterraneanSun(c.plan,middle)<.5f || !pavedDistrict(c.plan.metro().district(middle))) return;
+    for (int dz=-1;dz<=1;++dz) for (int dx=-1;dx<=1;++dx) {
+        const auto plots=c.plan.plotsAt({c.cell.x+dx,c.cell.z+dz});
+        for (const auto& ref : plots.plots)
+            if (ref.plot->site!=town::PublicSite::None || ref.plot->parking!=town::ParkingUse::None)
+                c.squares.push_back(*ref.plot);
+    }
+    Rng r(rng::hash(c.plan.seed(),0x691A,c.cell.x,c.cell.z));
+    for (int i=0;i<220;++i) {
+        const auto p=c.origin+grid::kCellSize*glm::dvec2(r.uniform(),r.uniform());
+        if (c.onSquare(p,4.) || !c.clear(p,17.,4.f) || c.plan.waterReserved(p,6.) ||
+            c.plan.nearRail(p,8.) || c.plan.onAirfield(p,20.) || c.plan.onHarbour(p,10.) ||
+            c.plan.parkCoverage(p)>.1f || c.plan.island().ground(p)<2.) continue;
+        c.put(r.chance(.3f) ? Model::PineC : Model::BroadleafB,p,r,1.12f);
+    }
+}
+
+} // namespace gen

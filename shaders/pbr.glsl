@@ -301,7 +301,10 @@ void shadeMain() {
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
-    if (vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
+    // Stadium light banks illuminate the pitch and seating, fading at dawn.
+    if (vWindowId == 0x7FFFE131u && (vMaterial == 5u || vMaterial == 2u))
+        emissive = base * vec3(.92, .99, 1.08) * (.16 + .53 * max(geomN.y, 0.0)) * uDaylight.z;
+    else if (vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
     bool skin = vMaterial == kSkinMaterial;
     bool fabric = vMaterial >= kClothMaterial && vMaterial <= kPlaidMaterial;
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;

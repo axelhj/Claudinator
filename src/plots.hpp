@@ -40,6 +40,7 @@ struct Plot {
     bool tight = false;                                                               
     ParkingUse parking = ParkingUse::None;
     float verge = .9f;
+    PublicSite site = PublicSite::None;
     bool news = false;                                                       
                                                                                        
     glm::dvec2 right() const { return {front.y, -front.x}; }

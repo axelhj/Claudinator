@@ -1,10 +1,11 @@
 #include "gen/parking.hpp"
+#include "gen/public_space.hpp"
+#include "regional_style.hpp"
 #include "gen/bench_surface.hpp"
 #include "gen/driveways.hpp"
 #include "gen/props.hpp"
 #include "gen/parking_lots.hpp"
 #include "gen/vegetation.hpp"
-
 #include "gen/cell.hpp"
 #include "gen/city_ground.hpp"
 #include "gen/field_mesh.hpp"
@@ -12,15 +13,12 @@
 #include "gen/grass.hpp"
 #include "gen/square.hpp"
 #include "rng.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
-
 namespace gen {
 namespace {
 constexpr float kPi = 3.14159265f;
-
 struct Ctx {
     const town::Plan& plan;
     grid::CellCoord cell;
@@ -29,16 +27,14 @@ struct Ctx {
     std::vector<const town::Road*> roads;                        
     std::vector<Placement> buildings;                              
     bool bushes = true;
-    std::vector<const town::Plot*> squares;
-
+    std::vector<town::Plot> squares;
     bool onSquare(glm::dvec2 p, double margin) const {
-        for (const town::Plot* s : squares) {
-            const glm::dvec2 d = p - s->centre, h = s->size * 0.5 + margin;
-            if (std::abs(glm::dot(d, s->right())) < h.x && std::abs(glm::dot(d, s->front)) < h.y) return true;
+        for (const auto& s : squares) {
+            const glm::dvec2 d = p - s.centre, h = s.size * 0.5 + margin;
+            if (std::abs(glm::dot(d, s.right())) < h.x && std::abs(glm::dot(d, s.front)) < h.y) return true;
         }
         return false;
     }
-
     bool owns(glm::dvec2 p) const { return grid::cellAt(p.x, p.y) == cell; }
     void bench(glm::dvec2 p, glm::dvec2 dir, double base) {
         out.push_back({Model::Bench, {float(p.x - origin.x), float(base), float(p.y - origin.y)},
@@ -75,7 +71,6 @@ struct Ctx {
         return true;
     }
 };
-
 Model gardenBush(Rng& r, float palmetto) {
     const float u = r.uniform();
     if (u < palmetto) return r.chance(0.5f) ? Model::PalmettoA : Model::PalmettoB;
@@ -132,7 +127,7 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
                     Model m = r.chance(.55f) ? lead : townTree(r, plan.island().shore(p), false);
-                    if (zone == grid::Zone::Office && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
+                    if ((zone == grid::Zone::Office || (pits && town::mediterraneanSun(plan,p)>.5f)) && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
                 }
@@ -199,6 +194,10 @@ void gardens(Ctx& c) {
     const auto plots = plan.plotsAt(c.cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
+        if (plot.site!=town::PublicSite::None) {
+            plantPublicSpace(c,plot);
+            continue;
+        }
         if (isPark(plot)) park(c, plot);
         if (plot.square) {
             squareTrees(c, plot);
@@ -372,8 +371,9 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     for (int dz = -1; dz <= 1; ++dz)
         for (int dx = -1; dx <= 1; ++dx)
             for (const std::uint32_t i : plan.plotsIn({cell.x + dx, cell.z + dz}))
-                if (plan.plots()[i].square) c.squares.push_back(&plan.plots()[i]);
+                if (plan.plots()[i].square) c.squares.push_back(plan.plots()[i]);
     c.bushes = lod < 2;                               
+    avenueGroves(c);
     gardens(c);
     streetTrees(c, roads, lod);
     const auto nearby=buildingsAround(plan,cell);

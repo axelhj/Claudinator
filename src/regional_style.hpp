@@ -2,6 +2,7 @@
 
 #include "plan.hpp"
 #include "daylight.hpp"
+#include "rng.hpp"
 
 namespace town {
 
@@ -18,6 +19,26 @@ inline dayclock::Light regionalLight(const Plan& plan,glm::dvec3 eye,double t) {
     auto light=dayclock::at(t);
     light.clearSun=mediterraneanSun(plan,{eye.x,eye.z})*(1.f-light.night);
     return light;
+}
+
+// Group adjacent neighbourhoods rather than drawing a new style per plot.
+// Keep the big venues in the city centre, a single pair per metro.
+inline void iberianQuarter(Neighbourhood& h,const Metro& city,glm::ivec2 cell,int x,int z,std::uint64_t salt) {
+    if (h.zone!=grid::Zone::Downtown) return;
+    if (salt&1u) std::swap(x,z);
+    if (salt&2u) x=3-x;
+    if (salt&4u) z=3-z;
+    const bool core=layoutAt(city.centre)==cell;
+    const bool historic=core || (rng::hash(salt,0xF09)%5==0);
+    h.oldTown=historic && x<2 && z<2;
+    h.avenue=!h.oldTown && (x<3 || z==1);
+    if (h.oldTown) h.site=(x==z ? PublicSite::Plaza : PublicSite::None);
+    if (!h.avenue) return;
+    if (core && x==2 && z==1) h.site=PublicSite::Arena;
+    else if (core && x==1 && z==2) h.site=PublicSite::Mall;
+    else if (z==3 && x==1) h.site=PublicSite::Garden;
+    else if (x==2 && z==2) h.site=PublicSite::Paseo;
+    else if ((x+2*z+salt)%7==0) h.site=PublicSite::Plaza;
 }
 
 } // namespace town

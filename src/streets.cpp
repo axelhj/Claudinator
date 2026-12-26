@@ -53,12 +53,10 @@ struct Ctx {
         return r >= kPlazaClear && r < ringRadius(island, hoods, deg) - kRingInside;
     }
 };
-
 struct Hit {
     std::size_t road, seg;
     glm::dvec2 at;
 };
-
 std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec2 q, bool fresh) {
     std::optional<Hit> best;
     double bestT = 2.0;
@@ -71,14 +69,12 @@ std::optional<Hit> crossing(const std::vector<Road>& rs, glm::dvec2 p, glm::dvec
         }
     return best;
 }
-
 glm::dvec2 insertPoint(Road& road, std::size_t seg, glm::dvec2 at) {
     for (const std::size_t k : {seg, seg + 1})
         if (glm::length(road.pts[k] - at) < 2.0) return road.pts[k];
     road.pts.insert(road.pts.begin() + std::ptrdiff_t(seg + 1), at);
     return at;
 }
-
 constexpr double kStreetGrade = 0.07;
 double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     constexpr double e = 6.0;
@@ -93,7 +89,6 @@ double contour(const terrain::Island& island, glm::dvec2 p, double heading) {
     const glm::dvec2 d = t * ((glm::dot(dir, t) >= 0.0 ? 1.0 : -1.0) * std::sqrt(1.0 - s * s)) + u * s;
     return std::atan2(d.y, d.x);
 }
-
 Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& st,
           RoadKind kind, double drift) {
     Road road{kind, st.width, st.sidewalk, c.hood, false, {start}};
@@ -368,6 +363,11 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     Ctx c{island, hoods, hood, Rng(rng::hash(seed, 0x57EE7, hood)), {}, {}};
     const Neighbourhood& h = hoods[std::size_t(hood)];
     if (hood == 0) return cityGrid(c, {80.0f, 120.0f, 75.0f, 130.0f, 14.0, 3.0, h.reach * 1.3}, [](glm::dvec2) { return true; });
+    if (h.avenue) {
+        const bool large=h.site==PublicSite::Arena || h.site==PublicSite::Mall;
+        const float span=large ? 168.f : h.site==PublicSite::Paseo ? 138.f : 102.f;
+        return cityGrid(c,{span,span+8.f,82,117,9.,3.4,h.reach},[](glm::dvec2){return true;});
+    }
     if (h.oldTown)
         return oldTownStreets(cityGrid(c,{50,64,46,76,5.3,1.45,h.reach},[](glm::dvec2){return true;}),c.r);
     const bool subdivision = layoutSalt && h.suburb && h.density>1.f && rng::hash(seed,hood,0xC017)%3!=0;

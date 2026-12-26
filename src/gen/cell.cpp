@@ -123,7 +123,6 @@ void addRiverStones(std::vector<Vertex>& out, const town::Plan& plan, grid::Cell
                     {Material::Rock, tone * glm::vec3(1.0f, 0.94f, 0.86f)});
     }
 }
-
 }              
 
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
@@ -157,7 +156,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     for (const auto& ref : plots.plots) {
         const town::Plot& plot = *ref.plot;
         Rng r(plot.seed);
-        if (plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;                                                           
+        if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
         if (plot.civic) {                                        
             Placement p;
             p.plot = ref.index;
@@ -249,7 +248,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         // Keep shallow or narrow infill parcels for low and mid-rise buildings.
         if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
             p.type = BuildingType::Office;
-        if (nb.oldTown) p.type=BuildingType::Loft;
+        if (nb.oldTown || (nb.avenue && plot.size.x<34.)) p.type=BuildingType::Loft;
+        if (nb.avenue && p.type==BuildingType::Loft) p.avenue=true;
         if (nb.mediterranean && p.type==BuildingType::Victorian) p.type=BuildingType::Villa;
         p.seed = r.next();
         p.mediterranean=nb.mediterranean;
@@ -257,7 +257,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.lot = nb.oldTown ? Footprint{-half,half} : buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
-        const auto model = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
+        const auto model = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
         p.footprint = footprintOf(model);
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
@@ -375,12 +375,12 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         if (p.fuel) drawForecourt(m, p, lod);
         else if (simplified) addDistantBuilding(m, p);
         else if (plan.showcase() == town::Showcase::Industry) {
-            auto building = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean);
+            auto building = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
             if (p.type == BuildingType::Warehouse)
                 building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
             if (p.type == BuildingType::Loft) building.office.shops = true;
             generateBuilding(m, building, lod);
-        } else generateBuilding(m,randomBuilding(p.type,p.seed,p.lot,0,p.mediterranean),lod);
+        } else generateBuilding(m,randomBuilding(p.type,p.seed,p.lot,0,p.mediterranean,p.avenue),lod);
         const std::size_t end = v.size();
         if (!p.fuel) addFoundation(v, first, p);
         if (lod < 2 && !simplified) drawApproach(m,p);

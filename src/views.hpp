@@ -28,6 +28,8 @@ constexpr View kViews[] = {
     {"hillside",{}, {},54.f}, {"hillside-road",{}, {},62.f}, {"hillside-far",{}, {},47.f},
     {"waterfront",{}, {},54.f}, {"fuel",{}, {},63.f},
     {"pool",{}, {},60.f}, {"patio",{}, {},62.f}, {"terrace",{}, {},60.f},
+    {"costa-arena",{}, {},62.f}, {"costa-mall",{}, {},66.f}, {"costa-plaza",{}, {},65.f},
+    {"costa-garden",{}, {},68.f}, {"costa-paseo",{}, {},66.f}, {"costa-avenue",{}, {},68.f},
     {"costa",{}, {},65.f}, {"costa-street",{}, {},70.f}, {"costa-wide",{}, {},64.f},
     {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},

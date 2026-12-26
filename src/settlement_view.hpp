@@ -52,10 +52,20 @@ inline View settlementView(View v, const town::Plan& plan) {
             const auto tile=plan.layout(town::layoutAt(city.centre));
             if (!tile) continue;
             for (const auto& plot : tile->plots) {
-                if (plot.hood<=0 || !tile->hoods[plot.hood].oldTown ||
+                using Site=town::PublicSite;
+                if (plot.site!=Site::None) {
+                    const auto p=plot.centre,f=plot.front,r=plot.right();
+                    if (name=="costa-arena" && plot.site==Site::Arena) return frame(p+f*72.+r*39.,p,61,3);
+                    if (name=="costa-mall" && plot.site==Site::Mall) return frame(p+f*plot.size.y*.61+r*4.,p,19,3);
+                    if (name=="costa-plaza" && plot.site==Site::Plaza && plot.size.x>=40.) return frame(p+f*8.-r*7.,p,3.8f,2);
+                    if (name=="costa-garden" && plot.site==Site::Garden) return frame(p+f*36.+r*22.,p,34,2);
+                    if (name=="costa-paseo" && plot.site==Site::Paseo) return frame(p-r*plot.size.x*.42,p,2.1f,3.4f);
+                    continue;
+                }
+                if (plot.hood<=0 || !(name=="costa-avenue" ? tile->hoods[plot.hood].avenue : tile->hoods[plot.hood].oldTown) ||
                     glm::dot(plot.front,glm::dvec2(.45,.3))<.32) continue;
                 const auto curb=plot.centre+plot.front*(plot.size.y*.5+plot.verge);
-                if (name!="costa" && std::none_of(tile->streets.roads.begin(),tile->streets.roads.end(),
+                if ((name=="costa-street" || name=="costa-wide") && std::none_of(tile->streets.roads.begin(),tile->streets.roads.end(),
                         [&](const auto& road) {
                             if (road.hood!=plot.hood || road.width>5.1) return false;
                             for (std::size_t i=1;i<road.pts.size();++i)
@@ -68,6 +78,7 @@ inline View settlementView(View v, const town::Plan& plan) {
                     if (b.plot!=-int(&plot-tile->plots.data())-2 || !b.mediterranean ||
                         b.type!=gen::BuildingType::Loft) continue;
                     const auto eye=plot.centre+plot.front*(plot.size.y*.5+4.4);
+                    if (name=="costa-avenue") return frame(eye+plot.front*3.5,eye+plot.right()*33.-plot.front*5.,3,7);
                     if (name=="costa-street") return frame(eye,eye+plot.right()*27.-plot.front*2.,1.85f,6.f);
                     if (name=="costa-wide") return frame(eye-plot.right()*126.,eye,79.f,4.f);
                     return frame(eye+plot.right()*4.,plot.centre+plot.front*plot.size.y*.5,4.2f,6.6f);

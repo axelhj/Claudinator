@@ -274,10 +274,9 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.zone = zone;
                 hood.mediterranean = district && zone!=grid::Zone::Industrial &&
                     mediterraneanSun(plan,metro.metros()[district->metro].centre)>.5f;
-                hood.oldTown = hood.mediterranean && zone==grid::Zone::Downtown &&
-                    (use!=District::Downtown || (x+2*z+int(salt%4))%4!=0);
+                if (hood.mediterranean) iberianQuarter(hood,metro.metros()[district->metro],cell,x,z,salt);
                 hood.density = use == District::Upscale ? 0.55f : use == District::Industrial ? 1.0f : 0.9f;
-                if (hood.oldTown) hood.density=1.15f;
+                if (hood.oldTown || hood.avenue) hood.density=1.15f;
                 hood.dense = use == District::InnerResidential;
                 hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;

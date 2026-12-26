@@ -1,4 +1,5 @@
 #include "plots.hpp"
+#include "public_sites.hpp"
 
 #include "rng.hpp"
 
@@ -24,6 +25,7 @@ constexpr Frontage kFrontage[4] = {{18.0, 34.0, 20.0, 34.0, 0.8f, 1.0, 4.0, 0.05
                                    {35.0, 70.0, 35.0, 58.0, 0.2f, 4.0, 16.0, 0.15f},
                                    {16.0, 30.0, 26.0, 42.0, 0.45f, 2.0, 12.0, 0.14f},
                                    {45.0, 85.0, 45.0, 75.0, 0.1f, 6.0, 20.0, 0.2f}};
+constexpr Frontage kAvenue{18.,31.,23.,35.,.32f,.85,3.8,.04f};
 constexpr Frontage kOldTown{10.5,16.,13.,21.,.95f,.4,1.2,.015f};
 constexpr Frontage kSubdivision{15.5,23.,25.,34.,.57f,.8,2.4,.05f};
 constexpr Frontage kCottage{12.2, 19.5, 19., 31., .65f, 1., 4., .045f};
@@ -244,7 +246,7 @@ struct Builder {
             const bool cottage = hoods[std::size_t(hood)].village && zone == grid::Zone::Residential;
             const auto& nb = hoods[std::size_t(hood)];
             const bool subdivision = nb.suburb && nb.density>1.f && zone==grid::Zone::Residential;
-            const Frontage& f = nb.oldTown ? kOldTown : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
+            const Frontage& f = nb.oldTown ? kOldTown : nb.avenue ? kAvenue : cottage ? kCottage : dense ? kDense : subdivision ? kSubdivision : kFrontage[std::size_t(zone)];
             if (r.chance(f.empty)) {
                 t += r.uniform(float(f.w0), float(f.w1)), touching = false;
                 continue;
@@ -260,7 +262,7 @@ struct Builder {
             const bool centre=zone==grid::Zone::Downtown;
             const bool office=zone==grid::Zone::Office;
             const bool available = !nb.oldTown && !dense && !cottage && !touching;
-            const bool standard = available && sites.chance(home ? .11f : centre ? .26f : .22f);
+            const bool standard = available && sites.chance(nb.avenue ? .065f : home ? .11f : centre ? .26f : .22f);
             Rng grounds(rng::hash(seed,0xC4571E,int(here.x),int(here.y)));
             const bool grand = available && home && !standard && grounds.chance(.08f);
             if (standard || grand) {
@@ -324,6 +326,7 @@ struct Builder {
 std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                              const RoadNet& roads, bool metro) {
     Builder b(island, hoods, roads);
+    reservePublicSites(b);
     for (const SquareSite& site : roads.squares) b.square(site);
                                                                            
     for (std::size_t i = 0; i < roads.roads.size(); ++i)
@@ -360,7 +363,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
             const glm::dvec2 c = nb.centre + d * glm::dvec2(std::cos(a), std::sin(a));
             const double radius = r.uniform(float(kParkMin), float(kParkMax));
             for (Plot& p : out)
-                if (p.hood == int(h) && (p.zone == grid::Zone::Downtown || metro) && !p.civic && !p.flex && !p.square &&
+                if (p.site==PublicSite::None && p.hood == int(h) && (p.zone == grid::Zone::Downtown || metro) && !p.civic && !p.flex && !p.square &&
                     glm::length(p.centre - c) < radius)
                     p.park = true;
         }

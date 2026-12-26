@@ -1,4 +1,5 @@
 #include "gen/square.hpp"
+#include "gen/public_space.hpp"
 
 #include "gen/road_mesh.hpp"
 #include "mesh.hpp"
@@ -55,6 +56,26 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
 SquareLayout squareLayout(const town::Plot& plot) {
     SquareLayout l;
     const glm::dvec2 h = plot.size * 0.5;
+    if (plot.site!=town::PublicSite::None) {
+        // Leave the central fountain free and return on a parallel path.
+        for (int k=0;k<2;++k) {
+            const double s=k ? 1. : -1.;
+            auto& loop=l.loops[k];
+            if (plot.site==town::PublicSite::Paseo) {
+                const double x=s*(h.x-4.);
+                loop={{0,h.y},{s*1.5,1.3},{x,1.3},{x,-1.3},{s*3.,-1.3},{0,h.y}};
+            } else if (plot.site==town::PublicSite::Garden) {
+                const double x=s*(h.x-3.);
+                loop={{0,h.y},{s*.85,.85},{x,.85},{x,-.85},{s*1.7,-.85},{0,h.y}};
+            } else {
+                const bool mall=plot.site==town::PublicSite::Mall;
+                const double x=s*(mall ? 8. : std::clamp(h.x*.32,4.2,7.));
+                const double z=mall ? 5. : std::min(5.,h.y-5.);
+                loop={{0,h.y},{s*1.4,z},{x,z},{x,-z},{s*3.7,-z},{s*3.7,z},{0,h.y}};
+            }
+        }
+        return l;
+    }
     l.open = -h.y + 1.5;
     l.rowX = h.x - 2.5;
     const int n = int((2.0 * h.y - 6.0) / kTreePitch);
@@ -75,6 +96,10 @@ SquareLayout squareLayout(const town::Plot& plot) {
 void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     MeshBuilder m(out);
+    const auto plots=plan.plotsAt(cell);
+    for (const auto& ref : plots.plots)
+        if (ref.plot->site!=town::PublicSite::None)
+            addPublicSpace(m,plan.island(),*ref.plot,origin,lod);
     for (const std::uint32_t i : plan.plotsIn(cell)) {
         const town::Plot& plot = plan.plots()[i];
         if (!plot.square) continue;

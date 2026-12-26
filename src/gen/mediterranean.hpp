@@ -5,7 +5,7 @@
 
 namespace gen {
 
-inline void mediterraneanFinish(BuildingParams& b,Footprint lot,Rng& r) {
+inline void mediterraneanFinish(BuildingParams& b,Footprint lot,Rng& r,bool avenue) {
     constexpr std::array<glm::vec3,8> plaster{{
         {.97f,.74f,.34f},{.93f,.58f,.18f},{.98f,.84f,.53f},{.98f,.93f,.81f},
         {.91f,.65f,.29f},{.84f,.42f,.25f},{.89f,.81f,.66f},{.97f,.89f,.72f}}};
@@ -27,12 +27,12 @@ inline void mediterraneanFinish(BuildingParams& b,Footprint lot,Rng& r) {
     p.hvac=0;
     p.parapet=r.uniform(.55f,.96f);
     auto& f=p.facade;
-    f.floors=r.range(3,6);
+    f.floors=avenue ? r.range(5,7) : (r.chance(.82f) ? 4 : 3);
     f.groundHeight=3.75f;
     f.floorHeight=r.uniform(3.04f,3.32f);
     f.wall=render;
     f.groundWall={Material::Concrete,{.97f,.88f,.72f}};
-    f.bay=r.uniform(3.05f,3.64f);
+    f.bay=avenue ? r.uniform(3.6f,4.35f) : r.uniform(3.05f,3.64f);
     f.corner=.46f;
     f.frenchBalconies=true;
     f.topOwn=false;
@@ -44,7 +44,7 @@ inline void mediterraneanFinish(BuildingParams& b,Footprint lot,Rng& r) {
     f.a.cols=2;
     f.a.rows=3;
     f.a.lintel=true;
-    f.a.shutters=r.chance(.71f);
+    f.a.shutters=r.chance(avenue ? .24f : .76f);
     constexpr std::array<glm::vec3,4> paint{{{.1f,.31f,.24f},{.12f,.29f,.42f},{.37f,.18f,.12f},{.2f,.34f,.3f}}};
     f.a.shutterTint=r.pick(paint);
     f.a.frameSurface={Material::TrimPaint,{.96f,.9f,.77f}};
@@ -62,7 +62,7 @@ inline void mediterraneanRoof(MeshBuilder& m,const OfficeParams& p,float h,int l
     if (p.seed%3==0) {
         m.surface={Material::Shingles,{1.72f,.55f,.29f}};
         const auto roof=p.box.inset(.22f);
-        m.hipRoof(roof.min,roof.max,h+p.parapet-.1f,std::min(2.4f,p.box.size().x*.16f),.2f);
+        m.hipRoof(roof.min,roof.max,h+p.parapet+(lod<2 ? .08f : 0.f),std::min(2.4f,p.box.size().x*.16f),.2f);
         return;
     }
     if (p.seed%3==1) return;

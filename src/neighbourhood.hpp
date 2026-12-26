@@ -41,6 +41,8 @@ inline constexpr double kCentreReach = 135.0;
 inline constexpr double kCentreFringe = 35.0;                                                 
 inline constexpr double kCentreStreet = 11.0;                                               
 
+enum class PublicSite : std::uint8_t { None, Plaza, Garden, Paseo, Arena, Mall };
+
 struct Neighbourhood {
     glm::dvec2 centre{0.0};
     grid::Zone zone = grid::Zone::Residential;                
@@ -53,7 +55,8 @@ struct Neighbourhood {
     bool village = false;                                                         
     bool dense = false;                                                                           
     bool mediterranean = false;
-    bool oldTown = false;
+    bool oldTown = false, avenue = false;
+    PublicSite site = PublicSite::None;
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

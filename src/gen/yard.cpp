@@ -120,6 +120,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     const auto buildings = planCell(plan,cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
+        if (plot.site!=town::PublicSite::None) continue;
         if (isPark(plot)) {
             addParkHedge(m, plan, cell, plot, lod, panels);
             continue;

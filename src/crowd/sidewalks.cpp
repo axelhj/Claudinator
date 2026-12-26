@@ -1,6 +1,8 @@
 #include "crowd/sidewalks.hpp"
 
 #include "gen/square.hpp"
+#include "regional_style.hpp"
+#include <set>
 
 #include <algorithm>
 #include <cmath>
@@ -46,9 +48,25 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
 
                                                                                               
                                                                                              
-void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
-    for (const town::Plot& plot : plan.plots()) {
-        if (!plot.square) continue;
+void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view) {
+    std::vector<town::Plot> squares;
+    for (const auto& plot : plan.plots()) if (plot.square) squares.push_back(plot);
+    // Only consult layouts represented in the active pedestrian graph.
+    if (view) {
+        std::set<std::pair<int,int>> seen;
+        for (const auto& ref : view->roads) {
+            if (ref.road->hood<=0 || ref.road->pts.empty()) continue;
+            const auto p=ref.road->pts.front();
+            if (town::mediterraneanSun(plan,p)<.5f) continue;
+            const auto cell=town::layoutAt(p);
+            if (!seen.emplace(cell.x,cell.y).second) continue;
+            if (const auto tile=plan.layout(cell))
+                for (const auto& plot : tile->plots)
+                    if (plot.site!=town::PublicSite::None && plot.site!=town::PublicSite::Arena)
+                        squares.push_back(plot);
+        }
+    }
+    for (const auto& plot : squares) {
         const gen::SquareLayout l = gen::squareLayout(plot);
         const glm::dvec2 entry = gen::onPlot(plot, l.loops[0].front());
         std::vector<std::pair<int, double>> at;                                              
@@ -60,7 +78,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out) {
                 for (const int li : it->second) {
                     const traffic::Lane& lane = out.lanes[std::size_t(li)];
                     if (lane.link || std::any_of(at.begin(), at.end(), [&](const auto& a) { return a.first == li; })) continue;
-                    double best = 6.0, bestS = -1.0;
+                    double best = plot.square ? 6.0 : 3.2, bestS = -1.0;
                     for (double s = 0.0; s < lane.length(); s += 0.25)
                         if (const double d = glm::length(lane.point(s) - entry); d < best) best = d, bestS = s;
                     if (bestS > 1.0 && bestS < lane.length() - 1.0) at.push_back({li, bestS});
@@ -242,7 +260,7 @@ traffic::Lanes buildSidewalks(const town::Plan& plan, const town::RoadView* view
                 out.lanes.push_back(std::move(link));
             }
     }
-    squareLoops(plan, out);
+    squareLoops(plan, out, view);
     return out;
 }
 

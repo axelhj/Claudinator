@@ -2,6 +2,7 @@
 #include "parking_sites.hpp"
 
 #include "rng.hpp"
+#include "regional_style.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,7 @@ namespace gen {
 bool isPark(const town::Plot& plot) {
     if (plot.parking != town::ParkingUse::None) return false;
     if (plot.park) return true;
+    if (plot.site!=town::PublicSite::None) return false;
     return plot.zone == grid::Zone::Downtown && !plot.civic && !plot.flex && float(rng::hash(plot.seed, 0x9A4C) % 1000) < kParkShare * 1000.0f;
 }
 
@@ -55,7 +57,8 @@ float CityGround::paved(glm::dvec2 p) const {
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)
             d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
-    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((kPaveReach - d) / 10.0, 0.0, 1.0));
+    const double reach=glm::mix(kPaveReach,16.,double(town::mediterraneanSun(plan_,p)));
+    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((reach - d) / 10.0, 0.0, 1.0));
 }
 
 }                  

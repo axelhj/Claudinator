@@ -1,5 +1,7 @@
 #include "gen/cell.hpp"
 #include "gen/patio.hpp"
+#include "gen/public_space.hpp"
+#include "crowd/sidewalks.hpp"
 #include "regional_style.hpp"
 #include <unordered_set>
 #include "gen/interior.hpp"
@@ -248,7 +250,8 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
     const auto& cities=plan.metro().metros();
     REQUIRE_FALSE(cities.empty());
     CHECK(town::mediterraneanSun(plan,cities[0].centre)==0.f);
-    int regions=0;
+    int regions=0,arenas=0,malls=0,walks=0;
+    int heights[8]{};
     for (const auto& city : cities) {
         const auto pos=city.centre;
         if (town::mediterraneanSun(plan,pos)<.5f) continue;
@@ -260,8 +263,55 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
         const auto tile=plan.layout(town::layoutAt(pos));
         REQUIRE(tile);
         int narrow=0, broad=0, homes=0;
+        int sites[6]{};
+        for (const auto& plot : tile->plots) {
+            if (plot.site==town::PublicSite::None) continue;
+            ++sites[int(plot.site)];
+            CHECK(plot.parking==town::ParkingUse::None);
+            const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+            for (const auto& b : planCell(plan,cell))
+                CHECK(b.plot!=-int(&plot-tile->plots.data())-2);
+            const auto curb=plot.centre+plot.front*(plot.size.y*.5+plot.verge);
+            bool connected=false;
+            for (const auto& road : tile->streets.roads) {
+                if (road.hood!=plot.hood) continue;
+                for (std::size_t k=1;k<road.pts.size();++k) {
+                    const double gap=town::segmentDistance(curb,road.pts[k-1],road.pts[k])-road.halfCorridor();
+                    if (std::abs(gap)<.04) connected=true;
+                }
+            }
+            CHECK(connected);
+            if (plot.site==town::PublicSite::Paseo) {
+                const auto roads=plan.roadsNear(plot.centre-150.,plot.centre+150.);
+                const auto graph=crowd::buildSidewalks(plan,&roads);
+                const auto entry=onPlot(plot,{0,plot.size.y*.5});
+                for (const auto& lane : graph.lanes)
+                    if (!lane.link && lane.pts.size()>3 && !lane.next.empty() &&
+                        glm::distance(lane.pts.front(),entry)<.01 && glm::distance(lane.pts.back(),entry)<.01)
+                        ++walks;
+            }
+            std::size_t detail=0;
+            for (int lod : {0,2}) {
+                std::vector<Vertex> vertices;
+                MeshBuilder builder(vertices);
+                addPublicSpace(builder,plan.island(),plot,grid::cellOrigin(cell),lod);
+                REQUIRE_FALSE(vertices.empty());
+                CHECK(vertices.size()%3==0);
+                if (lod==0) detail=vertices.size();
+                else CHECK(vertices.size()<detail);
+                CHECK(std::all_of(vertices.begin(),vertices.end(),[](const auto& v) {
+                    return std::isfinite(glm::length(v.pos)) && std::isfinite(glm::length(v.normal));
+                }));
+            }
+        }
+        arenas+=sites[4];
+        malls+=sites[5];
+        CHECK(sites[1]>0);
+        CHECK(sites[2]>0);
+        CHECK(sites[3]>0);
+        MESSAGE("Squares ",sites[1]," parks ",sites[2]," walks ",sites[3]," arenas ",sites[4]," malls ",sites[5]);
         for (const auto& road : tile->streets.roads) {
-            if (road.hood<=0 || !tile->hoods[road.hood].oldTown) continue;
+            if (road.hood<=0 || !tile->hoods[road.hood].mediterranean) continue;
             narrow+=road.width<=5.1;
             broad+=road.width>=6.;
         }
@@ -270,16 +320,20 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
             const auto c=tile->plots[refs.front()].centre;
             for (const auto& b : planCell(plan,grid::cellAt(c.x,c.y))) {
                 if (!b.mediterranean || b.type!=BuildingType::Loft) continue;
-                const auto model=randomBuilding(b.type,b.seed,b.lot,0,true);
+                const auto model=randomBuilding(b.type,b.seed,b.lot,0,true,b.avenue);
                 const auto& f=model.office.facade;
                 CHECK(f.frenchBalconies);
+                REQUIRE(f.floors<=7);
+                ++heights[f.floors];
+                if (b.avenue) CHECK(f.floors>=5);
+                else CHECK(f.floors<=4);
                 CHECK(f.a.height>2.2f);
                 CHECK(f.a.sill<.3f);
                 CHECK_FALSE(randomBuilding(b.type,b.seed,b.lot,0).office.facade.frenchBalconies);
                 CHECK(footprintOf(model).size()==b.footprint.size());
                 ++homes;
             }
-            if (homes>30) break;
+            if (homes>150 && heights[4] && heights[5] && heights[7]) break;
         }
         MESSAGE("Metro ",&city-cities.data(),", lanes ",narrow,", broader streets ",broad,", apartments sampled ",homes);
         CHECK(narrow>5);
@@ -287,4 +341,10 @@ TEST_CASE("old town streets and balconies follow the opposite continent" * docte
         CHECK(homes>10);
     }
     CHECK(regions>=2);
+    CHECK(arenas>=1);
+    CHECK(malls>=1);
+    CHECK(walks>=2);
+    CHECK(heights[4]>0);
+    CHECK(heights[5]>0);
+    CHECK(heights[7]>0);
 }

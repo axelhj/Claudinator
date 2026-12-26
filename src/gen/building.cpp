@@ -130,7 +130,7 @@ static void sizeOpenings(FacadeSpec& f) {
     }
 }
 
-BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front, bool mediterranean) {
+BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint lot, int front, bool mediterranean,bool avenue) {
     Rng r(seed);
     BuildingParams p;
     p.type = type;
@@ -164,7 +164,7 @@ BuildingParams randomBuilding(BuildingType type, std::uint64_t seed, Footprint l
         case BuildingType::Office: sizeOpenings(p.office.facade); break;
         default: break;
     }
-    if (mediterranean) mediterraneanFinish(p,lot,r);
+    if (mediterranean) mediterraneanFinish(p,lot,r,avenue);
     return p;
 }
 
