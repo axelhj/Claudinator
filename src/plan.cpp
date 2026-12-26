@@ -125,7 +125,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     if (frame.home()) {
         metro_ = connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 650000, island_.mainCentre());
         const auto inlandEdge = island_.mainCentre() - island_.beachDir() * 312000.0;
-        metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 280000, inlandEdge));
+        metro_.append(connectedMetro(roads_, island_, towns_, frame.bounds, airfields_, 1250000, inlandEdge));
     }
     const int firstOuterHood = int(hoods_.size());
     if (frame.home()) {

@@ -314,6 +314,7 @@ TEST_CASE("normal world has a reachable mainland metro and airports across its e
         const auto& land = plan.island();
         const auto& metro = plan.metro().metros();
         checkCityRoads(plan);
+        checkDevelopedCities(plan);
         MESSAGE("seed " << seed << ": " << metro.size() << " cities");
         REQUIRE(metro.size() >= 3);
         CHECK(metro.front().radius >= 15000.);

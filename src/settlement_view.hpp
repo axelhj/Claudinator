@@ -97,8 +97,8 @@ inline View settlementView(View v, const town::Plan& plan) {
         for (const auto& a : plan.airfields()) farther(a.centre);
         return frame(p+glm::dvec2(520,540),p,220.f,5.f);
     }
-    if (name=="estate" || name=="grand-estate" || name=="landmark") {
-        const bool grand = name=="grand-estate";
+    if (name=="estate" || name=="grand-estate" || name=="grand-hall" || name=="landmark") {
+        const bool grand = name=="grand-estate" || name=="grand-hall";
         const bool tower = name=="landmark";
         for (const auto& plot : plan.plots()) {
             if (plot.size.x<(grand ? 84 : 34) || plot.size.y<34) continue;
@@ -109,8 +109,16 @@ inline View settlementView(View v, const town::Plan& plan) {
                 const auto size = b.footprint.size();
                 if (size.x*size.y < (tower ? 1100.f : 300.f)) continue;
                 if (!tower && grand != (size.x*size.y >= 1900.f)) continue;
-                const auto eye=plot.centre+plot.front*(tower?128.:grand?65.:36.)+plot.right()*(tower?81.:grand?6.:13.);
-                return frame(eye,plot.centre,tower?134.f:grand?10.f:9.f,tower?75.f:grand?4.f:3.f);
+                if (name=="grand-hall") {
+                    const auto hall = gen::interiorPlan(b,grid::cellOrigin(cell));
+                    if (!hall) continue;
+                    const auto door = hall->world(hall->door+glm::vec3(0,1.65f,1.35f));
+                    const auto target = hall->world(hall->door+glm::vec3(0,1.65f,-1.5f));
+                    const glm::dvec2 a(door.x,door.z), t(target.x,target.z);
+                    return frame(a,t,float(door.y-land.ground(a)),float(target.y-land.ground(t)));
+                }
+                const auto eye=plot.centre+plot.front*(tower?128.:grand?68.:36.)+plot.right()*(tower?81.:grand?-18.:13.);
+                return frame(eye,plot.centre,tower?134.f:grand?21.f:9.f,tower?75.f:grand?4.f:3.f);
             }
         }
         return v;
@@ -164,11 +172,13 @@ inline View settlementView(View v, const town::Plan& plan) {
             }
         }
     }
-    if (name=="outer-suburb" && !plan.metro().metros().empty()) {
-        const auto centre=plan.metro().metros().front().centre;
+    const std::size_t metro = name.starts_with("inland-") ? 1 : 0;
+    if ((name=="outer-suburb" || name=="inland-city" || name=="inland-suburb") && plan.metro().metros().size()>metro) {
+        const auto centre=plan.metro().metros()[metro].centre;
+        if (name=="inland-city") return frame(centre+glm::dvec2(850.,1340.),centre,320.f,67.f);
         for (const auto& [key,tile] : plan.metro().districts()) {
             const auto p=town::layoutCentre(tile.cell);
-            if (tile.metro || tile.use!=town::District::Suburb || glm::distance(centre,p)<10000.) continue;
+            if (tile.metro!=metro || tile.use!=town::District::Suburb || glm::distance(centre,p)<10000.) continue;
             const auto layout = plan.layout(tile.cell);
             if (!layout || layout->plots.size() < 80) continue;
             const auto home = layout->plots[layout->plots.size()/2].centre;

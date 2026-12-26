@@ -1,5 +1,4 @@
 #include "layout.hpp"
-
 #include "plan.hpp"
 #include "noise.hpp"
 #include "parking_sites.hpp"
@@ -7,7 +6,6 @@
 #include "road_components.hpp"
 #include "street_setback.hpp"
 #include "village_tile.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -283,7 +281,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.dense = use == District::InnerResidential;
                 hood.village = !district && zone == grid::Zone::Residential && use != District::Upscale;
                 hood.suburb = zone == grid::Zone::Residential && !hood.dense && !hood.village;
-                if (hood.suburb) hood.reach *= 1.06 + .2*double(rng::hash(salt,x,z)%101)/100.;
+                if (hood.suburb) {
+                    hood.reach *= 1.06 + .2*double(rng::hash(salt,x,z)%101)/100.;
+                    if (district && use==District::Suburb && slopeAt(land,p)<.08) hood.density=1.05f;
+                }
                 if (zone == grid::Zone::Downtown) hood.centreReach = pitch * 0.41;
                 hoods.push_back(hood);
             }

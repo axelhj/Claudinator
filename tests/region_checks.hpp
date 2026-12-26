@@ -235,3 +235,36 @@ inline bool suburbanHomes(const town::Plan& plan, const town::DistrictTile& tile
     }
     return false;
 }
+
+inline void checkDevelopedCities(const town::Plan& plan) {
+    const auto& cities = plan.metro().metros();
+    int developed = 0;
+    double span = 0.;
+    for (std::size_t i=0; i<cities.size(); ++i) {
+        const auto& city = cities[i];
+        if (city.radius < 12000.) continue;
+        const auto downtown = plan.layout(town::layoutAt(city.centre));
+        if (!downtown) continue;
+        int towers=0, outer=0;
+        for (const auto& [key, refs] : downtown->byCell) {
+            if (refs.empty()) continue;
+            const auto p = downtown->plots[refs.front()].centre;
+            for (const auto& b : gen::planCell(plan,grid::cellAt(p.x,p.y)))
+                towers += b.plot < -1 && b.type==gen::BuildingType::HighRise;
+            if (towers >= 8) break;
+        }
+        for (const auto& [key, tile] : plan.metro().districts()) {
+            if (tile.metro!=i || glm::distance(city.centre,town::layoutCentre(tile.cell))<10000.) continue;
+            if (suburbanHomes(plan,tile) && ++outer>=4) break;
+        }
+        MESSAGE("City ",i," at ",city.centre.x,", ",city.centre.y," towers sampled ",towers," outer suburbs ",outer);
+        if (towers >= 4 && outer >= 3) {
+            ++developed;
+            span=std::max(span,glm::distance(city.centre,cities.front().centre));
+        }
+        if (developed>=5 && span>120000.) break;
+    }
+    MESSAGE("Developed city regions ",developed,", sampled extent ",span);
+    CHECK(span>120000.);
+    CHECK(developed>=3);
+}

@@ -213,6 +213,13 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                                            glm::distance(plot.centre,centre)/radius;
             const float edge = float(glm::smoothstep(.24,1.08,distance));
             density *= std::clamp(1.09f-.30f*edge+patch*(city ? .35f : .76f),.38f,1.32f);
+            if (district==town::District::Suburb) {
+                // Apartment courts cluster closer to town. Outer subdivisions
+                // keep near-continuous frontages of detached houses.
+                mix.weight[std::size_t(BuildingType::Loft)] *=
+                    glm::mix(.3f,2.4f,glm::smoothstep(-.05f,.28f,patch))*(1.f-.52f*edge);
+                if (nb.density>1.f) density=std::max(density,.88f);
+            }
             if (nb.village) density = std::clamp(.99f - .09f * edge + patch * .22f, .76f, 1.f);
             auto& towers = mix.weight[std::size_t(BuildingType::HighRise)];
             towers *= std::clamp(1.35f-edge+patch, .15f,1.9f);

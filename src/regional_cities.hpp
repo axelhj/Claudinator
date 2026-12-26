@@ -65,6 +65,29 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
     return best;
 }
 
+// Keep some cities close to the highlands and use the others to serve
+// distant stretches of the same connected highway network.
+inline void spaceRegionalCentres(const terrain::Island& land, const MetroLayout& layout,
+                                 std::vector<glm::dvec2>& candidates) {
+    std::vector<glm::dvec2> selected;
+    for (const auto& city : layout.metros()) selected.push_back(city.centre);
+    for (std::size_t n=0; n<std::min<std::size_t>(16,candidates.size()); ++n) {
+        if (n%2==1) {
+            double best=0.;
+            auto choice=candidates.begin()+n;
+            for (auto it=choice; it!=candidates.end(); ++it) {
+                double d=1e12;
+                for (auto centre : selected) d=std::min(d,glm::distance(*it,centre));
+                if (d<=best || land.shore(*it)<2300. || land.height(*it)>190. || slopeAt(land,*it)>.08) continue;
+                best=d;
+                choice=it;
+            }
+            std::rotate(candidates.begin()+n,choice,choice+1);
+        }
+        selected.push_back(candidates[n]);
+    }
+}
+
 inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::Island& land,
                               const std::vector<Town>& towns, grid::Bounds bounds,
                               const std::vector<Airfield>& fields, const Plan* mainland = nullptr) {
@@ -112,7 +135,10 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
             walked = 0.0;
         }
     }
-    if (mainland) candidates = distributeSettlementAnchors(land, candidates);
+    if (mainland) {
+        candidates = distributeSettlementAnchors(land, candidates);
+        spaceRegionalCentres(land,layout,candidates);
+    }
     for (const auto anchor : candidates) {
         if (layout.metros().size() >= 26) break;
         bool apart = true;
@@ -121,7 +147,11 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
         if (!apart) continue;
         const auto cell = grid::cellAt(anchor.x, anchor.y);
         Rng random(rng::hash(land.seed(), 0xC171E5, cell.x, cell.z));
-        const int people = (mainland ? random.range(48, 72) : random.range(8, 42)) * 10000;
+        const bool hub = mainland && layout.metros().size()<10 &&
+            std::none_of(layout.metros().begin(),layout.metros().end(),[&](const Metro& city) {
+                return glm::distance(city.centre,anchor)<72000.;
+            });
+        const int people = (hub ? random.range(92,185) : mainland ? random.range(48,68) : random.range(8,42))*10000;
         auto city = buildMetros(land, towns, bounds, fields, people, anchor);
         if (city.metros().empty()) continue;
         const auto centre = city.metros().front().centre;

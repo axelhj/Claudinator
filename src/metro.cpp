@@ -141,7 +141,8 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     if (population == 0) population = city.population;
     const double footprint = population > city.population ? std::sqrt(2.0 / 3.0) : 1.0;
     const bool regionalCapital = centreHint && population >= 600000;
-    const double radius = regionalCapital || population >= 3000000 ? 16200. : std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
+    const bool hub = regionalCapital && population>=900000;
+    const double radius = hub ? 19700. : regionalCapital || population >= 3000000 ? 16200. : std::clamp(1000.0 * std::sqrt(population / (2450.0 * kPi)), 2400.0, 6500.0) * footprint;
     glm::dvec2 centre = centreHint.value_or(population >= 300000
         ? land.mainCentre() + land.beachDir() * (land.mainlandRadius() * 0.28)
         : city.centre);
@@ -186,7 +187,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
         const auto min = layoutAt(metro.centre - metro.radius * 1.08);
         const auto max = layoutAt(metro.centre + metro.radius * 1.08);
         const auto core = layoutAt(metro.centre);
-        Rng r(rng::hash(land.seed(), 0x4E7A01, metro.town));
+        Rng r(rng::hash(land.seed(), 0x4E7A01, hub ? grid::pack(core.x,core.y) : metro.town));
         const double phase = r.uniform(0.0f, float(2.0 * kPi));
         const auto openSeed = rng::hash(land.seed(), 0x6E1B31, metro.town);
         for (int z = min.y; z <= max.y; ++z)
@@ -234,7 +235,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> queue;
     queue.emplace(0.0, primary.x, primary.y);
     std::unordered_set<std::uint64_t> seen{tileKey(primary)}, connected;
-    const std::size_t budget = std::min(out.districts_.size(), std::size_t(radius>9000. ? 168 : 48));
+    const std::size_t budget = std::min(out.districts_.size(), std::size_t(hub ? 208 : radius>9000. ? 168 : 48));
     while (!queue.empty() && connected.size() < budget) {
         const auto [score, x, z] = queue.top();
         queue.pop();
@@ -250,7 +251,7 @@ MetroLayout buildMetros(const terrain::Island& land, const std::vector<Town>& to
     }
     std::erase_if(out.districts_, [&](const auto& entry) { return !connected.contains(entry.first); });
 
-    const int wanted = std::clamp(population / 2300000 + 2, 2, 6);
+    const int wanted = hub ? 4 : std::clamp(population / 2300000 + 2, 2, 6);
     const double spacing = std::max(1750.0, .145 * radius);
     Rng shape(rng::hash(land.seed(), 0xC37E));
     const double startAngle = shape.uniform(0.0f, float(2.0 * kPi));

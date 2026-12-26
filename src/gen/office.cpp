@@ -113,6 +113,15 @@ void styleOffice(Rng& r, OfficeParams& p) {
             f.bay = r.uniform(2.6f, 3.2f);
             f.corner = r.uniform(0.7f, 1.1f);
             f.wall = f.groundWall = {Material::Brick, r.pick(kBricks)};
+            // Alternate exposed masonry with pale rendered apartments and
+            // converted lofts with a darker street-level shopfront.
+            const auto finish = rng::hash(p.seed,0xF1A7)%8;
+            if (finish<4) {
+                constexpr glm::vec3 plaster[] = {{.92f,.84f,.67f},{.88f,.87f,.82f},
+                                                {.56f,.62f,.65f},{.65f,.68f,.57f}};
+                f.wall = {Material::TrimPaint,plaster[finish]};
+                if (finish%2) f.groundWall = {Material::Concrete,{.44f,.42f,.39f}};
+            }
             f.groundOwn = true;
             f.ground = defaultWindow(WindowKind::Storefront);
             f.topOwn = arched && r.chance(0.5f);

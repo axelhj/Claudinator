@@ -96,8 +96,8 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     const std::string_view name = view.name;
     if (name == "base-equipment" && !game.play.weaponTables().empty())
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
-    if (name=="bench" || name=="landmark" || name=="estate" || name=="grand-estate" ||
-        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb")
+    if (name=="bench" || name=="landmark" || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
+        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
@@ -346,6 +346,12 @@ inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& c
         const auto a=p.liftAt(0);
         camera.place(p.world(a+glm::vec3(1.95f,1.58f,2.1f)));
         camera.lookAt(p.world(a+glm::vec3(0,1.5f,-1.f)));
+        return;
+    }
+    if (opt.view=="grand-hall" && p.stairs) {
+        const auto middle = p.stairs->centre();
+        camera.place(p.world({middle.x+1.85f,p.door.y+1.58f,middle.y+9.f}));
+        camera.lookAt(p.world({middle.x,p.door.y+1.45f,middle.y}));
         return;
     }
     if (opt.view=="house-stairs" && p.stairs) {
