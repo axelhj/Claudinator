@@ -132,7 +132,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     boats_.stream(at, water);
     streamColliders(at);
     if (spawnPending_) updateGraphs(at);
-    if (spawnPending_ && loaded(spawnAt_)) {
+    if (spawnPending_ && arrivalReady(spawnAt_)) {
         const double x = spawnAt_.x, z = spawnAt_.y;
         const float ground = float(plan_.island().ground(spawnAt_));
         if (!mapArrival_) world_.step();

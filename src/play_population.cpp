@@ -89,8 +89,8 @@ void Play::debugFlight(const Camera& camera, float dt) {
 }
 
 bool Play::arrivalReady(glm::dvec2 at) const {
-    for (double z : {-16.0, 16.0})
-        for (double x : {-16.0, 16.0})
+    for (double z : {-72.0, 72.0})
+        for (double x : {-72.0, 72.0})
             if (plan_.bounds().contains(grid::cellAt(at.x + x, at.y + z)) && !loaded(at + glm::dvec2(x, z)))
                 return false;
     return loaded(at);
