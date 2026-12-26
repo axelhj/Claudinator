@@ -68,8 +68,8 @@ bool nearTrack(const std::vector<town::Track>& tracks, const std::vector<P2>& po
 
 void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::function<void(const CropField&)>& fn) {
     const P2 o = grid::cellOrigin(cell), mx = o + grid::kCellSize;
-    // A parcel crossing this cell can reach at most two field diagonals
-    // beyond its edge. Expand the local segment list only when needed.
+
+
     constexpr double gap=town::kArterialWidth*.5+3.;
     double margin=0.;
     std::vector<std::pair<P2,P2>> highways;
@@ -142,13 +142,13 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                             if (std::abs(glm::dot(delta, plot.right())) < plot.size.x * 0.5 + 6.0 &&
                                 std::abs(glm::dot(delta, plot.front)) < plot.size.y * 0.5 + 6.0) return false;
                         }
-                        // Ownership only needs the nearest site, not its contour.
+
                         return town::farmAt(plan.island().seed(),q)==f && plan.farmland(q);
                     };
                     if (!suitable(centre)) continue;
-                    // Trace each radial boundary back to the last arable strip.
-                    // A lane or riparian strip takes a bite out of the parcel
-                    // instead of suppressing a whole large field.
+
+
+
                     double area = 0.;
                     for (auto& end : poly) {
                         const int steps = std::max(1,int(std::ceil(glm::distance(centre,end)/18.)));
@@ -169,7 +169,7 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
 }
 
 void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid::CellCoord cell) {
-    // Match the sampling pitch of the finest far terrain under newly installed fields.
+
     constexpr double pitch = world::kFarTile[0] / world::kFarQuads;
     constexpr int quads = int(grid::kCellSize / pitch), side = quads + 1;
     const auto origin = grid::cellOrigin(cell);
@@ -198,15 +198,15 @@ void markFieldBackdrop(std::vector<Vertex>& ground, const town::Plan& plan, grid
 void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
                const TerrainSurface& surface) {
     const P2 o = grid::cellOrigin(cell);
-    // Fields and pavement are clipped to these same terrain triangles.
-    // Keep crops below the road bed even on the coarsest streamed cells.
+
+
     const double lift = lod == 0 ? 0.025 : 0.04;
     forEachField(plan, cell, [&](const CropField& fl) {
         const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
         std::vector<P2> local;
         for (const P2 p : fl.poly) local.push_back(p - o);
-        // The clipped outline is star-shaped. Drape convex triangles so
-        // concave edges neither fill back in nor invert their winding.
+
+
         for (std::size_t i=0; i<local.size(); ++i)
             drape::polygon(out, surface, {fl.centre-o,local[i],local[(i+1)%local.size()]}, lift, [&](P2 p, double y, glm::vec3 n) {
             const P2 w = p + o - fl.site;

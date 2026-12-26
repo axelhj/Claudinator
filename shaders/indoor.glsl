@@ -1,5 +1,5 @@
-// Reflect the principal vertical faces into the stone without another
-// scene pass. Local dimensions come from the same layout as the mesh.
+
+
 vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
     vec3 r = transpose(mat3(uModel)) * ray;
     float grazing = 1. - clamp(r.y, 0., 1.);
@@ -37,8 +37,8 @@ vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
 
                                                                                        
 vec3 indoorLook(uint material, vec3 tint, vec3 normal, vec3 position, vec2 uv) {
-    // Approximate the bright window bays and ceiling reveals in reflected
-    // directions. Use local UVs for the brush grain to keep it fixed in motion.
+
+
     if (material == 9u || material == 25u) {
         vec3 eye = normalize(uCameraPos - position);
         vec3 ray = reflect(-eye, normal);

@@ -8,8 +8,8 @@
 
 namespace gen::car_detail {
 
-// Follow the rounded nose or tail in plan. Each strip runs from the
-// inboard edge of one light out towards its wraparound corner.
+
+
 struct Fascia {
     MeshBuilder& mesh;
     const Shape& s;
@@ -75,7 +75,7 @@ inline void fascia(MeshBuilder& m, const Shape& s, Model model, Surface paint, i
             back.strip(red,tall ? wide-.16f : .29f,wide,tail,tail+.046f,tall ? .12f : .05f,.04f,.026f,3);
             continue;
         }
-        // A lower valance, rubbing strip and a second intake below the grille.
+
         for (const auto& face : {front,back}) {
             face.strip(paint,0,wide,lip,lip+.03f,.104f,.069f,.024f,7,.096f);
             face.strip(classic ? kMetal : graphite,0,wide,lip-.049f,lip-.01f,.041f,.029f,.032f,7);
@@ -141,4 +141,4 @@ inline void fascia(MeshBuilder& m, const Shape& s, Model model, Surface paint, i
         }
     }
 }
-} // namespace gen::car_detail
+}

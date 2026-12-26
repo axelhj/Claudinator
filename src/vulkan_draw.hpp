@@ -64,4 +64,4 @@ static_assert(sizeof(glm::mat4) == 64);
 static_assert(sizeof(DrawUniforms::Std140_mat3) == 48);
 static_assert(std::is_standard_layout_v<DrawUniforms>);
 
-} // namespace vk
+}

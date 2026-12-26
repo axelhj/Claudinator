@@ -21,8 +21,8 @@ Farm followContour(const terrain::Island& land, Farm f) {
     const glm::dvec2 slope(land.ground(f.site + x) - land.ground(f.site - x),
                            land.ground(f.site + z) - land.ground(f.site - z));
     const double steepness = glm::length(slope) / (2.0 * reach);
-    // A river margin normally stays in grass or forage. Use the same
-    // catchment for the near crop geometry and the distant ground colour.
+
+
     f.riverside = !land.watershed().reachesNear(f.site).empty();
     f.curvature = 0.;
     if (steepness <= 0.016) return f;
@@ -48,14 +48,14 @@ Farm farm(std::uint64_t seed, int i, int j) {
     const double scale = glm::smoothstep(-.40, .40, noise::fbm(seed + 0xFA2E, f.site / 3300.0, 2));
     f.field = glm::mix(glm::dvec2(60, 46), glm::dvec2(235, 182), scale)
         * glm::dvec2(r.uniform(.83f, 1.15f), r.uniform(.81f, 1.16f));
-    // Give neighbouring farms a regional bias, while mixing holdings within each belt.
+
     Rng holding(rng::hash(seed,0xF13D,i,j));
     const double kind = holding.uniform()*.76 + scale*.24;
     if (kind < .19) {
         const double side = holding.uniform(35.f,69.f);
         f.field = {side,side*holding.uniform(.84f,1.28f)};
     } else if (kind > .71) {
-        // Long contour strips leave room for the farmyard and access lane in the central row.
+
         f.field = {holding.uniform(265.f,kind > .89 ? 520.f : 395.f),holding.uniform(85.f,172.f)};
     } else if (holding.chance(.32f)) {
         f.field = {holding.uniform(75.f,120.f),holding.uniform(125.f,215.f)};
@@ -87,15 +87,15 @@ Farm farmAt(const terrain::Island& land, glm::dvec2 p) {
     return followContour(land, farmAt(land.seed(), p));
 }
 
-// The neighbours on each side share the same surveyed boundary.
-// Keep the yard centred and vary the spacing beyond the first two lines.
+
+
 static double surveyLine(std::uint64_t seed, int axis, int line) {
     if (line==0 || line==1) return double(line);
     return line + Rng(rng::hash(seed,0xF137,axis,line)).uniform(-.235f,.235f);
 }
 
-// Shared survey lines on small level plots. On larger holdings the
-// neighbouring sites define oblique boundaries in contour coordinates.
+
+
 glm::dvec2 Farm::nucleus(glm::ivec2 id) const {
     const auto centre = glm::dvec2(id)+.5;
     if (surveyed()) {
@@ -172,7 +172,7 @@ bool Farm::contains(glm::ivec2 id, glm::dvec2 p) const {
 
 Crop cropOf(const Farm& f, glm::ivec2 field) {
     if (field == glm::ivec2(0)) return Crop::Pasture;                 
-    // Grow crops in neighbouring blocks with occasional individual rotations.
+
     const auto block = glm::ivec2(glm::floor(glm::dvec2(field)/glm::dvec2(2.,3.)));
     const auto key = f.surveyed() && rng::hash(f.seed,field.x,field.y)%4 != 0 ? block : field;
     Rng r(rng::hash(f.seed, key.x, key.y));

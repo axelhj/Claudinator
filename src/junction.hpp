@@ -11,8 +11,8 @@
 
 namespace town {
 
-// Junctions are snapped to a centimetre. A region can extend beyond
-// 2^31 centimetres in either direction, so keep both signed coordinates.
+
+
 struct JunctionKey {
     std::int64_t x, z;
     explicit JunctionKey(glm::dvec2 p) : x(std::llround(p.x * 100.)), z(std::llround(p.y * 100.)) {}
@@ -27,4 +27,4 @@ template<class T>
 using JunctionMap = std::unordered_map<JunctionKey, T, JunctionHash>;
 using JunctionSet = std::unordered_set<JunctionKey, JunctionHash>;
 
-} // namespace town
+}

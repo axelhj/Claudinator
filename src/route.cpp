@@ -156,8 +156,8 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         g.height[std::size_t(e)] = island.height(g.at(e)), g.extra[std::size_t(e)] = 0.0;
     }
 
-    // Most explored nodes never enter the final route. Validate the winning path first.
-    // A full constrained search bounds the number of retries on rough terrain.
+
+
     std::vector<bool> validated(n);
     validated[std::size_t(start)] = validated[std::size_t(goal)] = true;
     const auto search = [&](bool validateFrontier) -> std::vector<int> {
@@ -165,8 +165,8 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         std::vector<int> from(n, -1);
         using Open = std::pair<double, int>;
         std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
-        // The tight lower bound for an eight-connected grid avoids exploring a wide
-        // corridor on diagonal routes. Terrain and slope penalties are non-negative.
+
+
         const auto remaining = [&](int i) {
             const int dx = std::abs(i % g.nx - goal % g.nx), dy = std::abs(i / g.nx - goal / g.nx);
             return kRoutePitch * (std::max(dx, dy) + (std::sqrt(2.0) - 1.0) * std::min(dx, dy));
@@ -209,8 +209,8 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         return path;
     };
     auto nodes = search(false);
-    // Reject only the rough vertices on each proposed route. Usually the
-    // next valley works and we avoid four extra terrain samples per grid node.
+
+
     for (int attempt = 0; !nodes.empty(); ++attempt) {
         bool retry = false;
         for (const int node : nodes) {

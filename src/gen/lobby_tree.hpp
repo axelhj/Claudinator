@@ -31,4 +31,4 @@ inline void lobbyTree(MeshBuilder& m, glm::vec3 base, std::uint64_t seed) {
     }
 }
 
-} // namespace gen
+}

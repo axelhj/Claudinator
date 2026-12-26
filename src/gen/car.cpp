@@ -58,8 +58,8 @@ static Shape bodyDimensions(Model m) {
 
 Shape shapeOf(Model m) {
     auto s = bodyDimensions(m);
-    // Limit the glass band independently of the cargo box and the chassis.
-    if (m == Model::BoxVan) s.roof = 2.01f; // Driver sits directly above the front wheel arch.
+
+    if (m == Model::BoxVan) s.roof = 2.01f;
     else if (m == Model::Van) s.roof = s.belt + .76f;
     else if (m == Model::Pickup) s.roof = s.belt + .68f;
     else if (m == Model::Suv) s.roof = s.belt + .61f;
@@ -68,7 +68,7 @@ Shape shapeOf(Model m) {
     return s;
 }
 
-} // namespace car_detail
+}
 
 namespace {
 
@@ -239,7 +239,7 @@ CarCabin carCabin(Model model) {
     const bool van = model == Model::Van || model == Model::BoxVan;
     const float z = c.frontBack + (van ? 0.26f : 0.20f);
     const float seat = c.seatTop + (van ? 0.035f : 0.0f);
-    // Measure above the seated head. In the box van the backrest borders the cargo body.
+
     const float behind = van ? 0.14f : 0.25f;
     const float roof = std::min({sectionAt(s, z - behind).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
     return {{c.seatX, seat, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - seat - 0.09f};
@@ -272,8 +272,8 @@ static float heightOf(Model m, const Shape& s) {
     return top;
 }
 
-// A taller greenhouse adds little mass. Keep the sprung mass distribution
-// tied to the chassis while bounds and the collision hull follow the glass.
+
+
 float carInertiaHeight(Model m) { return heightOf(m, bodyDimensions(m)); }
 
 glm::vec3 carHalfExtents(Model m) {

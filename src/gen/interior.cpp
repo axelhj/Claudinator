@@ -25,8 +25,8 @@ Surface floorFinish(const InteriorPlan& plan) {
 Rect paneRect(const InteriorFloor& f, float edge, Repeat bays, int face, int bay, bool broken = false) {
     const float a = edge + bays.step * float(bay);
     auto spec = windowAt(f.facade, f.storey, bay, bays.count, face == 0);
-    // Only the shattered opening needs jump clearance. French balconies
-    // have their own openings, which never used the generic height limits.
+
+
     if (broken && !spec.door && !f.facade.frenchBalconies) {
         spec.sill = std::min(spec.sill, .34f);
         spec.height = std::max(spec.height, 2.92f - spec.sill);
@@ -152,7 +152,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
     if (p.hall) {
         buildHall(p, block);
         if (!p.hall->workshop) {
-            // The loading hall has a separate, full-height service stair.
+
             const auto bounds = p.hall->bounds;
             const auto s = hallStairs(bounds);
             const float h = p.hall->height;
@@ -185,7 +185,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;
         const float y0 = i == 0 ? p.door.y : f.base, y1 = f.top - .16f;
         const Footprint area{{x0, z0}, {x1, z1}};
-        // One slab serves as both finished floor and ceiling, with a common stair cut.
+
         const auto sameBounds = [&](std::size_t j) {
             return p.floors[j].bounds.min == f.bounds.min && p.floors[j].bounds.max == f.bounds.max;
         };

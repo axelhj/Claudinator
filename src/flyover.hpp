@@ -108,8 +108,8 @@ inline FlyoverPath flyoverPath(const town::Plan& plan, std::string_view view, bo
             return glm::vec3(float(point.position.x),
                              float(std::max(point.surface, land.ground(point.position)) + 95.0), float(point.position.y));
         };
-        // Each watershed contains independent rivers. Never fly straight from
-        // the mouth of one channel to the headwaters of a different basin.
+
+
         const auto network=land.watershed().reaches();
         std::size_t end=0;
         while (end<network.size() && network[end].kind==terrain::Watercourse::River &&

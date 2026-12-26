@@ -69,8 +69,8 @@ double Road::gradeAt(double s) const {
         return pin.y * (1.0 - t * t * (3.0 - 2.0 * t));
     };
     const double gap = (b != pins.end() && b != pins.begin()) ? b->x - (b - 1)->x : 1e18;
-    // Where two junction easements overlap, fit one ramp directly
-    // between their actual elevations. Separate dips double the slope.
+
+
     if (gap > 1e-6 && gap < 500. && !std::any_of(grade->spans.begin(), grade->spans.end(),
             [&](const Viaduct& v) { return v.s0 < b->x && v.s1 > (b-1)->x; })) {
         const auto a = *(b - 1);
@@ -105,8 +105,8 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
     const int w = int(std::round(kSmooth / kGradeStep));
     std::vector<double> g = window(window(raw, w, true), w, false);
 
-    // A bridge sets a minimum height, even on a bend in steep terrain.
-    // Fit its approaches with the rest of the profile so neither end jumps.
+
+
     for (const auto& bridge : r.grade->spans) {
         for (int i = int(bridge.s0 / kGradeStep); i < n && i * kGradeStep <= bridge.s1; ++i) {
             double& y = g[std::size_t(i)];
@@ -121,7 +121,7 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
     for (const auto& pin : junctions) {
         const double s = at[pin.vertex];
         const double pull = roadHeight(island, r.pts[pin.vertex]) - profile.baseHeight(s);
-        // Preserve the designed clearance and allow for the approach crossing the terrain at an angle.
+
         const double allowance = std::clamp(-0.35 * pull, 0.0, kMaxJunctionAllowance);
         profile.pins.push_back({s, pin.preserveClearance ? std::max(allowance, pull) : pull});
     }
@@ -152,7 +152,7 @@ void CutRun::build(const terrain::Island& land) {
     const auto& road = *source;
     double arc = startArc;
     cuts.batter = 1.65;
-    // Allow for terrain triangles spanning the shoulder even at the coarse cell LOD.
+
     const float width = float(road.halfCorridor() + 16.0);
     const auto append = [&](glm::dvec2 point, double height) {
         cuts.pts.push_back(point);
@@ -222,11 +222,11 @@ struct RoadEarthworks {
     }
 };
 
-} // namespace
+}
 
 terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
-    // Capture pre-cut terrain. A ground query while computing a grade must
-    // never recurse into the live island's cut index.
+
+
     auto data = std::make_shared<RoadEarthworks>(RoadEarthworks{land, {}});
     constexpr double reach = terrain::Cut::kReach;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
@@ -237,7 +237,7 @@ terrain::Cut roadCuts(const RoadNet& net, const terrain::Island& land) {
         std::vector<glm::dvec2> decks;
         for (const auto& span : net.viaducts)
             if (span.road == i) decks.emplace_back(span.s0, span.s1);
-        // Keep original vertices and arc lengths so adjacent runs agree at the seam.
+
         double arc = 0.;
         for (std::size_t k = 1; k < road.pts.size();) {
             auto run = std::make_shared<CutRun>();
@@ -302,8 +302,8 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
             if (std::any_of(spans.begin(), spans.end(), [&](const Viaduct& v) { return v.over(arc); })) continue;
             const bool endpoint = k == 0 || k + 1 == r.pts.size();
             const auto& at = roadsAt.at(key(r.pts[k]));
-            // The through road sets the junction level. Pulling it to the centreline
-            // terrain can bury its pavement and the approaches that follow its grade.
+
+
             if (endpoint || at.count >= 2) r.grade->junctions.push_back({k, !endpoint && at.narrowestGraded < r.width});
         }
     }

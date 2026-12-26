@@ -11,7 +11,7 @@ class Context;
 
 class SceneTarget {
 public:
-    // The device must outlive the target. Synchronize before destroying it.
+
     static std::unique_ptr<SceneTarget> create(const Context& context, VkExtent2D extent, bool captureDepth = false,
                                                VkFormat preferredColor = VK_FORMAT_B10G11R11_UFLOAT_PACK32);
     ~SceneTarget();
@@ -51,4 +51,4 @@ private:
     VkFramebuffer framebuffer_ = VK_NULL_HANDLE;
 };
 
-} // namespace vk
+}

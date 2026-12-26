@@ -21,8 +21,8 @@
 namespace world {
 namespace {
 
-// Ground the silhouettes on the triangles actually drawn by the far tile.
-// The full-resolution ground can differ by tens of metres in the foothills.
+
+
 std::optional<float> skylineBase(const gen::TerrainSurface& surface, glm::dvec2 p) {
     const auto cell = glm::ivec2(p/surface.step);
     if (cell.x<0 || cell.y<0 || cell.x>=surface.n || cell.y>=surface.n) return {};
@@ -87,8 +87,8 @@ void addMetroMasses(std::vector<Vertex>& out, const town::Plan& plan, const FarT
         const bool secondary=district->use==town::District::Downtown && town::layoutAt(city.centre)!=district->cell;
         const int rows = skylineRows(district->use);
         const auto salt = rng::hash(plan.seed(),0xC17A,district->cell.x,district->cell.y);
-        // Keep the same blocks at both distances. Below 60 km show groups
-        // of roofs sharing one bearing along each residential street.
+
+
         for (int i=0; i<rows*rows; ++i) {
             Rng placement(rng::hash(salt,i));
             auto type = skylineType(district->use,i);
@@ -169,7 +169,7 @@ glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pi
 std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
     std::vector<Vertex> out;
     const double size = kFarTile[std::size_t(t.level)], step = size / kFarQuads;
-    // Spend geometry on regional ridgelines while keeping land-use sampling at its usual pitch.
+
     int quads = kFarQuads;
     if (t.level <= 1) {
         const auto& land = plan.island();
@@ -182,7 +182,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             for (int i = 0; i < 3 && !highland; ++i)
                 highland = land.ground(lo + glm::dvec2(i, j) * (size * .5)) > 450.0;
         if (highland) quads *= alpine ? 4 : 2;
-        // Refine the valley instead of lifting a water sheet onto the hills.
+
         if (quads < kFarQuads * 4) {
             for (const auto& r : land.watershed().reaches()) {
                 const double margin = r.from.halfWidth + 100.;
@@ -255,7 +255,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             const glm::ivec2 block = first + glm::ivec2(x, z);
             const bool urban = gen::hasLayoutBuildings(plan, block);
             const auto country = !urban && t.level == 0 ? plan.layout(block) : nullptr;
-            // Regional tiles use district silhouettes. Only the local tile needs its street layout.
+
             if (t.level == 1 && urban && plan.metro().tile(block)) continue;
             constexpr int side = town::kCellsPerLayoutSide;
             for (int cz = 0; cz < side; ++cz)

@@ -51,4 +51,4 @@ void UploadBuffer::write(std::span<const std::byte> bytes, VkDeviceSize offset) 
     std::memcpy(mapped_ + offset, bytes.data(), bytes.size());
 }
 
-} // namespace vk
+}

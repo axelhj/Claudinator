@@ -166,8 +166,8 @@ double Viaduct::top(double s, double ground) const {
     const double e = ease(s);
     if (e <= 0.0) return ground;
     const double base = glm::mix(h0, h1, std::clamp((s - s0) / (s1 - s0), 0.0, 1.0));
-    // River ramps follow the line through their two surveyed feet. The
-    // river bed underneath can be tens of metres lower than this line.
+
+
     return (river ? base : glm::mix(ground, base, e)) + rise * e;
 }
 

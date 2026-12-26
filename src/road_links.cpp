@@ -51,8 +51,8 @@ bool nodeOne(Road& a, Road& b, const Skip& skip) {
             bool changed = false;
             for (auto [r, k, q0, q1] : {std::tuple{&a, ka, a0, a1}, std::tuple{&b, kb, b0, b1}}) {
                 if (at == q0 || at == q1) continue;
-                // Snapping onto the previous vertex can leave a tiny out-and-back
-                // loop. Collapse its tip instead of adding a duplicate junction.
+
+
                 if (k >= 2 && r->pts[k-2] == at && glm::distance(at,q0) < kSnap) {
                     r->pts.erase(r->pts.begin() + std::ptrdiff_t(k-1));
                     changed = true;
@@ -157,7 +157,7 @@ void nodeCrossings(RoadNet& net, bool startsWithRing) {
         for (std::size_t j = 0; j < roads.size(); ++j)
             if (j != i && !(roads[j].hood < 0 && j >= first && j < i)) node(i, j);
     }
-    // A snapped approach can move the end of a loop across a neighbouring street.
+
     for (const auto& [hood, group] : local)
         for (const auto i : group)
             for (const auto j : group) if (j > i) node(i, j);
@@ -210,8 +210,8 @@ bool linkIsolatedTowns(RoadNet& net, const terrain::Island& land, const std::vec
         std::stable_sort(targets.begin(), targets.end(), nearer);
         targets.resize(std::min(std::size_t(4), targets.size()));
 
-        // Try the through roads as well as settlement centres. Split the chosen
-        // road at the actual junction so routing can use the new connection.
+
+
         std::vector<Join> corridors;
         for (std::size_t i = 0; i < parent.size(); ++i) {
             const Road& road = net.roads[i];
@@ -304,7 +304,7 @@ void linkAirfields(RoadNet& net, const terrain::Island& land, const std::vector<
             return true;
         };
         bool linked = false;
-        // The grade fitter can level short, dry rises on approaches that have no gentle alignment.
+
         for (const double slope : {0.12, 0.18, 0.29}) {
             for (const Join& j : joins) {
                 auto& pts = net.roads[j.road].pts;

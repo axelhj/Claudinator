@@ -31,7 +31,7 @@ void road(phys::World &world) {
                        {512, 0, -512},  {-512, 0, 512}, {512, 0, 512}};
     world.addStatic(floor);
 }
-} // namespace
+}
 TEST_CASE("traffic long lanes index middle cells and sample local arcs") {
     const auto lane = longLane(0);
     const auto cells = traffic::laneCells(lane);

@@ -8,9 +8,9 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     float gpuMs = 0.0f;
     for (float pass : b.stats.gpuMs) gpuMs += pass;
     b.trees.sample(std::min(cpuMs + gpuMs, 250.0f), std::min(seconds, .25f));
-    // Keep shadow coverage fixed as the scene draw-distance budget changes.
+
     b.drawDistance.sample(seconds);
-    // A budget change can otherwise retire every cell in a 1.5 km ring at once.
+
     const float step = std::min(seconds, .1f) * .085f;
     b.distanceScale += std::clamp(b.drawDistance.scale() - b.distanceScale, -step, step);
     b.vegetationScale += std::clamp(b.distanceScale - b.vegetationScale, -step, step);
@@ -20,7 +20,7 @@ namespace {
 MeshDraw upload(const pack::Mesh& mesh, glm::dvec3 origin, int lod) {
     return {origin, cull::bounds(mesh.vertices), vk::PackedMesh::create(appGraphicsContext(), mesh), lod};
 }
-} // namespace
+}
 
 void Renderer::uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible) {
     std::erase_if(backend_->pending, [&](const auto& pending) { return pending.cell == cell; });

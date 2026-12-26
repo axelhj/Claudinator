@@ -95,7 +95,7 @@ private:
     void torso() {
         std::vector<SkinBuilder::Station> st;
         for (const Profile& p : female_ ? kFemaleTorso : kMaleTorso) {
-            // Gathered material above the waistband.
+
             if (p.y==.58f && look_.bottom!=Bottom::Skirt && look_.top!=Top::Dress) for (float f : {.551f,.565f}) {
                 const auto q=profile(f);
                 st.push_back({{0,f*h_,q.z},q.rx+.014f,q.rz+.014f,torsoBind(f*h_)});
@@ -321,8 +321,8 @@ private:
         const bool dress = look_.top == Top::Dress;
         const float knee = j_[bone::LowerLegL].y / h_;
         const float hem = dress ? knee + 0.02f : knee + 0.06f;
-        // Follow each advancing thigh independently and blend across the
-        // centre pleat. The waistband follows the torso above the hips.
+
+
         b_.surface([&](float u,float v) {
             const float f=glm::mix(.583f,hem,v), t=6.2831853f*u;
             const Profile p=profile(std::max(f,.5f));

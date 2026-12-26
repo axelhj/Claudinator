@@ -6,8 +6,8 @@
 
 namespace town {
 
-// The two continental masses are on opposite sides of the home coast.
-// Blend the sky over open sea. City identity is fixed at the metro centre.
+
+
 inline float mediterraneanSun(const Plan& plan,glm::dvec2 at) {
     if (!plan.frame().home()) return 0.f;
     const auto& land=plan.island();
@@ -21,16 +21,16 @@ inline dayclock::Light regionalLight(const Plan& plan,glm::dvec3 eye,double t) {
     return light;
 }
 
-// Group adjacent neighbourhoods rather than drawing a new style per plot.
-// Keep the big venues in the city centre, a single pair per metro.
+
+
 inline void iberianQuarter(Neighbourhood& h,const Metro& city,glm::ivec2 cell,int x,int z,std::uint64_t salt) {
     if (h.zone!=grid::Zone::Downtown) return;
     if (salt&1u) std::swap(x,z);
     if (salt&2u) x=3-x;
     if (salt&4u) z=3-z;
     const bool core=layoutAt(city.centre)==cell;
-    // A satellite centre has a business district around its own transit
-    // corridor. Keep the low historic blocks and the stadium at the main hub.
+
+
     if (!core && std::any_of(city.centres.begin(),city.centres.end(),[&](auto p) { return layoutAt(p)==cell; })) {
         const int boulevard=city.population>=1000000 ? 1 : 2;
         h.avenue=x==0 || z==3 || (boulevard==2 && x==3);
@@ -51,4 +51,4 @@ inline void iberianQuarter(Neighbourhood& h,const Metro& city,glm::ivec2 cell,in
     else if ((x+2*z+salt)%7==0) h.site=PublicSite::Plaza;
 }
 
-} // namespace town
+}

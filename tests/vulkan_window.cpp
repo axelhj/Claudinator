@@ -63,7 +63,7 @@ std::vector<std::uint32_t> compile(vk::ShaderStage stage, const std::string& nam
     return words;
 }
 
-} // namespace
+}
 
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load);
 
@@ -180,7 +180,7 @@ void main() { color = vec4(uTint, 1.0); }
             throw std::runtime_error("Vulkan screenshot is missing the triangle, background or uploaded UI texture colors");
         }
 
-        // An exception from a pass must leave no active render encoder at teardown.
+
         struct RecordingFailed {};
         bool propagated = false;
         try {

@@ -141,7 +141,7 @@ const uint kShopNames[256] = uint[](
     25u, 18u, 35u, 35u, 10u, 37u, 37u, 37u, 22u, 10u, 27u, 20u, 14u, 29u, 37u, 37u, 29u, 10u, 18u, 21u, 24u, 27u, 37u, 37u,
     11u, 10u, 27u, 37u, 37u, 37u, 37u, 37u, 16u, 27u, 24u, 12u, 14u, 27u, 34u, 37u, 28u, 17u, 24u, 14u, 28u, 37u, 37u, 37u,
     11u, 10u, 23u, 20u, 37u, 37u, 37u, 37u,
-    // Spanish storefronts, same 8-glyph format.
+
     17u, 24u, 27u, 23u, 24u, 37u, 37u, 37u,
     29u, 10u, 25u, 10u, 28u, 37u, 37u, 37u,
     21u, 18u, 11u, 27u, 24u, 28u, 37u, 37u,

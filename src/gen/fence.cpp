@@ -44,7 +44,7 @@ Frame segmentFrame(glm::vec3 a, glm::vec3 b, bool followSlope) {
 }
 
                                                                                               
-// Loft the trimmed core along the slope. Leaf cards break up the outline at walking distance.
+
 void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpec& s, int k, int lod) {
     Rng r(rng::hash(s.seed,k,0xED6E));
     const auto style = rng::hash(s.seed,0x5E7) % 3;
@@ -68,7 +68,7 @@ void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpe
             m.tri(f.at(x,-.32f,0),point(i+end,x),point(i+1-end,x),{.5f,0},profile[i+end],profile[i+1-end]);
         }
     }
-    // Overlapping leaf shells follow the clipped core across both detail levels.
+
     const int clumps=std::max(1,int(std::round(length/.81f)));
     for (int j=0;j<clumps;++j) {
         const float x=length*(j+r.uniform(.36f,.64f))/clumps;
@@ -78,7 +78,7 @@ void hedge(MeshBuilder& m, const Frame& f, float length, float h, const FenceSpe
         plant::shell(m.vertices(),c,radii,0,.24f,r,f.at(x,h*.32f,0),{Material::Leaves,shade,plant::kLeafShell});
     }
     if (lod) return;
-    // Stagger the shoots over the shoulders, with a warmer flush at the tips.
+
     const int shoots=4+int(style);
     for (int j=0; j<shoots; ++j) {
         const float x = length*(j+.5f)/shoots;

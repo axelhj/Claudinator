@@ -16,7 +16,7 @@ class Swapchain;
 
 class TonemapPass {
 public:
-    // Recreate when the scene view or swapchain render pass changes.
+
     static std::unique_ptr<TonemapPass> create(const Context& context, const SceneTarget& scene,
                                                const Swapchain& swapchain, const ShaderLoader& load);
     ~TonemapPass();
@@ -40,4 +40,4 @@ private:
     std::unique_ptr<GraphicsPipeline> pipeline_;
 };
 
-} // namespace vk
+}

@@ -12,8 +12,8 @@ namespace sea {
 inline constexpr int kSwellCount = 4;
 inline constexpr int kOceanLevels = 8, kOceanSide = 32;
 
-// XY is the ring centre in render coordinates, ZW the inner hole offset
-// in cells. A fine ring always ends on nodes of its coarser neighbour.
+
+
 inline std::array<glm::vec4, kOceanLevels> oceanGrid(glm::dvec2 origin, glm::vec2 eye) {
     std::array<glm::vec4, kOceanLevels> rings{};
     glm::dvec2 inner{};

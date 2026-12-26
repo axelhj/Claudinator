@@ -41,8 +41,8 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
         return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
-    // The highway ribbon keeps its physical elevation through every cell handoff.
-    // Keep its terrain samples stable too so coarse slopes cannot bridge over the cut.
+
+
     const int groundLod = city && city->nearHighway() ? 0 : lod;
     const int quads = riverBank ? (groundLod <= 1 ? 64 : 32) : terrainQuads(groundLod);
     addTerrainPatch(out, island, origin, size, quads, skirtDepth(lod), lod > 0 ? 4.0 : 0.0, city, true,
@@ -67,7 +67,7 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             if (i >= 1 && j >= 1 && i <= n + 1 && j <= n + 1) top = std::max(top, g);
         }
     if (top < -kTerrainSkipDepth) return;
-    // Refined regional tiles share the coarse edge polyline with their neighbours.
+
     if (edgeStride > 1) {
         const auto edge = [&](int side, int k) -> double& {
             const int i = side < 2 ? k : (side == 2 ? 0 : n);

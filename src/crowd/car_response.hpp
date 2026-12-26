@@ -15,8 +15,8 @@ struct CarTarget {
 };
 class CarResponse {
   public:
-    // Route around the inflated body in car space. Stay committed to the chosen end
-    // while passing the passenger side, even if the car turns slightly.
+
+
     glm::vec2 approach(const CarTarget& car, glm::vec3 actor) {
         const auto half = gen::carHalfExtents(car.model);
         const auto local = glm::transpose(glm::mat3(car.body)) * (actor - glm::vec3(car.body[3]));
@@ -102,4 +102,4 @@ struct CarInteraction {
     float door = 0;
     std::optional<boarding::Person> driver, exit;
 };
-} // namespace crowd
+}

@@ -150,8 +150,8 @@ TEST_CASE("missions: 5 x 15 per seed, deterministic, on connected roads, round t
     const auto& roads = plan.roads().roads;
     const std::vector<int> connected = connectedRoads(plan.roads());
     std::size_t here = 0;                                                  
-    // Mission routes stay on the home network. Overseas streets may instead
-    // connect to a local airport and cannot be reached in the mission car.
+
+
     town::RoadComponents networks(plan.roads());
     std::set<std::size_t> airports;
     for (const auto& a : plan.airfields())

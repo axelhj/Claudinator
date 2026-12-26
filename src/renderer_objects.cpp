@@ -21,7 +21,7 @@ glm::mat4 cleanJoint(glm::mat4 joint) {
     return joint;
 }
 
-} // namespace
+}
 
 void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft,
                            const std::vector<TrainDraw>& trains, const std::vector<BoatDraw>& boats,

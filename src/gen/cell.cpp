@@ -176,7 +176,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         mix.weight = plan.cityPlan().buildings(use, plot.zone, mix.weight);
         float density = plan.cityPlan().density(use, plot.zone, mix.build * nb.density / .85f);
         if (plan.showcase() == town::Showcase::None) {
-            // Share occupancy and building preferences over several adjacent blocks.
+
             const float patch = float(noise::fbm(rng::hash(plan.seed(),0xB10C),plot.centre/310.,3));
             const auto* tile = plan.metro().tile(town::layoutAt(plot.centre));
             const auto& towns = plan.towns();
@@ -189,8 +189,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             const float edge = float(glm::smoothstep(.24,1.08,distance));
             density *= std::clamp(1.09f-.30f*edge+patch*(city ? .35f : .76f),.38f,1.32f);
             if (district==town::District::Suburb) {
-                // Apartment courts cluster closer to town. Outer subdivisions
-                // keep near-continuous frontages of detached houses.
+
+
                 mix.weight[std::size_t(BuildingType::Loft)] *=
                     glm::mix(.3f,2.4f,glm::smoothstep(-.05f,.28f,patch))*(1.f-.52f*edge);
                 if (nb.density>1.f) density=std::max(density,.88f);
@@ -222,7 +222,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             if (city && plot.size.x>=42. && plot.size.y>=36. &&
                 mix.weight[std::size_t(BuildingType::HighRise)]>.08f) p.type=BuildingType::HighRise;
         }
-        // Keep shallow or narrow infill parcels for low and mid-rise buildings.
+
         if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
             p.type = BuildingType::Office;
         if (nb.oldTown || (nb.avenue && plot.size.x<34.)) p.type=BuildingType::Loft;
@@ -338,7 +338,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
                       bool simplified, bool skylineOnly) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
-    // A tower disappearing at the edge of a crowded cell changes the skyline.
+
     const std::size_t towers = std::count_if(placements.begin(), placements.end(),
         [](const Placement& p) { return p.type == BuildingType::HighRise; });
     const std::size_t limit = std::max<std::size_t>(skylineOnly ? 5 : 16, towers);

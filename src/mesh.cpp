@@ -299,7 +299,7 @@ void MeshBuilder::cone(glm::vec3 base, float r, float h, int segments, bool cap)
 }
 
 void MeshBuilder::trimBand(glm::vec2 min, glm::vec2 max, float y0, float y1, float depth) {
-    // Only the projecting perimeter is trim. A full box would cap stairwells and atriums.
+
     const glm::vec2 c = (min + max) * .5f, h = (max - min) * .5f;
     const float y = (y0 + y1) * .5f, half = (y1 - y0) * .5f, d = depth * .5f;
     for (const float side : {-1.f, 1.f}) {

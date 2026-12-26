@@ -175,8 +175,8 @@ TEST_CASE("road meshes: no holes where pavements meet (junctions downtown, cul-d
                 if (glm::distance(a, p) < 32.0)
                     for (const auto b : other.pts) incident = incident || glm::distance(a, b) < 1e-6;
             if (incident) continue;
-            // Whole walk strips stop at midpoint clearance sw+0.8; add half-width
-            // and the half-metre run-sampling error to bound their Ground buffer.
+
+
             const double clearance = self.sidewalk * 1.5 + 0.8 + 0.5;
             for (std::size_t k = 1; k < other.pts.size(); ++k)
                 if (town::segmentDistance(p, other.pts[k-1], other.pts[k]) < other.width * 0.5 + clearance) return true;

@@ -14,8 +14,8 @@ namespace town {
 namespace {
 using Point = glm::dvec2;
 
-// A 120 m routing grid would have billions of nodes here. Search a coarse
-// corridor aligned with the two terminals, then fit a smooth alignment inside it.
+
+
 std::vector<Point> corridor(const terrain::Island& land, Point a, Point b) {
     const auto distance = glm::distance(a, b);
     const int count = std::max(3, int(std::ceil(distance / 22000.0)));
@@ -76,8 +76,8 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
     const auto& land = plan.island();
     auto way = corridor(land, a, b);
     if (way.empty()) return {};
-    // On broad plains the coarse path is often a straight line. Follow
-    // regional variations in relief, fading the deviation at the coast.
+
+
     const auto axis = glm::normalize(b - a);
     const Point lateral(-axis.y, axis.x);
     for (std::size_t i = 1; i + 1 < way.size(); ++i) {
@@ -95,8 +95,8 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
         smooth.push_back(b);
         way = std::move(smooth);
     }
-    // Bias the route towards low passes, limiting the lateral deflection
-    // so the curvature stays gentle at highway speeds.
+
+
     for (std::size_t i = 1; i + 1 < way.size(); ++i) {
         const auto d = way[i + 1] - way[i - 1];
         const Point n = glm::normalize(Point(-d.y, d.x));
@@ -135,7 +135,7 @@ std::vector<Point> alignment(const Plan& plan, Point a, Point b) {
 }
 
 void publish(RoadNet& net, const std::vector<Point>& points) {
-    // Limit lazy grading, traffic queries and cut generation to short runs.
+
     for (std::size_t i = 0; i + 1 < points.size(); i += 32) {
         const auto last = std::min(i + 32, points.size() - 1);
         Road road{RoadKind::Arterial, 12.0, 0.0, -1, false,
@@ -149,16 +149,16 @@ void publish(RoadNet& net, const std::vector<Point>& points) {
 void connectRemoteCities(const Plan& plan, RoadNet& net) {
     RoadComponents components(net);
     const auto& land = plan.island();
-    // Build a spanning tree per continent. An island without a land route
-    // retains its airport. Start and finish on real junction vertices.
+
+
     std::map<std::size_t, std::vector<Point>> terminals;
     for (const auto& city : plan.metro().metros())
         if (const auto root = components.rootAt(city.centre)) terminals[*root].push_back(city.centre);
     for (const auto& field : plan.airfields()) {
         if (field.town >= 0) continue;
         const auto root = components.rootAt(field.accessEnd());
-        // Include outlying regional airfields as waypoints too. The many
-        // small strips near the capital already have local access routes.
+
+
         if (root && (terminals.contains(*root) || glm::length(field.centre) > 800000.0))
             terminals[*root].push_back(field.accessEnd());
     }

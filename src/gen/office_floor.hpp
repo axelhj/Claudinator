@@ -37,7 +37,7 @@ inline bool sharedOffice(const InteriorPlan& p, int index) {
     const auto b = p.floors[index].bounds.inset(.31f);
     const auto core = officeCore(p, index);
     const float wing = std::max(core.min.x - b.min.x, b.max.x - core.max.x);
-    // Lease adjacent storeys together in some towers.
+
     return wing >= 6.1f && b.size().y >= 12.f && rng::hash(p.seed, index / 2, 0x715) % 10 < 6;
 }
 
@@ -67,7 +67,7 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
         box(x - 1.23f, x + 1.23f, z + .15f, z + .25f, h - .21f, h, style.panel);
         box(x - .89f, x + .89f, z + .19f, z + .23f, h - .24f, h - .21f, glow);
     }
-    // A continuous clear strip around the core joins the lift and both landings.
+
     const float wing = std::max(core.min.x - b.min.x, b.max.x - core.max.x);
     const float gap = shared ? 2.15f : std::clamp(wing - 2.44f, 1.22f, 1.55f);
     const float left = std::max(b.min.x, core.min.x - gap);
@@ -146,7 +146,7 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
                 panel(start, d, .08f, .48f, .55f, black);
                 panel(start, d, .08f, 2.28f, 2.35f, black);
             }
-            // Keep a cross aisle behind each doorway, including the chair backs.
+
             const float inset = closed ? 1.14f : .12f;
             const Footprint room{{lo + (side > 0 ? inset : 0), a + .18f},
                                  {hi - (side < 0 ? inset : 0), d - .18f}};
@@ -156,7 +156,7 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     for (float end : {-1.f, 1.f}) {
         const float a = end < 0 ? b.min.y : core.max.y + 2.42f;
         const float d = end < 0 ? core.min.y - 1.8f : b.max.y;
-        // The wing corridors continue all the way to the windows.
+
         if (d - a > 2.9f) {
             if (shared) {
                 const float cx = core.centre().x, z = (a + d) * .5f;
@@ -174,8 +174,8 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
             } else furnish(RoomUse::Work, {{core.min.x, a}, {core.max.x, d}});
         }
     }
-    // A separated lift and stair can span the whole floor without occupying
-    // the space between them. Fit complete desk bays into the remaining pockets.
+
+
     if (out.rooms.size() == 1 && !shared) {
         const auto free = [&](Footprint bay, Footprint obstacle) {
             return glm::any(glm::greaterThanEqual(bay.min, obstacle.max)) ||
@@ -193,4 +193,4 @@ void officeFloor(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     }
 }
 
-} // namespace gen
+}

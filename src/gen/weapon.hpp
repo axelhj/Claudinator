@@ -16,4 +16,4 @@ WeaponParts weaponParts(weapons::Id id);
 glm::mat4 barrelPose(const weapons::Draw& item);
 std::vector<Vertex> weaponTable();
 
-} // namespace gen
+}

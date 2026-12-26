@@ -37,7 +37,7 @@ private:
     VkShaderModule module_ = VK_NULL_HANDLE;
 };
 
-} // namespace
+}
 
 std::unique_ptr<GraphicsPipeline> GraphicsPipeline::create(VkDevice device, const PipelineInfo& info) {
     std::unique_ptr<GraphicsPipeline> pipeline(new GraphicsPipeline(device));
@@ -147,4 +147,4 @@ void GraphicsPipeline::bind(VkCommandBuffer commands, VkExtent2D extent) const {
     vkCmdSetScissor(commands, 0, 1, &scissor);
 }
 
-} // namespace vk
+}

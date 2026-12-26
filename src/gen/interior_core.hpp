@@ -19,8 +19,8 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
         const float x=s.centre().x, z=s.max.y;
         block({s.min.x,y0,s.min.y},{s.max.x,y1,z},plaster);
         if (detail) {
-            // Recessed twin doors between stone jambs. Keep controls and
-            // reveals on the lobby side of the solid collision column.
+
+
             for (float side : {-1.f,1.f}) {
                 const float a=x+.98f*side;
                 block({a-.25f,y0,z},{a+.25f,y1,z+.15f},trim,false);
@@ -82,11 +82,11 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
     const float top=steps.back().hi.y;
     if (p.switchback) {
         const float mid=(y0+top)*.5f, turn=b-1.19f, x=s.centre().x;
-        // The entire stair footprint is cut out of the slab. The spine
-        // inside that cut must reach the next floor, past the ceiling.
+
+
         block({x - .05f, y0, a}, {x + .05f, top, turn}, plaster);
         if (home && !p.enclosed) {
-            // Support the exposed half landing and return the rail around it.
+
             for (float post : {left+.055f,right-.055f}) {
                 block({post-.055f,y0,b-.11f},{post+.055f,mid-.18f,b},finish);
                 block({post-.045f,mid,turn},{post+.045f,mid+1.f,turn+.09f},finish,false);
@@ -104,4 +104,4 @@ void buildVerticalCore(MeshBuilder& m, const InteriorPlan& p, int floor, float y
         rail(x,p.reverse?b:a,p.reverse?a:b,y0,top);
 }
 
-} // namespace gen
+}

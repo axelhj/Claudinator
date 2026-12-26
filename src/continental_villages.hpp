@@ -28,7 +28,7 @@ inline bool continentalPathClear(const Plan& plan, const std::vector<glm::dvec2>
 }
 
 inline std::size_t mainlandBackbone(const RoadNet& net, RoadComponents& components) {
-    // The main city and the most extensive inland road network can be in separate components.
+
     std::vector<double> length(net.roads.size());
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const auto& road = net.roads[i];
@@ -76,7 +76,7 @@ inline void joinContinentalRoads(const Plan& plan, RoadNet& net) {
                         return glm::distance(j.from, candidate.from) + glm::distance(j.to, candidate.to) < 2800.0;
                     })) continue;
                 tried.push_back(candidate);
-                // Try shallow bends before allocating a search grid for a long connector.
+
                 std::vector<glm::dvec2> path;
                 const auto d = candidate.to - candidate.from;
                 const glm::dvec2 normal = glm::normalize(glm::dvec2(-d.y, d.x));
@@ -156,8 +156,8 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     neighbourhood.density = 0.76;
     neighbourhood.town = town;
     neighbourhood.village = true;
-    // Only the access route belongs to the regional graph. Its endpoint is
-    // also the first node of the street network when the player visits.
+
+
     const auto entry = site + glm::normalize(anchor - site) * std::min(neighbourhood.reach + 35., .8 * glm::distance(site, anchor));
     const auto penalty = [&](glm::dvec2 p) { return clear(p, 25.0) ? 0.0 : 1000.0; };
     auto spur = routeOverLand(land, anchor, entry, penalty, 0.10, kCountryWind);
@@ -182,8 +182,8 @@ inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neigh
     const auto& land = plan.island();
     for (const auto& field : plan.airfields()) {
         if (field.town >= 0) continue;
-        // The airport access road already ends at the gate. Use its outside node for
-        // all adjoining settlements, including islands with no overland route.
+
+
         const auto anchor = field.accessEnd();
         if (!continentalRoadClear(plan, anchor, 35.0)) continue;
         const auto base = layoutAt(anchor);

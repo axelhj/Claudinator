@@ -180,7 +180,7 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
     for (const auto end : {ca.outer, cb.outer})
         wall(c, end, outer, top(end) - kSkirtDepth, top(end), top(outer) - kSkirtDepth, top(outer), kerbCorner);
     const auto delta = lineCross(nA * kBank, dA, nB * kBank, dB);
-    // Keep the miter inside both cuts so the bank faces cannot fold across their straight neighbours.
+
     const auto room = [&](glm::dvec2 end, glm::dvec2 dir) {
         const double advance = glm::dot(delta, dir);
         return advance > 1e-6 ? std::max(0.0, glm::dot(end - outer, dir) - .02) / advance : 1.0;

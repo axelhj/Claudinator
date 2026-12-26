@@ -70,21 +70,21 @@ void industrialPlan(InteriorPlan& p, const BuildingParams& model) {
     const glm::vec3 opening = flex ? glm::vec3(p.door.x, 0, office.min.y)
         : glm::vec3(right ? office.max.x : office.min.x, 0, office.max.y - crossAisle);
     p.hall = IndustrialHall{hall, flex ? f.hallHeight : w.height, face, opening, flex};
-    // Keep the entire walk between the two doors clear. The return stair runs
-    // along the opposite wall, with both landings at the back of the office.
+
+
     p.stairs = annexStairs(office, flex, right, crossAisle);
     p.roofParapet = .8f;
     p.enclosed = p.switchback = true;
 }
 
-} // namespace
+}
 
 Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSection>& sections, bool& returning) {
-    // Core planning needs only the footprints and number of occupied levels.
+
     InteriorPlan plan{};
     plan.seed = tower.seed;
     plan.use = InteriorUse::Tower;
-    // Only the first three levels and the smallest footprint are queried.
+
     plan.floors.reserve(4);
     for (const auto& section : sections)
         for (int i = 0; i < section.facade.floors && plan.floors.size() < 3; ++i)
@@ -143,4 +143,4 @@ std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrig
     return out;
 }
 
-} // namespace gen
+}

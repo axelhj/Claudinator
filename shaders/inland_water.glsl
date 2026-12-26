@@ -17,7 +17,7 @@
         vec3 bed = shallow * mix(0.86, 1.14, terrainNoise(p / 1.8, fp / 1.8));
         vec3 body = river > 0.5 ? mix(deep, bed, exp(-1.2 * path)) : mix(shallow, deep, smoothstep(0.0, 12.0, vUv.x));
         if (pool) {
-            // Light through two interfering wave trains over blue mosaic tile.
+
             vec2 tile = p*3.0 + vec2(a,b)*.24;
             vec2 line = abs(fract(tile+.5)-.5);
             float joint = (1.-smoothstep(.012,.065+fp,min(line.x,line.y)))*(1.-smoothstep(.018,.11,fp));

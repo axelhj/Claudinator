@@ -11,8 +11,8 @@
 
 namespace gen {
 
-// A single swept mast with a swan neck. The diffuser keeps its full
-// outline at distance, even when the collar and cooling fins are omitted.
+
+
 static void streetLight(MeshBuilder& m,int lod) {
     constexpr Surface graphite{Material::TrimPaint,{.14f,.18f,.21f}};
     constexpr Surface rim{Material::Aluminum,{.38f,.43f,.46f}};
@@ -216,8 +216,8 @@ void placeProps(std::vector<Plant>& plants, const town::Plan& plan, grid::CellCo
         if (h < kMinPadGround) return;
         plants.push_back({m,{at.x,h,at.y},float(std::atan2(face.x,face.y)),kerb ? 1.12f : 1.f,glm::vec3(1.f)});
     };
-    // Work in distance along each street. Even a chain of short segments has
-    // regular lighting and alternating kerb furniture on the two sidewalks.
+
+
     for (const auto* road : roads) {
         const bool urban = road->sidewalk >= 1.;
         const double pitch = urban ? 14. : 74.;

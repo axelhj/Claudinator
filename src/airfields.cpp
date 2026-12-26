@@ -190,8 +190,8 @@ std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bo
     if (land.shore(centre) < 1800.0) return {};
     Rng random(rng::hash(land.seed(), 0xA721, cell.x, cell.y));
     const double heading = random.uniform(0.0f, float(kPi));
-    // Search near the actual island centre. Each island gets its own search, even if a
-    // neighbouring island crosses into the same band of map coordinates.
+
+
     for (int ring = 0; ring <= 6; ++ring)
         for (int z = -ring; z <= ring; ++z)
             for (int x = -ring; x <= ring; ++x) {
@@ -218,8 +218,8 @@ std::optional<Airfield> findIslandAirfield(const terrain::Island& land, grid::Bo
     return {};
 }
 
-// Limit the search cost by sampling each sector independently. The normal
-// airport access and village passes then serve these distant regions too.
+
+
 void distantAirfields(std::vector<Airfield>& out, terrain::Island& land, grid::Bounds bounds) {
     const auto inland = -land.beachDir();
     const glm::dvec2 across(-inland.y,inland.x);
@@ -241,7 +241,7 @@ void distantAirfields(std::vector<Airfield>& out, terrain::Island& land, grid::B
     }
 }
 
-} // namespace
+}
 
 std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands) {
     std::vector<Airfield> out;

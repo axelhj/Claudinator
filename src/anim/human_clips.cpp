@@ -84,8 +84,8 @@ Clip gaitClip(const Rig& rig, const Build& b, const Gait& g, const char* name) {
         const float phase = float(k % kKeys) / kKeys, c = std::cos(2.0f * kPi * phase);
         Poser p(rig, b);
                                                                                              
-        // Transfer weight over the planted foot. The chest absorbs the
-        // pelvic tilt and the gaze stays steady through the heel strike.
+
+
         const float a=2.f*kPi*phase, load=std::sin(a-.15f);
         const float roll=-.042f*load, beat=std::sin(2*a-.52f);
         p.hips({-g.sway*s*load,hipY[std::size_t(k%kKeys)]-rest,0.f},

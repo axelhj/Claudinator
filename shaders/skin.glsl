@@ -22,8 +22,8 @@ void skin(inout vec3 pos, inout vec3 normal, bool tyre) {
     pos = (m * vec4(pos, 1.0)).xyz;
     normal = normalize(mat3(m) * normal);
 #ifdef PBR_CHARACTER_SKIN
-    // Restore some thickness where a blended joint compresses and gather
-    // the cloth along the bend in both lighting and shadow passes.
+
+
     uint material = aNormalMaterial >> 24;
     if (material >= 22u && material <= 24u && aWeights.y > 0.0) {
         float bend = clamp(2.4 * (1.0 - dot(m[1].xyz, m[1].xyz)), 0.0, 1.0);

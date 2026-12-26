@@ -12,7 +12,7 @@ namespace gen {
                                                                                                   
                                                               
 struct Approach {
-    glm::vec3 start{0}; // Top of the flight in building coordinates.
+    glm::vec3 start{0};
     int count = 0;
     float rise = 0;
     LocalBox step(int i) const {
@@ -22,7 +22,7 @@ struct Approach {
     }
 };
 
-// Door and gate are offsets from the placement centre, in the plot frame.
+
 struct FrontWalk {
     glm::vec2 front{0, 1};
     glm::vec2 start{}, gate{};

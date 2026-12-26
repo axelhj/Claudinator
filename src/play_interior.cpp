@@ -113,7 +113,7 @@ void Play::updateInterior(const phys::PlayerInput& input) {
             const int floor = plan.floorAt(at.y);
             if (floor != interior_->floor) rebuildInterior(floor);
         } else if (glm::distance(at,plan.door) > 2.8f) {
-            // Wait for the whole capsule to clear the shell before restoring the solid building.
+
             const auto& b = plan.floors[std::size_t(plan.floorAt(at.y))].bounds;
             const glm::vec2 xz(at.x,at.z);
             if (glm::distance(xz,glm::clamp(xz,b.min,b.max)) > .85f || at.y < -.5f)

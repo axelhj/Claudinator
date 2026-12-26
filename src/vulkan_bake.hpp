@@ -27,7 +27,7 @@ public:
     VkExtent2D extent() const { return extent_; }
     void record(VkCommandBuffer commands,
                 const std::function<void(VkCommandBuffer, std::uint32_t)>& layerDraw) const;
-    // Single-layer, single-mip targets can avoid a pass when no draw starts it.
+
     bool recordSparse(VkCommandBuffer commands, bool clearIfEmpty,
                       const std::function<void(const std::function<void()>&)>& draw) const;
     void upload(VkCommandBuffer commands, VkBuffer source) const;
@@ -60,4 +60,4 @@ private:
 
 void submitImmediate(const Context& context, const std::function<void(VkCommandBuffer)>& record);
 
-} // namespace vk
+}

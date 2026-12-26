@@ -8,7 +8,7 @@ namespace phys {
 
 namespace {
 
-// Jolt combines the authored coefficient with the contacted body's friction by geometric mean.
+
 constexpr float kDryGrip = 2.45f;
 constexpr float kLooseGrip = 1.8f;
 constexpr float kFlatGrip = 0.5f;
@@ -16,14 +16,14 @@ constexpr std::pair<float, float> kSlipCurve[] = {
     {0.0f, 0.0f}, {5.0f, 1.0f}, {12.0f, 0.8f}, {30.0f, 0.55f}, {90.0f, 0.5f}
 };
 
-} // namespace
+}
 
 void Vehicle::configureTireFriction() {
     constraint_->SetCombineFriction([this](JPH::uint wheel, float& longitudinal, float& lateral,
                                           const JPH::Body& ground, const JPH::SubShapeID&) {
         const float budget = flat_[wheel] ? kFlatGrip : paved_ ? kDryGrip : kLooseGrip;
-        // The raw curve values become squared tangential coefficients after Jolt's blend.
-        // Scale both demands together so their resultant stays within the contact's grip budget.
+
+
         const float scale = std::sqrt(ground.GetFriction() / std::max(1.0f, (longitudinal + lateral) / budget));
         longitudinal = std::sqrt(longitudinal) * scale;
         lateral = std::sqrt(lateral) * scale;
@@ -48,7 +48,7 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
     auto& curve = wheelSettings_[wheel]->mLateralFriction;
     curve.Clear();
     for (const auto [deg, grip] : kSlipCurve) {
-        // Fade the added dry bite as a tire transitions into a sideways slide.
+
         const float dryBite = paved_ ? 1.0f - glm::smoothstep(5.0f, 30.0f, deg) : 0.0f;
         curve.AddPoint(deg, std::lerp(loosePeak, pavedPeak, dryBite) * scale * grip);
     }
@@ -69,4 +69,4 @@ void Vehicle::puncture(int wheel) {
     world_.bodies().ActivateBody(body_);
 }
 
-} // namespace phys
+}

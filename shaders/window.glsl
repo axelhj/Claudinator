@@ -130,14 +130,14 @@ vec3 interior(uint cls, uint room, Room r, vec3 p, vec3 dir, float lit, vec3 lam
                                                                                              
                                                                                              
                                                            
-// Floors use a section-local circuit, independent of world coordinates,
-// viewing distance, facade orientation and which geometry is resident.
+
+
 float floorLight(uint cls, uint tenant) {
     if (cls == kGlassShop) return 1.0;
     return step(windowRand(tenant, 1u), cls == kGlassHome ? .19 : .30);
 }
 
-// Blinds dim groups of adjacent bays without changing which floors are on.
+
 float bayTransmission(uint tenant, float bay, float width) {
     float dim = windowRand(tenant ^ uint(max(floor(bay * .5), 0.)) * 0x9E3779B9u, 24u);
     return mix(.52 + .48 * dim, .76, smoothstep(.5, 1.6, width));
@@ -214,8 +214,8 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
                                                                                              
                                                                                              
                                                                                    
-// Integrate each direction separately so an oblique view can lose
-// individual bays without losing the floor pattern. UVs count bays and rows.
+
+
 float paintedWindow(uint id, vec2 uv, out uint tenant, out vec3 tint, out float lit) {
     vec2 size = vec2(float((id >> 17) & 31u), float((id >> 12) & 31u)) / 31.;
     vec2 lo = vec2(.5 * (1. - size.x), float((id >> 8) & 15u) / 15.);
@@ -234,7 +234,7 @@ float paintedWindow(uint id, vec2 uv, out uint tenant, out vec3 tint, out float 
         bars = mix(bars, vec2(.048, .024), smoothstep(vec2(.12), vec2(.55), fw));
         c *= 1. - bars;
     }
-    // Filter into the neighbourhood only once a storey is subpixel.
+
     float expected = cls == kGlassShop ? 1. : cls == kGlassHome ? .19 : .30;
     lit = mix(lit, expected, smoothstep(.55, 1.7, fw.y));
     return c.x * c.y;

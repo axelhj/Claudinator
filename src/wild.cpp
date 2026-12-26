@@ -25,8 +25,8 @@ Land landAt(const terrain::Island& island, const RoadNet& roads, glm::dvec2 p) {
         land.cultivation = std::max(land.cultivation, 1.0 - glm::smoothstep(edge - 300.0, edge + 300.0, out));
     }
     const terrain::Sample t = island.sample(p);
-    // The distant lowlands use the same broad settlement pattern as the
-    // country roads. Far terrain can sample it without generating any roads.
+
+
     if (t.height < 160.0 && t.shore > 100.0 && glm::dot(p, p) > 80000.0 * 80000.0) {
         const double activity = noise::fbm(rng::hash(island.seed(), 0xC012), p / 16400.0, 3);
         const double soil = activity + 0.42 * noise::fbm(s + 4, p / 2850.0, 3);

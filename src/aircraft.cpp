@@ -308,10 +308,10 @@ void Aircraft::rotor() {
     }
     const bool settling = wheels_ > 0 && command <= .02f;
     if (settling) want = -1.65f;
-    // Blend from the vertical-speed controller to direct rotor thrust as the disk tilts over.
+
     constexpr float maxRotorAcceleration = 2.2f * kG;
     const float upright = std::max(0.0f, up.y);
-    // Keep forward cruise trim, but a sideways bank spends part of the lift on lateral acceleration.
+
     const glm::vec3 right = q * glm::vec3(1, 0, 0);
     const float bank = glm::smoothstep(.06f, .65f, std::abs(right.y));
     const float trim = std::lerp(std::max(.85f, upright), 1.0f, bank);
@@ -332,11 +332,11 @@ void Aircraft::rotor() {
     bi.AddForce(body_, toJolt(f));
     if (wheels_ > 0) return;
 
-    // Cyclic commands rotation about the body axes, including beyond a vertical bank.
+
     const float tilt = glm::smoothstep(.015f, .55f, 1.0f - upright);
     const float rate = std::lerp(.96f, 1.36f, tilt) * (in_.aerobatic ? 1.25f : 1.0f);
     glm::vec3 target(-in_.pitch * spec_.pitchRate * rate, -in_.rudder * spec_.yawRate, in_.roll * spec_.rollRate * rate);
-    // Lateral slip builds a small rolling moment until the pilot counters it.
+
     const float slip = glm::dot(vh, right);
     target.z -= std::clamp(slip * .012f, -.19f, .19f) * bank * upright;
     if (std::abs(in_.pitch) < .01f && std::abs(in_.roll) < .01f) {

@@ -127,8 +127,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                         
                                                                                                 
     float n4 = terrainNoise(r4 * world / 25.0 + 17.0, noiseSpan / 25.0);
-    // Exposed rock follows long ridges and escarpments. Small colour noise
-    // should not switch entire patches of the hillside between grass and stone.
+
+
     float mountain = smoothstep(90., 430., h);
     float threshold = mix(.33, .235, mountain) + mix(.22, .052, mountain) * (n4-.5) + .05*wobble;
     float transition = .055 + .085*mountain;
@@ -260,8 +260,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         vec3 rn = normalize(geomN + w.x * vec3(0.0, tx.y, tx.x) + w.y * vec3(ty.x, 0.0, ty.y) +
                             w.z * vec3(tz.x, tz.y, 0.0));
         float ao = w.x * dx.b + w.y * dy.b + w.z * dz.b;
-        // At map-scale footprints the broad rock face carries the lighting; suppress
-        // repeated mineral patches and preserve the relief of the actual ridge.
+
+
         float distantRock = upland * smoothstep(0.7, 5.0, noiseSpan);
         vec3 stone = rockMean * vec3(0.94, 0.98, 1.02) * mix(0.88, 1.10, n3);
         a.rgb = mix(a.rgb, stone, 0.22 * distantRock);
@@ -293,8 +293,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                        
                                                                            
     if (h > 50. && geomN.y < .97) {
-        // Fixed vertical projections stay registered when the mesh normal
-        // changes. Blend the two sides instead of rotating a world coordinate.
+
+
         float face = smoothstep(.032,.27,1.-geomN.y) * smoothstep(50.,230.,h);
         float span = max(noiseSpan, heightSpan);
         vec2 axis = geomN.xz * geomN.xz;
@@ -307,8 +307,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float fine = 1.-smoothstep(2.,9.,span);
         float flutes = smoothstep(.18,.84,folds);
         float crack = smoothstep(.56,.93,.8*split+.2*folds) * fine;
-        // Narrow chipped faces catch light across the fall line. Roll this
-        // relief into the broad normal when the grooves are below pixel size.
+
+
         vec3 contour = normalize(vec3(-geomN.z, 0., geomN.x));
         float facet = .28*(folds-.5) + .43*(split-.5)*fine;
         t.n = normalize(t.n + contour*facet*face);

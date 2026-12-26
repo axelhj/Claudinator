@@ -113,7 +113,7 @@ private:
     VkDescriptorSet descriptor_ = VK_NULL_HANDLE;
 };
 
-} // namespace
+}
 
 ShaderLoader appShaderLoader(const std::string& directory) {
     return [directory](const std::string& name) -> std::optional<std::string> {

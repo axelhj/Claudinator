@@ -41,7 +41,7 @@ inline MapTileRange mapTileRange(glm::dvec2 lo, glm::dvec2 hi, int level) {
     return {mapTileAt(lo, level), mapTileAt(hi, level)};
 }
 
-// At overview scale a world image needs only one draw and no detailed tile jobs.
+
 inline int mapTileLevel(double metresPerPixel, glm::dvec2 lo, glm::dvec2 hi) {
     for (int level = 0; level < kMapTileLevels; ++level)
         if (metresPerPixel <= 2.0 * mapTileTexel(level) &&

@@ -16,7 +16,7 @@ struct RegionFrame {
     std::uint64_t worldSeed = 0;
     std::uint64_t terrainSeed = 0;
     glm::dvec2 origin{0.0};                     
-    // A rotated 4,000 km continent with an ocean margin, in 256 m cells.
+
     grid::Bounds bounds{glm::ivec2(19200)};
     int population = 0;                                                                    
 

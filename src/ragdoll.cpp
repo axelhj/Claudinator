@@ -243,7 +243,7 @@ void Ragdoll::tumble(glm::vec3 omega) {
 }
 
 float Ragdoll::fallSpeed() const {
-    // Average over the body so a rotating leg alone cannot trigger impact damage.
+
     float speed = 0;
     for (const auto id : ragdoll_->GetBodyIDs()) speed -= world_.bodies().GetLinearVelocity(id).GetY();
     return speed / kParts;

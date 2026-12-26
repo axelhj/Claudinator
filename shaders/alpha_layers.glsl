@@ -1,5 +1,5 @@
 vec4 compositeAlphaLayers(vec4 colour[4], float depth[4], uint id[4], float minDepth) {
-    // Complementary representations share coverage but keep their own surface depths.
+
     float weight[4];
     for (int i = 0; i < 4; ++i) {
         float total = 0.0;
@@ -12,7 +12,7 @@ vec4 compositeAlphaLayers(vec4 colour[4], float depth[4], uint id[4], float minD
         vec4 opacity = vec4(0.0);
         for (int j = 0; j < 4; ++j) {
             if (id[j] == id[i] || depth[j] < depth[i] || (depth[j] == depth[i] && j <= i)) continue;
-            // Group occluders with the same identity so a crossfade retains its full coverage.
+
             int first = j;
             for (int k = 0; k < j; ++k)
                 if (id[k] == id[j]) first = min(first, k);

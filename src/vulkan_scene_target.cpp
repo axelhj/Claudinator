@@ -27,7 +27,7 @@ VkFormat chooseDepthFormat(VkPhysicalDevice physicalDevice) {
     throw std::runtime_error("No sampled Vulkan depth attachment format");
 }
 
-} // namespace
+}
 
 std::unique_ptr<SceneTarget> SceneTarget::create(const Context& context, VkExtent2D extent, bool captureDepth,
                                                   VkFormat preferredColor) {
@@ -232,4 +232,4 @@ void SceneTarget::recordPass(VkCommandBuffer commands, VkRenderPass renderPass, 
     vkCmdEndRenderPass(commands);
 }
 
-} // namespace vk
+}

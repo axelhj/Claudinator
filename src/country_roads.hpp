@@ -4,8 +4,8 @@
 
 namespace town {
 
-// A survey may depend on nearby junctions, a village on raw routes, and a
-// connectivity check on villages. Keep that order acyclic across workers.
+
+
 class CountryRoads {
 public:
     std::shared_ptr<const LayoutTile> village(const Plan& plan, glm::ivec2 cell) const;

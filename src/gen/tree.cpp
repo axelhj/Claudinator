@@ -22,7 +22,7 @@ glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 std::vector<Vertex> farTree(std::uint64_t seed, float trunkR, std::vector<Cluster> clusters,
                             glm::vec3 crownC, const Brush& bark, const Leafy& leafy) {
     std::vector<Vertex> v;
-    // The simplified trunk still reaches the crown without the detailed branches.
+
     tube(v, {0, -0.4f, 0}, crownC, trunkR * 1.2f, trunkR * 0.45f, 4, bark);
     for (Cluster& c : clusters) c.radii *= 1.2f;
     addCrown(v, clusters, crownC, 1, seed, leafy);

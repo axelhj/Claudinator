@@ -43,8 +43,8 @@ void main() {
     float spacing = float(1 << level);
     vec2 p = uOceanRing[level].xy + vec2(node) * spacing;
     float y = elevation(p);
-    // Morph onto the parent triangle before this row changes ownership.
-    // Odd/odd samples sit on the shared hypotenuse of the two triangles.
+
+
     vec2 dist = abs(p-uCameraPos.xz)/spacing;
     float blend = smoothstep(10.0, 14.0, max(dist.x,dist.y));
     ivec2 odd = node & ivec2(1);

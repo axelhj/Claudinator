@@ -18,7 +18,7 @@ bool inBox(Point p, Point lo, Point hi) {
     return p.x >= lo.x && p.y >= lo.y && p.x < hi.x && p.y < hi.y;
 }
 
-// Filter large regional lists once per routing window, outside the terrain sampler.
+
 struct Corridor {
     const Plan& plan;
     Point lo, hi;
@@ -101,8 +101,8 @@ struct Corridor {
         road.push_back(b);
         if (clear(road)) return road;
 
-        // Search for a saddle or valley and round the turns. Recheck the
-        // final alignment against actual ground, including relief and river cuts.
+
+
         const auto cost = [&](Point p) { return blocked(p) ? 10000.0 : 0.0; };
         road = routeOverLand(plan.island(), a, b, cost, 0.14, {39.0, 235.0}, pass ? 900.0 : 480.0);
         if (clear(road)) return road;
@@ -194,7 +194,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
         auto link = corridor.connect(a.access, a.at, rng, a.mountain);
         if (!link.empty()) routes.push_back({RoadKind::Collector, 6.8, 0.0, -1, false, std::move(link), 3, -1});
     }
-    // Keep the shorter diagonal in each quadrilateral and favour short links.
+
     for (const auto delta : {glm::ivec2(1, 0), {0, 1}, {1, 1}, {-1, 1}}) {
         const auto b = get(plan, cell + delta)->junction;
         if (b.density <= 0.0 || glm::distance(a.at, b.at) < 120.0) continue;
@@ -230,7 +230,7 @@ void CountryRoads::route(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
     const auto dir = glm::normalize(axis);
     const Corridor corridor(plan, lo, lo + kLayoutSize);
     if (!inBox(start, lo, lo + kLayoutSize)) return;
-    // Prefer a view of the water or a local high point, with a turning bulb.
+
     Point end = start;
     double best = -1e9;
     for (int j = 0; j < 8; ++j) {

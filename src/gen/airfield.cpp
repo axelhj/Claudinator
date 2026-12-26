@@ -33,7 +33,7 @@ void drapedPavement(std::vector<Vertex>& out, const town::Airfield& a, glm::dvec
     const auto pavement = [&](double u0, double u1, double v0, double v1, const Surface& surface, bool runway) {
         const std::vector<glm::dvec2> footprint{
             a.at(u0, v0) - origin, a.at(u1, v0) - origin, a.at(u1, v1) - origin, a.at(u0, v1) - origin};
-        // Drape on the same triangles that supply the far terrain depth.
+
         drape::polygon(out, terrain, footprint, lift, [&](glm::dvec2 p, double y, glm::vec3 normal) {
             const auto uv = a.local(p + origin);
             return Vertex{{float(p.x), float(y), float(p.y)}, normal,
@@ -117,8 +117,8 @@ void apron(const Ctx& c, const Hangar& h, int lod) {
 }
 
                                                                              
-// Glass passenger hall with cantilevered roof bays and covered gates.
-// Emit the same structure into the mesh and the collision set.
+
+
 template<class Part>
 void terminal(const town::Airfield& a, int lod, Part emit) {
     constexpr Surface glass{Material::Glass,{.20f,.44f,.56f}}, silver{Material::Aluminum,{.82f,.86f,.91f}};

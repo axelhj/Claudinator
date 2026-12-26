@@ -169,8 +169,8 @@ private:
     int siteN_ = 0;
     std::vector<Site> mainSites_;
     double plaza_ = 0.0;
-    // Levelled runways can be continents apart. Preserve overlap order
-    // inside each bucket, including the full feathered shoulder.
+
+
     static glm::ivec2 padCell(glm::dvec2 p) { return glm::ivec2(glm::floor(p/4096.)); }
     std::unordered_map<std::uint64_t, std::vector<Pad>> pads_;
     const std::vector<Pad>& padsAt(glm::dvec2 p) const {

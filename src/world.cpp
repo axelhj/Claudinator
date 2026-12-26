@@ -16,7 +16,7 @@ static double flightRangeScale(double aboveGround) {
     return 1.0 - 0.68 * glm::smoothstep(175.0, 550.0, aboveGround);
 }
 
-// Keep forest instances in the outer ring while flight shrinks the inner rings.
+
 static double cellRange(int lod, double scale, double drawDistanceScale) {
     const double range = kLodRange[lod] * scale;
     return lod == gen::kLodCount - 1 ? std::max(range, gen::kTreeCanopyEnd * drawDistanceScale) : range;

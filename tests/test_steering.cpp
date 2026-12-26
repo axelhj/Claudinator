@@ -168,7 +168,7 @@ TEST_CASE("vehicle: the service brakes can stop every body type from 100 km/h") 
         run(w, car, {}, 1.0f);
         constexpr float brakeSpeed = 100.0f / 3.6f;
         constexpr int accelerationSteps = int(20.0f / phys::World::kStep);
-        // Apply the brakes at the first physics tick at or above the target speed.
+
         for (int i = 0; i < accelerationSteps && car.forwardSpeed() < brakeSpeed; ++i)
             run(w, car, {1.0f}, phys::World::kStep);
         REQUIRE(car.forwardSpeed() >= brakeSpeed);

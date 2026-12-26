@@ -21,7 +21,7 @@ unsigned quantize(float v, float scale, unsigned max) {
 void paintedRegion(MeshBuilder& m, const Frame& f, Rect r, const Surface& s, std::uint32_t id,
                    glm::vec2 count) {
     if (r.w() <= 0.0f || r.h() <= 0.0f) return;
-    // Counts remain exact in the UVs even on a 100-storey face.
+
     const glm::vec2 uv = count;
     m.surface = s;
     m.windowId = id;
@@ -106,8 +106,8 @@ std::uint32_t paintedFacadeId(float bay, float floorHeight, const WindowSpec& w,
            quantize(o.min.y / floorHeight, 15, 15) << 8 | (variant & 255u);
 }
 
-// One light circuit per floor across all four elevations. The same stride
-// advances a painted row in window.glsl. Lower bits still vary per room.
+
+
 static unsigned circuit(const FacadeSpec& s, int floor) {
     return (unsigned(rng::hash(s.seed, 0xC17)) + 73u * unsigned(floor)) & 255u;
 }

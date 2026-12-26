@@ -139,7 +139,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         const float top = spawnFloor_ ? *spawnFloor_ + 0.6f : ground + (mapArrival_ ? 1600.0f : 200.0f);
         const float bottom = spawnFloor_ ? *spawnFloor_ - 0.1f : ground - 5.0f;
         float floor = world_.groundBelow(x, z, top, bottom);
-        // The ray can fall exactly along an edge shared by two terrain meshes.
+
         if (floor == bottom)
             for (const auto offset : {glm::dvec2(.04, 0), {-.04, 0}, {0, .04}, {0, -.04}})
                 floor = std::max(floor, world_.groundBelow(x + offset.x, z + offset.y, top, bottom));

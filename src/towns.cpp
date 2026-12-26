@@ -116,7 +116,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
             town.route = routeOverLand(island, towns[std::size_t(linked)].centre, p, penalty, kRouteMaxSlope,
                                        village ? kCountryWind : kHighwayWind);
             if (town.route.empty()) {
-                // A headland or ridge can block the nearest parent while a neighbouring valley connects.
+
                 std::vector<std::pair<double, int>> alternatives;
                 for (int i = 0; i < int(towns.size()); ++i) {
                     const double distance = glm::distance(p, towns[i].centre);
@@ -189,8 +189,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     const auto settle = [&](std::vector<Candidate> candidates, bool far, Kind kind, int most) {
         const bool village = kind == Kind::Village, city = kind == Kind::City;
         if (village) {
-            // Search each catchment for a buildable shoulder with genuine relief
-            // across the neighbourhood, not just a steep sample at the centre.
+
+
             planBatch(candidates.size(), [&](std::size_t i) {
                 auto& site = candidates[i];
                 const auto centre = site.pos;
@@ -237,8 +237,8 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
     settle(sites(island.farCentre(), 0.0, farReach, kSitePitch, 0x7057, true), true, Kind::City, kIslandCities);
     settle(sites(grid::kTownCentre, kTownMin, kTownMax, kSitePitch, 0x7055, false), false, Kind::Town, kTowns);
     auto rural = sites(island.mainCentre(),0.,mainReach,kVillagePitch,0x7058,false);
-    // Seek buildable banks. The centre is inland so the first street can
-    // climb up and away from flood level without occupying the channel.
+
+
     for (const auto& arm : island.watershed().reaches()) {
         if (arm.id%13 || arm.from.halfWidth<14.) continue;
         const auto axis=glm::normalize(arm.to.position-arm.from.position);
@@ -258,7 +258,7 @@ std::vector<Town> placeTowns(const terrain::Island& island, std::vector<Neighbou
         Neighbourhood& nb = hoods[h];
         if (nb.zone != grid::Zone::Residential || nb.suburb || nb.village || nb.centreReach > 0.0) continue;
         const bool city = nb.town > 0 && towns[std::size_t(nb.town)].city;
-        // Expand residential outskirts once the intercity corridors have been chosen.
+
         if (regional && nb.town > 0 && rng::hash(island.seed(), nb.town, h) % 3 != 0) {
             nb.suburb = true;
             nb.reach += 55.0 + double(rng::hash(island.seed(), h, nb.town) % 108);

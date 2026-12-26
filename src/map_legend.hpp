@@ -27,7 +27,7 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
     std::snprintf(scale, sizeof scale, metres >= 1000.0 ? "%.0f km" : "%.0f m",
                   metres >= 1000.0 ? metres / 1000.0 : metres);
 
-    // Measure the same three rows we draw so missing landmarks leave no gaps.
+
     const auto layout = [&](bool paint) {
         float x = left, y = top + row * 0.5f;
         const auto text = [&](const char* label, ImU32 colour = IM_COL32(233, 239, 244, 255)) {

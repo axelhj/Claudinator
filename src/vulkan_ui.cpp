@@ -80,4 +80,4 @@ void Ui::draw(VkCommandBuffer commands) const {
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commands);
 }
 
-} // namespace vk
+}

@@ -26,7 +26,7 @@ void transition(VkCommandBuffer commands, VkImage image, VkImageSubresourceRange
     vkCmdPipelineBarrier(commands, source, destination, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
-} // namespace
+}
 
 BakeTarget::BakeTarget(const Context& context, VkExtent2D extent, std::uint32_t layers, std::uint32_t mips)
     : context_(context), extent_(extent), layers_(layers), mips_(mips) {}
@@ -359,4 +359,4 @@ void submitImmediate(const Context& context, const std::function<void(VkCommandB
     require(vkQueueWaitIdle(context.queue()), "vkQueueWaitIdle (bake)");
 }
 
-} // namespace vk
+}

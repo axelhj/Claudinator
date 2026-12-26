@@ -15,7 +15,7 @@ struct DrawUniforms;
 
 class DrawBindings {
 public:
-    // The device and optional texture layout must outlive the bindings.
+
     static std::unique_ptr<DrawBindings> create(const Context& context, std::uint32_t maxDraws,
                                                 VkDescriptorSetLayout textures = VK_NULL_HANDLE);
     ~DrawBindings();
@@ -24,7 +24,7 @@ public:
     DrawBindings& operator=(const DrawBindings&) = delete;
 
     VkPipelineLayout layout() const { return pipelineLayout_; }
-    // Call once per frame after GPU reads from the previous frame complete.
+
     void reset() { nextDraw_ = 0; }
     void setParkBounds(const UploadBuffer* buffer);
     void setSkinJoints(const UploadBuffer* buffer);
@@ -53,4 +53,4 @@ private:
     std::size_t nextDraw_ = 0;
 };
 
-} // namespace vk
+}

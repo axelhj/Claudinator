@@ -107,8 +107,8 @@ std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, c
     return out;
 }
 
-// Select the deep-water frontage, runway and city together. Commit them
-// only after finding dry routes to both gates from the actual urban centre.
+
+
 void addPortCities(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                    const std::vector<Town>& towns, std::vector<Airfield>& fields, std::vector<Harbour>& ports,
                    MetroLayout& metro, RoadNet& net) {

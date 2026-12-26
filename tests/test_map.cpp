@@ -336,7 +336,7 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
         isolated += count == 1;
     }
     CHECK(shared == 2);
-    CHECK(isolated <= 2);  // The two offshore archipelagos.
+    CHECK(isolated <= 2);
     double distance = 0;
     int checked = 0;
     for (std::size_t i = 0; i < net.roads.size(); ++i) {

@@ -223,10 +223,10 @@ void shadeMain() {
     }
     float leafShade = leaf ? foliageLeaf(vWindowId, leafUv) : 1.0;
     if (leafShade <= 0.0) discard;
-    // Leaves are opaque cutouts, not translucent layers of green mist.
+
     if (leaf && foliageAlpha < 0.5) discard;
     if (leaf && uMidTree) {
-        // Approximate canopy contrast; brightness is established by the cheap material below.
+
         leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4);
     }
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
@@ -247,7 +247,7 @@ void shadeMain() {
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
-        // The atlas stores approximate canopy shade; filtered edge normals must not dim it again.
+
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
@@ -310,7 +310,7 @@ void shadeMain() {
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
-    // Stadium light banks illuminate the pitch and seating, fading at dawn.
+
     if (vWindowId == 0x7FFFE131u && (vMaterial == 5u || vMaterial == 2u))
         emissive = base * vec3(.92, .99, 1.08) * (.16 + .53 * max(geomN.y, 0.0)) * uDaylight.z;
     else if (vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);

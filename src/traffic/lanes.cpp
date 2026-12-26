@@ -46,8 +46,8 @@ std::vector<glm::dvec2> offsetLine(const std::vector<glm::dvec2>& line, double d
         const glm::dvec2 r0 = rightOf(glm::normalize(i == 0 ? p[1] - p[0] : p[i] - p[i - 1]));
         glm::dvec2 n = r0;
         if (i > 0 && i + 1 < p.size()) {
-            // Intersect the two offset lines. Weighting by segment length
-            // pushes the lane across the centre at short, sharp corners.
+
+
             const auto r1 = rightOf(glm::normalize(p[i+1] - p[i]));
             const auto bisector = r0 + r1;
             if (glm::length(bisector) > 1e-8) {
@@ -171,7 +171,7 @@ GraphRoads::GraphRoads(const town::Plan& plan, const town::RoadView* view)
     local_.reserve(view->roads.size());
     original_.reserve(view->roads.size());
     for (const auto& ref : view->roads) {
-        // One-lane logging spurs cannot accommodate two opposing traffic lanes.
+
         if (ref.road->dirt && ref.road->width < 5.0) continue;
         local_.push_back(*ref.road);
         original_.push_back(ref.seedId < base_.size() && &base_[std::size_t(ref.seedId)] == ref.road
@@ -244,8 +244,8 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
                 double reach = std::max(glm::length(chord) * 0.4, back ? 7.0 : 0.5);
                 const double rightTurn = d0.x * d1.y - d0.y * d1.x;
                 if (!back && rightTurn > 0.35 && out.nodes[n].radius > std::max(a.halfWidth, b.halfWidth) + 2.0) {
-                    // A wider third road sets the lane setback. Extend the tangents so the
-                    // connection between the two narrower arms stays inside the corner kerb.
+
+
                     const double entry = (chord.x * d1.y - chord.y * d1.x) / rightTurn;
                     const double exit = (d0.x * chord.y - d0.y * chord.x) / rightTurn;
                     reach = std::max(reach, 1.12 * std::min(entry, exit));

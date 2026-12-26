@@ -67,7 +67,7 @@ inline double continentalShore(std::uint64_t seed, glm::dvec2 at, glm::dvec2 mai
     return coast;
 }
 
-// Both continents and the island chains are laid out in the coastal frame.
+
 inline glm::dvec2 chainCentre(std::uint64_t seed, int chain, int k) {
     const double t = k-5.;
     Rng r(rng::hash(seed,0x151B,chain,k));
@@ -102,8 +102,8 @@ inline double continent(std::uint64_t seed, glm::dvec2 p, int index) {
     const auto axis = index ? glm::dvec2(1370000.,1060000.) : glm::dvec2(1850000.,1490000.);
     const auto local = p-centre;
     const auto q = local/axis;
-    // Long embayments cut across the mountain grain. Vary their orientation
-    // and leave a projecting headland between the drowned valleys.
+
+
     const auto bay = [&](glm::dvec2 c, glm::dvec2 size, double shear) {
         const auto d = q-c;
         const double u = d.x + d.y*shear;
@@ -132,11 +132,11 @@ inline double worldShore(std::uint64_t seed, glm::dvec2 p, bool home, glm::dvec2
     const glm::dvec2 across(-inland.y,inland.x), delta=p-mainland;
     const glm::dvec2 local(glm::dot(delta,inland),glm::dot(delta,across));
     double d = continentalShore(seed,p,mainland,inland);
-    // Keep the three original offshore islands and the small strait island.
+
     if (local.x > 242000.) {
         const double x=local.x;
         const double spine=glm::smoothstep(320000.,800000.,x);
-        // A broad neck joins the old agricultural coast to the new interior.
+
         const double reach=glm::clamp(x,310000.,970000.);
         const auto axis=glm::dvec2(reach,-32000.-37000.*spine);
         const double bridge = 50500.+84000.*spine-glm::length(local-axis);
@@ -180,8 +180,8 @@ inline Sample sample(std::uint64_t seed, glm::dvec2 at, double coast, double sea
             const double ridge = noise::ridged(salt + 2, at / glm::dvec2(9200.0, 5400.0), 4);
             const double crest = glm::smoothstep(.42, .90, ridge) * upland * upland;
             const double inland = glm::smoothstep(500.0, 4400.0, coast) * relief;
-            // Dry ranges have shorter, eroded summits. Leave the low rolling
-            // land between ranges available for farms and climbing suburbs.
+
+
             const double dry = glm::smoothstep(.05, .52, noise::fbm(salt + 3, at / 43000., 2));
             const double ribs = noise::ridged(salt + 4, at / glm::dvec2(720., 1750.), 2);
             const double cliffs = glm::smoothstep(.28, .69, crest + .09 * (ribs - .5));

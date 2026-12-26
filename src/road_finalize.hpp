@@ -7,7 +7,7 @@ namespace town {
 inline void finalizeRoads(RoadNet& net, const terrain::Island& island, std::size_t townCount, bool onlyExistingGrades = false) {
     for (auto& deck : net.viaducts) deck.junctions.clear(), deck.piers.clear();
     finishHighway(net);
-    // Late regional roads retain their terrain-following surface; refresh prior grades after noding.
+
     gradeRoads(net, island, onlyExistingGrades);
     net.lo = glm::dvec2(1e18), net.hi = glm::dvec2(-1e18);
     net.towns.assign(std::max<std::size_t>(townCount, 1), {});

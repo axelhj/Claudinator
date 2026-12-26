@@ -51,7 +51,7 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
 void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view) {
     std::vector<town::Plot> squares;
     for (const auto& plot : plan.plots()) if (plot.square) squares.push_back(plot);
-    // Only consult layouts represented in the active pedestrian graph.
+
     if (view) {
         std::set<std::pair<int,int>> seen;
         for (const auto& ref : view->roads) {

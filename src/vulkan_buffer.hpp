@@ -12,7 +12,7 @@ class Context;
 
 class UploadBuffer {
 public:
-    // The device must outlive the buffer. Wait for in-flight reads before writing or destroying it.
+
     static std::unique_ptr<UploadBuffer> create(const Context& context, VkDeviceSize size,
                                                 VkBufferUsageFlags usage);
     ~UploadBuffer();
@@ -35,4 +35,4 @@ private:
     std::byte* mapped_ = nullptr;
 };
 
-} // namespace vk
+}

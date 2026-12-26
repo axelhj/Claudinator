@@ -6,8 +6,8 @@
 
 namespace gen {
 
-// Keep the hall on the room side of the stair wall, even when the facade's
-// door bay is off centre. Both landings must connect on intermediate floors.
+
+
 struct HouseAccess {
     float x;
     std::optional<Footprint> front, rear;
@@ -27,4 +27,4 @@ struct HouseAccess {
     }
 };
 
-} // namespace gen
+}

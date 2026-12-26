@@ -86,7 +86,7 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
                 std::max(depth, height - bed->surface + bed->depth) : depth;
             return Vertex{{p.x, height, p.y}, joinedDepth};
         };
-        // The small overlap lets the terrain's triangle planes meet the water at their own shoreline.
+
         return std::array{vertex(overlap), vertex(1.0), vertex(0.55), vertex(0.0), vertex(-0.55), vertex(-1.0), vertex(-overlap)};
     };
     const bool estuary = r.kind == terrain::Watercourse::River && r.to.surface < 1.15;
@@ -112,8 +112,8 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     };
     const int steps = std::max(1, int(std::ceil(length / 6.0)));
     auto from = section(0.0);
-    // The bed has a rounded head. Close the spring against that same
-    // contour, including when the head straddles the edge of a cell.
+
+
     const auto near = water.reachesNear(r.from.position);
     if (r.kind == terrain::Watercourse::River && std::none_of(near.begin(), near.end(), [&](auto j) {
             return reaches[j].to.position == r.from.position;
@@ -136,8 +136,8 @@ inline void addReach(std::vector<::Vertex>& out, const terrain::Watershed& water
     }
     for (int k = 1; k <= steps; ++k) {
         const auto to = section(double(k) / steps);
-        // Keep the canonical fine polyline where a strip can intersect a tile boundary.
-        // Interior coarse chords span at most four fine intervals.
+
+
         const auto centre = glm::mix(r.from.position, r.to.position, double(k) / steps);
         const auto margin = glm::min(centre - origin, end - centre);
         const auto cell = centre / grid::kCellSize;

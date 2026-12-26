@@ -29,8 +29,8 @@ float stepOffset(uvec2 p) {
 }
 
 void main() {
-    // Reversed Z puts the far plane at zero. Avoid subtracting the eye from a
-    // point only 10 cm away, which amplifies rounding at cloud altitude.
+
+
     vec4 farPoint = uInvViewProj * vec4(vNdc, 0.0, 1.0);
     vec3 dir = normalize(farPoint.xyz - uCameraPos * farPoint.w);
     ivec2 fullSize = textureSize(uSceneDepth, 0);

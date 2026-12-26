@@ -25,7 +25,7 @@ inline constexpr std::array<VkVertexInputAttributeDescription, 5> kPackedAttribu
 
 class PackedMesh {
 public:
-    // The device must outlive the mesh. Wait for in-flight draws before destroying it.
+
     static std::unique_ptr<PackedMesh> create(const Context& context, const pack::Mesh& mesh);
     static std::unique_ptr<PackedMesh> allocate(const Context& context, const pack::Mesh& mesh);
     void uploadRange(const pack::Mesh& mesh, std::size_t from, std::size_t to);
@@ -50,4 +50,4 @@ private:
     std::uint32_t translucentOffset_ = 0;
 };
 
-} // namespace vk
+}

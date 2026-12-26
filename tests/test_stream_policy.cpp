@@ -81,7 +81,7 @@ TEST_CASE("out-of-order completion cannot replace a newer LOD with a stale mesh"
         return content->started.load();
     });
     CHECK(world.residentLod({0, 0}) == world::kNone);
-    // The second worker finishes the replacement while the original is held.
+
     stream_test::until([&] {
         world.update({4000, 128}, 1 << 20);
         return world.residentLod({0, 0}) == 2;

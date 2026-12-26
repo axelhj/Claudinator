@@ -120,7 +120,7 @@ void hvacUnit(MeshBuilder& m, glm::vec2 c, glm::vec2 half, float y, int lod) {
     m.cylinder({c.x, y + h, c.y}, r, 0.25f, 12, true);
 }
 
-// Preserve the designed sill and head heights on intact facades.
+
 static void ensureWindowWidth(FacadeSpec& f) {
     for (auto* w : {&f.a, &f.b, &f.ground, &f.top}) {
         if (w->door) continue;

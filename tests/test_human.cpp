@@ -208,7 +208,7 @@ TEST_CASE("human face up close: both eyes stand out of the skin alike (the face 
                 CHECK(iris<white);
                 CHECK(white<depth[side]);
                 CHECK(depth[side]<.25f);
-                // Both corners of the visible opening span at least 22 mm.
+
                 for (float dx : {-.011f,.011f}) {
                     auto corner=origin+glm::vec3(dx*scale,0,0);
                     CHECK(rayHit(m,corner,dir,Material::TrimPaint)<rayHit(m,corner,dir,Material::Skin));

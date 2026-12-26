@@ -151,7 +151,7 @@ void addRiverBridges(RoadNet& net, const terrain::Island& land) {
             arcs = roadArcs(road);
         }
     }
-    // Inserting ramp feet changes the indices of every downstream junction.
+
     gradeRoads(net, land, true);
 }
 

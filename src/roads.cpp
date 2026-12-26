@@ -145,7 +145,7 @@ void joinLooseEnds(RoadNet& net) {
                                                                                               
                                                                                              
                                                                          
-} // namespace
+}
 
 void settleDeadEnds(RoadNet& net) {
     std::vector<Road>& roads = net.roads;

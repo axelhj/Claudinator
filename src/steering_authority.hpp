@@ -76,10 +76,10 @@ inline SteeringGrip estimateSteeringGrip(SteeringGrip state, std::optional<float
 
 inline float steeringGripLimit(const SteeringGrip& grip, float input, float maxAngle, float precision) {
     if (!grip.rollingAngle) return 1.0f;
-    // The lateral tire curve peaks at 5 degrees of slip. Leave margin before the peak.
-    constexpr float slipAllowance = .07853982f;  // 4.5 degrees in radians
+
+    constexpr float slipAllowance = .07853982f;
     const float inTurn = *grip.rollingAngle * (input < 0.0f ? -1.0f : 1.0f);
     return std::clamp((inTurn + slipAllowance) / maxAngle, precision, 1.0f);
 }
 
-} // namespace phys
+}

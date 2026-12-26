@@ -165,4 +165,4 @@ void DrawBindings::bind(VkCommandBuffer commands, const DrawUniforms& draw) {
                             kDrawSet, 1, &page.draws, 1, &offset);
 }
 
-} // namespace vk
+}

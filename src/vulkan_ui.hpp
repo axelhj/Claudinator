@@ -13,7 +13,7 @@ class Swapchain;
 
 class Ui {
 public:
-    // The window, device and compatible render pass must outlive the UI.
+
     static std::unique_ptr<Ui> create(SDL_Window* window, const Context& context, const Swapchain& swapchain);
     ~Ui();
 
@@ -32,4 +32,4 @@ private:
     bool vulkanReady_ = false;
 };
 
-} // namespace vk
+}

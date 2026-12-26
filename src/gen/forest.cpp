@@ -111,7 +111,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const town::Region r = plan.region(p);
     if (r.hood == 0 && glm::length(p - grid::kTownCentre) < town::kPlazaClear + 30.0) return 0.0f;
     if (plan.onAirfield(p, 30.0) || plan.onHarbour(p, 12.0) || plan.nearRail(p, 14.0)) return 0.0f;
-    // Keep alternating wet groves and open muddy banks through farmland.
+
     if (bank>.04 && r.hood<0 && !outskirts && park<=0.f) {
         const double clump = noise::fbm(gs+11,p/86.,2) + .34*noise::gradient(gs+12,p/24.);
         const double density = bank * glm::smoothstep(-.24,.15,clump);
@@ -283,7 +283,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const glm::vec3 tint(tone * r.uniform(.86f,1.23f),tone*(1.f+.14f*wet),tone * r.uniform(.81f,1.15f));
             if (!clear(p, std::max(3.0, 0.8 * double(crownRadius(m) * scale)))) continue;
             out.push_back({m, {float(p.x - origin.x), float(h), float(p.y - origin.y)}, yaw, scale, tint});
-            // Saplings contribute to the silhouette at every distance.
+
                                                                                                
                                                                              
             for (int k = 0; k < (lod < 2 ? 2 : 1); ++k) {

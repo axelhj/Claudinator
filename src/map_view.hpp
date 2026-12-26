@@ -23,7 +23,7 @@ public:
     explicit MapView(const town::Plan& plan)
         : plan_(plan), worldHalf_(plan.bounds().mapHalf()), planHalf_(plan.bounds().half()),
           highways_(town::mapHighways(plan)) {
-        // Keep the per-frame minimap cost local on continental routes.
+
         for (std::size_t i = 0; i < highways_.size(); i += kBatch) {
             town::RoadNet::Box bounds;
             for (auto k = i; k < std::min(i + kBatch, highways_.size()); ++k) {

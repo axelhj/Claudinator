@@ -17,7 +17,7 @@ inline void openScriptedMap(Game& game, const Options& opt, float acted) {
     else game.map.toggle(metros.front().centre, metros.front().radius * 2.45);
 }
 
-// Exercise the real map input path in a --play --act map-travel capture.
+
 struct MapScript {
     enum class Step { Start, Select, Click, Arrive, Done };
     Step step = Step::Start;

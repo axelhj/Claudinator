@@ -283,7 +283,7 @@ inline View settlementView(View v, const town::Plan& plan) {
         return v;
     }
     if (name=="parcels") {
-        // Find a group of real crop meshes, including patches cut by roads or water.
+
         const auto start=grid::cellAt(v.pos.x,v.pos.z);
         double best=0;
         for (int z=-8;z<=8;z+=2) for (int x=-8;x<=8;x+=2) {
@@ -390,4 +390,4 @@ inline View settlementView(View v, const town::Plan& plan) {
     if (name=="hillside-road") return frame(target,target+glm::normalize(target-eye)*50.,2.3f,1.9f);
     return frame(eye,target,name=="hillside-far" ? 125.f : name=="waterfront" ? 52.f : 32.f,6.f);
 }
-} // namespace views
+}

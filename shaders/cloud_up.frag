@@ -52,6 +52,6 @@ void main() {
         vec4 entry = uModel * vec4(uCameraPos + ray * layer.x, 1.0);
         foreground = foregroundAlpha(pixel, entry.z / entry.w);
     }
-    // The blend retains T times the scene. Restore the remaining foreground coverage.
+
     oColor = vec4(nightLight(clouds.rgb) * (1.0 - foreground.a) + foreground.rgb * (1.0 - clouds.a), clouds.a);
 }

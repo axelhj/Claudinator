@@ -76,7 +76,7 @@ void outdoorCafe(MeshBuilder& m,float x,float y,float z,int lod) {
     m.cone({x,y+2.32f,z},1.95f,.58f,lod ? 6 : 12);
 }
 
-// Two tiers of shops enclosing a pedestrian court, open on the street side.
+
 void shoppingCentre(MeshBuilder& m,const town::Plot& p,float h,int lod) {
     const glm::vec2 half(p.size*.5-3.);
     const float x=half.x,z=half.y,depth=.46f*z;
@@ -133,11 +133,11 @@ void shoppingCentre(MeshBuilder& m,const town::Plot& p,float h,int lod) {
         m.box({side*(x-depth-1.6f),h+10.98f,depth*.5f-2},{2.f,.18f,z-depth*.5f-2.f});
 }
 
-// Open arena. The terraces, gaps at the corners and the field itself
-// participate in the same triangle collision pass as the surrounding plaza.
+
+
 void arena(MeshBuilder& m,glm::vec2 half,float y,int lod) {
     const float x=half.x*.65f,z=half.y*.61f;
-    // Mark the playing surface and tiers for the local stadium lights.
+
     constexpr std::uint32_t floodlit=0x7FFFE131u;
     m.windowId=floodlit;
     const float pitch=(x+1)/7;
@@ -208,7 +208,7 @@ void arena(MeshBuilder& m,glm::vec2 half,float y,int lod) {
     }
 }
 
-} // namespace
+}
 
 void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot& p,glm::dvec2 origin,int lod) {
     const auto first=m.size();
@@ -287,4 +287,4 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
     }
 }
 
-} // namespace gen
+}

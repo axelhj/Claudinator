@@ -47,7 +47,7 @@ WeaponParts weaponParts(weapons::Id id) {
                            {-.11f, -.09f, .095f, .074f}, {-.06f, -.09f, .054f, .040f}}, tank, 10);
     }
 
-    // The barrel cluster and both collars turn together around the local Z axis.
+
     if (rotary) {
         const Surface barrel{Material::Aluminum, {.38f, .41f, .40f}};
         tube(parts.barrels, {{-1.05f, 0, .115f, .115f}, {-.98f, 0, .115f, .115f}}, barrel, 12);
@@ -70,7 +70,7 @@ std::vector<Vertex> weaponTable() {
     MeshBuilder mesh(source);
     for (std::size_t i = 0; i < weapons::kTableParts.size(); ++i) {
         const auto& part = weapons::kTableParts[i];
-        // The current bark shader adds deep tree furrows. Use finished timber for the top.
+
         mesh.surface = i == 0 ? Surface{Material::FloorBoards, {0.72f, 0.53f, 0.35f}} :
                                 Surface{Material::TrimPaint, {0.19f, 0.24f, 0.20f}};
         mesh.box(part.centre, part.half);
@@ -78,4 +78,4 @@ std::vector<Vertex> weaponTable() {
     return source;
 }
 
-} // namespace gen
+}

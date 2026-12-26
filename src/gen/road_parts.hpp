@@ -81,7 +81,7 @@ inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::
     const auto va = c.local(a, ya), vb = c.local(b, yb);
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     const glm::vec3 up(0, 1, 0);
-    // A tight junction can form a concave quad. Use the diagonal inside its boundary.
+
     const double first = glm::cross(vb - va, footB - va).y, second = glm::cross(footB - va, footA - va).y;
     if (first * second < 0.0)
         c.quad(vb, footB, footA, va, uv(b), uv(qb), uv(qa), uv(a), up);

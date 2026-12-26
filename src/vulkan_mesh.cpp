@@ -60,4 +60,4 @@ void PackedMesh::draw(VkCommandBuffer commands, std::uint32_t first, std::uint32
     vkCmdDrawIndexed(commands, count, instances, first, 0, firstInstance);
 }
 
-} // namespace vk
+}

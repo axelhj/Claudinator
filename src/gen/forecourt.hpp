@@ -4,8 +4,8 @@
 
 namespace gen {
 
-// Local coordinates. The driveway is open across the +Z side of the lot.
-// The same solids provide the canopy, kiosk, sign and pump island collisions.
+
+
 template<class Emit>
 void forecourt(const Placement& p, int lod, Emit emit) {
     constexpr Surface white{Material::TrimPaint,{.96f,.96f,.88f}}, dark{Material::Aluminum,{.075f,.096f,.12f}};
@@ -17,9 +17,9 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         c.z += z;
         emit(finish,c,h,solid);
     };
-    // The kiosk is the primary building. Keep the apron as a separate driveable slab.
-    // A separate maintenance entrance at the end of the shop turns
-    // left onto the stair. Leave the canopy and pump islands untouched.
+
+
+
     const auto kiosk = [&](float x0, float x1, float z0, float z1, float low, float high, Surface s) {
         part(s, {(x0 + x1) * .5f, (low + high) * .5f, (z0 + z1) * .5f},
              {(x1 - x0) * .5f, (high - low) * .5f, (z1 - z0) * .5f}, true);
@@ -81,4 +81,4 @@ inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
         m.box(centre, half);
     });
 }
-} // namespace gen
+}

@@ -55,4 +55,4 @@ inline void retainConnectedRoads(RoadNet& net, std::size_t first, std::size_t re
     net.roads.erase(out, net.roads.end());
 }
 
-} // namespace town
+}

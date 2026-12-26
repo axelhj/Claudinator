@@ -6,8 +6,8 @@
 
 namespace terrain {
 
-// Solve runoff once in the mountain's own frame. All terrain resolutions
-// and collision queries then sample the same continuous incision field.
+
+
 double Massif::cutAt(glm::dvec2 local) const {
     if (incision.empty()) return 0.;
     const auto at = local/kPitch + double(kSamples/2);
@@ -40,7 +40,7 @@ void Massif::erode(std::uint64_t seed) {
         const float power = std::sqrt(float(flow.catchment[i]-1)) * std::sqrt(grade);
         depth[i] = 92.f * power / (power + 5.5f);
     }
-    // Shoulders collapse into the channel. Leave the low apron untouched.
+
     incision.resize(n*n);
     for (int z=1; z<n-1; ++z)
         for (int x=1; x<n-1; ++x) {

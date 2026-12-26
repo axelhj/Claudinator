@@ -42,8 +42,8 @@ void plantPublicSpace(Context& c,const town::Plot& p) {
     }
 }
 
-// Keep the green gaps between street grids wooded. Exclude neighbouring
-// public sites and parking as well as buildings, routes and reserved land.
+
+
 template<class Context>
 void avenueGroves(Context& c) {
     const auto middle=c.origin+grid::kCellSize*.5;
@@ -64,4 +64,4 @@ void avenueGroves(Context& c) {
     }
 }
 
-} // namespace gen
+}

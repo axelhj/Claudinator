@@ -4,8 +4,8 @@
 
 namespace gen {
 
-// Group the two shafts behind one lobby frontage. The lift opens toward
-// the street and both stair flights meet the cross aisle behind the core.
+
+
 inline void pairedCore(InteriorPlan& p, glm::vec2 mid, float side) {
     const auto half = p.stairs->size() * .5f;
     const auto centre = mid - glm::vec2(side * (half.x + .14f), .45f);
@@ -30,8 +30,8 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
     const auto box = [&](float x, float z, float w, float d, float low, float high, Surface s, bool solid = false) {
         out.parts.push_back({{x - w, y + low, z - d}, {x + w, y + high, z + d}, s, solid});
     };
-    // Reserve circulation before placing whole furniture groups. A rejected
-    // desk must take its counter, monitors and lighting with it.
+
+
     std::vector<Footprint> used;
     if (p.stairs) used.push_back({p.stairs->min - glm::vec2(1.15f, 1.65f), p.stairs->max + glm::vec2(1.15f, 1.65f)});
     if (p.shaft) used.push_back({p.shaft->min - 1.15f, p.shaft->max + glm::vec2(1.15f, 2.45f)});
@@ -72,7 +72,7 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
             const float half = p.stairs->size().x * .5f + .12f;
             cladding(cx, z + .04f, half);
             if (grand) {
-                // Return the finish around the exposed end of the stair.
+
                 const float sign = cx > x ? 1.f : -1.f;
                 const float edge = cx + sign * (half + .034f);
                 const float depth = p.stairs->size().y + .12f;
@@ -82,8 +82,8 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
                 for (float h = ceiling - .52f; h > ceiling * .56f; h -= .39f)
                     box(edge + sign * .06f, mid, .04f, depth * .5f, h, h + .037f, brass);
                 box(edge + sign * .075f, mid, .06f, depth * .5f, ceiling - .43f, ceiling - .37f, light);
-                // A low upholstered bench on the long blank wall, away from
-                // the turning space at the stair mouth.
+
+
                 const float clearance = sign > 0 ? b.max.x - edge : edge - b.min.x;
                 if (clearance > 4.f && !p.atrium) {
                     const float u = edge + sign * .44f;
@@ -121,8 +121,8 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
     const float side = p.stairs && p.stairs->centre().x > b.centre().x ? -1.f : 1.f;
     bool reception = false;
     if (grand) {
-        // Align the reception backdrop with the lift front and turn its
-        // ends into the room. Keep the route behind the counter open.
+
+
         const float rear = p.shaft ? p.shaft->max.y : b.centre().y;
         for (float sign : {side, -side}) {
             if (reception) break;
@@ -230,4 +230,4 @@ inline void officeLobby(InteriorLayout& out, const InteriorPlan& p, Footprint b,
     }
 }
 
-} // namespace gen
+}

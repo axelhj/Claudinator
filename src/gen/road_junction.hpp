@@ -29,14 +29,14 @@ struct JunctionGrade {
             const double d = glm::dot(delta, delta);
             if (d < distance) {
                 distance = d;
-                // Follow the triangles of the through road, including between its grade samples.
+
                 const double a = std::floor(t / step) * step, b = std::min(a + step, len);
                 const double f = b > a ? (t - a) / (b - a) : 0.0;
                 y = glm::mix(road->gradeAt(arcAt + a), road->gradeAt(arcAt + b), f);
             }
             arcAt += len;
         }
-        // Keep overlapping asphalt surfaces separated, below the through road.
+
         return y + liftOf(road->kind) + town::kLayerLift * road->layer - 0.008;
     }
 };
@@ -77,7 +77,7 @@ inline std::vector<JunctionGrade> junctionGrades(const Ctx& c, const Near& near,
             overlap = mouth;
         }
         if (!through) continue;
-        // Project onto the real polyline on both sides of the node, including short segments.
+
         const auto& points = through->pts;
         std::size_t first = vertex, end = vertex;
         double preceding = 0.0, following = 0.0;
@@ -166,7 +166,7 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     const double sink = 0.08 + c.lodLift();
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     roadparts::bank(c, a, b, ya, yb, qa, qb);
-    // Close the end of the bank when the shoulder stops for intersecting pavement.
+
     if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
     if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
 }
@@ -184,7 +184,7 @@ struct TerminalArm {
 struct TerminalJunction {
     glm::dvec2 node;
     std::vector<TerminalArm> arms;
-    // Each pair joins an arm's left edge to the next arm's right edge.
+
     std::vector<std::pair<glm::dvec2, glm::dvec2>> corners;
 };
 
@@ -235,7 +235,7 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
         const double arc = town::arcLength(*a.road, node);
         const double mouth = arc + (a.first ? a.cut : -a.cut);
         if (near.deckOf(a.road, std::min(arc, mouth), std::max(arc, mouth))) return false;
-        // Only trim mouths whose strips use the same cell and detail level as the fill.
+
         for (const double sign : {-1.0, 1.0})
             if (!c.owns(node + a.along * (a.cut + kRoadPiece) + sign * a.left() * a.road->halfCorridor()))
                 return false;
@@ -315,4 +315,4 @@ inline void addTerminalPavement(Ctx& c, const Near& near, const TerminalJunction
     }
 }
 
-} // namespace gen::roadparts
+}

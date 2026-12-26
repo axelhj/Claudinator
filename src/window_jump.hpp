@@ -7,8 +7,8 @@
 #include <cmath>
 #include <optional>
 
-// A short assisted run-up. The player still goes through CharacterVirtual
-// for every step, so an obstruction can stop either the approach or the jump.
+
+
 struct WindowJump {
     glm::dvec3 target;
     glm::vec2 outward;
@@ -41,7 +41,7 @@ struct WindowJump {
             const float aim=std::clamp(x,gap.min.x+margin,gap.max.x-margin);
             const auto normal=frame.out.z*p.front+frame.out.x*glm::vec2(p.front.y,-p.front.x);
             const auto start=feet+glm::dvec3(0,1.2,0);
-            // Check for obstructions on the room side of the opening.
+
             const auto target=p.world(frame.at(aim,delta.y+1.2f,-.45f));
             const glm::vec3 ray(target-start);
             const float length=glm::length(ray);
@@ -52,8 +52,8 @@ struct WindowJump {
         return result;
     }
 
-    // The target stays on the same pane even at corners. Wait until the
-    // shoulders are clear of the jamb before launching across the sill.
+
+
     bool step(phys::Player& player, const gen::InteriorPlan& p) {
         remaining-=phys::World::kStep;
         if (remaining<=0.f) return false;

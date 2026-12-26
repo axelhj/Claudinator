@@ -6,8 +6,8 @@
 
 namespace gen {
 
-// Solid lining for the windowless walls of a production bay, including the
-// shared office wall. Both halves of the passage use the same local point.
+
+
 template<class Block>
 void hallWall(const Wall& wall, float low, float high, const glm::vec3* opening,
               float half, float height, Block block) {
@@ -70,7 +70,7 @@ void buildHall(const InteriorPlan& p, Block block) {
             block({x - .85f, y - .46f, z - .14f}, {x + .85f, y - .36f, z + .14f}, lit, false);
         }
     }
-    // Leave a clear cross aisle in front of the docks and at the office passage.
+
     Rng r(rng::hash(p.seed, 0xD0C));
     const float end = std::min(b.y - 3.2f, hall.opening.z - 1.85f);
     block({a.x + .5f, -.01f, end}, {b.x - .5f, .009f, end + .11f}, safety, false);
@@ -87,7 +87,7 @@ void buildHall(const InteriorPlan& p, Block block) {
                     block({x + dx - w, low, z + dz - d}, {x + dx + w, high, z + dz + d}, s, false);
                 };
                 if (station == 3) {
-                    // Paired stacks of timber blanks awaiting machining.
+
                     for (int j = 0; j < 5; ++j) {
                         const float h = j * .18f;
                         for (float end : {-.77f, .77f}) part(0, end, .48f, .07f, h, h + .07f, steel);
@@ -174,7 +174,7 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     const float mid = b.centre().x;
     out.rooms.push_back({index ? RoomUse::Chamber : RoomUse::Lobby, b});
     const float front = b.min.y + 2.1f;
-    // Public counter below, council dais above. A central aisle separates the benches.
+
     const float span = std::min(3.55f, b.size().x * .23f);
     box(mid, front, span, .43f, 0, .98f, oak);
     box(mid, front, span + .07f, .48f, .98f, 1.06f, stone);
@@ -185,7 +185,7 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
     }
     const float top = p.floors[std::size_t(index)].top - y - .17f;
     const Surface brass{Material::Aluminum, {.86f, .62f, .23f}};
-    // A freestanding screen behind the counter carries the municipal crest.
+
     const float screen = b.min.y + .34f;
     box(mid, screen, 1.7f, .14f, 0, top, stone);
     box(mid, screen + .16f, 1.32f, .04f, 0, top, cloth);
@@ -208,7 +208,7 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
             }
         }
         if (!index) {
-            // Side waiting areas leave the queue and the entrance unobstructed.
+
             for (float z = front + 3; z < b.max.y - 1.95f; z += 3.65f) {
                 for (float dz : {-.69f, 0.f, .69f}) {
                     box(x, z + dz, .32f, .31f, .39f, .52f, cloth);
@@ -229,4 +229,4 @@ void publicRooms(InteriorLayout& out, const InteriorPlan& p, int index, Footprin
         }
     }
 }
-} // namespace gen
+}

@@ -115,7 +115,7 @@ void asphalt(vec2 uv, inout vec3 base, inout float roughness, inout float occlus
     }
 }
 
-// Far ribbons carry the same offsets and road arc as the close marking mesh.
+
 float paintStripe(float across, float footprint) {
     float a = clamp(across - footprint * 0.5, -0.07, 0.07);
     float b = clamp(across + footprint * 0.5, -0.07, 0.07);

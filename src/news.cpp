@@ -57,4 +57,4 @@ std::vector<Station> reserveStudios(const terrain::Island& land, std::vector<Plo
     }
     return studios;
 }
-} // namespace town
+}

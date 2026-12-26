@@ -139,8 +139,8 @@ private:
                                                                                                   
                                                                                
     void eye(float x) {
-        // Lay the aperture onto the sculpted face. All layers share a corneal
-        // bulge so the sockets cannot hide the whites when viewed obliquely.
+
+
         const auto surface=[&](float u,float v,float lift) {
             const float arc=1.f-u*u;
             const float h=.071f+.012f*u+v*.061f;

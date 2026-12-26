@@ -15,7 +15,7 @@ namespace {
 constexpr int kGroundBackup = -2;
 constexpr glm::vec3 kLodTint[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                  {0.45f, 0.6f, 1.0f}};
-} // namespace
+}
 
 Renderer::Renderer() : backend_(std::make_unique<Backend>()) {}
 Renderer::~Renderer() = default;
@@ -105,7 +105,7 @@ void Renderer::reloadShaders() {
                                         std::span<const VkVertexInputAttributeDescription> inputs) {
         vk::PipelineInfo info{b.shadows[0]->renderPass(), b.bindings->layout(), shaders.vertex, shaders.fragment,
                               streams, inputs, true};
-        info.depthBias = {-2.0f, -1.5f}; // Push casters farther away in the reversed-Z shadow map.
+        info.depthBias = {-2.0f, -1.5f};
         return vk::GraphicsPipeline::create(appGraphicsContext().device(), info);
     };
     b.shadowPipeline = makeShadowPipeline(shadowShaders, std::span(&vk::kPackedBinding, 1), shadowAttributes);

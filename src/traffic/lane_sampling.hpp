@@ -72,4 +72,4 @@ inline std::optional<double> localLaneArc(const Lane &lane, glm::dvec2 lo, glm::
     }
     return intervals.back().y;
 }
-} // namespace traffic
+}

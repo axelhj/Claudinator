@@ -99,8 +99,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                                 glm::abs(localEye - modelBounds.max))) < gen::kTreeCanopyStart * vegetationScale) return;
                         }
                     }
-                    // Impostors contain a side quad followed by a top quad. Each
-                    // transparent phase consumes just one of these two views.
+
+
                     auto first = alpha && mode == 0 && uniforms.uCellOpacity >= .999f ? mesh.translucentOffset() : 0u;
                     auto count = mesh.count() - first;
                     if (atlas && mesh.count() == 12) {
@@ -126,8 +126,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     }
                 };
                 if (!tree) {
-                    // A loaded cell can extend hundreds of metres behind its near
-                    // edge. Cull in 3D and submit cheap shrub/prop meshes out there.
+
+
                     const float range = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
                     const bool prop = gen::smallProp(group.model);
                     if ((prop && range>340.f) || (shrub && range>450.f)) continue;
@@ -136,7 +136,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         draw(plant.lod, 0, 0.f);
                         continue;
                     }
-                    // Both meshes use the same per-instance eye distance, independent of cell LOD.
+
                     const float end = glm::length(glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi)));
                     const float edge = shrub ? 90.f : 72.f;
                     if (range < edge + 16.f) draw(0, end > edge - 16.f ? 1 : 0, edge);

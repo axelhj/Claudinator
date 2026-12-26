@@ -14,9 +14,9 @@ inline glm::dvec2 joinedBank(glm::dvec2 incoming, glm::dvec2 outgoing, double wi
     return bisector * (width / std::max(0.65, glm::dot(normal, bisector)));
 }
 
-// A bend may cross a low saddle between drainage nodes. Bound the water
-// by the lower bank, including the mitre, then propagate cuts downstream.
-// A reverse pass starts steep descents early without ever raising the bed.
+
+
+
 inline bool fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) {
     const auto last = points.size() - 1;
     const double outlet = points.back().surface;
@@ -39,7 +39,7 @@ inline bool fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) 
             for (double side : {-1.05, 0., 1.05})
                 ceiling = std::min(ceiling, land.height(p + delta*t + offset*side));
         }
-        // Only spend extra samples on broad, steep or rapidly changing sections.
+
         if (centre - ceiling > 1. || points[i].halfWidth > 35.) {
             for (double t : {0., .25, .5, .75}) {
                 const auto edge = glm::mix(banks[i],banks[i+1],t);
@@ -47,12 +47,12 @@ inline bool fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) 
                     ceiling = std::min(ceiling, land.height(p + delta*t + edge*k));
             }
         }
-        // Reject a hanging tributary when its receiving channel is above its valley.
+
         if (outlet > 0. && ceiling < outlet) return false;
         const double floor = outlet + .000008 * (distance.back() - distance[i]);
         double level = std::max(floor, ceiling - .85);
         if (i) level = std::max(floor, std::min(level, points[i-1].surface - .00015*(distance[i]-distance[i-1])));
-        // Try the next drainage route instead of trenching through a ridge.
+
         if (centre - level > 72.) return false;
         points[i].surface = level;
     }
@@ -69,8 +69,8 @@ inline bool fitWaterLevels(std::vector<RiverPoint>& points, const Island& land) 
     return true;
 }
 
-// Chainage is measured along the rounded bed, including the bends. The
-// width budget is proportional to distance, independent of drainage-grid size.
+
+
 inline void shapeChannel(std::vector<RiverPoint>& points, std::uint64_t salt) {
     double upstream = 0.;
     const double mouth = points.back().halfWidth;
@@ -87,7 +87,7 @@ inline void shapeChannel(std::vector<RiverPoint>& points, std::uint64_t salt) {
     }
 }
 
-// Long sweeps, short bends and nearly straight runs without a fixed period.
+
 inline double channelBend(std::uint64_t salt, double arc) {
     const double reach = 710. + 270. * noise::gradient(salt, {arc / 3800., .12});
     const double drift = 175. * noise::gradient(salt + 1, {arc / 1470., .36});
@@ -95,4 +95,4 @@ inline double channelBend(std::uint64_t salt, double arc) {
            + .44 * noise::gradient(salt + 3, {(arc + drift) / 337., .28}) * reach / 710.;
 }
 
-} // namespace terrain
+}

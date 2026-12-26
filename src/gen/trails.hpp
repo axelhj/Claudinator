@@ -8,8 +8,8 @@ inline double pathRadius(double a) {
     return .616 + .063 * std::sin(3. * a + .46) + .038 * std::cos(5. * a);
 }
 
-// Work in the same park frame as the land mask. Using parametric positions
-// shared across tiles keeps the path and its vegetation clearance continuous.
+
+
 inline bool onTrail(const town::MetroPark* park, glm::dvec2 p, double room) {
     if (!park) return false;
     const auto d = p - park->centre;
@@ -46,4 +46,4 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
         n = m;
     }
 }
-} // namespace gen
+}

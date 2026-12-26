@@ -195,7 +195,7 @@ void gripWheel(std::vector<glm::mat4>& nodes, const glm::mat4& wheel, float radi
         swing(nodes[arm + 2], wrist - elbow, newWrist - newElbow, newWrist);
     }
 }
-} // namespace
+}
 
 bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (carCam_.view == CarCamera::View::FirstPerson) return false;

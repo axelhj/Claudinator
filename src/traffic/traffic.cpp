@@ -188,8 +188,8 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         const glm::vec3 position(float(p.x), y, float(p.y));
         if (view && !view->unrestricted() && (!flying || glm::distance(view->eye(), position) < 170.0f) &&
             !view->hidden(position, 5.0f)) {
-            // Distant road traffic is small enough to introduce while driving.
-            // Nearer visible candidates require a real opaque obstruction.
+
+
             if (!driving && !flying) continue;
             if (dist < 170.0f) {
                 const auto eye = view->eye();

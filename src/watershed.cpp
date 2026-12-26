@@ -22,7 +22,7 @@ std::optional<RiverSample> sampleReach(const RiverReach& reach, const std::array
     const auto delta = point - reach.from.position;
     const double y = glm::dot(delta, axis), x = glm::dot(delta, normal);
     double arc = y;
-    // Undo the mitre's longitudinal displacement before sampling its bank and bed.
+
     for (int k = 0; k < 2; ++k) {
         const auto edge = glm::mix(edges[0], edges[1], std::clamp(arc / length, 0.0, 1.0));
         arc = y - glm::dot(edge, axis) * x / std::max(0.1, glm::dot(edge, normal));
@@ -89,8 +89,8 @@ glm::dvec2 Watershed::bankOffset(std::size_t reach, double t) const {
 
 double Watershed::channelDepth(Watercourse kind, double width, double signedBankDistance) {
     const double scale = kind == Watercourse::Wetland ? 0.32 : 1.0;
-    // A nonzero shoreline grade keeps the interpolated terrain/water
-    // intersection from following the corners of the terrain triangles.
+
+
     const double t = glm::clamp(-signedBankDistance / (.6 * width), 0., 1.);
     return scale * (.65 + .045 * width) * t * (2.-t);
 }
@@ -123,8 +123,8 @@ double Watershed::shapeGround(glm::dvec2 point, double original) const {
         if (shelf < 0.) shelf = glm::smoothstep(-.36,.27,noise::gradient(0xB4A7,point/190.));
         const double grade = glm::mix(.19,.035,shelf*(1.-glm::smoothstep(8.,23.,bank)));
         const double profile = hit->surface + grade*bank;
-        // The lowest cut wins continuously through a bend. Averaging the
-        // neighbouring dry banks here produced a step at the wet edge.
+
+
         shaped = std::min(shaped, glm::mix(profile, original, glm::smoothstep(0.,reach,bank)));
     }
     return shaped;
@@ -178,7 +178,7 @@ std::optional<RiverPoint> seaOutlet(const Island& land, glm::dvec2 from, glm::dv
     const auto direction = glm::normalize(to - from);
     const int steps = std::max(1, int(std::ceil(glm::distance(from, to) / 16.0)));
     auto dry = from;
-    // A coastal grid segment can cross water and land more than once.
+
     for (int k = 1; k <= steps; ++k) {
         auto wet = glm::mix(from, to, double(k) / steps);
         if (land.shore(wet) > 0.0) {
@@ -260,7 +260,7 @@ bool addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
     for (std::size_t i = 1; i < refined.size(); ++i)
         network.push_back({ids[i - 1], refined[i - 1], refined[i]});
 
-    // Attach tributaries to a vertex of the rounded channel and reuse its exact water level.
+
     std::size_t nearest = 0;
     for (std::size_t k = 0; k + 1 < route.size(); ++k) {
         const auto p = grid.at(route[k]);
@@ -271,7 +271,7 @@ bool addChannel(std::vector<RiverReach>& network, std::vector<std::optional<Rive
     return true;
 }
 
-} // namespace
+}
 
 Watershed buildWatershed(const Island& land) {
     constexpr int side = DrainageGrid::side;

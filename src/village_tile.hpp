@@ -34,4 +34,4 @@ inline LayoutTile villageTile(const Plan& plan, LayoutTile out, int index) {
     return out;
 }
 
-} // namespace town
+}

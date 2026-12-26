@@ -301,7 +301,7 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     }
     double land = 0.0;                                                                    
     for (int i = 0; i < w.n; ++i) land += w.w[std::size_t(i)] * landHeight(*w.site[std::size_t(i)], shared);
-    // Give coastal highlands room to descend before they reach the narrow beach ramp.
+
     const double reliefWidth = coastalFoothills
         ? std::max(width, 2.8 * land * s.weight[std::size_t(Landscape::Mountains)]) : width;
     s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, reliefWidth, s.shore);
@@ -335,7 +335,7 @@ Sample Island::sample(glm::dvec2 xz) const {
     Sample core = fuse(fuse(h, m), get(farShore(xz), false, 0.0));
     core.height += glm::smoothstep(0.0, 1000.0, core.shore) * massif_.rise(seed_, xz);
     if (coast <= -kShelf || core.shore >= 3200.0) return core;
-    // The old coastline is inland where continental terrain surrounds it.
+
     const Sample inland = outer::sample(seed_, xz, coast, seaFloor(coast, .042),
                                         coast > 500.0 ? reliefMask_.weight(xz) : 0.0);
     const double overlap = glm::smoothstep(-kShelf, 0.0, coast) * (1.0 - glm::smoothstep(0.0, 3200.0, core.shore));

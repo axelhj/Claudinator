@@ -8,8 +8,8 @@
 
 namespace town {
 
-// The persistent plan already knows every gate and city. Index it once on
-// opening the map without requesting streets or plots for distant districts.
+
+
 struct MapPlaces {
     struct City {
         glm::dvec2 centre;

@@ -236,8 +236,8 @@ float World::groundBelow(double x, double z, float yTop, float yBottom) const {
 }                   
 
 void phys::World::relocate(JPH::BodyID id, glm::dvec3 at, float yaw, glm::vec3 velocity) {
-    // Called between steps. Discard forces accumulated by the old suspension,
-    // buoyancy or flight model before the next integration.
+
+
     auto* body = system_->GetBodyLockInterfaceNoLock().TryGetBody(id);
     body->ResetForce();
     body->ResetTorque();

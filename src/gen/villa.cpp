@@ -13,7 +13,7 @@ namespace {
 constexpr float kGarageHeight = 2.48f, kOverhang = 0.5f;
 
 float garageRise(const VillaParams& p) {
-    // Keep the entire roof below the eaves on a single-storey house.
+
     return p.facade.floors == 1 ? .24f : std::min(.84f, .20f * p.garageWidth);
 }
 constexpr std::array<glm::vec3, 7> kPaints{{{0.86f, 0.82f, 0.72f},
@@ -40,7 +40,7 @@ float porchSpan(float half, float centre) {
 constexpr float kPorchPost = 2.17f, kBaseHalf = .19f;
 constexpr std::array<float, 3> kPostSpacing{.29f, .61f, .96f};
 
-// Full-height entrance pavilion, side galleries and paired stacks.
+
 void pavilion(MeshBuilder& m, const VillaParams& p, const Surface& trim, float x,
               float hw, float hd, float height, float rise, int lod) {
     constexpr float wing = 13.f, middle = 5.1f;
@@ -125,7 +125,7 @@ VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
         p.garageWidth=estate.uniform(5.8f,6.6f);
         p.grand = lotW >= 84.f && lotD >= 64.f;
         if (p.grand) {
-            // Scale the complete footprint, keeping doors, porches and cars human-sized.
+
             const float scale = std::sqrt(5.f), porch = kPorchPost + kBaseHalf;
             w = (w + p.garageWidth)*scale - 9.f;
             p.garageWidth = 9.f;

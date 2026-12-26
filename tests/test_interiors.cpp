@@ -336,7 +336,7 @@ TEST_CASE("a furnished house leaves a continuous route from the last tread throu
             const bool back=plan->reverse || plan->switchback;
             const float z=back ? s.min.y-.61f : s.max.y+.61f;
             const auto clear=[&](glm::vec2 a,glm::vec2 b) {
-                // Sweep the body plus 15 cm of steering room on either side.
+
                 constexpr float radius=phys::Player::kRadius+.15f;
                 const auto lo=glm::min(a,b)-radius, hi=glm::max(a,b)+radius;
                 for (const auto& box : shell.collision.boxes) {

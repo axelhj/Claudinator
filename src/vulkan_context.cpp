@@ -52,7 +52,7 @@ std::optional<std::uint32_t> findGraphicsQueue(VkPhysicalDevice device, VkSurfac
     return std::nullopt;
 }
 
-} // namespace
+}
 
 std::unique_ptr<Context> Context::create(SDL_Window* window) {
     std::unique_ptr<Context> context(new Context);
@@ -70,7 +70,7 @@ Context::~Context() {
 }
 
 void Context::initialize(SDL_Window* window) {
-    // All Vulkan calls must use the same loader as SDL's window system integration.
+
     const auto getProc =
         reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
     if (!getProc || getProc(VK_NULL_HANDLE, "vkCreateInstance")
@@ -149,4 +149,4 @@ void Context::initialize(SDL_Window* window) {
     vkGetDeviceQueue(device_, queueFamily_, 0, &queue_);
 }
 
-} // namespace vk
+}

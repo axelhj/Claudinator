@@ -98,7 +98,7 @@ Surface material(int id, vec2 p) {
         vec3 grass = vec3(0.10, 0.16, 0.05), dirt = vec3(0.15, 0.14, 0.08);
         s.albedo = mix(grass, dirt, 0.4 * smoothstep(0.3, 0.8, patches)) * (0.8 + 0.4 * fine);
         s.roughness = 0.95;
-        // Periodic, overlapping blade ridges share height, pigment and root occlusion.
+
         vec2 bent = p + vec2(0.16 * patches, 0.11 * fine);
         float blades = max(noise(bent, ivec2(130, 23), 12), noise(bent.yx, ivec2(97, 19), 13));
         float crown = smoothstep(0.36, 0.83, blades);

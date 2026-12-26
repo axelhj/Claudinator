@@ -157,8 +157,8 @@ bool hasFarmstead(const terrain::Island& island, const std::vector<Neighbourhood
 std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                const RoadNet& roads) {
     std::vector<Track> out;
-    // Farms outside every road corridor cannot have an access track. Index only
-    // the candidate farm cells before doing terrain and neighbourhood sampling.
+
+
     std::unordered_set<std::uint64_t> candidates;
     for (const Road& road : roads.roads)
         for (std::size_t k = 1; k < road.pts.size(); ++k) {

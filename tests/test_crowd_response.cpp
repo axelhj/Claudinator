@@ -20,7 +20,7 @@ traffic::Lanes walk() {
     graph.byCell[grid::key({0, 0})] = {0};
     return graph;
 }
-} // namespace
+}
 TEST_CASE("hostile door arrival has hysteresis and punch cooldown") {
     auto car = target();
     crowd::CarResponse response;

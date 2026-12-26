@@ -83,7 +83,7 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
             drape::polygon(out,surface,{point(i,left),point(i+1,left),point(i+1,right),point(i,right)},y,
                 [&](glm::dvec2 p,double h,glm::vec3 n) {
                     const auto d = glm::vec2(p-centre);
-                    // Meet the raised sidewalk over its sloping grass bank.
+
                     const float gap = w.gate.y+w.verge-glm::dot(d,w.front);
                     if (!farm && gap<1.6f) {
                         const auto end = origin+p+glm::dvec2(w.front*gap);
@@ -129,7 +129,7 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
                 w.width=w.mouth=width;
                 drawWalk(out,surface,from-origin,w,farm.seed,lod,plan.island(),origin);
             };
-            // Both doorways lead onto the same turning yard and track head.
+
             pad(farm.side,farm.site+18.*farm.front-19.*farm.side,35.,1.95f);
             pad(farm.front,farm.site,16.05f,1.85f);
         }
@@ -154,4 +154,4 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         }
     }
 }
-} // namespace gen
+}

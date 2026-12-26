@@ -62,7 +62,7 @@ float henyeyGreenstein(float cosTheta, float g) {
 float cloudShadow(vec3 p, float seconds) {
     float t = max(kCloudBase + 300.0 - p.y, 0.0) / kSunDir.y;
     vec2 sampleAt = p.xz + kSunDir.xz * t - kCloudWind * seconds;
-    // Projection onto roads must agree across triangles, mesh LODs and alpha passes.
+
     vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
     return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - 0.84 * uDaylight.w) * smoothstep(0.12, 0.54, c.r));
 }
@@ -75,7 +75,7 @@ float surfaceCloudShadow(vec3 position) {
     return cloudShadow(position + vec3(uRenderOrigin.x, 0.0, uRenderOrigin.y), uCloudTime);
 }
 
-// Keep broad cloud shade even where the scene caster maps have already faded out.
+
 float roadCloudShadow(float cloud, vec2 horizontalDistance) {
     float reach = 1.0 - smoothstep(1000.0, 2100.0, length(horizontalDistance));
     return mix(1.0, cloud, 0.82 * reach);
@@ -131,8 +131,8 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
                 density = cloudDensity(p, seconds, true, footprint, dark);
             }
         }
-        // Taper the marching horizon so a side-on view cannot expose the
-        // hard cutoff as a moving wall across a cloud.
+
+
         density *= 1.0 - smoothstep(kCloudMarch - 700.0, kCloudMarch, t + offset * dt - t0);
         t += dt;
         if (density <= 0.0) {
@@ -158,8 +158,8 @@ vec4 marchClouds(vec3 origin, vec3 dir, float seconds, float jitter, float maxT)
         light += transmittance * source * (1.0 - stepT);                             
         transmittance *= stepT;
     }
-    // Continue through the distant layer with filtered density and cheaper lighting.
-    // The overlap fades between the two marches at the original 5 km boundary.
+
+
     if (farEnd > farStart && transmittance > 0.05) {
         const int steps = 20;
         float dt = (farEnd - farStart) / float(steps);

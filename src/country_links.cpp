@@ -16,9 +16,9 @@ std::shared_ptr<const LayoutTile> CountryRoads::village(const Plan& plan, glm::i
     return tile->connected ? tile->homes : nullptr;
 }
 
-// A rural network needs permanent access or two actual villages with a
-// junction. Reject a lone segment with no way onto another road.
-// Long searches may stop without publishing, never count size as access.
+
+
+
 bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
     std::vector<glm::ivec2> queue{cell};
     int villages = 0;
@@ -37,8 +37,8 @@ bool CountryRoads::connected(const Plan& plan, glm::ivec2 cell) const {
     return false;
 }
 
-// Prune branches ending on bare ground. Keep deliberate cabin spurs and
-// loops, and never cut the path to a village or to the permanent network.
+
+
 bool CountryRoads::leadsSomewhere(const Plan& plan, glm::ivec2 cell, glm::ivec2 previous) const {
     std::vector<glm::ivec2> queue{cell};
     for (std::size_t n = 0; n < queue.size() && n < 24; ++n) {
@@ -79,8 +79,8 @@ void CountryRoads::check(const Plan& plan, glm::ivec2 cell, Survey& tile) const 
                 if (&road == &tile.routes.roads.front()) keepSpur = true;
                 continue;
             }
-            // A discarded branch may serve homes or a return street at its
-            // village end. Retain the occupied frontage and a turning head.
+
+
             const auto end = from ? cell : next;
             const auto stop = get(plan, end);
             settle(plan, end, *stop);

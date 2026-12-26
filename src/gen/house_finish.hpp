@@ -34,8 +34,8 @@ inline void houseFinish(FacadeSpec& f, Surface& roof, std::uint64_t seed) {
     }
 }
 
-// Build out the window plane with painted planter boxes and slatted shades.
-// Leave the bay itself clear above the sill for the player's exit.
+
+
 inline void windowGarden(MeshBuilder& m,const Frame& f,Rect cell,const WindowSpec& w,
                          std::uint64_t seed,int lod) {
     if (w.door || w.kind==WindowKind::Bay || lod>=2) return;
@@ -64,4 +64,4 @@ inline void windowGarden(MeshBuilder& m,const Frame& f,Rect cell,const WindowSpe
         m.block(f,{{u-.062f,h-.047f},{u+.062f,h+.047f}},.36f,.483f);
     }
 }
-} // namespace gen
+}

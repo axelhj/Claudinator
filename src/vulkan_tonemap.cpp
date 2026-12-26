@@ -107,4 +107,4 @@ void TonemapPass::record(VkCommandBuffer commands, VkExtent2D extent, float heal
     vkCmdDraw(commands, 3, 1, 0, 0);
 }
 
-} // namespace vk
+}

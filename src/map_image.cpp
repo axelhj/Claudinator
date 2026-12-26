@@ -56,8 +56,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
             }
     };
     for (const Plot& p : plan.plots()) paintPlot(p);
-    // Keep the overview independent of the layout cache. At street scale
-    // the map's matching roads are requested separately by the overlay.
+
+
     if (half <= 12000. && 2.*half/size <= 12.) {
         const auto first = layoutAt(origin-half), last = layoutAt(origin+half);
         for (int z=first.y; z<=last.y; ++z) for (int x=first.x; x<=last.x; ++x) {
@@ -98,8 +98,8 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
     };
                                                                                 
                                                                                 
-    // Resolve only the requested area. A regional tile covers about 14 km,
-    // while the whole-world overview must never enumerate layout districts.
+
+
     const glm::dvec3 gravel(0.94, 0.72, 0.44);
     if (texel <= 72.0 && half <= 8500.0) {
         const auto low = origin - half - 2.0 * texel, high = origin + half + 2.0 * texel;

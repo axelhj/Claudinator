@@ -115,7 +115,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
                     m.face(f,{{edge-.085f,.81f},{edge+.085f,1.f}},.48f);
                     m.surface={Material::TrimPaint,{1.f,.65f,.06f}};
                 }
-                // High-contrast bay numbers above the canopy lip.
+
                 m.surface={Material::TrimPaint,stripe};
                 m.block(f,{{x-.44f,cellTop+.1f},{x+.44f,cellTop+1.f}},1.94f,2.025f);
                 constexpr int digits[]={0,6,91,79,102};
@@ -151,7 +151,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
     }
 
     if (p.annex.size().x <= 0.0f) {
-        // A ground-level personnel door in the first raised loading shutter.
+
         const float x = doorX.front();
         m.surface = {Material::Aluminum, {.22f, .24f, .27f}};
         m.block(fw.frame, {{x - .72f, 0}, {x + .72f, 2.32f}}, .08f, .15f);

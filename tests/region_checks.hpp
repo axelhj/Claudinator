@@ -74,8 +74,8 @@ inline void checkContinentalVillages(const town::Plan& plan, int remoteAirports)
     }
     MESSAGE(big, " regional centres at city scale, ", onBackbone, " regional centres on the connected road network");
     CHECK(big >= 3);
-    // The original 24 regional centres and additional remote cities now
-    // share the main network. Across the strait there is a second network.
+
+
     CHECK(onBackbone > 24);
     std::size_t overseas = 0;
     for (const auto& [id, cities] : citiesByNetwork)

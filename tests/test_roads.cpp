@@ -282,7 +282,7 @@ TEST_CASE("small centres: a few large neighbourhoods, a short-block grid joined 
                 if (p.zone == grid::Zone::Downtown && !p.civic && !p.square) {
                     ++city;
                     CHECK(nb.inCentre(p.centre, kCentreFringe + 40.0));
-                    // Normal downtown frontage or a combined landmark site.
+
                     CHECK((p.size.x < 36.0 || (p.size.x >= 42. && p.size.x <= 76. &&
                                               p.size.y >= 36. && p.size.y <= 60.)));
                 } else {

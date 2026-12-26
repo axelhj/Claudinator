@@ -219,7 +219,7 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
         }
         const auto form = rng::hash(p.seed,0xA110)%6;
         if (form==4 && lod<2 && (!p.podium || i)) {
-            // Alternating corner balconies with inset metal balustrades.
+
             const auto& f = section.facade;
             for (const Wall& wall : footprintWalls(section.box.min,section.box.max,section.base)) {
                 for (int j=1; j<f.floors; ++j) {
@@ -258,4 +258,4 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
     }
 }
 
-} // namespace gen
+}

@@ -43,7 +43,7 @@ VkCompositeAlphaFlagBitsKHR chooseAlpha(VkCompositeAlphaFlagsKHR supported) {
     throw std::runtime_error("Vulkan surface has no supported compositing modes");
 }
 
-} // namespace
+}
 
 Swapchain::Swapchain(const Context& context) : context_(context) {}
 
@@ -250,7 +250,7 @@ bool Swapchain::present(VkClearColorValue clear, const std::function<void(VkComm
         onscreenPass = true;
         draw(commands_);
     } catch (...) {
-        // Finish the render encoder while callback resources are still alive.
+
         if (onscreenPass) vkCmdEndRenderPass(commands_);
         vkEndCommandBuffer(commands_);
         vkResetCommandPool(device, commandPool_, 0);
@@ -338,4 +338,4 @@ void Swapchain::readScreenshot(std::vector<unsigned char>& rgb) const {
     }
 }
 
-} // namespace vk
+}

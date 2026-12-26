@@ -9,4 +9,4 @@ void planPatio(Placement& p, const terrain::Island& land, const town::Plot& plot
 void drawPatio(MeshBuilder& m, const Placement& p, int lod);
 std::vector<LocalBox> patioBoxes(const Placement& p);
 
-} // namespace gen
+}

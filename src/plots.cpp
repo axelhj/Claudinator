@@ -113,8 +113,8 @@ struct Builder {
         return true;
     }
 
-    // A broad site can enclose an earlier parcel without any of its
-    // corners falling in that parcel's spatial bucket.
+
+
     bool broadSite(const Plot& p) const {
         if (!fits(p) || !roomy(p)) return false;
         const double r=glm::length(p.size)*.5+2.;
@@ -179,8 +179,8 @@ struct Builder {
                                                                                           
                                                                                         
                                                                                             
-    // Fit a row to each straight block. Starting a fresh run at every turn
-    // keeps the doors aligned and leaves space for corner sight lines.
+
+
     void oldTownRow(const Road& road,std::size_t ri,double side) {
         Rng r(rng::hash(island.seed(),0xCAB0,ri,side>0.));
         for (std::size_t i=1;i<road.pts.size();++i) {
@@ -253,8 +253,8 @@ struct Builder {
             }
             const double w = r.uniform(float(f.w0), float(f.w1)), depth = r.uniform(float(f.d0), float(f.d1));
             if (t + w > arc.back()) break;
-            // Reserve whole frontages before subdivision. Retry the original
-            // single lot at this same station if the larger parcel won't fit.
+
+
             auto seed = rng::hash(island.seed(),0x9108,ri,s>0.,n);
             if (subdivision || nb.mediterranean) seed=rng::hash(seed,int(here.x),int(here.y));
             Rng sites(rng::hash(seed,0xF107));

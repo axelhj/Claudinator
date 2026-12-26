@@ -13,7 +13,7 @@ class UploadBuffer;
 
 class Texture2D {
 public:
-    // Create storage for sampled data. Uploads run on the graphics queue.
+
     static std::unique_ptr<Texture2D> create(const Context& context, VkExtent2D extent, VkFormat format);
     ~Texture2D();
 
@@ -22,7 +22,7 @@ public:
 
     VkImageView view() const { return view_; }
     void upload(std::span<const std::byte> bytes);
-    // Keep staging alive until the recorded upload has completed.
+
     void recordUpload(VkCommandBuffer commands, const UploadBuffer& staging);
 
 private:
@@ -41,4 +41,4 @@ private:
     bool uploaded_ = false;
 };
 
-} // namespace vk
+}

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-// Smooth CPU and GPU work time. Slow recovery avoids threshold hunting.
+
 class DrawDistance {
 public:
     void reset(float maximum) { *this = DrawDistance{}; maximum_ = maximum; }

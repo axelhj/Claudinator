@@ -22,8 +22,8 @@ inline ReserveUse reserveUse(const terrain::Island& land, const Metro& metro, gl
         return fringe >= 0.67 && slope < 0.075 ? ReserveUse::Fields : ReserveUse::Woodland;
     }
 
-    // In a large urban area protect the bank itself. The rest of a riverside
-    // borough can hold streets, with per-plot water clearance in populatePlots.
+
+
     const double buffer = metro.radius > 9000. ? 180. : kLayoutSize * .70;
     for (const auto& r : land.watershed().reaches()) {
         const auto a = r.from.position, b = r.to.position;

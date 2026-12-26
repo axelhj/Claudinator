@@ -33,8 +33,8 @@ float hash2(ivec2 c) {
     return float(h) / 4294967296.0;
 }
 
-// Split integral render origins before scaling. Even at distant beaches
-// the fractional samples keep the precision of the local cell.
+
+
 float anchoredNoise(vec2 local, int numerator, int denominator) {
     ivec2 scaled = ivec2(uRenderOrigin) * numerator;
     ivec2 base = scaled / denominator;
@@ -170,8 +170,8 @@ void main() {
                   0.4 * mix(fine, 0.5, smoothstep(0.06, 0.2, footprint));
     float blur = min(.24, .5*fwidth(depth));
     float rim = 1.0 - smoothstep(0.0, .06+.1*grain+blur, depth);
-    // A continuous crest on both sides of the wrap avoids a hard white
-    // flash as a depth sample crosses the end of the breaking wave.
+
+
     float phase = depth*2.2 + uTime*.12 + .3*anchoredNoise(local,1,50);
     float crest = abs(fract(phase-.45)-.5);
     float surf = (1.-smoothstep(.02,.135+blur,crest))*(1.-smoothstep(.3,1.5,depth));
@@ -192,7 +192,7 @@ void main() {
     float fog = fogAmount(uCameraPos, vWorldPos);
     vec3 surface = nightLight(mix(color, fogRadiance(-v, dist), fog));
     vec4 foreground = foregroundAlpha(ivec2(gl_FragCoord.xy), gl_FragCoord.z);
-    // The destination already includes the alpha layers. Apply water only to the uncovered portion.
+
     vec3 opacity = 1.0 - (1.0 - fog) * through;
 #ifdef OCEAN_SINGLE_OUTPUT
     float coverage = dot(opacity, vec3(.2126, .7152, .0722));

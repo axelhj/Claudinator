@@ -6,8 +6,8 @@
 
 namespace town {
 
-// Width can change at an intersection. Reuse its exact centre on both
-// segments so routing, intersection paving and plot setbacks agree.
+
+
 inline std::vector<Road> oldTownStreets(std::vector<Road> lines,Rng& r) {
     std::vector<Road> out;
     for (auto& line : lines) {
@@ -26,8 +26,8 @@ inline std::vector<Road> oldTownStreets(std::vector<Road> lines,Rng& r) {
     return out;
 }
 
-// Run a climbing high street diagonally across the fall line. Neighbourhood
-// loops start and end on actual collector nodes, with narrower return lanes.
+
+
 inline double climbingHeading(const terrain::Island& land, glm::dvec2 p, double fallback) {
     const auto rise = [&](glm::dvec2 d) { return land.height(p+d)-land.height(p-d); };
     const glm::dvec2 g(rise({72,0}),rise({0,72}));
@@ -85,4 +85,4 @@ void terraceRoads(Context& c, const Style& st, Branch branch) {
     else for (std::size_t i = 1; i < count; ++i) branch(c,i,1,st);
 }
 
-} // namespace town
+}

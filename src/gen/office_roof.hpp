@@ -4,7 +4,7 @@
 
 namespace gen {
 
-// The stairwell, cut in the roof deck and collision shell use the same local coordinates.
+
 inline Footprint stairFootprint(Footprint core, bool house, std::uint64_t seed, float rise = 0) {
     const auto key = rng::hash(seed, 0x517);
     const bool right = key % 2;
@@ -61,7 +61,7 @@ inline std::vector<RoofPart> roofEntry(Footprint stairs, float h, bool returning
         {{{lo.x-.12f,h+2.22f,hi.y+.15f},{hi.x+.12f,h+2.3f,hi.y+.68f}},cap}
     };
     if (returning) {
-        // The descending half must be guarded from the roof landing.
+
         for (auto& part : parts) {
             auto& box = part.bounds;
             const float z = box.min.z;
@@ -113,7 +113,7 @@ inline LocalBox roofUnit(Footprint box, Footprint stairs, float h) {
     return {{c.x-1.25f,h,c.y-.85f},{c.x+1.25f,h+1.4f,c.y+.85f}};
 }
 
-// Keep the rooftop plant and mast on the wider side of the stair enclosure.
+
 inline LocalBox towerPlant(Footprint box, Footprint stair, float h, Crown crown) {
     const bool left = stair.centre().x > box.centre().x;
     const float edge = left ? box.min.x : box.max.x;
@@ -123,4 +123,4 @@ inline LocalBox towerPlant(Footprint box, Footprint stair, float h, Crown crown)
     const float z = box.centre().y, d = std::min(5.f, box.size().y * .26f);
     return {{x - w, h, z - d}, {x + w, h + (crown == Crown::Flat ? 5.f : 4.f), z + d}};
 }
-} // namespace gen
+}

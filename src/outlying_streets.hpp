@@ -5,8 +5,8 @@
 
 namespace town {
 
-// Local layout roads are loaded by tile, so a connection must stay in the tile
-// and use an existing vertex of the persistent road network.
+
+
 inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 cell, std::size_t first, bool dirt = false) {
     if (first == net.roads.size()) return false;
     const auto lo = glm::dvec2(cell) * kLayoutSize, hi = lo + kLayoutSize;

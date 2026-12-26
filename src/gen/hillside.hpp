@@ -5,7 +5,7 @@
 
 namespace gen {
 
-// Continue the front landing down to the actual ground. Avoid extending the flight into a street.
+
 inline bool fitEntrance(const terrain::Island& land, glm::dvec2 origin, Placement& p, float plotFront) {
     if (p.type == BuildingType::Shed || p.type == BuildingType::Barn) return true;
     const auto plan = interiorPlan(p,origin);

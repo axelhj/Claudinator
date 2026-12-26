@@ -8,8 +8,8 @@
 
 namespace town {
 
-// Build a residential loop back to a real vertex on the through road.
-// This is part of the survey so homes and the visible road share one layout.
+
+
 template<class Clear>
 void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dvec2 centre,
                    double radius, Rng& rng, Clear clear) {
@@ -53,8 +53,8 @@ void villageStreet(const Plan& plan, LayoutTile& tile, RoadView& links, glm::dve
     }
 }
 
-// Frontage lots reuse the same entrances, gardens, foliage exclusion and
-// collision as in town. Only the owner of the whole lot may publish it.
+
+
 inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& links, glm::dvec2 centre, double radius) {
     const auto cell = tile.cell;
     if (plan.metro().tile(cell) || plan.metro().reserveAt(cell) != ReserveUse::None) return;
@@ -103,8 +103,8 @@ inline void countryLots(const Plan& plan, LayoutTile& tile, const RoadView& link
         Rng rng(rng::hash(ref.seedId, 0xCAB1));
         if (village) {
             if (road.deadEnd || (line.front() != centre && line.back() != centre)) continue;
-            // Small hamlets follow one lane. Bigger settlements fill several
-            // arms of the junction, including the road towards the next village.
+
+
             const bool reverse = line.back() == centre;
             for (std::size_t i = 1; i < line.size(); ++i) {
                 const auto a = reverse ? line[line.size() - i] : line[i - 1];

@@ -61,4 +61,4 @@ inline Result gesture(float speed, int pressed, float distance, float side = 1,
     FAIL("did not reach the distance checkpoint");
     return {};
 }
-} // namespace steering_test
+}

@@ -1,5 +1,5 @@
-// Set 0 holds samplers. Set 1 holds storage buffers, daylight and per-draw data.
-// Keep the layout identical across stages, including passes that use only a subset.
+
+
 const int kCascades = 2;
 const int kFenceHoles = 48;
 const int kWaves = 20;

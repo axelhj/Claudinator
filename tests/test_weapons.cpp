@@ -122,8 +122,8 @@ TEST_CASE("knife cut travels diagonally between wind-up and follow-through") {
 }
 
 TEST_CASE("weapon models keep the original profiles, grips and finishes") {
-    // Muzzle or tip distance in front of the grip. Variants in the same
-    // family shared geometry in the original renderer.
+
+
     constexpr std::array<float, weapons::kCount> reach{
         .34f, .1955f, .1955f, .34f, .544f, .544f, .544f, .714f, 1.10f, 1.17f
     };

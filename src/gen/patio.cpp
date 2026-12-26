@@ -15,7 +15,7 @@ void planPatio(Placement& p, const terrain::Island& land, const town::Plot& plot
     const auto world=[&](glm::vec2 q) { return origin+glm::dvec2(p.centre+q.x*right+q.y*front); };
     const bool pool=r.chance(estate ? .82f : p.mediterranean ? .64f : .37f);
     const float back=p.footprint.min.y-.12f;
-    // Leave room for the rear steps, hedges and fences even on a skewed lot.
+
     for (int attempt=pool ? 0 : 2; attempt<4; ++attempt) {
         const float width=attempt==0 ? (estate ? 18.f : 13.f) : attempt==1 ? 10.4f : attempt==2 ? 8.6f : 5.3f;
         const float depth=attempt==0 ? (estate ? 10.6f : 8.f) : attempt==1 ? 6.4f : attempt==2 ? 5.4f : 3.8f;
@@ -55,7 +55,7 @@ constexpr Surface white{Material::TrimPaint,{.96f,.96f,.9f}};
 constexpr Surface metal{Material::Aluminum,{.18f,.21f,.22f}};
 constexpr Surface aqua{Material::FloorTile,{.14f,.58f,.67f}};
 
-// Build the visible deck and its walkable surfaces from the same rectangles.
+
 template<class Box>
 void solids(const Placement& p, Box box) {
     const Patio& patio=p.patio;
@@ -123,7 +123,7 @@ void pool(MeshBuilder& m,const Patio& patio,int lod) {
     const float l=a.x+1.15f,r=b.x-4.f,back=a.y+1.2f,front=b.y-1.42f,y=patio.top;
     const float w=.5f*(r-l),d=.5f*(front-back),x=(l+r)*.5f,z=(front+back)*.5f;
     m.surface={Material::LakeWater};
-    m.windowId=2; // Private basin, with pool-local UVs even on distant islands.
+    m.windowId=2;
     m.quad({l,y-.105f,back},{l,y-.105f,front},{r,y-.105f,front},{r,y-.105f,back},
            {0,0},{0,2*d},{2*w,2*d},{2*w,0});
     m.windowId=0;
@@ -142,7 +142,7 @@ void pool(MeshBuilder& m,const Patio& patio,int lod) {
     m.box({l+.96f,y-.012f,front-.20f},{.31f,.021f,.06f});
 }
 
-} // namespace
+}
 
 std::vector<LocalBox> patioBoxes(const Placement& p) {
     std::vector<LocalBox> out;
@@ -220,4 +220,4 @@ void drawPatio(MeshBuilder& m,const Placement& p,int lod) {
     for (auto k=first;k<m.size();++k) m.vertices()[k].pos.y+=p.base;
 }
 
-} // namespace gen
+}

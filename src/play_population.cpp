@@ -29,7 +29,7 @@ void Play::populate(const Camera& camera, float aspect, float dt, bool loading) 
 
 void Play::populateAround(glm::vec3 focus, const SpawnView& view, float dt) {
     const bool debug = view.debugFlight();
-    // A previous district's graph can still be active while the new one builds.
+
     const bool ready = graphAt_ == town::layoutAt({focus.x, focus.z});
     if (arrival_ && !ready) return;
     const int steadyBudget = debug || populationBoost_ > 0.0f ? 4 : 1;
@@ -60,7 +60,7 @@ void Play::debugFlight(const Camera& camera, float dt) {
     streamColliders(at, true);
     if (!loaded(at)) return;
     updateGraphs(at);
-    // Keep population distances horizontal even when the camera is high above town.
+
     const glm::vec3 focus(eye.x, plan_.island().ground(at), eye.z);
     const auto isLoaded = [this](glm::dvec2 p) { return loaded(p); };
     std::vector<traffic::Obstacle> others;
@@ -102,8 +102,8 @@ void Play::teleport(glm::dvec2 at, Camera& camera) {
     const auto dry = [&](glm::dvec2 p) {
         return plan_.bounds().contains(grid::cellAt(p.x, p.y)) && land.ground(p) > 0.2 && !land.inlandWaterLevel(p);
     };
-    // Swimming is not supported. Keep bridge clicks exact and seek a bank
-    // for open water. Even the outer sea has a guaranteed fallback on land.
+
+
     if (!flying() && !boating() && !dry(at)) {
         bool bridge = false;
         for (const auto& deck : plan_.roads().viaducts) {

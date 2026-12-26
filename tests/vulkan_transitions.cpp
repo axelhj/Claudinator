@@ -177,7 +177,7 @@ void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     dpdu = vec3(4, 0, 0);
     dpdv = vec3(0, 3, 0);
 }
-// These panes have explicit frame geometry. The strip-mullion branch is inactive.
+
 void stripMullions(uint id, vec2 uv, vec2 size, vec3 t, vec3 b, vec3 normal, vec3 tint,
                    inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
                    inout float occlusion, inout vec3 n, inout vec3 emissive) {}
@@ -235,7 +235,7 @@ void main() {
     if (dayProxy > .001f || nightProxy < .05f)
         throw std::runtime_error("Unresolved window lighting did not switch to the distant city proxy");
 }
-} // namespace
+}
 
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load) {
     const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {

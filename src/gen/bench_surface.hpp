@@ -4,8 +4,8 @@
 
 namespace gen {
 
-// Match the two paving triangles under the seat. The road surface sits
-// above terrain, and a sidewalk can start partway along a street segment.
+
+
 inline std::optional<double> benchSurface(const terrain::Island& land, const roadparts::Near& near,
                                           const town::Road& road, std::size_t segment, double sign,
                                           glm::dvec2 point, int lod) {
@@ -41,4 +41,4 @@ inline std::optional<double> benchSurface(const terrain::Island& land, const roa
     return {};
 }
 
-} // namespace gen
+}

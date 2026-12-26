@@ -37,8 +37,8 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
                                  kMetroHighwayGrade, kHighwayWind);
             if (path.empty()) continue;
         }
-        // Avoid pinning a large capital to a narrow strip between sea and
-        // mountains. Compare connected, buildable suburban land on the fringe.
+
+
         int outer=0;
         for (const auto& [key,tile] : city.districts()) {
             const auto p=layoutCentre(tile.cell);
@@ -65,8 +65,8 @@ inline MetroLayout connectedMetro(RoadNet& net, const terrain::Island& land,
     return best;
 }
 
-// Keep some cities close to the highlands and use the others to serve
-// distant stretches of the same connected highway network.
+
+
 inline void spaceRegionalCentres(const terrain::Island& land, const MetroLayout& layout,
                                  std::vector<glm::dvec2>& candidates) {
     std::vector<glm::dvec2> selected;
@@ -177,8 +177,8 @@ inline void addRegionalCities(MetroLayout& layout, RoadNet& net, const terrain::
     }
 }
 
-// Build only the regional links here. villageTile supplies streets and plots
-// when a player or a map tile visits the settlement.
+
+
 inline void addMarketRoads(const Plan& plan, RoadNet& net, const Airfield& field, const Metro& city,
                            std::vector<Town>& towns, std::vector<Neighbourhood>& hoods) {
     const auto& land=plan.island();
@@ -234,8 +234,8 @@ inline void addMarketRoads(const Plan& plan, RoadNet& net, const Airfield& field
     }
 }
 
-// Beyond the highway network, select a few established airports on each
-// large landmass. Keep the remaining airstrips rural and the islands quiet.
+
+
 inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net,
                              std::vector<Town>& towns, std::vector<Neighbourhood>& hoods) {
     const auto& land=plan.island();
@@ -247,7 +247,7 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
             if (glm::distance(city.centre,gate)<12000.) addMarketRoads(plan,net,field,city,towns,hoods);
     }
     int added[2]{};
-    // Prefer airports in different provinces, including the near shore.
+
     std::vector<const Airfield*> candidates;
     for (const auto& f : fields) {
         const auto p=f.accessEnd();
@@ -296,4 +296,4 @@ inline void addAirportCities(const Plan& plan, MetroLayout& layout, RoadNet& net
     }
 }
 
-} // namespace town
+}

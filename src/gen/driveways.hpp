@@ -5,8 +5,8 @@
 
 namespace gen {
 
-// Project the gate out across the sidewalk and the kerb lane. Use the same
-// visible instance list that supplies parked cars and prop collision shapes.
+
+
 class Driveways {
     struct Mouth { glm::vec2 at, front; float halfWidth; };
     std::vector<Mouth> lanes;
@@ -52,4 +52,4 @@ public:
         });
     }
 };
-} // namespace gen
+}

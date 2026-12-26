@@ -43,7 +43,7 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
                                      q + side + endShift, q - side - endShift},
                        lift > 0.0 ? lift : highway ? 0.45 : 0.3, [&](glm::dvec2 at, double y, glm::vec3 normal) {
             const double x = glm::dot(at - p, across);
-            // Both sides of a mitred join use the same centreline distance for the paint phase.
+
             const double span = pieceLength + x * (endMitre - startMitre);
             const double u = span > 1e-6 ? (glm::dot(at - p, along) - x * startMitre) / span : 0.0;
             return Vertex{{float(at.x), float(y), float(at.y)}, normal,
@@ -54,10 +54,10 @@ void roadRibbon(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dv
 
 }              
 
-// The physical road is owned by the cell containing the centre of each
-// eight-metre piece. Its shoulders can fall in a different streaming cell.
-// Give each terrain triangle its own clipped pavement below the driving
-// surface. This also covers any coarse terrain that cuts across the grade.
+
+
+
+
 void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell,
                 const TerrainSurface& surface, const town::RoadView& view) {
     const auto origin = grid::cellOrigin(cell);
@@ -73,7 +73,7 @@ void addRoadBed(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             arc += glm::distance(a, b);
             if (glm::any(glm::greaterThan(glm::min(a, b), glm::dvec2(grid::kCellSize + half))) ||
                 glm::any(glm::lessThan(glm::max(a, b), glm::dvec2(-half)))) continue;
-            // Do not paint the waterbed, underpasses or a road below a viaduct.
+
             if (ref.seedId < net.roads.size() && std::any_of(net.viaducts.begin(), net.viaducts.end(),
                 [&](const auto& v) { return v.road == ref.seedId && v.s0 < arc && v.s1 > start; })) continue;
             roadRibbon(out, surface, a, b, r.width, r.highwayRoute(), 0, start,

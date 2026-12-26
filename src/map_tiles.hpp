@@ -121,7 +121,7 @@ public:
                 return glm::distance(town::mapTileCorner(a) + span * 0.5, centre) <
                        glm::distance(town::mapTileCorner(b) + span * 0.5, centre);
             });
-            // Use one worker for broader coverage while the others fill the visible detail.
+
             for (std::size_t i = 0; i < jobs_.size(); ++i) {
                 auto& job = jobs_[i];
                 if (job.image.pending.valid()) continue;

@@ -12,7 +12,7 @@ std::optional<float> Vehicle::frontRollingAngle(float speed) const {
     float angle = 0.0f;
     int contacts = 0;
 
-    // Contact data and chassis velocity come from the same completed physics step.
+
     for (JPH::uint index = 0; index < 2; ++index) {
         const auto* wheel = constraint_->GetWheel(index);
         if (!wheel->HasContact()) continue;
@@ -34,4 +34,4 @@ std::optional<float> Vehicle::frontRollingAngle(float speed) const {
     return contacts > 0 ? std::optional<float>(angle / float(contacts)) : std::nullopt;
 }
 
-} // namespace phys
+}

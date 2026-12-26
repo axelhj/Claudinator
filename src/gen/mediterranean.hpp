@@ -79,8 +79,8 @@ inline void mediterraneanRoof(MeshBuilder& m,const OfficeParams& p,float h,int l
     }
 }
 
-// Shallow Juliet guards sit outside the actual casement opening. Keep the
-// rail and sill at middle distance, reducing the ironwork to a silhouette.
+
+
 inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t seed,int lod) {
     const float l=pane.min.x-.13f,r=pane.max.x+.13f,y=pane.min.y;
     m.surface={Material::Concrete,{1.f,.94f,.82f}};
@@ -117,4 +117,4 @@ inline void juliet(MeshBuilder& m,const Frame& f,Rect pane,std::uint64_t seed,in
     }
 }
 
-} // namespace gen
+}

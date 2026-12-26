@@ -25,7 +25,7 @@ inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
         set=std::min(set,5.5f);
     }
     if (t == BuildingType::Warehouse) {
-        // The tall bay needs a clear return flight behind the loading aisle.
+
         set = std::min(set, std::max(0.f, size.y - 20.f));
         fd = std::max(fd, 20.f / size.y);
     }
@@ -68,9 +68,9 @@ BuildingType pickType(float sample, const Mix& mix) {
     return BuildingType::Office;
 }
 
-// Keep a compact skyline around each employment centre. Away from the
-// centres, shared block noise creates occasional clusters of apartments
-// separated by lower streets. All building LODs use this selection.
+
+
+
 inline float towerWeight(const town::Metro& metro, town::District use, glm::dvec2 p, float patch) {
     double distance = glm::distance(metro.centre,p);
     for (const auto& hub : metro.centres) distance = std::min(distance,glm::distance(p,hub));
@@ -81,5 +81,5 @@ inline float towerWeight(const town::Metro& metro, town::District use, glm::dvec
     return .023f + .68f*core + .51f*cluster;
 }
 
-} // namespace
-} // namespace gen
+}
+}

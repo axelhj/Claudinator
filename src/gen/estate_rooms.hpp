@@ -3,8 +3,8 @@
 
 namespace gen {
 
-// Grand residences have a stair gallery with suites on either side. Each
-// pair of rooms opens onto the gallery through its own short passage.
+
+
 inline bool hasGallery(const InteriorPlan& plan) {
     return plan.use==InteriorUse::House && plan.floors.front().bounds.size().x>45.f;
 }
@@ -71,4 +71,4 @@ void estateRooms(const InteriorPlan& plan, int index, Footprint shell, float y, 
     }
 }
 
-} // namespace gen
+}

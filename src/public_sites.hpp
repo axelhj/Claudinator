@@ -5,8 +5,8 @@
 
 namespace town {
 
-// Reserve sites on actual street segments before filling the remaining
-// frontage. Check both sides in case a route or an inlet crosses the block.
+
+
 template<class Builder>
 void reservePublicSites(Builder& builder) {
     for (std::size_t i=1;i<builder.hoods.size();++i) {
@@ -54,4 +54,4 @@ void reservePublicSites(Builder& builder) {
     }
 }
 
-} // namespace town
+}

@@ -22,7 +22,7 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed) 
     if (deepAlongZ) p.box.min.y += shrink * 0.5f, p.box.max.y -= shrink * 0.5f;
     else p.box.min.x += shrink * 0.5f, p.box.max.x -= shrink * 0.5f;
 
-    // Allow a stair and two walkable landings even on a small parcel.
+
     const auto half = glm::min(lot.size() * .49f, glm::max(p.box.size() * .5f, glm::vec2(3.55f, 4.1f)));
     p.box = {lot.centre() - half, lot.centre() + half};
     const float u = r.uniform();
@@ -128,8 +128,8 @@ void styleOffice(Rng& r, OfficeParams& p) {
             f.bay = r.uniform(2.6f, 3.2f);
             f.corner = r.uniform(0.7f, 1.1f);
             f.wall = f.groundWall = {Material::Brick, r.pick(kBricks)};
-            // Alternate exposed masonry with pale rendered apartments and
-            // converted lofts with a darker street-level shopfront.
+
+
             const auto finish = rng::hash(p.seed,0xF1A7)%8;
             if (finish<4) {
                 constexpr glm::vec3 plaster[] = {{.92f,.84f,.67f},{.88f,.87f,.82f},

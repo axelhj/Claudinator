@@ -154,7 +154,7 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
                                                                                                 
                                                                                
 float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
-    // A modest mip bias retains leaf clusters on the sparse middle-distance cards.
+
     vec2 sampleUv = uMidTree && layer >= 2 ? 0.5 + (t - 0.5) * 0.8 : t;
     vec2 s = texture(uLeaves, vec3(sampleUv, float(layer)), uMidTree ? -0.65 : 0.0).rg;
     bool middleShell = uMidTree && layer < 2;

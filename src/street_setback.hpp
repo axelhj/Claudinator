@@ -4,8 +4,8 @@
 
 namespace town {
 
-// A streamed side street cannot cut across a persistent highway. Reserve space
-// for the embankment, including on an approach to a graded interchange.
+
+
 struct StreetSetback {
     std::vector<const Road*> highways;
     StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach) {
@@ -37,4 +37,4 @@ struct StreetSetback {
         street.deadEnd=false;
     }
 };
-} // namespace town
+}

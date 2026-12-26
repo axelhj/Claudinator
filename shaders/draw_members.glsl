@@ -1,4 +1,4 @@
-// Shared by GLSL and the C++ std140 draw block.
+
 DRAW_DEFAULT(bool, uAlphaPass, false)
 DRAW_DEFAULT(bool, uTintCarPaintOnly, false)
 DRAW_DEFAULT(bool, uGroundBackup, false)

@@ -40,8 +40,8 @@ static void planAtrium(InteriorPlan& p) {
 }
 
 static bool planLift(InteriorPlan& p, Footprint core) {
-    // All storeys share a solid shaft. Leave room for a player in front
-    // of the doors, including on the floors looking down into the atrium.
+
+
     const auto mid=core.centre();
     const float nearDoor=core.max.y-5.3f;
     const float aisle=p.stairs->centre().x<mid.x ? 1.f : -1.f;
@@ -254,7 +254,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                 for (float u = 1.27f; u < width-.92f; u += pitch) {
                     if (!table(u,v,.86f,.45f,.79f)) continue;
                     if (use == RoomUse::Sales) {
-                        // Small stacks, upright packaging and paper bands on display tables.
+
                         const Surface covers[] = {fabric, plaster, dark, {Material::TrimPaint,{.22f,.36f,.25f}}};
                         for (int j = -2; j <= 2; ++j) {
                             const float a = u + .3f*j;
@@ -343,7 +343,7 @@ InteriorLayout interiorLayout(const InteriorPlan& p, int index) {
                      {side < 0 ? edge : shell.max.x,f.top-.16f,mid+.06f});
             }
             if (stairSide) {
-                // Leave both landings free. Put a low bookcase beside the flight on wide lots.
+
                 const float a = side < 0 ? p.stairs->max.x + .55f : p.stairs->min.x - .55f;
                 const float u = a - side * .34f;
                 if ((a-edge)*side > 1.65f && frontDoor-rearDoor > 2.7f) {

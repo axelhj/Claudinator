@@ -19,14 +19,14 @@ struct InteriorFloor {
 
 struct BrokenPane {
     int floor, face;
-    Rect opening; // Along the wall, with height relative to the storey.
+    Rect opening;
 };
 inline constexpr std::size_t kMaxBrokenPanes = 16;
 
 struct IndustrialHall {
     Footprint bounds;
     float height;
-    int officeFace; // -1 for a standalone loading hall.
+    int officeFace;
     glm::vec3 opening;
     bool workshop;
 };

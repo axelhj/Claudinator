@@ -102,7 +102,7 @@ void SkinBuilder::tube(const std::vector<Station>& stations, glm::vec3 A, glm::v
     const float e = 2.0f / square;
     std::vector<std::vector<SkinVertex>> rings(n);
     std::vector<glm::vec3> axes(n);
-    // A constant wrap keeps checks straight when a sleeve tapers.
+
     const auto& mid=stations[stations.size()/2];
     const float radius=.5f*(mid.a+mid.b);
     float along = 0.0f;

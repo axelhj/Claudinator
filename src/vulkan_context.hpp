@@ -16,7 +16,7 @@ std::uint32_t findMemoryType(VkPhysicalDevice device, std::uint32_t compatibleTy
 
 class Context {
 public:
-    // The SDL Vulkan window must outlive the context.
+
     static std::unique_ptr<Context> create(SDL_Window* window);
     ~Context();
 
@@ -44,4 +44,4 @@ private:
     bool dualSourceBlend_ = false;
 };
 
-} // namespace vk
+}

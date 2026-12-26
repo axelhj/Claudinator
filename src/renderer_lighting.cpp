@@ -284,8 +284,8 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
         const auto& target = *shadows[i];
         target.record(commands, {}, [&](VkCommandBuffer cmd) {
             if (debugOff & Renderer::kNoShadows) return;
-            // Project the visible receivers into light space. Leave room for cascade blending,
-            // PCF taps and the small camera motion allowed while reusing a shadow map.
+
+
             const float near = shadow::kSplits[i] * (i == 0 ? 1.0f : .85f);
             const float farDepth = shadow::kSplits[i + 1];
             const auto corners = shadow::sliceCorners(localEye, forward, lens.y, lens.x, near, farDepth);

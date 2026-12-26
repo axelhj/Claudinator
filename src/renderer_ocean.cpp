@@ -28,7 +28,7 @@ const std::array<glm::vec4, 20>& chopTerms() {
     return terms;
 }
 
-} // namespace
+}
 
 void Renderer::Backend::initOcean(const ShaderLoader& load) {
     const auto& context = appGraphicsContext();

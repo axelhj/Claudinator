@@ -13,7 +13,7 @@ class UploadBuffer;
 
 class Swapchain {
 public:
-    // The device and its surface must outlive the swapchain.
+
     static std::unique_ptr<Swapchain> create(const Context& context, VkExtent2D pixelSize, bool uncapped = false);
     ~Swapchain();
 
@@ -25,7 +25,7 @@ public:
     void finishFrame() const;
     VkFormat format() const { return format_; }
     std::uint32_t imageCount() const { return static_cast<std::uint32_t>(targets_.size()); }
-    // Returns false when the window's swapchain needs to be recreated.
+
     bool present(VkClearColorValue clear, const std::function<void(VkCommandBuffer)>& draw,
                  const std::function<void(VkCommandBuffer)>& beforePresent = {},
                  std::vector<unsigned char>* screenshot = nullptr);
@@ -57,4 +57,4 @@ private:
     std::vector<Target> targets_;
 };
 
-} // namespace vk
+}

@@ -97,7 +97,7 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
             const double distance = glm::distance(neighbour.centre, place.centre);
             CHECK(distance <= town::kRegionalRoadReach);
             CHECK_FALSE(place.route.empty());
-            // A nearby ridge can force a land route to a different neighbour.
+
             CHECK(neighbour.far == place.far);
             CHECK(glm::distance(place.route.front(), neighbour.centre) < 0.01);
             CHECK(glm::distance(place.route.back(), place.centre) < 0.01);
@@ -204,7 +204,7 @@ TEST_CASE("active region: local towns on dry land, roads only to close neighbour
     const auto walks = crowd::buildSidewalks(plan, &query);
     CHECK(lanes.lanes.size() > 20);
     CHECK(walks.lanes.size() > 20);
-    // Sparse districts may leave the first cell vacant. Sample the whole district.
+
     std::set<std::uint64_t> checked;
     int developed = 0;
     for (const auto& plot : a->plots) {

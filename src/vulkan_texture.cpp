@@ -34,7 +34,7 @@ struct UploadCommands {
     VkFence fence = VK_NULL_HANDLE;
 };
 
-} // namespace
+}
 
 Texture2D::Texture2D(const Context& context, VkExtent2D extent, VkFormat format)
     : context_(context), extent_(extent), format_(format) {}
@@ -173,4 +173,4 @@ void Texture2D::upload(std::span<const std::byte> bytes) {
     uploaded_ = true;
 }
 
-} // namespace vk
+}

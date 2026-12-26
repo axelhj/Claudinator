@@ -48,13 +48,13 @@ struct Massif {
         const double erosion = glm::smoothstep(0.0, 700.0, radius) * (1.0 - glm::smoothstep(2700.0, 4400.0, radius));
         const double couloir = (1.0 - ribs) * (1.0 - ribs);
         const double upperCut = 340.0 * couloir * glm::smoothstep(0.0, 400.0, radius) * face;
-        // Tall ribs run down the spurs, with smaller rock steps on the exposed faces.
+
         const double spur = noise::ridged(rng::hash(seed, 0xA139), {radius / 750., ribs * 4.}, 3);
         const double ribsHeight = erosion * face * (190. * spur - 60. * gullies);
         double rock = 2340.0 * face * face - upperCut + ribsHeight;
         if (radius < 4200.) {
-            // A broken arête across the valley. The sharp upper faces widen into
-            // talus fans, with fluting stretched down the fall line.
+
+
             const double flute = noise::ridged(rng::hash(seed, 0xA13A), {p.x / 550., p.y / 145.}, 3);
             for (int i = -4; i <= 4; ++i) {
                 Rng r(rng::hash(seed, 0xA13B, i));

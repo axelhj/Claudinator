@@ -1,4 +1,4 @@
-// Leaf masks and transition opacity are independent. Each representation resolves depth first.
+
 #if defined(PBR_ALPHA_TARGET) || defined(PBR_GROUND_BACKUP)
 layout(binding = 11) uniform sampler2D uOccupiedDepth;
 #endif
@@ -29,7 +29,7 @@ void alphaOutput() {
     #if defined(PBR_ALPHA_TARGET)
     if (uAlphaPass) {
         oColor = vec4(oColor.rgb * fragmentAlpha, fragmentAlpha);
-        // Mesh LODs share world-cell identity; plant LODs share instance identity.
+
         uvec2 cell = uvec2(ivec2(floor((vWorldPos.xz + uRenderOrigin) / 256.0)));
         uint meshId = foliageHash(cell.x ^ foliageHash(cell.y)) | 0x80000001u;
         oIdentity = fragmentPhase == kCabinGlassPhase ? 0x80000000u : (vTransitionId != 0u ? vTransitionId : meshId);

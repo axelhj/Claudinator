@@ -49,7 +49,7 @@ std::vector<std::uint32_t> emit(glslang::TProgram& program, EShLanguage stage) {
     return spirv;
 }
 
-} // namespace
+}
 
 std::vector<std::uint32_t> compileShader(ShaderStage stage, const ShaderSource& source,
                                          std::string& log) {
@@ -82,4 +82,4 @@ ShaderProgram compileProgram(const ShaderSource& vertex, const ShaderSource& fra
     return {};
 }
 
-} // namespace vk
+}

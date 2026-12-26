@@ -19,7 +19,7 @@ float viewDistance(float depth) {
 
 void main() {
     if (vInfo.x > 2.5) {
-        // Thin angular glass fragments catch the light as they turn.
+
         float edge = .35 * (1.0 - vUv.y) - abs(vUv.x + .21 * vUv.y);
         if (edge < 0.0) discard;
         float glint = pow(abs(cos(vInfo.w + 9.0 * vInfo.y)), 8.0);

@@ -11,8 +11,8 @@
 
 namespace town {
 
-// The caller owns one output slot per input and merges in the original order.
-// Share the work between a few workers even when some routes are hard to fit.
+
+
 template<class Work>
 void planBatch(std::size_t count, Work work) {
     std::atomic_size_t next = 0;
@@ -30,8 +30,8 @@ void planBatch(std::size_t count, Work work) {
     for (auto& task : tasks) task.get();
 }
 
-// Conservative occupied bins for fast rejection during rural path searches.
-// Include the irregular boundary noise and the whole starting ring.
+
+
 class HoodCoverage {
 public:
     void include(const std::vector<Neighbourhood>& hoods) {
@@ -53,4 +53,4 @@ private:
     std::size_t indexed_ = 0;
 };
 
-} // namespace town
+}

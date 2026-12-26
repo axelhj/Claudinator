@@ -26,7 +26,7 @@ void bench(MeshBuilder& m, glm::vec3 b, glm::vec2 dir, int lod) {
         m.block(fr, {{lo.x, lo.y}, {hi.x, hi.y}}, lo.z, hi.z, kAllFaces);
     };
     m.surface = kIron;
-    // Extend the feet into sloping paving while the seat remains level.
+
     for (const float x : {-0.8f, 0.8f}) {
         box({x-.035f,-.13f,-.21f},{x+.035f,.43f,-.14f});
         box({x-.035f,-.13f,.14f},{x+.035f,.43f,.21f});
@@ -57,7 +57,7 @@ SquareLayout squareLayout(const town::Plot& plot) {
     SquareLayout l;
     const glm::dvec2 h = plot.size * 0.5;
     if (plot.site!=town::PublicSite::None) {
-        // Leave the central fountain free and return on a parallel path.
+
         for (int k=0;k<2;++k) {
             const double s=k ? 1. : -1.;
             auto& loop=l.loops[k];

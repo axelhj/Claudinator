@@ -182,7 +182,7 @@ void garage(const Draw& d, int lod) {
         if (k + 1 == town::kGarageDecks) continue;
         const float side = k % 2 == 0 ? 1.0f : -1.0f;
         const float rampX = side * (h.x + inner) * 0.5f;
-        // Blend the pitch into each landing so both axles stay in contact.
+
         const auto rise = [](float t) {
             const float edge = std::min(t, 1.f-t);
             const float eased = (edge < .1f ? 5.f*edge*edge : edge-.05f) / .9f;
@@ -203,7 +203,7 @@ void garage(const Draw& d, int lod) {
                 for (float x : {h.x - 0.12f, inner + 0.12f})
                     d.box({side * x, r + 0.46f, z}, {0.11f, 0.47f, run / segments}, rail);
             }
-            // Painted turning arrows lead from the clear aisle onto the next ramp.
+
             constexpr Surface amber{Material::TrimPaint,{1.45f,.86f,.095f}};
             const float turn = -side * (run + town::kGarageLanding * .5f);
             d.box({side*inner*.44f,y+.014f,turn},{inner*.39f,.009f,.115f},amber,false);
