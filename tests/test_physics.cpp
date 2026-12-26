@@ -311,16 +311,13 @@ TEST_CASE("window jump crosses a raised sill from rest with no movement input") 
         const auto step=[&] { player.step({},phys::World::kStep); world.step(); };
         for (int i=0;i<8;++i) step();
         REQUIRE(player.onGround());
-        auto jump=WindowJump::nearby(p,player,world);
-        REQUIRE(jump);
-        CHECK(jump->paneIndex==p.broken.size());
-        REQUIRE(p.breakWindow(jump->glass));
+        CHECK_FALSE(WindowJump::nearby(p,player,world));
+        REQUIRE(p.breakWindow(p.world(wall.frame.at(x,1.4f,-.1f))));
         world.remove(bodies);
         bodies=world.addStatic(gen::interiorShell(p).collision);
-        auto opened=WindowJump::nearby(p,player,world);
-        REQUIRE(opened);
-        CHECK(opened->paneIndex<p.broken.size());
-        if (offset>0) jump=opened;
+        auto jump=WindowJump::nearby(p,player,world);
+        REQUIRE(jump);
+        CHECK(jump->paneIndex==0);
         float peak=0.f;
         for (int i=0;i<60;++i) {
             if (jump && !jump->step(player,p)) jump.reset();

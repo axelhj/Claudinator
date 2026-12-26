@@ -10,15 +10,15 @@
 // A short assisted run-up. The player still goes through CharacterVirtual
 // for every step, so an obstruction can stop either the approach or the jump.
 struct WindowJump {
-    glm::dvec3 glass;
+    glm::dvec3 target;
     glm::vec2 outward;
-    std::size_t paneIndex; // Existing opening or the next slot appended by breakWindow.
+    std::size_t paneIndex;
     float remaining=.6f;
     bool airborne=false;
 
     static std::optional<WindowJump> nearby(const gen::InteriorPlan& p,const phys::Player& player,
                                            const phys::World& world) {
-        if (!player.onGround()) return {};
+        if (p.broken.empty() || !player.onGround()) return {};
         const auto feet=player.position();
         const auto at=p.local(feet);
         const int level=p.floorAt(at.y);
@@ -27,35 +27,27 @@ struct WindowJump {
         const auto walls=footprintWalls(f.bounds.min,f.bounds.max,f.base);
         float nearest=1.55f;
         std::optional<WindowJump> result;
-        for (int face=0;face<4;++face) {
-            const auto& wall=walls[std::size_t(face)];
-            const auto& frame=wall.frame;
+        for (std::size_t i=0;i<p.broken.size();++i) {
+            const auto& pane=p.broken[i];
+            if (pane.floor!=level) continue;
+            const auto& frame=walls[std::size_t(pane.face)].frame;
             const auto delta=at-frame.origin;
             const float distance=-glm::dot(delta,frame.out);
             if (distance<.1f || distance>=nearest) continue;
-            const float edge=std::min(f.facade.corner,wall.width*.25f);
-            const auto bays=repeatAlong(wall.width-2.f*edge,f.facade.bay);
+            const auto& gap=pane.opening;
             const float x=glm::dot(delta,frame.right);
-            const int bay=int(std::floor((x-edge)/bays.step));
-            if (bay<0 || bay>=bays.count || (!face && !level && bay==bays.count/2)) continue;
-            const auto& spec=gen::windowAt(f.facade,f.storey,bay,bays.count,face==0);
-            const float a=edge+bay*bays.step;
-            const auto pane=gen::openingIn({{a,0},{a+bays.step,f.top-f.base}},spec);
-            if (spec.door || pane.w()<1.f || x<pane.min.x-.15f || x>pane.max.x+.15f) continue;
-            const float aim=std::clamp(x,pane.min.x+.5f,pane.max.x-.5f);
-            const auto glass=p.world(frame.at(aim,pane.centre().y,-.1f));
+            constexpr float margin=phys::Player::kRadius+.12f;
+            if (gap.w()<2*margin || x<gap.min.x-.23f || x>gap.max.x+.23f) continue;
+            const float aim=std::clamp(x,gap.min.x+margin,gap.max.x-margin);
             const auto normal=frame.out.z*p.front+frame.out.x*glm::vec2(p.front.y,-p.front.x);
             const auto start=feet+glm::dvec3(0,1.2,0);
-            // Stop the cast on the room side of the glass itself.
+            // Check for obstructions on the room side of the opening.
             const auto target=p.world(frame.at(aim,delta.y+1.2f,-.45f));
             const glm::vec3 ray(target-start);
             const float length=glm::length(ray);
             if (length>.08f && world.sphereCast(start,ray/length,length,.06f)<length) continue;
             nearest=distance;
-            const auto open=std::find_if(p.broken.begin(),p.broken.end(),[&](const auto& b) {
-                return b.floor==level && b.face==face && aim>b.opening.min.x && aim<b.opening.max.x;
-            });
-            result=WindowJump{glass,normal,std::size_t(open-p.broken.begin())};
+            result=WindowJump{p.world(frame.at(aim,gap.centre().y,-.1f)),normal,i};
         }
         return result;
     }
@@ -66,7 +58,7 @@ struct WindowJump {
         remaining-=phys::World::kStep;
         if (remaining<=0.f) return false;
         const glm::vec2 right(outward.y,-outward.x);
-        const auto delta=glass-player.position();
+        const auto delta=target-player.position();
         const glm::vec2 horizontal(delta.x,delta.z);
         const float side=glm::dot(horizontal,right);
         if (!airborne) {

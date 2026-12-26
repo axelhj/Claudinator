@@ -33,6 +33,14 @@ std::vector<glm::vec3> ramp(float degrees) {
     return {a, b, c, a, c, d};
 }
 
+bool settle(Play& play, Camera& camera, int attempts=6000, int delay=10) {
+    for (int i=0;i<attempts && !play.settled();++i) {
+        play.update({}, {}, 1.f/60.f, camera);
+        std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+    }
+    return play.settled();
+}
+
 void run(phys::World& w, Player& p, const phys::PlayerInput& in, float seconds) {
     for (int i = 0; i < int(seconds / phys::World::kStep); ++i) {
         p.step(in, phys::World::kStep);
@@ -202,18 +210,11 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
     const town::Plan& plan = plan42();
     Play play(plan, nullptr);
     Camera camera;
-    const auto settle = [&] {
-        for (int i = 0; i < 6000 && !play.settled(); ++i) {
-            play.update({}, glm::vec2(0.0f), 1.0f / 60.0f, camera);
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        return play.settled();
-    };
     play.spawn({-1612.0, -823.0}, 0.0f);                                
-    REQUIRE(settle());
+    REQUIRE(settle(play,camera));
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(-1612.0f, -823.0f)) < 1.0f);
     play.spawn({0.0, 30.0}, 1.0f);                           
-    REQUIRE(settle());
+    REQUIRE(settle(play,camera));
     CHECK(glm::distance(glm::vec2(play.drawnFeet().x, play.drawnFeet().z), glm::vec2(0.0f, 30.0f)) < 1.0f);
     CHECK(play.yaw() == doctest::Approx(1.0f).epsilon(0.05));
 
@@ -232,7 +233,7 @@ TEST_CASE("play: a new spawn (Tab back from flying) puts the player there, far f
         play.update({}, {}, 1.0f / 60.0f, camera);
         if (!play.spawned()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    REQUIRE(settle());
+    REQUIRE(settle(play,camera));
     CHECK(play.health() == 1.0f);
     CHECK(play.deaths() == 1);
     CHECK(glm::length(glm::vec2(play.drawnFeet().x, play.drawnFeet().z)) < 100.0f);
@@ -243,15 +244,8 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
     REQUIRE(plan.station().has_value());
     Play play(plan, nullptr);
     Camera camera;
-    const auto settle = [&] {
-        for (int i = 0; i < 6000 && !play.settled(); ++i) {
-            play.update({}, {}, 1.0f / 60.0f, camera);
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        return play.settled();
-    };
     play.spawn(plan.station()->pad(), 0.0f);
-    REQUIRE(settle());
+    REQUIRE(settle(play,camera));
     REQUIRE(play.toggleCar());
     const auto* aircraft = play.plane();
     REQUIRE(aircraft != nullptr);
@@ -274,7 +268,7 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
     SUBCASE("a new spawn loads its colliders and releases the aircraft") {
         const glm::dvec2 destination(-1612.02, -823.04);
         play.spawn(destination, 0.0f);
-        REQUIRE(settle());
+        REQUIRE(settle(play,camera));
         CHECK_FALSE(play.flying());
         CHECK(glm::distance(glm::dvec2(play.drawnFeet().x, play.drawnFeet().z), destination) < 0.02);
     }
@@ -301,11 +295,7 @@ TEST_CASE("play: shooting a fighter tyre from the apron deflates that wheel") {
     Play play(plan, nullptr);
     Camera camera;
     play.spawn(at, 0.0f);
-    for (int i = 0; i < 2500 && !play.settled(); ++i) {
-        play.update({}, {}, phys::World::kStep, camera);
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    }
-    REQUIRE(play.settled());
+    REQUIRE(settle(play,camera,2500,2));
     std::vector<AircraftDraw> planes;
     play.planes(planes);
     REQUIRE_FALSE(planes.empty());
@@ -364,16 +354,12 @@ TEST_CASE("play opens a real building's front door and restores outside collisio
     Play play(plan, nullptr);
     Camera camera;
     play.spawn({entrance.x, entrance.z}, std::atan2(-p.front.x, p.front.y));
-    for (int i = 0; i < 3000 && !play.settled(); ++i) {
-        play.update({}, {}, 1.0f / 60.0f, camera);
-        std::this_thread::sleep_for(std::chrono::milliseconds(8));
-    }
-    REQUIRE(play.settled());
+    REQUIRE(settle(play,camera,3000,8));
     REQUIRE(play.toggleInterior());
     const auto line = [&](glm::vec2 move, int frames) {
         for (int i=0;i<frames;++i) play.update({.move=move},{},1.f/60.f,camera);
     };
-    SUBCASE("leave through the next window with the same interaction key") {
+    SUBCASE("the interaction key only jumps through glass already broken by a shot") {
         const auto& f=p.floors.front();
         const auto bays=repeatAlong(f.bounds.size().x-2*f.facade.corner,f.facade.bay);
         line(-p.front,29);
@@ -381,7 +367,18 @@ TEST_CASE("play opens a real building's front door and restores outside collisio
         line({},24);
         REQUIRE(play.insideBuilding());
         REQUIRE(play.toggleInterior());
+        line({},12);
+        REQUIRE(play.insideBuilding());
+        REQUIRE(play.interior()->broken.empty());
+        camera.place(glm::dvec3(play.drawnFeet())+glm::dvec3(0,1.4,0));
+        camera.lookAt(camera.precisePosition()+glm::dvec3(p.front.x,0,p.front.y));
+        play.setAiming(true);
+        REQUIRE(play.shoot(camera));
         REQUIRE(play.interior()->broken.size()==1);
+        REQUIRE_FALSE(play.particles().empty());
+        for (const auto& particle : play.particles()) CHECK(particle.kind==fx::Kind::Glass);
+        play.setAiming(false);
+        REQUIRE(play.toggleInterior());
         line({},90);
     }
     SUBCASE("walk back through the door") {

@@ -69,14 +69,7 @@ bool Play::toggleInterior() {
     if (!insideBuilding()) return false;
     auto& in=*interior_;
     if (!onFoot() || boarding() || atLift() || in.jump) return true;
-    auto jump=WindowJump::nearby(in.plan,*player_,world_);
-    if (!jump) return true;
-    if (jump->paneIndex==in.plan.broken.size()) {
-        if (!in.plan.breakWindow(jump->glass)) return true;
-        particles_.impact(jump->glass,{jump->outward.x,0,jump->outward.y});
-        rebuildInterior(in.floor);
-    }
-    in.jump=jump;
+    in.jump=WindowJump::nearby(in.plan,*player_,world_);
     return true;
 }
 

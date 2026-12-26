@@ -56,6 +56,14 @@ void Particles::stream(glm::dvec3 at, glm::vec3 dir, float reach) {
     }
 }
 
+void Particles::shatter(glm::dvec3 at, glm::vec3 dir) {
+    for (int i=0; i<14 && p_.size()<kMax; ++i) {
+        const glm::vec3 scatter(rng_.uniform(-1.f,1.f),rng_.uniform(-.7f,1.9f),rng_.uniform(-1.f,1.f));
+        p_.push_back({at,scatter+dir*rng_.uniform(-.6f,1.8f),0.f,rng_.uniform(.28f,.58f),
+                      rng_.uniform(.045f,.115f),0.f,rng_.uniform(.52f,1.f),Kind::Glass});
+    }
+}
+
 void Particles::impact(glm::dvec3 at, glm::vec3 dir) {
     for (int i = 0; i < 10 && p_.size() < kMax; ++i) {
         const glm::vec3 spray(rng_.uniform(-1.3f, 1.3f), rng_.uniform(-.2f, 1.7f), rng_.uniform(-1.3f, 1.3f));
@@ -78,7 +86,7 @@ void Particles::update(const std::vector<Source>& sources, glm::vec2 wind, float
     const glm::vec3 w(wind.x, 0.0f, wind.y);
     for (Particle& p : p_) {
         p.age += dt;
-        if (p.kind == Kind::Impact) {
+        if (p.kind == Kind::Impact || p.kind == Kind::Glass) {
             p.vel.y -= 9.8f * dt;
             p.pos += glm::dvec3(p.vel * dt);
             p.size = std::max(p.size + p.grow * dt, .02f);

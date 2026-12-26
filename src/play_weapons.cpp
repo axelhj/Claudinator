@@ -96,7 +96,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
     if (interior_ && !flame && lastWeapon_ != weapons::Id::Knife &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
-        particles_.impact(glm::dvec3(point),dir);
+        particles_.shatter(glm::dvec3(point),dir);
         rebuildInterior(interior_->floor);
         return;
     }

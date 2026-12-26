@@ -18,6 +18,16 @@ float viewDistance(float depth) {
 }
 
 void main() {
+    if (vInfo.x > 2.5) {
+        // Thin angular glass fragments catch the light as they turn.
+        float edge = .35 * (1.0 - vUv.y) - abs(vUv.x + .21 * vUv.y);
+        if (edge < 0.0) discard;
+        float glint = pow(abs(cos(vInfo.w + 9.0 * vInfo.y)), 8.0);
+        float a = (.36 + .36 * glint + .18 * step(edge, .09)) * (1.0 - vInfo.y);
+        vec3 glass = nightLight(vec3(.58, .81, .94) * vInfo.z + vec3(glint));
+        fragColor = vec4(glass * a, a);
+        return;
+    }
     if (vInfo.x > 1.5) {
         float a = .72 * (1.0 - vInfo.y);
         vec3 red = nightLight(vec3(.48, .016, .025) * vInfo.z);
