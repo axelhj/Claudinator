@@ -3,6 +3,7 @@
 #include "continental_villages.hpp"
 #include "regional_cities.hpp"
 #include "intercity.hpp"
+#include "service_sites.hpp"
 #include "road_finalize.hpp"
 #include "rng.hpp"
 #include <algorithm>
@@ -136,6 +137,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     addAirportVillages(*this, roads_, hoods_, towns_);
     addRiverVillages(*this, roads_, hoods_, towns_);
     if (frame.home()) connectRemoteCities(*this, roads_);
+    villageAccess(*this,roads_);
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     finalizeRoads(roads_, island_, towns_.size(), true);
@@ -184,8 +186,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     for (const auto& track : tracks_) protectPath(track.pts, 120.0);
     for (const auto& field : airfields_) protect(field.centre, field.length * 0.5 + field.apronTo() + 150.0);
     for (const auto& p : rail_.pts) protect(p, 160.0);
-
-
     for (const auto& r : island_.watershed().reaches())
         protectSegment(r.from.position, r.to.position, 1.6*std::max(r.from.halfWidth,r.to.halfWidth) + 230.);
     island_.setReliefMask(std::move(relief));
@@ -199,8 +199,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         plotIndex_[grid::key(grid::cellAt(plots_[i].centre.x, plots_[i].centre.y))].push_back(i);
     for (auto& plot : plots_)
         if (plot.parking != ParkingUse::None && !parkingClearOfRoads(plot, roads_)) plot.parking = ParkingUse::None;
+    stops_=serviceSites(*this);
 }
-
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};
     Land cover = landAt(island_, roads_, p);

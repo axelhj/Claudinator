@@ -1,3 +1,4 @@
+#include "gen/stop_clearance.hpp"
 #include "gen/field_mesh.hpp"
 #include "gen/far_terrain.hpp"
 #include <glm/gtc/packing.hpp>
@@ -74,9 +75,11 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
     double margin=0.;
     std::vector<std::pair<P2,P2>> highways;
     std::vector<town::Plot> homes;
+    std::vector<const town::RoadStop*> stops;
     const auto gather=[&](double reach) {
         if (reach<=margin) return;
         margin=std::max(400.,reach*1.5);
+        stops=activeStops(plan,cell,margin);
         highways.clear();
         const auto local = plan.countryRoads(o - margin, mx + margin);
         homes.clear();
@@ -134,6 +137,9 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                                                                                         
                     if (!plan.farmland(centre)) continue;
                     gather(glm::length(ph - pl) + 60.0);
+                    if(std::any_of(stops.begin(),stops.end(),[&](const auto* stop){
+                        return glm::distance(stop->centre,glm::clamp(stop->centre,pl,ph))<55.;
+                    })) continue;
                     const auto suitable = [&](P2 q) {
                         for (const auto& [x,y] : highways)
                             if (town::segmentDistance(q,x,y)<=gap) return false;

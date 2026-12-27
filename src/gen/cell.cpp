@@ -116,6 +116,14 @@ std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
 static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
+    for(const auto& site:plan.stops()) if(grid::cellAt(site.centre.x,site.centre.y)==cell && stopClear(plan,site,cell)) {
+        Placement p;
+        p.seed=rng::hash(plan.seed(),0xFE12,site.road,site.segment);
+        p.fuel=p.services=true; p.joins=site.joins; p.base=site.base; p.footing=site.footing;
+        p.centre=glm::vec2(site.centre-origin); p.forward=glm::vec2(site.front);
+        p.footprint=p.lot={{-43,-23},{43,23}};
+        out.push_back(p);
+    }
     const auto plots = plan.plotsAt(cell);
     std::optional<town::RoadView> roads;
     const auto overlapsRoad = [&](const Placement& p) {
@@ -176,7 +184,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         mix.weight = plan.cityPlan().buildings(use, plot.zone, mix.weight);
         float density = plan.cityPlan().density(use, plot.zone, mix.build * nb.density / .85f);
         if (plan.showcase() == town::Showcase::None) {
-
             const float patch = float(noise::fbm(rng::hash(plan.seed(),0xB10C),plot.centre/310.,3));
             const auto* tile = plan.metro().tile(town::layoutAt(plot.centre));
             const auto& towns = plan.towns();
@@ -189,8 +196,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             const float edge = float(glm::smoothstep(.24,1.08,distance));
             density *= std::clamp(1.09f-.30f*edge+patch*(city ? .35f : .76f),.38f,1.32f);
             if (district==town::District::Suburb) {
-
-
                 mix.weight[std::size_t(BuildingType::Loft)] *=
                     glm::mix(.3f,2.4f,glm::smoothstep(-.05f,.28f,patch))*(1.f-.52f*edge);
                 if (nb.density>1.f) density=std::max(density,.88f);
@@ -222,7 +227,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             if (city && plot.size.x>=42. && plot.size.y>=36. &&
                 mix.weight[std::size_t(BuildingType::HighRise)]>.08f) p.type=BuildingType::HighRise;
         }
-
         if (p.type == BuildingType::HighRise && (plot.size.x < 16.5 || plot.size.y < 17.5))
             p.type = BuildingType::Office;
         if (nb.oldTown || (nb.avenue && plot.size.x<34.)) p.type=BuildingType::Loft;
@@ -300,7 +304,6 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
     }
     return out;
 }
-
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     constexpr int side = town::kCellsPerLayoutSide;
     const auto tile = plan.layout({grid::floorDiv(cell.x, side), grid::floorDiv(cell.z, side)});
@@ -309,11 +312,9 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     std::call_once(entry.ready, [&] { entry.buildings = buildPlacements(plan, cell); });
     return entry.buildings;
 }
-
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
     return generateCell(town::Plan(seed), cell, lod);
 }
-
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
@@ -345,12 +346,10 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addCellBuildings(v, plan, cell, lod);
     return v;
 }
-
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
                       bool simplified, bool skylineOnly) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
-
     const std::size_t towers = std::count_if(placements.begin(), placements.end(),
         [](const Placement& p) { return p.type == BuildingType::HighRise; });
     const std::size_t limit = std::max<std::size_t>(skylineOnly ? 5 : 16, towers);
@@ -389,5 +388,4 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         }
     }
 }
-
-}                  
+}

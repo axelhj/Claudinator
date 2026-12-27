@@ -1,3 +1,5 @@
+#include "gen/stop_clearance.hpp"
+#include "gen/embankment.hpp"
 #include "gen/parking.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/public_space.hpp"
@@ -262,10 +264,12 @@ void gardens(Ctx& c) {
     }
 }
 
-void verges(Ctx& c) {
+void verges(Ctx& c,const town::RoadView& roads) {
     const town::Plan& plan = c.plan;
-    for (std::size_t ri = 0; ri < plan.roads().roads.size(); ++ri) {
-        const town::Road& road = plan.roads().roads[ri];
+    for (const auto& ref : roads.roads) {
+        const auto ri=ref.seedId;
+        if(ri>=plan.roads().roads.size()) continue;
+        const auto& road=*ref.road;
         const auto centre=c.origin+grid::kCellSize*.5;
         if (road.hood >= 0 || !plan.roads().near(ri,centre,grid::kCellSize)) continue;
         for (std::size_t k = 1; k < road.pts.size(); ++k) {
@@ -326,7 +330,7 @@ void pruneTrees(std::vector<Plant>& plants, const std::vector<Placement>& buildi
 Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     if (lod >= kPlantLods) return {};
     Ctx c{plan, cell, grid::cellOrigin(cell), {}, {}, {}, true, {}};
-    const auto roads = plan.roadsNear(cell, 40.0);
+    const auto roads = plan.roadsNear(cell, 88.0);
     for (const auto& ref : roads.roads) c.roads.push_back(ref.road);
     addForest(c.out, plan, cell, lod);
     c.buildings = planCell(plan, cell);
@@ -343,7 +347,15 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     pruneTrees(c.out,nearby);
     lotTrees(c.out, plan, cell);
     const Driveways access(plan,cell,nearby);
+    if(c.bushes) verges(c,roads);
     access.clear(c.out);
+    const Banks banks(plan,cell,roads);
+    const auto stops=activeStops(plan,cell,65.);
+    std::erase_if(c.out,[&](const Plant& t){
+        const auto p=c.origin+glm::dvec2(t.pos.x,t.pos.z);
+        for(const auto* stop:stops) if(stop->contains(p,6.)) return true;
+        return hasImpostor(t.model) && banks.covers(p,.65);
+    });
     const auto kept = c.out.size();
     if (lod < 2) {                                 
         std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
@@ -351,7 +363,6 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         c.out.insert(c.out.end(), cars.begin(), cars.end());
     }
     if (c.bushes) {
-        verges(c);
         placeProps(c.out,plan,cell,c.buildings,c.roads);
     }
     access.clear(c.out,kept);

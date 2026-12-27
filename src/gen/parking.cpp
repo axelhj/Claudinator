@@ -1,5 +1,6 @@
 #include "junction.hpp"
 #include "gen/parking.hpp"
+#include "gen/road_stop.hpp"
 #include "gen/works.hpp"
 
 #include "gen/car.hpp"
@@ -189,6 +190,14 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
             const auto p = origin + glm::dvec2(b.centre+at);
             const glm::dvec2 dir(b.type == BuildingType::Villa ? -d.front : d.front);
             park(model,p,dir);
+        } else if(b.services) {
+            stopBays([&](float x,float z) {
+                if(!r.chance(.42f)) return;
+                const auto model=pickModel(r,false);
+                const glm::dvec2 f(b.forward),side(f.y,-f.x);
+                const auto at=origin+glm::dvec2(b.centre)+f*double(z)+side*double(x);
+                out.push_back(car(model,at,z==8.f?-f:f,b.base,origin,pickPaint(r,model)));
+            });
         } else if (b.worksParking()) {
             worksBays(b,[&](float x,float z,float,bool) {
                 if (!r.chance(.62f)) return;

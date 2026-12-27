@@ -1,5 +1,6 @@
 #pragma once
 #include "gen/placement.hpp"
+#include "gen/road_stop.hpp"
 #include "gen/office_roof.hpp"
 
 namespace gen {
@@ -12,9 +13,11 @@ void forecourt(const Placement& p, int lod, Emit emit) {
     constexpr Surface sun{Material::TrimPaint,{1.45f,.68f,.016f}}, steel{Material::Aluminum,{.55f,.61f,.65f}};
     constexpr Surface glass{Material::Glass,{.19f,.43f,.52f}};
     const Surface stripe{Material::TrimPaint,p.seed%2 ? glm::vec3(.035f,.255f,.7f) : glm::vec3(.89f,.045f,.017f)};
-    const float z = p.footprint.max.y;
+    if(p.services) stopBuildings(p,lod,emit);
+    const float z = p.services?20.f:p.footprint.max.y;
     const auto part = [&](Surface finish,glm::vec3 c,glm::vec3 h,bool solid=false) {
         c.z += z;
+        if(p.services) c.x-=32.f;
         emit(finish,c,h,solid);
     };
 
@@ -42,7 +45,7 @@ void forecourt(const Placement& p, int lod, Emit emit) {
         kiosk(-b.max.z, -b.min.z, b.min.x, b.max.x, b.min.y, b.max.y, piece.finish);
     }
     const float slab = std::max(.08f, .5f * (p.base - p.footing));
-    part({Material::Asphalt,{.74f,.75f,.79f}},{0,-slab,-11},{10,slab,11},true);
+    if(!p.services) part({Material::Asphalt,{.74f,.75f,.79f}},{0,-slab,-11},{10,slab,11},true);
     part(stripe,{0,3.33f,-14.92f},{9,.33f,.21f});
     part(white,{0,4.85f,-7.95f},{8.8f,.17f,5.7f},true);
     part(stripe,{0,5.28f,-7.95f},{8.93f,.28f,5.85f},true);
@@ -76,9 +79,12 @@ void forecourt(const Placement& p, int lod, Emit emit) {
 }
 
 inline void drawForecourt(MeshBuilder& m, const Placement& p, int lod) {
+    if(p.services) { stopEntrances(m,p); stopSigns(m,p,lod); }
     forecourt(p, lod, [&](Surface finish, glm::vec3 centre, glm::vec3 half, bool) {
         m.surface = finish;
+        m.windowId=finish.material==Material::Glass?0x58000000u:0;
         m.box(centre, half);
+        m.windowId=0;
     });
 }
 }

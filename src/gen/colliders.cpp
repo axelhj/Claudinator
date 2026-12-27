@@ -136,6 +136,16 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     for (const Vertex& x : v) c.triangles.push_back(x.pos);
     c.buildings = planCell(plan, cell);
     const auto& buildings = c.buildings;
+    for(const auto& b:buildings) if(b.services) {
+        v.clear();
+        MeshBuilder m(v);
+        stopEntrances(m,b);
+        for(const auto& vertex:v) {
+            const auto q=vertex.pos;
+            const auto xz=b.centre+b.forward*q.z+glm::vec2(b.forward.y,-b.forward.x)*q.x;
+            c.triangles.emplace_back(xz.x,b.base+q.y,xz.y);
+        }
+    }
     std::vector<ColliderBox> porches;                                               
     for (const Placement& p : buildings) {
         const std::vector<ColliderBox> b = buildingBoxes(p);

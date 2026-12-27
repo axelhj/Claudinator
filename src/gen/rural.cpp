@@ -1,3 +1,5 @@
+#include "gen/stop_clearance.hpp"
+#include "gen/embankment.hpp"
 #include "gen/rural.hpp"
 
 #include "gen/fence.hpp"
@@ -61,6 +63,9 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
     const glm::dvec2 o = grid::cellOrigin(cell);
     const GroundFn ground = [&](glm::vec2 xz) { return float(plan.island().ground(o + glm::dvec2(xz))); };
     const auto local = [&](glm::dvec2 p) { return glm::vec2(p - o); };
+    const auto links=plan.roadsNear(cell,88.);
+    const Banks banks(plan,cell,links);
+    const auto stops=activeStops(plan,cell,70.);
     forEachField(plan, cell, [&](const CropField& field) {
         Rng layout(field.seed);
         if (!layout.chance(.36f)) return;
@@ -74,7 +79,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
         const double len = glm::length(ray);
         if (len < 14.0) return;
         const double gate = len * layout.uniform(.32f, .68f);
-        const auto nearby = plan.roadsNear(cell, 32.0);
+        const auto& nearby = links;
         const auto run = [&](double start, double stop) {
             const int count = std::max(1, int(std::ceil((stop - start) / kPiece)));
             for (int i = 0; i < count; ++i) {
@@ -87,7 +92,7 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                     for (std::size_t k = 1; k < road.road->pts.size() && clear; ++k)
                         clear = town::segmentDistance(centre, road.road->pts[k - 1], road.road->pts[k]) >
                             road.road->halfCorridor() + glm::length(q - p) * .5 + .6;
-                if (!clear) continue;
+                if (!clear || banks.covers(centre,.5*glm::distance(p,q)+.3)) continue;
                 spec.seed = rng::hash(field.seed, int(start), i);
                 fenceRun(m, {local(p), local(q)}, spec, ground, lod, panels);
             }
@@ -98,8 +103,9 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
 
                                                                               
     const glm::dvec2 mn = o - 30.0, mx = o + grid::kCellSize + 30.0;
-    const auto links = plan.roadsNear(mn, mx);
-    for (const town::Road& road : plan.roads().roads) {
+    for (const auto& item : links.roads) {
+        if(item.seedId>=plan.roads().roads.size()) continue;
+        const auto& road=*item.road;
         if (road.kind != town::RoadKind::Arterial && road.kind != town::RoadKind::Highway) continue;
         for (std::size_t i = 1; i < road.pts.size(); ++i) {
             const glm::dvec2 p = road.pts[i - 1], q = road.pts[i];
@@ -113,7 +119,8 @@ void addRuralFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell
                 const glm::dvec2 start = p + side * (s * (road.width * 0.5 + kRoadFence));
                 const auto owned = [&](int k) {
                     const glm::dvec2 c = start + a * ((k + 0.5) * kPiece);
-                    if (grid::cellAt(c.x, c.y) != cell || !plan.farmland(c, false)) return false;
+                    if (grid::cellAt(c.x, c.y) != cell || banks.covers(c,kPiece*.5+.3) || !plan.farmland(c, false)) return false;
+                    for(const auto* stop:stops) if(stop->contains(c,kPiece*.5+7.)) return false;
                     for (const auto& ref : links.roads)
                         for (std::size_t j = 1; ref.road != &road && j < ref.road->pts.size(); ++j)
                             if (town::segmentDistance(c, ref.road->pts[j - 1], ref.road->pts[j]) <

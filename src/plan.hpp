@@ -24,6 +24,7 @@
 #include "wild.hpp"
 
 #include <cstdint>
+#include <array>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -53,6 +54,20 @@ struct ParkAtlas {
     static constexpr int kSide = 512;
     std::vector<glm::vec4> bounds;                                           
     std::vector<std::uint8_t> coverage;                                                      
+};
+
+inline constexpr std::array<float,4> kEntries{-36,-26,29,39};
+struct RoadStop {
+    glm::dvec2 centre,front;
+    std::size_t road,segment;
+    float base,footing;
+    std::array<float,4> joins;
+    int fallbackFor=-1;
+    bool contains(glm::dvec2 q,double margin=0.) const {
+        const auto d=q-centre;
+        return std::abs(glm::dot(d,front))<23.+margin &&
+               std::abs(d.x*front.y-d.y*front.x)<43.+margin;
+    }
 };
 
 class Plan {
@@ -127,6 +142,7 @@ public:
     const Railway& railway() const { return rail_; }
                                                                                          
     bool nearRail(glm::dvec2 p, double margin) const { return rail_.distance(p, kRailHalf + margin) < kRailHalf + margin; }
+    const std::vector<RoadStop>& stops() const { return stops_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const auto& studios() const { return studios_; }
     const Station* studioAt(grid::CellCoord cell) const {
@@ -171,6 +187,7 @@ private:
     RoadNet roads_;
     std::vector<bool> roadAccess_;
     Railway rail_;
+    std::vector<RoadStop> stops_;
     std::vector<Plot> plots_;
     std::vector<Track> tracks_;
     std::optional<Station> station_;

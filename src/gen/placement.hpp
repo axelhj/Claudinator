@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <array>
 
 namespace gen {
 
@@ -65,7 +66,8 @@ struct Placement {
     float base = 0.0f, footing = 0.0f;
     Approach entry{};
     FrontWalk walk{}, drive{};
-    bool fuel = false, garage = false;
+    bool fuel = false, garage = false, services=false;
+    std::array<float,4> joins{};
     bool worksParking() const { return type==BuildingType::Warehouse && drive.width>0; }
     bool gatehouse() const { return worksParking() && rng::hash(seed,0xCE11)%4==0; }
     Material driveSurface() const {
