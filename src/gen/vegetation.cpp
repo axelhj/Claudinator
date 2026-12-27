@@ -298,21 +298,6 @@ void verges(Ctx& c) {
     }
 }
 
-std::vector<Placement> buildingsAround(const town::Plan& plan, grid::CellCoord cell) {
-    std::vector<Placement> out;
-    const glm::dvec2 origin = grid::cellOrigin(cell);
-    for (int dz = -1; dz <= 1; ++dz)
-        for (int dx = -1; dx <= 1; ++dx) {
-            const grid::CellCoord n{cell.x + dx, cell.z + dz};
-            const glm::vec2 shift(grid::cellOrigin(n) - origin);
-            for (Placement p : planCell(plan, n)) {
-                p.centre += shift;
-                out.push_back(p);
-            }
-        }
-    return out;
-}
-
 float roomAt(glm::vec2 q, const std::vector<Placement>& buildings) {
     float room = 1e9f;
     for (const Placement& b : buildings) {
@@ -357,6 +342,9 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     const auto nearby=buildingsAround(plan,cell);
     pruneTrees(c.out,nearby);
     lotTrees(c.out, plan, cell);
+    const Driveways access(plan,cell,nearby);
+    access.clear(c.out);
+    const auto kept = c.out.size();
     if (lod < 2) {                                 
         std::vector<Plant> cars = parkCars(plan, cell, c.buildings);
         dropCarsInTrees(cars, c.out);
@@ -366,13 +354,13 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
         verges(c);
         placeProps(c.out,plan,cell,c.buildings,c.roads);
     }
+    access.clear(c.out,kept);
     if (const auto* park = plan.metroPark(town::layoutAt(c.origin + grid::kCellSize * .5))) {
         std::erase_if(c.out, [&](const Plant& t) {
             const auto p = c.origin + glm::dvec2(t.pos.x, t.pos.z);
             return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
-    Driveways(plan,cell,nearby).clear(c.out);
     if (lod == 0) {
         addGrass(c.out, plan, cell, c.roads, nearby);
     }

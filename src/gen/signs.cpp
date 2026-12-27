@@ -1,4 +1,5 @@
 #include "gen/signs.hpp"
+#include "gen/driveways.hpp"
 
 #include "gen/road_mesh.hpp"
 #include "plan.hpp"
@@ -79,6 +80,12 @@ std::vector<SignSpot> signSpots(const town::Plan& plan, grid::CellCoord cell) {
             s.seed = std::uint32_t(h >> 8) & 0x0FFFFFFFu;
             out.push_back(s);
         }
+    }
+    if (!out.empty()) {
+        const Driveways access(plan,cell,buildingsAround(plan,cell));
+        std::erase_if(out,[&](const SignSpot& sign) {
+            return access.blocked(glm::vec2(sign.pos-grid::cellOrigin(cell)),.35f);
+        });
     }
     return out;
 }

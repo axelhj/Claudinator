@@ -61,11 +61,25 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     const auto at = [&](float x, float y) { return c + r * (x * h.x) + f * (y * h.y); };
     const float gate = (plot.zone == grid::Zone::Industrial ? 4.0f : 1.14f) / h.x;
 
+    const auto frontage = [&](const FenceSpec& s, float centre) {
+        const auto span = [&](float a, float b) {
+            if (b-a>.35f/h.x) fenceRun(m, {at(a,1), at(b,1)}, s, ground, lod, panels);
+        };
+        const auto cut = [&](float a, float b) {
+            if (drive.y <= 0.f) return span(a,b);
+            span(a, std::min(b, (drive.x-drive.y)/h.x));
+            span(std::max(a, (drive.x+drive.y)/h.x), b);
+        };
+        cut(-1,centre-gate);
+        cut(centre+gate,1);
+    };
+
     if (plot.zone == grid::Zone::Industrial) {
         Rng rr(rng::hash(plot.seed, 0xFE11));
         FenceSpec s = spec(S::ChainLink, false, rr);
         s.height = 2.1f, s.barbed = true;
-        fenceRun(m, {at(-gate, 1), at(-1, 1), at(-1, -1), at(1, -1), at(1, 1), at(gate, 1)}, s, ground, lod, panels);
+        frontage(s,0.f);
+        fenceRun(m, {at(-1, 1), at(-1, -1), at(1, -1), at(1, 1)}, s, ground, lod, panels);
         return;
     }
     if (plot.zone != grid::Zone::Residential) return;
@@ -75,16 +89,7 @@ void addPlotFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
     Rng rr(rng::hash(plot.seed, 0xFE12));
     if (!plot.tight && !rr.chance(0.08f)) {                                                                      
         const FenceSpec s = spec(rr.chance(0.7f) ? frontA : frontB, true, rr);
-        const auto span = [&](float a, float b) {
-            if (b-a>.35f/h.x) fenceRun(m, {at(a,1), at(b,1)}, s, ground, lod, panels);
-        };
-        const auto front = [&](float a, float b) {
-            if (drive.y <= 0.f) return span(a,b);
-            span(a, std::min(b, (drive.x-drive.y)/h.x));
-            span(std::max(a, (drive.x+drive.y)/h.x), b);
-        };
-        front(-1,gateX/h.x-gate);
-        front(gateX/h.x+gate,1);
+        frontage(s,gateX/h.x);
     }
     const FenceSpec s = spec(rr.chance(0.75f) ? back : rr.pick(kBacks), false, rr);
     const float frontYard = 1.0f - 5.0f / h.y;
@@ -137,7 +142,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
         }
         glm::vec2 drive(0);
         if (b != buildings.end() && b->drive.width>0)
-            drive = {gateX + b->drive.gate.x-b->walk.gate.x,b->drive.mouth+.24f};
+            drive = {gateX + b->drive.gate.x-b->walk.gate.x,b->drive.mouth+.40f};
         addPlotFences(m, plan, cell, plot, lod, panels, gateX, drive);
     }
 }

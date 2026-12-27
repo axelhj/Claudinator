@@ -167,23 +167,25 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
         const Footprint& f = b.footprint;
         const Footprint& l = b.lot;
         const glm::dvec2 street(b.forward);
-        if (b.type == BuildingType::Victorian && r.chance(0.6f)) {
-                                                                                  
-            const float right = l.max.x - f.max.x, left = f.min.x - l.min.x;
-            if (std::max(left, right) < 2.6f) continue;
-            const float x = right >= left ? (f.max.x + l.max.x) * 0.5f : (f.min.x + l.min.x) * 0.5f;
-            const glm::dvec2 p = lotPoint(b, origin, x, f.max.y - 2.6f);
-            const Model m = pickModel(r, false);
-            out.push_back(car(m, p, street, ground(p), origin, pickPaint(r, m)));
-        } else if (b.type == BuildingType::Villa && r.chance(0.7f)) {
-                                                                                     
-            const std::vector<LocalBox> g = villaBoxes(randomBuilding(b.type, b.seed, l, 0).villa);
-            const float x = g.empty() ? f.max.x + 1.6f : (g[0].min.x + g[0].max.x) * 0.5f;
-            const float y = g.empty() ? f.max.y - 2.6f : g[0].max.z + 3.0f;
-            if (x + 1.2f > l.max.x || y + 2.5f > l.max.y) continue;
-            const glm::dvec2 p = lotPoint(b, origin, x, y);
-            const Model m = pickModel(r, false);
-            out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
+        if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
+            const auto& d = b.drive;
+            if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;
+            const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false);
+            const auto half = carHalfExtents(model);
+            // Reserve room behind the bumper and keep the whole car inside the fence.
+            const float length = d.gate.y - d.start.y;
+            const float depth = half.z + (b.garage ? .64f : .30f);
+            if (depth + half.z > length-.85f) continue;
+            const auto at = d.at(depth/length);
+            const float x = glm::dot(at,d.right());
+            if (std::abs(x-d.gate.x)+half.x+.16f > d.mouth ||
+                std::abs(x-d.start.x)+half.x+.16f > d.width) continue;
+            const auto p = origin + glm::dvec2(b.centre+at);
+            const glm::dvec2 dir(b.type == BuildingType::Villa ? -d.front : d.front);
+            const double axle = carSpec(model).wheelbase * .5;
+            const float front = ground(p + dir*axle), rear = ground(p - dir*axle);
+            out.push_back(car(model, p, dir, (front+rear)*.5f, origin, pickPaint(r,model)));
+            out.back().pitch = float(-std::atan2(front-rear,2.*axle));
         } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
                                                          
             for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {
@@ -192,9 +194,6 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
                 const Model m = pickModel(r, true);
                 out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
             }
-        } else if (b.type == BuildingType::Barn && r.chance(0.7f)) {
-            const glm::dvec2 p = lotPoint(b, origin, f.max.x + 2.5f, f.centre().y);
-            out.push_back(car(Model::Suv, p, street, ground(p), origin, pickPaint(r, Model::Suv)));
         }
     }
 }

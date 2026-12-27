@@ -1,5 +1,4 @@
 #pragma once
-
 #include "camera.hpp"
 #include "gen/cell.hpp"
 #include "gen/field_mesh.hpp"
@@ -11,7 +10,6 @@
 #include <algorithm>
 #include <string_view>
 #include <vector>
-
 namespace views {
 struct View { const char* name; glm::vec3 pos, target; float fov = 60.0f; };
 inline constexpr View kWarehouseSeam{"warehouse-seam", {2000.0f, 58.0f, 1700.0f}, {2150.0f, 6.0f, 1850.0f}, 60.0f};
@@ -30,6 +28,8 @@ constexpr View kViews[] = {
     {"costa-business",{}, {},56.f}, {"costa-capital",{}, {},56.f}, {"costa-village",{}, {},58.f},
     {"landmark-range",{}, {},27.f},
     {"estate",{}, {},58.f}, {"grand-estate",{}, {},58.f}, {"grand-hall",{}, {},72.f}, {"landmark",{}, {},65.f},
+    {"driveways",{-2547.f,9.f,-712.f},{-2562.f,.4f,-710.f},59.f},
+    {"driveway-pavers",{-2026.f,5.6f,2595.f},{-2037.f,.7f,2589.f},57.f},
     {"front-walk",{}, {},63.f}, {"loading-yard",{}, {},63.f}, {"outer-suburb",{}, {},61.f},
     {"airport-city",{}, {},62.f}, {"inland-city",{}, {},62.f}, {"inland-suburb",{}, {},62.f},
     {"showcase-highways", {-1800.0f, 310.0f, 2150.0f}, {850.0f, 60.0f, -1600.0f}, 68.0f},

@@ -149,7 +149,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                     const glm::vec2 offset(glm::dot(d,b.walk.right()), glm::dot(d,b.walk.front));
                     lawn |= glm::all(glm::lessThan(glm::abs(offset), b.lawnHalf()));
                 }
-                inside = (b.patio.present() && b.patio.distance(l) < .25f) || b.walk.covers(d,.20f) || b.drive.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
+                inside = (b.patio.present() && b.patio.distance(l) < .25f) || b.walk.covers(d,.20f) || b.drive.covers(d,.53f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
                 if (inside) break;
             }

@@ -253,6 +253,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (overlapsRoad(p) || (!p.fuel && !fitPad(plan.island(), origin, p, half.y))) continue;
         planWalk(p, plot, origin);
         if (p.type == BuildingType::Villa) planDrive(p, model.villa, plot, origin);
+        if (p.type == BuildingType::Victorian || p.type == BuildingType::Villa || p.type == BuildingType::Barn)
+            planSideDrive(p, glm::dot(glm::vec2(plot.centre-origin)-p.centre,p.walk.right()), half.x);
         if (plan.showcase()==town::Showcase::None) planPatio(p,plan.island(),plot,origin);
         out.push_back(p);
         if (p.patio.present() || p.fuel || plan.showcase() != town::Showcase::None) continue;
@@ -270,6 +272,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
                                 glm::dot(hc + hr * hm.x + p.forward * hm.y, shed.forward));
         const glm::vec2 d = glm::abs(shed.footprint.centre() - houseAt);
         const glm::vec2 reach = shed.footprint.size() * 0.5f + glm::vec2(std::max(hs.x, hs.y));
+        const auto yard = shed.footprint.centre();
+        const auto at = shed.centre-p.centre+p.walk.right()*yard.x+p.walk.front*yard.y;
+        if (p.drive.covers(at,.5f*glm::length(shed.footprint.size())+.3f)) continue;
         if ((d.x > reach.x || d.y > reach.y) && fitPad(plan.island(), origin, shed)) out.push_back(shed);
     }
     for (const Farmstead& f : farmsteadsIn(plan, cell)) {
@@ -284,7 +289,13 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             const double offset = type == BuildingType::Barn ? -16.0 : 14.0;
             p.centre = glm::vec2(f.site + f.side * offset - origin);
             p.forward = glm::vec2(f.front);
-            if (fitPad(plan.island(), origin, p)) { planFarmWalk(p); out.push_back(p); }
+            if (fitPad(plan.island(), origin, p)) {
+                planFarmWalk(p);
+                // Face the shared farm lane between the barn and house.
+                const float inward = glm::dot(glm::vec2(f.side),p.walk.right()) * (offset < 0 ? 1.f : -1.f);
+                planSideDrive(p, inward*2.f, half.x);
+                out.push_back(p);
+            }
         }
     }
     return out;

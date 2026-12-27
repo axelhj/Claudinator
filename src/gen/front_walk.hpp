@@ -37,6 +37,7 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
 
 inline void planDrive(Placement& p, const VillaParams& house, const town::Plot& plot, glm::dvec2 origin) {
     if (house.garageWidth <= 0.f) return;
+    p.garage = true;
     const auto garage = villaBoxes(house).front();
     auto& d = p.drive;
     d.front = p.walk.front;
@@ -53,6 +54,44 @@ inline void planDrive(Placement& p, const VillaParams& house, const town::Plot& 
     d.start.y = std::min(d.start.y,d.gate.y-.10f);
 }
 
+// Work in street coordinates. A rotated house can use up the apparent
+// gap on one side of the lot, even when its local footprint fits.
+inline void planSideDrive(Placement& p, float centre, float halfWidth) {
+    auto& d = p.drive;
+    if (d.width > 0) return;
+    const auto& w = p.walk;
+    const glm::vec2 side(p.forward.y, -p.forward.x);
+    const auto project = [&](glm::vec2 axis) {
+        const glm::vec2 weights(glm::dot(side,axis),glm::dot(p.forward,axis));
+        const float mid = glm::dot(weights,p.footprint.centre());
+        const float radius = .5f * glm::dot(glm::abs(weights),p.footprint.size());
+        return glm::vec2(mid-radius,mid+radius);
+    };
+    const auto x = project(w.right());
+    const float face = project(w.front).y;
+    const float left = centre-halfWidth+.30f, right = centre+halfWidth-.30f;
+    const float walkLeft = std::min(w.start.x-w.width,w.gate.x-w.mouth);
+    const float walkRight = std::max(w.start.x+w.width,w.gate.x+w.mouth);
+    const auto fit = [&](float lo, float hi, float start) {
+        if (hi-lo < 2.65f || w.gate.y-start < 5.35f) return false;
+        d.front = w.front;
+        d.truck = true;
+        d.verge = w.verge;
+        d.width = d.mouth = std::min(1.62f,(hi-lo)*.5f);
+        d.start = {(lo+hi)*.5f,start};
+        d.gate = {d.start.x,w.gate.y};
+        return true;
+    };
+    const float a = std::min(walkLeft,x.x)-.24f, b = std::max(walkRight,x.y)+.24f;
+    const float start = std::min(face-5.8f,w.gate.y-7.25f);
+    if (right-b >= a-left && fit(b,right,start)) return;
+    if (fit(left,a,start)) return;
+    // Deep front yards can fit a short bay beside the path instead.
+    if (p.type == BuildingType::Barn) return;
+    if (right-walkRight >= walkLeft-left && fit(walkRight+.32f,right,face+.25f)) return;
+    fit(left,walkLeft-.32f,face+.25f);
+}
+
 inline void planFarmWalk(Placement& p) {
     auto& w=p.walk;
     w.front=p.forward;
@@ -65,13 +104,18 @@ inline void planFarmWalk(Placement& p) {
 
 inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, glm::dvec2 centre,
                      const FrontWalk& w, std::uint64_t seed, int lod,
-                     const terrain::Island& land, glm::dvec2 origin, float slab = 0.f) {
+                     const terrain::Island& land, glm::dvec2 origin, float slab = 0.f,
+                     Material drive = Material::Concrete) {
     if (w.width <= 0) return;
     const bool farm=w.verge==0;
     const bool walk = !w.truck;
-    const auto material = farm ? Material::Concrete : walk ? Material::Paving : Material::Concrete;
+    const auto material = walk ? (farm ? Material::Concrete : Material::Paving) : drive;
+    const bool tracks = material == Material::DirtTrack;
     const glm::vec3 colors[] = {{.92f,.84f,.72f},{.70f,.76f,.79f},{.81f,.54f,.39f},{.76f,.71f,.64f}};
-    const auto tint = farm ? glm::vec3(.78f,.61f,.41f) : walk ? colors[seed % 4] : glm::vec3(.62f,.62f,.59f);
+    const auto tint = tracks ? glm::vec3(.97f,.88f,.76f) :
+                      material == Material::Asphalt ? glm::vec3(1.09f,1.05f,.99f) :
+                      material == Material::Paving ? colors[seed % 4] :
+                      farm ? glm::vec3(.78f,.61f,.41f) : glm::vec3(.62f,.62f,.59f);
     const int steps = lod == 0 ? 5 : 2;
     const double lift = lod == 0 ? .032 : .095;
     const auto point = [&](int k, float side) {
@@ -98,11 +142,15 @@ inline void drawWalk(std::vector<Vertex>& out, const TerrainSurface& surface, gl
                                   c,std::uint32_t(m),0};
                 });
         };
-        band(-1.f,1.f,material,tint,lift);
+        if (tracks && i < steps) {
+            // Two worn strips with turf between them, widening into a shared apron.
+            const float inner = .44f/w.width;
+            for (float s : {-1.f,1.f}) band(s*inner,s*1.22f/w.width,material,tint,lift);
+        } else band(-1.f,1.f,material,tint,lift);
         if (farm || lod || i == steps) continue;
         if (walk && seed % 3 != 0) {
             for (float s : {-1.f,1.f}) band(s,s*1.12f,Material::Concrete,tint*.6f,lift);
-        } else if (w.truck && w.width > 3.f) {
+        } else if (w.truck && w.width > 3.f && material == Material::Concrete) {
             for (float s : {-1.f,1.f}) band(.82f*s,.845f*s,Material::TrimPaint,{1.27f,.85f,.18f},lift+.012);
         }
     }
@@ -159,7 +207,8 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
             }
             if (!close(c)) continue;
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
-            if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,p.base+.025f);
+            if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,
+                                          p.garage ? p.base+.025f : 0.f,p.driveSurface());
         }
     }
 }

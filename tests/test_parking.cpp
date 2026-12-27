@@ -1,5 +1,8 @@
 #include "gen/parking_lots.hpp"
 #include "gen/driveways.hpp"
+#include "gen/front_walk.hpp"
+#include "gen/parking.hpp"
+#include "gen/yard.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/news.hpp"
 #include "planes.hpp"
@@ -278,4 +281,91 @@ TEST_CASE("streamed and permanent streets keep clear of residential plots includ
     }
     MESSAGE("checked ",checked," yards in ",cells.size()," cells");
     CHECK(checked>100);
+}
+
+TEST_CASE("home parking has a car-width exit through the generated fence") {
+    const auto& plan = plan42();
+    std::set<std::pair<int,int>> cells;
+    int bays=0, garages=0, tracks=0, tiled=0, asphalt=0, seams=0;
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone != grid::Zone::Residential) continue;
+        const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
+        if (!cells.emplace(cell.x,cell.z).second) continue;
+        const auto buildings = gen::planCell(plan,cell);
+        auto cars = gen::parkCars(plan,cell,buildings);
+        const gen::Driveways access(plan,cell,gen::buildingsAround(plan,cell));
+        access.clear(cars);
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        std::vector<gen::FencePanel> fences;
+        gen::addCellFences(m,plan,cell,1,&fences);
+        for (const auto& b : buildings) {
+            if (b.plot < 0 || (b.type != gen::BuildingType::Victorian && b.type != gen::BuildingType::Villa)) continue;
+            const auto& d = b.drive;
+            if (d.width <= 0) continue;
+            const auto gate = b.centre+d.at(1);
+            for (const auto& car : cars) {
+                const glm::vec2 at(car.pos.x,car.pos.z);
+                if (!d.covers(at-b.centre,0.f) || glm::dot(gate-at,d.front)<0) continue;
+                CAPTURE(b.plot);
+                const auto half = gen::carHalfExtents(car.model);
+                CHECK(std::abs(glm::dot(gate-at,d.right()))+half.x < d.mouth);
+                CHECK(glm::dot(gate-at,d.front) > half.z+.8f);
+                CHECK(access.blocked(at,.5f));
+                CHECK(access.blocked(gate+d.front*4.f,.5f));
+                const auto mid = at+d.front*(glm::dot(gate-at,d.front)-.25f);
+                float clearance = 100.f;
+                for (const auto& panel : fences) {
+                    const glm::vec2 a(panel.a.x,panel.a.z), v(panel.b.x-panel.a.x,panel.b.z-panel.a.z);
+                    const auto q = a+v*glm::clamp(glm::dot(mid-a,v)/glm::dot(v,v),0.f,1.f);
+                    clearance = std::min(clearance,glm::distance(q,mid)-panel.width*.5f);
+                }
+                CHECK(clearance > half.x+.14f);
+                if (b.garage) { ++garages; continue; }
+                ++bays;
+                const auto world = grid::cellOrigin(cell)+glm::dvec2(gate);
+                const auto next = grid::cellAt(world.x,world.y);
+                if (next!=cell) {
+                    const gen::Driveways adjacent(plan,next,gen::buildingsAround(plan,next));
+                    const glm::vec2 mouth(world-grid::cellOrigin(next));
+                    std::vector<gen::Plant> objects;
+                    for (auto model : {gen::Model::Mailbox,gen::Model::BushA,gen::Model::Sedan}) {
+                        const auto point = mouth+d.front*(model==gen::Model::Sedan ? 4.f : -1.f);
+                        objects.push_back({model,{point.x,0.f,point.y}});
+                    }
+                    adjacent.clear(objects);
+                    CHECK(objects.empty());
+                    ++seams;
+                }
+                tracks += b.driveSurface()==Material::DirtTrack;
+                tiled += b.driveSurface()==Material::Paving;
+                asphalt += b.driveSurface()==Material::Asphalt;
+            }
+        }
+        if (bays>=100 && seams && garages) break;
+    }
+    MESSAGE(bays," open bays, ",garages," garage aprons, ",tracks," tracks, ",tiled," paved, ",asphalt," asphalt, ",seams," across cells");
+    CHECK(bays>=50);
+    CHECK(garages>0);
+    CHECK(tracks>0);
+    CHECK(tiled>0);
+    CHECK(asphalt>0);
+    CHECK(seams>0);
+}
+
+TEST_CASE("narrow lots keep the footpath and drive separate or omit the bay") {
+    gen::Placement home;
+    home.type = gen::BuildingType::Victorian;
+    home.footprint = {{-4,-6},{4,5}};
+    home.forward = glm::normalize(glm::vec2(.06f,1));
+    home.walk.start = {0,5};
+    home.walk.gate = {0,8};
+    home.walk.width = home.walk.mouth = .8f;
+    gen::planSideDrive(home,0,6);
+    CHECK(home.drive.width==0);
+    gen::planSideDrive(home,-.8f,7);
+    REQUIRE(home.drive.width>0);
+    CHECK(home.drive.gate.x<0);
+    CHECK(home.drive.gate.x-home.drive.width > -7.8f);
+    CHECK(home.drive.start.x+home.drive.width < -4.3f);
 }

@@ -65,7 +65,13 @@ struct Placement {
     float base = 0.0f, footing = 0.0f;
     Approach entry{};
     FrontWalk walk{}, drive{};
-    bool fuel = false;
+    bool fuel = false, garage = false;
+    Material driveSurface() const {
+        const auto choice = rng::hash(seed, 0xD817) % 10;
+        if (!garage && (drive.verge == 0.f || type == BuildingType::Barn ||
+                        choice < (drive.verge > 1.8f ? 5u : 2u))) return Material::DirtTrack;
+        return choice < (mediterranean ? 8u : 6u) ? Material::Paving : Material::Asphalt;
+    }
     Patio patio{};
     bool mediterranean=false, avenue=false;
     bool mownLawn() const { return type == BuildingType::Villa && rng::hash(seed, 0x7A4F) % 4 == 0; }
