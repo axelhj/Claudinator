@@ -39,44 +39,7 @@ layout(binding = 1) uniform sampler2DArrayShadow uShadowMap;
 layout(binding = 15) uniform sampler2DArray uShadowOpacity;
 #endif
 layout(location = 0) out vec4 oColor;
-float sampleCascade(int i, vec3 pos, vec3 n) {
-    vec3 p = (uShadowMatrix[i] * vec4(pos + n * (1.5 * uShadowTexel[i] + uShadowSlack), 1.0)).xyz;
-    vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0).xy);
-    float lit = 0.0;
-    for (int y = -1; y <= 1; y += 2)
-        for (int x = -1; x <= 1; x += 2) {
-            vec2 uv = p.xy + vec2(x, y) * (0.75 * texel);
-#ifdef PBR_VULKAN_CASCADES
-            if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1))) || p.z <= 0.0 || p.z >= 1.0)
-                lit += 1.0;
-            else {
-                float stored = i == 0 ? texture(uShadowMap, vec3(uv, p.z)) :
-                                        texture(uShadowMapFar, vec3(uv, p.z));
-                float opacity = i == 0 ? texture(uShadowOpacity, uv).r :
-                                         texture(uShadowOpacityFar, uv).r;
-                lit += mix(1.0, stored, opacity);
-            }
-#else
-            float opacity = texture(uShadowOpacity, vec3(uv, float(i))).r;
-            lit += mix(1.0, texture(uShadowMap, vec4(uv, float(i), p.z)), opacity);
-#endif
-        }
-    return lit * 0.25;
-}
-float sunShadow(vec3 pos, vec3 n) {
-    float depth = dot(pos - uCameraPos, uCameraForward);
-    for (int i = 0; i < kCascades; ++i) {
-        float far = uShadowFar[i];
-        if (depth > far) continue;
-        float band = 0.15 * far;
-        float s = sampleCascade(i, pos, n);
-        float t = smoothstep(far - band, far, depth);
-        if (t <= 0.0) return s;
-        float next = i + 1 < kCascades ? sampleCascade(i + 1, pos, n) : 1.0;
-        return mix(s, next, t);
-    }
-    return 1.0;
-}
+#include "terrain_shadows.glsl"
 #include "lighting.glsl"
 mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     vec3 dp1 = dFdx(p), dp2 = dFdy(p);
