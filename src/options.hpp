@@ -68,7 +68,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows]  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
@@ -169,7 +169,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             }
             else if (a == "--tree-study") {
                 o.treeStudy=v;
-                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows";
+                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance";
             }
             else if (a == "--tree-stage") o.treeStage = v;
             else if (a == "--shot") o.shot = v;

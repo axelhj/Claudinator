@@ -47,3 +47,11 @@ python3 -B scripts/tree_seasons.py --root "$D"
 ```
 
 Open `index.html`. Use Ground shadows and Play approach for the staged 3.9 km to 160 m sequence. The lens changes to keep the grove in frame. The timing runs use a fixed lens and a separate 1,024-tree grove. The last comparison isolates the terrain shading with shorter draw distance. Decode a T3 key with `python3 -B scripts/tree_seasons.py --decode "$KEY"`. Earlier rounds keep their original decoder.
+
+## Fixed-lens distance study
+
+Run `"$NEW" --tree-stage docs/tree-lab-04/distance --tree-study distance` to see the normal detail transitions on a grid of 1,024 trees. The camera holds a 46° vertical field of view and 14° downward tilt from 600 to 4,500 m. The plain receiver has no forest coverage texture, so the last view is intentionally empty at full draw distance.
+
+Each range has eight warmup frames, 24 timed frames in `distance.csv` and a separate PNG and coverage query. Tree draws include both opaque and blended tree submissions. Ground footprints are counted separately. Opaque triangles and instances include overlapping detail levels and submissions discarded by the shader. The scene and alpha timings cover their whole passes.
+
+Check the header in `coverage.csv`. The pipeline query reports opaque fragment invocations when available. The fallback counts opaque samples passing depth, which excludes discarded fragments and blended coverage. A fading tree can remain visible with zero opaque samples.

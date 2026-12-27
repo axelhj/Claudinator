@@ -97,23 +97,53 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         r.stream(100000000,t+=1.,{128,128});
         r.stream(100000000,t+=1.,{128,128});
     };
-    if (study=="shadows") {
-        std::ofstream times(fs::path(path)/"shadow.csv");
-        times << "metres,lap,roots,frame,scene_ms,alpha_ms\n";
+    if (study=="shadows" || study=="distance") {
         // Same receiver, camera and instance buffer. Alternate block order and
         // flush in-flight timestamps before timing. No readbacks during a lap.
-        auto frame=[&](Camera cam,bool roots,bool capture) {
+        auto frame=[&](Camera cam,bool roots,bool capture,bool measure=false) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) if (e.type==SDL_EVENT_QUIT) return false;
             beginUiFrame();
             ImGui::Render();
-            r.stageTrees(-1,VK_NULL_HANDLE,false,roots);
+            r.stageTrees(-1,measure ? counter.pool : VK_NULL_HANDLE,counter.pipeline,roots);
             r.draw(cam,w,h,false,t+=.16,0.);
             if (capture) requestFrameCapture();
             presentWindow(window);
             r.collectGpuTimes();
             return true;
         };
+        if (study=="distance") {
+            // Fixed vertical FOV and tilt. Do not zoom the impostors to fill
+            // the frame. Use normal renderer fades and no forced detail level.
+            std::ofstream range(fs::path(path)/"distance.csv");
+            range << "metres,fov_y,tree_draws,footprint_draws,opaque_instances,opaque_triangles,scene_ms,alpha_ms\n";
+            std::ofstream coverage(fs::path(path)/"coverage.csv");
+            coverage << "metres," << (counter.pipeline ? "opaque_invocations" : "opaque_samples") << '\n';
+            load(-1,32);
+            for (int d : {600,1000,1600,2400,3300,3900,4500}) {
+                Camera cam;
+                const float tilt=glm::radians(14.f);
+                cam.fovY=glm::radians(46.f);
+                cam.place({128,25+d*std::sin(tilt),128+d*std::cos(tilt)});
+                cam.lookAt({128,25,128});
+                for (int k=-8;k<24;++k) {
+                    if (!frame(cam,true,false)) return false;
+                    if (k<0) continue;
+                    const auto& s=r.stats();
+                    range << d << ",46," << s.treeDraws << ',' << s.rootDraws << ',' << s.plants[0]
+                          << ',' << s.triangles[0]-12 << ',' << s.gpuMs[Renderer::kGpuScene]
+                          << ',' << s.gpuMs[Renderer::kGpuAlphaLayers] << '\n';
+                }
+                if (!frame(cam,true,true,true)) return false;
+                coverage << d << ',' << counter.read() << '\n';
+                const auto rgb=readFramePixels(w,h);
+                const auto file=fs::path(path)/(std::to_string(d)+".png");
+                if (rgb.empty() || !writeRgbPng(file.string(),w,h,rgb.data())) return false;
+            }
+            return bool(range) && bool(coverage);
+        }
+        std::ofstream times(fs::path(path)/"shadow.csv");
+        times << "metres,lap,roots,frame,scene_ms,alpha_ms\n";
         auto overhead=[](float metres, float field) {
             Camera c;
             c.fovY=field;
