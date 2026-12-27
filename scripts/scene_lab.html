@@ -13,6 +13,7 @@ main:has(figure:only-child){max-width:980px;margin:auto}
 @media(min-width:1000px){main:has(figure:nth-child(3)){grid-template-columns:repeat(3,1fr)}}
 small,p{color:#b4caca}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
 img{width:100%;display:block;cursor:zoom-in;border-radius:7px;aspect-ratio:16/9}
+body.square main{max-width:min(65vh,780px)}body.square img{aspect-ratio:1}body.square dialog img{width:min(97vw,96vh)}
 figure{margin:0}figcaption{display:flex;justify-content:space-between;margin:9px 0}
 input{flex:auto;min-width:0;accent-color:#aee2c1}dialog{border:none;background:none;max-width:100vw;padding:0}
 dialog::backdrop{background:#071415ee}dialog img{width:min(98vw,170vh);cursor:zoom-out}
@@ -60,6 +61,7 @@ function render(){
 function select(k,v=0){
  stop();i=k;j=v;update()
  const s=scenes[i],view=s.views[j]
+ document.body.classList.toggle('square',!!s.square)
  $('#views').replaceChildren()
  if(s.views.length>1)s.views.forEach((w,b)=>button('#views',w.label,()=>select(i,b),j==b))
  $('#frame').max=view.shots[0].length-1;$('#frame').value=0

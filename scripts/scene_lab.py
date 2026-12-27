@@ -30,6 +30,29 @@ def transition():
     return 'L1', 'Ground in motion', pairs
 
 
+def surface():
+    pairs=[]
+    for stem,title,note in [
+            ('middle','Approach • medium','Follow the sunlit face at left. Watch for flecks of dark shadow and changing rock contours.'),
+            ('close','Approach • near','Follow the foreground ridge as the finest grid arrives.'),
+            ('depart','Departure','Check the same ridge while the renderer drops a level of detail.'),
+            ('stalks','Wheat rows','Compare the colour change as individual wheat stalks come into view.')]:
+        frames=[f'{stem}-{i}' for i in range(9)]
+        labels=['Shadow adjustment','Moving surface']
+        if stem=='stalks':
+            frames.insert(0,'grain-0')
+            labels=['Previous stalks','Updated stalks']
+        pairs.append(dict(title=title,labels=labels,duration=850,
+                          note=note+' Replay runs at half speed. Click to enlarge.',
+                          views=[dict(label='Replay',shots=[[f'{d}/{f}' for f in frames] for d in ['bias','surface']])]))
+    for style in ['medium','tall','park','dry','pitch']:
+        pairs.append(dict(title=style.capitalize()+' grass',labels=['Fixed orientation'],square=True,
+                          note='Optional inspection. Switch heights to compare the same planting.',
+                          views=[dict(label=label,shots=[[f'rooted/{style}{suffix}']])
+                                 for label,suffix in [('Standing',''),('Driving','-drive')]]))
+    return 'L2','Slopes and planted fields',pairs
+
+
 def vehicle():
     scenes = []
     groups = [
@@ -67,6 +90,10 @@ def write(folder, code, name, scenes):
             for row in csv.DictReader(stream):
                 key = (file.parent / row['image']).relative_to(folder).as_posix()
                 records[key] = int(row['triangles'])
+    if code=='L2':
+        with (folder/'rooted'/'trial.csv').open() as stream:
+            for row in csv.DictReader(stream):
+                records['rooted/'+row['view']] = int(row['opaque_triangles'])
     shots = sorted({f for scene in scenes for view in scene['views'] for seq in view['shots'] for f in seq})
     info = dict(scenes=scenes, tris={f:records[f] for f in shots}, name=name)
     digest = hashlib.sha256(json.dumps(info).encode())
@@ -100,4 +127,4 @@ def write(folder, code, name, scenes):
 
 
 if __name__ == '__main__':
-    write(Path(sys.argv[2]), *{'transition':transition, 'vehicle':vehicle}[sys.argv[1]]())
+    write(Path(sys.argv[2]), *{'transition':transition, 'surface':surface, 'vehicle':vehicle}[sys.argv[1]]())

@@ -6,6 +6,14 @@ inspection shots. Each directory also contains a self-contained `review.zip`.
 Extract the whole archive before opening its index. Captures and the two
 reports are local output and are ignored by Git.
 
+The follow-up review in `docs/surface-lab/index.html` compares the shadow
+adjustment with the single-surface transition in both directions. It also
+shows wheat plants at close range and fixed grass from two heights. The
+first six-scene key, `L1.0a6f6ab7.BANNBX`, favoured the new summit and field
+arrival, the old slope arrival, neither middle nor close slope, and flagged
+the crop-row view. The follow-up replaces that distant view with a close
+capture of an actual crop upload.
+
 ## Taking part
 
 The terrain review pairs the previous build on the left with the new one on
@@ -40,6 +48,16 @@ command and the vehicle capture on the current release build.
 ./build/release/town --seed 42 --vehicle-stage docs/vehicle-lab/final
 python3 scripts/scene_lab.py transition docs/transition-lab
 python3 scripts/scene_lab.py vehicle docs/vehicle-lab
+```
+
+For the follow-up, capture the same transition stage into
+`docs/surface-lab/bias` with the shadow adjustment and
+`docs/surface-lab/surface` with the new terrain interpolation. Use the
+current executable for the grass frames.
+
+```bash
+./build/release/town --seed 42 --tree-study grass --tree-stage docs/surface-lab/rooted
+python3 scripts/scene_lab.py surface docs/surface-lab
 ```
 
 Append the result key as the third argument to the appropriate Python

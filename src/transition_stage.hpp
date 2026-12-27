@@ -31,7 +31,7 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             lab.renderer.uploadFar(tile, pack::indexedCell(mesh));
         }
     };
-    const auto cells = [&](glm::dvec2 p, int lod, bool farm, bool arriving) {
+    const auto cells = [&](glm::dvec2 p, int lod, bool farm, bool arriving, bool stalks = false) {
         lab.now += .01;
         const auto at = grid::cellAt(p.x, p.y);
         for (int z = -2; z <= 2; ++z) for (int x = -2; x <= 2; ++x) {
@@ -43,7 +43,14 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
                 gen::markFieldBackdrop(ground, plan, cell);
                 gen::addFields(ground, plan, cell, lod, surface);
             }
-            lab.renderer.uploadCell(cell, lod, pack::indexedCell(ground), {}, arriving, true);
+            std::vector<gen::Plant> plants;
+            if (stalks && std::abs(x)<=1 && std::abs(z)<=1) {
+                std::vector<const town::Road*> roads;
+                const auto around = plan.roadsNear(cell, 32.);
+                for (const auto& r : around.roads) roads.push_back(r.road);
+                gen::addCropPlants(plants,plan,cell,roads);
+            }
+            lab.renderer.uploadCell(cell, lod, pack::indexedCell(ground), gen::packPlants(std::move(plants)), arriving, true);
         }
         lab.renderer.stream(256u << 20, lab.now, p);
     };
@@ -51,6 +58,7 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     if (!lab.capture(mountain, "ridge-0", 2.)) return false;
     far(0, site.at);
     if (!sample(mountain, "range", .65)) return false;
+    if (!lab.capture(wall,"slope-0",lab.now)) return false;
     cells(site.at, 2, false, true);
     if (!sample(wall, "approach", .85)) return false;
     cells(site.at, 1, false, false);
@@ -58,6 +66,8 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     cells(site.at, 0, false, false);
     if (!sample(wall, "close", .85)) return false;
 
+    cells(site.at, 1, false, false);
+    if (!sample(wall, "depart", .85)) return false;
     glm::dvec2 field{};
     for (const auto& track : plan.tracks()) {
         const auto p = track.pts.back();
@@ -73,6 +83,11 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     cells(field, 2, true, true);
     if (!sample(farm, "fields", .85)) return false;
     cells(field, 0, true, false);
-    return sample(farm, "rows", .85);
+    if (!sample(farm, "rows", .85)) return false;
+    const auto near = hill_lab::camera({field, {.8,.6}, land.ground(field)}, 41., 0., 12., 50.);
+    cells(field, 2, true, false);
+    if (!lab.capture(near,"grain-0",lab.now+1.)) return false;
+    cells(field,0,true,false,true);
+    return sample(near, "stalks", .85);
 }
 }

@@ -249,9 +249,9 @@ void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCo
                 segs.push_back({a, b, c});
             }
         const float yaw = std::atan2(-float(fl.along.y), float(fl.along.x));                                 
-        const glm::vec3 tint = fl.crop == town::Crop::Wheat ? glm::vec3(3.2f, 2.7f, 1.55f)
-                               : fl.crop == town::Crop::Hay ? glm::vec3(2.6f, 1.9f, 1.0f)
-                                                            : glm::vec3(1.25f, 1.35f, 1.0f);
+        const glm::vec3 tint = fl.crop == town::Crop::Wheat ? glm::vec3(2.15f, 1.19f, .42f)
+                               : fl.crop == town::Crop::Hay ? glm::vec3(1.27f, 1.02f, .57f)
+                                                            : glm::vec3(.77f, 1.05f, .61f);
         for (int k = int(std::ceil(lo.x / rowStep)); k * rowStep <= hi.x; ++k)
             for (int m = int(std::ceil(lo.y / step)); m * step <= hi.y; ++m) {
                 Rng r(rng::hash(fl.seed, k, m));

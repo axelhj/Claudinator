@@ -221,7 +221,11 @@ TEST_CASE("grass height and coverage vary without changing the model or card cou
         if (style == G::Pitch) CHECK(p.scale < .2f);
         if (style == G::Tall) CHECK(p.scale > 1.7f);
         if (style == G::Dry) CHECK(p.tint.r > p.tint.g * 1.5f);
-        CHECK(gen::packPlants({p}).groups.front().maxScale >= 1.f);
+        const auto batch=gen::packPlants({p});
+        CHECK(batch.groups.front().maxScale >= 1.f);
+        REQUIRE(batch.data.size()==1);
+        CHECK(batch.data.front().pos==p.pos);
+        CHECK(batch.data.front().yaw==p.yaw);
     }
 }
 

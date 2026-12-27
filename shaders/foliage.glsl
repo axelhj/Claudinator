@@ -211,7 +211,8 @@ float foliageLeaf(uint id, vec2 uv) {
         float stretch = min(1., 1.6*length(vec2(dx.x,dy.x))/max(1e-6,length(vec2(dx.y,dy.y))));
         vec2 scale = vec2(1., kind == 11u ? stretch : 1.);
         vec2 blade = textureGrad(uLeaves, layer, dx*scale, dy*scale).rg;
-        float ends = kind == 11u ? smoothstep(0., .14, min(uv.x,1.-uv.x)) : 1.;
+        float feather = kind == 11u ? .14 : (id & 32u) != 0u ? .08 : 0.;
+        float ends = feather > 0. ? smoothstep(0., feather, min(uv.x,1.-uv.x)) : 1.;
         foliageAlpha *= smoothstep(0.12, 0.55, ends * blade.g);
         return 1.5 * blade.r / max(blade.g, 1e-3);
     }
