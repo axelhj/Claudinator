@@ -163,7 +163,7 @@ void checkWindowInteriors(const vk::Context& context, const ShaderLoader& load) 
         if (name != "window_interior_test.frag") return load(name);
         return R"glsl(#version 460 core
 #include "draw.glsl"
-#include "daylight.glsl"
+#include "common.glsl"
 #include "window.glsl"
 layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
@@ -189,7 +189,7 @@ void main() {
     float roughness = .09, metallic = 0, occlusion = 1;
     shadeWindows(normalize(uTint), vec3(0, 0, 1), false, base, roughness, f0,
                  metallic, occlusion, n, emissive);
-    oColor = vec4(emissive, 1);
+    oColor = vec4(emissive, officeVisibility(vec3(0, 0, 1)));
 }
 )glsl";
     };
@@ -199,7 +199,7 @@ void main() {
     const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
                             VkExtent2D viewport = {}) {
         bindings->reset();
-        bindings->setDaylight({1, 0, glow, 0});
+        bindings->setDaylight({1, glow, glow, 0});
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
             target->record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
                 pipeline->bind(cmd, viewport.width ? viewport : size);
@@ -221,6 +221,9 @@ void main() {
     const auto disabled = render({.25f, .15f, 1}, 4);
     const auto distantDay = render({.25f, .15f, 1}, 0, 32);
     const auto distantNight = render({.25f, .15f, 1}, 0, 32, 1);
+    if (std::abs(glm::unpackHalf4x16(distantDay.front()).a - .50f) > .001f ||
+        std::abs(glm::unpackHalf4x16(distantNight.front()).a - .94f) > .001f)
+        throw std::runtime_error("Office visibility did not follow daylight");
     constexpr VkExtent2D reduced{23, 23};
     const auto smaller = render({.25f, .15f, 1}, 0, 32, 1, reduced);
     float brightest = 0, parallax = 0, disabledLight = 0;

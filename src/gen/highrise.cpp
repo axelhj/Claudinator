@@ -151,7 +151,10 @@ HighRiseParams randomHighRise(Rng& r, Footprint lot, int front, std::uint64_t se
     pf.floorHeight = glm::max(pf.floorHeight, t.floorHeight);
     pf.ground.height = pf.doorSpec.height = t.doorSpec.height = t.groundHeight - .62f;
     for (auto* spec : {&t.a, &t.b, &pf.a, &pf.b})
-        if (spec->kind != WindowKind::CurtainWall) spec->height += grade * .58f;
+        if (spec->kind != WindowKind::CurtainWall) {
+            spec->glass = Glass::Office;
+            spec->height += grade * .58f;
+        }
     const float cu = r.uniform();
     p.crown = cu < 0.3f ? Crown::Flat : cu < 0.5f ? Crown::Spire : cu < 0.7f ? Crown::Pyramid
               : cu < 0.85f ? Crown::Stepped : Crown::Mast;

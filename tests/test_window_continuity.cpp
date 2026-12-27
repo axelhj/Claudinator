@@ -99,6 +99,19 @@ TEST_CASE("distant tower keeps the exact painted facade and crown across the til
     }
 }
 
+TEST_CASE("offices and tower upper floors use commercial glazing while shops keep their display glass") {
+    const gen::Footprint lot{{-18,-18},{18,18}};
+    for (unsigned seed = 0; seed < 100; ++seed) {
+        const auto tower = gen::randomBuilding(gen::BuildingType::HighRise, seed, lot, 0).highRise;
+        const auto office = gen::randomBuilding(gen::BuildingType::Office, seed, lot, 0).office;
+        for (const auto* facade : {&tower.tower, &tower.podiumFacade, &office.facade}) {
+            for (auto cls : {facade->a.glass, facade->b.glass})
+                CHECK((cls == gen::Glass::Office || cls == gen::Glass::Curtain));
+        }
+        CHECK(office.facade.doorSpec.glass == (office.shops ? gen::Glass::Shop : gen::Glass::Office));
+    }
+}
+
 TEST_CASE("tower street glass selects the matching lobby only at close range") {
     const gen::Footprint lot{{-17,-17},{17,17}};
     const auto model=gen::randomBuilding(gen::BuildingType::HighRise,47,lot,0);

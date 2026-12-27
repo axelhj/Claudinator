@@ -2,6 +2,7 @@
 #include "gen/building_condition.hpp"
 #include "vehicle_stage.hpp"
 #include "lobby_preview.hpp"
+#include "daylight.hpp"
 
 namespace building_lab {
 // Deliberately oversample rare finishes for close inspection. A second
@@ -58,6 +59,9 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
                 lab.renderer.setInterior(&*plan, -1, glm::smoothstep(0.f, 1.f, blend));
                 if (!lab.capture(detail, entrance + "-" + std::to_string(frame), lab.now + 10./60.)) return false;
             }
+            lab.renderer.setDaylight(dayclock::at(dayclock::kDay + 60.));
+            if (!lab.capture(detail, entrance + "-night", lab.now)) return false;
+            lab.renderer.setDaylight(dayclock::at(0.));
             lab.renderer.setInterior(nullptr, 0);
         }
     }

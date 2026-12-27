@@ -46,6 +46,10 @@ OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed) 
         f.a.height += .32f;
         f.b.height += .32f;
     }
+    if (!p.shops) {
+        if (p.facade.ground.kind == WindowKind::Storefront) p.facade.ground.glass = Glass::Office;
+        p.facade.doorSpec.glass = Glass::Office;
+    }
     return p;
 }
 
@@ -101,6 +105,7 @@ void styleOffice(Rng& r, OfficeParams& p) {
             break;
         case OfficeStyle::Punched:
             f.a = randomWindow(r, r.chance(0.5f) ? WindowKind::Punched : WindowKind::Casement);
+            f.a.glass = Glass::Office;
             f.a.width *= 1.3f, f.a.height = 1.9f, f.a.sill = 0.8f;
             f.b = f.a;
             f.b.width *= 0.6f;

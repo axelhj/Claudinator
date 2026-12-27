@@ -150,6 +150,7 @@ void shadeMain() {
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
         if ((vWindowId>>24u)==0x57u) {
             float openLobby = float(vWindowId&0xffffffu)==uLobbyWindow.x ? uLobbyWindow.y : 0.;
+            if (uOpeningCount == 0) openLobby *= officeVisibility(normalize(vNormal));
             fragmentAlpha *= mix(1.,.54+.42*pow(1.-min(facing,1.),2.),openLobby);
         } else fragmentAlpha *= vWindowId == 1u ? .045 + .24 * pow(1.-min(facing,1.),4.) : .5;
     }

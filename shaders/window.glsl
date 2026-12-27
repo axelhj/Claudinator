@@ -148,8 +148,17 @@ vec3 lampTint(uint cls, uint tenant) {
     return mix(vec3(1., .79, .58), vec3(.87, .94, 1.), windowRand(tenant, 27u));
 }
 
+// Vertical sun-facing panes reflect more of the bright sky. Preserve the
+// lights behind the glazing as the street darkens.
+float officeVisibility(vec3 normal) {
+    float sun = smoothstep(0., .30, dot(normal, kSunDir) + .08 * uDaylight.w);
+    return mix(mix(.68, .50, sun), .94, uDaylight.y);
+}
+
 vec3 glassReflectance(uint cls, vec3 tint) {
-    return cls == kGlassCurtain ? tint * .185 : vec3(cls == kGlassOffice ? .07 : .045);
+    float daylight = 1. - uDaylight.y;
+    if (cls == kGlassCurtain) return tint * (.185 + .055 * daylight);
+    return vec3(cls == kGlassOffice ? .07 + .05 * daylight : .045);
 }
 
 vec3 glassMean(uint cls, uint tenant, vec3 tint, float lit) {
@@ -158,7 +167,7 @@ vec3 glassMean(uint cls, uint tenant, vec3 tint, float lit) {
     return transmit * (day + lampTint(cls,tenant) * lit * (cls == kGlassHome ? .16 : .23));
 }
 
-vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint, float pixelSpan,
+vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec3 tint, float pixelSpan, vec3 normal,
                 inout vec3 base, inout float roughness, inout vec3 f0) {
     uint cls = (id >> 28) & 3u;
                                                                                            
@@ -168,6 +177,8 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
     float lit = floorLight(cls, tenant);
     vec3 lamp = lampTint(cls, tenant);
     float resolved = 1.0 - smoothstep(.08, .42, pixelSpan);
+    // Reduce contrast against the same distant average used by painted windows.
+    if (commercial) resolved *= officeVisibility(normal);
     vec3 transmit = cls == kGlassCurtain ? tint * .55 : mix(vec3(1.), tint, .5);
     vec3 mean = glassMean(cls, tenant, tint, lit);
     vec3 meanF0 = glassReflectance(cls, tint);

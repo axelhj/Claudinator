@@ -31,7 +31,7 @@ void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float
             }
             float pixelSpan = max(uvFootprint.x, uvFootprint.y);
             emissive = windowLook(id, room, vec2(vUv.x - pane, vUv.y), metres, dir, span, vColor,
-                                  pixelSpan, base, roughness, f0);
+                                  pixelSpan, geomN, base, roughness, f0);
             if ((vWindowId & kWindowStrip) != 0u)
                 emissive *= bayTransmission((id >> 20) & 255u, vUv.x, uvFootprint.x);
             if ((vWindowId & kWindowStrip) != 0u && (uDebugOff & 2u) == 0u)
