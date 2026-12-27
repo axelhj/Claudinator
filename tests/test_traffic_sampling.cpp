@@ -5,6 +5,8 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 
 namespace {
 traffic::Lane longLane(double z) {
@@ -118,4 +120,32 @@ TEST_CASE("driving near traffic requires complete opaque concealment") {
     CHECK(count(2, 20) == 0);
     CHECK(count(6, .5f) == 0);
     CHECK(count(6, 20) > 0);
+}
+
+TEST_CASE("traffic: sensing cost with parked cars and people near a busy road") {
+    phys::World world;
+    road(world);
+    traffic::Traffic flow(world,42);
+    auto lanes=graph();
+    lanes->lanes.push_back(longLane(20.));
+    lanes->lanes[1].node=0;
+    for(const auto cell:traffic::laneCells(lanes->lanes[1])) lanes->byCell[grid::key(cell)].push_back(1);
+    lanes->cars[grid::key({0,0})]=20;
+    flow.setLanes(lanes);
+    const auto loaded=[](glm::dvec2 p){ return glm::length(p)<210.; };
+    std::vector<traffic::Obstacle> others;
+    for(int i=0;i<80;++i) {
+        const bool car=i<40;
+        others.push_back({{float(i%40)*10-200,car?5.f:-7.f},{1,0},{},car?2.3f:.4f,car?1.f:.4f,.9f});
+    }
+    for(int i=0;i<500 && flow.count()<20;++i) flow.update({},loaded,{},0);
+    REQUIRE(flow.count()>=10);
+    if(!std::getenv("TOWN_TEST_METRICS")) return;
+    constexpr int n=2000;
+    for(int j=0;j<4;++j) {
+        const auto start=std::chrono::steady_clock::now();
+        for(int i=0;i<n;++i) flow.update({},loaded,others,0,true);
+        const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+        MESSAGE("traffic with ",flow.count()," drivers and 80 roadside obstacles ",elapsed*1.e6/n," us/update");
+    }
 }

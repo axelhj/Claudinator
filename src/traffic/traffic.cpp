@@ -6,6 +6,7 @@
 #include "traffic/lane_sampling.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace traffic {
@@ -41,12 +42,27 @@ Sense Traffic::sense(Car& c, const std::vector<Obstacle>& all, int self) {
                                                                          
     Driver& d = c.driver;
     const float front = v.spec().half.z;
-    for (float a = front + 0.5f; a < 40.0f && s.gap > 1e8f; a += 1.5f) {
-        const glm::vec2 p(d.ahead(double(a)));
-        for (std::size_t i = 0; i < all.size(); ++i) {
-            if (int(i) == self || !sameLevel(all[i].y, b[3].y) || !inside(all[i], p, 0.9f)) continue;
-            s.gap = std::max(a - front - 0.5f, 0.0f);
-            s.gapSpeed = glm::dot(all[i].vel, s.forward);
+    // Build the exact sampled corridor once. Most parked cars and walkers
+    // are outside it, even when the path bends through an intersection.
+    std::array<glm::vec2,27> probe;
+    int count=0;
+    glm::vec2 lo=s.pos, hi=s.pos;
+    for(float a=front+.5f;a<40.f;a+=1.5f) {
+        const glm::vec2 p(d.ahead(a));
+        probe[count++]=p;
+        lo=glm::min(lo,p);
+        hi=glm::max(hi,p);
+    }
+    int first=count;
+    for(int i=0;i<int(all.size()) && first;++i) {
+        const auto& o=all[i];
+        if(i==self || !sameLevel(o.y,b[3].y)) continue;
+        const float reach=o.halfLength+o.halfWidth+1.5f;
+        if(o.pos.x<lo.x-reach || o.pos.x>hi.x+reach || o.pos.y<lo.y-reach || o.pos.y>hi.y+reach) continue;
+        for(int j=0;j<first;++j) if(inside(o,probe[j],.9f)) {
+            first=j;
+            s.gap=j*1.5f;
+            s.gapSpeed=glm::dot(o.vel,s.forward);
             break;
         }
     }
