@@ -1,5 +1,6 @@
 #include "gen/facade.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/building_condition.hpp"
 #include "gen/mediterranean.hpp"
 
 #include <algorithm>
@@ -122,6 +123,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
     const float c = std::min(s.corner, w * 0.25f);
     const Repeat rep = repeatAlong(w - 2.0f * c, s.bay);
     const bool front = face == 0;
+    const bool tended = buildingCondition(BuildingType::Villa,s.seed)!=Condition::Neglected;
 
                                               
     const bool continuous = lod >= 2 && s.groundWall.material == s.wall.material && s.groundWall.tint == s.wall.tint;
@@ -181,7 +183,7 @@ void buildFacade(MeshBuilder& m, const Wall& wall, const FacadeSpec& s, int face
             else addWindowModule(m, f, cell, spec, wallS, id, modLod);
             if (s.frenchBalconies && floor>0 && (front || face==2))
                 juliet(m,f,openingIn(cell,spec),rng::hash(s.seed,face,floor,i,0x68A),lod);
-            else if (spec.glass==Glass::Home && s.floors<=3 && (front || face==2))
+            else if (tended && spec.glass==Glass::Home && s.floors<=3 && (front || face==2))
                 windowGarden(m,f,cell,spec,rng::hash(s.seed,face,floor,i,0xB100),lod);
         }
     }

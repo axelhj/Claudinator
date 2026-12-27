@@ -1,6 +1,7 @@
                                                                                             
                                                                                
 #include "gen/building.hpp"
+#include "gen/exterior_detail.hpp"
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
 
@@ -237,6 +238,8 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
                 }
             }
         }
+        if (!i && lod<2)
+            lobbyPortal(m,footprintWalls(section.box.min,section.box.max,0)[p.front],section.facade,lod,true);
         const float top = section.base + facadeHeight(section.facade);
         if (lod < 2 && rng::hash(p.seed,0xA110)%3 == 0) {
             m.surface = {Material::Aluminum,{.48f,.5f,.55f}};

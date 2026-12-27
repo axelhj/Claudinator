@@ -13,7 +13,7 @@ void addDistantBuilding(MeshBuilder& m, const Placement& p) {
     const auto facade = [&](const FacadeSpec& f) { spec = &f; h = facadeHeight(f); wall = f.wall; };
     switch (p.type) {
         case BuildingType::HighRise:
-            generateHighRise(m, model.highRise, 2);
+            generateBuilding(m, model, 2);
             return;
         case BuildingType::Victorian:
             facade(model.victorian.facade);

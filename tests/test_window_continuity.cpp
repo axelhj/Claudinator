@@ -1,4 +1,5 @@
 #include "gen/facade.hpp"
+#include "gen/exterior_detail.hpp"
 #include "gen/cell.hpp"
 #include "gen/distant_building.hpp"
 #include <doctest.h>
@@ -110,5 +111,70 @@ TEST_CASE("tower street glass selects the matching lobby only at close range") {
             ++panes;
         }
         CHECK((panes>0)==(lod==0));
+    }
+}
+
+TEST_CASE("building condition: rare neglect is included in the wear budget for every family") {
+    using namespace gen;
+    for(int t=0;t<kBuildingTypes;++t) {
+        const auto type=BuildingType(t);
+        CAPTURE(t);
+        int worn=0,severe=0;
+        for(unsigned i=0;i<100000;++i) {
+            const auto c=buildingCondition(type,i);
+            worn+=c!=Condition::Maintained;
+            severe+=c==Condition::Neglected;
+        }
+        MESSAGE(std::string(buildingTypeName(type))," worn including neglected ",worn," of 100000, neglected ",severe);
+        CHECK(worn<=20000);
+        CHECK(worn>8500);
+        CHECK(severe>=850);
+        CHECK(severe<5000);
+    }
+}
+
+TEST_CASE("building condition: walls keep the same wear at street and middle detail") {
+    using namespace gen;
+    for(const auto type:{BuildingType::HighRise,BuildingType::Villa,BuildingType::Victorian,
+                         BuildingType::Warehouse,BuildingType::Barn}) {
+        for(const auto condition:{Condition::Maintained,Condition::Worn,Condition::Neglected}) {
+            unsigned seed=42;
+            while(buildingCondition(type,seed)!=condition) ++seed;
+            CAPTURE(seed);
+            CAPTURE(buildingTypeName(type));
+            const auto building=randomBuilding(type,seed,{{-18,-18},{18,18}},0);
+            for (int lod=0;lod<3;++lod) {
+                std::vector<Vertex> vertices;
+                MeshBuilder m(vertices);
+                generateBuilding(m,building,lod);
+                int paint=0;
+                for (const auto& v:vertices) {
+                    if (v.material<unsigned(Material::Concrete) || v.material>unsigned(Material::StandingSeam) ||
+                        (v.windowId>>24)!=0x59u) continue;
+                    const unsigned intensity=v.windowId&255u;
+                    if(!intensity) continue;
+                    ++paint;
+                    REQUIRE(intensity==(condition==Condition::Worn?145u:246u));
+                }
+                CHECK((paint>0)==(condition!=Condition::Maintained && lod<2));
+            }
+        }
+    }
+}
+
+TEST_CASE("building details: gutters follow the two low eaves or all four edges of a hip") {
+    using namespace gen;
+    for(int front=0;front<4;++front) for(bool hip:{false,true}) for(bool gable:{false,true}) {
+        std::vector<Vertex> v;
+        MeshBuilder m(v);
+        roofDrainage(m,{{-6,-4},{6,4}},6,.4f,front,hip,gable,9,1);
+        bool x=false,z=false;
+        for(const auto& a:v) {
+            x|=std::abs(a.pos.x)>6.45f;
+            z|=std::abs(a.pos.z)>4.45f;
+        }
+        const bool alongX=(front%2)==int(gable);
+        CHECK(x==(hip || !alongX));
+        CHECK(z==(hip || alongX));
     }
 }

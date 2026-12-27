@@ -204,7 +204,15 @@ vec3 windowLook(uint id, uint room, vec2 uv, vec2 size, vec3 dir, vec2 span, vec
             cover = step(1.0 - drop, uv.y) * slat;
         }
     }
-    base = mix(vec3(commercial ? 0.07 : 0.09), blind * cover * 0.6, resolved);
+    // Give clear panes a cool diffuse floor, fading to the same distant
+    // average. Gentle pleats break up side curtains in close street views.
+    if (cls == kGlassHome && cover>0. && pixelSpan<.06) {
+        float folds = sin(uv.x*size.x*48.+windowRand(id,9u)*6.);
+        blind *= 1.+.16*folds*(1.-smoothstep(.012,.06,pixelSpan));
+    }
+    vec3 pane = vec3(.043,.061,.079) * mix(.82,1.14,windowRand(id,3u));
+    vec3 visible = mix(pane,blind*.54,cover);
+    base = mix(vec3(commercial ? 0.07 : 0.09), visible, resolved);
     roughness = mix(0.09, roughness, resolved);
     f0 = mix(meanF0, f0, resolved);
     return mix(mean, transmit * (inside * (1.0 - cover) + cover * lit * lamp * 0.12), resolved);

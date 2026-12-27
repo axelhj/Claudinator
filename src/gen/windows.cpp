@@ -337,7 +337,25 @@ void addWindowModule(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec
         m.surface = s.frameSurface;
         const Rect leaf{o.min, {o.max.x, o.min.y + 0.7f * o.h()}};
         if (lod >= 1) m.face(f, leaf, z + 0.005f);
-        else m.block(f, leaf, z, z + 0.04f);
+        else {
+            m.block(f, leaf, z, z + 0.04f);
+            if (leaf.w()>.69f && leaf.h()>1.16f) {
+                const auto paint=s.frameSurface;
+                const float cx=leaf.centre().x;
+                const float latch=leaf.max.x-.145f, y=leaf.min.y+.92f;
+                for (int i=0;i<2;++i) {
+                    const float x=i ? cx+.055f : leaf.min.x+.135f;
+                    const float edge=i ? leaf.max.x-.135f : cx-.055f;
+                    m.surface={paint.material,paint.tint*.56f};
+                    m.face(f,{{x,leaf.min.y+.18f},{edge,leaf.max.y-.15f}},z+.043f);
+                    m.surface={paint.material,paint.tint*1.08f};
+                    m.block(f,{{x+.026f,leaf.min.y+.211f},{edge-.026f,leaf.max.y-.181f}},z+.042f,z+.056f);
+                }
+                m.surface={Material::Aluminum,{.69f,.49f,.25f}};
+                m.block(f,{{latch-.03f,y-.09f},{latch+.03f,y+.05f}},z+.04f,z+.078f);
+                m.block(f,{{latch-.126f,y},{latch+.019f,y+.025f}},z+.077f,z+.116f,kAllFaces);
+            }
+        }
     }
     if (lod >= 1) return;
     frameAndBars(m, f, cell, o, s, arch);

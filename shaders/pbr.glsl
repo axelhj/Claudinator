@@ -350,6 +350,14 @@ void shadeMain() {
         float horizon=smoothstep(-.19,.25,r.y);
         vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
         color=.24*color+.27*envSpec+tint*skyIrradiance(n);
+        if (vMaterial==kCarGlassMaterial) {
+            // Frosted safety markings on the lobby glazing. Fade the narrow
+            // strip before it becomes subpixel, including at grazing angles.
+            float band=abs(vUv.y-.26);
+            float fw=max(fwidth(vUv.y),.0001);
+            float frost=(1.-smoothstep(.004,.006+fw,band))*(1.-smoothstep(.003,.018,fw));
+            color=mix(color,vec3(.52,.57,.56)*skyIrradiance(n),.54*frost);
+        }
     }
     if (hair) {
         vec3 t2 = normalize(strand - n * 0.15);

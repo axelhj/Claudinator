@@ -1,5 +1,6 @@
 #include "gen/building.hpp"
 #include "gen/house_finish.hpp"
+#include "gen/exterior_detail.hpp"
 #include "gen/mediterranean.hpp"
 
 #include <array>
@@ -185,21 +186,42 @@ Footprint footprintOf(const BuildingParams& p) {
     }
 }
 
-static void exteriorFinish(std::vector<Vertex>& vertices,std::size_t start, std::uint64_t seed,int lod) {
-    // Keep facade identifiers (windows, signs, painted distant walls)
-    // intact. Individual houses share one condition across all elevations.
+static void exteriorFinish(std::vector<Vertex>& vertices,std::size_t start,BuildingType type,
+                           std::uint64_t seed,int lod) {
     const auto h=rng::hash(seed,0x7EA4);
-    const auto condition=h%100;
-    const auto wear=condition<38 ? 0u : condition<80 ? 88u : condition<96 ? 172u : 246u;
+    const auto condition=buildingCondition(type,seed);
+    const bool worn=condition!=Condition::Maintained;
+    const auto wear=condition==Condition::Neglected ? 246u : 145u;
     const float saturation=.68f+float((h>>16)%19)*.01f;
-    const float exposure=.96f-float(wear)*.00031f;
+    const float exposure=worn ? .96f-float(wear)*.00031f : .96f;
+    const bool panels=type==BuildingType::HighRise || type==BuildingType::Office;
     for (auto k=start;k<vertices.size();++k) {
         auto& v=vertices[k];
         if (v.material<std::uint32_t(Material::Concrete) || v.material>std::uint32_t(Material::StandingSeam)) continue;
         const float value=glm::dot(v.color,glm::vec3(.26f,.64f,.10f));
-        v.color=glm::mix(glm::vec3(value),v.color,saturation)*exposure;
-        if (v.windowId || !wear || lod>=2) continue;
-        v.windowId=0x59000000u | (std::uint32_t(h)&0xffff00u) | wear;
+        // Ground bounce and sheltered undersides. Keep a consistent tone on
+        // distant walls, including their painted window regions.
+        const float shelter=v.normal.y<-.6f ? .71f : v.pos.y<.14f ? .87f : 1.f;
+        v.color=glm::mix(glm::vec3(value),v.color,saturation)*(exposure*shelter);
+        if (v.windowId || lod>=2) continue;
+        const bool panel=panels && v.material==unsigned(Material::Concrete) && std::abs(v.normal.y)<.2f;
+        if (worn || panel)
+            v.windowId=0x59000000u | (std::uint32_t(h)&0x7fff00u) | (panel ? 0x800000u : 0u) | (worn ? wear : 0u);
+    }
+}
+
+static void residentialDetails(MeshBuilder& m,const BuildingParams& p,int lod) {
+    if (lod>=2) return;
+    if (p.type==BuildingType::Villa) {
+        const auto& v=p.villa;
+        if (v.pitch>0.f)
+            roofDrainage(m,v.box,facadeHeight(v.facade),.5f,v.front,v.hip,false,v.seed,lod);
+        porchLight(m,footprintWalls(v.box.min,v.box.max,0)[v.front],v.facade,lod);
+    } else if (p.type==BuildingType::Victorian) {
+        const auto& v=p.victorian;
+        roofDrainage(m,v.box,.5f+facadeHeight(v.facade),.4f,v.front,v.roof==VictorianRoof::Hip,
+                     v.roof==VictorianRoof::FrontGable,v.seed,lod);
+        porchLight(m,footprintWalls(v.box.min,v.box.max,.5f)[v.front],v.facade,lod);
     }
 }
 
@@ -217,16 +239,21 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Flex: generateFlex(m, p.flex, lod); break;
         default: generateOffice(m, p.office, lod); break;
     }
-    switch (p.type) {
-        case BuildingType::Villa: exteriorFinish(m.vertices(),first,p.villa.seed,lod); break;
-        case BuildingType::Victorian: exteriorFinish(m.vertices(),first,p.victorian.seed,lod); break;
-        case BuildingType::Barn: exteriorFinish(m.vertices(),first,p.barn.seed,lod); break;
-        case BuildingType::Shed: exteriorFinish(m.vertices(),first,p.shed.seed,lod); break;
-        case BuildingType::Loft: case BuildingType::Office: exteriorFinish(m.vertices(),first,p.office.seed,lod); break;
-        case BuildingType::Warehouse: exteriorFinish(m.vertices(),first,p.warehouse.seed,lod); break;
-        case BuildingType::Flex: exteriorFinish(m.vertices(),first,p.flex.seed,lod); break;
-        default: break;
-    }
+    residentialDetails(m,p,lod);
+    const auto seed=[&]() {
+        switch (p.type) {
+            case BuildingType::Villa: return p.villa.seed;
+            case BuildingType::Victorian: return p.victorian.seed;
+            case BuildingType::Barn: return p.barn.seed;
+            case BuildingType::Shed: return p.shed.seed;
+            case BuildingType::Warehouse: return p.warehouse.seed;
+            case BuildingType::Flex: return p.flex.seed;
+            case BuildingType::HighRise: return p.highRise.seed;
+            case BuildingType::Civic: return p.civic.seed;
+            default: return p.office.seed;
+        }
+    };
+    exteriorFinish(m.vertices(),first,p.type,seed(),lod);
 }
 
 void generateBuilding(MeshBuilder& m, BuildingType type, std::uint64_t seed, Footprint lot,

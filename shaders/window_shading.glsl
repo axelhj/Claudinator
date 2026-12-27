@@ -1,7 +1,8 @@
 #include "city_lights.glsl"
 void shadeWindows(vec3 view, vec3 geomN, bool leaf, inout vec3 base, inout float roughness,
                   inout vec3 f0, inout float metallic, inout float occlusion, inout vec3 n, inout vec3 emissive) {
-    if (vWindowId != 0u && vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
+    if (vWindowId != 0u && (vMaterial == kGlassMaterial || (vWindowId >> 31) != 0u) &&
+        vMaterial != kFenceMaterial && vMaterial != kSignMaterial && !leaf) {
                                                                                             
         vec3 dpdu, dpdv;
         uvTangents(vWorldPos, vUv, dpdu, dpdv);
