@@ -25,7 +25,14 @@ struct Hangar {
     double doorHalf = 18.0, doorHeight = 8.5;
 };
 Hangar hangarOf(const town::Airfield& a);
-inline glm::dvec2 aircraftStand(const town::Airfield& a) {
+inline int aircraftCount(const town::Airfield& a) {
+    return town::largeAirport(a) ? std::clamp(int(std::lround(a.length/720.)),2,5) : 1;
+}
+
+inline glm::dvec2 aircraftStand(const town::Airfield& a, int index=0) {
+    // Keep the hangar exit, jetways and the access road free. Face the
+    // runway across a shared taxi lane with 14 m between neighbouring wings.
+    if (index>0) return a.at(-44.+28.*(index-1),a.apronFrom()+52.);
     const auto h = hangarOf(a);
     return a.at(h.u,a.military ? h.front-25. : (h.front+h.back)*.5+1.);
 }

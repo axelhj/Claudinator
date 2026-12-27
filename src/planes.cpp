@@ -19,10 +19,12 @@ Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan
     for (const town::Airfield& a : plan.airfields()) {
         Slot s;
         s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));                      
-        const glm::dvec2 at = gen::aircraftStand(a);
-        s.pos = {at.x, a.height + 0.025, at.y};
-        s.craft = a.military ? gen::Craft::Fighter : a.businessJet ? gen::Craft::Jet : gen::Craft::Cessna;
-        slots_.push_back(s);
+        s.craft = a.military ? gen::Craft::Fighter : (a.businessJet || town::largeAirport(a)) ? gen::Craft::Jet : gen::Craft::Cessna;
+        for (int i=0;i<gen::aircraftCount(a);++i) {
+            const auto at=gen::aircraftStand(a,i);
+            s.pos = {at.x, a.height + gen::kApronLift, at.y};
+            slots_.push_back(s);
+        }
     }
     for (const auto& station : plan.studios()) {
         const glm::dvec2 pad = station.pad();

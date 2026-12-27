@@ -21,18 +21,7 @@ inline bool isNight(double seconds) {
 }
 
 inline double advance(double seconds, double dt) {
-    constexpr double kNightRate = 0.20;
-    while (dt > 0.0) {
-        const double nextMorning = morning(seconds);
-        const bool night = isNight(seconds);
-        const double boundary = night ? nextMorning : nextMorning - kNight;
-        const double rate = night ? kNightRate : 1.0;
-        const double untilBoundary = (boundary - seconds) / rate;
-        if (dt < untilBoundary) return seconds + dt * rate;
-        seconds = boundary;
-        dt -= untilBoundary;
-    }
-    return seconds;
+    return seconds + std::max(0.0, dt);
 }
 inline constexpr float kNightLight = 0.08f;                                     
 

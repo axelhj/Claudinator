@@ -282,6 +282,20 @@ TEST_CASE("home airfields have three bases, civilian strips and jets at both new
                 }));
             }
         } else ++civilian;
+        if (town::largeAirport(a)) {
+            phys::World world;
+            Planes planes(world,plan);
+            planes.update({a.centre.x,a.height,a.centre.y},[](auto){return true;});
+            std::vector<AircraftDraw> draws;
+            planes.draws(1.f,draws);
+            REQUIRE(int(draws.size())==(a.length>=3600. ? 5 : 4));
+            for (int i=0;i<int(draws.size());++i) {
+                CHECK(draws[i].craft==gen::Craft::Jet);
+                const auto p=gen::aircraftStand(a,i);
+                CHECK(a.paved(p,-8.));
+                for (int j=0;j<i;++j) CHECK(glm::distance(p,gen::aircraftStand(a,j))>20.);
+            }
+        } else CHECK(gen::aircraftCount(a)==1);
         if (a.businessJet) {
             ++jets;
             CHECK_FALSE(a.military);
