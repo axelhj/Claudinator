@@ -27,6 +27,19 @@ TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only"
     for (const gen::Craft c : {gen::Craft::Cessna, gen::Craft::Jet, gen::Craft::Fighter, gen::Craft::Heli}) {
         CAPTURE(int(c));
         const auto body = gen::craftBody(c), prop = gen::craftProp(c);
+        const auto cockpit = gen::craftBody(c,true);
+        const auto eye = gen::craftSpec(c).eye;
+        const float firewall = c == gen::Craft::Cessna ? 1.68f : c == gen::Craft::Jet ? 6.40f :
+                               c == gen::Craft::Fighter ? 5.25f : 2.5f;
+        int cover = 0;
+        for (std::size_t i=0; i<cockpit.size(); i+=3) {
+            const auto& a = cockpit[i];
+            if (a.pos.z != firewall || a.normal.z > -.999f || a.material != std::uint32_t(Material::TrimPaint)) continue;
+            CHECK(a.pos.z > eye.z);
+            CHECK(glm::cross(cockpit[i+1].pos-a.pos,cockpit[i+2].pos-a.pos).z < 0.f);
+            ++cover;
+        }
+        CHECK(cover >= 14);
         auto gear = gen::craftGear(c);
         if (c != gen::Craft::Heli)
             for (int i = 0; i < gen::kCraftWheels; ++i) {

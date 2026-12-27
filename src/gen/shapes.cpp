@@ -83,13 +83,27 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
             const float cabinFrame = canopy && canopy->cabin ? .24f * (rings[k].ry + rings[k + 1].ry) * .5f : 0.0f;
             const bool pane = cabin && middleY > sill + cabinFrame;
             for (const int j : out_ ? std::initializer_list<int>{0, 1, 2, 0, 2, 3} : std::initializer_list<int>{0, 2, 1, 0, 3, 2})
+            {
                 push(out, p[j], n[j], pane ? canopy->glass : s);
+                if (pane) out.back().windowId = 1u;
+            }
             if (cabin && canopy->cabin && !pane) {
                 const Surface lining{Material::TrimPaint, s.tint * 0.62f};
                 for (const int j : out_ ? std::initializer_list<int>{0, 2, 1, 0, 3, 2} : std::initializer_list<int>{0, 1, 2, 0, 2, 3})
                     push(out, p[j], -n[j], lining);
             }
         }
+    // The cockpit sees the back faces of the nose shell. Seal the exact
+    // canopy cross-section so the panel, sill and nose meet at any eye angle.
+    if (canopy && canopy->cabin) {
+        for (const auto& r : rings) {
+            if (r.z != canopy->to) continue;
+            const glm::vec3 centre(r.cx,r.cy,r.z);
+            const Surface cowl{Material::TrimPaint,s.tint*.47f};
+            for (int i=0; i<seg; ++i)
+                tri(out,centre,point(r,i),point(r,i+1),centre+glm::vec3(0,0,1),cowl);
+        }
+    }
     for (const std::size_t k : {std::size_t(0), rings.size() - 1}) {
         const Ring& r = rings[k];
         const glm::vec3 c(r.cx, r.cy, r.z), inside = c - glm::vec3(0, 0, k == 0 ? -1.0f : 1.0f);

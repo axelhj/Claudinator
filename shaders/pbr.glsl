@@ -189,7 +189,11 @@ void shadeMain() {
 #endif
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
-    if (vMaterial == kCarGlassMaterial) fragmentAlpha *= 0.5;
+    if (vMaterial == kCarGlassMaterial) {
+        // Front safety glass and canopies stay clear except at grazing angles.
+        float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
+        fragmentAlpha *= vWindowId == 1u ? .045 + .24 * pow(1.-min(facing,1.),4.) : .5;
+    }
     for (int i = 0; i < uOpeningCount; ++i) {
         vec4 hole = uOpenings[2*i], plane = uOpenings[2*i+1];
         vec3 p = vWorldPos - hole.xyz;

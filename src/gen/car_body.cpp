@@ -197,6 +197,9 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             }
         }
 
+    // Track the actual glass boundary, including the rounded corners and
+    // moving door pieces. All lining faces share one inset at every vertex.
+    std::vector<bool> glazed(lining ? sn*rn : 0);
     std::vector<Vertex>* out = &m.vertices();
     const auto emit = [&](glm::vec3 p, glm::vec3 n, glm::vec2 uv, const Surface& sf) {
         out->push_back({p, n, uv, sf.tint, std::uint32_t(sf.material), 0});
@@ -221,6 +224,8 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                                 : part == Part::Roof && topGlass   ? glass
                                                                    : paint;
             const auto c = corners(k, j);
+            if (lining && &sf == &glass)
+                glazed[k*rn+j] = true;
             out = target(k, j, zm);
             for (const auto& t : {std::array<int, 3>{0, 1, 2}, std::array<int, 3>{0, 2, 3}}) {
                 const glm::vec3 a = grid[c[t[0]].first][c[t[0]].second], b = grid[c[t[1]].first][c[t[1]].second],
@@ -235,6 +240,8 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                     if (glm::dot(n, face) < 0.3f) n = face;                            
                     const glm::vec3 p = grid[gk][gj];
                     emit(p, n, {p.z, p.y + std::abs(p.x)}, sf);
+                    if (sf.material == Material::CarGlass && part == Part::Roof && zm > s.roofFront)
+                        out->back().windowId = 1u;
                 }
             }
         }
@@ -257,8 +264,25 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                     const auto [gk, gj] = c[i];
                     const glm::vec3 sum = normal[gk][gj];
                     const glm::vec3 n = glm::length(sum) > 1e-9f ? glm::normalize(sum) : glm::vec3(0.0f);
-                    return std::pair{grid[gk][gj] - n * ((part == Part::RoofEdge || part == Part::UpperSideFrame) ? 0.018f : 0.035f), -n};
+                    return std::pair{grid[gk][gj] - n * .035f, -n};
                 };
+                for (int i=0; i<4; ++i) {
+                    const int next = (i+1)%4;
+                    const auto [ka,ja] = c[i];
+                    const auto [kb,jb] = c[next];
+                    const bool pane = i==0 ? k>0 && glazed[(k-1)*rn+j] :
+                                      i==2 ? glazed[(k+1)*rn+j] :
+                                      glazed[k*rn+(i==1 ? (j+1)%rn : (j+rn-1)%rn)];
+                    if (!pane) continue;
+                    const auto a = grid[ka][ja], b = grid[kb][jb];
+                    const auto lip = [&](glm::vec3 p, glm::vec3 q, glm::vec3 r) {
+                        auto n = glm::cross(q-p,r-p);
+                        if (glm::length(n) < 1e-8f) return;
+                        for (auto v : {p,q,r}) emit(v,glm::normalize(n),{v.z,v.y},kRubber);
+                    };
+                    lip(b,a,inner(i).first);
+                    lip(b,inner(i).first,inner(next).first);
+                }
                 for (const auto& t : {std::array<int, 3>{0, 2, 1}, std::array<int, 3>{0, 3, 2}}) {
                     const auto [a, na] = inner(t[0]);
                     const auto [b, nb] = inner(t[1]);

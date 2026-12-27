@@ -81,6 +81,18 @@ TEST_CASE("car interiors: near by behind see-through glass, inside the body; the
         };
         const std::vector<Vertex> near = gen::carMesh(m, 0), far = gen::carMesh(m, 1);
         CHECK(count(near, Material::CarGlass) > 0);
+        const auto driverEye = gen::carEye(m);
+        int front = 0, seals = 0;
+        for (const auto& pane : near) {
+            if (pane.material != std::uint32_t(Material::CarGlass) || pane.windowId != 1u) continue;
+            ++front;
+            CHECK(pane.pos.z > driverEye.z);
+            if (std::any_of(near.begin(),near.end(),[&](const auto& v){
+                return v.material == std::uint32_t(Material::Rubber) && v.pos == pane.pos;
+            })) ++seals;
+        }
+        CHECK(front > 0);
+        CHECK(seals >= 4);
         CHECK(count(near, Material::Glass) < count(near, Material::CarGlass));                     
         CHECK(count(far, Material::CarGlass) == 0);
         CHECK(count(near, Material::Cloth) > 300);                          
