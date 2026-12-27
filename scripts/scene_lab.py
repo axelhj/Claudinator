@@ -15,11 +15,49 @@ def transition():
         frames = [f'{stem}-{i}' for i in range(9)]
         if stem in ['range', 'fields']:
             frames.insert(0, 'ridge-0' if stem == 'range' else 'farm-0')
+        notes = {
+            'range':'The first two frames bracket the arrival of the finer tile. Watch the skyline and rock faces.',
+            'approach':'Starts on the first frame after upload. The previous renderer had already switched at this point.',
+            'middle':'Watch for temporary shadows or a jump in the rock face during the middle step.',
+            'close':'Watch the foreground outcrop as the finest grid arrives.',
+            'fields':'The first two frames bracket field upload. Compare brightness and the edges of planted plots.',
+            'rows':'This isolates the field surface at a fixed distance. It excludes individual stalks.'}
         pairs.append(dict(title=title, duration=650 if stem == 'range' else 850,
+                          note=notes[stem]+' Replay runs at half speed. Click to enlarge.',
                           views=[dict(label='Replay', shots=[[f'{d}/{f}' for f in frames]
                                       for d in ['before','after']])],
                           labels=['Previous','Updated']))
     return 'L1', 'Ground in motion', pairs
+
+
+def vehicle():
+    scenes = []
+    groups = [
+        ('Executive',['Current','Regent • formal saloon','Meridian • fastback']),
+        ('Sport',['Current','Ember • long bonnet','Tide • short deck']),
+        ('Utility',['Current','Grove • crossover','Summit • upright 4×4']),
+        ('Retro saloon',['Current','Lagoon • two-tone','Garnet • hardtop']),
+        ('Estate',['Current','Ochre • family wagon','Fjord • shooting brake']),
+        ('Classic bikes',['Willow • café racer','Copper • cruiser']),
+        ('Modern bikes',['Flare • sport','Dune • adventure'])]
+    for i, (title, labels) in enumerate(groups):
+        views = [dict(label=label,shots=[[f'final/{i}-{j}-{k}'] for j in range(len(labels))])
+                 for k,label in enumerate(['Front quarter','Profile','Rear quarter'])]
+        scenes.append(dict(title=title,labels=labels,views=views,study=True,
+                           note=('A is the current car. Choose which look to keep. ' if i<5 else
+                                 'Both motorcycles are new design studies. Choose which to develop. ')+
+                           'Compare all three angles before voting. Click a frame to enlarge it.'))
+    for stem,title,labels,note in [
+            ('flight','Cockpits',['Propeller plane','Jet','Fighter','Helicopter'],
+             'Check the view just beyond the instruments. The nose should hide the ground beneath it.'),
+            ('glass','Windscreens',['Saloon glass','Executive glass','SUV glass'],
+             'Check the upper edge, pillars, dash and forward visibility.'),
+            ('river','River fleet',['Fishing boat','Cargo launch','Rowboat'],
+             'The boats here show the moving traffic crew. Moored boats start empty.')]:
+        for j,label in enumerate(labels):
+            scenes.append(dict(title=label,labels=[title],views=[dict(label=label,shots=[[f'final/{stem}-{j}']])],
+                               note=note+' This extra check is optional.'))
+    return 'V1','Design garage',scenes
 
 
 def write(folder, code, name, scenes):
@@ -31,14 +69,35 @@ def write(folder, code, name, scenes):
                 records[key] = int(row['triangles'])
     shots = sorted({f for scene in scenes for view in scene['views'] for seq in view['shots'] for f in seq})
     info = dict(scenes=scenes, tris={f:records[f] for f in shots}, name=name)
-    info['id'] = code + '.' + hashlib.sha256(json.dumps(info).encode()).hexdigest()[:8]
+    digest = hashlib.sha256(json.dumps(info).encode())
+    for shot in shots:
+        digest.update((folder/(shot+'.png')).read_bytes())
+    info['id'] = code + '.' + digest.hexdigest()[:8]
     page = Path(__file__).with_suffix('.html').read_text().replace('/*DATA*/',json.dumps(info,ensure_ascii=False))
     (folder/'index.html').write_text(page, newline='\r\n')
     with zipfile.ZipFile(folder/'review.zip', 'w') as archive:
         for path in ['index.html'] + [s + '.png' for s in shots]:
             archive.write(folder/path, path)
     print(info['id'], len(shots), 'frames')
+    if len(sys.argv)>3:
+        key,answers = sys.argv[3].rsplit('.',1)
+        if key != info['id'] or len(answers) != len(scenes):
+            raise SystemExit('Key belongs to another review')
+        special = dict(T='Tie',N='Neither',X='Issue',D='Both new designs')
+        for s,a in zip(scenes,answers):
+            if a=='-':
+                continue
+            allowed = 'ABC'[:len(s['labels'])] + 'X'
+            if len(s['labels'])>1:
+                allowed += 'DN' if s.get('study') else 'TN'
+            if a not in allowed:
+                raise SystemExit('Invalid choice for '+s['title'])
+            if a in 'ABC':
+                choice=s['labels']['ABC'.index(a)] if len(s['labels'])>1 else 'Looks good'
+            else:
+                choice=special[a]
+            print(s['title'],choice)
 
 
 if __name__ == '__main__':
-    write(Path(sys.argv[2]), *{'transition': transition}[sys.argv[1]]())
+    write(Path(sys.argv[2]), *{'transition':transition, 'vehicle':vehicle}[sys.argv[1]]())

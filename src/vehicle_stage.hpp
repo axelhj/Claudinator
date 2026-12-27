@@ -1,0 +1,112 @@
+#pragma once
+#include "gen/car_study.hpp"
+#include "study_capture.hpp"
+
+namespace vehicle_lab {
+
+constexpr glm::vec3 centre(112,12,112);
+
+inline Camera view(glm::vec3 eye, glm::vec3 target, float fov) {
+    Camera camera;
+    camera.place(centre+eye);
+    camera.lookAt(centre+target);
+    camera.fovY = glm::radians(fov);
+    return camera;
+}
+
+inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool river=false) {
+    MeshBuilder m(model);
+    m.surface = {river ? Material::LakeWater : Material::Concrete,{.58f,.61f,.63f}};
+    m.box({0,-.085f,0},{105,.085f,105},kTop);
+    if (river) {
+        for (auto& v : model) {
+            v.uv = {2.f,1.f};
+            v.normal = {.125f,1.f,0.f};
+            v.color = glm::vec3(1);
+        }
+    } else {
+        m.surface={Material::TrimPaint,{.21f,.225f,.235f}};
+        for (int k=-9;k<=9;++k) {
+            m.box({k*4.f+2.f,.001f,0},{.006f,.001f,45},kTop);
+            m.box({0,.001f,k*4.f+2.f},{45,.001f,.008f},kTop);
+        }
+    }
+    for (float side : {-1.f,1.f}) {
+        m.surface={Material::Concrete,{.83f,.81f,.74f}};
+        m.box({0,.16f,side*27.f},{45,.28f,.48f});
+        m.box({side*27.f,.16f,0},{.48f,.28f,27.f});
+        for (int i=0;i<18;++i) {
+            m.surface={Material::TrimPaint,{.48f,.53f,.59f}};
+            const float h = 2.f+2.7f*std::sin(float(i*13))+.33f*(i%7);
+            m.box({i*11.f-94.f,h-3.f,side*91.f},{4.f,h+3.f,6.f});
+            m.box({side*87.f,h-2.f,i*10.f-84.f},{5.f,h+2.f,3.f});
+        }
+    }
+    for (auto& vertex : model) vertex.pos += centre;
+    lab.renderer.uploadCell({0,0},0,pack::indexedCell(model),{},false,false);
+    lab.renderer.stream(256u<<20,lab.now+=1.,{centre.x,centre.z});
+    lab.now += 1.;
+}
+
+inline bool cabins(StudyCapture& lab) {
+    platform(lab);
+    for (int i=0;i<4;++i) {
+        AircraftDraw craft;
+        craft.craft = gen::Craft(i);
+        craft.origin = centre + glm::vec3(0,8,0);
+        craft.joints.fill(glm::mat4(1));
+        craft.cockpit = true;
+        lab.renderer.setVehicles({},{craft});
+        const auto eye = gen::craftSpec(craft.craft).eye+glm::vec3(0,8,0);
+        if (!lab.capture(view(eye,eye+glm::vec3(0,-.14f,1),66),"flight-"+std::to_string(i),lab.now)) return false;
+    }
+    for (int i=0; i<3; ++i) {
+        VehicleDraw car;
+        car.model = i==0 ? gen::Model::Sedan : i==1 ? gen::Model::Executive : gen::Model::Suv;
+        car.origin=centre;
+        car.paint={.12f,.29f,.42f};
+        car.joints.fill(glm::mat4(1));
+        const auto spec=gen::carSpec(car.model);
+        for (int k=1;k<=4;++k)
+            car.joints[k][3]={(k%2?1.f:-1.f)*spec.track,spec.wheelR,(k<=2?.5f:-.5f)*spec.wheelbase,1};
+        car.cockpit=true;
+        const auto eye=gen::carEye(car.model);
+        lab.renderer.setVehicles({car},{},{},{},{},{},centre+eye);
+        if (!lab.capture(view(eye,eye+glm::vec3(0,-.12f,1),72),"glass-"+std::to_string(i),lab.now)) return false;
+    }
+    platform(lab,{},true);
+    for (int i=0;i<3;++i) {
+        BoatDraw draw;
+        draw.origin=centre;
+        draw.rotation=glm::mat4(1);
+        draw.kind=gen::BoatKind(int(gen::BoatKind::Fishing)+i);
+        draw.crew=true;
+        draw.seed=i+2;
+        lab.renderer.setVehicles({},{},{},{draw});
+        const float l = gen::boatSize(draw.kind).length;
+        if (!lab.capture(view({.89f*l,.57f*l,.69f*l},{0,.19f*l,0},39),"river-"+std::to_string(i),lab.now)) return false;
+    }
+    lab.renderer.setVehicles({});
+    return true;
+}
+
+inline bool run(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t) {
+    StudyCapture lab;
+    if (!lab.init(window,path,shaders) || !cabins(lab)) return false;
+    for (int group=0;group<7;++group) {
+        const bool bike=group>=5;
+        const float length=bike ? 2.26f : gen::carSpec(gen::study::bases[group]).length;
+        for (int option=0;option<(bike?2:3);++option) {
+            platform(lab,bike ? gen::study::motorcycle((group-5)*2+option) : gen::study::coach(group,option));
+            const glm::vec3 target(0,bike?.61f:.785f,0);
+            const auto stem=std::to_string(group)+"-"+std::to_string(option)+"-";
+            int angle=0;
+            for (auto offset : {glm::vec3(.864f,.263f,.825f),glm::vec3(1.229f,.099f,0),glm::vec3(-.84f,.236f,-.864f)}) {
+                const auto c=view(target+length*offset,target,bike?36:35);
+                if (!lab.capture(c,stem+std::to_string(angle++),lab.now)) return false;
+            }
+        }
+    }
+    return true;
+}
+}

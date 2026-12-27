@@ -7,6 +7,10 @@ header,section,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap
 h1{font:500 clamp(26px,4vw,48px) Georgia;margin:0 auto 0 0}
 button,input{font:inherit;background:#22363c;color:inherit;border:1px solid #547074;border-radius:7px;padding:8px 13px}
 button{cursor:pointer}button:hover,button.on{color:#152722;background:#aee2c1}
+nav button{font-size:14px;padding:6px 10px}
+nav button:nth-child(8){margin-left:10px;border-color:#bf9768}
+main:has(figure:only-child){max-width:980px;margin:auto}
+@media(min-width:1000px){main:has(figure:nth-child(3)){grid-template-columns:repeat(3,1fr)}}
 small,p{color:#b4caca}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
 img{width:100%;display:block;cursor:zoom-in;border-radius:7px;aspect-ratio:16/9}
 figure{margin:0}figcaption{display:flex;justify-content:space-between;margin:9px 0}
@@ -34,7 +38,8 @@ function update(){
  scenes.forEach((s,k)=>button('#topics',(votes[k]=='-'?'':'✓ ')+s.title,()=>select(k),k==i))
  $('#count').textContent=votes.filter(v=>v!='-').length+' of '+votes.length+' reviewed'
  const options=scenes[i].labels.map((v,k)=>['ABC'[k],'ABC'[k]+' · '+v])
- if(options.length>1)options.push(['T','Tie'],['N','Neither'])
+ if(scenes[i].study)options.push(['D',options.length===3?'Keep B + C':'Keep both'],['N','None'])
+ else if(options.length>1)options.push(['T','Tie'],['N','Neither'])
  else options[0]=['A','Looks good']
  options.push(['X','Issue'],['-','Skip'])
  for(const [letter,label] of options)button('#choices',label,()=>{
@@ -59,7 +64,7 @@ function select(k,v=0){
  if(s.views.length>1)s.views.forEach((w,b)=>button('#views',w.label,()=>select(i,b),j==b))
  $('#frame').max=view.shots[0].length-1;$('#frame').value=0
  $('#play').style.display=s.duration?'flex':'none'
- $('#note').textContent=s.note||'Compare the size of each jump during upload. Playback runs at half speed with a pause at each end. Click any frame to enlarge it.'
+ $('#note').textContent=s.note+(s.labels.length>1?' Use ← and → to switch enlarged pictures.':'')
  images=view.shots.flat().map(src=>{let im=new Image;im.src=src+'.png';return im})
  $('main').replaceChildren()
  s.labels.forEach((label,k)=>{
@@ -71,6 +76,22 @@ function select(k,v=0){
  render()
 }
 $('dialog').onclick=()=>$('dialog').close()
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName=='INPUT')return
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
+ const delta=e.key==='ArrowRight'?1:-1
+ const shots=scenes[i].views[j].shots
+ if($('dialog').open){
+  const f=+$('#frame').value
+  const k=shots.findIndex(seq=>$('dialog img').getAttribute('src')===seq[f]+'.png')
+  $('dialog img').src=shots[(k+delta+shots.length)%shots.length][f]+'.png'
+ }else if(scenes[i].duration){
+  stop();$('#frame').value=+$('#frame').value+delta;render()
+ }else{
+  const n=scenes[i].views.length
+  select(i,(j+n+delta)%n)
+ }
+})
 $('#frame').oninput=()=>{stop();render()}
 $('#run').onclick=()=>{
  if(timer)return stop()

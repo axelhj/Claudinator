@@ -75,7 +75,8 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
         for (int i = 0; i < seg; ++i) {
             const glm::vec3 p[4] = {point(rings[k], i), point(rings[k], i + 1), point(rings[k + 1], i + 1), point(rings[k + 1], i)};
             const glm::vec3 n[4] = {normal(k, i), normal(k, i + 1), normal(k + 1, i + 1), normal(k + 1, i)};
-            const glm::vec3 axis(rings[k].cx, rings[k].cy, (rings[k].z + rings[k + 1].z) * 0.5f);
+            const glm::vec3 axis((rings[k].cx + rings[k+1].cx)*.5f, (rings[k].cy + rings[k+1].cy)*.5f,
+                                 (rings[k].z + rings[k + 1].z) * 0.5f);
             const bool out_ = glm::dot(glm::cross(p[1] - p[0], p[2] - p[0]), (p[0] + p[2]) * 0.5f - axis) > 0.0f;
             const float middleY = (p[0].y + p[1].y + p[2].y + p[3].y) * 0.25f;
             const float sill = (rings[k].cy + rings[k + 1].cy) * 0.5f;

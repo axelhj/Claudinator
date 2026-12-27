@@ -1,3 +1,4 @@
+#include "gen/car_study.hpp"
 #include "gen/car.hpp"
 #include "gen/cell.hpp"
 #include "gen/parking.hpp"
@@ -340,4 +341,31 @@ TEST_CASE("bullets penetrate the damage thresholds once, smoke alone never start
     CHECK(cars.damage(id)==1.f);
     cars.hurt({},30.f);
     CHECK(cars.takeBlasts().empty());
+}
+
+TEST_CASE("appearance studies have finite geometry, wheel contact and different silhouettes") {
+    const auto check = [](const auto& vertices) {
+        REQUIRE(vertices.size()>500);
+        CHECK(vertices.size()%3==0);
+        float bottom=100.f;
+        for (const auto& v : vertices) {
+            REQUIRE(std::isfinite(glm::length(v.pos)));
+            REQUIRE(std::isfinite(glm::length(v.normal)));
+            bottom=std::min(bottom,v.pos.y);
+        }
+        CHECK(std::abs(bottom)<.02f);
+    };
+    for (int i=0;i<4;++i) {
+        CAPTURE(i);
+        const auto v=gen::study::motorcycle(i);
+        check(v);
+        mesh_checks::checkValid(v,.3f);
+    }
+    for (int i=0;i<5;++i) for (int j=1;j<=2;++j) {
+        CAPTURE(i);
+        CAPTURE(j);
+        const auto v=gen::study::coach(i,j);
+        check(v);
+        mesh_checks::checkValid(v,.28f);
+    }
 }

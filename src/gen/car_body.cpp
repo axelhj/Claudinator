@@ -305,8 +305,8 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
             glm::vec3 a = grid[k][j], b = grid[k][(j + 1) % rn];
             if (k == 0) std::swap(a, b);
             if (glm::length(glm::cross(a - c, b - c)) < 1e-6f) continue;
-            const Surface& sf = ringParts[j] == Part::Under ? kRubber : paint;
-            for (const glm::vec3& p : {c, a, b}) emit(p, out, {p.x, p.y}, sf);
+            // The vertical end cap is bodywork even where the fan meets the floor.
+            for (const glm::vec3& p : {c, a, b}) emit(p, out, {p.x, p.y}, paint);
         }
     }
 }
