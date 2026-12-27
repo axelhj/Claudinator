@@ -82,6 +82,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uFadeRange = {radius*width,opacity};
                     bindings->bind(commands,uniforms);
                     begin();
+                    ++stats.rootDraws;
                     quad->draw(commands,0,6,size,first);
                 };
                 roots(0,bare,3.65f,.26f);
@@ -175,6 +176,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uFadeRange = mode == 0 ? glm::vec2(0.0f) : glm::vec2(edge - (tree ? band : 16.f), edge + (tree ? band : 16.f));
                     bindings->bind(commands, uniforms);
                     begin();
+                    if (tree) ++stats.treeDraws;
                     mesh.draw(commands, first, count, group.count, group.first);
                     if (!alpha) {
                         stats.plants[0] += group.count;

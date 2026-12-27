@@ -150,7 +150,8 @@ struct FrameTimeReport {
     std::vector<float> ms;
     std::array<double, 3> cpu{};
     std::array<std::vector<float>, Renderer::kGpuSections + 1> gpu;                            
-    long long cells = 0, shadowCells = 0, triangles = 0;
+    long long cells = 0, shadowCells = 0, triangles = 0, treeDraws = 0, rootDraws = 0;
+    double treeSetup = 0, treeBake = 0;
     int maxPending = 0;
     std::size_t peakBytes = 0, peakFar = 0, uploaded = 0, peakUpload = 0, peakGpuUpload = 0;
     void add(float frameMs, const Renderer::Stats& rs, const World::Stats& ws, float workMs = 0.0f,
@@ -168,6 +169,10 @@ struct FrameTimeReport {
         cells += rs.meshes[0];
         for (int p = 1; p < Renderer::kPasses; ++p) shadowCells += rs.meshes[p];
         triangles += rs.triangles[0];
+        treeDraws += rs.treeDraws;
+        rootDraws += rs.rootDraws;
+        treeSetup = rs.treeSetupMs;
+        treeBake = rs.treeBakeMs;
         maxPending = std::max(maxPending, ws.pending);
         peakBytes = std::max(peakBytes, ws.bytes);
         peakFar = std::max(peakFar, ws.farBytes);
@@ -191,6 +196,8 @@ struct FrameTimeReport {
                     double(uploaded) / (n * (1 << 20)), double(peakUpload) / (1 << 20));
         std::printf("         GPU streaming upload %.2f MiB peak\n", double(peakGpuUpload) / (1 << 20));
                                                                                  
+        std::printf("         avg tree draws %.0f + %.0f footprints/frame; tree atlas setup %.2f ms, bake and wait %.2f ms per load\n",
+                    treeDraws / n, rootDraws / n, treeSetup, treeBake);
         if (cpu[0] > 0.0)
             std::printf("         CPU update %.2f ms, command recording %.2f ms, submit/present/wait %.2f ms avg\n",
                         cpu[0] / n, cpu[1] / n, cpu[2] / n);
@@ -213,10 +220,10 @@ struct FlyoverReport {
     FrameTimeReport route, finalKm;
     float flown = 0.0f;
     bool advance(const FlyoverPath& path, Camera& camera, float dt, const Renderer::Stats& renderer,
-                 const World::Stats& world, bool descent) {
+                 const World::Stats& world, bool descent, float workMs, std::array<float, 2> presentationMs) {
         flown += path.speed * dt;
-        route.add(dt * 1000.0f, renderer, world);
-        if (descent && path.length() - flown <= 1000.0f) finalKm.add(dt * 1000.0f, renderer, world);
+        route.add(dt * 1000.0f, renderer, world, workMs, presentationMs);
+        if (descent && path.length() - flown <= 1000.0f) finalKm.add(dt * 1000.0f, renderer, world, workMs, presentationMs);
         return path.pose(camera, flown);
     }
     void print() {

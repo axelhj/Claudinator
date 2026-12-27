@@ -10,6 +10,7 @@
 #include <glm/gtc/packing.hpp>
 
 #include <bit>
+#include <chrono>
 #include <cstring>
 #include <stdexcept>
 
@@ -95,6 +96,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
 
     // Sixteen azimuths plus overhead. Bake the lighting variation into the
     // colour target so doubling the azimuth count still fits the old budget.
+    const auto setupStart = std::chrono::steady_clock::now();
     constexpr int views = 17;
     constexpr std::array treeFormat{VK_FORMAT_R8G8B8A8_SRGB};
     auto atlas = vk::BakeTarget::create(context, 256, views * gen::kFirstBush, 9,
@@ -115,6 +117,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
         trees[model] = vk::PackedMesh::create(context, pack::indexed(vertices));
     }
     bindings->reset();
+    const auto bakeStart = std::chrono::steady_clock::now();
     vk::submitImmediate(context, [&](VkCommandBuffer commands) {
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                 0, 1, &shadowSet, 0, nullptr);
@@ -143,6 +146,9 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
             trees[model]->draw(cmd, 0, trees[model]->count());
         });
     });
+    const auto baked = std::chrono::steady_clock::now();
+    stats.treeSetupMs = std::chrono::duration<double, std::milli>(bakeStart-setupStart).count();
+    stats.treeBakeMs = std::chrono::duration<double, std::milli>(baked-bakeStart).count();
     impostors = std::move(atlas);
     writeTexture(6, clampSampler, impostors->view(0));
     writeTexture(7, clampSampler, emptyArray->view(0));

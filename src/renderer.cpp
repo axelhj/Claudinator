@@ -163,6 +163,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     b.stats.meshes.fill(0);
     b.stats.triangles.fill(0);
     b.stats.plants.fill(0);
+    b.stats.treeDraws = b.stats.rootDraws = 0;
     b.stats.total = int(b.cells.size() + b.far.size());
     const auto eye = camera.precisePosition();
     const auto cell = grid::cellAt(eye.x, eye.z);

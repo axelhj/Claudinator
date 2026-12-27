@@ -92,6 +92,8 @@ public:
         std::array<int, kPasses> meshes{};                                        
         std::array<long long, kPasses> triangles{};                              
         std::array<long long, kPasses> plants{};                       
+        int treeDraws = 0, rootDraws = 0;
+        double treeSetupMs = 0, treeBakeMs = 0;
         int total = 0;                                                          
         std::size_t streamedBytes = 0;                                                            
         std::array<float, kGpuSections> gpuMs{};                                               

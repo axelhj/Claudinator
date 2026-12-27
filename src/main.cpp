@@ -233,7 +233,7 @@ bool run(const Options& opt) {
             path.pose(camera, 0.0f);
             if (world.idle() && !renderer.busy()) fly = Fly::Flying;                         
         } else if (fly == Fly::Flying) {
-            if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent)) {
+            if (report.advance(path, camera, dt, renderer.stats(), world.stats(), opt.descent, previousWorkMs, presentationTiming())) {
                 report.print();
                 fly = Fly::Done;
                 shotFrom = frame + 1;
