@@ -95,18 +95,27 @@ void main() {
             vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
             vUv=vec2(radius,blend);
             vColor=vec3(shift,strength*uFadeRange.y);
-            vec2 centre=blend>0. ? .5*shift : vec2(0.);
-            vec4 p = uViewProj * vec4(vWorldPos+vec3(centre.x,0.,centre.y),1.);
+            // Project the two cylinders separately. A sphere around their
+            // union wastes most fragments at low viewing angles.
+            vec4 p = uViewProj * vec4(vWorldPos,1.);
             mat4 rows = transpose(uViewProj);
-            vec2 lens = vec2(length(rows[0].xyz),length(rows[1].xyz));
-            // Enclose both the centred contact and the sun-offset canopy disk.
-            float extent = radius * (blend>0. ? 2.82 : 1.1);
-            float nearW = max(.08,p.w-extent);
+            vec3 horizontal = vec3(length(rows[0].xz),length(rows[1].xz),length(rows[3].xz));
+            vec3 vertical = abs(vec3(rows[0].y,rows[1].y,rows[3].y));
+            vec3 contact = radius * (horizontal + .38 * vertical);
+            vec3 lo = -contact, hi = contact;
+            if (blend>0.) {
+                float reach = 1.66 + .48*smoothstep(320.,680.,dist);
+                vec3 penumbra = radius * (reach*horizontal + .92*vertical);
+                vec3 offset = (uViewProj * vec4(shift.x,0.,shift.y,0.)).xyw;
+                lo = min(lo,offset-penumbra);
+                hi = max(hi,offset+penumbra);
+            }
+            float nearW = max(.08,p.w+lo.z);
             vec2 corner = aUv*2.-1.;
-            vec2 bounds = p.xy + corner * extent * lens;
-            vec2 denom = mix(vec2(max(.08,p.w+extent)),vec2(nearW),greaterThan(corner*bounds,vec2(0)));
+            vec2 bounds = p.xy + mix(lo.xy,hi.xy,aUv);
+            vec2 denom = mix(vec2(max(.08,p.w+hi.z)),vec2(nearW),greaterThan(corner*bounds,vec2(0)));
             gl_Position = vec4(bounds/denom,clamp(p.z/nearW,0.,1.),1.);
-            if (p.w < -extent) gl_Position = vec4(2.,0.,0.,1.);
+            if (p.w+hi.z < 0.) gl_Position = vec4(2.,0.,0.,1.);
             return;
         }
         for (int i = 0; i < uHiddenSlotCount; ++i) {
