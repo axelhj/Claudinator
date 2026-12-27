@@ -287,3 +287,12 @@ TEST_CASE("personal tree detail preserves the scaffold and only enters the close
             CHECK(leaves==!bare);
         }
 }
+
+TEST_CASE("season key advances the annual cycle without resetting tree age") {
+    gen::TreeLook look{gen::TreeAge::Old};
+    for (auto s : {gen::TreeSeason::Autumn,gen::TreeSeason::Winter,gen::TreeSeason::Spring,gen::TreeSeason::Summer}) {
+        look.nextSeason();
+        CHECK(look.season == s);
+        CHECK(look.old());
+    }
+}

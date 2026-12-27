@@ -57,7 +57,8 @@ struct Menu {
             if (ImGui::Button("Random")) setSeed(std::uint32_t(rng::hash(ticks, 0x5EED) % 1000000u));
             if (ImGui::Button(inGame ? "New game" : "Start", wide)) action = MenuAction::NewGame;
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
-            ImGui::TextDisabled("Esc: menu   Tab: walk / fly");
+            ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
+            ImGui::TextDisabled("M     Map      O     Season");
         }
         ImGui::End();
         return action;

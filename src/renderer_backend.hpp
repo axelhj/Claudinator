@@ -100,6 +100,8 @@ struct Renderer::Backend {
     std::unique_ptr<vk::UploadBuffer> parkBounds;
     int parkLayers = 0;
     sh::Coeffs irradiance{};
+    void bakeTrees(const ShaderLoader& load);
+    void loadPlant(gen::Model model, int detail);
     void bakeMaterials(const ShaderLoader& load);
     void writeTexture(std::uint32_t binding, VkSampler sampler, VkImageView view, VkDescriptorSet set = VK_NULL_HANDLE);
     std::unique_ptr<vk::GraphicsPipeline> oceanPipeline;

@@ -94,6 +94,12 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     writeTexture(9, linearSampler, leaves->view());
     writeTexture(13, clampSampler, parks ? parks->view() : emptyArray->view(0));
 
+    bakeTrees(load);
+}
+
+void Renderer::Backend::bakeTrees(const ShaderLoader& load) {
+    const auto& context = appGraphicsContext();
+    std::string log;
     // Sixteen azimuths plus overhead. Bake the lighting variation into the
     // colour target so doubling the azimuth count still fits the old budget.
     const auto setupStart = std::chrono::steady_clock::now();

@@ -37,7 +37,7 @@
 namespace {
 using views::kViews, views::View;
 constexpr long kShotSettleFrames = 3, kShotTimeoutFrames = 3000;
-bool run(const Options& opt) {
+bool run(Options opt) {
     const auto launched = std::chrono::steady_clock::now();
     const View* view = findView(opt.view);
     if (!view) {
@@ -139,11 +139,8 @@ bool run(const Options& opt) {
                         if (opt.menu()) {                                                   
                             menu.open = !(menu.open && menu.inGame);
                             captured = false;
-                        } else if (captured) {
-                            captured = false;
-                        } else {
-                            running = false;
-                        }
+                        } else if (captured) captured = false;
+                        else running = false;
                     }
                     if (event.key.key == SDLK_F5) renderer.reloadShaders();
                     if (menu.open) break;
@@ -151,6 +148,8 @@ bool run(const Options& opt) {
                     if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))                        
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.precisePosition().x, camera.precisePosition().z), !playing), captured = false;
                     if (game->map.open() || event.key.key == SDLK_M) break;
+                    if (event.key.key == SDLK_O && !event.key.repeat)
+                        renderer.setSeason(opt.treeLook.nextSeason());
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();

@@ -103,7 +103,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         r.stream(100000000,t+=1.,{128,128});
         r.stream(100000000,t+=1.,{128,128});
     };
-    if (study=="shadows" || study=="distance") {
+    if (study=="shadows" || study=="distance" || study=="seasons") {
         // Same receiver, camera and instance buffer. Alternate block order and
         // flush in-flight timestamps before timing. No readbacks during a lap.
         auto frame=[&](Camera cam,bool roots,bool capture,bool measure=false) {
@@ -118,6 +118,27 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             r.collectGpuTimes();
             return true;
         };
+        if (study=="seasons") {
+            load(-1,12);
+            std::ofstream swaps(fs::path(path)/"seasons.csv");
+            swaps << "step,season,change_ms\n";
+            for (int step=0;step<=4;++step) {
+                const auto before=SDL_GetTicks();
+                if (step) r.setSeason(look.nextSeason());
+                swaps << step << ',' << int(look.season) << ',' << SDL_GetTicks()-before << '\n';
+                for (int d : {81,340}) {
+                    Camera cam;
+                    cam.fovY=glm::radians(d==81?57.f:30.f);
+                    cam.place({128, d==81 ? 29.f:85.f, 128.f+d});
+                    cam.lookAt({128,30,128});
+                    if (!frame(cam,true,false) || !frame(cam,true,true)) return false;
+                    const auto rgb=readFramePixels(w,h);
+                    const auto name=std::to_string(step)+"-"+std::to_string(d)+".png";
+                    if (rgb.empty() || !writeRgbPng((fs::path(path)/name).string(),w,h,rgb.data())) return false;
+                }
+            }
+            return bool(swaps);
+        }
         if (study=="distance") {
             // Fixed vertical FOV and tilt. Do not zoom the impostors to fill
             // the frame. Use normal renderer fades and no forced detail level.

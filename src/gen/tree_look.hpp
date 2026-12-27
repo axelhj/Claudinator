@@ -2,12 +2,21 @@
 #include <glm/vec4.hpp>
 
 namespace gen {
-// An immutable selection per renderer. One resident atlas covers all LODs.
+// One resident atlas covers all LODs for the selected season.
 enum class TreeAge { Mature, Young, Old };
 enum class TreeSeason { Summer, Spring, Autumn, Winter };
 struct TreeLook {
     TreeAge age = TreeAge::Mature;
     TreeSeason season = TreeSeason::Summer;
+    TreeSeason nextSeason() {
+        switch (season) {
+            case TreeSeason::Summer: season=TreeSeason::Autumn; break;
+            case TreeSeason::Autumn: season=TreeSeason::Winter; break;
+            case TreeSeason::Winter: season=TreeSeason::Spring; break;
+            case TreeSeason::Spring: season=TreeSeason::Summer; break;
+        }
+        return season;
+    }
     // RGB scales the evergreen albedo. W scales the projected area of a crown.
     glm::vec4 pineTone() const {
         const float area = young() ? .36f : old() ? 1.24f : 1.f;

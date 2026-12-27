@@ -69,7 +69,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
@@ -172,7 +172,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             }
             else if (a == "--tree-study") {
                 o.treeStudy=v;
-                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance" || o.treeStudy=="forest" || o.treeStudy=="close" || o.treeStudy=="grass";
+                ok=o.treeStudy=="seasons" || o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance" || o.treeStudy=="forest" || o.treeStudy=="close" || o.treeStudy=="grass";
             }
             else if (a == "--tree-stage") o.treeStage = v;
             else if (a == "--garage-stage") o.hillStage = v, o.garage = true;

@@ -35,6 +35,7 @@ public:
               gen::TreeLook look = {});
 
     void reloadShaders();
+    void setSeason(gen::TreeSeason season);
     void setLandscape(const town::Plan& plan);
 
     void uploadCell(grid::CellCoord cell, int lod, pack::Mesh mesh, gen::Instances plants, bool replacesFar, bool arrivingVisible);

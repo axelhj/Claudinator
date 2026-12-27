@@ -2,6 +2,7 @@
 
 #include "app_window.hpp"
 #include "tree_batch.hpp"
+#include "vulkan_context.hpp"
 
 void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     if (!std::isfinite(seconds) || seconds <= 0.0f) return;
@@ -160,18 +161,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                 const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
                 for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
                     const auto modelKey = std::pair(group.model, detail);
-                    if (!b.plantModels.contains(modelKey)) {
-                        std::vector<Vertex> extra;
-                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail, b.treeLook,
-                            tree && detail==0 && closeEnabled ? &extra : nullptr));
-                        if (!extra.empty()) {
-                            const auto close=pack::indexedCell(extra);
-                            b.plantModels.emplace(std::pair(group.model,tree_batch::kCloseMesh), Backend::PlantModel{
-                                vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)});
-                        }
-                        b.plantModels.emplace(modelKey, Backend::PlantModel{
-                            vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
-                    }
+                    if (!b.plantModels.contains(modelKey)) b.loadPlant(group.model,detail);
                     const auto& model = b.plantModels.at(modelKey);
                     if (!model.mesh->count()) continue;
                     const auto bounds = model.instanceBounds(group);
@@ -188,4 +178,31 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
         b.pending.pop_front();
     }
     b.stats.streamedBytes += uploaded;
+}
+
+void Renderer::Backend::loadPlant(gen::Model model, int detail) {
+    const auto modelKey = std::pair(model,detail);
+    std::vector<Vertex> extra;
+    const auto mesh = pack::indexedCell(gen::plantMesh(model, detail, treeLook,
+        gen::hasImpostor(model) && detail==0 && !(debugOff & kNoTreeClose) ? &extra : nullptr));
+    if (!extra.empty()) {
+        const auto close=pack::indexedCell(extra);
+        plantModels.insert_or_assign(std::pair(model,tree_batch::kCloseMesh), Backend::PlantModel{
+            vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)});
+    }
+    plantModels.insert_or_assign(modelKey, Backend::PlantModel{
+        vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
+}
+
+void Renderer::setSeason(gen::TreeSeason season) {
+    auto& b = *backend_;
+    if (b.treeLook.season == season) return;
+    vk::require(vkDeviceWaitIdle(appGraphicsContext().device()), "wait for foliage draws");
+    b.treeLook.season = season;
+    b.bakeTrees(appShaderLoader(b.shaderDir));
+    b.shadowSamples = {};
+    // Keep roots, batches and streamed cells. Detail zero also replaces the close mesh.
+    for (const auto& [key, mesh] : b.plantModels)
+        if (gen::hasImpostor(key.first) && key.second != tree_batch::kCloseMesh)
+            b.loadPlant(key.first,key.second);
 }
