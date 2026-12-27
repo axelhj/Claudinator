@@ -32,7 +32,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     constexpr std::array leafFormat{VK_FORMAT_R8G8_UNORM};
     constexpr std::array hdrFormat{VK_FORMAT_R16G16B16A16_SFLOAT};
     auto nextMaterials = vk::BakeTarget::create(context, 512, kMaterialCount, 10, materialFormats, VK_IMAGE_VIEW_TYPE_2D_ARRAY);
-    auto nextLeaves = vk::BakeTarget::create(context, 1024, 30, 11, leafFormat, VK_IMAGE_VIEW_TYPE_2D_ARRAY);
+    auto nextLeaves = vk::BakeTarget::create(context, 1024, 32, 11, leafFormat, VK_IMAGE_VIEW_TYPE_2D_ARRAY);
     auto nextCloud = vk::BakeTarget::create(context, 512, 1, 10, hdrFormat, VK_IMAGE_VIEW_TYPE_2D);
     auto nextEnvironment = vk::BakeTarget::create(context, 128, 6, 8, hdrFormat, VK_IMAGE_VIEW_TYPE_CUBE);
     if (!emptyArray) {
@@ -93,10 +93,12 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     writeTexture(9, linearSampler, leaves->view());
     writeTexture(13, clampSampler, parks ? parks->view() : emptyArray->view(0));
 
-    // Eight azimuths and one overhead layer per specimen, resident across camera turns.
-    constexpr int views = 9;
+    // Sixteen azimuths plus overhead. Bake the lighting variation into the
+    // colour target so doubling the azimuth count still fits the old budget.
+    constexpr int views = 17;
+    constexpr std::array treeFormat{VK_FORMAT_R8G8B8A8_SRGB};
     auto atlas = vk::BakeTarget::create(context, 256, views * gen::kFirstBush, 9,
-                                       materialFormats, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_FORMAT_D16_UNORM);
+                                       treeFormat, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_FORMAT_D16_UNORM);
     const auto treeVertex = expandIncludes("pbr.vert", load, log);
     const auto treeFragment = expandIncludes("bake_impostor.frag", load, log);
     if (!treeVertex || !treeFragment) throw std::runtime_error(log);
@@ -104,7 +106,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     if (!treeShaders) throw std::runtime_error(log);
     const auto treePipeline = vk::GraphicsPipeline::create(context.device(), {atlas->renderPass(),
         bindings->layout(), treeShaders.vertex, treeShaders.fragment, std::span(&vk::kPackedBinding, 1),
-        vk::kPackedAttributes, true, nullptr, vk::Blend::opaque, 2});
+        vk::kPackedAttributes, true, nullptr, vk::Blend::opaque, 1});
     std::array<gen::ImpostorFrame, gen::kFirstBush> frames{};
     std::array<std::unique_ptr<vk::PackedMesh>, gen::kFirstBush> trees;
     for (int model = 0; model < gen::kFirstBush; ++model) {
@@ -143,7 +145,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     });
     impostors = std::move(atlas);
     writeTexture(6, clampSampler, impostors->view(0));
-    writeTexture(7, clampSampler, impostors->view(1));
+    writeTexture(7, clampSampler, emptyArray->view(0));
 }
 
 void Renderer::setLandscape(const town::Plan& plan) {

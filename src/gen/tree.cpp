@@ -19,17 +19,52 @@ glm::vec3 horizontal(float a) { return {std::cos(a), 0.0f, std::sin(a)}; }
 
 constexpr glm::vec3 up(0,1,0);
 
+// Model-space colour fields survive baking and don't swim as the camera turns.
+// Keeping shoot colour separate from the scaffold lets a future seasonal
+// palette change the new growth without tinting wood or lichen.
+void crownLight(std::vector<Vertex>& v, float height, float spread, float phase, bool pine=false) {
+    for (auto& x : v) {
+        const auto p = x.pos / height;
+        const float radial = glm::length(glm::vec2(x.pos.x,x.pos.z))/spread;
+        if (x.material==std::uint32_t(Material::Bark)) {
+            x.color *= glm::mix(glm::vec3(.69f,.72f,.68f),glm::vec3(1.16f,1.05f,.91f),
+                                glm::smoothstep(.0f,.65f,p.y));
+            continue;
+        }
+        if ((x.windowId&15u)==kMoss) continue;
+        const float clump = std::sin(17*p.x+11*p.z+phase)*std::cos(19*p.y-8*p.z)
+                            + .5f*std::sin(37*p.x-29*p.y+11*p.z);
+        const float light = glm::smoothstep(.26f,1.06f,p.y*.78f + radial*.29f + .22f*clump);
+        const glm::vec3 shade = pine ? glm::vec3(.42f,.64f,.9f) : glm::vec3(.42f,.63f,.83f);
+        const glm::vec3 sun = pine ? glm::vec3(1.22f,1.17f,.99f) : glm::vec3(1.36f,1.22f,.92f);
+        x.color *= glm::mix(shade,sun,light);
+    }
+}
+
+// Overlap tapered segments at the bends. The tiny offset along the tangent
+// prevents light showing between the differently oriented end rings.
+glm::vec3 limb(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, glm::vec3 bend,
+          float width,float tip,int sides,const Brush& bark) {
+    auto joint = glm::mix(a,b,.46f)+bend;
+    float mid = glm::mix(width,tip,.42f);
+    tube(v,a,joint+glm::normalize(joint-a)*(.45f*mid),width,mid,sides,bark);
+    tube(v,joint-glm::normalize(b-joint)*(.55f*mid),b,mid,tip,sides,bark);
+    return joint;
+}
+
 // Fold the two sides down around the growth axis. The midrib begins
 // inside its parent branch or leaf mass. The leaf texture trims the corners.
 void spray(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, float width,
            glm::vec3 side, const Brush& brush) {
     for (float sign : {-1.f,1.f}) {
-        auto wing = width * (sign * side - up * .54f);
-        auto n = glm::normalize(up + .55f * sign * side);
+        auto wing = width * (sign * side - up * .27f);
+        auto n = glm::normalize(up + .85f * sign * side + .65f*glm::normalize(b-a));
         float edge = sign < 0 ? 0.f : 1.f;
         for (int i : {0,1,2,0,2,3}) {
             const auto tip = i==1 || i==2;
-            vertex(v,(tip ? b : a)+(i>=2 ? wing : glm::vec3(0)),n,{float(tip),i>=2 ? edge : .5f},brush);
+            Brush colour=brush;
+            colour.tint *= tip ? glm::vec3(1.18f,1.08f,.96f) : glm::vec3(.56f,.71f,.86f);
+            vertex(v,(tip ? b : a)+(i>=2 ? wing : glm::vec3(0)),n,{float(tip),i>=2 ? edge : .5f},colour);
         }
     }
 }
@@ -37,27 +72,34 @@ void spray(std::vector<Vertex>& v, glm::vec3 a, glm::vec3 b, float width,
 std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand=false) {
     Rng r(seed), leaves(rng::hash(seed,4));
     const auto height = grand ? 30.f : oak ? r.uniform(10.f,12.f) : r.uniform(8.f,11.3f);
-    const auto spread = grand ? 8.6f : oak ? r.uniform(6.5f,7.8f) : height*r.uniform(.29f,.37f);
+    const auto spread = grand ? 8.6f : oak ? r.uniform(8.35f,9.45f) : height*r.uniform(.29f,.37f);
     const float radius = grand ? .82f : oak ? .54f : height*.024f;
-    const auto lean = horizontal(r.uniform(0,2*kPi))*r.uniform(.1f,.45f);
+    const auto lean = horizontal(r.uniform(0,2*kPi))*r.uniform(.22f,.58f);
     const auto fork = up * (oak ? 2.1f : .26f*height) + lean;
-    const auto leader = up * (.84f*height) + lean*1.6f;
+    const auto leader = up * ((oak ? .70f : .84f)*height) + lean*1.6f;
     const auto centre = up * height*.61f;
     const Brush bark{Material::Bark,glm::vec3(oak ? .84f : 1.f),0};
     std::vector<Vertex> v;
     detailedStem(v,-.4f*up,fork,radius,radius*.79f,bark,6,10);
-    tube(v,fork-up*.14f,leader,.74f*radius,.045f,7,bark);
+    const auto crook = glm::mix(fork,leader,.42f)+horizontal(seed)*height*(oak ? .092f : .054f);
+    tube(v,fork-up*.14f,crook,.8f*radius,.51f*radius,8,bark);
+    const auto upperBend=limb(v,crook,leader,lean*.7f,.52f*radius,.051f,6,bark);
+    knot(v,crook,.53f*radius,bark);
     knot(v,fork,.8f*radius,bark);
 
     auto tuft = [&](glm::vec3 tip,float size) {
-        auto tint = (oak ? glm::vec3(.76f,.9f,.63f) : glm::vec3(.95f,1,.82f))*leaves.uniform(.82f,1.14f);
-        auto extent = size * glm::vec3(oak ? 2.1f : 1.f, oak ? .88f : 1.08f, oak ? 2.1f : 1.f);
-        shell(v,tip,extent*.81f,0,.36f,leaves,centre,{Material::Leaves,tint*.83f,kLeafShell});
-        for (int j=0;j<5;++j) {
+        const glm::vec3 species = oak ? glm::vec3(.76f,.91f,.8f) :
+            seed==12 ? glm::vec3(.79f,1.02f,.72f) : seed==13 ? glm::vec3(1.06f,1.03f,.74f) : glm::vec3(.94f,.99f,.79f);
+        const auto tint = species * glm::mix(glm::vec3(.71f,.92f,1.12f),glm::vec3(1.32f,1.09f,.69f),leaves.uniform());
+        auto extent = size * glm::vec3(oak ? 2.1f : 1.f, oak ? .72f : .99f, oak ? 2.1f : 1.f);
+        shell(v,tip,extent*.75f,0,.34f,leaves,centre,{Material::Leaves,tint*.83f,kLeafShell});
+        for (int j=0;j<10;++j) {
             float a = j*2.4f+leaves.uniform(-.45f,.45f);
             auto d = glm::normalize(horizontal(a)+up*leaves.uniform(-1.f,1.25f))*extent;
-            spray(v,tip+.13f*d,tip+1.49f*d,size*(oak ? 1.26f : .76f),horizontal(a+kPi*.5f),
-                  {Material::Leaves,tint,(oak ? kSmallLeaves : kBroadleaf) | (leaves.below(1u<<20)<<8)});
+            const auto end = tip+d*leaves.uniform(1.12f,1.38f);
+            auto side = glm::normalize(horizontal(a+kPi*.5f)+up*leaves.uniform(-.72f,.72f));
+            spray(v,tip+.26f*d,end,size*(oak ? .93f : .64f),side,
+                  {Material::Leaves,tint,kTwig | (leaves.below(1u<<20)<<8)});
         }
     };
     tuft(leader,height*(grand ? .116f : .15f));
@@ -66,19 +108,23 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand=false) {
     for (int i=0;i<limbs;++i) {
         float t = float(i)/limbs;
         float a = phase+2.4f*i+r.uniform(-.24f,.24f);
-        auto start = glm::mix(fork,leader,t*(oak ? .5f : .72f));
+        float u=t*(oak ? .45f : .7f);
+        auto start = u<=.42f ? glm::mix(fork,crook,u/.42f) :
+            glm::mix(crook,upperBend,(u-.42f)/(.58f*.46f));
         float reach = spread*r.uniform(.83f,1.07f)*(1-.46f*t*t);
-        auto joint = start + horizontal(a)*reach*.42f + up*height*r.uniform(.067f,.149f);
+        auto joint = start + horizontal(a)*reach*.42f + up*height*(oak ? r.uniform(.048f,.104f) : r.uniform(.067f,.149f));
         auto elbow = joint + horizontal(a+r.uniform(-.6f,.6f))*reach*.26f
                      + up*height*r.uniform(.04f,.12f);
-        float width = radius*(.48f-.23f*t);
-        tube(v,start,joint,width,width*.74f,5,bark);
-        tube(v,joint,elbow,width*.78f,width*.5f,5,bark);
+        float width = radius*((oak ? .57f : .54f)-.24f*t);
+        auto sway = horizontal(a+1.57f)*reach*r.uniform(-.115f,.115f);
+        limb(v,start,joint,sway-up*width*.69f,width,width*.74f,5,bark);
+        limb(v,joint,elbow,-.64f*sway+up*width*.28f,width*.78f,width*.5f,4,bark);
+        knot(v,joint,.79f*width,bark);
         for (int k=-1;k<=1;++k) {
             auto from = k==0 ? joint : elbow;
             auto tip = from + horizontal(a+.95f*k)*reach*(k==0 ? .09f : .36f)
                        + up*height*(k==0 ? r.uniform(.16f,.26f) : r.uniform(.045f,.138f));
-            tube(v,from,tip,width*.51f,grand ? .087f : .023f,4,bark);
+            limb(v,from,tip,horizontal(a+1.57f)*reach*.055f,width*.55f,grand ? .087f : .023f,3,bark);
             if (grand) {
                 // Older limbs divide again into pairs of rising lateral shoots.
                 for (float sign : {-1.f,1.f}) {
@@ -89,15 +135,16 @@ std::vector<Vertex> hardwood(std::uint64_t seed, bool oak, bool grand=false) {
             } else tuft(tip,height*r.uniform(.125f,.177f));
         }
         if (oak && i<6) {
-            auto side = horizontal(a)*.67f;
-            auto hang = up*leaves.uniform(1.25f,2.1f);
+            auto side = horizontal(a)*.34f;
+            auto hang = up*leaves.uniform(.65f,1.47f);
             const Brush moss{Material::Leaves,{.42f,.46f,.39f},kMoss | (leaves.below(1u<<20)<<8)};
             for (int k : {0,1,2,0,2,3}) {
                 float x = float(k==1||k==2), y = float(k>=2);
-                vertex(v,joint+(x-.5f)*side-(1-y)*hang,horizontal(a+kPi*.5f),{x,y},moss);
+                vertex(v,joint+(x-.5f)*side*(.35f+.65f*y)-(1-y)*hang,horizontal(a+kPi*.5f),{x,y},moss);
             }
         }
     }
+    crownLight(v,height,spread*(oak ? .64f : 1.f),phase);
     return v;
 }
 }
@@ -124,11 +171,15 @@ std::vector<Vertex> palmTree(std::uint64_t seed) {
          {Material::Bark, {1.3f, 0.95f, 0.6f}, 0});
 
 
-    const int fronds = r.range(19, 23);
+    const int fronds = r.range(26,31);
     for (int k = 0; k < fronds; ++k) {
-        const float a = 2.0f * kPi * (float(k) + r.uniform(-0.3f, 0.3f)) / float(fronds);
-        const float e = r.uniform(-0.24f, 1.19f), len = r.uniform(3.2f, 4.5f);
-        const float droop = r.uniform(0.45f, 0.75f), w = r.uniform(0.59f, 0.83f);
+        const float a = 2.399963f*k + r.uniform(-.17f,.17f);
+        const float age = float(k)/(fronds-1);
+        const float e = 1.34f-1.74f*age+r.uniform(-.14f,.14f);
+        const float len = r.uniform(3.65f,4.7f)*(.64f+.36f*std::sin(age*2.7f));
+        // Keep the lowest leaves above the open lower stem even on short palms.
+        const float droop = std::min(r.uniform(.41f,.59f)+age*.28f,.31f*height/len+std::sin(e));
+        const float w = r.uniform(.55f,.92f);
         const glm::vec3 h = horizontal(a);
         const int n = 5;
         auto point = [&](float t) {
@@ -136,19 +187,24 @@ std::vector<Vertex> palmTree(std::uint64_t seed) {
                    glm::vec3(0, len * t * std::sin(e) - droop * len * t * t, 0);
         };
         const glm::vec3 side = glm::normalize(glm::cross(h, glm::vec3(0, 1, 0))) * w;
-        const Brush b{Material::Leaves, glm::vec3(1.15f, 1.15f, 0.8f) * r.uniform(0.85f, 1.1f),
-                      kFrond};
+        auto colour=glm::mix(glm::vec3(1.65f,1.31f,.55f),glm::vec3(.52f,.89f,.86f),glm::smoothstep(.0f,.65f,age));
+        colour=glm::mix(colour,glm::vec3(1.34f,.72f,.34f),glm::smoothstep(.79f,1.f,age));
+        const Brush b{Material::Leaves,colour*r.uniform(.81f,1.1f),kFrond|(std::uint32_t(k)<<8)};
         for (int i = 0; i < n; ++i) {
             const float t0 = float(i) / n, t1 = float(i + 1) / n;
             const glm::vec3 a0 = point(t0), a1 = point(t1);
-            const glm::vec3 nrm = glm::normalize(glm::cross(side, a1 - a0) + glm::vec3(0, 0.4f, 0));
-            const glm::vec3 fold(0, -0.18f * w, 0);
+            const glm::vec3 nrm = glm::normalize(glm::cross(side, a1-a0) + glm::vec3(0, 0.4f, 0));
+            const glm::vec3 fold(0, -.41f*w, 0);
 
             for (const float s : {-1.0f, 1.0f}) {
                 const glm::vec3 q[4] = {a0 + side * s + fold, a1 + side * s + fold, a1, a0};
                 const float y = s < 0 ? 0.0f : 1.0f;
                 const glm::vec2 t[4] = {{t0, y}, {t1, y}, {t1, 0.5f}, {t0, 0.5f}};
-                for (int j : {0, 1, 2, 0, 2, 3}) vertex(v, q[j], nrm, t[j], b);
+                for (int j : {0,1,2,0,2,3}) {
+                    auto brush=b;
+                    brush.tint *= .61f+.56f*t[j].x;
+                    vertex(v,q[j],glm::normalize(nrm+s*side*.31f),t[j],brush);
+                }
             }
         }
     }
@@ -160,7 +216,8 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand) {
     float h = grand ? 31.f : r.uniform(12,17), base = h*r.uniform(.16f,.28f);
     float spread = grand ? 5.2f : h*r.uniform(.16f,.22f);
     const Brush bark{Material::Bark,{1.1f,.8f,.65f},0};
-    const glm::vec3 green(.63f,.85f,.74f);
+    const glm::vec3 green = seed==41 ? glm::vec3(.62f,.9f,1.22f) :
+        seed==42 ? glm::vec3(.86f,.91f,.64f) : glm::vec3(.65f,.85f,.9f);
     std::vector<Vertex> v;
     detailedStem(v,-.4f*up,up*(h-.52f),grand ? .59f : .26f,.035f,bark,8,10);
     // Rotate successive whorls. Lower boughs sag, younger tips turn upwards.
@@ -174,7 +231,7 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand) {
             float a = 2.4f*i + 2*kPi*(float(k)+r.uniform(-.19f,.19f))/count;
             auto side = horizontal(a+kPi*.5f);
             auto end = root + horizontal(a)*reach*r.uniform(.78f,1.1f)+up*(t*.66f+r.uniform(-1.06f,.06f));
-            auto colour = green*r.uniform(.73f,1.13f);
+            auto colour = green * glm::mix(glm::vec3(.63f,.78f,1.17f),glm::vec3(1.38f,1.18f,.79f),r.uniform());
             if (grand) {
                 auto hinge = glm::mix(root,end,.48f)-up*(1-t)*.65f;
                 tube(v,root,hinge,.17f-.1f*t,.079f,5,bark);
@@ -195,7 +252,8 @@ std::vector<Vertex> pineTree(std::uint64_t seed,bool grand) {
             }
         }
     }
-    shell(v,up*(h-.47f),{.48f,.94f,.48f},0,.31f,r,up*(h-1),{Material::Leaves,green,kNeedleShell});
+    shell(v,up*(h-.47f),{.32f,.74f,.32f},0,.31f,r,up*(h-1),{Material::Leaves,green,kNeedleShell});
+    crownLight(v,h,spread,float(seed),true);
     return v;
 }
 }

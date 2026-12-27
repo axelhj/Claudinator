@@ -59,6 +59,46 @@ TEST_CASE("trees grow lateral limbs and the trunk extends into the leafy crown")
     }
 }
 
+TEST_CASE("tree foliage has within-crown hue variation independent of brightness") {
+    for (int model=0;model<gen::kFirstBush;++model) {
+        CAPTURE(model);
+        float lo=100,hi=0;
+        for (auto& v:gen::plantMesh(gen::Model(model),0)) {
+            if (v.material!=std::uint32_t(Material::Leaves) || (v.windowId&15u)==gen::plant::kMoss) continue;
+            const auto c=v.color;
+            REQUIRE(c.x>0);
+            REQUIRE(c.y>0);
+            REQUIRE(c.z>0);
+            lo=std::min(lo,c.x/c.y);
+            hi=std::max(hi,c.x/c.y);
+        }
+        CHECK(hi>lo*1.35f);
+    }
+}
+
+TEST_CASE("palm views share the same curved stem and frond anchor") {
+    for (auto model:{gen::Model::PalmA,gen::Model::PalmB,gen::Model::PalmC}) {
+        auto near=gen::plantMesh(model,0);
+        auto frame=gen::impostorFrame(near);
+        for (int lod:{1,2}) {
+            auto card=gen::plantMesh(model,lod);
+            const auto p=card.front().color;
+            glm::vec3 boot((p.x-.5f)*2*frame.radius,glm::mix(frame.bottom,frame.top,p.z),
+                           (p.y-.5f)*2*frame.radius);
+            int roots=0;
+            for (const auto& v:near) if ((v.windowId&15u)==gen::plant::kFrond &&
+                v.material==std::uint32_t(Material::Leaves) && v.uv==glm::vec2(0,.5f)) {
+                CHECK(glm::distance(v.pos,boot)<.0001f);
+                ++roots;
+            }
+            CHECK(roots>=2*26);
+            for (int i=0;i<6;++i) CHECK(card[i].color==p);
+            CHECK(p.z>.5f);
+            CHECK(p.z<1.f);
+        }
+    }
+}
+
 TEST_CASE("tree quality responds to sustained work time and recovers without threshold jumps") {
     TreeDetail detail;
     CHECK(detail.farDistance() == gen::kTreeFar);

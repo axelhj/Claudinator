@@ -55,7 +55,7 @@ void main() {
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {                                  
             vec2 d = normalize(uFacing.xz + vec2(1e-6, 0.0));
             yaw = atan(d.x, d.y);
-            vWindowId |= treeView(yaw-iPosYaw.w);
+            vWindowId |= uint(int(round((yaw-iPosYaw.w)/treeStep)) & 15)<<8u;
         }
         float c = cos(yaw), s = sin(yaw);
         float scale = iTintScale.w;

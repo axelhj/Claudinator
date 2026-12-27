@@ -218,9 +218,9 @@ void shadeMain() {
         vec3 ray = uCameraPos - vWorldPos;
         fragmentAlpha *= (1.0 - treeCanopyBlend(length(ray))) * impostorOpacity(vWindowId, normalize(ray));
         fragmentPhase += int(vWindowId & 1u);
-        if (!impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     }
     alphaPartition();
+    if (impostor && !impostorKeep(vWindowId, vUv, impostorAlbedo)) discard;
     bool leaf = vMaterial == kLeavesMaterial;
     bool moss = leaf && (vWindowId & 15u) == 5u;
     vec2 leafUv = vUv;
@@ -245,10 +245,9 @@ void shadeMain() {
     if (impostor) {
 
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
-        if (uMidTree) {
-            vec3 n = texture(uImpostorNormal,vec3(vUv,treeLayer(vWindowId))).rgb / max(impostorAlbedo.a,.001)*2.-1.;
-            vec3 worldN = (vWindowId & 1u) == 0u ? mat3(cross(vec3(0,1,0),geomN),vec3(0,1,0),geomN)*n : n.xzy*vec3(1,1,-1);
-            colour *= .69 + .51 * max(0.,dot(worldN,kSunDir));
+        if (uMidTree && (vWindowId & 1u)==0u) {
+            float across = dot(cross(vec3(0,1,0),geomN),kSunDir);
+            colour *= .94+.48*across*(vUv.x*2.-1.)+.16*dot(geomN,kSunDir);
         }
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);

@@ -90,16 +90,17 @@ float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per,
 
                                                                                           
                                                          
-float frondCard(vec2 uv, float pixel) {
+float frondCard(uint seed,vec2 uv) {
     float s = abs(uv.y - 0.5) * 2.0;                                
     float reach = .07 + .93*pow(max(0.,sin(3.14159 * uv.x)),.68);
     if (s < .047) return .85;
-    float along = uv.x * 26. - s * 2.6;
+    float along = uv.x*32.-s*(1.86+1.6*uv.x)+.31*sin(uv.x*21.+float(seed));
+    float pixel=fwidth(uv.x)*32.;
     float strand = foliageRand(uint(floor(along)+4.),5u);
     if (s > reach*(.75+.25*strand)) return 0.;
-    float leaflet = .86 - .38*s;
-    if (fwidth(uv.x)*26. > 1.6) return .68+.25*strand;
-    return fract(along) < leaflet ? .73+.46*strand : 0.;
+    float leaflet = .93 - .34*s;
+    if (pixel>1.6) return .66+.39*strand;
+    return fract(along)<leaflet ? .57+.69*strand+.1*s : 0.;
 }
 
                                                                                      
@@ -182,9 +183,24 @@ float foliageLeaf(uint id, vec2 uv) {
     uint kind = id & 15u, seed = id >> 8;
     if (kind == 0u) return 1.0;
     float pixel = max(fwidth(uv.x), fwidth(uv.y));                                               
+    if (kind == 12u) {
+        vec2 leaf = texture(uLeaves,vec3(uv,30.+float(seed&1u))).rg;
+        // An edge-on twig can collapse to the average mip, even at the
+        // four corners. Preserve its tapered outline at every footprint.
+        vec2 q=uv*2.-1.;
+        float outline=1.-smoothstep(.71,1.,dot(q,q));
+        foliageAlpha *= smoothstep(.18,.58,leaf.g*outline);
+        return 1.5*leaf.r/max(leaf.g,.001);
+    }
     if (kind == 1u) return bakedCard(0, seed, uv, pixel, 7.0, 0.62, 0.74);
-    if (kind == 2u) return frondCard(uv, pixel);
-    if (kind == 3u) return bakedCard(1, seed, uv, pixel, 8.0, 0.95, 0.71);
+    if (kind == 2u) return frondCard(seed,uv);
+    if (kind == 3u) {
+        float reach = .08+.92*sin(3.14159*uv.x);
+        vec2 blade = texture(uLeaves,vec3(uv,6.+float(seed&3u))).rg;
+        float edge = 1.-smoothstep(.68*reach,reach,abs(2.*uv.y-1.));
+        foliageAlpha *= smoothstep(.23,.71,blade.g*edge);
+        return 1.5*blade.r/max(blade.g,.001);
+    }
     if (kind == 4u || kind == 11u) {
         if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
         vec2 blade = texture(uLeaves, vec3(uv, float(2 + (kind == 11u ? 6 : 4) * kLeafVariants + int(seed & 3u)))).rg;
@@ -193,7 +209,7 @@ float foliageLeaf(uint id, vec2 uv) {
     }
     if (kind == 5u) {
         vec2 strand = texture(uLeaves, vec3(uv, float(2 + 5 * kLeafVariants + int(seed & 3u)))).rg;
-        float cutoff = mix(0.5, 0.27, smoothstep(0.008, 0.05, pixel));
+        float cutoff = mix(0.5, 0.36, smoothstep(0.008, 0.05, pixel));
         return strand.g >= cutoff ? 1.5 * strand.r / max(strand.g, 0.001) : 0.0;
     }
     if (kind == 6u) return bakedCard(2, seed, uv, pixel, 10.0, 0.55, 0.7);

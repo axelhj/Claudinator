@@ -125,9 +125,22 @@ void main() {
         }
         vec2 axis;
         bool grassCard = aMaterial == 16u && (aWindowId & 15u) == 11u;
+        if (aMaterial == 18u && uFadeMode==0) {
+            // A group may span the elevation fade even if a particular tree
+            // cannot. Reject its redundant alpha draw before sampling the atlas.
+            vec3 ray = uEye-iPosYaw.xyz-uOffset;
+            float radius = 18.*iTintScale.w;
+            bool below = 1.733*max(0.,ray.y+iTintScale.w) + radius < length(ray.xz);
+            if (below && ((aWindowId&1u)!=0u ||
+                (uAlphaPass && length(ray)+radius+45.*iTintScale.w < 3250.*uDrawDistanceScale))) {
+                gl_Position=vec4(2.,0.,0.,1.);
+                return;
+            }
+        }
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
             axis = normalize((uEye - iPosYaw.xyz - uOffset).zx + vec2(0.0, 1e-6));
-            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w);
+            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
+            color = vec3(1);
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);

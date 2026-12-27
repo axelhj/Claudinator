@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <tuple>
+#include <stdexcept>
 
 namespace gen {
 namespace {
@@ -53,6 +54,16 @@ std::vector<Vertex> billboard(Model m, int lod) {
             plant::vertex(v,{x*r,i>=2 ? t : b,0},{0,0,1},{.5f+.5f*x,float(i>=2)},brush);
         }
     } else quad({{{-r,b,0},{r,b,0},{r,t,0},{-r,t,0}}},{0,0,1},side);
+    // A palm grows along a quadratic centreline. Carry its attachment point
+    // in the otherwise white side vertices so two views can align the stem.
+    if (m>=Model::PalmA && m<=Model::PalmC) {
+        const auto first=std::find_if(source.begin(),source.end(),[](const auto& x){
+            return x.material==std::uint32_t(Material::Leaves) && x.uv==glm::vec2(0,.5f);
+        });
+        if (first==source.end()) throw std::logic_error("Missing palm frond attachment");
+        const auto boot=first->pos;
+        for (auto& x:v) x.color={.5f+boot.x/(2*r),.5f+boot.z/(2*r),(boot.y-b)/(t-b)};
+    }
     quad({{{-r, y, r}, {r, y, r}, {r, y, -r}, {-r, y, -r}}}, {0, 1, 0}, side + 1u);
     return v;
 }
