@@ -378,3 +378,21 @@ TEST_CASE("vehicle: map teleport resets motion and interpolation without changin
     CHECK(glm::distance(car.precisePosition(0.0f), target) < 0.001);
     CHECK(glm::distance(car.precisePosition(), target) < 0.001);
 }
+
+TEST_CASE("vehicle: motorway tractor pulls an articulated tandem trailer") {
+    phys::World w;
+    floor(w);
+    phys::Vehicle cab(w,gen::carSpec(gen::Model::Semi),{0.,.12,0.},0.f);
+    auto* trailer=cab.trailer();
+    REQUIRE(trailer);
+    run(w,cab,{},1.5f);
+    CHECK(trailer->wheelsOnGround()==4);
+    run(w,cab,{1.f,.0f},5.f);
+    MESSAGE("rig speed ",cab.forwardSpeed(),", speed at trailer ",trailer->forwardSpeed());
+    CHECK(cab.forwardSpeed()>4.f);
+    run(w,cab,{.45f,.34f},1.f);
+    CHECK(std::abs(cab.heading()-trailer->heading())>.025f);
+    const auto a=cab.body(1.f)*glm::vec4(0,1.22f,-1.65f,1);
+    const auto b=trailer->body(1.f)*glm::vec4(0,1.22f,5.55f,1);
+    CHECK(glm::distance(a,b)<.1f);
+}

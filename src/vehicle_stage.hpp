@@ -107,6 +107,31 @@ inline bool garage(SDL_Window* window, const std::string& path, const char* shad
     StudyCapture lab;
     if (!lab.init(window,path,shaders) || !cabins(lab,true)) return false;
     using M=gen::Model;
+    platform(lab);
+    std::vector<VehicleDraw> rig;
+    for (auto model : {M::Semi,M::FreightTrailer,M::Van,M::BoxVan}) {
+        VehicleDraw d;
+        d.model=model;
+        d.origin=centre;
+        d.paint={.12f,.29f,.42f};
+        d.joints.fill(glm::mat4(1));
+        const auto spec=gen::carSpec(model);
+        const bool rear=model==M::FreightTrailer;
+        if (rear) d.origin.z-=7.2;
+        for (int k=1;k<=4;++k)
+            d.joints[k][3]={(k%2?1.f:-1.f)*spec.track,spec.wheelR,(k<=2?.5f:-.5f)*spec.wheelbase-(rear?4.25f:0.f),1};
+        for (int k : {2,4}) d.joints[k]=glm::rotate(d.joints[k],3.14159265f,glm::vec3(0,1,0));
+        if (model==M::Semi) { rig.push_back(d); continue; }
+        rig.push_back(d);
+        lab.renderer.setVehicles(rig,{},{},{},{},{},centre);
+        const auto p=rear?glm::vec3(13.6f,4.6f,8.3f):glm::vec3(5.1f,2.1f,5.4f);
+        const auto t=rear?glm::vec3(0,1.88f,-4.85f):glm::vec3(0,1.18f,0);
+        const std::string name=rear?"truck":model==M::Van?"van":"box";
+        if (!lab.capture(view(p,t,33),name,lab.now)) return false;
+        if (rear && !lab.capture(view({-18,5,-21},{0,1.87f,-6.7f},33),"truck-back",lab.now)) return false;
+        rig.clear();
+    }
+    lab.renderer.setVehicles({});
     constexpr M cars[]{M::Hatchback,M::Coupe,M::Saetta,M::Executive,M::Suv,M::Estate};
     constexpr glm::vec3 paints[]{{.09f,.37f,.425f},{.70f,.11f,.046f},{.86f,.025f,.012f},
                                  {.44f,.44f,.48f},{.2f,.29f,.245f},{.53f,.305f,.11f}};

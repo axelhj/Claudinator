@@ -106,6 +106,7 @@ public:
     bool flat(int wheel) const { return flat_[std::size_t(wheel)]; }
                                                                                       
     void wheelJoints(const glm::mat4& body, glm::mat4* out) const;
+    const Vehicle* trailer() const { return trailer_.get(); }
     const gen::CarSpec& spec() const { return spec_; }
 
 private:
@@ -116,6 +117,10 @@ private:
     Pose read() const;
     std::optional<float> frontRollingAngle(float speed) const;
 
+    void hitch(glm::dvec3 at, float yaw);
+    void alignTrailer(glm::dvec3 at, double yaw);
+    std::unique_ptr<Vehicle> trailer_;
+    JPH::Ref<JPH::Constraint> hitch_;
     World& world_;
     gen::CarSpec spec_;
     JPH::BodyID body_;

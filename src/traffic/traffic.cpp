@@ -71,6 +71,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 
     std::vector<Obstacle> all;
     for (const Car& c : cars_) all.push_back(obstacleOf(*c.vehicle));
+    for (const Car& c : cars_) if (auto* trailer=c.vehicle->trailer()) all.push_back(obstacleOf(*trailer));
     all.insert(all.end(), others.begin(), others.end());
 
                                                               
@@ -217,6 +218,14 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);
         if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
             model = gen::Model::Taxi, paint = gen::kTaxiPaint;
+        if (!chaser && l.road>=0 && lanes_->plan && !l.link && s>24. && s+60.<l.length() &&
+            lanes_->plan->roads().roads[l.road].kind==town::RoadKind::Highway &&
+            glm::dot(l.dir(s-15.),d)>.997 && rng::hash(seed_,0x5101,spawned_)%6==0) {
+            const auto rear=p-d*12.;
+            if (loaded(rear) && std::none_of(all.begin(),all.end(),[&](const auto& o) {
+                return glm::distance(glm::vec2(rear),o.pos)<o.halfLength+7.f;
+            })) model=gen::Model::Semi;
+        }
         const gen::CarSpec spec = gen::carSpec(model);
         cars_.push_back({std::make_unique<phys::Vehicle>(world_, spec, glm::dvec3(p.x, y + 0.1f, p.y),
                                                          float(std::atan2(d.x, d.y))),
@@ -327,6 +336,14 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         d.sway = c.vehicle->renderSway();
         d.steer = c.vehicle->steering();
         out.push_back(d);
+        if (auto* t=c.vehicle->trailer()) {
+            d.model=t->spec().model;
+            d.origin=t->precisePosition(alpha);
+            d.joints[0]=t->body(alpha,d.origin);
+            t->wheelJoints(d.joints[0],&d.joints[1]);
+            d.sway=t->renderSway();
+            out.push_back(d);
+        }
     }
 }
 

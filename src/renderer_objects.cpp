@@ -59,7 +59,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         }
         const auto body = sprungBody(car.joints[0], car.sway);
         const double distance = glm::distance(car.origin, eye);
-        if (!car.burnt && distance < 125.0) {
+        const bool freight=car.model==gen::Model::FreightTrailer;
+        if (!freight && !car.burnt && distance < 125.0) {
             const auto half = gen::carHalfExtents(car.model);
             const glm::dvec3 lamps(body * glm::vec4(0.0f, half.y * .83f, half.z - .05f, 1.0f));
             b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), half.x * .72f, distance});
@@ -67,10 +68,10 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         const auto first = b.actors.size();
         add(meshes[0], car.origin, body, paint, true, car.cockpit);
-        add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
+        if (!freight) add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
         for (int i = 1; i < 5; ++i)
             add(meshes[1], car.origin, wheelTransform(car.joints[i]));
-        for (int side = 0; side < 2; ++side)
+        if (!freight) for (int side = 0; side < 2; ++side)
             add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
         // Include open doors, suspension travel and body sway in the shared car bound.
         const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;

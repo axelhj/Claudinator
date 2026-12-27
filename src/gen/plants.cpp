@@ -117,7 +117,7 @@ std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look, std::vector<Verte
     if (close) close->clear();
     if (hasImpostor(m) && lod > 0) return billboard(m,lod,look);
     if (lod == 2) return {};
-    if (isCar(m)) return carMesh(m, lod);
+    if (isCar(m) || m==Model::FreightTrailer) return carMesh(m, lod);
     if (m >= Model::Mailbox) return propMesh(m,lod);
     if (m == Model::Bench) {              
         std::vector<Vertex> out;

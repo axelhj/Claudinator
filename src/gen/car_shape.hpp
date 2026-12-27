@@ -18,7 +18,8 @@ struct Shape {
     float tumble = 0.12f;                                                            
     float endRound = 0.38f;                                         
     bool midEngine = false;
-    bool rearGlass = true;                                                        
+    bool rearGlass = true;
+    bool tractor = false;
                                                                                                 
     float boxFrom = 0.0f, boxTo = 0.0f, boxBottom = 0.0f, boxTop = 0.0f, boxWiden = 0.0f;
     bool box() const { return boxTo > boxFrom; }

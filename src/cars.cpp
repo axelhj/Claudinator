@@ -296,6 +296,13 @@ void Cars::draws(float alpha, std::vector<VehicleDraw>& out) const {
         out.back().steer = d.vehicle->steering();
         d.vehicle->wheelJoints(out.back().joints[0], &out.back().joints[1]);               
     }
+    for (const Driven& d : driven_) {
+        if (const auto* t=d.vehicle->trailer()) {
+            const auto o=t->precisePosition(alpha);
+            add(t->spec().model,d.paint,o,t->body(alpha,o),t->wheels());
+            out.back().burnt=d.burnt;
+        }
+    }
     const JPH::BodyInterface& bi = world_.bodies();
     for (const auto& [k, list] : cells_)
         for (const Parked& p : list) {

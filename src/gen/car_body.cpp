@@ -47,6 +47,7 @@ Profile profileAt(const Shape& s, float z, bool arches) {
         const float end=z>0 ? z-s.wsBase : s.blBase-z;
         p.yt += .054f*std::exp(-axle*axle)*glm::smoothstep(-.01f,.16f,end);
     }
+    if (s.tractor) p.yt=glm::mix(1.125f,p.yt,glm::smoothstep(.15f,.38f,z));
     p.yt -= rounding(0.12f, d);
     p.yb = s.sill + 0.8f * rounding(0.12f, d);                           
     const float waist = std::clamp(1.0f - z * z / (0.25f * s.wheelbase * s.wheelbase), 0.0f, 1.0f);

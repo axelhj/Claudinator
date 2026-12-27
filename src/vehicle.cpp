@@ -60,6 +60,7 @@ JPH::RefConst<JPH::Shape> carCollisionShape(const gen::CarSpec& spec, float bott
 Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float yaw)
     : world_(world), spec_(spec) {
                                                                                
+    const bool trailer = spec.model==gen::Model::FreightTrailer;
     const auto placed = carCollisionShape(spec, spec.wheelR);
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
@@ -85,7 +86,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
                              {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
     for (int i = 0; i < 4; ++i) {
         JPH::WheelSettingsWV* w = wheelSettings_[std::size_t(i)] = new JPH::WheelSettingsWV;
-        w->mPosition = at[i] + JPH::Vec3(0.0f, spec.wheelR + kRestLength, 0.0f);
+        w->mPosition = at[i] + JPH::Vec3(0.0f, spec.wheelR + kRestLength, trailer ? -4.25f : 0.f);
         w->mSuspensionMinLength = kSuspensionMin;
         w->mSuspensionMaxLength = kSuspensionMax;
         w->mSuspensionSpring.mFrequency = 1.6f;
@@ -145,9 +146,11 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     world.system().AddConstraint(constraint_);
     world.system().AddStepListener(constraint_);
     prev_ = cur_ = read();
+    if (spec.model==gen::Model::Semi) hitch(pos,yaw);
 }
 
 Vehicle::~Vehicle() {
+    if (hitch_) world_.system().RemoveConstraint(hitch_);
     world_.system().RemoveStepListener(constraint_);
     world_.system().RemoveConstraint(constraint_);
     world_.bodies().RemoveBody(body_);
@@ -177,6 +180,7 @@ int Vehicle::wheelsOnGround() const {
 }
 
 void Vehicle::drive(const DriveInput& in, float dt) {
+    if (trailer_) trailer_->drive({.handbrake=in.handbrake, .brake=in.brake || in.throttle*forwardSpeed()<-.2f},dt);
     const float speed = forwardSpeed();
     const bool surfaceChanged = std::exchange(paved_, in.asphalt) != in.asphalt;
     float forward = std::clamp(in.throttle, -1.0f, 1.0f), brake = in.brake ? 1.0f : 0.0f;
@@ -258,6 +262,7 @@ float Vehicle::rpm() const {
 }
 
 void Vehicle::afterStep() {
+    if (trailer_) trailer_->afterStep();
     prev_ = cur_;
     cur_ = read();
     landed_ = wheelsOnGround() == 0 ? kLanded : std::max(landed_ - World::kStep, 0.0f);
@@ -359,6 +364,7 @@ void Vehicle::trip() {
 void Vehicle::teleport(glm::dvec3 at) {
     const auto f = cur_.rot * glm::vec3(0, 0, 1);
     world_.relocate(body_, at, std::atan2(f.x, f.z));
+    if (trailer_) alignTrailer(at,std::atan2(f.x,f.z));
     for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
     steer_ = load_ = braking_ = held_ = tripped_ = 0.0f;
     prev_ = cur_ = read();

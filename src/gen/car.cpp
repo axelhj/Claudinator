@@ -1,21 +1,17 @@
 #include "gen/car.hpp"
-
 #include "gen/car_design.hpp"
+#include "gen/freight.hpp"
 #include "mesh.hpp"
-
 #include <glm/gtc/matrix_transform.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-
 namespace gen {
-
 namespace car_detail {
-
 static Shape bodyDimensions(Model m) {
     Shape s{};
     switch (family(m)) {
+        case Model::Semi: case Model::FreightTrailer: return freightShape(m);
         case Model::Saetta:
             s = {4.59f,1.975f,.353f,2.69f,.25f,.646f,.885f,.888f,1.188f,.22f,-.622f,-1.34f,1.246f};
             s.midEngine=true; s.tumble=.156f;
@@ -60,32 +56,25 @@ static Shape bodyDimensions(Model m) {
             return {4.8f, 1.82f, 0.33f, 2.8f, 0.3f, 0.74f, 0.95f, 0.98f, 1.0f, 0.2f, -0.95f, -1.55f, 1.45f};
     }
 }
-
 static Shape original(Model m) {
     auto s = bodyDimensions(m);
-
-    if (m == Model::BoxVan) s.roof = 2.01f;
-    else if (m == Model::Van) s.roof = s.belt + .76f;
+    if (m==Model::Semi || m==Model::FreightTrailer) return s;
+    if (m == Model::BoxVan) s.roof=2.01f, s.belt=1.337f, s.nose=1.18f, s.boxWiden=.068f, s.boxTop=2.71f;
+    else if (m == Model::Van) s.roof=1.84f, s.belt=1.218f, s.nose=1.06f;
     else if (m == Model::Pickup) s.roof = s.belt + .68f;
     else if (m == Model::Suv) s.roof = s.belt + .61f;
     else if (m!=Model::Saetta) s.roof += family(m) == Model::Coupe ? .105f : .065f;
     s.tumble *= .78f;
     return s;
 }
-
 Shape shapeOf(Model m) { return coachwork(original(m),m); }
-
 }
-
 namespace {
-
 using namespace car_detail;
 using Ring = std::vector<glm::vec2>;                                               
-
 const Surface kCab{Material::TrimPaint, {0.9f, 0.9f, 0.88f}};                                     
 constexpr float kPlateW = 0.305f, kPlateH = 0.152f;                                                 
 constexpr std::uint32_t kPlateKind = 1;                                      
-
 void plate(MeshBuilder& m, glm::vec3 c, float dir) {
     const glm::vec3 r(dir * kPlateW * 0.5f, 0.0f, 0.0f), u(0.0f, kPlateH * 0.5f, 0.0f), n(0.0f, 0.0f, dir);
     const glm::vec3 p[4] = {c - r - u, c + r - u, c + r + u, c - r + u};
@@ -93,7 +82,6 @@ void plate(MeshBuilder& m, glm::vec3 c, float dir) {
     for (const int i : {0, 1, 2, 0, 2, 3})
         m.vertices().push_back({p[i], n, t[i], glm::vec3(1.0f), std::uint32_t(Material::Sign), kPlateKind | (0x5A7Eu << 4)});
 }
-
 void cap(MeshBuilder& m, const std::vector<glm::vec3>& pts, glm::vec3 out) {
     const glm::vec3 n = glm::cross(pts[1] - pts[0], pts[2] - pts[0]);
     const bool flip = glm::dot(n, out) < 0.0f;
@@ -102,7 +90,6 @@ void cap(MeshBuilder& m, const std::vector<glm::vec3>& pts, glm::vec3 out) {
         m.tri(a, b, c, {a.z, a.y}, {b.z, b.y}, {c.z, c.y});
     }
 }
-
 Ring circle(glm::vec2 centre, float r, int n) {
     Ring p;
     for (int i = 0; i < n; ++i) {
@@ -111,9 +98,7 @@ Ring circle(glm::vec2 centre, float r, int n) {
     }
     return p;
 }
-
 constexpr float kWheelInset = 0.13f, kWheelHalfWidth = 0.12f;
-
 void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
     const float x0 = c.x - kWheelHalfWidth, x1 = c.x + kWheelHalfWidth;
     const Ring tyre = circle({c.z, c.y}, s.wheelR, s.midEngine ? 28 : 16);
@@ -150,7 +135,6 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
         cap(m,{at(.40f,.12f),at(.45f,.59f),at(.55f,.59f),at(.60f,.12f)},normal);
     }
 }
-
 void addBox(MeshBuilder& m, const Shape& s, int lod) {
     const float bw = (s.width + s.boxWiden) * 0.5f;
     const float zc = (s.boxFrom + s.boxTo) * 0.5f, zh = (s.boxTo - s.boxFrom) * 0.5f;
@@ -169,11 +153,8 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
         for (const float z : {s.boxFrom, s.boxTo}) m.box({0.0f, y, z}, {bw, t, t});
     }
 }
-
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false, int study = 1);
-
 }              
-
 CarSpec carSpec(Model m) {
     const Shape s = shapeOf(m);
     const auto spec = [&](float mass, float torque, float rpm, float drag, bool broad = false) {
@@ -181,6 +162,8 @@ CarSpec carSpec(Model m) {
                        mass,carHalfExtents(m),torque,rpm,drag,.012f,broad,m};
     };
     switch (family(m)) {
+        case Model::Semi: return spec(7300,2940,5100,3.98f,true);
+        case Model::FreightTrailer: return spec(6600,1,5100,1.f);
         case Model::Saetta: return spec(1435,525,8000,.635f);
         case Model::Hatchback: return spec(1090,195,6900,.61f);
         case Model::Estate: return spec(1630,352,6200,.78f,true);
@@ -193,7 +176,6 @@ CarSpec carSpec(Model m) {
         default: return spec(1450,1.12f*308,6500,.72f,true);
     }
 }
-
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
     const Shape s = shapeOf(model);
     std::array<std::vector<glm::vec3>, 3> parts;
@@ -202,10 +184,21 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
         part.push_back({-halfWidth, y, z});
     };
     const float end = s.length * 0.5f - 0.03f;
+    if (model==Model::FreightTrailer) {
+        for (auto z:{-end,end}) for (auto y:{1.34f,3.97f}) rectangle(parts[0],1.24f,y,z);
+        for (auto z:{-end,3.8f}) for (auto y:{.68f,1.34f}) rectangle(parts[1],1.08f,y,z);
+        return parts;
+    }
+    if (s.tractor) {
+        for (auto z:{-end,end}) for (auto y:{bottom,1.08f}) rectangle(parts[0],1.16f,y,z);
+        for (auto z:{.35f,end}) for (auto y:{1.08f,1.68f}) rectangle(parts[1],1.19f,y,z);
+        for (auto z:{.51f,2.52f}) for (auto y:{1.68f,3.38f}) rectangle(parts[2],1.11f,y,z);
+        return parts;
+    }
     for (const float z : {-end, s.blBase, 0.0f, s.wsBase, end}) {
         const auto section = sectionAt(s, z);
         rectangle(parts[0], section.halfWidth - 0.04f, bottom, z);
-        rectangle(parts[0], section.halfWidth - 0.065f, section.top - 0.025f, z);
+        rectangle(parts[0], section.halfWidth - 0.065f, section.top-.025f, z);
     }
     for (const float z : {s.blBase + 0.06f, s.roofRear, s.roofFront, s.wsBase - 0.06f}) {
         const auto section = sectionAt(s, z);
@@ -218,24 +211,20 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
                 rectangle(parts[2], (s.width + s.boxWiden) * 0.5f - 0.02f, y, z);
     return parts;
 }
-
 std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
-
 std::vector<Vertex> car_detail::preview(Model model, int option) {
     return build(model,0,true,true,nullptr,false,option);
 }
-
 CarParts carParts(Model model, bool interior, bool detailed) {
     CarParts p;
     const DoorSplit split{{&p.doors[0], &p.doors[1]}};
     p.body = build(model, 0, false, interior, &split, detailed);
-    if (interior) {
+    if (interior && model!=Model::FreightTrailer) {
         MeshBuilder m(p.steering);
         addSteeringWheel(m, detailed);
     }
     return p;
 }
-
 glm::vec3 carEye(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
@@ -243,7 +232,6 @@ glm::vec3 carEye(Model model) {
     const float ceiling = sectionAt(s, z).roof - .155f;
     return {c.seatX - .055f, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
 }
-
 CarCabin carCabin(Model model) {
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
@@ -251,17 +239,14 @@ CarCabin carCabin(Model model) {
     const bool van = model == Model::Van || model == Model::BoxVan;
     const float z = c.frontBack + (van ? 0.26f : 0.20f);
     const float seat = c.seatTop + (van ? 0.035f : 0.0f);
-
     const float behind = van ? 0.14f : 0.25f;
     const float roof = std::min({sectionAt(s, z - behind).roof, sectionAt(s, z).roof, sectionAt(s, z + 0.18f).roof});
     return {{c.seatX, seat, z}, {sectionAt(s, d.to).halfWidth, 0.0f, d.to}, d.from, roof - seat - 0.09f};
 }
-
 glm::mat4 carSteeringFrame(Model model, float steer) {
     const glm::mat4 f = glm::rotate(glm::translate(glm::mat4(1.0f), cabinOf(shapeOf(model)).wheel), kWheelTilt, glm::vec3(1, 0, 0));
     return glm::rotate(f, steer * kWheelLock, glm::vec3(0, 0, 1));
 }
-
 glm::mat4 carDoorFrame(Model model, int side, float open) {
     glm::vec3 h = carCabin(model).hinge;
     if (side != 0) h.x = -h.x;
@@ -269,33 +254,26 @@ glm::mat4 carDoorFrame(Model model, int side, float open) {
     return glm::translate(glm::mat4(1.0f), h) * glm::rotate(glm::mat4(1.0f), a, glm::vec3(0, 1, 0)) *
            glm::translate(glm::mat4(1.0f), -h);
 }
-
 std::vector<Vertex> carWheel(Model model) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
     addWheel(m, shapeOf(model), {0.0f, 0.0f, 0.0f}, true);
     return v;
 }
-
 static float heightOf(Model m, const Shape& s) {
+    if (m==Model::Semi) return 3.60f;
     float top = std::max(s.roof, s.boxTop);
     if (m == Model::Estate || m == Model::Suv) top += .055f;
     if (m == Model::Taxi) top = s.roof + 0.21f;             
     return top;
 }
-
-
-
 float carInertiaHeight(Model m) { return heightOf(m, bodyDimensions(m)); }
-
 glm::vec3 carHalfExtents(Model m) {
     const Shape s = shapeOf(m);
     const float top = heightOf(m, s);
     return {(s.width + (s.box() ? s.boxWiden : 0.0f)) * 0.5f, top * 0.5f, s.length * 0.5f};
 }
-
 namespace {
-
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors, bool detailed, int study) {
     std::vector<Vertex> v;
     MeshBuilder m(v);
@@ -303,6 +281,13 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     model = family(model);
     const bool styled = study && metallic(model);
     const float hw = s.width * 0.5f, half = s.length * 0.5f;
+    if (model==Model::FreightTrailer) {
+        freightBox(m,lod);
+        if (wheels) for (float x:{hw-kWheelInset,-hw+kWheelInset}) for (float z:{-4.92f,-3.58f})
+            addWheel(m,s,{x,s.wheelR,z},x>0.f);
+        return v;
+    }
+    if (model==Model::Semi) tractorTrim(m,lod);
     const Surface paint = s.box() ? kCab : kPaint;
     const Lining lining{cabinOf(s).liningFrom, s.wsBase + 0.05f, {Material::Cloth, {0.11f, 0.11f, 0.115f}},
                         {Material::Cloth, {0.45f, 0.43f, 0.4f}}};
@@ -339,7 +324,6 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
         m.surface = Surface{Material::TrimPaint, {0.95f, 0.93f, 0.85f}};
         m.box({0.0f, s.roof + 0.13f, z}, {0.34f, 0.08f, 0.08f});
     }
-
     if (styled) coachFascia(m,s,model,lod,doors);
     else fascia(m,s,model,paint,lod);
     if (lod > 0) {
@@ -384,7 +368,6 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     if (wheels)
         for (const float z : {s.wheelbase * 0.5f, -s.wheelbase * 0.5f})
             for (const float x : {hw - kWheelInset, -hw + kWheelInset}) addWheel(m, s, {x, s.wheelR, z}, x > 0.0f);
-
     const float bumperTop = s.sill + 0.26f;
     plate(m, {0.0f, s.sill + 0.15f, half + 0.054f}, 1.0f);
     plate(m, {0.0f, std::max(s.tail - 0.32f, bumperTop + 0.09f), -half - 0.054f}, -1.0f);
@@ -394,6 +377,5 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     }
     return v;
 }
-
 }              
 }                  
