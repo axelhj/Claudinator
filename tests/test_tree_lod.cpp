@@ -236,3 +236,17 @@ TEST_CASE("tree cells skip only passes outside both fade bands and all prop dist
     CHECK_FALSE(needs(0,4300));
     CHECK(needs(0,200,5000));
 }
+
+TEST_CASE("evergreen proxy preserves age and season independently") {
+    using namespace gen;
+    for (auto season : {TreeSeason::Summer,TreeSeason::Spring,TreeSeason::Autumn,TreeSeason::Winter}) {
+        auto mature=TreeLook{TreeAge::Mature,season}.pineTone();
+        auto young=TreeLook{TreeAge::Young,season}.pineTone();
+        auto old=TreeLook{TreeAge::Old,season}.pineTone();
+        CHECK(young.a<mature.a);
+        CHECK(old.a>mature.a);
+        CHECK(glm::vec3(mature)==glm::vec3(young));
+        CHECK(glm::vec3(mature)==glm::vec3(old));
+        if (season==TreeSeason::Winter) CHECK(mature.b>mature.r);
+    }
+}

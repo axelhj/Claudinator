@@ -1,0 +1,86 @@
+#pragma once
+#include "app_window.hpp"
+#include "gen/vegetation.hpp"
+#include "png.hpp"
+#include "renderer.hpp"
+#include "rng.hpp"
+#include <imgui.h>
+#include <filesystem>
+#include <fstream>
+
+namespace tree_lab {
+// Three adjacent stands, using the same spacing and occupancy units as
+// addForest. Both render paths get the exact same ground and tree instances.
+inline gen::Instances stands(pack::Mesh& floor) {
+    std::vector<Vertex> ground;
+    std::vector<gen::Plant> plants;
+    Rng rng(1059);
+    for (int band=0;band<3;++band) {
+        const float density = .2f+.3f*band;
+        const float x = 128.f+(band-1)*88.f;
+        const auto start = ground.size();
+        addQuad(ground,{x,20,128},{44,0,0},{0,0,-128},{Material::Ground,glm::vec3(1)});
+        for (auto k=start;k<ground.size();++k) ground[k].uv={0,-density};
+        for (int i=-5;i<=5;++i) for (int j=0;j<32;++j) {
+            if (!rng.chance(density)) continue;
+            const auto m = rng.chance(.26f) ? gen::Model::PineA : gen::Model(rng.below(5));
+            plants.push_back({m,{x+i*8+rng.uniform(-3.f,3.f),20,4+j*8+rng.uniform(-3.f,3.f)},
+                              rng.uniform(0.f,6.283185f),rng.uniform(.72f,1.52f)});
+        }
+    }
+    floor=pack::indexedCell(ground);
+    return gen::packPlants(std::move(plants));
+}
+
+inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::path& path,int w,int h,bool forest,pack::Mesh floor) {
+    double now=0;
+    std::ofstream out(path/"trial.csv");
+    out<<"view,frame,tree_draws,opaque_triangles,scene_ms,alpha_ms\n";
+    auto load = [&](gen::Instances plants) {
+        r.uploadCell({0,0},0,floor,std::move(plants),false,false);
+        for (int i=0;i<2;++i) r.stream(100000000,now+=1.,{128,128});
+    };
+    auto record = [&](Camera c,std::string name) {
+        for (int i=-8;i<=16;++i) {
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) if (e.type==SDL_EVENT_QUIT) return false;
+            beginUiFrame();
+            ImGui::Render();
+            r.stageTrees(-1,VK_NULL_HANDLE,false);
+            r.draw(c,w,h,false,now+=.16,0.);
+            if (i==16) requestFrameCapture();
+            presentWindow(window);
+            r.collectGpuTimes();
+            const auto& s=r.stats();
+            if (i>=0 && i<16)
+                out<<name<<','<<i<<','<<s.treeDraws<<','<<s.triangles[0]<<','
+                   <<s.gpuMs[Renderer::kGpuScene]<<','<<s.gpuMs[Renderer::kGpuAlphaLayers]<<'\n';
+        }
+        const auto pixels=readFramePixels(w,h);
+        return !pixels.empty() && writeRgbPng((path/(name+".png")).string(),w,h,pixels.data());
+    };
+    if (forest) {
+        load(stands(floor));
+        for (int angle : {15,40,75}) {
+            Camera c;
+            float a=glm::radians(float(angle));
+            c.fovY=glm::radians(14.f);
+            c.place({128,20+1050*std::sin(a),128+1050*std::cos(a)});
+            c.lookAt({128,20,128});
+            if (!record(c,std::to_string(angle))) return false;
+        }
+    } else {
+        for (int m=0;m<gen::kFirstBush;++m) {
+            load(gen::packPlants({{gen::Model(m),{128,20,128},0.f}}));
+            for (int d : {3,7,11}) {
+                Camera c;
+                c.fovY=glm::radians(59.f);
+                c.place({128,21.65f,128.f+d});
+                c.lookAt({128,20.f+(d==3 ? 2.45f : 4.2f),128});
+                if (!record(c,std::to_string(m)+"-"+std::to_string(d))) return false;
+            }
+        }
+    }
+    return bool(out);
+}
+}

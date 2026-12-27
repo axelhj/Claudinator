@@ -74,7 +74,8 @@ public:
     float drawDistanceScale() const;
     void updateTreeDetail(float cpuMs, float seconds);
 
-    enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32 };
+    enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
+                               kNoForestView = 64, kNoTreeClose = 128 };
 
     void setDaylight(const dayclock::Light& light);
 

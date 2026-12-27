@@ -238,7 +238,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uShadowFar[i].value = shadow::kSplits[i + 1];
         }
         uniforms.uCameraForward = forward;
-        uniforms.uForestTone = b.forestTone();
+        uniforms.uForestTone = b.forestTone(); uniforms.uPineTone = b.treeLook.pineTone();
         uniforms.uRenderOrigin = {float(origin.x), float(origin.z)};
         uniforms.uDrawDistanceScale = b.vegetationScale;
         uniforms.uParkAtlasLayers = b.parkLayers;

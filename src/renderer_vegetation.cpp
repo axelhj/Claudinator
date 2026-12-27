@@ -23,7 +23,14 @@ glm::vec4 Renderer::Backend::forestTone() const {
         case gen::TreeSeason::Winter: forest={.88f,.76f,.95f,.71f}; break;
         case gen::TreeSeason::Summer: break;
     }
-    return glm::vec4(glm::vec3(forest),forest.w*(treeLook.young() ? .65f : 1.f));
+    if (debugOff & kNoForestView) {
+        if (treeLook.young()) forest.w*=.65f;
+    } else {
+        // Deciduous foliage only. The terrain blends evergreens separately.
+        if (treeLook.season==gen::TreeSeason::Autumn) forest={1.96f,.47f,.31f,1.f};
+        if (treeLook.season==gen::TreeSeason::Winter) forest={.69f,.48f,1.29f,.71f};
+    }
+    return forest;
 }
 
 void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline, bool roots) {

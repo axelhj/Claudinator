@@ -4,6 +4,7 @@
 #include "mesh.hpp"
 #include "gen/vegetation.hpp"
 #include "png.hpp"
+#include "tree_trials.hpp"
 #include "vulkan_context.hpp"
 #include <imgui.h>
 #include <filesystem>
@@ -72,7 +73,8 @@ inline std::vector<gen::Plant> grove(int model, int side) {
 }
 }
 
-inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study, gen::TreeLook look) {
+inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study, gen::TreeLook look,
+                      unsigned off, bool shortRange) {
     using namespace tree_lab;
     namespace fs = std::filesystem;
     fs::create_directories(path);
@@ -80,7 +82,9 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     Counter counter;
     Renderer r;
     const auto start = SDL_GetTicks();
-    if (!r.init(shaders, {}, Renderer::kNoCloudShadows,1.f,look)) return false;
+    // Force the complete terrain handoff below the clouds for paired shots.
+    const float range = study=="forest" && shortRange ? .18f : 1.f;
+    if (!r.init(shaders, {}, Renderer::kNoCloudShadows | off,range,look)) return false;
     std::ofstream(fs::path(path)/"startup-ms.txt") << SDL_GetTicks()-start;
     int w,h;
     SDL_GetWindowSizeInPixels(window,&w,&h);
@@ -90,6 +94,8 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     out << "model,lod,angle,count,triangles," << (counter.pipeline ? "invocations" : "samples")
         << ",scene_ms,p90_ms,alpha_ms,shadow_ms\n";
     double t = 0;
+    if (study=="forest" || study=="close")
+        return treeTrials(window,r,path,w,h,study=="forest",floorMesh());
     auto load = [&](int model, int side, bool mature=false) {
         auto plants = grove(model,side);
         if (mature) for (auto& plant:plants) plant.scale = gen::matureScale(plant.model,30.f);

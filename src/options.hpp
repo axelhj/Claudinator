@@ -68,10 +68,10 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance]  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance|forest|close]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,cloud-shadows,forest-shade,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
+    "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -82,6 +82,8 @@ inline std::optional<unsigned> parseDebugOff(std::string_view list) {
         const std::size_t comma = list.find(',');
         const std::string_view item = list.substr(0, comma);
         if (item == "shadows") mask |= Renderer::kNoShadows;
+        else if (item == "tree-close") mask |= Renderer::kNoTreeClose;
+        else if (item == "forest-view") mask |= Renderer::kNoForestView;
         else if (item == "forest-shade") mask |= Renderer::kNoForestShade;
         else if (item == "cloud-shadows") mask |= Renderer::kNoCloudShadows;
         else if (item == "mullions") mask |= Renderer::kNoMullions;
@@ -169,7 +171,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             }
             else if (a == "--tree-study") {
                 o.treeStudy=v;
-                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance";
+                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance" || o.treeStudy=="forest" || o.treeStudy=="close";
             }
             else if (a == "--tree-stage") o.treeStage = v;
             else if (a == "--shot") o.shot = v;

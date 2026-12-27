@@ -75,6 +75,8 @@ vec3 tangentNormal(vec4 detail) {
     return t;
 }
 
+#include "forest_view.glsl"
+
 float treeCanopyBlend(float distanceToCamera) {
     return smoothstep(3250.0 * uDrawDistanceScale, 4200.0 * uDrawDistanceScale, distanceToCamera);
 }
@@ -339,14 +341,19 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                                  
                                                                             
     if (forest > 0.08 && sand < 1.0) {
-        float weight = smoothstep(0.08, 0.62, forest) * (1.0 - sand);
-        float handoff = farTile ? 1.0 : max(uFieldProxyWeight, treeCanopyBlend(length(uCameraPos - pos)));
+        float distanceToEye = length(uCameraPos-pos);
+        float handoff = farTile ? 1.0 : max(uFieldProxyWeight, treeCanopyBlend(distanceToEye));
+        float pooled = max(handoff, smoothstep(1800.,2800.,distanceToEye));
+        if (pooled <= 0.) return t;
         float crowns = mix(0.60 * n1 + 0.40 * n4, meadowPatch, smoothstep(2.0, 14.0, span));
+        float habitat = (1.-sand)*(1.-smoothstep(980.,1260.,h))*smoothstep(.39,.77,geomN.y);
+        if ((uDebugOff & 64u)==0u) {
+            forestView(t, pos, geomN, forest, habitat, handoff, pooled, crowns, n3, n4, span);
+            return t;
+        }
+        // Original fixed canopy colour for matched --off forest-view captures.
+        float weight = smoothstep(0.08, 0.62, forest) * habitat;
         vec3 canopy = mix(vec3(0.032, 0.057, 0.031), vec3(0.074, 0.111, 0.054), crowns);
-        weight *= (1.0 - smoothstep(980.0, 1260.0, h)) * smoothstep(0.39, 0.77, geomN.y);
-        // Filtered forest density replaces the subpixel footprints. Use
-        // existing terrain samples so even distant tiles need no extra draws.
-        float pooled = max(handoff, smoothstep(1800.,2800.,length(uCameraPos-pos)));
         canopy *= uForestTone.rgb;
         weight *= uForestTone.w;
         float shade = (uDebugOff & 32u)==0u ? weight * pooled : 0.;
