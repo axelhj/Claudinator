@@ -73,7 +73,7 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
             for (int j = -65; j < 5; ++j) for (int i = -65; i < 65; ++i) {
                 Rng random(rng::hash(42,0x6A55,i,j));
                 const auto p = glm::dvec2(128.) + gen::kGrassPitch *
-                    (glm::dvec2(i,j) + glm::dvec2(random.uniform(.01f,.99f),random.uniform(.01f,.99f)));
+                    (glm::dvec2(i,j) + glm::dvec2(random.uniform(.1f,.9f),random.uniform(.1f,.9f)));
                 const float patch = float(noise::gradient(42 + 0x6C, p/4.5));
                 if (random.chance(gen::grassCoverage(style, .23f*patch)))
                     plants.push_back(gen::grassPlant(style,random,{float(p.x),20,float(p.y)},patch,int(p.y/4)&1));
@@ -86,6 +86,9 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
             c.place({128,21.42,128});
             c.lookAt({128,20,123.8});
             if (!record(c,name)) return false;
+            c.place({128,23.2,128});
+            c.lookAt({128,20,121});
+            if (!record(c,std::string(name)+"-drive")) return false;
         }
     } else if (study == "forest") {
         load(stands(floor));

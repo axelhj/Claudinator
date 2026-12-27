@@ -353,7 +353,7 @@ void shadeMain() {
         (leaf || skin || fabric || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
     // A cached light-facing crown must not cut a dark plane through its own leaves.
-    if (leaf) shadow = mix(.45,1.,shadow);
+    if (leaf && (vWindowId & 15u) != 11u) shadow = mix(.45,1.,shadow);
     shadow *= road ? 1.0 : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     color *= mix(vec3(1.0), vec3(1.36, 1.28, 1.14), uDaylight.w);

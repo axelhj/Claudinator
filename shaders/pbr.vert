@@ -169,10 +169,13 @@ void main() {
                 return;
             }
         }
-        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
-            axis = normalize((uEye - iPosYaw.xyz - uOffset).zx + vec2(0.0, 1e-6));
-            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
-            color = vec3(1);
+        if (grassCard || (aMaterial == 18u && (aWindowId & 1u) == 0u)) {
+            vec2 eye = (uEye - iPosYaw.xyz - uOffset).zx;
+            axis = dot(eye,eye) > 1e-10 ? normalize(eye) : vec2(1.,0.);
+            if (!grassCard) {
+                vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
+                color = vec3(1);
+            }
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);

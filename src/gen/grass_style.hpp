@@ -23,8 +23,8 @@ inline GrassStyle grassStyle(bool pitch, bool park, bool managed, float dry, flo
 
 inline float grassCoverage(GrassStyle style, float growth) {
     if (style == GrassStyle::Pitch) return .98f;
-    const float base = style == GrassStyle::Tall ? .86f : style == GrassStyle::Dry ? .68f : .76f;
-    return std::clamp(base + growth, .37f, .97f);
+    const float base = style == GrassStyle::Tall ? .96f : style == GrassStyle::Dry ? .89f : .93f;
+    return std::clamp(base + .7f * growth, .70f, .99f);
 }
 
 inline Plant grassPlant(GrassStyle style, Rng& r, glm::vec3 p, float clump, bool lightStripe = false) {

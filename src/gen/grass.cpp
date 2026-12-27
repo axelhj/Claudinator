@@ -112,7 +112,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const std::uint8_t m = mask[std::size_t(int(local.y / block) * kBlocks + int(local.x / block))];
             if (m == 0) continue;
             Rng r(rng::hash(seed, 0x6A55, base.x + i, base.y + j));
-            const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.49f, 0.49f), r.uniform(-0.49f, 0.49f)) * kGrassPitch;
+            const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
             const glm::dvec2 p = origin + q;
             if (onTrail(trail, p, 1.95)) continue;
             float slope = 0.0f;
