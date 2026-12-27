@@ -102,6 +102,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
     if (name == "intercity-road" || name == "intercity-air") return views::intercityRoad(view, game.world.plan(), name == "intercity-air");
     if (name == "country-lane" || name == "forest-flight" || name == "county-village") return views::countryLane(view, game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());
+    if (name == "beach-village") return views::beachVillageView(view, game.world.plan());
     if (name.starts_with("lake-cottage")) return views::lakeCottageView(view, game.world.plan());
     if (name == "lake-country") return views::lakeCountryView(view, game.world.island(), game.world.plan().lake());
     if (name.starts_with("mountain-")) return views::mountainView(view, game.world.island());

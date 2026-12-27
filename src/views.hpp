@@ -148,7 +148,7 @@ constexpr View kViews[] = {
     {"interchange",{}, {},58.f}, {"underpass",{}, {},72.f}, {"motorway-plan", {-3418.f, 141.f, 4519.f}, {-3418.f, 0.f, 4518.f}, 55.f},
     {"motorway-bend", {-3353.f, 20.f, 4523.f}, {-3403.f, 5.f, 4545.f}, 65.f},
     {"motorway-grade", {-3391.f, 24.f, 4530.f}, {-3431.f, 4.f, 4484.f}, 60.f},
-    {"lake-country", {}, {}, 58.0f},
+    {"lake-country", {}, {}, 58.0f}, {"beach-village", {}, {}, 55.0f},
     {"lake-cottage", {}, {}, 49.0f}, {"lake-cottage-high", {}, {}, 55.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},                                                  

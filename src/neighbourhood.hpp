@@ -57,6 +57,7 @@ struct Neighbourhood {
     bool mediterranean = false;
     bool oldTown = false, avenue = false;
     PublicSite site = PublicSite::None;
+    bool seaside = false;
     bool inCentre(glm::dvec2 p, double fringe = 0.0) const {
         return centreReach > 0.0 && glm::length(p - centre) < centreReach + fringe;
     }

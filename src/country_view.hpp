@@ -4,6 +4,24 @@
 #include "gen/cell.hpp"
 
 namespace views {
+inline View beachVillageView(View v, const town::Plan& plan) {
+    const auto& land=plan.island();
+    double best=0.;
+    for (const auto& h:plan.hoods()) {
+        if (!h.seaside) continue;
+        const auto tile=plan.layout(town::layoutAt(h.centre));
+        if (!tile || tile->plots.empty()) continue;
+        const auto coast=h.centre-h.u()*600.;
+        const double score=double(tile->plots.size())+(land.shore(coast)<0. ? 50. : 0.);
+        if (score<=best) continue;
+        best=score;
+        const auto eye=h.centre+h.u()*247.+h.v()*92.;
+        v.pos={float(eye.x),float(land.ground(h.centre)+149.-land.ground(eye)),float(eye.y)};
+        v.target={float(h.centre.x),2.f,float(h.centre.y)};
+    }
+    return best>0. ? v : ridgeCountryView(v,land);
+}
+
 inline View lakeCottageView(View view, const town::Plan& plan) {
     const auto& lake = plan.lake();
     if (!lake) return ridgeCountryView(view,plan.island());
