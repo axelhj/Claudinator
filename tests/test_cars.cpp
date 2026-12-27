@@ -234,6 +234,11 @@ TEST_CASE("parking slots on different decks remain independent") {
     CHECK(cars.drivenId() != first);
     REQUIRE(cars.hidden().size() == 2);
     CHECK(cars.hidden().back().y == doctest::Approx(3.35));
+    cars.leave();
+    cars.update({900.f,0.f,0.f});
+    REQUIRE(cars.hidden().empty());
+    REQUIRE(cars.enter({13.f,0.f,10.f},.4f));
+    CHECK(cars.drivenId() == first);
 }
 
 TEST_CASE("downtown grid streets have visible kerb parking on the wide roads") {

@@ -15,7 +15,8 @@ const crowd::CarInteraction* Play::carAssault() const {
 }
 
 bool Play::toggleCar(float reach) {
-    if (!player_ || down() || boarding()) return false;
+    const bool exitWreck = flying() && planes_.flown()->crashed();
+    if (!player_ || (down() && !exitWreck) || boarding()) return false;
     if (riding_ >= 0) {
         const auto& train = trains_.trains()[std::size_t(riding_)];
         glm::vec3 feet = trains_.door(riding_) + glm::vec3(0.0f, 0.05f, 0.0f);

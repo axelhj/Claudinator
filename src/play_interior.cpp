@@ -44,15 +44,30 @@ bool Play::openInterior(glm::vec2 input) {
             const glm::dvec2 o = grid::cellOrigin(coord);
             for (std::size_t k = 0; k < c.buildings.size(); ++k) {
                 const auto& b = c.buildings[k];
-                if (walking && glm::dot(input, b.forward) > -.2f) continue;
-                if (std::abs(feet.y - b.base) > (b.type == gen::BuildingType::Civic ? 2.0f : 1.6f)) continue;
+                const bool roof = feet.y > b.base + 2.0;
+                if (!roof && walking && glm::dot(input, b.forward) > -.2f) continue;
+                if (feet.y < b.base - 2.) continue;
                 const glm::vec2 right(b.forward.y, -b.forward.x), delta(xz - o - glm::dvec2(b.centre));
                 const float along = glm::dot(right, delta), forward = glm::dot(b.forward, delta);
                 const float reach = b.type == gen::BuildingType::Civic ? 9.5f : 5.5f;
-                if (std::abs(forward - b.footprint.max.y) > reach || along < b.footprint.min.x - 1.0f ||
-                    along > b.footprint.max.x + 1.0f) continue;
+                if (along < b.footprint.min.x - 1.f || along > b.footprint.max.x + 1.f) continue;
+                if (roof ? (forward < b.footprint.min.y-1.f || forward > b.footprint.max.y+1.f)
+                         : std::abs(forward - b.footprint.max.y) > reach) continue;
                 auto p = gen::interiorPlan(b, o);
                 if (!p) continue;
+                if (roof) {
+                    // Open the stairwell before a player arriving from above
+                    // reaches its doorway. The outside collider caps the stairs.
+                    if (!p->roofParapet || !p->stairs || p->floors.empty()) continue;
+                    const auto& top = p->floors.back();
+                    const auto at = p->local(feet);
+                    if (std::abs(at.y-top.top) > .85f || at.x < top.bounds.min.x || at.x > top.bounds.max.x ||
+                        at.z < top.bounds.min.y || at.z > top.bounds.max.y) continue;
+                    const int floor = int(p->floors.size())-1;
+                    find = ActiveInterior{std::move(*p), c.buildingBodies[k], {}, coord, floor};
+                    best = 0.f;
+                    continue;
+                }
                 const glm::vec3 d = p->local(feet) - p->door;
                 const float distance = glm::length(glm::vec2(d.x, d.z));
                 if (d.z < -.2f || std::abs(d.y) > .9f || distance >= best ||
@@ -62,7 +77,7 @@ bool Play::openInterior(glm::vec2 input) {
             }
         }
     if (!find) return false;
-    auto geometry = gen::interiorShell(find->plan);
+    auto geometry = gen::interiorShell(find->plan,find->floor);
     find->bodies = world_.addStatic(geometry.collision);
     for (auto id : find->replaced) world_.bodies().RemoveBody(id);
     interior_ = std::move(find);

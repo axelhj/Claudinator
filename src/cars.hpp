@@ -99,6 +99,7 @@ private:
         gen::Plant plant;                                                                  
         glm::dvec3 slot;               
         JPH::BodyID body;
+        grid::CellCoord cell{};
         bool moved = false;
     };
     struct Driven {
@@ -107,6 +108,8 @@ private:
         glm::vec3 paint;
         std::uint64_t slot;
         std::optional<glm::dvec3> slotPosition;
+        gen::Plant original{};
+        grid::CellCoord cell{};
         float damage = 0.0f, tipped = 0.0f;
         float smoke = -1.0f;                                                
         bool burnt = false;              

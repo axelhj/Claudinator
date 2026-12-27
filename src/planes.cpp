@@ -108,8 +108,8 @@ std::optional<glm::dvec3> Planes::takeCrash() {
     if (flown_ < 0) return std::nullopt;
     Plane& p = planes_[std::size_t(flown_)];
     if (!p.craft->crashed() || p.reported) return std::nullopt;
+    // Report the blast once. The pilot stays seated through the fade.
     p.reported = true;
-    flown_ = -1;
     input_ = {};
     return p.craft->precisePosition();
 }

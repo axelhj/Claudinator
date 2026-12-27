@@ -39,7 +39,7 @@ void Play::hitByCar(const std::vector<traffic::Obstacle>& moving) {
 }
 
 void Play::knockPlayer(glm::vec3 vel) {
-    if (!player_ || !animator_ || !people_ || doll_ || cars_.driving() || boating()) return;
+    if (!player_ || !animator_ || !people_ || doll_ || cars_.driving() || flying() || boating()) return;
     const anim::Rig& rig = people_->rig(0);
     std::vector<glm::mat4> nodes = anim::globals(rig, animator_->pose());
     const glm::mat4 at = glm::rotate(glm::mat4(1.0f), -player_->yaw(), glm::vec3(0, 1, 0));

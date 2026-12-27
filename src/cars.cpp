@@ -61,7 +61,7 @@ void Cars::addCell(const gen::CellColliders& c) {
         b.mUserData = phys::tag::kCar;
         gen::Plant world = plant;
         world.pos = glm::vec3(slot);
-        list.push_back({world, slot, bi.CreateAndAddBody(b, JPH::EActivation::DontActivate)});
+        list.push_back({world, slot, bi.CreateAndAddBody(b, JPH::EActivation::DontActivate), c.cell});
     }
 }
 
@@ -118,7 +118,7 @@ int Cars::promote(Parked p) {
     taken_.insert(slotKey(p.slot));
     driven_.push_back({std::make_unique<phys::Vehicle>(world_, gen::carSpec(p.plant.model),
                                                        glm::dvec3(pos.GetX(), pos.GetY() + 0.1, pos.GetZ()), std::atan2(f.x, f.z)),
-                       p.plant.model, p.plant.tint, slotKey(p.slot), p.slot});
+                       p.plant.model, p.plant.tint, slotKey(p.slot), p.slot, p.plant, p.cell});
     refreshHidden();
     return int(driven_.size()) - 1;
 }
@@ -234,7 +234,18 @@ void Cars::update(glm::vec3 focus) {
             if (!p.moved && bi.IsActive(p.body)) p.moved = changed = true;
     for (std::size_t i = driven_.size(); i-- > 0;) {
         if (int(i) == driving_ || glm::distance(driven_[i].vehicle->position(), focus) < kFarAway) continue;
-        taken_.erase(driven_[i].slot);
+        auto& d = driven_[i];
+        taken_.erase(d.slot);
+        // Returning the parked mesh to a still-resident tile also needs
+        // its selectable physics body. Unloaded tiles rebuild on arrival.
+        if (d.slotPosition && cells_.contains(grid::key(d.cell))) {
+            gen::CellColliders slot;
+            slot.cell = d.cell;
+            const auto o = grid::cellOrigin(d.cell);
+            d.original.pos = glm::vec3(*d.slotPosition - glm::dvec3(o.x,0.,o.y));
+            slot.cars.push_back(d.original);
+            addCell(slot);
+        }
         driven_.erase(driven_.begin() + std::ptrdiff_t(i));
         if (driving_ > int(i)) --driving_;
         changed = true;

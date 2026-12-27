@@ -343,3 +343,18 @@ TEST_CASE("jet air rush brightens and fluctuates near 800 km/h at constant power
     }
     CHECK(rms(fast, audio::kRate, audio::kRate) > 1.25 * rms(slow, audio::kRate, audio::kRate));
 }
+
+TEST_CASE("fighter idle has weight and high speed buffet stays below harsh hiss") {
+    const auto sample = [](bool military, float speed) {
+        audio::JetEngine jet(42, military);
+        jet.set(0.f,speed);
+        return take(jet, 2*audio::kRate);
+    };
+    const auto idle=sample(true,0.f), civil=sample(false,0.f);
+    CHECK(rmsOf(idle)>1.5*rmsOf(civil));
+    auto fast=sample(true,1300.f);
+    const auto level=rmsOf(fast);
+    CHECK(level>rmsOf(idle));
+    for (std::size_t i=fast.size()-1;i>0;--i) fast[i]-=fast[i-1];
+    CHECK(rmsOf(fast)<.55*level);
+}

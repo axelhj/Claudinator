@@ -115,10 +115,11 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     glm::dvec3 at(0.0);
     float rpm = 0.0f, load = 0.0f, range = 300.0f, gain = 0.76f;
     const auto* aircraft = play.plane();
+    if (aircraft && aircraft->crashed()) aircraft = nullptr;
     if (aircraft && (aircraft->craft() == gen::Craft::Fighter || aircraft->craft() == gen::Craft::Jet)) {
         if (pilotEngine_) m.stop(pilotEngine_), pilotEngine_ = 0;
         at = aircraft->worldPoint(aircraft->spec().hullCentre);
-        if (!m.playing(jet_)) jet_ = m.play(std::make_unique<audio::JetEngine>(seed()), at, 1.25f, 850.0f);
+        if (!m.playing(jet_)) jet_ = m.play(std::make_unique<audio::JetEngine>(seed(), aircraft->craft()==gen::Craft::Fighter), at, 1.25f, 850.0f);
         m.move(jet_, at);
         if (auto* engine = as<audio::JetEngine>(m, jet_))
             engine->set(aircraft->throttle(), glm::length(aircraft->velocity()) * 3.6f);

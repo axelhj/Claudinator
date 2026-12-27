@@ -219,9 +219,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
             settledSteps_ = car || plane || boat || riding_ >= 0 || player_->onGround() ? settledSteps_ + 1 : 0;
         }
         if (const auto crash = planes_.takeCrash()) {                                              
-            plane = nullptr;
-            player_->teleport(*crash + glm::dvec3(0.0, 2.0, 0.0));
-            focus = player_->feet();
+            focus = glm::vec3(*crash);
             hurtPlayer(1.0f);
             blasts_.push_back(*crash);
         }
