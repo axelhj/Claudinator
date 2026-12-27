@@ -18,6 +18,7 @@ constexpr float kG = 9.81f;
 constexpr float kAlpha0 = 0.04f, kStall = 0.3f;                                                 
 constexpr float kLiftAt = 0.16f;                                                                        
 constexpr float kRest = 0.35f;                                             
+constexpr float kGearDrag = .15f;
 constexpr float kGearTime = 2.0f;                          
 constexpr float kNoseShare = 0.12f;                                    
 
@@ -99,7 +100,7 @@ void Aircraft::teleport(glm::dvec3 at) {
 }
 
 void Aircraft::toggleGear() {
-    if (wheels_ == 0 && !crashed_ && !heli()) gearDown_ = !gearDown_;
+    if (wheels_ == 0 && !crashed_ && (craft_ == gen::Craft::Jet || craft_ == gen::Craft::Fighter)) gearDown_ = !gearDown_;
 }
 
 void Aircraft::fly(const FlightInput& in, float dt) {
@@ -238,7 +239,10 @@ void Aircraft::aero() {
     const glm::quat q = cur_.rot;
     const glm::vec3 fwd = q * glm::vec3(0, 0, 1), up = q * glm::vec3(0, 1, 0), left = q * glm::vec3(1, 0, 0);
     const float thrust = throttle_ - (wheels_ >= 2 ? reverse_ : 0.0f);
-    glm::vec3 f = fwd * (spec_.accel * m * thrust);
+    // Keep the clean-air drag calibration below. Only forward engine
+    // thrust compensates for the light plane's permanently exposed wheels.
+    const float power = craft_ == gen::Craft::Cessna && thrust > 0 ? 1.f+kGearDrag : 1.f;
+    glm::vec3 f = fwd * (spec_.accel * m * thrust * power);
     const glm::vec3 v = velocity();
     const float speed = glm::length(v);
     if (speed > 1.0f) {
@@ -253,7 +257,7 @@ void Aircraft::aero() {
         const glm::vec3 across = up - vh * glm::dot(up, vh);
         if (glm::length(across) > 1e-3f) f += glm::normalize(across) * lift;
         const float cd = spec_.accel * m / (spec_.vMax * spec_.vMax);
-        const float extra = 4.0f * std::min(a, 0.6f) * std::min(a, 0.6f) + 0.15f * gear_ + (in_.brake && wheels_ == 0 ? 1.5f : 0.0f);
+        const float extra = 4.0f * std::min(a, 0.6f) * std::min(a, 0.6f) + kGearDrag * gear_ + (in_.brake && wheels_ == 0 ? 1.5f : 0.0f);
         const float idle = (1.0f - throttle_) * (1.0f - throttle_);
         f -= vh * (cd * speed * speed * (1.0f + extra + 1.55f * idle) + .073f * idle * m * speed);
         f -= left * std::clamp(kLift * 0.3f * vl.x * speed, -most, most);             

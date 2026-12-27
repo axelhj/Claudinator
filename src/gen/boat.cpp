@@ -1,4 +1,5 @@
 #include "gen/boat.hpp"
+#include "gen/boat_crew.hpp"
 
 #include "mesh.hpp"
 #include "rng.hpp"
@@ -136,15 +137,22 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
         constexpr Surface wood{Material::FloorBoards,{.59f,.31f,.13f}};
         constexpr Surface metal{Material::TrimPaint,{.25f,.31f,.31f}};
         constexpr Surface orange{Material::TrimPaint,{.97f,.28f,.05f}};
+        const bool rowing = kind == BoatKind::Rowboat;
+        const auto hands = crew ? boatCrew(m.vertices(),seat,rowing,seed) : Grips{};
         m.surface = wood;
-        if (kind == BoatKind::Rowboat) {
+        if (rowing) {
             for (float z : {-.34f,.78f}) m.box({0,.42f,z},{.63f,.03f,.14f});
-            for (float x : {-1.f,1.f}) {
+            for (int i=0;i<2;++i) {
+                const float side=i==0?-1.f:1.f;
+                const auto grip = crew ? hands[i] : glm::vec3(side*.1f,.68f,-.15f);
+                const glm::vec3 lock(side*.67f,.51f,grip.z+.08f);
+                const auto shaft = glm::normalize(lock-grip);
+                const auto tip = lock+shaft*(.48f/std::max(.29f,-shaft.y));
                 m.surface = metal;
-                m.box({x*.67f,.46f,0},{.04f,.07f,.04f});
+                m.box(lock-glm::vec3(0,.044f,0),{.04f,.07f,.04f});
+                rod(m.vertices(),grip-shaft*.068f,tip,.023f,wood);
                 m.surface = wood;
-                m.beam({x*.08f,.68f,-.15f},{x*1.9f,.09f,.3f},{0,0,.027f},{0,.027f,0});
-                m.beam({x*1.65f,.17f,.24f},{x*2.08f,.03f,.345f},{0,0,.09f},{0,.02f,0});
+                m.beam(tip-shaft*.32f,tip+shaft*.24f,{0,0,.088f},{0,.018f,0});
             }
         } else {
             const bool barge = kind == BoatKind::Transport;
@@ -157,6 +165,18 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
                 for (float z : {-.85f,.76f})
                     m.box({x*(w-.12f),top-.85f,seat.z+z},{.044f,.85f,.044f});
                 m.box({x*(w-.12f),seat.y-.1f,seat.z},{.05f,.4f,.83f});
+            }
+            if (crew) {
+                const auto centre=(hands[0]+hands[1])*.5f;
+                const auto radius=(hands[0]-hands[1])*.5f;
+                const auto up=glm::normalize(glm::vec3(0,1,.32f))*glm::length(radius);
+                rod(m.vertices(),seat+glm::vec3(0,.23f,.47f),centre,.04f,metal);
+                for (int i=0;i<16;++i) {
+                    const auto rim=[&](float a){return centre+radius*std::cos(a)+up*std::sin(a);};
+                    const auto point=rim(i*.39269908f);
+                    rod(m.vertices(),point,rim((i+1)*.39269908f),.016f,metal);
+                    if (i%4==0) rod(m.vertices(),centre,point,.009f,metal);
+                }
             }
             m.surface = metal;
             m.cylinder({.38f,top,seat.z},.036f,barge?.6f:1.55f,8);
@@ -178,19 +198,6 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
                     for (float z : {-2.15f,-1.53f,-.9f}) m.cylinder({x*1.33f,.34f,z},.13f,.61f,8);
                 }
             }
-        }
-        if (crew) {
-            m.surface = {Material::TrimPaint,{.06f,.11f,.16f}};
-            for (float x : {-1.f,1.f}) m.box(seat+glm::vec3(x*.1f,.055f,.15f),{.089f,.09f,.23f});
-            m.surface = orange;
-            m.box(seat+glm::vec3(0,.36f,0),{.19f,.25f,.126f});
-            for (float x : {-1.f,1.f})
-                m.beam(seat+glm::vec3(x*.21f,.54f,0),seat+glm::vec3(x*.17f,.29f,.34f),{.063f,0,0},{0,.06f,0});
-            m.surface = {Material::TrimPaint,{.7f,.44f,.27f}};
-            m.cylinder(seat+glm::vec3(0,.59f,0),.115f,.225f,9);
-            m.surface = metal;
-            m.cylinder(seat+glm::vec3(0,.79f,0),.13f,.087f,9);
-            m.box(seat+glm::vec3(0,.8f,.12f),{.1f,.012f,.09f});
         }
         return;
     }

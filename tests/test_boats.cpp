@@ -193,7 +193,15 @@ TEST_CASE("broad river traffic, moorings and villages use the actual river cours
         for (int lod : {0,1,2}) {
             std::vector<Vertex> vertices;
             MeshBuilder mesh(vertices);
+            gen::addBoat(mesh,k,3,lod,false,false);
+            const auto aboard = [&](Material m) {
+                return std::any_of(vertices.begin(),vertices.end(),[&](const auto& v){return v.material==std::uint32_t(m);});
+            };
+            CHECK_FALSE(aboard(Material::Skin));
+            vertices.clear();
             gen::addBoat(mesh,k,3,lod,false,true);
+            CHECK(aboard(Material::Skin));
+            CHECK(aboard(Material::Denim));
             CHECK_FALSE(vertices.empty());
             for (const auto& v : vertices) REQUIRE(std::isfinite(glm::length(v.pos)));
         }

@@ -69,14 +69,15 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const auto spec = craftSpec(c);
     const auto eye = spec.eye;
     const float panelZ = eye.z + 0.62f;
-    const float panelWidth = spec.hullHalf.x * 0.63f;
+    const bool twinSeat = c==Craft::Jet || c==Craft::Cessna;
+    const float panelWidth = spec.hullHalf.x * (twinSeat ? .86f : .63f);
     const glm::vec3 brow(panelWidth,eye.y-.165f,panelZ+.09f);
     switch (c) {
         case Craft::Jet: {
             const Canopy canopy{4.36f, 6.40f, kCanopyGlass, detailed, brow};
             tube(out, {{-7.4f, 2.0f, 0.12f, 0.15f}, {-4.8f, 1.85f, 0.6f, 0.65f}, {-2.5f, 1.75f, 0.85f, 0.92f},
                        {4.36f, 1.75f, 0.85f, 0.88f}, {4.48f, 1.75f, 0.84f, 0.9f}, {5.14f, 1.75f, 0.81f, 0.9f},
-                       {6.4f, 1.67f, 0.63f, 0.59f}, {7.1f, 1.6f, 0.45f, 0.42f},
+                       {6.4f, 1.67f, 0.63f, 0.46f}, {7.1f, 1.6f, 0.45f, 0.49f},
                        {7.6f, 1.55f, 0.08f, 0.08f}}, kWhite, 16, &canopy);
             for (int i = 0; i < 7; ++i)
                 for (const float x : {0.83f, -0.83f}) {
@@ -130,8 +131,14 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         default: {
             const Canopy canopy{-0.55f, 1.68f, kCanopyGlass, detailed, brow};
             tube(out, {{-4.6f, 1.65f, 0.08f, 0.1f}, {-2.5f, 1.48f, 0.3f, 0.36f}, {-0.55f, 1.45f, 0.52f, 0.61f},
-                       {0.65f, 1.45f, 0.6f, 0.69f}, {1.68f, 1.36f, 0.6f, 0.43f}, {2.6f, 1.3f, 0.55f, 0.43f},
-                       {3.3f, 1.25f, 0.42f, 0.4f}}, kWhite, 14, &canopy);
+                       {0.65f, 1.45f, 0.6f, 0.69f}, {1.68f, 1.32f, 0.58f, 0.33f}, {1.86f, 1.34f, .575f, .34f},
+                       {2.78f, 1.30f, .545f, .405f}, {3.18f, 1.26f, .49f, .393f},
+                       {3.33f, 1.25f, 0.42f, 0.32f}}, kWhite, 24, &canopy);
+            for (float side : {-1.f,1.f}) {
+                const float x=side*.205f;
+                rod(out,{x,1.66f,1.86f},{x,1.68f,2.78f},.009f,kGrey);
+                rod(out,{x,1.68f,2.78f},{x,1.622f,3.18f},.009f,kGrey);
+            }
             constexpr float tipStart = 5.0f / 5.5f;
             const glm::vec2 tipSection(5.0f, glm::mix(2.2f, 2.25f, tipStart));
             const glm::vec2 tipChord = glm::mix(glm::vec2(0.85f, -0.75f), glm::vec2(0.75f, -0.55f), tipStart);
@@ -150,7 +157,17 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
     const float floor = fighter ? 1.57f : jet ? 1.40f : c == Craft::Heli ? 0.82f : 0.95f;
     const float back = eye.z - (fighter ? .78f : jet ? .48f : .65f);
     const float front = eye.z + (fighter || jet ? 1.28f : 1.12f);
-    const float width = spec.hullHalf.x * (fighter ? .45f : .60f);
+    const float width = twinSeat ? panelWidth : spec.hullHalf.x * (fighter ? .45f : .60f);
+    if (twinSeat && detailed) {
+        // The dashboard ends against the side frames of the windscreen.
+        for (float side : {-1.f,1.f}) {
+            const glm::vec3 foot(side*width,eye.y-.204f,panelZ+.08f);
+            const glm::vec3 top(side*width*.72f,eye.y+.23f,eye.z+.34f);
+            rod(out,foot,top,.033f,kDark);
+            rod(out,foot+glm::vec3(0,0,.026f),top+glm::vec3(0,0,.026f),.031f,kGrey);
+            rod(out,foot,{side*width,eye.y-.235f,back},.031f,kDark);
+        }
+    }
     cockpit.surface = {Material::Cloth, {0.24f, 0.25f, 0.26f}};
     cockpit.box({0, floor, (front + back) * .5f}, {width, .045f, (front - back) * .5f});
     cockpit.surface = kDark;
@@ -179,14 +196,20 @@ std::vector<Vertex> craftBody(Craft c, bool detailed) {
         cockpit.box({eye.x, floor + .38f, panelZ - .27f}, {.028f, .18f, .028f});
         cockpit.box({eye.x, floor + .56f, panelZ - .31f}, {.13f, .027f, .025f});
         cockpit.surface = {Material::Lamp, {.14f, .29f, .20f}};
-        cockpit.box({eye.x, eye.y - .28f, panelZ - .123f}, {.055f, .041f, .004f});
+        const float screenX = twinSeat ? eye.x-.315f : eye.x;
+        cockpit.box({screenX, eye.y - .28f, panelZ - .123f}, {.062f, .048f, .004f});
+        if (twinSeat) {
+            cockpit.surface = {Material::Lamp,{.35f,.86f,.69f}};
+            for (int i=0;i<5;++i)
+                cockpit.box({screenX-.012f,eye.y-.25f-.014f*i,panelZ-.129f},{.025f+.004f*i,.002f,.001f});
+        }
     }
     cockpit.surface = kDark;
     cockpit.box({0.0f, eye.y - 0.29f, panelZ}, {panelWidth, 0.13f, 0.12f});
     cockpit.surface = {Material::TrimPaint, {0.15f, 0.16f, 0.17f}};
     cockpit.box({0.0f, eye.y - 0.175f, panelZ - 0.018f}, {panelWidth, 0.016f, 0.134f});
     for (int i = -1; i <= 1; ++i) {
-        const glm::vec3 centre(eye.x * 0.5f + float(i) * 0.095f, eye.y - 0.25f, panelZ - 0.124f);
+        const glm::vec3 centre(eye.x * (twinSeat ? 1.f : .5f) + float(i) * 0.095f, eye.y - 0.25f, panelZ - 0.124f);
         const auto point = [centre](float angle, float radius) {
             return centre + glm::vec3(std::cos(angle), std::sin(angle), 0.0f) * radius;
         };

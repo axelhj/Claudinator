@@ -103,6 +103,9 @@ endfunction()
 
 # Seeded planning and content generation, with GLM as its only dependency.
 add_library(town_generation STATIC
+    src/anim/rig.cpp
+    src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
+    src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp
     src/city_plan.cpp src/scene.cpp src/mesh.cpp src/world_far.cpp src/terrain.cpp src/terrain_massif.cpp src/watershed.cpp src/neighbourhood.cpp
     src/roads.cpp src/road_links.cpp src/river_bridges.cpp src/highway.cpp src/grade.cpp src/streets.cpp
     src/plots.cpp src/parking_sites.cpp src/fields.cpp src/tracks.cpp src/wild.cpp
@@ -138,9 +141,8 @@ add_library(townlib STATIC
     src/crowd/sidewalks.cpp src/crowd/walker.cpp src/crowd/crowd.cpp src/crowd/hostility.cpp src/play.cpp
     src/play_board.cpp src/play_population.cpp src/aircraft.cpp src/planes.cpp src/trains.cpp
     src/play_hits.cpp src/play_health.cpp src/play_interior.cpp src/play_weapons.cpp src/weapons.cpp src/gen/weapon.cpp
-    src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp src/anim/rig.cpp
-    src/anim/animator.cpp src/anim/human.cpp src/anim/human_clips.cpp src/anim/human_seated.cpp src/anim/skin_builder.cpp
-    src/anim/human_mesh.cpp src/anim/human_head.cpp src/anim/human_hair.cpp src/anim/look.cpp src/people.cpp
+    src/crash.cpp src/fences.cpp src/bushes.cpp src/fx/particles.cpp
+    src/anim/animator.cpp src/people.cpp
     src/ragdoll.cpp src/missions/mission.cpp src/missions/generate.cpp src/missions/progress.cpp src/missions/director.cpp
     src/missions/givers.cpp src/audio/babble.cpp src/audio/mixer.cpp src/audio/effects.cpp src/audio/ambience.cpp)
 target_link_libraries(townlib PUBLIC town_stream Jolt)

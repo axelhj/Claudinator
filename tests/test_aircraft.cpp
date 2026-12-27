@@ -63,7 +63,7 @@ TEST_CASE("aircraft meshes: valid, a body, gear, a propeller on the Cessna only"
 TEST_CASE("aircraft: an exposed tyre can deflate and retracted tyres are out of the way") {
     phys::World world;
     const auto& island = plan42().island();
-    phys::Aircraft a(world, gen::Craft::Cessna, island, {0.0, 1300.0, 0.0}, 0.0f);
+    phys::Aircraft a(world, gen::Craft::Jet, island, {0.0, 1300.0, 0.0}, 0.0f);
     const auto tyre = gen::craftWheel(a.spec(), 1);
     const auto axle = glm::vec3(a.worldPoint(tyre.axle()));
     const glm::vec3 from = axle + glm::vec3(3.0f, tyre.radius * .8f, 0);
@@ -124,7 +124,8 @@ TEST_CASE("flying: rests on its gear, takes off within the runway, climbs, nears
         in.pitch = 0.0f;
         CHECK(run(world, a, in, 4.0f));
         CHECK(a.altitude() > 30.0f);
-        CHECK(a.gear() < 0.01f);
+        if (c == gen::Craft::Cessna) CHECK(a.gear()==1.f);
+        else CHECK(a.gear() < 0.01f);
         for (int i = 0; i < 300 * 4 && a.position().y < float(base.height) + 1500.0f; ++i) {
             in.pitch = std::clamp((0.2f - a.forward().y) * 8.0f, -1.0f, 1.0f);
             if (!run(world, a, in, 0.25f)) break;
