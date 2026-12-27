@@ -379,3 +379,17 @@ TEST_CASE("an armed pedestrian draws, pursues, fires and gives up when far away"
     crowd.update({125, 0, 0}, {}, {}, loaded, {}, 1.0f / 60.0f, true);
     CHECK(crowd.hostiles() == 0);
 }
+
+TEST_CASE("promenade: shopping walks are connected to the public sidewalk") {
+    const auto& g=walks42();
+    const auto& plots=plan42().plots();
+    const auto n=std::count_if(plots.begin(),plots.end(),[](auto& p){return p.site==town::PublicSite::Paseo;});
+    MESSAGE(g.promenades.size()," shopping loops across ",n," streets");
+    REQUIRE_FALSE(g.promenades.empty());
+    for(int id:g.promenades) {
+        const auto& l=g.lanes[id];
+        CHECK(l.length()>55.);
+        CHECK_FALSE(l.next.empty());
+        CHECK(l.pts.front()==l.pts.back());
+    }
+}

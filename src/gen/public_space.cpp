@@ -1,4 +1,5 @@
 #include "gen/public_space.hpp"
+#include "gen/boutiques.hpp"
 #include "gen/interior.hpp"
 #include "gen/shopfront.hpp"
 #include "gen/road_mesh.hpp"
@@ -278,10 +279,26 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
                 }
             }
         }
+        if(p.site==Site::Paseo) {
+            boutiques(m,p,half,lod,height);
+            if(p.seed%3!=1) {
+                const auto mark=m.size();
+                const float z=-half.y+4.8f;
+                fountain(m,height(0,z),lod);
+                for(auto i=mark;i<m.size();++i) m.vertices()[i].pos.z+=z;
+            }
+            if(lod<2) for(float s:{-1.f,1.f}) for(float x=-half.x+9;x<half.x-4;x+=18) {
+                if(std::abs(x)<6.f) continue;
+                const float z=s*4.64f,y=height(x,z);
+                m.surface=stone; m.box({x,y+.16f,z},{2.25f,.31f,.42f});
+                m.surface={Material::Hedge,{.32f,.46f,.19f}}; m.box({x,y+.72f,z},{2.11f,.36f,.36f});
+            }
+        }
         if (p.site==Site::Paseo && lod<2)
             for (float s : {-1.f,1.f}) {
-                const float z=s*(half.y-6.1f);
+                const float z=s*5.45f;
                 for (float x=-half.x+12;x<half.x-6;x+=24) {
+                    if(std::abs(x)<4.f) continue;
                     const float y=height(x,z);
                     m.surface=iron;
                     m.cylinder({x,y-.22f,z},.052f,4.7f,7);
@@ -295,7 +312,7 @@ void addPublicSpace(MeshBuilder& m,const terrain::Island& land,const town::Plot&
                         m.cylinder({x+dx,y+4.48f,z+dz},.009f,.36f,4);
                 }
             }
-        if (lod<2) for (float s : {-1.f,1.f}) {
+        if (lod<2 && p.site!=Site::Paseo) for (float s : {-1.f,1.f}) {
             const float z=s*(p.site==Site::Garden ? 2.f : half.y-4.4f);
             for (float x=-half.x+8.f;x<half.x-4.f;x+=9.f) {
                 if (std::abs(x)<3) continue;

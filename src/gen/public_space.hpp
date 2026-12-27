@@ -30,10 +30,13 @@ void plantPublicSpace(Context& c,const town::Plot& p) {
                 if (c.bushes) plant(Model::BushB,u+1,v+1,1.3f);
             }
     } else if (p.site==Site::Paseo || p.site==Site::Plaza) {
-        const double edge=h.y-3.;
+        const double edge=p.site==Site::Paseo?4.6:h.y-3.;
         for (double z : {-edge,edge}) for (double x=-h.x+4.;x<=h.x-3.;x+=9.) {
             if (std::abs(x)<3.) continue;
-            plant(p.site==Site::Paseo ? Model::PalmA : Model::BroadleafA,x,z,.88f);
+            const bool paseo=p.site==Site::Paseo;
+            if(paseo && std::abs(x)<6.) continue;
+            const bool palms=paseo && (town::mediterraneanSun(c.plan,p.centre)>.5f || c.plan.island().shore(p.centre)<1550.);
+            plant(palms ? Model::PalmA : Model::BroadleafA,x,z,paseo?.64f:.88f);
             if (c.bushes) plant(Model::BushC,x+1.,z,.85f);
         }
     }

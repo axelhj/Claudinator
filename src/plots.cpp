@@ -359,7 +359,7 @@ std::vector<Plot> buildPlots(const terrain::Island& island, const std::vector<Ne
         double bn = 1e18, bf = -1.0;
         for (std::size_t i = 0; i < out.size(); ++i) {
             const Plot& p = out[i];
-            if (p.hood != int(h) || p.square || p.civic || p.zone != nb.zone || p.size.x < 20.0 || p.size.y < 28.0) continue;
+            if (p.hood != int(h) || p.site!=PublicSite::None || p.square || p.civic || p.zone != nb.zone || p.size.x < 20.0 || p.size.y < 28.0) continue;
             if (sq != out.end()) {
                 if (const double d = glm::length(p.centre - sq->centre); d < bn) bn = d, nearest = i;
             }

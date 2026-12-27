@@ -250,17 +250,31 @@ void Crowd::populate(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
             b += busy_(glm::dvec2(player.x + d.x, player.z + d.y)) * 0.2f;
         want = target(b);
     }
+    for(int id:walks_->promenades)
+        if(glm::distance(walks_->lanes[id].pts.front(),glm::dvec2(player.x,player.z))<105.) {
+            want=kWalkers;
+            break;
+        }
     for (int i = 0; i < budget && int(people_.size()) < want; ++i) spawn(player, loaded, view);
 }
 
 void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loaded, const SpawnView* view) {
     Rng r(rng::hash(seed_, 0x9ED, std::int64_t(spawned_++)));
     const grid::CellCoord centre = grid::cellAt(player.x, player.z);
+    int shop=-1;
+    double near=114.;
+    const glm::dvec2 here(player.x,player.z);
+    for(const int id:walks_->promenades) {
+        const auto& lane=walks_->lanes[id];
+        const double d=glm::distance(lane.point(lane.length()*.45),here)+r.uniform(0,30);
+        if(d<near) near=d,shop=id;
+    }
     for (int tries = 0; tries < 6; ++tries) {
         const grid::CellCoord cell{centre.x + r.range(-1, 1), centre.z + r.range(-1, 1)};
         const auto it = walks_->byCell.find(grid::key(cell));
-        if (it == walks_->byCell.end() || it->second.empty()) continue;
-        const int lane = it->second[r.below(std::uint32_t(it->second.size()))];
+        const bool strolling=shop>=0 && tries<3 && r.chance(.77f);
+        if (!strolling && (it == walks_->byCell.end() || it->second.empty())) continue;
+        const int lane = strolling ? shop : it->second[r.below(std::uint32_t(it->second.size()))];
         const traffic::Lane& l = walks_->lanes[std::size_t(lane)];
         if (l.length() < 4.0) continue;
         const double s = double(r.uniform(1.0f, float(l.length()) - 1.0f));
@@ -268,9 +282,9 @@ void Crowd::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loade
         const float dist = glm::distance(glm::vec2(p), glm::vec2(player.x, player.z));
         const float minimum = view && view->unrestricted() ? 6.0f : kSpawnNear;
         if (dist < minimum || dist > kSpawnFar || !loaded(p)) continue;
-        if (busy_ && r.uniform() > busy_(p)) continue;                          
+        if (!strolling && busy_ && r.uniform() > busy_(p)) continue;
         bool clear = true;
-        for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > 3.0f;
+        for (const Person& o : people_) clear = clear && glm::distance(o.walker.pos(), glm::vec2(p)) > (strolling?1.95f:3.f);
         if (!clear) continue;
         const auto h = walks_->height(lane, p);                                     
         const float y = h ? world_.groundBelow(float(p.x), float(p.y), float(*h) + 3.0f, float(*h) - 5.0f)

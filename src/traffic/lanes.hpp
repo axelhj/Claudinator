@@ -44,6 +44,7 @@ struct Node {
 struct Lanes {
     std::vector<Lane> lanes;
     std::vector<Node> nodes;
+    std::vector<int> promenades;
     std::unordered_map<std::uint64_t, std::vector<int>> byCell;                            
     std::unordered_map<std::uint64_t, int> cars;                                             
     const town::Plan* plan = nullptr;                                                        

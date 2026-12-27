@@ -24,6 +24,8 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
             for (const auto& ref : view.plots) {
                 const auto& plot = *ref.plot;
                 downtown_ = downtown_ || plot.zone == grid::Zone::Downtown;
+                if (plot.site==town::PublicSite::Paseo || plot.site==town::PublicSite::Plaza)
+                    squares_.push_back(&plot);
                 if (isPark(plot)) parks_.push_back(&plot);
                 if (plot.parking != town::ParkingUse::None) parking_.push_back(&plot);
             }
@@ -52,7 +54,16 @@ bool CityGround::parkPlot(glm::dvec2 p) const {
     return false;
 }
 
+bool CityGround::pavedSquare(glm::dvec2 p,double margin) const {
+    for(const auto* plot:squares_) {
+        const auto d=p-plot->centre,h=plot->size*.5+margin;
+        if(std::abs(glm::dot(d,plot->right()))<=h.x && std::abs(glm::dot(d,plot->front))<=h.y) return true;
+    }
+    return false;
+}
+
 float CityGround::paved(glm::dvec2 p) const {
+    if(pavedSquare(p)) return 1.f;
     const float park = plan_.parkCoverage(p);
     if (park > 0.99f || plan_.waterReserved(p, 18.0)) return 0.0f;
     for (const auto* lot : parking_) {

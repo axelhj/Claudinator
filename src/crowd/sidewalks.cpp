@@ -50,14 +50,15 @@ int addLink(traffic::Lanes& out, glm::dvec2 a, glm::dvec2 b, int to) {
                                                                                              
 void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadView* view) {
     std::vector<town::Plot> squares;
-    for (const auto& plot : plan.plots()) if (plot.square) squares.push_back(plot);
+    for (const auto& plot : plan.plots()) if (plot.square || plot.site==town::PublicSite::Paseo) squares.push_back(plot);
 
     if (view) {
         std::set<std::pair<int,int>> seen;
         for (const auto& ref : view->roads) {
             if (ref.road->hood<=0 || ref.road->pts.empty()) continue;
             const auto p=ref.road->pts.front();
-            if (town::mediterraneanSun(plan,p)<.5f) continue;
+            if(town::mediterraneanSun(plan,p)<.5f && plan.metro().district(p)!=town::District::Downtown &&
+               plan.island().shore(p)>3000.) continue;
             const auto cell=town::layoutAt(p);
             if (!seen.emplace(cell.x,cell.y).second) continue;
             if (const auto tile=plan.layout(cell))
@@ -78,7 +79,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
                 for (const int li : it->second) {
                     const traffic::Lane& lane = out.lanes[std::size_t(li)];
                     if (lane.link || std::any_of(at.begin(), at.end(), [&](const auto& a) { return a.first == li; })) continue;
-                    double best = plot.square ? 6.0 : 3.2, bestS = -1.0;
+                    double best = plot.square || plot.site==town::PublicSite::Paseo ? 6.0 : 3.2, bestS = -1.0;
                     for (double s = 0.0; s < lane.length(); s += 0.25)
                         if (const double d = glm::length(lane.point(s) - entry); d < best) best = d, bestS = s;
                     if (bestS > 1.0 && bestS < lane.length() - 1.0) at.push_back({li, bestS});
@@ -121,6 +122,7 @@ void squareLoops(const town::Plan& plan, traffic::Lanes& out,const town::RoadVie
             out.lanes.push_back(std::move(w));
             loops.push_back(int(out.lanes.size()) - 1);
             index(out, loops.back());
+            if(plot.site==town::PublicSite::Paseo) out.promenades.push_back(loops.back());
         }
         for (std::size_t k = 0; k < at.size(); ++k) {
             const int on = addLink(out, splits[k], splits[k], onward[k]);

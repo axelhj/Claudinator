@@ -2,6 +2,8 @@
 #include "gen/car_study.hpp"
 #include "study_capture.hpp"
 #include "gen/interior.hpp"
+#include "gen/forecourt.hpp"
+#include "gen/public_space.hpp"
 
 namespace vehicle_lab {
 
@@ -15,17 +17,17 @@ inline Camera view(glm::vec3 eye, glm::vec3 target, float fov) {
     return camera;
 }
 
-inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool river=false) {
+inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool river=false, bool site=false) {
     MeshBuilder m(model);
     m.surface = {river ? Material::LakeWater : Material::Concrete,{.58f,.61f,.63f}};
-    m.box({0,-.085f,0},{105,.085f,105},kTop);
+    m.box({0,site?-.27f:-.085f,0},{105,.085f,105},kTop);
     if (river) {
         for (auto& v : model) {
             v.uv = {2.f,1.f};
             v.normal = {.125f,1.f,0.f};
             v.color = glm::vec3(1);
         }
-    } else {
+    } else if(!site) {
         m.surface={Material::TrimPaint,{.21f,.225f,.235f}};
         for (int k=-9;k<=9;++k) {
             m.box({k*4.f+2.f,.001f,0},{.006f,.001f,45},kTop);
@@ -34,8 +36,8 @@ inline void platform(StudyCapture& lab, std::vector<Vertex> model = {}, bool riv
     }
     for (float side : {-1.f,1.f}) {
         m.surface={Material::Concrete,{.83f,.81f,.74f}};
-        m.box({0,.16f,side*27.f},{45,.28f,.48f});
-        m.box({side*27.f,.16f,0},{.48f,.28f,27.f});
+        if(!site) m.box({0,.16f,side*27.f},{45,.28f,.48f});
+        if(!site) m.box({side*27.f,.16f,0},{.48f,.28f,27.f});
         for (int i=0;i<18;++i) {
             m.surface={Material::TrimPaint,{.48f,.53f,.59f}};
             const float h = 2.f+2.7f*std::sin(float(i*13))+.33f*(i%7);
@@ -125,6 +127,8 @@ inline bool streetscape(StudyCapture& lab) {
             const auto z=bounds.max.y;
             const auto c=view({6,1.63f,z+8.f},{0,2.52f,z-2.f},52);
             if (!lab.capture(c,"tower-closed",lab.now)) return false;
+            lab.renderer.setInterior(&*plan,-1,.5f);
+            if (!lab.capture(c,"tower-mid",lab.now)) return false;
             lab.renderer.setInterior(&*plan,-1,1.f);
             if (!lab.capture(c,"tower-open",lab.now)) return false;
             lab.renderer.setInterior(nullptr,0);
@@ -141,6 +145,30 @@ inline bool streetscape(StudyCapture& lab) {
     }
     for (int i=0;i<5;++i)
         if (!sample(i%2?Type::Victorian:Type::Villa,41+i,"home-"+std::to_string(i))) return false;
+    {
+        town::Plot walk;
+        walk.centre={0,0}; walk.size={108,36}; walk.site=town::PublicSite::Paseo; walk.seed=42;
+        terrain::Island flat(42);
+        flat.setGroundProfile([](std::uint64_t,glm::dvec2) { return 0.; });
+        std::vector<Vertex> street;
+        MeshBuilder m(street);
+        gen::addPublicSpace(m,flat,walk,{},0);
+        platform(lab,std::move(street),false,true);
+        if(!lab.capture(view({-45,2,1},{-5,2.5f,-3},74),"promenade",lab.now)) return false;
+        if(!lab.capture(view({-7,1.7f,-3},{2,2.4f,-12},76),"fountain",lab.now)) return false;
+    }
+    gen::Placement stop;
+    stop.fuel=stop.services=true; stop.footing=-.6f;
+    std::vector<Vertex> v;
+    MeshBuilder m(v);
+    gen::drawForecourt(m,stop,0);
+    for(float x:{-16.f,-12.8f,-2.f,7.f,15.f,22.f}) {
+        auto car=gen::plantMesh(gen::Model::Sedan,0);
+        for(auto& q:car) { q.pos+=glm::vec3(x,0,x<0?8.f:-5.f); v.push_back(q); }
+    }
+    platform(lab,std::move(v),false,true);
+    if(!lab.capture(view({12,29,76},{0,1,1},43),"road-stop",lab.now)) return false;
+    if(!lab.capture(view({22,1.8f,2},{24,2.4f,-13},65),"diner",lab.now)) return false;
     return sample(Type::HighRise,47,"tower");
 }
 
