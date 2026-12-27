@@ -182,8 +182,10 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     vec2 warp = vec2(n3, n4) * 0.76;
     float c7 = luma(texture(uAlbedo, vec3(turn7 * world / 7.1 + warp, 0.0)).rgb) / mean;
     float c23 = luma(texture(uAlbedo, vec3(turn23 * world / 23.0 - warp.yx, 0.0)).rgb) / mean;
-    grass *= pow(c7, 0.85 * faded) * pow(c23, 0.65 * faded7);
-    grass *= 1.0 + m * (0.08 + 0.1 * faded) * (1.-.67*mountain);
+    // These bands share the same grass texture and several noise octaves.
+    // Budget their contrast together so coincident troughs cannot turn black.
+    float grassDetail = .40*faded*(c7-1.) + .22*faded7*(c23-1.);
+    grassDetail += .075*m*(1.-.67*mountain);
     grass = mix(grass, luma(grass)*vec3(.92,1.05,.75), .32*mountain);
                                                                             
                                                                              
@@ -217,15 +219,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     grass = mix(grass, aerialPark, park * smoothstep(5.0, 40.0, span));
     float bare = (1.-.8*mountain) * smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
-    // Replace fading blades with a softly backlit nap. Reuse filtered
-    // world-space tufts and tussocks so the finest pattern dies out first.
+    // Match the horizontal blade fade in pbr.vert. Keep the fine tip
+    // texture, without casting broad dark patches as the camera moves.
     vec3 toEye = uCameraPos - pos;
-    float nap = smoothstep(31.,49.,length(toEye.xz)) * (1.-smoothstep(2.,11.,noiseSpan))
+    float nap = smoothstep(32.,49.,length(toEye.xz)) * (1.-smoothstep(2.,11.,noiseSpan))
               * (1.-smoothstep(.04,.48,abs(paved))) * (1.-smoothstep(.09,.26,slope))
               * (1.-smoothstep(950.,1150.,h));
     float graze = 1.-clamp(dot(geomN,normalize(toEye+vec3(0.,.001,0.))),0.,1.);
-    float tips = .46*(tufts-.5) + .47*(n2-.5) + .36*(tussock-.5);
-    grass *= 1. + nap*(tips*(.61+.39*graze) + .13*graze*graze - .058);
+    grassDetail += nap*(.095*(tufts-.5) + .035*graze*graze);
+    grass *= 1. + grassDetail/(1. + 4.*abs(grassDetail));
     grass = mix(grass, earth, bare * (1.0 - park));
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 
