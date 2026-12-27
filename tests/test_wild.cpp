@@ -253,3 +253,35 @@ TEST_CASE("park pitches have a clear apron, mown grass and no trees" * doctest::
     MESSAGE(sites << " marked pitches");
     CHECK(sites > 0);
 }
+
+TEST_CASE("generated high forest favours pine and low farm groves favour hardwoods" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    for (bool mountain : {false,true}) {
+        int trees = 0, pine = 0, cells = 0, scrub = 0;
+        const double step = mountain ? 1100. : 260.;
+        const auto centre = mountain ? plan.island().mainCentre() : grid::kTownCentre;
+        for (int j=-28; j<=28 && cells<12; ++j) for (int i=-28; i<=28 && cells<12; ++i) {
+            const auto p = centre + glm::dvec2(i,j) * step;
+            if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) continue;
+            const double h = plan.island().ground(p);
+            if (mountain ? (h < 220. || h > 490.) : (h < 4. || h > 65. || plan.land(p).cultivation < .38))
+                continue;
+            if (gen::forestDensity(plan,p) < .15f) continue;
+            std::vector<gen::Plant> plants;
+            gen::addForest(plants,plan,grid::cellAt(p.x,p.y),1);
+            ++cells;
+            for (const auto& t : plants) {
+                if (int(t.model) < gen::kFirstBush) {
+                    ++trees;
+                    pine += gen::isPineModel(t.model);
+                } else if (t.scale > 1.65f) ++scrub;
+            }
+        }
+        MESSAGE(mountain << " mountain, " << cells << " cells, " << trees << " trees, " << pine << " pine, " << scrub << " large shrubs");
+        CHECK(trees > 100);
+        if (mountain) {
+            CHECK(pine > .67 * trees);
+            CHECK(scrub > 0);
+        } else CHECK(pine < .24 * trees);
+    }
+}

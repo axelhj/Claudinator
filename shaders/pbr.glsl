@@ -180,9 +180,8 @@ void shadeMain() {
     if (uFadeMode == 6) {
         fragmentPhase = 2;
         fragmentAlpha = rootShadow(vWorldPos,vUv,vColor);
-        // The alpha pass keeps one fragment per phase using reversed depth.
-        // Keep the strongest footprint, even if a nearer fringe overlaps it.
-        // Occupied geometry is still tested against the original quad depth.
+        // Reversed depth keeps the darkest overlapping footprint. Test
+        // occupied geometry with the original quad depth in rootShadow.
         gl_FragDepth=fragmentAlpha*1.e-9;
         oColor = vec4(0.,0.,0.,1.);
         return;
