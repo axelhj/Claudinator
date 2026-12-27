@@ -141,7 +141,7 @@ inline std::vector<glm::dvec2> distributeSettlementAnchors(const terrain::Island
 }
 
 inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neighbourhood>& hoods,
-                               std::vector<Town>& towns, glm::dvec2 anchor, glm::dvec2 site) {
+                               std::vector<Town>& towns, glm::dvec2 anchor, glm::dvec2 site, bool bank = false) {
     const auto& land = plan.island();
     const auto clear = [&](glm::dvec2 p, double margin) { return continentalRoadClear(plan, p, margin); };
     const int hood = int(hoods.size()), town = int(towns.size());
@@ -151,7 +151,7 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     Neighbourhood neighbourhood;
     neighbourhood.centre = site;
     neighbourhood.zone = grid::Zone::Residential;
-    neighbourhood.reach = random.uniform(270.0f, 406.0f);
+    neighbourhood.reach = bank ? 218. : random.uniform(270.0f, 406.0f);
     neighbourhood.angle = std::atan2(anchor.y - site.y, anchor.x - site.x);
     neighbourhood.density = 0.76;
     neighbourhood.town = town;
@@ -170,11 +170,62 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     village.hoods = 1;
     village.continental = true;
     village.village = true;
-    village.population = random.range(200, 1400);
+    village.population = bank ? random.range(110, 340) : random.range(200, 1400);
     towns.push_back(std::move(village));
     net.roads.push_back({RoadKind::Arterial, kCountryWidth, 0.0, -1, false, std::move(spur), 0, town});
     net.roads.back().continental = true;
     return true;
+}
+
+inline void addRiverVillages(const Plan& plan, RoadNet& net, std::vector<Neighbourhood>& hoods,
+                             std::vector<Town>& towns) {
+    if (net.roads.empty()) return;
+    RoadComponents network(net);
+    const auto mainland = mainlandBackbone(net, network);
+    const auto& land = plan.island();
+    std::vector<glm::dvec2> links;
+    for (std::size_t i = 0; i < net.roads.size(); ++i) {
+        const auto& r = net.roads[i];
+        if ((r.kind != RoadKind::Arterial && r.kind != RoadKind::Collector) || r.hood >= 0 ||
+            (network.root(i) != mainland && network.root(i) != network.root(0))) continue;
+        for (auto p : r.pts)
+            if (links.empty() || glm::distance(links.back(), p) > 360.) links.push_back(p);
+    }
+    int added = 0, attempts = 0;
+    for (const auto& r : land.watershed().reaches()) {
+        if (r.kind != terrain::Watercourse::River || r.from.halfWidth < 12. || r.id % 2) continue;
+        const auto axis = glm::normalize(r.to.position - r.from.position);
+        for (double side : {-1., 1.}) {
+            const auto p = r.from.position + glm::dvec2(axis.y, -axis.x) * (side * (r.from.halfWidth + 335.));
+            const auto cell = layoutAt(p);
+            const auto offset = glm::abs(layoutCentre(cell) - p);
+            if (std::max(offset.x, offset.y) > kLayoutSize * .5 - 315. || plan.metro().tile(cell) ||
+                !continentalRoadClear(plan,p,285.) || land.massif().reserves(p,380.) || slopeAt(land,p) > .09 ||
+                std::any_of(hoods.begin(), hoods.end(), [&](const auto& h) {
+                    return glm::distance(p,h.centre) < h.reach + 2030.;
+                })) continue;
+            bool clear = true;
+            for (int k = 0; k < 12; ++k) {
+                const double a = k * std::numbers::pi / 6.;
+                if (!continentalRoadClear(plan,p + glm::dvec2(std::cos(a),std::sin(a))*236.,55.)) clear = false;
+            }
+            if (!clear) continue;
+            double best = 12500.;
+            glm::dvec2 anchor{};
+            for (auto q : links) {
+                const double d = glm::distance(q,p);
+                if (d >= best || d < 470. || glm::dot(q-r.from.position,p-r.from.position) < 0.) continue;
+                best = d;
+                anchor = q;
+            }
+            if (best >= 12500.) continue;
+            if (++attempts > 210) return;
+            if (connectVillageSite(plan,net,hoods,towns,anchor,p,true)) {
+                if (++added >= 16) return;
+                break;
+            }
+        }
+    }
 }
 
 inline void addAirportVillages(const Plan& plan, RoadNet& net, std::vector<Neighbourhood>& hoods,

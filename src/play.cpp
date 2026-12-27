@@ -317,7 +317,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
         const auto size = gen::boatSize(boat->kind());
         body = boat->body(alpha), half = {size.beam * 0.5f, 0.9f, size.length * 0.5f}, velocity = boat->velocity();
         body[3] = glm::vec4(glm::vec3(boat->precisePosition(alpha) - followOrigin_), 1.0f);
-        eye = glm::vec3(0, 1.65f, -0.5f);
+        eye = boat->kind() >= gen::BoatKind::Fishing ? gen::helm(boat->kind()) + glm::vec3(0,.69f,.12f) : glm::vec3(0, 1.65f, -0.5f);
     } else if (riding_ >= 0) {
         const Trains::Train& t = trains_.trains()[std::size_t(riding_)];
         const Trains::Pose p = trains_.car(t, 0);

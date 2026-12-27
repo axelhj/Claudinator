@@ -40,6 +40,7 @@ private:
     phys::World& world_;
     const town::Plan& plan_;
     Shipping shipping_;
+    std::vector<BoatRoute> river_;
     std::vector<Slot> slots_;
     phys::Boat* driven_ = nullptr;
     std::vector<BoatWake> wake_;

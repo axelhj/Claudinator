@@ -15,7 +15,12 @@
 namespace phys {
 namespace {
 
-float mass(gen::BoatKind kind) { return kind == gen::BoatKind::Sail ? 2200.0f : 1250.0f; }
+float mass(gen::BoatKind kind) {
+    if (kind == gen::BoatKind::Rowboat) return 210.f;
+    if (kind == gen::BoatKind::Transport) return 6200.f;
+    if (kind == gen::BoatKind::Fishing) return 1920.f;
+    return kind == gen::BoatKind::Sail ? 2200.0f : 1250.0f;
+}
 
 }              
 
@@ -99,7 +104,7 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float spring = weight / (4.0f * rest);
     const float damper = mass(kind_) * 1.65f;
     const float brake = input.brake || input.handbrake ? 1.4f : 0.0f;
-    motorThrottle_ = kind_ == gen::BoatKind::Motor && brake == 0.0f ? std::clamp(input.throttle, -0.32f, 1.0f) : 0.0f;
+    motorThrottle_ = gen::powered(kind_) && brake == 0.0f ? std::clamp(input.throttle, -0.32f, 1.0f) : 0.0f;
 
                                                                                    
                                                                                                  
@@ -128,6 +133,10 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float speed = glm::dot(v, along), sideslip = glm::dot(v, across);
 
     float thrust = motorThrottle_ * 4.2f;
+    if (kind_ == gen::BoatKind::Fishing) thrust *= .52f;
+    if (kind_ == gen::BoatKind::Transport) thrust *= .34f;
+    if (kind_ == gen::BoatKind::Rowboat)
+        thrust = 1.75f * std::clamp(input.throttle, -.6f, 1.f) * std::max(0.f, std::sin(seconds * 3.8f));
     if (kind_ == gen::BoatKind::Sail) {
         constexpr glm::vec3 wind(5.5f, 0.0f, 3.2f);
         const glm::vec3 windDir = glm::normalize(wind), apparent = wind - glm::vec3(v.x, 0.0f, v.z);
@@ -143,7 +152,7 @@ void Boat::step(const DriveInput& input, float seconds, const terrain::Island* l
     const float flow = speed + thrust * 0.35f;
     const float turn = -steer * std::clamp(flow * 0.11f, -0.65f, 0.65f);
     const float rudderWet = kind_ == gen::BoatKind::Motor ? 1.0f - std::exp(-4.0f * wet) : wet;
-    bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * rudderWet * mass(kind_) * 3.0f, 0.0f));
+    bi.AddTorque(body_, JPH::Vec3(0.0f, (turn - w.y) * rudderWet * mass(kind_) * (kind_ == gen::BoatKind::Transport ? 8.f : 3.f), 0.0f));
     if (kind_ == gen::BoatKind::Motor && speed > 0.0f) {
         const glm::dvec2 centre(current_.pos.x, current_.pos.z), heading(along.x, along.z);
         const auto liftAt = [&](float force, float at) {

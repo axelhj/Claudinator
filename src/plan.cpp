@@ -135,6 +135,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         addAirportCities(*this,metro_,roads_,towns_,hoods_);
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
+    addRiverVillages(*this, roads_, hoods_, towns_);
     if (frame.home()) connectRemoteCities(*this, roads_);
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }

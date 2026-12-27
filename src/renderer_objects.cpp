@@ -109,11 +109,11 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     }
 
     for (const auto& boat : boats) {
-        auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed, boat.cockpit});
+        auto [it, created] = b.boatModels.try_emplace({boat.kind, boat.seed, boat.cockpit, boat.crew});
         if (created) {
             std::vector<Vertex> vertices;
             MeshBuilder builder(vertices);
-            gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit);
+            gen::addBoat(builder, boat.kind, boat.seed, 1, boat.cockpit, boat.crew);
             it->second = upload(vertices);
         }
         add(it->second, boat.origin, boat.rotation, glm::vec3(1), false, boat.cockpit);

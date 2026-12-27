@@ -134,7 +134,7 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
         load = std::max(std::abs(aircraft->power()), throttle * 0.65f);
         range = aircraft->heli() ? 440.0f : 650.0f;
         gain = 1.2f + 0.65f * throttle;
-    } else if (const auto* boat = play.boat(); boat && boat->kind() == gen::BoatKind::Motor) {
+    } else if (const auto* boat = play.boat(); boat && gen::powered(boat->kind())) {
         at = boat->precisePosition() - glm::dvec3(boat->forward()) * 2.8;
         load = std::abs(boat->motorThrottle());
         const float speed = std::abs(glm::dot(boat->velocity(), boat->forward()));

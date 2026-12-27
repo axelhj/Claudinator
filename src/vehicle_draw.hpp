@@ -82,6 +82,7 @@ struct BoatDraw {
     glm::mat4 rotation{1.0f};
     float sailAngle = 0.0f;
     bool cockpit = false;
+    bool crew = false;
 };
 
 inline constexpr std::size_t kWakeSamples = 16;

@@ -174,7 +174,7 @@ struct Renderer::Backend {
     std::map<std::tuple<gen::Model, bool, bool, bool>, std::array<std::unique_ptr<vk::PackedMesh>, 5>> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
     std::array<std::unique_ptr<vk::PackedMesh>, 4> trainModels;
-    std::map<std::tuple<gen::BoatKind, std::uint64_t, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;
+    std::map<std::tuple<gen::BoatKind, std::uint64_t, bool, bool>, std::unique_ptr<vk::PackedMesh>> boatModels;
     std::map<std::tuple<std::uint32_t, float, float>, std::unique_ptr<vk::PackedMesh>> fenceModels;
     struct WeaponModel {
         std::unique_ptr<vk::PackedMesh> body, barrels;

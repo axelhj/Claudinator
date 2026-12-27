@@ -204,7 +204,7 @@ bool Play::boatHelm(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     glm::mat4 body = boat.body(alpha);
     body[3] = {0, 0, 0, 1};
     const bool motor = boat.kind() == gen::BoatKind::Motor;
-    const glm::vec3 at = motor ? glm::vec3(0, .985f, -.68f) : glm::vec3(0, .87f, -1.68f);
+    const glm::vec3 at = gen::helm(boat.kind());
     std::vector<glm::mat4> skin;
     auto nodes = sitting(0).nodes;
     if (motor) {

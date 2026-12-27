@@ -64,7 +64,7 @@ void hull(MeshBuilder& mesh, BoatSize size, glm::vec3 tone, bool cargo, bool ope
         const auto floor = [&](float arc, float side) {
             glm::vec3 p = point(arc, 1.0f, side);
             p.x *= 0.74f;
-            p.y = 0.52f;
+            p.y = size.deck < .6f ? .18f : .52f;
             return p;
         };
         if (open && a >= 1.0f && b <= 3.0f) {
@@ -111,6 +111,9 @@ void cabin(MeshBuilder& m, glm::vec3 a, glm::vec3 half) {
 
 BoatSize boatSize(BoatKind kind) {
     switch (kind) {
+        case BoatKind::Rowboat: return {4.1f, 1.5f, .27f, .42f};
+        case BoatKind::Fishing: return {7.4f, 2.8f, .54f, .82f};
+        case BoatKind::Transport: return {11.6f, 3.45f, .64f, .98f};
         case BoatKind::Freighter: return {158.0f, 24.0f, 7.0f, 5.2f};
         case BoatKind::Motor: return {6.6f, 2.45f, 0.56f, 0.78f};
         case BoatKind::Sail: return {8.8f, 2.6f, 1.35f, 0.87f};
@@ -118,14 +121,79 @@ BoatSize boatSize(BoatKind kind) {
     return {};
 }
 
-void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool detailed) {
+void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool detailed, bool crew) {
     constexpr std::array<glm::vec3, 5> colours{{{0.25f, 0.42f, 0.49f}, {0.52f, 0.19f, 0.10f},
         {0.21f, 0.31f, 0.19f}, {0.32f, 0.45f, 0.55f}, {0.64f, 0.33f, 0.12f}}};
     Rng r(seed);
     const auto size = boatSize(kind);
     const bool cargo = kind == BoatKind::Freighter;
     const auto paint = colours[r.below(colours.size())];
-    hull(m, size, cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f), cargo, kind == BoatKind::Motor, lod);
+    hull(m, size, kind >= BoatKind::Fishing ? paint :
+         cargo ? paint * 0.68f : glm::mix(paint, glm::vec3(0.92f), 0.57f),
+         cargo || kind == BoatKind::Transport, kind == BoatKind::Motor || kind == BoatKind::Rowboat, lod);
+    if (kind >= BoatKind::Fishing) {
+        const auto seat = helm(kind);
+        constexpr Surface wood{Material::FloorBoards,{.59f,.31f,.13f}};
+        constexpr Surface metal{Material::TrimPaint,{.25f,.31f,.31f}};
+        constexpr Surface orange{Material::TrimPaint,{.97f,.28f,.05f}};
+        m.surface = wood;
+        if (kind == BoatKind::Rowboat) {
+            for (float z : {-.34f,.78f}) m.box({0,.42f,z},{.63f,.03f,.14f});
+            for (float x : {-1.f,1.f}) {
+                m.surface = metal;
+                m.box({x*.67f,.46f,0},{.04f,.07f,.04f});
+                m.surface = wood;
+                m.beam({x*.08f,.68f,-.15f},{x*1.9f,.09f,.3f},{0,0,.027f},{0,.027f,0});
+                m.beam({x*1.65f,.17f,.24f},{x*2.08f,.03f,.345f},{0,0,.09f},{0,.02f,0});
+            }
+        } else {
+            const bool barge = kind == BoatKind::Transport;
+            m.box(seat-glm::vec3(0,.255f,0),{.3f,.255f,.24f});
+            const float top = seat.y+1.12f, w = barge ? 1.18f : .95f;
+            m.surface = {Material::TrimPaint,{.85f,.85f,.73f}};
+            m.box({0,top,seat.z},{w,.055f,.99f});
+            m.box(seat+glm::vec3(0,.02f,.55f),{w-.1f,.26f,.19f});
+            for (float x : {-1.f,1.f}) {
+                for (float z : {-.85f,.76f})
+                    m.box({x*(w-.12f),top-.85f,seat.z+z},{.044f,.85f,.044f});
+                m.box({x*(w-.12f),seat.y-.1f,seat.z},{.05f,.4f,.83f});
+            }
+            m.surface = metal;
+            m.cylinder({.38f,top,seat.z},.036f,barge?.6f:1.55f,8);
+            if (barge) {
+                for (int i=0;i<3;++i) for (float x : {-1.f,1.f}) {
+                    m.surface = {Material::TrimPaint,colours[(i+(x>0))%5]};
+                    m.box({x*.68f,1.49f,i*1.75f-.7f},{.65f,.51f,.82f});
+                    m.surface = metal;
+                    for (float z : {-.6f,.6f}) m.box({x*.68f,1.5f,i*1.75f-.7f+z},{.66f,.52f,.033f});
+                }
+            } else {
+                m.box({.38f,top+1.25f,seat.z},{.53f,.033f,.033f});
+                for (float x : {-1.f,1.f}) {
+                    m.surface = wood;
+                    m.box({x*.48f,1.06f,-1.65f},{.43f,.24f,.37f});
+                    m.surface = metal;
+                    m.beam({x*.95f,.8f,-2.f},{x*1.58f,2.4f,-3.88f},{.018f,0,0},{0,0,.018f});
+                    m.surface = orange;
+                    for (float z : {-2.15f,-1.53f,-.9f}) m.cylinder({x*1.33f,.34f,z},.13f,.61f,8);
+                }
+            }
+        }
+        if (crew) {
+            m.surface = {Material::TrimPaint,{.06f,.11f,.16f}};
+            for (float x : {-1.f,1.f}) m.box(seat+glm::vec3(x*.1f,.055f,.15f),{.089f,.09f,.23f});
+            m.surface = orange;
+            m.box(seat+glm::vec3(0,.36f,0),{.19f,.25f,.126f});
+            for (float x : {-1.f,1.f})
+                m.beam(seat+glm::vec3(x*.21f,.54f,0),seat+glm::vec3(x*.17f,.29f,.34f),{.063f,0,0},{0,.06f,0});
+            m.surface = {Material::TrimPaint,{.7f,.44f,.27f}};
+            m.cylinder(seat+glm::vec3(0,.59f,0),.115f,.225f,9);
+            m.surface = metal;
+            m.cylinder(seat+glm::vec3(0,.79f,0),.13f,.087f,9);
+            m.box(seat+glm::vec3(0,.8f,.12f),{.1f,.012f,.09f});
+        }
+        return;
+    }
     if (cargo) {
         cabin(m, {0, 12.5f, -47}, {8.3f, 7.3f, 8});
         m.surface = {Material::TrimPaint, paint};

@@ -1,3 +1,7 @@
+#include "boats.hpp"
+#include "river_boats.hpp"
+#include "shared_plan.hpp"
+#include "mesh.hpp"
 #include "boat_physics.hpp"
 #include "sea.hpp"
 
@@ -136,6 +140,62 @@ TEST_CASE("ocean rings stay on world nodes during motion and render-origin cross
                 CHECK(centre+shift*step==origin+glm::dvec2(grid[level-1]));
                 CHECK(glm::all(glm::lessThanEqual(glm::abs(shift),glm::dvec2(1.))));
             }
+        }
+    }
+}
+
+TEST_CASE("broad river traffic, moorings and villages use the actual river course") {
+    const auto& plan = plan42();
+    const auto& land = plan.island();
+    const auto fleet = sea::riverFleet(plan);
+    int villages = 0;
+    for (const auto& t : plan.towns()) {
+        if (!t.continental || !t.village || plan.hoods()[t.firstHood].reach != 218.) continue;
+        ++villages;
+        CHECK_FALSE(plan.waterReserved(t.centre,190.));
+        bool near = false;
+        for (const auto& r : land.watershed().reaches())
+            if (glm::distance(t.centre,r.from.position) < 336.+r.from.halfWidth) near = true;
+        CHECK(near);
+    }
+    MESSAGE(villages << " river villages, " << fleet.berths.size() << " berths, " << fleet.runs.size() << " runs");
+    CHECK(villages >= 3);
+    CHECK(fleet.runs.size() >= 5);
+    for (const auto& run : fleet.runs) {
+        CHECK(run.path.front()==run.path.back());
+        for (double d=0.;d<run.arc.back();d+=3.) {
+            const auto p = run.at(d);
+            const auto water = land.inlandWaterLevel(p);
+            REQUIRE(water);
+            CHECK(*water - land.ground(p) > gen::boatSize(run.kind).draft);
+        }
+    }
+    phys::World world;
+    sea::Boats boats(world,plan);
+    for (auto k : {gen::BoatKind::Fishing,gen::BoatKind::Rowboat,gen::BoatKind::Transport}) {
+        const auto b = std::find_if(fleet.berths.begin(),fleet.berths.end(),[&](const auto& m){return m.kind==k;});
+        REQUIRE(b!=fleet.berths.end());
+        const auto level = land.inlandWaterLevel(b->at);
+        REQUIRE(level);
+        const glm::dvec3 start(b->at.x,*level,b->at.y);
+        boats.stream(b->at,0);
+        REQUIRE(boats.enter(start,0));
+        CHECK(boats.driven()->kind()==k);
+        CHECK(glm::distance(boats.driven()->precisePosition(),start)<.01);
+        for (int i=0;i<240;++i) {
+            boats.step({.throttle=1.f}, i*phys::World::kStep);
+            world.step();
+            boats.afterStep(i*phys::World::kStep);
+        }
+        CHECK(glm::length(boats.driven()->velocity())>.25f);
+        CHECK(std::abs(boats.driven()->precisePosition().y-*level)<.3);
+        boats.abandon();
+        for (int lod : {0,1,2}) {
+            std::vector<Vertex> vertices;
+            MeshBuilder mesh(vertices);
+            gen::addBoat(mesh,k,3,lod,false,true);
+            CHECK_FALSE(vertices.empty());
+            for (const auto& v : vertices) REQUIRE(std::isfinite(glm::length(v.pos)));
         }
     }
 }
