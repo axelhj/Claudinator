@@ -45,10 +45,13 @@ inline pack::Mesh floorMesh() {
     return pack::indexedCell(ground);
 }
 
-inline Camera camera(float size, int angle, float width = 0) {
+// Straddle both the old 22.5-degree boundary and the new 11.25-degree one.
+inline constexpr float azimuth[] = {0,73,154,5,10,11.25f,12.5f,17,21,24,28,34,39,45};
+
+inline Camera camera(float size, int angle, float width = 0, float yaw = 0) {
     Camera c;
     c.fovY = glm::radians(width ? 46.f : 34.f);
-    const float a = glm::radians(angle == 0 ? 0.f : angle == 1 ? 73.f : 154.f);
+    const float a = glm::radians(angle < 0 ? yaw : azimuth[angle]);
     const float e = glm::radians(width ? 23.f : angle == 2 ? 68.f : 7.f);
     const glm::vec3 centre(128,20.f + size*.48f,128);
     const float d = width ? width * 1.82f : size * 2.26f;
@@ -76,7 +79,9 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     std::ofstream out(fs::path(path)/"metrics.csv");
     Counter counter;
     Renderer r;
+    const auto start = SDL_GetTicks();
     if (!r.init(shaders, {}, Renderer::kNoCloudShadows)) return false;
+    std::ofstream(fs::path(path)/"startup-ms.txt") << SDL_GetTicks()-start;
     int w,h;
     SDL_GetWindowSizeInPixels(window,&w,&h);
     VkPhysicalDeviceProperties props{};
@@ -130,15 +135,10 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     };
     for (int model=0;model<gen::kFirstBush;++model) {
         const bool grand = model>=int(gen::Model::GrandHardwood);
-        if (grand) {
-            load(int(model==int(gen::Model::GrandPine) ? gen::Model::PineB : gen::Model::BroadleafC),1,true);
-            for (int lod=0;lod<gen::kPlantLods;++lod)
-                for (int a=0;a<3;++a) if (!record(100+model,lod,a,1,32.f,true)) return false;
-        }
         load(model,1,grand);
         const float size = grand ? 32.f : model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
         for (int lod=0;lod<gen::kPlantLods;++lod)
-            for (int a=0;a<3;++a) if (!record(model,lod,a,1,size,true)) return false;
+            for (int a=0;a<int(std::size(azimuth));++a) if (!record(model,lod,a,1,size,true)) return false;
     }
     // Normal LOD selection with a fixed field of view, then a telephoto
     // inspection of the same distant grove beyond the directional cascades.
@@ -172,5 +172,27 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
             if (!record(-1,lod,-side,side,12.f,false)) return false;
         }
     }
-    return true;
+    // Measure a changing view separately. GPU timestamps only, no readback
+    // or occlusion query during the orbit. Keep both LODs on the same grid.
+    std::ofstream orbit(fs::path(path)/"orbit.csv");
+    orbit << "lod,lap,step,scene_ms,alpha_ms,shadow_ms\n";
+    load(-1,32);
+    for (int lap=0;lap<3;++lap) for (int lod : {1,2}) {
+        r.stageTrees(lod,VK_NULL_HANDLE,false);
+        for (int step=-8;step<90;++step) {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) if (event.type==SDL_EVENT_QUIT) return false;
+            beginUiFrame();
+            ImGui::Render();
+            r.draw(camera(12.f,-1,352.f,step*4.f),w,h,false,t+=.16,0.);
+            presentWindow(window);
+            r.collectGpuTimes();
+            if (step>=0) {
+                auto& times=r.stats().gpuMs;
+                orbit << lod << ',' << lap << ',' << step << ',' << times[Renderer::kGpuScene] << ','
+                      << times[Renderer::kGpuAlphaLayers] << ',' << times[Renderer::kGpuShadows] << '\n';
+            }
+        }
+    }
+    return bool(orbit);
 }
