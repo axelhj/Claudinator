@@ -1,6 +1,7 @@
 #include "gen/plants.hpp"
 #include "gen/plant_parts.hpp"
 #include "tree_detail.hpp"
+#include "tree_batch.hpp"
 #include <doctest.h>
 #include <algorithm>
 #include <utility>
@@ -173,4 +174,43 @@ TEST_CASE("tree ages grow different branches and share their frame across season
             }
         }
     }
+}
+
+TEST_CASE("tree batching keeps culling gaps, LOD transitions and top slices separate") {
+    using namespace tree_batch;
+    Batch batch;
+    std::vector<Batch> calls;
+    auto emit=[&](Draw d,std::uint32_t start,std::uint32_t count){
+        calls.push_back({d,start,count});
+    };
+    Draw side{gen::Model::PineA,2,0,0,0,6};
+    auto next=side;
+    batch.append(side,0,5,emit);
+    batch.append(side,5,2,emit);
+    batch.append(side,9,3,emit);
+    batch.append(side,12,4,emit);
+    next.first=6;
+    batch.append(next,16,2,emit);
+    next.mode=2;
+    next.edge=535.f;
+    batch.append(next,16,2,emit);
+    next.lod=1;
+    batch.append(next,18,1,emit);
+    next.model=gen::Model::PineB;
+    batch.append(next,19,1,emit);
+    next.edge=95.f;
+    batch.append(next,20,1,emit);
+    batch.flush(emit);
+    batch.flush(emit);
+    REQUIRE(calls.size()==7);
+    CHECK(calls[0].start==0);
+    CHECK(calls[0].count==7);
+    CHECK(calls[1].start==9);
+    CHECK(calls[1].count==7);
+    CHECK(calls[2].draw.first==6);
+    CHECK(calls[2].draw.sameUniforms(side));
+    CHECK_FALSE(calls[3].draw.sameUniforms(calls[2].draw));
+    CHECK_FALSE(calls[4].draw.sameUniforms(calls[3].draw));
+    CHECK(calls[5].draw.sameUniforms(calls[4].draw));
+    CHECK_FALSE(calls[6].draw.sameUniforms(calls[5].draw));
 }

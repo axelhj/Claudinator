@@ -2,6 +2,7 @@
 
 #include "app_window.hpp"
 #include "gen/car.hpp"
+#include "tree_batch.hpp"
 #include "vulkan_draw.hpp"
 #include "vulkan_scene_target.hpp"
 
@@ -90,8 +91,26 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 roots(regular,grandBare,7.7f,.26f);
                 roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
             }
+            // All trees precede the other instances. Preserve the culling
+            // and fade decisions of every 64 m chunk, then merge submissions.
+            tree_batch::Batch batch;
+            std::optional<tree_batch::Draw> bound;
+            const auto emit = [&](tree_batch::Draw draw, std::uint32_t start, std::uint32_t count) {
+                if (!bound || !bound->sameUniforms(draw)) {
+                    uniforms.uMidTree = draw.lod == 1;
+                    uniforms.uFadeMode = draw.mode;
+                    uniforms.uFadeRange = draw.mode ? glm::vec2(draw.edge-band,draw.edge+band) : glm::vec2(0);
+                    bindings->bind(commands,uniforms);
+                    bound = draw;
+                }
+                begin();
+                ++stats.treeDraws;
+                const auto& mesh = *plantModels.at({draw.model,draw.lod}).mesh;
+                mesh.draw(commands,draw.first,draw.indices,count,start);
+            };
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);
+                if (!tree) batch.flush(emit);
                 if (visibility <= 0.0f || (!tree && phase > 1)) continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);
@@ -171,13 +190,16 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         }
                     }
                     if (first == mesh.count()) return;
-                    uniforms.uMidTree = tree && lod == 1;
-                    uniforms.uFadeMode = mode;
-                    uniforms.uFadeRange = mode == 0 ? glm::vec2(0.0f) : glm::vec2(edge - (tree ? band : 16.f), edge + (tree ? band : 16.f));
-                    bindings->bind(commands, uniforms);
-                    begin();
-                    if (tree) ++stats.treeDraws;
-                    mesh.draw(commands, first, count, group.count, group.first);
+                    if (tree) {
+                        batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
+                    } else {
+                        uniforms.uMidTree = false;
+                        uniforms.uFadeMode = mode;
+                        uniforms.uFadeRange = mode ? glm::vec2(edge-16.f,edge+16.f) : glm::vec2(0);
+                        bindings->bind(commands, uniforms);
+                        begin();
+                        mesh.draw(commands, first, count, group.count, group.first);
+                    }
                     if (!alpha) {
                         stats.plants[0] += group.count;
                         stats.triangles[0] += static_cast<long long>(count / 3) * group.count;
@@ -214,6 +236,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (medium) draw(1, detailed && coarse ? 5 : detailed ? 2 : coarse ? 1 : 0, coarse ? far : near);
                 if (coarse) draw(2, medium ? 2 : 0, far);
             }
+            batch.flush(emit);
         }
     };
     if (stageQuery && !alpha) vkCmdBeginQuery(commands, stageQuery, 0, stagePipeline ? 0 : VK_QUERY_CONTROL_PRECISE_BIT);
