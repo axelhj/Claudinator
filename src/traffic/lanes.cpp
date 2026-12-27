@@ -259,6 +259,7 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
             l.speed = r.intercity ? 22.0f : speedOf(r.kind);
             l.halfWidth = r.width * 0.5;
             l.road = graph.baseIndex(e.road);
+            l.motorway = r.kind==town::RoadKind::Highway && !r.slip && r.width>=2.*(town::kHighwayLanes[1]+1.5);
             const int id = int(out.lanes.size());
             arriving[std::size_t(to)].push_back(id);
             leaving[std::size_t(from)].push_back(id);

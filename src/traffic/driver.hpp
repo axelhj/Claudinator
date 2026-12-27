@@ -15,6 +15,7 @@
 
 #include "rng.hpp"
 #include "traffic/lanes.hpp"
+#include "traffic/passing.hpp"
 #include "vehicle.hpp"
 
 #include <glm/glm.hpp>
@@ -60,6 +61,9 @@ public:
     double toLaneEnd() const;
                                                                    
     glm::dvec2 ahead(double d);
+    void motorwayStyle(bool freight,unsigned style);
+    void considerPass(std::span<const Obstacle> obstacles,int self,float dt);
+    bool passing() const { return pass_.active(); }
     float targetSpeed() const { return target_; }
 
 private:
@@ -76,6 +80,9 @@ private:
     double s_;
     float wheelbase_;
     Rng rng_;
+    Passing pass_;
+    float pace_=1.f;
+    bool mayPass_=false;
     std::deque<int> next_;                             
     DriverState state_ = DriverState::Cruise;
     float timer_ = 0.0f, stuck_ = 0.0f, lastSpeed_ = 0.0f, target_ = 0.0f;

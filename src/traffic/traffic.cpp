@@ -112,6 +112,7 @@ void Traffic::update(glm::vec3 player, const std::function<bool(glm::dvec2)>& lo
 
     for (std::size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
+        if(!c.chaser && c.hostileDriver<0 && c.burning<=0.f) c.driver.considerPass(all,int(i),dt);
         Sense s = sense(c, all, int(i));
                                                                            
         const int node = c.driver.nextJunction();
@@ -247,6 +248,8 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
                                                          float(std::atan2(d.x, d.y))),
                          Driver(*lanes_, lane, s, spec.wheelbase, rng::hash(seed_, 0xD21E, std::int64_t(spawned_))),
                          model, paint, {}, 0.0f, 0.0f, int(spawned_), chaser, lanes_});
+        cars_.back().driver.motorwayStyle(model==gen::Model::Semi || model==gen::Model::BoxVan,
+                                          unsigned(rng::hash(seed_,0x0A17,spawned_)));
         if (chaser) cars_.back().driver.chase(glm::dvec2(player.x, player.z));
         return;
     }

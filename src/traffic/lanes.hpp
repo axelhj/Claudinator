@@ -28,7 +28,8 @@ struct Lane {
     float roadSide = 0.0f;                                                        
     float speed = 10.0f;           
     double halfWidth = 4.5;                                                             
-    int road = -1;                                                  
+    int road = -1;
+    bool motorway = false;
 
     double length() const { return at.empty() ? 0.0 : at.back(); }
     glm::dvec2 point(double s) const;

@@ -1,6 +1,7 @@
 #include "traffic/lane_sampling.hpp"
 #include "traffic/traffic.hpp"
 #include "spawn_view.hpp"
+#include "shared_plan.hpp"
 #include <doctest.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -148,4 +149,179 @@ TEST_CASE("traffic: sensing cost with parked cars and people near a busy road") 
         const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
         MESSAGE("traffic with ",flow.count()," drivers and 80 roadside obstacles ",elapsed*1.e6/n," us/update");
     }
+}
+
+TEST_CASE("motorway passing: wait for space in both lanes and never pass on ramps or into turns") {
+    auto l=longLane(0.);
+    l.motorway=true;
+    std::vector<traffic::Obstacle> cars{
+        {{0,0},{1,0},{22,0},2,1,1},
+        {{38,0},{1,0},{16,0},2,1,1},
+        {{-40,-3.5},{1,0},{36,0},2,1,1}
+    };
+    traffic::Passing pass;
+    auto move=[&](float x) {
+        cars[0].pos.x=x;
+        pass.assess(l,100000.+x,cars,0,.05f);
+    };
+    move(0);
+    CHECK_FALSE(pass.active());
+    cars[2].pos.x=28;
+    move(0);
+    CHECK_FALSE(pass.active());
+    cars[2].y+=8;
+    l.link=true;
+    move(0);
+    CHECK_FALSE(pass.active());
+    l.link=false;
+    l.motorway=false;
+    move(0);
+    CHECK_FALSE(pass.active());
+    l.motorway=true;
+    l.pts={{-100000,0},{100,0},{100,400}};
+    traffic::measure(l);
+    move(0);
+    CHECK_FALSE(pass.active());
+    l.pts={{-100000,0},{240,0}};
+    traffic::measure(l);
+    move(0);
+    CHECK_FALSE(pass.active());
+    l.pts.back().x=1000;
+    traffic::measure(l);
+    cars[1].vel.x=0;
+    move(0);
+    CHECK_FALSE(pass.active());
+    cars[1].vel.x=21;
+    move(0);
+    CHECK_FALSE(pass.active());
+    cars[1].vel.x=16;
+    cars[1].pos.x=15;
+    move(0);
+    CHECK_FALSE(pass.active());
+    cars[1].pos.x=38;
+    move(0);
+    REQUIRE(pass.active());
+    CHECK(pass.offset(100026.)==doctest::Approx(1.75));
+    cars[0].pos.y=-3.5;
+    cars[1].pos.x=70;
+    move(70);
+    CHECK(pass.offset(100070.)==doctest::Approx(3.5));
+    cars[1].vel.x=31;
+    move(93);
+    CHECK_FALSE(pass.returning());
+    cars[1].vel.x=16;
+    move(94);
+    CHECK(pass.returning());
+    move(147);
+    CHECK_FALSE(pass.active());
+    cars[0].pos.y=0;
+    cars[1].pos.x=185;
+    move(147);
+    CHECK_FALSE(pass.active());
+}
+
+TEST_CASE("motorway passing: physical cars pass on the inside and resume the outer lane") {
+    phys::World w;
+    road(w);
+    auto g=graph();
+    g->lanes[0].motorway=true;
+    const auto spec=gen::carSpec(gen::Model::Sedan);
+    phys::Vehicle car(w,spec,{-375.,.1,0.},1.57079633f);
+    phys::Vehicle lead(w,spec,{-318.,.1,0.},1.57079633f);
+    traffic::Driver a(*g,0,99625.,spec.wheelbase,7),b(*g,0,99682.,spec.wheelbase,9);
+    a.motorwayStyle(false,1);
+    b.motorwayStyle(true,1);
+    const auto read=[](phys::Vehicle& v) {
+        const auto body=v.body(1.f);
+        traffic::Sense s;
+        s.forward=glm::normalize(glm::vec2(body[2].x,body[2].z));
+        s.pos={body[3].x,body[3].z};
+        s.speed=v.forwardSpeed();
+        return s;
+    };
+    const auto obs=[](traffic::Sense s) {
+        return traffic::Obstacle{s.pos,s.forward,s.forward*s.speed,2.4f,1.f,1.f};
+    };
+    constexpr float dt=phys::World::kStep;
+    bool passed=false,back=false;
+    float minClearance=100,peak=0;
+    for(int i=0;i<36*60;++i) {
+        auto sa=read(car),sb=read(lead);
+        const std::array cars{obs(sa),obs(sb)};
+        a.considerPass(cars,0,dt);
+        if(sa.pos.x>sb.pos.x) passed=true;
+        if(std::abs(sa.pos.x-sb.pos.x)<5) minClearance=std::min(minClearance,sb.pos.y-sa.pos.y);
+        peak=std::max(peak,-sa.pos.y);
+        if(passed && sa.pos.x>sb.pos.x+15 && !a.passing() && std::abs(sa.pos.y)<.25f) { back=true; break; }
+        if(sa.pos.x>480) break;
+        car.drive(a.update(sa,dt),dt);
+        lead.drive(b.update(sb,dt),dt);
+        w.step();
+        car.afterStep();
+        lead.afterStep();
+        REQUIRE(a.state()!=traffic::DriverState::Crashed);
+    }
+    MESSAGE("pass lateral separation ",minClearance," m, maximum shift ",peak," m");
+    CHECK(passed);
+    CHECK(back);
+    CHECK(minClearance>3.f);
+    CHECK(peak<3.95f);
+}
+
+TEST_CASE("motorway passing: spawned traffic can overtake while following real obstacles") {
+    int passes=0;
+    for (int seed=41; seed<=44; ++seed) {
+        phys::World w;
+        road(w);
+        auto lanes=graph();
+        lanes->lanes[0].motorway=true;
+        traffic::Traffic flow(w,seed);
+        flow.setLanes(lanes);
+        const auto loaded=[](glm::dvec2 p){return std::abs(p.x)<490.;};
+        for(int i=0;i<200;++i) flow.update({},loaded,{},0);
+        REQUIRE(flow.count()==6);
+        constexpr float dt=phys::World::kStep;
+        bool started=false;
+        for(int i=0;i<17*60;++i) {
+            flow.update({std::max(0.f,i*dt-4.f)*18.f,0,0},loaded,{},dt,true);
+            for(int j=0;j<flow.count();++j) {
+                if(flow.driver(j)->passing()) started=true;
+            }
+            flow.drive(dt);
+            w.step();
+            flow.afterStep();
+        }
+        passes+=started;
+    }
+    MESSAGE("spawn groups with a pass ",passes);
+    CHECK(passes>0);
+}
+
+TEST_CASE("motorway passing: generated highways offer usable passing lanes away from ramps") {
+    const auto& plan=plan42();
+    const auto graph=traffic::buildLanes(plan);
+    int stretches=0;
+    for(const auto& lane:graph.lanes) {
+        if(!lane.motorway) continue;
+        REQUIRE_FALSE(lane.link);
+        REQUIRE(lane.road>=0);
+        const auto& road=plan.roads().roads.at(lane.road);
+        CHECK(road.kind==town::RoadKind::Highway);
+        CHECK_FALSE(road.slip);
+        for(double s=30.;s+300.<lane.length();s+=100.) {
+            const glm::vec2 f(lane.dir(s));
+            const std::array<traffic::Obstacle,2> cars{{
+                {glm::vec2(lane.point(s)),f,f*22.f,2,1,1},
+                {glm::vec2(lane.point(s+38.)),f,f*16.f,2,1,1}
+            }};
+            traffic::Passing pass;
+            pass.assess(lane,s,cars,0,.05f);
+            if(pass.active()) {
+                ++stretches;
+                break;
+            }
+        }
+    }
+    MESSAGE(stretches," motorway lanes with a passing opportunity");
+    CHECK(stretches>0);
 }

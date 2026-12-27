@@ -3,5 +3,5 @@
 ## Remaining checks
 
 - [ ] Compare the fighter startup and high-speed buffet by ear.
-- [ ] Measure downtown and rural frame times on an idle Mac. The shared-machine run did not reach 50 FPS.
+- [ ] Recheck the rural route on an idle Mac. The shared-machine drive downtown exceeded 50 FPS, but the country lane and streaming flyover stayed below 50.
 - [ ] Check the 21 clustered villages beyond 18 km for feasible sites without developing isolated farm hamlets.

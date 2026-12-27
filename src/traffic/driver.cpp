@@ -8,6 +8,21 @@ namespace traffic {
 Driver::Driver(const Lanes& lanes, int lane, double s, float wheelbase, std::uint64_t seed)
     : lanes_(&lanes), lane_(lane), s_(s), wheelbase_(wheelbase), rng_(seed) {}
 
+void Driver::motorwayStyle(bool freight,unsigned style) {
+    // Trucks and some unhurried drivers create natural speed differences.
+    pace_=freight ? .72f : style%5==0 ? .82f : 1.f;
+    mayPass_=pace_==1.f && style%3!=0;
+}
+
+void Driver::considerPass(std::span<const Obstacle> obstacles,int self,float dt) {
+    if(!mayPass_) return;
+    if(quarry_ || (state_!=DriverState::Cruise && state_!=DriverState::Follow)) {
+        pass_.reset();
+        return;
+    }
+    pass_.assess(lanes_->lanes[lane_],s_,obstacles,self,dt);
+}
+
 int Driver::following(std::size_t k) {
     while (next_.size() <= k) {
         const int from = next_.empty() ? lane_ : next_.back();
@@ -52,6 +67,7 @@ void Driver::track(glm::dvec2 pos) {
         const int n = following(0);
         if (n < 0) return;
         next_.pop_front();
+        if(pass_.active()) pass_.reset();
         lane_ = n;
         s_ = 0.0;
     }
@@ -66,7 +82,8 @@ glm::dvec2 Driver::ahead(double d) {
         s -= lanes_->lanes[std::size_t(lane)].length();
         lane = n;
     }
-    return lanes_->lanes[std::size_t(lane)].point(s);
+    const auto& l=lanes_->lanes[std::size_t(lane)];
+    return lane==lane_ ? pass_.point(l,s) : l.point(s);
 }
 
 int Driver::nextJunction() const {
@@ -80,6 +97,12 @@ double Driver::toLaneEnd() const { return lanes_->lanes[std::size_t(lane_)].leng
                                                                                           
 float Driver::plannedSpeed() {
     float v = quarry_ ? kChaseSpeed : lanes_->lanes[std::size_t(lane_)].speed;
+    if(!quarry_ && lanes_->lanes[lane_].motorway) {
+        v*=pass_.active() ? 1.14f : pace_;
+        // Wait for a safe opening if the outside lane is still occupied.
+        if(pass_.active() && !pass_.returning() && toLaneEnd()<110.)
+            v=std::min(v,float(std::sqrt(2.*kBrake*std::max(0.,toLaneEnd()-60.))));
+    }
     const double lateral = quarry_ ? kChaseLateral : kLateralAccel;
     double d = toLaneEnd();
     for (std::size_t k = 0; k < 4 && d < 60.0 && !quarry_; ++k) {
@@ -115,7 +138,13 @@ phys::DriveInput Driver::steerAt(glm::dvec2 to, float look, const Sense& in, flo
     const glm::dvec2 d = to - glm::dvec2(in.pos);
     const float angle = float(std::atan2(in.forward.y * d.x - in.forward.x * d.y,
                                          in.forward.x * d.x + in.forward.y * d.y));             
-    const float delta = std::atan(2.0f * wheelbase_ * std::sin(angle) / look);
+    float turn = std::sin(angle);
+    if (pass_.active()) {
+        // Damp the lateral swing as the car lines up with its new lane.
+        const glm::vec2 dir(lanes_->lanes[lane_].dir(s_));
+        turn -= .85f * glm::dot(in.forward, glm::vec2(dir.y, -dir.x));
+    }
+    const float delta = std::atan(2.0f * wheelbase_ * turn / look);
     const float limit = 1.0f / (1.0f + std::abs(in.speed) * 0.06f);                     
     out.steer = std::clamp(-delta / (phys::Vehicle::kMaxSteer * limit), -1.0f, 1.0f);
     const float err = v - in.speed;
@@ -186,7 +215,7 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
     }
 
     track(pos);
-    const glm::dvec2 onRoute = lanes_->lanes[std::size_t(lane_)].point(s_);
+    const glm::dvec2 onRoute = pass_.point(lanes_->lanes[lane_],s_);
     if (!in.upright || glm::length(onRoute - pos) > 4.0 || (drop > 4.0f && in.speed < 3.0f)) {
         enter(DriverState::Crashed);
         out.handbrake = true;
@@ -213,7 +242,8 @@ phys::DriveInput Driver::update(const Sense& in, float dt) {
     }
 
                                                   
-    const double look = std::clamp(4.0 + in.speed * 0.6, 5.0, 18.0);
+    const double look = pass_.active() ? std::clamp(4. + in.speed * .55, 9., 19.)
+                                        : std::clamp(4.0 + in.speed * 0.6, 5.0, 18.0);
     return steerAt(ahead(look), float(look), in, v);
 }
 
