@@ -33,7 +33,7 @@ double distanceToLane(const traffic::Lane& l, glm::dvec2 p) {
 
 }              
 
-TEST_CASE("lanes: a lane each way per road stretch, right of the centre, joined by links") {
+TEST_CASE("lanes: two-way roads stay right, slip roads are one way, all lanes have links") {
     const auto t0 = std::chrono::steady_clock::now();
     const traffic::Lanes& g = lanes42();
     MESSAGE("lanes built in ", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), " s");
@@ -52,11 +52,14 @@ TEST_CASE("lanes: a lane each way per road stretch, right of the centre, joined 
         if (l.next.empty()) ++stuck;
         for (const int n : l.next) CHECK(glm::length(g.lanes[std::size_t(n)].pts.front() - l.pts.back()) < 1e-6);
     }
-    CHECK(stuck == 0);                                              
-
+    CHECK(stuck == 0);
                                                                                             
-    for (int i = 0; i + 1 < roadLanes; i += 2) {
-        const traffic::Lane &a = g.lanes[std::size_t(i)], &b = g.lanes[std::size_t(i) + 1];
+    for (int i = 0; i < roadLanes;) {
+        const auto& a = g.lanes[std::size_t(i++)];
+        if (plan42().roads().roads[std::size_t(a.road)].slip) continue;
+        REQUIRE(i < roadLanes);
+        const auto& b = g.lanes[std::size_t(i++)];
+        CHECK(a.road == b.road);
         const double s = a.length() * 0.5;
         const glm::dvec2 d = a.dir(s), right(-d.y, d.x);
         CHECK(glm::dot(b.point(b.length() * 0.5) - a.point(s), right) < 0.0);

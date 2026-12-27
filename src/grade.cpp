@@ -274,11 +274,11 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
     };
     std::unordered_map<std::uint64_t, Junction> roadsAt;
     std::vector<bool> graded(net.roads.size(), true);
-    for (const Viaduct& v : net.viaducts) if (!v.river) graded[v.road] = false;
+    for (const Viaduct& v : net.viaducts) if (!v.localSpan()) graded[v.road] = false;
     for (std::size_t ri = 0; ri < net.roads.size(); ++ri) {
         const Road& r = net.roads[ri];
         graded[ri] = graded[ri] && r.hood < 0 && r.kind != RoadKind::Ring && r.pts.size() >= 2 &&
-                     (!onlyExisting || r.grade || r.intercity);
+                     (!onlyExisting || r.grade || r.intercity || r.slip);
         std::vector<std::uint64_t> mine;
         for (const glm::dvec2 p : r.pts) mine.push_back(key(p));
         std::sort(mine.begin(), mine.end());
@@ -296,7 +296,7 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
         r.grade = std::make_shared<LazyGrade>();
         r.grade->terrain = snapshot;
         for (const auto& v : net.viaducts)
-            if (v.road == ri && v.river) r.grade->spans.push_back(v);
+            if (v.road == ri && v.localSpan()) r.grade->spans.push_back(v);
         double arc = 0.0;
         for (std::size_t k = 0; k < r.pts.size(); ++k) {
             if (k) arc += glm::distance(r.pts[k], r.pts[k - 1]);

@@ -3,6 +3,34 @@
 #include "plan.hpp"
 
 namespace views {
+inline View interchange(View v, const town::Plan& plan) {
+    const auto& net=plan.roads();
+    for (const auto& deck : net.viaducts) {
+        if (!deck.crossing || deck.under.size()!=1) continue;
+        const auto& h=net.roads[deck.road];
+        double at=0.;
+        for (std::size_t j=1;j<h.pts.size();++j) {
+            const auto delta=h.pts[j]-h.pts[j-1];
+            const double len=glm::length(delta);
+            at+=len;
+            if (at<deck.under.front() || len<.01) continue;
+            const auto d=delta/len, p=h.pts[j]-d*(at-deck.under.front());
+            for (const auto& ramp : net.roads) {
+                if (!ramp.slip) continue;
+                auto q=ramp.pts.front();
+                if (glm::distance(q,p)>110.) q=ramp.pts.back();
+                if (glm::distance(q,p)>110.) continue;
+                const auto eye=std::string_view(v.name)=="underpass" ? p+(q-p)*.67 : p+(q-p)*2.1+d*86.;
+                v.pos={float(eye.x),std::string_view(v.name)=="underpass"?2.7f:237.f,float(eye.y)};
+                v.target={float(p.x),4.f,float(p.y)};
+                return v;
+            }
+            break;
+        }
+    }
+    return ridgeCountryView(v,plan.island());
+}
+
 inline View intercityRoad(View v, const town::Plan& plan, bool aerial) {
     const auto& land = plan.island();
     for (const auto& road : plan.roads().roads) {

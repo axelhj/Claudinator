@@ -157,3 +157,87 @@ TEST_CASE("motorway: town connectors and short junction pins retain both carriag
         }
     }
 }
+
+TEST_CASE("motorway: through crossings have separate levels and directional diamond ramps") {
+    const auto& plan=plan42();
+    const auto& net=plan.roads();
+    const auto graph=traffic::buildLanes(plan);
+    int spans=0,under=0,slips=0;
+    for (const auto& v : net.viaducts) {
+        if (!v.crossing) continue;
+        ++spans;
+        const auto& h=net.roads[v.road];
+        REQUIRE(h.kind==town::RoadKind::Highway);
+        for (double s : v.under) {
+            ++under;
+            REQUIRE(v.clearUnder(s));
+            double arc=0.;
+            for (std::size_t i=1;i<h.pts.size();++i) {
+                const auto a=h.pts[i-1], b=h.pts[i];
+                const double len=glm::distance(a,b);
+                arc+=len;
+                if (arc<s || len==0.) continue;
+                const auto p=b+(a-b)*((arc-s)/len);
+                CAPTURE(p.x);
+                CAPTURE(p.y);
+                const double top=town::surfaceHeight(plan.island(),net,int(v.road),p);
+                bool found=false;
+                for (std::size_t j=0;j<net.roads.size();++j) {
+                    if (j==v.road || !net.near(j,p,.5)) continue;
+                    for (auto q : net.roads[j].pts) if (glm::distance(q,p)<.5) {
+                        CHECK(std::find(h.pts.begin(),h.pts.end(),q)==h.pts.end());
+                        const double below=town::surfaceHeight(plan.island(),net,int(j),q);
+                        CHECK(top-below-town::kDeckDepth>=town::kClearance);
+                        found=true;
+                    }
+                }
+                CHECK(found);
+                break;
+            }
+        }
+    }
+    for (std::size_t j=0;j<net.roads.size();++j) {
+        const auto& ramp=net.roads[j];
+        if (!ramp.slip) continue;
+        ++slips;
+        REQUIRE(ramp.pts.size()>=16);
+        const auto mid=ramp.pts[ramp.pts.size()/2];
+        const auto nearby=plan.roadsNear(mid-350.,mid+350.);
+        for (const auto& ref : nearby.roads) {
+            if (ref.seedId<net.roads.size()) continue;
+            const auto& pts=ref.road->pts;
+            for (std::size_t k=1;k<pts.size();++k)
+                for (std::size_t n=1;n<ramp.pts.size();++n)
+                    REQUIRE_FALSE(town::segmentCross(pts[k-1],pts[k],ramp.pts[n-1],ramp.pts[n]));
+        }
+        int lanes=0;
+        for (const auto& lane : graph.lanes) {
+            if (lane.link || lane.road!=int(j)) continue;
+            ++lanes;
+            CHECK_FALSE(lane.next.empty());
+            CHECK(glm::distance(lane.pts.front(),ramp.pts.front())<16.);
+            CHECK(glm::distance(lane.pts.back(),ramp.pts.back())<16.);
+        }
+        CHECK(lanes==1);
+    }
+    MESSAGE(spans," new viaducts carrying highways over ",under," crossings, ",slips," slip roads");
+    CHECK(spans>0);
+    CHECK(under>=spans);
+    CHECK(slips>=4);
+    CHECK(slips%4==0);
+}
+
+TEST_CASE("motorway: retain the only road link when a bridge has no room for exits") {
+    const auto& plan=plan42();
+    const auto& field=plan.airfields().front();
+    const auto p=field.centre;
+    town::RoadNet net;
+    net.roads.push_back({town::RoadKind::Highway,town::kHighwayWidth,0.,-1,false,
+                         {field.at(-400.,0.),p,field.at(400.,0.)}});
+    net.roads.push_back({town::RoadKind::Arterial,10.,0.,-1,false,
+                         {field.at(0.,-42.),p,field.at(0.,42.)}});
+    town::addInterchanges(net,plan.island());
+    CHECK(net.viaducts.empty());
+    CHECK(net.roads.size()==2);
+    CHECK(net.roads[0].pts[1]==net.roads[1].pts[1]);
+}

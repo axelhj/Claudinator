@@ -2,16 +2,99 @@
 #include "parking_sites.hpp"
 #include "plan.hpp"
 #include "roads.hpp"
+#include "road_components.hpp"
 
 namespace town {
 
+// Keep later connector streets away from slip roads and the closed
+// approach walls. This also applies to streets entering from another tile.
+inline bool crossesInterchange(const RoadNet& net,glm::dvec2 a,glm::dvec2 b) {
+    const auto mid=(a+b)*.5;
+    const double length=glm::distance(a,b);
+    if (length<.001) return false;
+    const auto along=(b-a)/length;
+    const glm::dvec2 half(10.,length*.5+10.);
+    // The planner appends all slip roads after the regional network.
+    for (auto r=net.roads.rbegin();r!=net.roads.rend() && r->slip;++r)
+        if (glm::distance(r->pts.front(),mid)<length*.5+450. && !footprintClearOfRoad(mid,along,half,*r)) return true;
+    for (const auto& deck : net.viaducts) {
+        if (!deck.crossing || !net.near(deck.road,mid,length*.5+30.)) continue;
+        const auto& r=net.roads[deck.road];
+        double arc=0.;
+        for (std::size_t k=1;k<r.pts.size() && arc<deck.s1;++k) {
+            const auto p=r.pts[k-1],q=r.pts[k];
+            arc+=glm::distance(p,q);
+            if (arc<=deck.s0+.001) continue;
+            if (segmentCross(a,b,p,q) || segmentDistance(p,a,b)<24. || segmentDistance(q,a,b)<24. ||
+                segmentDistance(a,p,q)<24. || segmentDistance(b,p,q)<24.) return true;
+        }
+    }
+    return false;
+}
 
+// Trimming to a new interchange can leave a frontage without an exit.
+// Give isolated blocks a short connection to the surface road beyond the
+// ramp mouths. Existing cross-tile links already provide an exit.
+inline void connectFrontages(RoadNet& district,const Plan& plan,glm::dvec2 lo,glm::dvec2 hi) {
+    const auto& net=plan.roads();
+    std::vector<const Road*> ramps;
+    for (auto r=net.roads.rbegin();r!=net.roads.rend() && r->slip;++r)
+        if (glm::distance(r->pts.front(),(lo+hi)*.5)<kLayoutSize+450.) ramps.push_back(&*r);
+    if (ramps.empty() || district.roads.empty()) return;
+    RoadComponents links(district);
+    const auto count=district.roads.size();
+    std::vector<bool> reached(count), close(count);
+    std::vector<const Road*> roads;
+    for (std::size_t j=0;j<net.roads.size();++j)
+        if (!net.roads[j].slip && net.near(j,(lo+hi)*.5,kLayoutSize*.5+30.)) roads.push_back(&net.roads[j]);
+    for (std::size_t i=0;i<count;++i) {
+        const auto group=links.root(i);
+        for (auto p : district.roads[i].pts) {
+            if (glm::any(glm::lessThanEqual(p,lo+.01)) || glm::any(glm::greaterThanEqual(p,hi-.01))) reached[group]=true;
+            for (auto r : ramps) if (glm::distance(p,r->pts[r->pts.size()/2])<360.) close[group]=true;
+            for (auto r : roads) for (std::size_t k=1;k<r->pts.size();++k)
+                if (segmentDistance(p,r->pts[k-1],r->pts[k])<.01) reached[group]=true;
+        }
+    }
+    for (std::size_t i=0;i<count;++i) {
+        const auto group=links.root(i);
+        auto& street=district.roads[i];
+        if (!close[group] || reached[group] || street.hood<0 || street.pts.size()<2) continue;
+        double best=235.;
+        glm::dvec2 from{},to{};
+        for (const auto p : {street.pts.front(),street.pts.back()}) {
+            const auto prior=p==street.pts.front()?street.pts[1]:street.pts[street.pts.size()-2];
+            for (auto r : roads) {
+                if (r->kind==RoadKind::Highway || r->dirt || r->hood>=0) continue;
+                for (std::size_t k=1;k<r->pts.size();++k) {
+                    const auto a=r->pts[k-1],b=r->pts[k],q=closestOnSegment(p,a,b);
+                    const double gap=glm::distance(q,p);
+                    if (gap<9. || gap>=best || glm::dot(q-p,p-prior)<0.) continue;
+                    if (glm::any(glm::lessThan(q,lo)) || glm::any(glm::greaterThan(q,hi))) continue;
+                    if (std::abs(glm::dot(glm::normalize(b-a),(q-p)/gap))>.7 || crossesInterchange(net,p,q)) continue;
+                    bool clear=true;
+                    for (int j=0;j<=10 && clear;++j) {
+                        auto v=glm::mix(p,q,j*.1);
+                        if (plan.waterReserved(v,12.) || plan.nearRail(v,18.) || plan.onAirfield(v,20.) ||
+                            plan.onHarbour(v,20.) || slopeAt(plan.island(),v)>.105) clear=false;
+                    }
+                    if (clear) best=gap,from=p,to=q;
+                }
+            }
+        }
+        if (best>=235.) continue;
+        if (from==street.pts.back()) street.deadEnd=false;
+        district.roads.push_back({RoadKind::Collector,7.,1.5,-1,false,{from,to},0,street.town});
+        reached[group]=true;
+    }
+    if (district.roads.size()!=count) nodeCrossings(district,false);
+}
 
 struct StreetSetback {
     std::vector<const Road*> highways;
     StreetSetback(const RoadNet& net, glm::dvec2 centre, double reach) {
         for (std::size_t i=0; i<net.roads.size(); ++i)
-            if (net.roads[i].kind==RoadKind::Highway && net.near(i,centre,reach))
+            if ((net.roads[i].kind==RoadKind::Highway || net.roads[i].slip) && net.near(i,centre,reach))
                 highways.push_back(&net.roads[i]);
     }
     void trim(Road& street, const MetroPark* park = nullptr) const {

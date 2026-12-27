@@ -327,7 +327,9 @@ TEST_CASE("road meshes: graded seed 42 mountain crossing has a continuous surfac
             int at = 0;
             for (int i = -200; i <= 200; ++i) {
                 CAPTURE(i);
-                REQUIRE(mesh.covered(node + axis * (0.12 * i) + across * offset, Material::Asphalt));
+                const auto p=node+axis*(.12*i)+across*offset;
+                const float ceiling=axis==highway ? 1e9f : float(town::roadHeight(mesh.plan.island(),p)+4.);
+                REQUIRE(mesh.covered(p, Material::Asphalt,ceiling));
                 const float jump = std::abs(mesh.top - previous);
                 if (i > -200 && jump > largest) {
                     largest = jump;

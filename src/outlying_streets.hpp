@@ -2,6 +2,7 @@
 
 #include "plan.hpp"
 #include "road_components.hpp"
+#include "street_setback.hpp"
 
 namespace town {
 
@@ -16,7 +17,7 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
     const auto& roads = plan.roads();
     for (std::size_t i = 0; i < roads.roads.size(); ++i) {
         const auto& main = roads.roads[i];
-        if (main.kind == RoadKind::Highway || main.dirt || !plan.roadHasAccess(i) || !roads.near(i, centre, kLayoutSize)) continue;
+        if (main.kind == RoadKind::Highway || main.slip || main.dirt || !plan.roadHasAccess(i) || !roads.near(i, centre, kLayoutSize)) continue;
         for (const auto p : main.pts) {
             if (glm::any(glm::lessThanEqual(p, lo + 1.0)) || glm::any(glm::greaterThanEqual(p, hi - 1.0))) continue;
             for (std::size_t j = first; j < net.roads.size(); ++j) {
@@ -35,6 +36,7 @@ inline bool connectOutlyingStreets(RoadNet& net, const Plan& plan, glm::ivec2 ce
             retainConnectedRoads(net, first, link.road);
             return true;
         }
+        if (crossesInterchange(roads,link.local,link.network)) continue;
         const auto& land = plan.island();
         const int steps = std::max(2, int(std::ceil(link.distance / 28.0)));
         std::vector<glm::dvec2> path{link.local};

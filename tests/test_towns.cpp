@@ -101,7 +101,7 @@ TEST_CASE("towns and villages: apart on dry gentle land, their neighbourhoods th
         int links = 0, country = 0;
         for (const town::Road& r : plan.roads().roads) {
             if (r.hood >= 0 && hoods[std::size_t(r.hood)].village) CHECK(r.width < town::kParkingWidth);
-            if (r.town != -1 || r.continental) continue;
+            if (r.town != -1 || r.continental || r.slip) continue;
             ++links;
             country += r.kind == town::RoadKind::Arterial;
             CHECK((r.kind == town::RoadKind::Highway || (r.kind == town::RoadKind::Arterial && r.width == town::kCountryWidth)));
@@ -196,7 +196,7 @@ TEST_CASE("graded roads: main roads level across, over the ground, smooth along,
         const town::Road& r = net.roads[ri];
         const bool main = r.hood < 0 && r.kind != town::RoadKind::Ring;
         bool viaduct = false;
-        for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || (v.road == ri && !v.river);
+        for (const town::Viaduct& v : net.viaducts) viaduct = viaduct || (v.road == ri && !v.localSpan());
         if (r.continental) continue;                                                         
         CHECK(!r.grade == (!main || viaduct));
         if (!r.grade) continue;

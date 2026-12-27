@@ -105,9 +105,8 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
       metro_(frame.home() ? MetroLayout{} : buildMetros(island_, towns_, frame.bounds, airfields_)),
       harbours_(placeHarbours(island_, frame.bounds, hoods_, airfields_, towns_, metro_)),
       roads_(buildRoads(island_, hoods_, towns_, airfields_, &harbours_)) {
-    const auto policy = std::launch::async;
     addRiverBridges(roads_, island_);
-    auto plots = std::async(policy, [this] { return buildPlots(island_, hoods_, roads_); });
+    auto plots = std::async(std::launch::async, [this] { return buildPlots(island_, hoods_, roads_); });
     rail_ = buildRailway(island_, hoods_, towns_, airfields_, roads_);
     plots_ = plots.get();
     island_.carve(railCut(rail_));
@@ -141,6 +140,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
+    addInterchanges(roads_, *this);
     island_.carve({});
     gradeRailway(rail_, island_, roads_);
     island_.carve(railCut(rail_));
@@ -152,7 +152,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
         roadAccess_.resize(roads_.roads.size());
         for (std::size_t i = 0; i < roadAccess_.size(); ++i) roadAccess_[i] = access.contains(network.root(i));
     }
-    auto tracks = std::async(policy, [this] { return buildTracks(island_, hoods_, roads_); });
+    auto tracks = std::async(std::launch::async, [this] { return buildTracks(island_, hoods_, roads_); });
     for (int i = firstOuterHood; i < int(hoods_.size()); ++i) {
         if (!hoods_[i].village) continue;
         const auto tile = layoutAt(hoods_[i].centre);

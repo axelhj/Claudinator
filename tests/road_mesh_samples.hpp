@@ -35,7 +35,7 @@ struct RoadMeshes {
         return cells.emplace(key, std::move(c)).first->second;
     }
     float top = -1e9f;
-    bool covered(glm::dvec2 p, Material m) {
+    bool covered(glm::dvec2 p, Material m, float ceiling = 1e9f) {
         top = -1e9f;
         bool hit = false;
         std::set<std::pair<int, int>> keys;
@@ -59,9 +59,12 @@ struct RoadMeshes {
                 };
                 const double s0 = side(a, b), s1 = side(b, d), s2 = side(d, a);
                 if ((s0 >= 0 && s1 >= 0 && s2 >= 0) || (s0 <= 0 && s1 <= 0 && s2 <= 0)) {
-                    hit = true;
                     const double w = s0 + s1 + s2;
-                    if (w != 0.0) top = std::max(top, float((s1 * v[i].pos.y + s2 * v[i + 1].pos.y + s0 * v[i + 2].pos.y) / w));
+                    if (w == 0.) continue;
+                    const float y = float((s1 * v[i].pos.y + s2 * v[i + 1].pos.y + s0 * v[i + 2].pos.y) / w);
+                    if (y > ceiling) continue;
+                    hit = true;
+                    top = std::max(top, y);
                 }
             }
         }

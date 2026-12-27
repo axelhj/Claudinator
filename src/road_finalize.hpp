@@ -4,6 +4,8 @@
 #include <unordered_map>
 
 namespace town {
+class Plan;
+void addInterchanges(RoadNet& net, const Plan& plan);
 inline void finalizeRoads(RoadNet& net, const terrain::Island& island, std::size_t townCount, bool onlyExistingGrades = false) {
     for (auto& deck : net.viaducts) deck.junctions.clear(), deck.piers.clear();
     finishHighway(net);

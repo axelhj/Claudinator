@@ -145,7 +145,7 @@ constexpr View kViews[] = {
     {"mountain-valley", {}, {}, 54.0f}, {"mountain-face", {}, {}, 65.0f}, {"mountain-approach", {}, {}, 54.0f},
     {"river-bank", {}, {}, 61.f}, {"river-source", {}, {}, 61.0f}, {"river-lowland", {}, {}, 61.0f},
     {"river-outlet", {}, {}, 61.0f}, {"river-crossing", {}, {}, 62.0f}, {"river-confluence", {}, {}, 61.0f},
-    {"motorway-plan", {-3418.f, 141.f, 4519.f}, {-3418.f, 0.f, 4518.f}, 55.f},
+    {"interchange",{}, {},58.f}, {"underpass",{}, {},72.f}, {"motorway-plan", {-3418.f, 141.f, 4519.f}, {-3418.f, 0.f, 4518.f}, 55.f},
     {"motorway-bend", {-3353.f, 20.f, 4523.f}, {-3403.f, 5.f, 4545.f}, 65.f},
     {"motorway-grade", {-3391.f, 24.f, 4530.f}, {-3431.f, 4.f, 4484.f}, 60.f},
     {"lake-country", {}, {}, 58.0f},

@@ -21,7 +21,7 @@ struct BridgeReservation {
 std::vector<BridgeReservation> bridgeReservations(const Plan& plan, glm::dvec2 lo, glm::dvec2 hi) {
     std::vector<BridgeReservation> out;
     for (const auto& deck : plan.roads().viaducts) {
-        if (!deck.river || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
+        if (!deck.localSpan() || !plan.roads().near(deck.road, (lo + hi) * 0.5, kLayoutSize)) continue;
         const auto& road = plan.roads().roads[deck.road];
         double arc = 0.0;
         for (std::size_t i = 1; i < road.pts.size() && arc < deck.s1; ++i) {
@@ -64,6 +64,7 @@ void connectStreet(RoadNet& net, const Plan& plan, std::size_t collector, std::s
                 if (std::abs(glm::dot(glm::normalize(d), link)) > 0.91) continue;
                 const auto* park = plan.metroPark(layoutAt((q + from) * .5));
                 if (park && segmentDistance(park->centre, from, q) < 52.) continue;
+                if (crossesInterchange(plan.roads(),from,q)) continue;
                 a = from, b = q, best = gap, target = j, segment = k;
             }
         }
@@ -117,7 +118,7 @@ std::vector<Road> metroSeams(const Plan& plan, glm::ivec2 cell) {
                 build = clear(p) && std::abs(h - prior) / (reach / 8.0) <= kMetroArterialGrade;
                 prior = h;
             }
-            if (!build) continue;
+            if (!build || crossesInterchange(plan.roads(),seam-across*reach,seam+across*reach)) continue;
             const int town = plan.metro().metros()[district->metro].town;
             roads.push_back({RoadKind::Collector, 9.0, 2.0, -1, false,
                                  {seam, seam - across * (reach / 2.0), seam - across * reach}, 0, town});
@@ -273,7 +274,10 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
             }
         } else nodeCrossings(net, false);
     }
-    if (!net.roads.empty()) joinDistrict(net, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
+    if (!net.roads.empty()) {
+        joinDistrict(net, plan.roads(), (lo + hi) * .5, kLayoutSize * .5);
+        connectFrontages(net,plan,lo,hi);
+    }
     return out;
 }
 

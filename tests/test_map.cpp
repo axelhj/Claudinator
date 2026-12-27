@@ -375,7 +375,8 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
 
 TEST_CASE("road bed: each side of a highway seam covers its own terrain at every detail level") {
     const auto& plan = plan42();
-    const glm::dvec2 seam(-25600.0, 6746.65);
+    // The previous seam is now on the viaduct. Use the next grounded cell.
+    const glm::dvec2 seam(-25344.0, 6758.48);
     for (int lod = 0; lod < 3; ++lod)
         for (double offset : {-0.1, 0.1}) {
             const auto cell = grid::cellAt(seam.x + offset, seam.y);

@@ -124,7 +124,10 @@ TEST_CASE("vehicle: crosses the graded seed 42 mountain junction in both directi
     for (const glm::dvec2 axis : {branch, highway}) {
         for (const double sign : {-1.0, 1.0}) {
             const glm::dvec2 forward = axis * sign;
-            const glm::dvec2 start = node - forward * 34.0;
+            // This crossing now has a raised deck. Drive the right lane on
+            // the highway instead of spawning on its concrete median.
+            const auto right=glm::dvec2(-forward.y,forward.x);
+            const glm::dvec2 start = node - forward * 34.0 + right*(axis==highway ? town::kHighwayLanes[1] : 0.);
             const float ground = world.groundBelow(start.x, start.y, 100.0f, 20.0f);
             REQUIRE(ground > 20.0f);
             for (const float speed : {10.0f, 35.0f}) {
@@ -168,20 +171,35 @@ TEST_CASE("vehicle: crosses the graded seed 42 mountain junction in both directi
         float highestIntrusion = 0.0f;
         for (double s = -28.0; s <= 28.0; s += 0.5) {
             const glm::dvec2 p = node + branch * s + across * offset;
-            REQUIRE(mesh.covered(p, Material::Asphalt));
-            highestIntrusion = std::max(highestIntrusion, world.groundBelow(p.x, p.y, 100.0f, 20.0f) - mesh.top);
+            const float ceiling=float(town::roadHeight(plan.island(),p)+4.);
+            REQUIRE(mesh.covered(p, Material::Asphalt,ceiling));
+            highestIntrusion = std::max(highestIntrusion, world.groundBelow(p.x, p.y, ceiling, 20.0f) - mesh.top);
         }
         CAPTURE(offset);
         CHECK(highestIntrusion < 0.02f);
     }
 
     const auto roads = plan.roadsNear(cell, 60.0);
-    traffic::Lanes graph = traffic::buildLanes(plan, &roads);
+    const auto graph = traffic::buildLanes(plan, &roads);
+    for (const auto& n : graph.nodes) CHECK(glm::distance(n.pos,node)>.1);
+}
+
+TEST_CASE("vehicle: all twelve turns at a graded four-way crossing") {
+    const auto& plan=plan42();
+    const glm::dvec2 node(-5239.11, 22812.);
+    const auto cell=grid::cellAt(node.x,node.y);
+    const auto roads=plan.roadsNear(cell,60.);
+    auto graph=traffic::buildLanes(plan,&roads);
     int junction = -1;
-    for (std::size_t n = 0; n < graph.nodes.size(); ++n)
-        if (glm::length(graph.nodes[n].pos - node) < 0.1) junction = int(n);
+    for (std::size_t n=0;n<graph.nodes.size();++n)
+        if (glm::distance(graph.nodes[n].pos,node)<.15) junction=int(n);
     REQUIRE(junction >= 0);
-    CHECK(graph.nodes[std::size_t(junction)].degree == 4);
+    REQUIRE(graph.nodes[std::size_t(junction)].degree == 4);
+    road_mesh_test::RoadMeshes mesh;
+    phys::World world;
+    for (int x = cell.x-1; x <= cell.x+1; ++x)
+        for (int z = cell.z-1; z <= cell.z+1; ++z)
+            world.addStatic(gen::cellColliders(plan, {x, z}));
     int routes = 0;
     for (std::size_t id = 0; id < graph.lanes.size(); ++id) {
         auto& incoming = graph.lanes[id];
@@ -219,6 +237,8 @@ TEST_CASE("vehicle: crosses the graded seed 42 mountain junction in both directi
                 car.afterStep();
                 arrived = driver.lane() == exit && driver.along() >= 5.0;
             }
+            CAPTURE(exit);
+            CAPTURE(driver.along());
             CHECK(arrived);
         }
         incoming.next = turns;

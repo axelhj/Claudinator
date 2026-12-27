@@ -245,13 +245,13 @@ struct Builder {
 void addViaducts(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod) {
     for (const town::Viaduct& v : plan.roads().viaducts) {
         const town::Road& r = plan.roads().roads[v.road];
-        if (v.river && !plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
-        const auto st = stations(r, v.river ? v.s0 : 0.0, v.river ? v.s1 : std::numeric_limits<double>::infinity());
+        if (v.localSpan() && !plan.roads().near(v.road, grid::cellOrigin(cell) + grid::kCellSize * 0.5, grid::kCellSize)) continue;
+        const auto st = stations(r, v.localSpan() ? v.s0 : 0.0, v.localSpan() ? v.s1 : std::numeric_limits<double>::infinity());
         if (st.empty()) continue;
         const double len = st.back().s, hw = r.width * 0.5;
         Builder b{plan, v, cell, grid::cellOrigin(cell), lod, hw, MeshBuilder(out)};
         const auto median = [&](double s) {
-            if ((v.river && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
+            if ((v.localSpan() && (r.kind != town::RoadKind::Highway || !v.over(s))) ||
                 s < kMedianGap || s > len - kMedianGap) return false;
             return std::none_of(v.junctions.begin(), v.junctions.end(), [&](double j) { return std::abs(j - s) < kMedianGap; });
         };

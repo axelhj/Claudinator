@@ -13,14 +13,17 @@ namespace town {
 
 class RoadComponents {
 public:
-    explicit RoadComponents(const RoadNet& net) : parent_(net.roads.size()) {
+    explicit RoadComponents(const RoadNet& net, const JunctionSet* excluded = nullptr) : parent_(net.roads.size()) {
         std::iota(parent_.begin(), parent_.end(), 0);
         for (std::size_t i = 0; i < net.roads.size(); ++i)
             for (const auto p : net.roads[i].pts) {
+                if (excluded && excluded->contains(JunctionKey(p))) continue;
                 const auto [it, inserted] = junctions_.emplace(JunctionKey(p), i);
                 if (!inserted) parent_[root(i)] = root(it->second);
             }
     }
+
+    void connect(std::size_t i, std::size_t j) { parent_[root(i)] = root(j); }
 
     std::size_t root(std::size_t i) {
         while (parent_[i] != i) {

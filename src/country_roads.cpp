@@ -38,7 +38,7 @@ struct Corridor {
         const auto& net = plan.roads();
         for (std::size_t i = 0; i < net.roads.size(); ++i) {
             const auto& road = net.roads[i];
-            if (road.kind != RoadKind::Highway || !net.near(i, (lo + hi) * 0.5, kLayoutSize + 50.0)) continue;
+            if ((!road.slip && road.kind != RoadKind::Highway) || !net.near(i, (lo + hi) * 0.5, kLayoutSize + 50.0)) continue;
             for (std::size_t j = 1; j < road.pts.size(); ++j) {
                 const auto p = road.pts[j - 1], q = road.pts[j];
                 if (glm::any(glm::greaterThan(glm::min(p, q), hi + 45.0)) ||
@@ -127,7 +127,7 @@ CountryRoads::Junction CountryRoads::survey(const Plan& plan, glm::ivec2 cell) c
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         if (!net.near(i, centre, kLayoutSize * 0.5)) continue;
         const auto& road = net.roads[i];
-        if (road.hood >= 0 || road.kind == RoadKind::Highway || !plan.roadHasAccess(i)) continue;
+        if (road.hood >= 0 || road.kind == RoadKind::Highway || road.slip || !plan.roadHasAccess(i)) continue;
         for (const auto p : road.pts) {
             const double d = glm::distance(p, wish);
             if (d >= best || clear.blocked(p) || plan.waterReserved(p, 65.0) || land.shore(p) < 40.0) continue;

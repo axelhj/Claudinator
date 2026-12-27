@@ -98,6 +98,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         name=="bench" || name.starts_with("landmark") || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
         name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-gate" || name=="base-gate" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
+    if (name == "interchange" || name == "underpass") return views::interchange(view,game.world.plan());
     if (name == "intercity-road" || name == "intercity-air") return views::intercityRoad(view, game.world.plan(), name == "intercity-air");
     if (name == "country-lane" || name == "forest-flight" || name == "county-village") return views::countryLane(view, game.world.plan());
     if (name == "ridge-country") return views::ridgeCountryView(view, game.world.island());

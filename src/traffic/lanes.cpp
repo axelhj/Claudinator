@@ -96,6 +96,7 @@ glm::dvec2 Lane::dir(double s) const {
 
 double laneOffset(const town::Road& road) {
     if (road.kind == town::RoadKind::Highway) return town::kHighwayLanes[1];                   
+    if (road.slip) return 0.;
     const double quarter = road.width * 0.25;
     if (road.sidewalk <= 0.0 || road.width < town::kParkingWidth) return quarter;                        
     return std::max(std::min(quarter, road.width * 0.5 - 3.2), 1.1);                           
@@ -220,6 +221,26 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
         if (n.degree <= 2) n.radius = n.degree == 2 ? 1.0 : 0.0;                         
 
                                                            
+    // A very acute fork can put the two trimmed lane ends on top of
+    // each other. A 5 m turning circle needs 5 * cot(half the fork
+    // angle) metres of tangent. Bound the reservation on short roads.
+    std::vector<std::vector<glm::dvec2>> approaches(out.nodes.size());
+    for (const auto& e : edges) {
+        const auto& r = roads[e.road];
+        if (!r.grade || r.slip || r.sidewalk>0.) continue;
+        for (auto [n,i,j] : {std::tuple{e.n0,e.i0,e.i0+1}, std::tuple{e.n1,e.i1,e.i1-1}}) {
+            auto& node = out.nodes[n];
+            if (node.degree!=4) continue;
+            if (r.pts[i] == r.pts[j]) continue;
+            const auto v = glm::normalize(r.pts[j]-r.pts[i]);
+            for (auto u : approaches[n]) {
+                const auto cosine = glm::dot(v,u);
+                if (cosine>.62 && cosine<.96)
+                    node.radius = std::max(node.radius, std::min(17., 5.*std::sqrt((1.+cosine)/(1.-cosine))));
+            }
+            approaches[n].push_back(v);
+        }
+    }
     std::vector<std::vector<int>> arriving(out.nodes.size()), leaving(out.nodes.size());
     std::vector<std::size_t> edgeOf;
     for (std::size_t ei = 0; ei < edges.size(); ++ei) {
@@ -227,6 +248,7 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
         const town::Road& r = roads[e.road];
         std::vector<glm::dvec2> centre(r.pts.begin() + std::ptrdiff_t(e.i0), r.pts.begin() + std::ptrdiff_t(e.i1) + 1);
         for (const bool forward : {true, false}) {
+            if (!forward && r.slip) continue;
             std::vector<glm::dvec2> p = centre;
             if (!forward) std::reverse(p.begin(), p.end());
             const int from = forward ? e.n0 : e.n1, to = forward ? e.n1 : e.n0;
@@ -261,10 +283,15 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
                 const Lane &a = out.lanes[std::size_t(in)], &b = out.lanes[std::size_t(outLane)];
                 const glm::dvec2 p0 = a.pts.back(), p1 = b.pts.front();
                 const glm::dvec2 d0 = a.dir(a.length()), d1 = b.dir(0.0);
+                const auto& from = roads[edges[edgeOf[in]].road];
+                const auto& to = roads[edges[edgeOf[outLane]].road];
+                if (from.slip && to.slip && glm::dot(d0,d1)<0.) continue;
+                if (((from.slip && to.kind == town::RoadKind::Highway) ||
+                     (to.slip && from.kind == town::RoadKind::Highway)) && glm::dot(d0,d1)<0.) continue;
                 const glm::dvec2 chord = p1 - p0;
                 double reach = std::max(glm::length(chord) * 0.4, back ? 7.0 : 0.5);
                 const double rightTurn = d0.x * d1.y - d0.y * d1.x;
-                if (!back && rightTurn > 0.35 && out.nodes[n].radius > std::max(a.halfWidth, b.halfWidth) + 2.0) {
+                if (!back && rightTurn > 0.35 && glm::dot(d0,d1)>-.62 && out.nodes[n].radius > std::max(a.halfWidth, b.halfWidth) + 2.0) {
 
 
                     const double entry = (chord.x * d1.y - chord.y * d1.x) / rightTurn;
@@ -282,6 +309,13 @@ Lanes buildLanes(const town::Plan& plan, const town::RoadView* view) {
                 measure(link);
                 const double turn = std::acos(std::clamp(glm::dot(d0, d1), -1.0, 1.0));
                 link.speed = back ? 3.0f : float(glm::mix(9.0, 5.0, std::min(turn / 1.6, 1.0)));
+                // A diverge or merge leaves the motorway carriageway continuous.
+                if (from.kind==town::RoadKind::Highway && to.slip) link.speed=b.speed;
+                if (from.slip && to.kind==town::RoadKind::Highway) link.speed=a.speed;
+                if (&from==&to && from.kind==town::RoadKind::Highway && turn<.2 &&
+                    std::any_of(arriving[n].begin(),arriving[n].end(),[&](int lane) {
+                        return roads[edges[edgeOf[lane]].road].slip;
+                    })) link.speed=a.speed;
                 link.halfWidth = std::max(a.halfWidth, b.halfWidth);
                 link.next = {outLane};
                 out.lanes[std::size_t(in)].next.push_back(int(out.lanes.size()));
