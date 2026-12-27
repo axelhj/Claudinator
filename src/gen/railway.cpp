@@ -242,6 +242,15 @@ void ticketMachine(const Ctx& c, const town::RailPlatform& p) {
                                                                            
 void pier(const Ctx& c, std::size_t i) {
     const town::Railway& r = c.rail;
+    // Tile streets and ramps can appear after the track was graded.
+    // Reserve the entire pier base, including clearance to the shoulders.
+    const auto p=r.pts[i];
+    const auto nearby=c.plan.roadsNear(p-24.,p+24.);
+    for (const auto& ref : nearby.roads) {
+        const auto& road=*ref.road;
+        for (std::size_t k=1;k<road.pts.size();++k)
+            if (town::segmentDistance(p,road.pts[k-1],road.pts[k])<road.halfCorridor()+4.5) return;
+    }
     const double g = c.groundAt(i, 0.0);
     const float top = -float(kRailFloor) - kDeckDepth, bottom = float(std::min(g, 0.0) - 1.0 - double(r.height[i]));
     if (top - bottom < 1.0f) return;

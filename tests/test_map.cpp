@@ -354,8 +354,9 @@ TEST_CASE("intercity highways: remote metros share continental networks and keep
         REQUIRE(plan.roadHasAccess(i));
         REQUIRE(r.grade);
         REQUIRE(r.width >= 11.0);
+        if (r.kind == town::RoadKind::Highway) CHECK(r.width == town::kHighwayWidth);
         for (std::size_t n = 1; n < r.pts.size(); ++n) {
-            distance += glm::distance(r.pts[n - 1], r.pts[n]);
+            if (r.kind == town::RoadKind::Highway) distance += glm::distance(r.pts[n - 1], r.pts[n]);
             REQUIRE(plan.island().shore((r.pts[n - 1] + r.pts[n]) * 0.5) > 0.0);
         }
         if (i % 79 == 0) {

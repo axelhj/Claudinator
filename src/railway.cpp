@@ -334,8 +334,8 @@ void gradeRailway(Railway& rail, const terrain::Island& island, const RoadNet& r
                 const glm::dvec2 x = glm::mix(rail.pts[i], rail.pts[rail.next(i)], t);
                 const double top = surfaceHeight(island, roads, int(r), x) + kRailClear;
                 const glm::dvec2 rd = glm::normalize(b - a), ld = rail.dir(double(i) * rail.step);
-                const double sinA = std::max(0.3, std::abs(rd.x * ld.y - rd.y * ld.x));
-                const int reach = int(std::ceil((road.halfCorridor() / sinA + 10.0) / rail.step));
+                const double sinA = std::max(0.08, std::abs(rd.x * ld.y - rd.y * ld.x));
+                const int reach = int(std::ceil(((road.halfCorridor()+7.) / sinA + 12.0) / rail.step));
                 for (int j = -reach; j <= reach + 1; ++j) {
                     const std::size_t q = std::size_t((int(i) + j + int(n)) % int(n));
                     base[q] = std::max(base[q], top), forced[q] = 1, overRoad[q] = 1;

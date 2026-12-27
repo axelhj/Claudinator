@@ -136,6 +136,7 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
     RoadComponents links(net,&candidates);
     std::vector<std::vector<Point>> cuts(net.roads.size());
     std::vector<Road> slips;
+    std::vector<std::vector<Point>> separated(net.roads.size());
     for (std::size_t i=0;i<net.roads.size();++i) {
         auto& road=net.roads[i];
         if (road.kind!=RoadKind::Highway || road.pts.size()<3) continue;
@@ -208,9 +209,7 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
             }
             for (double s : {v.s0,v.a0,v.a1,v.s1}) cuts[i].push_back(h.at(s));
             for (auto k=first;k<last;++k) {
-                // Node keys drive both traffic and terrain pins. Slide the sample
-                // along its segment to leave the road below on a separate level.
-                road.pts[xs[k].vertex]=h.at(xs[k].arc+.25);
+                separated[i].push_back(road.pts[xs[k].vertex]);
             }
             for (double s=v.a0+24.;s<v.a1-12.;s+=kPierSpacing)
                 if (space(net,h.at(s),i,i,14.)) v.piers.push_back(s);
@@ -219,6 +218,18 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
     }
     for (std::size_t i=0;i<cuts.size();++i)
         for (auto p : cuts[i]) insert(net.roads[i],p);
+    // Install every ramp mouth before shifting junction keys. On long
+    // country segments even a tiny shift at a bend moves the insertion
+    // line and can strand the end of a slip road.
+    for (std::size_t i=0;i<separated.size();++i) {
+        auto& pts=net.roads[i].pts;
+        for (auto p : separated[i]) {
+            auto it=std::find(pts.begin(),pts.end(),p);
+            if (it==pts.end() || it+1==pts.end()) continue;
+            const auto v=it[1]-p;
+            *it+=v*std::min(.5,.25/glm::length(v));
+        }
+    }
     for (auto& slip : slips) {
         RoadNet::Box bounds;
         for (auto p : slip.pts) bounds.lo=glm::min(bounds.lo,p), bounds.hi=glm::max(bounds.hi,p);

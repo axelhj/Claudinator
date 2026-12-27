@@ -200,6 +200,12 @@ TEST_CASE("motorway: through crossings have separate levels and directional diam
         const auto& ramp=net.roads[j];
         if (!ramp.slip) continue;
         ++slips;
+        CAPTURE(j);
+        for (const auto p : {ramp.pts.front(),ramp.pts.back()}) {
+            bool joined=false;
+            for (const auto& r:net.roads) if (!r.slip && std::find(r.pts.begin(),r.pts.end(),p)!=r.pts.end()) joined=true;
+            CHECK(joined);
+        }
         REQUIRE(ramp.pts.size()>=16);
         const auto mid=ramp.pts[ramp.pts.size()/2];
         const auto nearby=plan.roadsNear(mid-350.,mid+350.);

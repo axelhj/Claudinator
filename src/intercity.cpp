@@ -138,7 +138,7 @@ void publish(RoadNet& net, const std::vector<Point>& points) {
 
     for (std::size_t i = 0; i + 1 < points.size(); i += 32) {
         const auto last = std::min(i + 32, points.size() - 1);
-        Road road{RoadKind::Arterial, 12.0, 0.0, -1, false,
+        Road road{RoadKind::Highway, kHighwayWidth, 0.0, -1, false,
                   {points.begin() + i, points.begin() + last + 1}, 0, -1};
         road.continental = road.intercity = true;
         net.roads.push_back(std::move(road));
@@ -167,6 +167,10 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         if (glm::distance(road.pts.front(), road.pts.back()) < 1000.0) continue;
         road.intercity = true;
         road.width = 12.0;
+        if (glm::distance(road.pts.front(),road.pts.back())>8000. && road.pts.size()>=8) {
+            road.kind = RoadKind::Highway;
+            road.width = kHighwayWidth;
+        }
     }
     struct Link {
         double distance;
@@ -192,13 +196,36 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         return i;
     };
     std::map<std::pair<std::size_t, std::size_t>, int> attempts;
+    std::vector<std::pair<Point,Point>> built;
     for (const auto& link : links) {
         const auto u = root(link.u), v = root(link.v);
         if (u == v || ++attempts[{link.u, link.v}] > 8) continue;
         auto path = alignment(plan, link.a, link.b);
         if (path.empty()) continue;
         publish(net, path);
+        built.emplace_back(link.a, link.b);
         parent[u] = v;
+    }
+    // A spanning tree strands long rural routes on a single itinerary.
+    // Close loops between different terminal pairs with a distinct bearing.
+    int added=0, tried=0;
+    for (const auto& link : links) {
+        if (added>=4 || tried>=20) break;
+        if (link.distance<35000. || link.distance>1100000. || root(link.u)!=root(link.v)) continue;
+        const auto axis=glm::normalize(link.b-link.a);
+        const auto duplicate=[&](const auto& other) {
+            const auto [a,b]=other;
+            if (std::abs(glm::dot(axis,glm::normalize(b-a)))<.94) return false;
+            return std::min({glm::distance(link.a,a),glm::distance(link.b,b),
+                             glm::distance(link.a,b),glm::distance(link.b,a)})<18000.;
+        };
+        if (std::any_of(built.begin(),built.end(),duplicate)) continue;
+        ++tried;
+        auto path=alignment(plan,link.a,link.b);
+        if (path.empty()) continue;
+        publish(net,path);
+        built.emplace_back(link.a,link.b);
+        ++added;
     }
 }
 }
