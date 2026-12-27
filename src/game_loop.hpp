@@ -285,7 +285,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                    viewCamera.yaw, opt.shot.empty() ? float(now) : 0.0f, variants, feetOf, joints,
                    opt.view.starts_with("player-face"));
         renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
-        feedRenderer(renderer, *game, playing, camera, float(now));
+        feedRenderer(renderer, *game, playing, camera, float(now), dt);
         const bool loadingInitialFrame = !sceneVisible;
         if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         streamWorld(world, renderer, camera, !sceneVisible);

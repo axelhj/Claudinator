@@ -1,4 +1,6 @@
 #include "gen/facade.hpp"
+#include "gen/interior.hpp"
+#include "lobby_preview.hpp"
 #include "gen/exterior_detail.hpp"
 #include "gen/cell.hpp"
 #include "gen/distant_building.hpp"
@@ -104,13 +106,68 @@ TEST_CASE("tower street glass selects the matching lobby only at close range") {
         std::vector<Vertex> vertices;
         MeshBuilder m(vertices);
         gen::generateBuilding(m,model,lod);
-        int panes=0;
+        int panes=0, proxies=0;
+        for (const auto& v : vertices) if (v.windowId == 0x57000000u) {
+            CHECK(v.material == unsigned(Material::Glass));
+            CHECK(v.pos.y < 8.f);
+            ++proxies;
+        }
+        CHECK((proxies > 0) == (lod == 1));
         for(const auto& v:vertices) if(v.windowId==0x5700002fu) {
             CHECK(v.material==unsigned(Material::CarGlass));
             CHECK(v.pos.y<8.f);
             ++panes;
         }
         CHECK((panes>0)==(lod==0));
+    }
+}
+
+TEST_CASE("tower lobby lining stays behind the entrance glass including the transom") {
+    gen::Placement tower;
+    tower.type = gen::BuildingType::HighRise;
+    tower.seed = 42;
+    tower.lot = {{-18,-18},{18,18}};
+    tower.footprint = gen::footprintOf(gen::randomBuilding(tower.type, tower.seed, tower.lot, 0));
+    const auto plan = gen::interiorPlan(tower, {0,0});
+    REQUIRE(plan);
+    const auto& ground = plan->floors.front();
+    const float aboveDoor = plan->door.y + plan->aperture.y + .2f;
+    const float glass = ground.bounds.max.y - ground.facade.doorSpec.depth + .03f;
+    for (int detail : {-1, 0}) {
+        const auto room = gen::interiorShell(*plan, detail);
+        for (std::size_t i = 0; i + 2 < room.mesh.size(); i += 3) {
+            const auto& v = room.mesh[i];
+            if (v.normal.z < .99f || v.pos.z < glass - .12f) continue;
+            const auto a = room.mesh[i+1].pos, b = room.mesh[i+2].pos;
+            const auto lo = glm::min(v.pos, glm::min(a,b)), hi = glm::max(v.pos, glm::max(a,b));
+            CHECK_FALSE((lo.x < plan->door.x && hi.x > plan->door.x && lo.y < aboveDoor && hi.y > aboveDoor));
+        }
+    }
+}
+
+TEST_CASE("lobby previews ease through distance, height and abrupt tower changes") {
+    CHECK(lobby::range(0.f) == 32.f);
+    CHECK(lobby::range(25.f) < lobby::range(5.f));
+    for (float speed : {0.f, 12.f, 30.f}) {
+        const float reach = lobby::range(speed);
+        CHECK(lobby::visibility(3.f, 1.7f, reach) == 1.f);
+        CHECK(lobby::visibility(reach, 1.7f, reach) == 0.f);
+        CHECK(lobby::visibility(2.f, 9.f, reach) == 0.f);
+        CHECK(lobby::visibility(2.f, 7.f, reach) == doctest::Approx(.5f));
+        CHECK(lobby::visibility(reach * .65f, 1.7f, reach) == doctest::Approx(.5f));
+    }
+    for (int fps : {30, 60, 100}) {
+        float blend = 0.f;
+        for (int i = 0; i < fps; ++i) {
+            const float previous = blend;
+            blend = lobby::advance(blend, 1.f, 1.f / fps);
+            CHECK(blend >= previous);
+            CHECK(blend - previous < .07f);
+        }
+        CHECK(blend == 1.f);
+        CHECK(lobby::advance(blend, 0.f, 1.f) > .8f);
+        for (int i = 0; i < fps / 2; ++i) blend = lobby::advance(blend, 0.f, 1.f / fps);
+        CHECK(blend == 0.f);
     }
 }
 

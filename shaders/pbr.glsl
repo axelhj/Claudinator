@@ -227,6 +227,7 @@ void shadeMain() {
         return;
     }
 #include "inland_water.glsl"
+    bool lobbyProxy = vMaterial == kGlassMaterial && vWindowId == 0x57000000u;
     vec3 base, n;
     float roughness, occlusion, metallic = 0.0;
     if (vMaterial == kGroundMaterial) {
@@ -238,7 +239,7 @@ void shadeMain() {
     } else {
         vec2 materialUv = (vWindowId >> 31) != 0u && !leaf && abs(geomN.y) < .3
             ? vUv * vec2(3., 3.5) : vUv;
-        vec3 tc = vec3(materialUv / kMaterialTile, float(vMaterial));
+        vec3 tc = vec3(materialUv / kMaterialTile, float(lobbyProxy ? kCarGlassMaterial : vMaterial));
         vec4 albedoRough = texture(uAlbedo, tc);
         vec4 detail = texture(uDetail, tc);
         vec3 tn = vec3(detail.xy * 2.0 - 1.0, 0.0);
@@ -291,7 +292,7 @@ void shadeMain() {
 
     if (vWindowId == 0x7FFFE131u && (vMaterial == 5u || vMaterial == 2u))
         emissive = base * vec3(.92, .99, 1.08) * (.16 + .53 * max(geomN.y, 0.0)) * uDaylight.z;
-    else if (vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
+    else if (!lobbyProxy && vMaterial != kAsphaltMaterial) shadeWindows(v, geomN, leaf, base, roughness, f0, metallic, occlusion, n, emissive);
     bool skin = vMaterial == kSkinMaterial;
     bool fabric = vMaterial >= kClothMaterial && vMaterial <= kPlaidMaterial;
     bool hair = fabric && (vWindowId & kHairStrand) != 0u;
@@ -344,13 +345,13 @@ void shadeMain() {
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
-    if ((vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
+    if (lobbyProxy || (vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
         (vMaterial==kGlassMaterial && vWindowId==0x58000000u)) {
         // Keep the same sky and street reflection throughout the lobby fade.
         float horizon=smoothstep(-.19,.25,r.y);
         vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
         color=.24*color+.27*envSpec+tint*skyIrradiance(n);
-        if (vMaterial==kCarGlassMaterial) {
+        if (lobbyProxy || vMaterial==kCarGlassMaterial) {
             // Frosted safety markings on the lobby glazing. Fade the narrow
             // strip before it becomes subpixel, including at grazing angles.
             float band=abs(vUv.y-.26);

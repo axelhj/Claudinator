@@ -210,7 +210,7 @@ inline void collectCharacters(Game& game, bool playing, bool watch, std::vector<
     if (playing) game.givers.draws(variants, positions, joints);
 }
 
-inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera& camera, float seconds) {
+inline void feedRenderer(Renderer& r, Game& g, bool playing, const Camera& camera, float seconds, float dt) {
     std::vector<VehicleDraw> cars;
     std::vector<AircraftDraw> planes;
     std::vector<TrainDraw> trains;
@@ -225,7 +225,7 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     r.setBoatWake(g.play.wake());
     float visible=0.f;
     if (playing && !g.play.interior()) {
-        auto lobby=g.play.lobby(camera.precisePosition(),visible);
+        auto lobby=g.play.lobby(camera.precisePosition(), dt, visible);
         r.setInterior(lobby,-1,visible);
     } else r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);

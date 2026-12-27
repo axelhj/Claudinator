@@ -255,7 +255,9 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             }
             const auto part = [&](float a, float b, float bottom, float top, bool collision) {
                 if (b <= a || top <= bottom) return;
-                const auto lo = side.frame.at(a, bottom - f.base, -.05f);
+                // Keep the decorative lining behind the recessed lobby panes.
+                const float inset = !collision && !i && p.use == InteriorUse::Tower ? .18f : .05f;
+                const auto lo = side.frame.at(a, bottom - f.base, -inset);
                 const auto hi = side.frame.at(b, top - f.base, -kInteriorWallDepth);
                 block(glm::min(lo, hi), glm::max(lo, hi), wall, collision, !collision);
             };
@@ -284,10 +286,13 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
             for (int bay = 0; bay < bays.count; ++bay) {
                 const bool door = i == 0 && face == 0 && bay == bays.count / 2;
                 const Rect opening = paneRect(f,edge,bays,face,bay);
-                const float lo = door ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x;
-                const float hi = door ? lo + 2.0f * p.aperture.x : opening.max.x;
+                // The walkable door occupies one pane. Keep its sidelights and
+                // transom clear in the render mesh, leaving the collision opening above intact.
+                const bool solidDoor = door && !(p.use == InteriorUse::Tower && f.facade.doorSpec.kind == WindowKind::Storefront);
+                const float lo = solidDoor ? p.door.x - side.frame.origin.x - p.aperture.x : opening.min.x;
+                const float hi = solidDoor ? lo + 2.0f * p.aperture.x : opening.max.x;
                 const float bottom = door ? y0 : f.base + opening.min.y;
-                const float top = door ? y0 + p.aperture.y : f.base + opening.max.y;
+                const float top = solidDoor ? y0 + p.aperture.y : f.base + opening.max.y;
                 if (hi - lo < .45f || top - bottom < .42f || lo < cursor) continue;
                 part(cursor, lo, y0, y1, false);
                 part(lo, hi, y0, bottom, false);

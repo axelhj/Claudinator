@@ -73,7 +73,7 @@ public:
     bool toggleInterior();
     const gen::InteriorPlan* interior() const { return interior_ ? &interior_->plan : nullptr; }
     bool insideBuilding() const;
-    const gen::InteriorPlan* lobby(glm::dvec3 eye,float& visibility) const;
+    const gen::InteriorPlan* lobby(glm::dvec3 eye, float dt, float& visibility);
     int interiorFloor() const { return interior_ ? interior_->floor : 0; }
     bool atLift() const;
     bool takeLift(int floor);
@@ -225,7 +225,8 @@ private:
     bool openInterior(glm::vec2 input);
     void updateInterior(const phys::PlayerInput& input);
     std::optional<ActiveInterior> interior_;
-    mutable std::optional<gen::InteriorPlan> lobby_;
+    std::optional<gen::InteriorPlan> lobby_;
+    float lobbyBlend_ = 0.f;
     void streamColliders(glm::dvec2 at, bool debug = false);
     bool loaded(glm::dvec2 at) const;
     bool fire(glm::vec3 from, glm::vec3 dir, bool held = false);

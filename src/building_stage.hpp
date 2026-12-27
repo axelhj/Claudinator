@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/building_condition.hpp"
 #include "vehicle_stage.hpp"
+#include "lobby_preview.hpp"
 
 namespace building_lab {
 // Deliberately oversample rare finishes for close inspection. A second
@@ -34,7 +35,30 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
             gen::generateBuilding(m,model,lod);
             vehicle_lab::platform(lab,std::move(vertices));
             if (!lab.capture(front,std::string(e.name)+(lod?"-mid":""),lab.now)) return false;
-            if (!lod && !lab.capture(detail,std::string(e.name)+"-detail",lab.now)) return false;
+            const auto entrance = std::string(e.name) + "-detail";
+            if (!lod && !lab.capture(detail, entrance, lab.now)) return false;
+            if (e.type != T::HighRise) continue;
+            if (lod) {
+                if (!lab.capture(detail, entrance + "-mid", lab.now)) return false;
+                continue;
+            }
+            gen::Placement building;
+            building.type = e.type;
+            building.seed = key;
+            building.lot = {{-span,-span},{span,span}};
+            building.footprint = box;
+            building.centre = {vehicle_lab::centre.x, vehicle_lab::centre.z};
+            building.base = vehicle_lab::centre.y;
+            const auto plan = gen::interiorPlan(building, {0,0});
+            if (!plan) return false;
+            float blend = 0.f;
+            for (int frame = 1; frame <= 30; ++frame) {
+                blend = lobby::advance(blend, 1.f, 1.f / 60.f);
+                if (frame % 10) continue;
+                lab.renderer.setInterior(&*plan, -1, glm::smoothstep(0.f, 1.f, blend));
+                if (!lab.capture(detail, entrance + "-" + std::to_string(frame), lab.now + 10./60.)) return false;
+            }
+            lab.renderer.setInterior(nullptr, 0);
         }
     }
     return true;

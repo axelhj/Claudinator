@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "lobby_preview.hpp"
 
 #include <cmath>
 
@@ -6,6 +7,11 @@ void Play::closeInterior() {
     if (!interior_) return;
     world_.remove(interior_->bodies);
     for (auto id : interior_->replaced) world_.bodies().AddBody(id, JPH::EActivation::DontActivate);
+    lobbyBlend_ = 0.f;
+    if (interior_->plan.use == gen::InteriorUse::Tower && interior_->floor == 0) {
+        lobby_ = std::move(interior_->plan);
+        lobbyBlend_ = 1.f;
+    }
     interior_.reset();
 }
 
@@ -153,30 +159,49 @@ bool Play::atTicketMachine() const {
 
 // Only draw the nearest real ground floor. Looking through the glass must
 // never change the external colliders, unlock a door or select a lift.
-const gen::InteriorPlan* Play::lobby(glm::dvec3 eye,float& visibility) const {
-    visibility=0.f;
-    if (interior_ || flying() || riding() || boating()) return nullptr;
-    const auto here=grid::cellAt(eye.x,eye.z);
-    const float range=glm::mix(32.f,13.f,glm::smoothstep(3.f,19.f,speed()));
-    float best=range;
-    const gen::Placement* selected=nullptr;
+const gen::InteriorPlan* Play::lobby(glm::dvec3 eye, float dt, float& visibility) {
+    visibility = 0.f;
+    if (interior_ || flying() || riding() || boating()) {
+        lobbyBlend_ = 0.f;
+        return nullptr;
+    }
+    const auto here = grid::cellAt(eye.x, eye.z);
+    const float reach = lobby::range(speed());
+    float best = reach, target = 0.f;
+    const gen::Placement* selected = nullptr;
     glm::dvec2 origin{};
-    for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
-        const auto it=cells_.find(grid::key(grid::CellCoord{x,z}));
-        if (it==cells_.end() || !it->second.loaded) continue;
-        const auto o=grid::cellOrigin({x,z});
-        for (const auto& b:it->second.buildings) {
-            if (b.type!=gen::BuildingType::HighRise || eye.y<b.base-1. || eye.y>b.base+9.) continue;
-            const glm::vec2 d(glm::dvec2(eye.x,eye.z)-o-glm::dvec2(b.centre));
-            const glm::vec2 q(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
-            const float distance=glm::distance(q,glm::clamp(q,b.footprint.min,b.footprint.max));
-            if (distance<best) best=distance,selected=&b,origin=o;
+    bool keep = false;
+    for (int z = here.z - 1; z <= here.z + 1; ++z) for (int x = here.x - 1; x <= here.x + 1; ++x) {
+        const auto it = cells_.find(grid::key(grid::CellCoord{x,z}));
+        if (it == cells_.end() || !it->second.loaded) continue;
+        const auto o = grid::cellOrigin({x,z});
+        for (const auto& b : it->second.buildings) {
+            if (b.type != gen::BuildingType::HighRise) continue;
+            const auto centre = o + glm::dvec2(b.centre);
+            const glm::vec2 d(glm::dvec2(eye.x, eye.z) - centre);
+            const glm::vec2 q(glm::dot(d, glm::vec2(b.forward.y, -b.forward.x)), glm::dot(d, b.forward));
+            const float distance = glm::distance(q, glm::clamp(q, b.footprint.min, b.footprint.max));
+            const float amount = lobby::visibility(distance, float(eye.y - b.base), reach);
+            if (amount <= 0.f) continue;
+            const bool same = lobby_ && lobby_->seed == b.seed && glm::dvec2(lobby_->origin.x, lobby_->origin.z) == centre;
+            // Do not alternate between opposite sides of the street near the centre line.
+            const float score = distance - (same ? 2.f : 0.f);
+            if (score >= best) continue;
+            best = score;
+            selected = &b;
+            origin = o;
+            keep = same;
+            target = amount;
         }
     }
-    if (!selected) return nullptr;
-    const auto centre=origin+glm::dvec2(selected->centre);
-    if (!lobby_ || lobby_->seed!=selected->seed || glm::dvec2(lobby_->origin.x,lobby_->origin.z)!=centre)
-        lobby_=gen::interiorPlan(*selected,origin);
-    visibility=1.f-glm::smoothstep(.46f*range,range,best);
-    return lobby_ ? &*lobby_ : nullptr;
+    if (!keep && lobbyBlend_ > 0.f) {
+        lobbyBlend_ = lobby::advance(lobbyBlend_, 0.f, dt);
+    } else {
+        if (!selected) return nullptr;
+        if (!keep) lobby_ = gen::interiorPlan(*selected, origin);
+        if (!lobby_) return nullptr;
+        lobbyBlend_ = lobby::advance(lobbyBlend_, target, dt);
+    }
+    visibility = glm::smoothstep(0.f, 1.f, lobbyBlend_);
+    return visibility > 0.f ? &*lobby_ : nullptr;
 }
