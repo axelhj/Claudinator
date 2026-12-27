@@ -40,9 +40,9 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
     });
     if (riverBank) return lod <= 1 ? 64 : 32;
 
-    // H1 favoured the smooth 4 m grid. Only refine the closest level
-    // where the cell has appreciable relief above the lowland fields.
-    if (lod == 0) {
+    // Keep pitch changes to a factor of two on steep ground. The outer
+    // cell then matches the 16 m massif mesh instead of coarsening on approach.
+    if (lod >= 0 && lod <= 2) {
         const double centre = island.ground(origin + size * .5);
         if (centre >= 160.) {
             double low = centre, high = centre;
@@ -51,7 +51,7 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
                 low = std::min(low, y);
                 high = std::max(high, y);
             }
-            if (high - low >= 40.) return 64;
+            if (high - low >= 40.) return 64 >> lod;
         }
     }
     return terrainQuads(lod);

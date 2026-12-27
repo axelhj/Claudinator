@@ -288,7 +288,7 @@ void shadeMain() {
             rowDir.y = 0.0;
             vec3 across = dot(rowDir, rowDir) > 1e-12 ? normalize(cross(rowDir, vec3(0.0, 1.0, 0.0))) : vec3(1.0, 0.0, 0.0);
             float graze = abs(dot(v, across)) / max(v.y, 0.02);
-            float cover = smoothstep(0.0, 1.0, 0.45 * graze) * 0.85 + 0.15 * smoothstep(0.1, 0.02, v.y);
+            float cover = smoothstep(0.0, 1.0, 0.45 * graze) * 0.85 + 0.15 * (1. - smoothstep(.02,.1,v.y));
             float dist = length(uCameraPos - vWorldPos);
             cover *= smoothstep(15.0, 40.0, dist);
             cover = max(cover, 0.85 * smoothstep(40.0, 100.0, dist));

@@ -49,7 +49,8 @@ TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for 
     const auto cell = grid::cellAt(summit.x, summit.y);
     const int n = cellTerrainQuads(island, cell, 0);
     REQUIRE(n == 64);
-    CHECK(cellTerrainQuads(island, cell, 1) == terrainQuads(1));
+    CHECK(cellTerrainQuads(island, cell, 1) == 32);
+    CHECK(cellTerrainQuads(island, cell, 2) == 16);
     CHECK(cellTerrainQuads(island, {0, 0}, 0) == terrainQuads(0));
     std::vector<Vertex> ground;
     TerrainSurface surface(ground, terrainQuads(0), grid::kCellSize);

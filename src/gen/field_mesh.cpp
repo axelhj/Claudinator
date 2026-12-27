@@ -202,7 +202,7 @@ void addFields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord
 
     const double lift = lod == 0 ? 0.025 : 0.04;
     forEachField(plan, cell, [&](const CropField& fl) {
-        const glm::vec3 tint = town::cropColour(fl.crop) * 2.0f;
+        const glm::vec3 tint = town::cropColour(fl.crop) * 1.08f;
         std::vector<P2> local;
         for (const P2 p : fl.poly) local.push_back(p - o);
 
@@ -265,7 +265,7 @@ void addCropPlants(std::vector<Plant>& out, const town::Plan& plan, grid::CellCo
                 if (!clear) continue;
                 out.push_back({greens ? Model::CropHead : Model::CropStalks, {float(l.x), float(tg->at(l)), float(l.y)},
                                yaw + (greens ? r.uniform(0.0f, 6.283f) : r.chance(0.5f) ? 3.1416f : 0.0f),
-                               r.uniform(0.85f, 1.15f) * (fl.crop == town::Crop::Hay ? 0.65f : 1.0f), tint * r.uniform(0.9f, 1.1f)});
+                               r.uniform(0.85f, 1.15f) * (fl.crop == town::Crop::Hay ? 0.65f : 1.0f), tint * r.uniform(0.71f, 0.87f)});
             }
     });
 }

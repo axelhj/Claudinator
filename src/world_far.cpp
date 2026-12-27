@@ -145,7 +145,8 @@ std::optional<glm::vec3> farCropTint(const town::Plan& plan, glm::dvec2 p) {
     const auto crop = town::cropOf(farm, field);
     if (crop == town::Crop::Pasture || !farm.contains(field, p)) return std::nullopt;
     constexpr glm::vec3 grass{0.11f, 0.156f, 0.056f};
-    return town::cropColour(crop) / grass;
+    // Coarse samples also cover hedges, exposed soil and unplanted margins.
+    return glm::mix(glm::vec3(1.f), town::cropColour(crop) * .79f / grass, .77f);
 }
 
 glm::vec3 farTint(const town::Plan& plan, glm::dvec2 p, float& forest, double pitch) {
@@ -182,6 +183,8 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
             for (int i = 0; i < 3 && !highland; ++i)
                 highland = land.ground(lo + glm::dvec2(i, j) * (size * .5)) > 450.0;
         if (highland) quads *= alpine ? 4 : 2;
+        if (alpine && t.level == 1 &&
+            glm::distance(mountain.summit, glm::clamp(mountain.summit, lo, hi)) < 4200.) quads *= 2;
 
         if (quads < kFarQuads * 4) {
             for (const auto& r : land.watershed().reaches()) {

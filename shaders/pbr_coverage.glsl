@@ -1,3 +1,8 @@
+float surfaceRank(uint salt) {
+    uvec2 pixel = uvec2(gl_FragCoord.xy);
+    return float(foliageHash(pixel.x ^ foliageHash(pixel.y) ^ salt) >> 8) * (1.0 / 16777216.0);
+}
+
 void applyCoverage() {
 #ifdef PBR_GROUND_BACKUP
     if (vMaterial != kGroundMaterial || texelFetch(uOccupiedDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard;
@@ -14,26 +19,35 @@ void applyCoverage() {
 
     bool surface = vMaterial == kGroundMaterial || pavement;
     vec2 sampleAt = farCoveragePosition(vWorldPos.xz, surface);
-    fragmentAlpha *= farTileOpacity(sampleAt + uRenderOrigin, surface);
-    fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
     bool ground = vMaterial == kGroundMaterial;
+    float opacity = farTileOpacity(sampleAt + uRenderOrigin, pavement);
+    if (ground && farTilePhase >= 0) {
+        // Use the same pixel ordering on both opaque meshes. Liquid and
+        // translucent geometry still use their original compositing phases.
+        float incoming = farTilePhase == 0 ? opacity : 1. - opacity;
+        if ((surfaceRank(71u) < incoming) != (farTilePhase == 0)) discard;
+    } else fragmentAlpha *= opacity;
+    fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
     if (ground && (uFadeMode == 2 || uFadeMode == 4)) discard;
     if (!ground) fragmentAlpha *= lodOpacity(vFade);
 
 
     if (uCellLodPair) {
-        uvec2 pixel = uvec2(gl_FragCoord.xy);
-        float rank = float(foliageHash(pixel.x ^ foliageHash(pixel.y)) >> 8) * (1.0 / 16777216.0);
+        float rank = surfaceRank(0u);
         float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
         if ((rank < incoming) != (uTransitionSide == 0)) discard;
-    } else if (!ground) {
-        if (!pavement) fragmentAlpha *= uCellOpacity;
-    }
+    } else if (ground && uFarMask.z == 0 && uFieldProxyWeight > 0.) {
+        if (surfaceRank(93u) < uFieldProxyWeight && distance(uCameraPos,vWorldPos) > 160.) discard;
+    } else if (!ground && !pavement) fragmentAlpha *= uCellOpacity;
+    if (vMaterial == kCropMaterial &&
+        surfaceRank(37u) < smoothstep(600.,1750.,distance(uCameraPos,vWorldPos))) discard;
     if (uFarMask.z != 0) {
         uint cover = nearCellCoverage(sampleAt);
         if ((cover & 256u) != 0u) {
             if (surface) {
-                if (nearCellCoversGround(cover)) discard;
+                if (pavement || distance(uCameraPos,vWorldPos) <= 160.) {
+                    if (nearCellCoversGround(cover)) discard;
+                } else if (surfaceRank(93u) >= 1. - float(cover & 255u) / 255.) discard;
             } else {
                 bool retiring = (cover & 1024u) != 0u;
                 cover &= 255u;

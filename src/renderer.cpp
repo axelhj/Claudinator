@@ -264,7 +264,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uHeadlightPosition[i].value = {glm::vec3(b.headlights[i].origin - origin), b.headlights[i].halfWidth};
             uniforms.uHeadlightDirection[i].value = {b.headlights[i].forward, 0.0f};
         }
-
         const auto drawMeshes = [&](const auto& meshes, int transitionSide) {
             for (const auto& [key, item] : meshes) {
                 if (item.mesh->count() == 0) continue;
@@ -284,12 +283,13 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 }
                 uniforms.uTransitionSide = item.fadeStart ? transitionSide : -1;
                 uniforms.uCellLodPair = pair;
-                uniforms.uSkipGround = transitionSide == 1 && !uniforms.uCellLodPair;
+                uniforms.uSkipGround = transitionSide == 1 && !pair && !item.retiring;
                 float weight = item.fadeStart ? float(std::clamp((b.now - *item.fadeStart) / b.kFadeSeconds, 0.0, 1.0))
                                               : 1.0f;
                 if (uniforms.uCellLodPair) weight = glm::smoothstep(0.f, 1.f, weight);
                 if (item.replacesFar && transitionSide == 0) weight = std::floor(weight * 255.0f) / 255.0f;
-                uniforms.uFieldProxyWeight = item.replacesFar && !distant && transitionSide == 0 ? 1.0f - weight : 0.0f;
+                uniforms.uFieldProxyWeight = !distant && !pair && item.retiring ? weight :
+                    item.replacesFar && transitionSide == 0 && !pair ? 1.0f - weight : 0.0f;
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
                 b.bindings->bind(commands, uniforms);
                 begin();

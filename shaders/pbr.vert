@@ -46,8 +46,10 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
-        if (aWindowId != 0u && uFieldProxyWeight > 0.0)
-            color = mix(color, unpackUnorm4x8(aWindowId).rgb * 4.0, uFieldProxyWeight);
+        if (aWindowId != 0u) {
+            float proxy = max(uFieldProxyWeight, smoothstep(600., 1750., length(uEye - uOffset - pos)));
+            color = mix(color, unpackUnorm4x8(aWindowId).rgb * 4.0, proxy);
+        }
         vWindowId = 0u;
     }
     vFade = uFade;

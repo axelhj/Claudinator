@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town · Visual studies</title>
+<style>
+*{box-sizing:border-box}body{margin:3vw;background:#142126;color:#f7f5eb;font:16px/1.5 system-ui}
+header,section,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:15px 0}
+h1{font:500 clamp(26px,4vw,48px) Georgia;margin:0 auto 0 0}
+button,input{font:inherit;background:#22363c;color:inherit;border:1px solid #547074;border-radius:7px;padding:8px 13px}
+button{cursor:pointer}button:hover,button.on{color:#152722;background:#aee2c1}
+small,p{color:#b4caca}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
+img{width:100%;display:block;cursor:zoom-in;border-radius:7px;aspect-ratio:16/9}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;margin:9px 0}
+input{flex:auto;min-width:0;accent-color:#aee2c1}dialog{border:none;background:none;max-width:100vw;padding:0}
+dialog::backdrop{background:#071415ee}dialog img{width:min(98vw,170vh);cursor:zoom-out}
+</style>
+<header><h1></h1><small id="count"></small></header>
+<nav id="topics"></nav><section id="views"></section>
+<main></main><dialog><img alt="Enlarged frame"></dialog>
+<section id="play"><button id="run">▶ Play</button><input id="frame" type="range" min="0" value="0"><span id="step"></span></section>
+<p id="note"></p>
+<section id="choices"></section>
+<footer><button id="next">Next →</button><input id="key" readonly aria-label="Result key"><button id="copy">Copy key</button></footer>
+<script>
+const data=/*DATA*/, $=s=>document.querySelector(s), scenes=data.scenes, id=data.id
+$('h1').textContent=data.name
+let votes=Array(scenes.length).fill('-'), i=0, j=0, timer=0, images=[]
+try{votes=JSON.parse(localStorage.getItem(id))||votes}catch{}
+function button(parent,text,action,on=false){
+ const el=document.createElement('button')
+ el.textContent=text;el.onclick=action;el.classList.toggle('on',on);$(parent).append(el)
+}
+function update(){
+ $('#topics').replaceChildren();$('#choices').replaceChildren()
+ scenes.forEach((s,k)=>button('#topics',(votes[k]=='-'?'':'✓ ')+s.title,()=>select(k),k==i))
+ $('#count').textContent=votes.filter(v=>v!='-').length+' of '+votes.length+' reviewed'
+ const options=scenes[i].labels.map((v,k)=>['ABC'[k],'ABC'[k]+' · '+v])
+ if(options.length>1)options.push(['T','Tie'],['N','Neither'])
+ else options[0]=['A','Looks good']
+ options.push(['X','Issue'],['-','Skip'])
+ for(const [letter,label] of options)button('#choices',label,()=>{
+   votes[i]=letter;try{localStorage.setItem(id,JSON.stringify(votes))}catch{}update()
+ },votes[i]==letter)
+ $('#key').value=id+'.'+votes.join('');$('#copy').textContent='Copy key'
+}
+function stop(){clearInterval(timer);timer=0;$('#run').textContent='▶ Play'}
+function render(){
+ const f=+$('#frame').value, view=scenes[i].views[j]
+ $('main').querySelectorAll('figure').forEach((el,k)=>{
+   const key=view.shots[k][f]
+   el.querySelector('img').src=key+'.png'
+   el.querySelector('small').textContent=data.tris[key].toLocaleString()+' scene triangles'
+ })
+ $('#step').textContent=(f+1)+' / '+(+$('#frame').max+1)
+}
+function select(k,v=0){
+ stop();i=k;j=v;update()
+ const s=scenes[i],view=s.views[j]
+ $('#views').replaceChildren()
+ if(s.views.length>1)s.views.forEach((w,b)=>button('#views',w.label,()=>select(i,b),j==b))
+ $('#frame').max=view.shots[0].length-1;$('#frame').value=0
+ $('#play').style.display=s.duration?'flex':'none'
+ $('#note').textContent=s.note||'Compare the size of each jump during upload. Playback runs at half speed with a pause at each end. Click any frame to enlarge it.'
+ images=view.shots.flat().map(src=>{let im=new Image;im.src=src+'.png';return im})
+ $('main').replaceChildren()
+ s.labels.forEach((label,k)=>{
+   const el=document.createElement('figure')
+   el.innerHTML='<img alt="'+label+'"><figcaption>'+'ABC'[k]+' · '+label+'<small></small></figcaption>'
+   el.querySelector('img').onclick=e=>{stop();$('dialog img').src=e.target.src;$('dialog').showModal()}
+   $('main').append(el)
+ })
+ render()
+}
+$('dialog').onclick=()=>$('dialog').close()
+$('#frame').oninput=()=>{stop();render()}
+$('#run').onclick=()=>{
+ if(timer)return stop()
+ let f=-2
+ $('#run').textContent='Pause'
+ timer=setInterval(()=>{
+   if(images.some(im=>!im.complete))return
+   const max=+$('#frame').max
+   $('#frame').value=Math.min(max,Math.max(0,f++));render()
+   if(f>max+3)f=-2
+ },scenes[i].duration/4)
+}
+$('#next').onclick=()=>select((i+1)%scenes.length)
+$('#copy').onclick=async()=>{
+ $('#key').select()
+ try{await navigator.clipboard.writeText($('#key').value)}catch{if(!document.execCommand('copy'))return}
+ $('#copy').textContent='Copied'
+}
+select(0)
+</script></html>
