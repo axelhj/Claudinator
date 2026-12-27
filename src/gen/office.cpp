@@ -180,7 +180,7 @@ void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
     }
     const bool access = accessibleRoof(p);
     const auto stairs = stairFootprint(p.box, false, p.seed, f.groundHeight);
-    flatRoof(m, p.box, H, p.parapet, parapetWall, lod, access ? &stairs : nullptr);
+    flatRoof(m, p.box, H, p.parapet, parapetWall, lod);
     if (p.style == OfficeStyle::Loft && lod < 2) {                                        
         m.surface = {Material::Concrete, {0.78f, 0.74f, 0.66f}};
         m.trimBand(p.box.min, p.box.max, H - 0.5f, H, 0.3f);

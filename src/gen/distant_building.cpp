@@ -5,8 +5,7 @@
 namespace gen {
 
 
-void addDistantBuilding(MeshBuilder& m, const Placement& p) {
-    const auto model = p.model();
+void addDistantBuilding(MeshBuilder& m, const Placement& p, const BuildingParams& model) {
     if (p.cottage) { generateBuilding(m, model, 2); return; }
     float h = 0.0f, rise = 0.0f;
     Surface wall{Material::Concrete}, roof{Material::Concrete};

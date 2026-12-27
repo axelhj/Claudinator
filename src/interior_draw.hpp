@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/interior.hpp"
+#include "gen/office_roof.hpp"
 #include "vulkan_draw.hpp"
 
 inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin, glm::vec4 reception, int detail, float visibility) {
@@ -16,7 +17,9 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
                            ? (p.stairs->centre().x > p.shaft->centre().x ? 1.f : -1.f) : 0.f;
         u.uLobbyLift = {p.shaft->centre().x, p.shaft->max.y + .16f, 1.23f, side};
     }
-    static_assert(2*(gen::kMaxBrokenPanes+1) == std::tuple_size_v<decltype(u.uOpenings)>);
+    // Hall doors already count against the broken-pane budget. Reserve
+    // one entrance and two independent roof openings (office and hall).
+    static_assert(2*(gen::kMaxBrokenPanes+3) == std::tuple_size_v<decltype(u.uOpenings)>);
     const auto add = [&](glm::vec3 at, glm::vec2 normal, float halfWidth, float height, float depth) {
         const int i = u.uOpeningCount++;
         u.uOpenings[2*i].value = {glm::vec3(p.world(at)-origin),halfWidth};
@@ -28,6 +31,17 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
     const glm::vec2 right(p.front.y,-p.front.x);
     if (p.hall && p.hall->officeFace >= 0)
         add(p.hall->opening, p.hall->officeFace == 2 ? p.front : right, .91f, 2.45f, .55f);
+    // The distant lobby preview has no stairs. Real interiors render the
+    // main staircase within one floor of its landing, and the hall at all levels.
+    const auto uncover = [&](const gen::Footprint& stairs, float height) {
+        const auto c = stairs.centre(), half = stairs.size() * .5f;
+        add({c.x,height,c.y}, p.front, half.x, .01f, half.y);
+    };
+    const bool hallOnly = p.hall && p.hall->officeFace < 0;
+    if (!hallOnly && p.stairs && p.roofParapet > 0 && detail + 2 >= int(p.floors.size()))
+        uncover(*p.stairs, p.floors.back().top);
+    if (p.hall && !p.hall->workshop)
+        uncover(gen::hallStairs(p.hall->bounds), p.hall->height);
     for (const auto& pane : p.broken) {
         const auto& f = p.floors[std::size_t(pane.floor)];
         const auto frame = footprintWalls(f.bounds.min,f.bounds.max,f.base)[std::size_t(pane.face)].frame;

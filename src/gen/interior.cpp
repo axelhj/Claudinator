@@ -102,7 +102,12 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         if (glm::any(glm::lessThanEqual(hi - lo, glm::vec3(.01f)))) return;
         const glm::vec3 centre = (lo + hi) * .5f, half = (hi - lo) * .5f;
         m.surface = surface;
-        if (draw) m.box(centre, half);
+        // The foundation cap is at y=0. Keep the floor finish a few
+        // millimetres above it without moving collision or door thresholds.
+        if (draw) {
+            const glm::vec3 finish(0,hi.y==0.f ? .003f : 0.f,0);
+            m.box(centre+finish, half+finish);
+        }
         if (!solid) return;
         const glm::dvec3 at = p.world(centre);
         out.collision.boxes.push_back({{float(at.x - begin.x), float(at.y), float(at.z - begin.y)}, half, p.front});

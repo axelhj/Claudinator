@@ -1,3 +1,5 @@
+#include "gen/foundation.hpp"
+#include "interior_draw.hpp"
 #include "gen/facade.hpp"
 #include "gen/interior.hpp"
 #include "lobby_preview.hpp"
@@ -246,5 +248,125 @@ TEST_CASE("building details: gutters follow the two low eaves or all four edges 
         const bool alongX=(front%2)==int(gable);
         CHECK(x==(hip || !alongX));
         CHECK(z==(hip || alongX));
+    }
+}
+
+TEST_CASE("roof deck covers inactive stairs and only opens at the active landing") {
+    using Type = gen::BuildingType;
+    const glm::dvec2 cell(3000000.,-4000000.);
+    const glm::dvec3 eye(cell.x,94.,cell.y);
+    for (auto type : {Type::Office,Type::HighRise,Type::Warehouse,Type::Flex}) {
+        gen::Placement p;
+        p.type=type;
+        p.forward={.6f,.8f};
+        p.centre={24.f,36.f};
+        p.base=55.f;
+        p.lot={{-18,-16},{18,16}};
+        bool checked=false;
+        for (p.seed=1; p.seed<=50 && !checked; ++p.seed) {
+            const auto plan=gen::interiorPlan(p,cell);
+            if (!plan || !plan->stairs || plan->roofParapet<=0) continue;
+            const auto& b=*plan;
+            if (type==Type::Warehouse && b.hall->officeFace<0) continue;
+            const int last=int(b.floors.size())-1;
+            const auto mask=[&](int detail) {
+                vk::DrawUniforms u{};
+                interiorOpenings(u,b,eye,{},detail,1.f);
+                return u;
+            };
+            CHECK(mask(-1).uOpeningCount==0);
+            const auto active=mask(last);
+            const int first=b.hall ? 2 : 1;
+            REQUIRE(active.uOpeningCount==first+1+int(type==Type::Warehouse));
+            if (last>=2) CHECK(mask(last-2).uOpeningCount==active.uOpeningCount-1);
+            const auto verify=[&](gen::Footprint opening, float y, int idx) {
+                const auto c=opening.centre();
+                const glm::vec3 at(b.world({c.x,y,c.y})-eye);
+                const auto hole=active.uOpenings[2*idx].value;
+                const auto plane=active.uOpenings[2*idx+1].value;
+                CHECK(glm::length(glm::vec3(hole)-at)<.0001f);
+                CHECK(glm::length(glm::vec2(plane)-p.forward)<.0001f);
+                CHECK(glm::length(glm::vec2(hole.w,plane.w)*2.f-opening.size())<.0001f);
+                for (int lod : {0,1}) {
+                    std::vector<Vertex> v;
+                    MeshBuilder mesh(v);
+                    gen::generateBuilding(mesh,p.model(),lod);
+                    bool covered=false;
+                    for (std::size_t k=0;k<v.size();k+=3) {
+                        if (v[k].normal.y<.99f) continue;
+                        const auto a=v[k].pos, d=v[k+1].pos, e=v[k+2].pos;
+                        if (std::abs(a.y-y)>.001f || std::abs(d.y-y)>.001f || std::abs(e.y-y)>.001f) continue;
+                        const glm::vec3 point(c.x,y,c.y);
+                        const auto inside=[&](glm::vec3 x,glm::vec3 z) {
+                            return glm::cross(z-x,point-x).y>=-.0001f;
+                        };
+                        if (inside(a,d) && inside(d,e) && inside(e,a)) covered=true;
+                    }
+                    CAPTURE(int(type)); CAPTURE(p.seed); CAPTURE(lod); CAPTURE(y);
+                    CHECK(covered);
+                }
+            };
+            verify(*b.stairs,b.floors.back().top,first);
+            if (type==Type::Warehouse) verify(gen::hallStairs(b.hall->bounds),b.hall->height,first+1);
+            checked=true;
+        }
+        CAPTURE(int(type));
+        CHECK(checked);
+    }
+}
+
+TEST_CASE("building foundation follows the rendered slope only beneath the rotated pad") {
+    gen::Placement p;
+    p.centre={10,10};
+    p.forward={.6f,.8f};
+    p.footprint={{-3,-2},{3,2}};
+    p.footing=9;
+    std::vector<Vertex> ground(6);
+    ground[0].pos={0,20,0};
+    ground[1].pos={0,20,20};
+    ground[2].pos={20,0,20};
+    ground[3]=ground[2];
+    ground[4].pos={20,0,0};
+    ground[5]=ground[0];
+    gen::TerrainSurface slope(ground,1,20.);
+    slope.quadOffsets={0,6};
+    const auto bottom=gen::foundationBottom(p,&slope);
+    CHECK(bottom<6.4f);
+    CHECK(bottom>6.f);
+    CHECK(gen::foundationBottom(p,nullptr)==9.f);
+    p.footing=5;
+    CHECK(gen::foundationBottom(p,&slope)==5.f);
+}
+
+TEST_CASE("building foundation is closed around all four walls and under short door returns") {
+    using Type=gen::BuildingType;
+    for (auto type : {Type::Office,Type::HighRise,Type::Villa,Type::Victorian,Type::Warehouse,Type::Flex,
+                      Type::Shed,Type::Civic,Type::Barn}) {
+        gen::Placement p;
+        p.type=type;
+        p.lot={{-14,-12},{14,12}};
+        for (p.seed=1;p.seed<=8;++p.seed) {
+            const auto b=p.model();
+            p.footprint=gen::footprintOf(b);
+            for (int lod : {0,1,2}) {
+                std::vector<Vertex> v;
+                MeshBuilder m(v);
+                gen::foundation(m,p,b,lod,lod==2,-2.5f);
+                CAPTURE(int(type)); CAPTURE(p.seed); CAPTURE(lod);
+                REQUIRE_FALSE(v.empty());
+                using Point=std::array<int,3>;
+                const auto key=[](glm::vec3 x) {
+                    const glm::ivec3 q(glm::round(x*1000.f));
+                    return Point{q.x,q.y,q.z};
+                };
+                std::multiset<std::pair<Point,Point>> edges,back;
+                for (std::size_t i=0;i<v.size();i+=3) for (int j=0;j<3;++j) {
+                    const auto a=key(v[i+j].pos), d=key(v[i+(j+1)%3].pos);
+                    edges.emplace(a,d);
+                    back.emplace(d,a);
+                }
+                CHECK(edges==back);
+            }
+        }
     }
 }

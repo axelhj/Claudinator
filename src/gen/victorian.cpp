@@ -1,6 +1,3 @@
-                                                                                             
-                                                                                                                    
-                                                                                                
 #include "gen/building.hpp"
 
 #include <algorithm>
@@ -29,7 +26,6 @@ constexpr std::array<glm::vec3, 4> kRoofs{{{1.0f, 1.0f, 1.0f}, {0.7f, 0.8f, 1.1f
 
 int segments(int lod) { return lod == 0 ? 16 : lod == 1 ? 10 : 6; }
 
-                                                                                         
 void turretWindow(MeshBuilder& m, glm::vec3 c, glm::vec3 d, float r, float y0, float w, float h,
                   const Surface& trim, std::uint32_t id, int lod) {
     const glm::vec3 t{d.z, 0.0f, -d.x}, up{0, 1, 0};
@@ -56,7 +52,6 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
     p.front = front;
     p.porch = r.chance(0.8f);
     p.porchDepth = r.uniform(2.0f, 2.6f);
-                                                                                       
     const float lotWidth = front == 0 || front == 2 ? lot.size().x : lot.size().y;
     const float width = std::min(r.chance(0.1f) ? r.uniform(11.0f, 12.5f) : r.uniform(6.8f, 9.8f), std::max(lotWidth - 1.2f, 6.0f));
     const float depth = r.uniform(8.5f, 12.0f);
@@ -108,14 +103,12 @@ VictorianParams randomVictorian(Rng& r, Footprint lot, int front, std::uint64_t 
 
 namespace {
 
-                                        
 void quadFacing(MeshBuilder& m, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, glm::vec2 ta, glm::vec2 tb,
                 glm::vec2 tc, glm::vec2 td, glm::vec3 facing) {
     if (glm::dot(glm::cross(b - a, c - a), facing) >= 0.0f) m.quad(a, b, c, d, ta, tb, tc, td);
     else m.quad(a, d, c, b, ta, td, tc, tb);
 }
 
-                                                                                              
                                                                                               
                                                                                              
 struct PorchLayout {
@@ -247,6 +240,17 @@ void addPorch(MeshBuilder& m, const VictorianParams& p, float top, int lod) {
 
 }              
 
+static glm::vec3 turretCentre(const VictorianParams& p) {
+    const auto wall = footprintWalls(p.box.min,p.box.max,0)[std::size_t(p.front)];
+    const float side = p.turretCorner == 0 ? -1.f : 1.f;
+    const auto corner = wall.frame.at(side < 0 ? 0.f : wall.width,0,0);
+    return corner + glm::normalize(wall.frame.out + side*wall.frame.right) * (kTurretR*.55f);
+}
+
+void supportTurret(MeshBuilder& m, const VictorianParams& p, int lod, float bottom) {
+    m.cylinder(turretCentre(p)+glm::vec3(0,bottom,0),kTurretR,-bottom,segments(lod),true);
+}
+
 Footprint victorianFootprint(const VictorianParams& p) {
     Footprint f = p.box;
     if (p.porch) {                                         
@@ -259,10 +263,7 @@ Footprint victorianFootprint(const VictorianParams& p) {
         }
     }
     if (p.turret) {                          
-        const Wall fw = footprintWalls(p.box.min, p.box.max, 0.0f)[std::size_t(p.front)];
-        const float side = p.turretCorner == 0 ? -1.0f : 1.0f;
-        const glm::vec3 corner = fw.frame.at(p.turretCorner == 0 ? 0.0f : fw.width, 0, 0);
-        const glm::vec3 tc = corner + glm::normalize(fw.frame.out + side * fw.frame.right) * (kTurretR * 0.55f);
+        const auto tc = turretCentre(p);
         f.min = glm::min(f.min, glm::vec2(tc.x, tc.z) - kTurretR);
         f.max = glm::max(f.max, glm::vec2(tc.x, tc.z) + kTurretR);
     }
@@ -372,9 +373,8 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
 
     const float sideSign = p.turretCorner == 0 ? -1.0f : 1.0f;
     if (p.turret) {
-        const glm::vec3 corner = fw.frame.at(p.turretCorner == 0 ? 0.0f : W, 0, 0);
         const glm::vec3 diag = glm::normalize(fw.frame.out + sideSign * fw.frame.right);
-        const glm::vec3 tc = corner + diag * (kTurretR * 0.55f);
+        const auto tc = turretCentre(p);
         const float th = top + 0.6f;
         m.surface = f.wall;
         m.cylinder(tc, kTurretR, th, segments(lod), true);

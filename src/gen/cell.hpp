@@ -47,7 +47,8 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
 std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod);
                                                                                            
                                                                     
+struct TerrainSurface;
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
-                      bool simplified = false, bool skylineOnly = false);
+                      bool simplified = false, bool skylineOnly = false, const TerrainSurface* surface = nullptr);
 
 }                  

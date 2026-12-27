@@ -92,7 +92,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
     for (const Wall& w : walls)
         m.face(w.frame, {{0,p.height-1.42f},{w.width,p.height-.72f}},.038f);
     const auto service = hallStairs(p.hall);
-    flatRoof(m, p.hall, p.height, .7f, p.cladding, lod, &service);
+    flatRoof(m, p.hall, p.height, .7f, p.cladding, lod);
     if (lod < 2) drawEntry(m, service, p.height, true, lod);
 
     if (lod == 2) {
@@ -164,7 +164,7 @@ void generateWarehouse(MeshBuilder& m, const WarehouseParams& p, int lod) {
     facadeAround(m, p.annex, p.annexFacade, p.front, lod);
     const float ah = facadeHeight(p.annexFacade);
     const auto stairs = annexStairs(p.annex, false, p.hall.centre().x > p.annex.centre().x, 1.92f);
-    flatRoof(m, p.annex, ah, .8f, p.annexFacade.wall, lod, &stairs);
+    flatRoof(m, p.annex, ah, .8f, p.annexFacade.wall, lod);
     if (lod < 2) drawEntry(m, stairs, ah, true, lod);
 }
 

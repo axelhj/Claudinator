@@ -313,6 +313,30 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
     placeFrom(m, first, p.box.centre(), p.front);
 }
 
+void supportPorch(MeshBuilder& m, const VillaParams& p, int lod, float bottom) {
+    if (lod >= 2 && !p.grand) return;
+    const auto s = houseSize(p);
+    const auto& f = p.facade;
+    const auto rep = repeatAlong(s.w - 2.f*f.corner, f.bay);
+    const float hw = s.w*.5f, hd = s.d*.5f;
+    const float x = -hw + f.corner + rep.centre(rep.count/2);
+    const auto first = m.size();
+    m.box({x,bottom*.5f,hd+.45f},{.9f,-bottom*.5f,.45f});
+    if (s.w>20.f) {
+        // With a garage the post bases are already included in villaBoxes.
+        if (p.garageWidth <= 0.f) porchPosts(hw,x,p,[&](float px, float) {
+            m.box({px,bottom*.5f,hd+kPorchPost},{kBaseHalf,-bottom*.5f,kBaseHalf});
+        });
+    } else {
+        const auto style = rng::hash(p.seed,0x510E)%5;
+        const float span = std::min(hw-std::abs(x)-.15f,style == 0 ? 3.4f : 1.55f);
+        if (style != 2 && style != 3 && span > 1.f)
+            for (float end : {-1.f,1.f})
+                m.box({x+end*(span-.11f),bottom*.5f,hd+.81f},{.073f,-bottom*.5f,.073f});
+    }
+    placeFrom(m, first, p.box.centre(), p.front);
+}
+
 Footprint villaFootprint(const VillaParams& p) {
     Footprint f = p.box;
     for (const LocalBox& b : villaBoxes(p)) f = {glm::min(f.min, glm::vec2(b.min.x, b.min.z)), glm::max(f.max, glm::vec2(b.max.x, b.max.z))};

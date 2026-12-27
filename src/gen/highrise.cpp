@@ -36,7 +36,7 @@ void crown(MeshBuilder& m, const HighRiseParams& p, const std::vector<HighRiseSe
     bool returning = false;
     const auto stair = towerStair(p, sections, returning);
     const Surface wall = p.tower.wall.material == Material::Glass ? kMetal : p.tower.wall;
-    flatRoof(m, top, y, crownParapet(p.crown), wall, lod, &stair);
+    flatRoof(m, top, y, crownParapet(p.crown), wall, lod);
     if (lod < 2) drawEntry(m, stair, y, returning, lod);
     const auto plant = towerPlant(top, stair, y, p.crown);
     const Footprint base{{plant.min.x, plant.min.z}, {plant.max.x, plant.max.z}};

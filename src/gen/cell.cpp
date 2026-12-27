@@ -6,6 +6,7 @@
 #include "gen/cottage_sites.hpp"
 #include "gen/hillside.hpp"
 #include "gen/forecourt.hpp"
+#include "gen/foundation.hpp"
 #include "gen/distant_building.hpp"
 #include "gen/lake_surface.hpp"
 #include "gen/plant_parts.hpp"
@@ -53,28 +54,6 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
     p.base = hi + 0.08f;
     p.footing = lo - 0.5f;
     return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
-}
-void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
-    const Surface side = p.cottage ? Surface{Material::Brick,{.46f,.34f,.28f}}
-                                   : Surface{Material::Concrete,{.72f,.68f,.62f}};
-    const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
-    const std::size_t end = v.size();
-    for (std::size_t i = first; i + 2 < end; i += 3) {
-        const glm::vec3 t[3] = {v[i].pos, v[i + 1].pos, v[i + 2].pos};
-        const glm::vec3 fn = glm::cross(t[1] - t[0], t[2] - t[0]);
-        const float area = glm::length(fn);
-        if (area < 1e-6f || std::abs(fn.y) > 0.2f * area) continue;               
-        int low[3], n = 0;
-        for (int k = 0; k < 3; ++k)
-            if (std::abs(t[k].y) < 0.01f) low[n++] = k;
-        if (n != 2) continue;
-        const glm::vec3 a = t[low[0]], b = t[low[1]];
-        glm::vec3 u = (b - a) * 0.5f;
-        if (glm::length(u) < 0.125f) continue;
-        const glm::vec3 w(0.0f, half, 0.0f);
-        if (glm::dot(glm::cross(u, w), fn) < 0.0f) u = -u;
-        addQuad(v, glm::vec3((a.x + b.x) * 0.5f, mid, (a.z + b.z) * 0.5f), u, w, side);
-    }
 }
 void addRiverStones(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell) {
     const auto& land = plan.island();
@@ -347,11 +326,11 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addRuralFences(m, plan, cell, lod);
     if (plan.showcase() == town::Showcase::None) addCellFences(m, plan, cell, lod);
     addSigns(m, plan, cell, lod);
-    addCellBuildings(v, plan, cell, lod);
+    addCellBuildings(v, plan, cell, lod, false, false, &surface);
     return v;
 }
 void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::CellCoord cell, int lod,
-                      bool simplified, bool skylineOnly) {
+                      bool simplified, bool skylineOnly, const TerrainSurface* surface) {
     MeshBuilder m(v);
     auto placements = planCell(plan, cell);
     const std::size_t towers = std::count_if(placements.begin(), placements.end(),
@@ -369,16 +348,20 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
     for (const Placement& p : placements) {
         const std::size_t first = v.size();
         if (p.fuel) drawForecourt(m, p, lod);
-        else if (simplified) addDistantBuilding(m, p);
-        else if (plan.showcase() == town::Showcase::Industry) {
+        else {
             auto building = p.model();
-            if (p.type == BuildingType::Warehouse)
-                building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
-            if (p.type == BuildingType::Loft) building.office.shops = true;
-            generateBuilding(m, building, lod);
-        } else generateBuilding(m,p.model(),lod);
+            if (simplified) addDistantBuilding(m, p, building);
+            else {
+                if (plan.showcase() == town::Showcase::Industry) {
+                    if (p.type == BuildingType::Warehouse)
+                        building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
+                    if (p.type == BuildingType::Loft) building.office.shops = true;
+                }
+                generateBuilding(m, building, lod);
+            }
+            foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
+        }
         const std::size_t end = v.size();
-        if (!p.fuel) addFoundation(v, first, p);
         if (lod < 2 && !simplified) drawApproach(m,p);
         if (p.patio.present() && !simplified) drawPatio(m,p,lod);
         if (lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
