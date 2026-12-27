@@ -87,10 +87,12 @@ float treeCanopyBlend(float distanceToCamera) {
 TerrainSurface pavedSlab(vec2 world, vec2 uv, mat3 frame) {
     vec4 cA = texture(uAlbedo, vec3(uv, float(kConcreteLayer)));
     vec4 cD = texture(uDetail, vec3(uv, float(kConcreteLayer)));
-    vec2 g = abs(fract(world / 4.0) - 0.5);
+    vec2 slabId = world / 2.4;
+    vec2 g = abs(fract(slabId) - 0.5);
     float edge = max(g.x, g.y), fw = max(fwidth(edge), 1e-4);
-    float joint = smoothstep(0.494 - fw, 0.494, edge) * (1.0 - smoothstep(0.0, 0.08, fw));
-    float tone = 0.88 + 0.22 * terrainHash(ivec2(floor(world / 4.0)) + 7919);
+    float joint = smoothstep(0.496 - fw, 0.496, edge) * (1.0 - smoothstep(0.0, 0.08, fw));
+    float visible = 1. - smoothstep(.08,.38,max(fwidth(slabId.x),fwidth(slabId.y)));
+    float tone = .88 + .10 * (terrainHash(ivec2(floor(slabId)) + 7919) - .5) * visible;
     TerrainSurface slab;
     slab.albedo = cA.rgb * 0.72 * tone * (1.0 - 0.5 * joint);
     if (uWeather.x > 0.) {
@@ -348,6 +350,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         vec3 powder = vec3(.71,.76,.81) * drift;
         // Keep relief on snowfields as well as exposed stone.
         powder *= .93 + .22 * clamp(luma(t.albedo), .02, .62);
+        // Coarse terrain loses relief under diffuse light. Keep snow on
+        // the crests brighter than the sheltered slopes below them.
+        float distant = smoothstep(450.,4800.,length(uCameraPos-pos));
+        float exposure = clamp(.58*geomN.y+.42*dot(geomN.xz,vec2(.55,-.83)),0.,1.);
+        powder *= mix(vec3(1.),vec3(.53,.58,.64)+.30*exposure,
+                      distant*smoothstep(.15,.72,uWeather.z));
         t.albedo = mix(t.albedo, powder, coverSnow);
         t.n = normalize(mix(t.n, geomN, .68 * coverSnow));
         t.roughness = mix(t.roughness, .86, coverSnow);

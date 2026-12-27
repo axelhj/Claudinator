@@ -63,10 +63,45 @@ struct WalkClearance {
         }
         return true;
     }
+    // A clipped top can acquire a new exposed edge beside the asphalt.
+    // Seal only finite edges of the cutting strips. Extending their lines
+    // through the other pieces would create upright fins inside the paving.
+    static void cutKerbs(std::vector<Vertex>& out,const Face& face,const std::vector<const StripFace*>& cuts) {
+        MeshBuilder m(out);
+        m.surface=kKerb;
+        auto a=face.back().pos;
+        for (const auto& next:face) {
+            const auto b=next.pos;
+            const auto d=flat(b-a);
+            const float length=glm::length(d);
+            if (length>.001f) for (const auto* cut:cuts) {
+                bool closed=false;
+                for (int j=0;j<4;++j) {
+                    const auto p=cut->points[j], edge=cut->points[(j+1)%4]-p;
+                    const float size=glm::length(edge);
+                    if (size<.001f) continue;
+                    const auto n=glm::vec2(-edge.y,edge.x)/size;
+                    if (std::abs(glm::dot(flat(a)-p,n))>.0001f || std::abs(glm::dot(flat(b)-p,n))>.0001f) continue;
+                    const float t0=glm::dot(p-flat(a),d)/length, t1=t0+glm::dot(edge,d)/length;
+                    const float lo=std::max(0.f,std::min(t0,t1)), hi=std::min(length,std::max(t0,t1));
+                    if (hi-lo<.001f) continue;
+                    const auto u=glm::mix(a,b,lo/length), v=glm::mix(a,b,hi/length), down=glm::vec3(0,kSkirtDepth,0);
+                    const auto x=glm::dot(glm::vec2(d.y,-d.x),n)>0.f ? u : v;
+                    const auto y=x==u ? v : u;
+                    m.quad(x,y,y-down,x-down,{0,0},{hi-lo,0},{hi-lo,1},{0,1});
+                    closed=true;
+                    break;
+                }
+                if (closed) break;
+            }
+            a=b;
+        }
+    }
     void apply(std::vector<Vertex>& v,std::size_t first) const {
         const auto count=v.size();
         auto write=first;
         std::vector<Face> faces;
+        std::vector<const StripFace*> cuts;
         for(auto k=first;k<count;k+=3) {
             const auto mat=Material(v[k].material);
             if(mat==Material::Kerb || mat==Material::Paving) {
@@ -74,6 +109,7 @@ struct WalkClearance {
                 const auto lo=flat(glm::min(a,glm::min(b,c))),hi=flat(glm::max(a,glm::max(b,c)));
                 const float top=std::max({a.y,b.y,c.y});
                 faces.clear();
+                cuts.clear();
                 bool changed=false;
                 for(int z=bin(lo.y);z<=bin(hi.y) && (!changed || !faces.empty());++z)
                 for(int x=bin(lo.x);x<=bin(hi.x) && (!changed || !faces.empty());++x)
@@ -86,12 +122,14 @@ struct WalkClearance {
                     for(auto n=faces.size();n-->0;) {
                         if(!subtract(s,faces[n],faces)) continue;
                         changed=true;
+                        if (mat==Material::Paving && (cuts.empty() || cuts.back()!=&s)) cuts.push_back(&s);
                         if(n+1<faces.size()) faces[n]=std::move(faces.back());
                         faces.pop_back();
                     }
                     if(faces.empty()) break;
                 }
                 if(changed) {
+                    if (!cuts.empty()) for (const auto& f:faces) cutKerbs(v,f,cuts);
                     for(const auto& f:faces) for(std::size_t j=2;j<f.size();++j) {
                         const auto n=glm::cross(f[j-1].pos-f[0].pos,f[j].pos-f[0].pos);
                         if(glm::dot(n,n)>1e-12f) v.insert(v.end(),{f[0],f[j-1],f[j]});

@@ -177,6 +177,7 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
         c.cornerCuts.push_back({kerbCorner,cut.kerb,cut.outer});
         c.cornerCuts.push_back({kerbCorner,cut.outer,outer});
     }
+    if (!c.owns(j)) return; // Neighbouring cells also need the cuts for their clipped strips.
     const KerbUv walk(kerb);
     const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };                   
     const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));                        
@@ -309,7 +310,9 @@ void addCorners(Ctx& c, const Near& near) {
     for (const town::Road* r : near.roads)
         for (std::size_t i = 0; i < r->pts.size(); ++i) {
             const glm::dvec2 p = r->pts[i];
-            if (!c.owns(p)) continue;
+            const auto offset=p-c.origin;
+            if (glm::any(glm::lessThan(offset,glm::dvec2(-kMaxCut-12.))) ||
+                glm::any(glm::greaterThan(offset,glm::dvec2(grid::kCellSize+kMaxCut+12.)))) continue;
             auto& arms = junctions[{std::llround(p.x * 100.0), std::llround(p.y * 100.0)}];
             const auto add = [&](std::size_t seg, bool forward, glm::dvec2 to) {
                 const glm::dvec2 d = glm::normalize(to - p);
@@ -343,6 +346,7 @@ void addCorners(Ctx& c, const Near& near) {
             if (turn <= 0.0) turn += 2.0 * kPi;
             if (a.road->sidewalk <= 0.0 && b.road->sidewalk <= 0.0) continue;
             const bool both = a.road->sidewalk > 0.0 && b.road->sidewalk > 0.0;
+            if (!c.owns(j) && (!both || a.road==b.road || turn>=kPi)) continue;
             if (a.road == b.road) {
                 if (turn > 1.5*kPi && arms.size() == 2) outside(c, near, j, a, b);
                 continue;

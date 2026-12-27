@@ -115,7 +115,7 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         };
         const auto low = [&](glm::dvec2 l) {
             const glm::dvec2 p = onPlot(plot, l);
-            return glm::vec3(float(p.x - origin.x), float(plan.island().ground(p) - 0.3), float(p.y - origin.y));
+            return glm::vec3(float(p.x - origin.x), float(std::min(plan.island().ground(p) - .3,roadHeight(plan.island(),p)-1.2)), float(p.y - origin.y));
         };
         m.surface = kPaving;
         for (int b = 0; b < ny; ++b)
@@ -140,6 +140,7 @@ void addSquares(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
             }
         };
         wall(q(0, 0), q(nx, 0), nx);
+        wall(q(0, ny), q(nx, ny), nx);
         wall(q(0, 0), q(0, ny), ny);
         wall(q(nx, 0), q(nx, ny), ny);
         if (lod == 2) continue;

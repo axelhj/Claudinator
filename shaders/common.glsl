@@ -96,5 +96,9 @@ float fogAmount(vec3 camPos, vec3 worldPos) {
 vec3 fogRadiance(vec3 dir, float distance) {
     const vec3 blue = vec3(0.73, 0.94, 1.26);
     float tint = smoothstep(450.0, 3300.0, distance) * (1.0 - smoothstep(18000.0, 65000.0, distance));
-    return skyRadiance(dir) * mix(vec3(1.0), blue, tint * (1. - uWeather.z));
+    // Grey air below a cloud deck is darker than the open horizon.
+    // Converge to the sky at long range to avoid a band at the skyline.
+    float overcast = smoothstep(.16,.78,uWeather.z) * (1.-smoothstep(11000.,42000.,distance));
+    return skyRadiance(dir) * mix(vec3(1.0), blue, tint * (1. - uWeather.z))
+           * mix(vec3(1.), vec3(.56,.59,.65), overcast);
 }

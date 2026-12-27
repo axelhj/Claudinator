@@ -32,7 +32,10 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
         }
     const glm::dvec2 o = grid::cellOrigin(cell);
     for (const auto& ref : roads_.roads) {
-        streets_.push_back(ref.road);
+        // An expressway or its slip roads should never turn a vacant
+        // interchange into an enormous concrete plaza.
+        if (!ref.road->highwayRoute() && !ref.road->slip && !ref.road->dirt && ref.road->sidewalk>0.)
+            streets_.push_back(ref.road);
         if (highway_ || !ref.road->highwayRoute()) continue;
         const auto& line = ref.road->pts;
         for (std::size_t k = 1; k < line.size() && !highway_; ++k)
@@ -80,8 +83,9 @@ float CityGround::paved(glm::dvec2 p) const {
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)
             d = std::min(d, town::segmentDistance(p, road->pts[k - 1], road->pts[k]) - road->halfCorridor());
-    const double reach=glm::mix(kPaveReach,16.,double(town::mediterraneanSun(plan_,p)));
-    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((reach - d) / 10.0, 0.0, 1.0));
+    // Keep an apron around the block but leave open land between streets.
+    const double reach=glm::mix(19.,12.,double(town::mediterraneanSun(plan_,p)));
+    return (1.0f - park) * (plan_.metro().tile(town::layoutAt(p)) ? plan_.metro().builtCoverage(p) : 1.0f) * float(std::clamp((reach - d) / 8.0, 0.0, 1.0));
 }
 
 }                  
