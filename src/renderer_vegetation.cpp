@@ -48,10 +48,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                                       glm::vec3 eye, glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase,
                                       const std::function<void()>& begin) {
     // Limit the overlap where both complete crowns are drawn and blended.
-    const float band = 16.0f * vegetationScale;
+    const float band = 16.0f * vegetationScale * treeRange;
     const bool alpha = phase >= 0;
-    const float near = trees.nearDistance() * vegetationScale;
-    const float far = trees.farDistance() * vegetationScale;
+    const float near = trees.nearDistance() * vegetationScale * treeRange;
+    const float far = trees.farDistance() * vegetationScale * treeRange;
     uniforms.uNearTreeFade = {near - band, near + band};
     uniforms.uInstanced = 1;
     (alpha ? alphaPlant : plantPipeline)->bind(commands, appSceneTarget().extent());
@@ -140,11 +140,13 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const float distance = glm::length(eyeXZ - glm::clamp(eyeXZ, lo, hi));
                 const bool crop = group.model == gen::Model::CropStalks || group.model == gen::Model::CropHead;
                 const bool shrub = gen::shrub(group.model);
-                if ((gen::isGrass(group.model) && distance > (crop ? 250.0f : gen::kGrassFar))
+                if ((gen::isGrass(group.model) && distance > (crop ? 250.0f : gen::kGrassFar*grassRange))
                     || (shrub && distance > 450.0f)
                     || (tree && glm::distance(localEye, glm::clamp(localEye, group.lo, group.hi)) >= gen::kTreeCanopyEnd * vegetationScale))
                     continue;
                 uniforms.uPlantVisibility = shrub ? glm::vec2(320.0f, 450.0f) : glm::vec2(0.0f);
+                if (gen::isGrass(group.model) && !crop)
+                    uniforms.uPlantVisibility = glm::vec2(32.f,gen::kGrassFar)*grassRange;
                 uniforms.uHiddenSlotCount = 0;
                 uniforms.uParkedCar = gen::isCar(group.model);
                 if (uniforms.uParkedCar) {

@@ -196,7 +196,8 @@ void main() {
         }
         // Preserve the planted yaw and every strand's XZ, including during fade.
         if (grassCard) {
-            float fade = 1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz));
+            vec2 band = uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
+            float fade = 1. - smoothstep(band.x,band.y,length((uEye-iPosYaw.xyz-uOffset).xz));
             pos.y *= scale * fade;
             scale = 1.;
         }

@@ -282,7 +282,7 @@ bool run(Options opt) {
         renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
         feedRenderer(renderer, *game, playing, camera, float(now));
         const bool loadingInitialFrame = !sceneVisible;
-        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
+        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt, menu.grassRange, menu.treeRange);
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
