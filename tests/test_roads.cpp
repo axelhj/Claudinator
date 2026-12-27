@@ -214,6 +214,7 @@ TEST_CASE("downtown links: streets carry on past the ring, near neighbourhoods r
                         if (raised(i, p) || raised(j, p)) continue;
                         ++crossings;
                         MESSAGE("crossing at " << p.x << ", " << p.y << ": kinds " << int(roads[i].kind) << " and " << int(roads[j].kind)
+                                               << ", indices " << i << ", " << j << ", slip roads " << roads[i].slip << ", " << roads[j].slip
                                                << ", towns " << roads[i].town << " and " << roads[j].town << ", hoods " << roads[i].hood << " and " << roads[j].hood);
                     }
             }

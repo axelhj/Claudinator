@@ -61,10 +61,28 @@ bool reserved(const Plan* plan, Point p) {
     return plan->nearRail(p,24.) || plan->onAirfield(p,32.) || plan->onHarbour(p,32.);
 }
 
+// Completed diamonds are still waiting for their mouths to be inserted.
+// They are absent from net.near(), but the next interchange must leave
+// room for them, including where two opposing ramps meet the motorway.
+bool clearOfSlips(Point a,Point b,const std::vector<Road>& slips) {
+    for (const auto& road:slips) {
+        const auto& pts=road.pts;
+        for (std::size_t k=1;k<pts.size();++k) {
+            const auto c=pts[k-1],d=pts[k];
+            if (glm::any(glm::greaterThan(glm::min(a,b),glm::max(c,d)+9.)) ||
+                glm::any(glm::greaterThan(glm::min(c,d),glm::max(a,b)+9.))) continue;
+            if (segmentCross(a,b,c,d) || segmentDistance(a,c,d)<9. || segmentDistance(b,c,d)<9. ||
+                segmentDistance(c,a,b)<9. || segmentDistance(d,a,b)<9.) return false;
+        }
+    }
+    return true;
+}
+
 // The two ramps on one side share a surface street junction. The two
 // carriageways share a centreline node but can only turn with traffic.
 std::vector<Road> diamond(const RoadNet& net, const terrain::Island& land,
-                          const Path& h, std::size_t host, Crossing x, const Plan* plan) {
+                          const Path& h, std::size_t host, Crossing x, const Plan* plan,
+                          const std::vector<Road>& slips, double previous, double next) {
     const Path street(net.roads[x.lower.road]);
     const double t=street.arc[x.lower.vertex];
     const auto d=h.dir(x.arc), u=street.dir(t);
@@ -72,12 +90,17 @@ std::vector<Road> diamond(const RoadNet& net, const terrain::Island& land,
     const double sine=std::abs(glm::dot(right,u));
     if (sine<.56 || street.r.sidewalk>0 || street.r.width<6. || street.r.kind==RoadKind::Highway) return {};
     // Hold the offset perpendicular to the motorway even on skew crossings.
-    const double run=std::max(256.,x.half+220.), reach=66./sine;
-    if (x.arc<run+24. || x.arc+run+24.>h.arc.back() || t<reach+16. || t+reach+16.>street.arc.back() ||
-        blocked(net,host,x.arc-run,x.arc+run) || blocked(net,x.lower.road,t-reach,t+reach)) return {};
+    const double normalRun=std::max(256.,x.half+220.), reach=66./sine;
+    // Split the space between neighbouring crossings while leaving a
+    // straight section between the merge and the following exit.
+    const auto run=[&](double gap) { return std::min(normalRun,.5*gap-16.); };
+    const double before=run(previous), after=run(next);
+    if (std::min(before,after)<x.half+kRampLength+24. ||
+        x.arc<before+24. || x.arc+after+24.>h.arc.back() || t<reach+16. || t+reach+16.>street.arc.back() ||
+        blocked(net,host,x.arc-before,x.arc+after) || blocked(net,x.lower.road,t-reach,t+reach)) return {};
     std::vector<Road> result;
     for (double end : {-1.,1.}) for (double side : {-1.,1.}) {
-        const double s=x.arc+end*run, b=t+side*reach;
+        const double s=x.arc+end*(end<0 ? before : after), b=t+side*reach;
         const Point start=h.at(s), finish=street.at(b);
         const auto along=-end*h.dir(s), across=side*street.dir(b);
         if (glm::dot(along,-end*d)<.96 || glm::dot(across,side*u)<.96) return {};
@@ -94,6 +117,7 @@ std::vector<Road> diamond(const RoadNet& net, const terrain::Island& land,
             const double a=k/32., z=1.-a;
             const Point p=start*(z*z*z)+c*(3.*z*z*a)+e*(3.*z*a*a)+finish*(a*a*a);
             if (!space(net,p,host,x.lower.road,10.) || land.reservesWater(p,5.) || reserved(plan,p)) return {};
+            if (k && !clearOfSlips(ramp.pts.back(),p,slips)) return {};
             const double y=roadHeight(land,p);
             // Grade smoothing can absorb short bumps but keep sustained climbs gentle.
             if (k && std::abs(y-previous)>.16*glm::distance(p,ramp.pts.back())) return {};
@@ -192,7 +216,12 @@ static void buildInterchanges(RoadNet& net, const terrain::Island& land, const P
                 if (land.reservesWater(p,6.) || grade+1.25*v.rise/v.ramp>.125) ok=false;
             }
             std::vector<Road> ramps;
-            if (ok && last==first+1) ramps=diamond(net,land,h,i,xs[first],plan);
+            if (ok && last==first+1) {
+                const double arc=xs[first].arc;
+                ramps=diamond(net,land,h,i,xs[first],plan,slips,
+                              first ? arc-xs[first-1].arc : 2.*h.arc.back(),
+                              last<xs.size() ? xs[last].arc-arc : 2.*h.arc.back());
+            }
             if (ramps.empty())
                 for (auto k=first;k<last;++k) if (links.root(i)!=links.root(xs[k].lower.road)) ok=false;
             if (!ok) {

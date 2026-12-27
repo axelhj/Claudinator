@@ -368,3 +368,22 @@ TEST_CASE("the seed 42 highway entrance has continuous pavement through all thre
     }
     CHECK(turns == 6);
 }
+
+TEST_CASE("highway: adjacent exits share the run between two diamonds without crossing") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2) { return 20.; });
+    RoadNet net;
+    net.roads.push_back({RoadKind::Highway,kHighwayWidth,0.,-1,false,
+                         {{-710,0},{-235,0},{235,0},{710,0}}});
+    for (double x : {-235.,235.})
+        net.roads.push_back({RoadKind::Arterial,10.,0.,-1,false,{{x,-320},{x,0},{x,320}}});
+    addInterchanges(net,land);
+    REQUIRE(net.viaducts.size()==2);
+    REQUIRE(net.roads.size()==11);
+    for (std::size_t i=3;i<7;++i) for (std::size_t j=7;j<11;++j) {
+        const auto& a=net.roads[i].pts;
+        const auto& b=net.roads[j].pts;
+        for(std::size_t k=1;k<a.size();++k) for(std::size_t l=1;l<b.size();++l)
+            REQUIRE_FALSE(segmentCross(a[k-1],a[k],b[l-1],b[l]));
+    }
+}
