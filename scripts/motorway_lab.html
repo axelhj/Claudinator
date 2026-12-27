@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motorway & meadow · Seed 42</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#a9bbb4;--accent:#d2ed86;--line:#35443f}
+body{margin:auto;max-width:1520px;padding:24px 3vw;background:#101917;color:#f1f3eb;font:15px/1.45 system-ui;font-variant-numeric:tabular-nums}
+header,nav,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer,.split{justify-content:space-between}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}h2{font-size:20px;letter-spacing:-.02em}
+small,.key{font:600 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+p,a,span{color:var(--muted)}a:hover{color:white}nav{margin:18px 0}
+button,input{font:inherit;color:inherit}button{border:1px solid var(--line);border-radius:8px;padding:8px 13px;background:#1a2824;cursor:pointer}
+button:hover{border-color:var(--accent)}button[aria-pressed=true]{color:#17231b;background:var(--accent);border-color:transparent}
+main{display:grid;grid-template-columns: minmax(0,1fr) 315px;gap:22px}
+aside{display:flex;flex-direction:column;gap:13px;border-left:1px solid var(--line);padding-left:22px}
+figure{margin:0;position:relative;overflow:hidden;border-radius:10px;background:#080e0c;touch-action:pan-y;cursor:ew-resize;--cut:33%}
+figure img{display:block;width:100%;user-select:none;pointer-events:none}
+#new{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+#bar{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#fff;box-shadow:0 0 5px #000b}
+#bar:after{content:'↔';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:white;color:#101917;border-radius:50%;padding:5px 9px}
+figure span{position:absolute;top:10px;padding:5px 10px;color:white;background:#091412d9;border-radius:6px;font-size:13px}
+#left{left:10px}#right{right:10px}
+#photos{min-width:0}#photos.square{max-width:min(100%,70vh);margin:auto;width:100%}
+#rail{accent-color:var(--accent);flex:1;min-width:70px}#controls{margin-top:12px}
+dl{margin:0}dt,dd{margin:0}dt{color:var(--muted)}dd{font-weight:600}
+.stat{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:9px 0}
+footer{padding-top:16px;border-top:1px solid var(--line);margin-top:20px}
+input.key{font-size:16px;letter-spacing:.04em;border:0;background:transparent;text-transform:none;width:138px}
+#votes button{font-size:14px;padding:7px 10px}
+[hidden]{display:none!important}
+@media(max-width:940px){main{grid-template-columns:100%}aside{border-left:0;padding:0}nav{gap:4px}button{padding:7px 10px}}
+details{margin-top:20px;padding:12px 0;border-top:1px solid var(--line)}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+#diagram{display:grid;grid-template-columns: minmax(200px,1fr) 1fr;gap:24px;align-items:center;margin-top:12px}
+#mesh{max-height:430px;width:100%;background:#16231f;border-radius:10px}
+#station{width:100%;accent-color:var(--accent);margin:18px 0}
+@media(max-width:650px){#diagram{grid-template-columns:1fr}}
+</style>
+<header><div><small>Field test 01 · Seed 42 · Vulkan</small><h1>Motorway & meadow</h1></div>
+<div class="row"><button id="prev" aria-label="Previous view">←</button><span id="counter"></span><button id="next" aria-label="Next view">→</button></div></header>
+<nav id="tabs"></nav>
+<main><div id="photos">
+<figure id="frame"><img id="old" alt=""><img id="new" alt=""><div id="bar"></div><span id="left"></span><span id="right"></span></figure>
+<div id="controls" class="row"><button id="showold">Before</button><input type="range" min="0" max="100" value="33" id="rail" aria-label="Reveal original image"><button id="shownew">After</button></div>
+<div class="row split" style="margin-top:12px"><a id="openold" target="_blank">Full original</a><a id="drive" target="_blank">Driving height ↗</a><a id="opennew" target="_blank">Full update</a></div>
+</div>
+<aside><small id="kind"></small><h2 id="title"></h2><p id="note"></p>
+<dl id="metrics"></dl><p id="detail"></p>
+<h2 id="question"></h2><div id="votes" class="row"><button data-v="Y">Yes</button><button data-v="N">No</button><button data-v="?">Unsure</button><button data-v="-">Skip</button></div>
+</aside></main>
+<details id="geometry"><summary>Inspect the road triangles and elevation</summary>
+<div id="diagram"><svg id="mesh" role="img" aria-label="Plan of the motorway sections at the two bends"></svg>
+<div><small>Measured cross-sections · Uphill →</small>
+<h2 id="position"></h2>
+<input type="range" min="0" value="4" id="station" aria-label="Road section">
+<p>Move along the climb from the lower right. Each green line marks the shared edge of two adjoining road sections. The two carriageways and median split along the fine diagonal lines. The stripes follow those same triangles.</p>
+<br><p>Plan view reconstructed from the test coordinates. Elevation is the road profile before the asphalt offset. The drawing omits the embankment and the straight approaches.</p></div></div></details>
+<footer><div><b>Optional feedback</b><p>Send the key with any notes. A dash means you skipped that view.</p></div>
+<div class="row"><input class="key" id="key" readonly aria-label="Feedback key"><button id="copy">Copy key</button></div></footer>
+<script>
+const data=/*RESULTS*/, $=id=>document.getElementById(id);
+const views=[
+['plan','Overview','A continuous S-bend','Two sharp corners compete for 120 m of road. The bends now share that space and each pair of adjoining strips meets at one cross-section.','Does the full road look continuous?'],
+['bend','Approach','Climbing into the turn','The flat discs used to form steps across the carriageways. The new surface rises with the road and limits the climb using the shorter inside edge.','Does this look drivable?'],
+['grade','Lane paint','Following the climb','Each stripe splits where it crosses an asphalt triangle edge. Both parts follow the underlying planes to keep the paint visible.','Do the solid lines stay intact?'],
+['shade','Shade','Under the canopy','The left side disables shadows on the updated grass. The right side enables them. Check the sunlit tips and the shadow boundary under the nearest tree.','Does the shade look natural?'],
+['medium','Meadow','Medium meadow grass'],['tall','Tall','Tall grass'],['park','Park','Unmown park grass'],['dry','Dry','Dry grass'],['pitch','Pitch','Short sports turf']
+];
+const grass='../grass-review/', [radius,slope,tyres,contact,paint,lift]=data.metrics;
+let i=0,votes='---------'.split('');
+try{const saved=localStorage.getItem('motorway-v1');if(/^[YN?-]{9}$/.test(saved))votes=saved.split('')}catch{}
+function split(x){
+  $('rail').value=x;$('frame').style.setProperty('--cut',$('rail').value+'%');
+  $('left').hidden=x<16;$('right').hidden=x>84;$('bar').hidden=x<=0||x>=100;
+}
+function update(){
+  $('key').value='M1.'+votes.join('');$('copy').textContent='Copy key';
+  for(const button of $('votes').children)button.setAttribute('aria-pressed',button.dataset.v===votes[i]);
+  try{localStorage.setItem('motorway-v1',votes.join(''))}catch{}
+}
+function show(idx){
+  i=(idx+views.length)%views.length;
+  const [name,label,title,note,question]=views[i],field=i>3,shade=i===3;
+  const before=shade?grass+'street-final-lit.png':field?grass+'before/'+name+'.png':name+'-before.png';
+  const after=shade?grass+'street-final.png':field?grass+'final/'+name+'.png':name+'-final.png';
+  $('old').src=$('openold').href=before;$('new').src=$('opennew').href=after;
+  $('left').textContent=$('showold').textContent=shade?'Shadows off':'Before';
+  $('right').textContent=$('shownew').textContent=shade?'Shadows on':'After';
+  $('old').alt=title+' · '+$('left').textContent;$('new').alt=title+' · '+$('right').textContent;
+  $('openold').textContent=$('left').textContent+' ↗';$('opennew').textContent=$('right').textContent+' ↗';
+  $('drive').hidden=!field;if(field)$('drive').href=grass+'final/'+name+'-drive.png';
+  $('counter').textContent=(i+1)+' / '+views.length;
+  $('photos').classList.toggle('square',field);
+  $('title').textContent=title;$('kind').textContent=field?'Grass stage · 640 × 640':shade?'Street · 1280 × 720':'Motorway · 1280 × 720';
+  $('note').textContent=note||'Look across the foreground for crossed tufts and bare patches. The update uses three parallel layers turned toward the camera. Open the driving view for a second angle.';
+  $('question').textContent=question||'Does coverage look convincing?';
+  const metrics=[
+    [['Road width','24 m'],['Min. local radius',radius.toFixed(1)+' m'],['Peak wheel grade',(100*slope).toFixed(1)+'%']],
+    [['Wheel samples',tyres.toLocaleString()],['Max. contact error',(1000*contact).toFixed(2)+' mm'],['Uphill / downhill',data.ticks.map(t=>(t/60).toFixed(1)).join(' / ')+' s']],
+    [['Paint samples',paint.toLocaleString()],['Target lift','30 mm'],['Max. lift error',(1000*lift).toFixed(2)+' mm']],
+    [['Camera','grass-dense'],['Cloud shadows','Off'],['Direct sun in full shade','0%']]
+  ];
+  const stats=field?[['Before',data.before[name].toLocaleString()+' triangles'],['After',data.after[name].toLocaleString()+' triangles']]:metrics[i];
+  $('metrics').innerHTML=stats.map(([a,b])=>'<div class="stat"><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('');
+  $('detail').textContent=field?'Opaque triangle counts include the whole stage. Extra layers raise geometry cost. These counts do not measure frame rate.':shade?'Both images use the updated blades. Ambient light remains in shade.':'The test probes all four lanes within 85 m of the bend and drives a simulated sedan both ways. Results apply to this seed and location.';
+  Array.from($('tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  $('geometry').hidden=i>2;  split(i===0?54:33);update();
+}
+views.forEach((v,j)=>{let b=document.createElement('button');b.textContent=v[1];b.onclick=()=>show(j);$('tabs').appendChild(b)});
+$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1);
+$('showold').onclick=()=>split(100);$('shownew').onclick=()=>split(0);
+$('rail').oninput=e=>split(+e.target.value);
+function drag(e){const r=$('frame').getBoundingClientRect();split(100*(e.clientX-r.left)/r.width)}
+$('frame').onpointerdown=e=>{$('frame').setPointerCapture(e.pointerId);drag(e)};
+$('frame').onpointermove=e=>{if($('frame').hasPointerCapture(e.pointerId))drag(e)};
+for(const button of $('votes').children)button.onclick=()=>{votes[i]=button.dataset.v;update()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('key').value);$('copy').textContent='Copied'}catch{$('key').select();$('copy').textContent='Press ⌘C or Ctrl+C'}};
+function draw(){
+  const rows=data.sections, idx=+$('station').value, points=rows.map(([x,z,a,b])=>[-12,-1.5,1.5,12].map(o=>[x+o*a,z+o*b]));
+  const xs=points.flat().map(p=>p[0]),zs=points.flat().map(p=>p[1]);
+  $('mesh').setAttribute('viewBox',[Math.min(...xs)-5,Math.min(...zs)-5,Math.max(...xs)-Math.min(...xs)+10,Math.max(...zs)-Math.min(...zs)+10].join(' '));
+  let svg='';
+  const line=(a,b,color,width)=>svg+='<path d="M'+a+' L'+b+'" fill="none" stroke="'+color+'" stroke-width="'+width+'"/>';
+  points.forEach((p,j)=>{
+    if(!j)return;
+    const q=points[j-1];
+    for(let k=0;k<3;k++){
+      svg+='<polygon points="'+[q[k],q[k+1],p[k+1],p[k]].join(' ')+'" fill="'+(k===1?'#46513f':'#303e3c')+'"/>';
+      line(q[k],p[k+1],'#738581',.17);
+    }
+    for(let k=0;k<4;k++)line(q[k],p[k],k===1||k===2?'#f2c168':'white',.27);
+  });
+  points.forEach(p=>line(p[0],p[3],'#80a89a',.28));
+  line(points[idx][0],points[idx][3],'#d2ed86',1.25);
+  $('mesh').innerHTML=svg;
+  $('position').textContent='Section '+(idx+1)+' of '+rows.length+' · '+rows[idx][4].toFixed(2)+' m elevation';
+}
+$('station').max=data.sections.length-1;$('station').oninput=draw;draw();
+show(0);
+</script></html>
