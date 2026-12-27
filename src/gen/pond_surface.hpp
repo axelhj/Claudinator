@@ -1,0 +1,81 @@
+#pragma once
+
+#include "gen/terrain_drape.hpp"
+#include "gen/plant_parts.hpp"
+#include <numbers>
+
+namespace gen {
+
+inline void addPondStones(std::vector<Vertex>& out,const terrain::Island& land,grid::CellCoord cell) {
+    const auto origin=grid::cellOrigin(cell);
+    for (const auto i:land.ponds().near(origin+grid::kCellSize*.5)) {
+        const auto& lake=land.ponds().all()[i];
+        if (glm::distance(lake.centre,glm::clamp(lake.centre,origin,origin+grid::kCellSize))>lake.reach()) continue;
+        Rng random(rng::hash(land.seed(),0x501D,int(lake.centre.x),int(lake.centre.y)));
+        const int patches=random.range(3,6)+int(lake.half.x/28.);
+        for (int j=0;j<patches;++j) {
+            const double arc=random.uniform(0.f,6.2831853f);
+            const auto bank=lake.edge({std::cos(arc),std::sin(arc)});
+            const auto radial=glm::normalize(bank-lake.centre);
+            const auto tangent=glm::dvec2(-radial.y,radial.x);
+            const int count=random.range(3,8);
+            for (int k=0;k<count;++k) {
+                Rng rock(random.next()); // independent of cell ownership
+                const auto p=bank+radial*double(rock.uniform(-.7f,1.3f))+tangent*double(rock.uniform(-2.8f,2.8f));
+                if (grid::cellAt(p.x,p.y)!=cell) continue;
+                const auto q=p-origin;
+                const float scale=rock.uniform(.23f,k==0 ? 1.05f : .63f);
+                const glm::vec3 centre(float(q.x),float(land.ground(p))-.08f,float(q.y));
+                const auto tint=rock.uniform(.61f,.94f)*glm::vec3(1.f,.96f,.89f);
+                plant::blob(out,centre,scale*glm::vec3(1.f,.66f,.84f),0,.22f,rock,centre,{Material::Rock,tint});
+            }
+        }
+    }
+}
+
+inline void addPondSurface(std::vector<Vertex>& out,const terrain::Ponds& ponds,glm::dvec2 origin,double size) {
+    if (size>8192.) return;
+    const auto draw=[&](const terrain::Pond& lake) {
+        const auto centre=lake.centre-origin;
+        const double r=lake.reach();
+        if (glm::any(glm::lessThan(centre,glm::dvec2(-r))) ||
+            glm::any(glm::greaterThan(centre,glm::dvec2(size+r))) ||
+            (size>2048. && lake.half.x<64.)) return;
+        const auto vertex=[&](glm::dvec2 p) {
+            const float depth=float(lake.depthAt(lake.bank(origin+p)));
+            return Vertex{{float(p.x),lake.surface,float(p.y)},{0,1,0},{depth,0},
+                          {1,1,1},std::uint32_t(Material::LakeWater),0};
+        };
+        // Same outline on either side of every cell seam. Extend the fan
+        // just under the dry bank to cover interpolated terrain triangles.
+        const int steps=size>grid::kCellSize ? 24 : (lake.half.x<66. ? 48 : 72);
+        const auto point=[&](int i) {
+            const double a=i*(2.*std::numbers::pi/steps);
+            return centre+(lake.edge({std::cos(a),std::sin(a)})-lake.centre)*(1.+1.8/lake.half.y);
+        };
+        const glm::dvec2 corners[]={{0,0},{size,0},{size,size},{0,size}};
+        const bool whole=glm::all(glm::greaterThanEqual(centre,glm::dvec2(r))) &&
+                         glm::all(glm::lessThanEqual(centre,glm::dvec2(size-r)));
+        auto prev=point(0);
+        const auto middle=vertex(centre);
+        for (int i=1;i<=steps;++i) {
+            const auto next=point(i);
+            if (whole) out.insert(out.end(),{middle,vertex(next),vertex(prev)});
+            else {
+                std::vector<glm::dvec2> face{centre,next,prev};
+                for (int e=0;e<4 && face.size()>=3;++e)
+                    face=drape::clip(face,corners[e],corners[(e+1)%4],1.);
+                for (std::size_t k=2;k<face.size();++k) {
+                    if (drape::cross(face[k-1]-face[0],face[k]-face[0])>=-1.e-6) continue;
+                    out.insert(out.end(),{vertex(face[0]),vertex(face[k-1]),vertex(face[k])});
+                }
+            }
+            prev=next;
+        }
+    };
+    if (size<=grid::kCellSize) {
+        for (const auto i:ponds.near(origin+size*.5)) draw(ponds.all()[i]);
+    } else for (const auto& pond:ponds.all()) draw(pond);
+}
+
+} // namespace gen

@@ -136,6 +136,14 @@ void forEachField(const town::Plan& plan, grid::CellCoord cell, const std::funct
                     if (ph.x <= o.x || pl.x >= mx.x || ph.y <= o.y || pl.y >= mx.y) continue;
                                                                                         
                     if (!plan.farmland(centre)) continue;
+                    // A small pond can fit between the parcel's radial
+                    // suitability probes. Keep planted rows off the bank.
+                    const auto& ponds=plan.island().ponds();
+                    const auto nearby=ponds.near(centre);
+                    if (std::any_of(nearby.begin(),nearby.end(),[&](unsigned index) {
+                        const auto& pond=ponds.all()[index];
+                        return glm::distance(pond.centre,glm::clamp(pond.centre,pl,ph))<pond.reach();
+                    })) continue;
                     gather(glm::length(ph - pl) + 60.0);
                     if(std::any_of(stops.begin(),stops.end(),[&](const auto* stop){
                         return glm::distance(stop->centre,glm::clamp(stop->centre,pl,ph))<55.;

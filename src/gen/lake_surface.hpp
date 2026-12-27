@@ -1,6 +1,7 @@
 #pragma once
 
 #include "plan.hpp"
+#include "gen/pond_surface.hpp"
 #include "scene.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 namespace gen {
 
 inline void addLakeSurface(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec2 origin, double size) {
+    addPondSurface(out,plan.island().ponds(),origin,size);
     if (!plan.lake()) return;
     const auto& lake = *plan.lake();
     const auto lo = glm::max(origin, lake.lo), hi = glm::min(origin + size, lake.hi);

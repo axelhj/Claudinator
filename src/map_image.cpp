@@ -43,6 +43,16 @@ std::vector<std::uint8_t> mapImage(const Plan& plan, int size, double half, glm:
         return glm::all(glm::lessThanEqual(a, origin + half)) &&
                glm::all(glm::greaterThanEqual(b, origin - half));
     };
+    for (const auto& pond : plan.island().ponds().all()) {
+        const double r = pond.reach();
+        if (!visible(pond.centre - r, pond.centre + r)) continue;
+        const auto lo = glm::ivec2(glm::clamp(glm::floor(mapPixel(pond.centre - r, size)), 0., double(size)));
+        const auto hi = glm::ivec2(glm::clamp(glm::ceil(mapPixel(pond.centre + r, size)), 0., double(size)));
+        for (int y = lo.y; y < hi.y; ++y) for (int x = lo.x; x < hi.x; ++x) {
+            const auto bank = pond.bank(mapWorld({x + .5, y + .5}, size));
+            if (bank < 0.) blend(x, y, {.19,.53,.69}, 1.);
+        }
+    }
     const auto paintPlot = [&](const Plot& p) {
         const double reach = std::max(p.size.x, p.size.y);
         if (!visible(p.centre - reach, p.centre + reach)) return;

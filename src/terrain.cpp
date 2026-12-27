@@ -183,7 +183,8 @@ double Island::sampleGround(glm::dvec2 xz, bool roadCuts) const {
     const double h = glm::mix(plaza_, coastGround(), glm::smoothstep(kPadRadius, kPadRadius + kPadBlend, r));
     const double banks = watershed_.shapeGround(xz, h);
     const double height = cut_.empty() ? banks : cut_.apply(xz, banks);
-    return roadCuts && roadCuts_ && !roadCuts_->empty() ? roadCuts_->apply(xz, height) : height;
+    const double cut = roadCuts && roadCuts_ && !roadCuts_->empty() ? roadCuts_->apply(xz, height) : height;
+    return ponds_ ? ponds_->shapeGround(xz, cut) : cut;
 }
 glm::dvec2 Island::warp(Shared& s) const {
     if (!s.warped) {

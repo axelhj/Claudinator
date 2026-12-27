@@ -98,6 +98,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
     }
     const std::uint64_t seed = plan.seed();
     const int n = 320;
+    const bool nearPond = !island.ponds().near(origin + grid::kCellSize * .5).empty();
     // The slow moisture field is shared by adjacent tufts, including across chunk seams.
     std::array<float, (kBlocks + 1) * (kBlocks + 1)> wet{};
     const auto at = [&](int x, int z) -> float& { return wet[std::size_t(z * (kBlocks + 1) + x)]; };
@@ -115,6 +116,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const glm::dvec2 q = local + glm::dvec2(r.uniform(-0.4f, 0.4f), r.uniform(-0.4f, 0.4f)) * kGrassPitch;
             const glm::dvec2 p = origin + q;
             if (onTrail(trail, p, 1.95)) continue;
+            const auto* pond = nearPond ? island.ponds().at(p, 3.8) : nullptr;
+            if (pond && pond->bank(p) < .7) continue;
             float slope = 0.0f;
             const float y = heightAt(q, slope);
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
@@ -156,8 +159,9 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (inside) continue;
             const auto river = island.watershed().sample(p);
             const float damp = river ? riverMoisture(*river, y) : 0.0f;
-            if (river && (m & 15) == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 8.0 &&
-                damp > 0.65f && r.chance(std::clamp(float(patch) * 1.6f - 0.03f, 0.0f, 0.63f))) {
+            const bool wetReeds = pond || (river && (m & 15) == 1 && river->signedBankDistance >= 0.0 &&
+                                            river->signedBankDistance < 8.0 && damp > 0.65f);
+            if (wetReeds && r.chance(std::clamp(float(patch) * 1.6f + (pond ? .19f : -.03f), 0.0f, 0.63f))) {
                 out.push_back({Model::Reeds, {f.x, y, f.y}, r.uniform(0.0f, 2.0f * kPi),
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
                 continue;

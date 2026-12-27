@@ -39,6 +39,12 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
     if (riverBank) return lod <= 1 ? 64 : 32;
+    const auto mid=origin+size*.5;
+    for (const auto i:island.ponds().near(mid)) {
+        const auto& lake=island.ponds().all()[i];
+        const auto delta=glm::abs(mid-lake.centre);
+        if (std::max(delta.x,delta.y)<=size*.5+lake.reach()) return lod<=1 ? 64 : 32;
+    }
 
     // Keep pitch changes to a factor of two on steep ground. The outer
     // cell then matches the 16 m massif mesh instead of coarsening on approach.

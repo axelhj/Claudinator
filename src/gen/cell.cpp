@@ -308,6 +308,7 @@ std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, i
     addLakeSurface(v, plan, grid::cellOrigin(cell), grid::kCellSize);
     addRiverSurface(v, plan.island().watershed(), grid::cellOrigin(cell), grid::kCellSize, lod <= 1);
     if (lod <= 1) addRiverStones(v, plan, cell);
+    if (lod <= 1) addPondStones(v, plan.island(), cell);
     if (plan.showcase() == town::Showcase::None) addFields(v, plan, cell, lod, surface);
     addFrontWalks(v, plan, cell, lod, surface);
     addTrails(v, plan, cell, lod, surface);

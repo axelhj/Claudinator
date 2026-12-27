@@ -23,6 +23,7 @@
 #include "watershed.hpp"
 #include "grid.hpp"
 #include "lakes.hpp"
+#include "ponds.hpp"
 
 #include <glm/glm.hpp>
 
@@ -109,15 +110,25 @@ public:
     void setWatershed(Watershed water) { watershed_ = std::move(water); }
     const std::optional<town::Lake>& inlandLake() const { return lake_; }
     void setLake(std::optional<town::Lake> lake) { lake_ = std::move(lake); }
-    double lakeDepth(glm::dvec2 p) const { return lake_ ? lake_->depth(p) : 0.0; }
+    const Ponds& ponds() const {
+        static const Ponds none;
+        return ponds_ ? *ponds_ : none;
+    }
+    void setPonds(std::vector<Pond> ponds) { ponds_=std::make_shared<const Ponds>(std::move(ponds)); }
+    double lakeDepth(glm::dvec2 p) const {
+        if (ponds_) if (const auto* lake=ponds_->at(p)) return lake->depthAt(lake->bank(p));
+        return lake_ ? lake_->depth(p) : 0.0;
+    }
     std::optional<double> inlandWaterLevel(glm::dvec2 p) const {
         if (lake_ && lake_->depth(p) > 0.0) return lake_->surface;
+        if (ponds_) if (const auto* lake=ponds_->at(p)) return lake->surface;
         const auto water = watershed_.sample(p);
         if (water && water->signedBankDistance < 0.0) return water->surface;
         return std::nullopt;
     }
     bool reservesWater(glm::dvec2 p, double riverBuffer = 0.0) const {
-        return nearRiver(p, riverBuffer) || lakeDepth(p) > 0.0;
+        return nearRiver(p, riverBuffer) || (lake_ && lake_->depth(p) > 0.0)
+            || (ponds_ && ponds_->at(p, riverBuffer));
     }
     double plazaHeight() const { return plaza_; }
 
@@ -192,6 +203,7 @@ private:
     Massif massif_;
     Watershed watershed_;
     std::optional<town::Lake> lake_;
+    std::shared_ptr<const Ponds> ponds_;
     ReliefMask reliefMask_;
     double sampleGround(glm::dvec2 xz, bool roadCuts) const;
     Cut cut_;
