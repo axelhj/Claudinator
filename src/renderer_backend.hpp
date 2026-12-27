@@ -214,6 +214,9 @@ struct Renderer::Backend {
                      glm::vec3 right, glm::vec3 up, float far, bool drawParticles);
     std::unique_ptr<vk::GraphicsPipeline> plantPipeline, skyPipeline;
     std::deque<PendingCell> pending;
+    int stageLod = -1;
+    VkQueryPool stageQuery = VK_NULL_HANDLE;
+    bool stagePipeline = false;
     Stats stats;
     dayclock::Light light;
     TreeDetail trees;

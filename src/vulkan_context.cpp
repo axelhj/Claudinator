@@ -136,6 +136,8 @@ void Context::initialize(SDL_Window* window) {
 
     VkPhysicalDeviceFeatures available{}, enabled{};
     vkGetPhysicalDeviceFeatures(physicalDevice_, &available);
+    enabled.pipelineStatisticsQuery = available.pipelineStatisticsQuery;
+    enabled.occlusionQueryPrecise = available.occlusionQueryPrecise;
     dualSourceBlend_ = enabled.dualSrcBlend = available.dualSrcBlend;
     const char* swapchain = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     VkDeviceCreateInfo deviceInfo{};

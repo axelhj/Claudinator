@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+struct VkQueryPool_T;
 class Renderer {
 public:
     Renderer();
@@ -82,6 +83,7 @@ public:
     static constexpr int kPasses = 1 + shadow::kCascades;
 
     void collectGpuTimes();
+    void stageTrees(int lod, struct VkQueryPool_T* query, bool pipeline);
     enum GpuSection { kGpuShadows, kGpuScene, kGpuGroundBackup, kGpuAlphaLayers, kGpuClouds, kGpuOverlay, kGpuOutput, kGpuSections };
     static constexpr const char* kGpuNames[kGpuSections] = {"shadows", "opaque scene", "terrain backup", "alpha layers",
         "cloud march", "scene overlays", "tonemap and UI"};

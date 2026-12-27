@@ -157,9 +157,9 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     if (!SDL_Vulkan_LoadLibrary(loaderPath)) throw std::runtime_error(SDL_GetError());
     SDL_Rect usable{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable)) usable = {};
-    const auto size = windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover && !opt.streetBenchmark);
+    const auto size = !opt.treeStage.empty() ? glm::ivec2(640) : windowSize({usable.w, usable.h}, !opt.shot.empty() && !opt.flyover && !opt.streetBenchmark);
     SDL_WindowFlags flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
-    if (opt.shot.empty()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (opt.shot.empty() && opt.treeStage.empty()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
     teardown.window = SDL_CreateWindow("town", size.x, size.y, flags);
     if (!teardown.window) throw std::runtime_error(SDL_GetError());
 #if defined(__APPLE__)
@@ -169,7 +169,7 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     graphics = std::make_unique<Graphics>();
     graphics->context = std::move(context);
     graphics->renderScale = opt.renderScale;
-    graphics->uncapped = opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
+    graphics->uncapped = !opt.treeStage.empty() || opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
     SDL_PumpEvents();
     resize(teardown.window);
     if (opt.streetBenchmark || opt.frames > 0) {

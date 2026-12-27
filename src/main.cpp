@@ -1,4 +1,4 @@
-#include "app_window.hpp"
+#include "tree_stage.hpp"
 #include "regional_style.hpp"
 #include "camera.hpp"
 #include "flyover.hpp"
@@ -52,6 +52,7 @@ bool run(const Options& opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
     startUi(window);
+    if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR);
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;

@@ -191,6 +191,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     }
     auto prepare = [&b, view, cascades, refresh](VkCommandBuffer commands) {
         b.bindings->reset();
+        if (b.stageQuery) vkCmdResetQueryPool(commands, b.stageQuery, 0, 1);
         b.recordCoverage(commands);
         if (const auto depth = appSceneTarget().depthSnapshot(); depth != b.lastSceneDepth) {
             b.writeTexture(5, b.shadowSampler, depth);

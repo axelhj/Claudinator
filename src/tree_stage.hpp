@@ -1,0 +1,145 @@
+#pragma once
+#include "app_window.hpp"
+#include "renderer.hpp"
+#include "mesh.hpp"
+#include "png.hpp"
+#include "vulkan_context.hpp"
+#include <imgui.h>
+#include <filesystem>
+#include <fstream>
+#include <numeric>
+
+namespace tree_lab {
+struct Counter {
+    VkDevice device = appGraphicsContext().device();
+    VkQueryPool pool = VK_NULL_HANDLE;
+    bool pipeline = false;
+    Counter() {
+        VkPhysicalDeviceFeatures f{};
+        vkGetPhysicalDeviceFeatures(appGraphicsContext().physicalDevice(), &f);
+        pipeline = f.pipelineStatisticsQuery;
+        if (!pipeline && !f.occlusionQueryPrecise) return;
+        VkQueryPoolCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+        info.queryCount = 1;
+        info.queryType = pipeline ? VK_QUERY_TYPE_PIPELINE_STATISTICS : VK_QUERY_TYPE_OCCLUSION;
+        if (pipeline) info.pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
+        vk::require(vkCreateQueryPool(device,&info,nullptr,&pool), "create tree query");
+    }
+    ~Counter() { if (pool) vkDestroyQueryPool(device,pool,nullptr); }
+    long long read() const {
+        if (!pool) return -1;
+        std::uint64_t value = 0;
+        vk::require(vkGetQueryPoolResults(device,pool,0,1,sizeof(value),&value,sizeof(value),
+                   VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT), "read tree query");
+        return static_cast<long long>(value);
+    }
+};
+
+inline pack::Mesh floorMesh() {
+    std::vector<Vertex> ground;
+    MeshBuilder m(ground);
+    m.surface = {Material::Concrete, {.56f,.59f,.54f}};
+    m.box({128,19.5f,128},{1800,.5f,1800});
+    return pack::indexedCell(ground);
+}
+
+inline Camera camera(float size, int angle, float width = 0) {
+    Camera c;
+    c.fovY = glm::radians(width ? 46.f : 34.f);
+    const float a = glm::radians(angle == 0 ? 0.f : angle == 1 ? 73.f : 154.f);
+    const float e = glm::radians(width ? 23.f : angle == 2 ? 68.f : 7.f);
+    const glm::vec3 centre(128,20.f + size*.48f,128);
+    const float d = width ? width * 1.82f : size * 2.26f;
+    c.place(centre + glm::vec3(std::sin(a)*std::cos(e),std::sin(e),std::cos(a)*std::cos(e))*d);
+    c.lookAt(centre);
+    return c;
+}
+
+inline std::vector<gen::Plant> grove(int model, int side) {
+    std::vector<gen::Plant> trees;
+    for (int j=0; j<side; ++j) for (int i=0; i<side; ++i) {
+        const float h = (side - 1)*.5f;
+        const int id = i+j*side;
+        trees.push_back({gen::Model(model >= 0 ? model : id%gen::kFirstBush),
+            {128+(i-h)*11,20,128+(j-h)*11}, id*2.3999632f});
+    }
+    return trees;
+}
+}
+
+inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders) {
+    using namespace tree_lab;
+    namespace fs = std::filesystem;
+    fs::create_directories(path);
+    std::ofstream out(fs::path(path)/"metrics.csv");
+    Counter counter;
+    Renderer r;
+    if (!r.init(shaders, {}, Renderer::kNoCloudShadows)) return false;
+    int w,h;
+    SDL_GetWindowSizeInPixels(window,&w,&h);
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(appGraphicsContext().physicalDevice(),&props);
+    std::ofstream(fs::path(path)/"device.txt") << props.deviceName << '\n' << w << "x" << h << '\n';
+    out << "model,lod,angle,count,triangles," << (counter.pipeline ? "invocations" : "samples")
+        << ",scene_ms,p90_ms,alpha_ms,shadow_ms\n";
+    double t = 0;
+    auto load = [&](int model, int side) {
+        r.uploadCell({0,0},0,floorMesh(),gen::packPlants(grove(model,side)),false,false);
+        r.stream(100000000,t+=1.,{128,128});
+        r.stream(100000000,t+=1.,{128,128});
+    };
+    auto record = [&](int model,int lod,int angle,int side,float size,bool photo) {
+        const auto cam = camera(size,angle,photo ? 0.f : 11.f*side);
+        const auto name = std::to_string(model)+"-"+std::to_string(lod)+"-"+std::to_string(angle)+".png";
+        std::vector<float> ms,alpha,shadow;
+        long long fragments=-1,triangles=0;
+        const int frames = photo ? 3 : 21;
+        for (int k=0;k<frames;++k) {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) if (event.type==SDL_EVENT_QUIT) return false;
+            beginUiFrame();
+            ImGui::Render();
+            const bool measure = k == 1;
+            const bool capture = photo && k+1==frames;
+            r.stageTrees(lod,measure ? counter.pool : VK_NULL_HANDLE,counter.pipeline);
+            r.draw(cam,w,h,false,t+=.16,0.);
+            if (capture) requestFrameCapture();
+            presentWindow(window);
+            r.collectGpuTimes();
+            if (measure) fragments=counter.read();
+            if (capture) {
+                const auto rgb = readFramePixels(w,h);
+                if (rgb.empty() || !writeRgbPng((fs::path(path)/name).string(),w,h,rgb.data())) return false;
+            }
+            if (k >= (photo ? 2 : 4)) {
+                triangles=r.stats().triangles[0]-12;
+                ms.push_back(r.stats().gpuMs[Renderer::kGpuScene]);
+                alpha.push_back(r.stats().gpuMs[Renderer::kGpuAlphaLayers]);
+                shadow.push_back(r.stats().gpuMs[Renderer::kGpuShadows]);
+            }
+        }
+        for (auto list : {&ms,&alpha,&shadow}) std::sort(list->begin(),list->end());
+        out << model << ',' << lod << ',' << angle << ',' << r.stats().plants[0] << ',' << triangles << ','
+            << fragments << ',' << ms[ms.size()/2] << ',' << ms[(ms.size()-1)*9/10] << ','
+            << alpha[alpha.size()/2] << ',' << shadow[shadow.size()/2] << std::endl;
+        return bool(out);
+    };
+    for (int model=0;model<gen::kFirstBush;++model) {
+        load(model,1);
+        const float size = model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
+        for (int lod=0;lod<gen::kPlantLods;++lod)
+            for (int a=0;a<3;++a) if (!record(model,lod,a,1,size,true)) return false;
+    }
+    for (int side : {8,16,32,64}) {
+        load(-1,0);
+        if (!record(-2,-1,-side,side,12.f,false)) return false;
+        load(-1,side);
+        for (int lod=0;lod<gen::kPlantLods;++lod) {
+            if (side>16 && !lod) continue;
+            if (side>32 && lod==1) continue;
+            if (!record(-1,lod,-side,side,12.f,false)) return false;
+        }
+    }
+    return true;
+}

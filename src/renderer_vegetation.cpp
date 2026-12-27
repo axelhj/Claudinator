@@ -14,6 +14,12 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
             group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
 }
 
+void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline) {
+    backend_->stageLod = lod;
+    backend_->stageQuery = query;
+    backend_->stagePipeline = pipeline;
+}
+
 void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Frustum& frustum,
                                       glm::vec3 eye, glm::dvec3 origin, vk::DrawUniforms& uniforms, int phase,
                                       const std::function<void()>& begin) {
@@ -144,6 +150,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (end > edge - 16.f) draw(1, range < edge + 16.f ? 2 : 0, edge);
                     continue;
                 }
+                if (stageLod >= 0) {
+                    draw(stageLod, 0, 0.f);
+                    continue;
+                }
                 const float treeDistance = glm::distance(localEye,glm::clamp(localEye,group.lo,group.hi));
                 const float treeEnd = glm::length(glm::max(glm::abs(localEye-group.lo),glm::abs(localEye-group.hi)));
                 const bool detailed = treeDistance < near + band;
@@ -155,6 +165,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             }
         }
     };
+    if (stageQuery && !alpha) vkCmdBeginQuery(commands, stageQuery, 0, stagePipeline ? 0 : VK_QUERY_CONTROL_PRECISE_BIT);
     drawSet(plants, cells, false);
     drawSet(leavingPlants, leaving, true);
+    if (stageQuery && !alpha) vkCmdEndQuery(commands, stageQuery, 0);
 }
