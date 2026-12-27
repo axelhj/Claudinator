@@ -32,6 +32,8 @@ void main() {
     vWindowId = aWindowId;
     vec3 pos = aPos;
     if (aMaterial == 0u) {
+        if (uTerrainMorph>0. && (aWindowId>>28u)==6u)
+            pos.y += (float((aWindowId>>16u)&4095u)-2048.) * (uTerrainMorph/32.);
         vWindowId = 0u;
     }
     vFade = uFade;

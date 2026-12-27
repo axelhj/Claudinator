@@ -16,12 +16,10 @@ constexpr int kGroundBackup = -2;
 constexpr glm::vec3 kLodTint[] = {{1.0f, 0.45f, 0.45f}, {0.45f, 1.0f, 0.45f},
                                  {0.45f, 0.6f, 1.0f}};
 }
-
 Renderer::Renderer() : backend_(std::make_unique<Backend>()) {}
 Renderer::~Renderer() = default;
 Renderer::Renderer(Renderer&&) noexcept = default;
 Renderer& Renderer::operator=(Renderer&&) noexcept = default;
-
 bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, unsigned renderFlags, float drawDistanceScale, gen::TreeLook look) {
     backend_->treeLook=look;
     backend_->drawDistance.reset(drawDistanceScale);
@@ -34,7 +32,6 @@ bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, un
     if (pump) pump();
     return bool(backend_->pipeline);
 }
-
 void Renderer::reloadShaders() {
     auto& b = *backend_;
     const auto load = appShaderLoader(b.shaderDir);
@@ -258,7 +255,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uFenceHoles[2 * i].value = {glm::vec3(hole.a - origin), 0.0f};
             uniforms.uFenceHoles[2 * i + 1].value = {glm::vec3(hole.b - origin), hole.height};
         }
-
         uniforms.uHeadlightCars = int(b.headlights.size());
         for (std::size_t i = 0; i < b.headlights.size(); ++i) {
             uniforms.uHeadlightPosition[i].value = {glm::vec3(b.headlights[i].origin - origin), b.headlights[i].halfWidth};
@@ -271,7 +267,9 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 const bool fading = distant ? (phase <= 1 && item.samplesFarFade) || item.samplesNearFade : item.fadeStart.has_value();
                 if (alpha && (distant ? phase != 0 && !fading : phase != transitionSide)) continue;
                 const bool pair = !distant && item.fadeStart && b.cells.contains(key) && b.leaving.contains(key);
-                const auto first = !alpha ? 0u : fading && !pair ? item.mesh->surfaceCount() : item.mesh->translucentOffset();
+                uniforms.uTerrainMorph = pair ? b.terrainMorph(key,item,transitionSide==1) : -1.f;
+                const auto first = !alpha ? (uniforms.uTerrainMorph < -1.f ? item.mesh->groundCount() : 0u)
+                    : fading && !pair ? item.mesh->surfaceCount() : item.mesh->translucentOffset();
                 const auto end = backup ? item.mesh->groundCount() : item.mesh->count();
                 if (first >= end) continue;
                 uniforms.uOffset = glm::vec3(item.origin - origin);
@@ -296,7 +294,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 item.mesh->draw(commands, first, end - first);
                 if (!alpha && !backup) {
                     ++b.stats.meshes[0];
-                    b.stats.triangles[0] += item.mesh->count() / 3;
+                    b.stats.triangles[0] += (end-first) / 3;
                 }
             }
         };
@@ -314,6 +312,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         }
         uniforms.uFarMask.z = 0;
         uniforms.uCellLodPair = false;
+        uniforms.uTerrainMorph = -1.f;
         uniforms.uFarTileLevel = -1;
         uniforms.uCellOpacity = 1.0f;
         uniforms.uTransitionSide = -1;
@@ -385,7 +384,6 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                                 {float(origin.x), float(origin.z)}, float(cloudSeconds));
        }, [&b](VkCommandBuffer commands, bool end) { b.timestamp(commands, Renderer::kGpuOutput, end); });
 }
-
 void Renderer::collectGpuTimes() { backend_->collectGpuTimes(); }
 glm::ivec2 Renderer::sceneSize() const { return backend_->size; }
 const Renderer::Stats& Renderer::stats() const { return backend_->stats; }

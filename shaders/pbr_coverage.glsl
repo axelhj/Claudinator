@@ -32,7 +32,7 @@ void applyCoverage() {
     if (!ground) fragmentAlpha *= lodOpacity(vFade);
 
 
-    if (uCellLodPair) {
+    if (uCellLodPair && !(ground && uTerrainMorph >= 0.)) {
         float rank = surfaceRank(0u);
         float incoming = uTransitionSide == 0 ? uCellOpacity : 1.0 - uCellOpacity;
         if ((rank < incoming) != (uTransitionSide == 0)) discard;

@@ -65,6 +65,24 @@ TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for 
         match &= p.y == float(roots(int(p.x / 4.f), int(p.z / 4.f)));
     }
     CHECK(match);
+    for (int lod : {0,1}) {
+        std::vector<Vertex> fine;
+        addTerrain(fine,island,cell,lod);
+        const int steps=n>>lod;
+        const float spacing=grid::kCellSize/steps;
+        const GroundGrid parent(island,grid::cellOrigin(cell),2*spacing,steps/2,1,0);
+        for (std::size_t k=0;k<std::size_t(6*steps*steps);++k) {
+            const auto v=fine[k];
+            const int i=int(v.pos.x/spacing),j=int(v.pos.z/spacing);
+            REQUIRE((v.windowId>>28)==6u);
+            const float dy=(int((v.windowId>>16)&4095u)-2048)/32.f;
+            if (!i || !j || i==steps || j==steps) CHECK(dy==0.f);
+            else {
+                const double target=.5*(parent(i/2,(j+1)/2)+parent((i+1)/2,j/2));
+                CHECK(std::abs(v.pos.y+dy-target)<.017);
+            }
+        }
+    }
 }
 
 TEST_CASE("hillside study: finer meshes meet the regular cell along all four edges") {

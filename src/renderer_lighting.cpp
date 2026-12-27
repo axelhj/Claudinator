@@ -323,23 +323,29 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                     0, 1, &shadowSet, 0, nullptr);
             bind(*shadowPipeline);
-            const auto drawMeshes = [&](const auto& meshes, bool distant) {
+            const auto drawMeshes = [&](const auto& meshes, bool distant, bool oldGround=false) {
                 for (const auto& [key, item] : meshes) {
-                    (void)key;
+                    uniforms.uTerrainMorph = distant ? -1.f : terrainMorph(key,item,oldGround);
+                    if (oldGround && uniforms.uTerrainMorph<0.f) continue;
                     uniforms.uOffset = glm::vec3(item.origin - origin);
                     if (!item.mesh->count() || !cull::visible(frustum, item.bounds.offset(uniforms.uOffset))) continue;
                     if (distant) {
                         uniforms.uFarTileLevel = item.lod;
                         uniforms.uFarMask.z = item.lod + 1;
                     }
+                    const auto first=uniforms.uTerrainMorph < -1.f ? item.mesh->groundCount() : 0u;
+                    const auto end=oldGround ? item.mesh->groundCount() : item.mesh->count();
+                    if (first>=end) continue;
                     bindings->bind(cmd, uniforms);
-                    item.mesh->draw(cmd, 0, item.mesh->count());
+                    item.mesh->draw(cmd, first, end-first);
                     ++stats.meshes[1 + i];
-                    stats.triangles[1 + i] += item.mesh->count() / 3;
+                    stats.triangles[1 + i] += (end-first) / 3;
                 }
             };
             drawMeshes(cells, false);
+            drawMeshes(leaving, false, true);
             drawMeshes(far, true);
+            uniforms.uTerrainMorph = -1.f;
             uniforms.uFarMask.z = 0;
             uniforms.uFarTileLevel = -1;
             const auto drawActors = [&](const auto& list) {

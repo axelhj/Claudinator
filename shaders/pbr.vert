@@ -46,7 +46,14 @@ void main() {
     uint aMaterial = aNormalMaterial >> 24;
     vec3 pos = aPos, normal = octNormal(aNormalMaterial), color = aColor;
     if (aMaterial == 0u) {
-        if (aWindowId != 0u) {
+        if ((aWindowId >> 28u) == 6u) {
+            if (uTerrainMorph > 0.) {
+                pos.y += (float((aWindowId>>16u)&4095u)-2048.) * (uTerrainMorph/32.);
+                vec2 t = (vec2((aWindowId>>8u)&255u,aWindowId&255u)-128.)/127.;
+                vec3 parent = vec3(2.*t.x,1.-dot(t,t),2.*t.y)/(1.+dot(t,t));
+                normal = normalize(mix(normal,parent,uTerrainMorph));
+            }
+        } else if (aWindowId != 0u) {
             float proxy = max(uFieldProxyWeight, smoothstep(600., 1750., length(uEye - uOffset - pos)));
             color = mix(color, unpackUnorm4x8(aWindowId).rgb * 4.0, proxy);
         }

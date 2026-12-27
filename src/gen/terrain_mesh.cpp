@@ -62,7 +62,9 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
     const int groundLod = city && city->nearHighway() ? 0 : lod;
     const int quads = cellTerrainQuads(island, cell, groundLod);
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
-                    lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles));
+                    lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles),
+                    lod>=0 && lod<=2 && quads==(64>>lod) && (!city || !city->nearHighway()) &&
+                    island.ground(grid::cellOrigin(cell)+grid::kCellSize*.5)>=160.);
 }
 
 GroundGrid::GroundGrid(const terrain::Island& island, glm::dvec2 origin, double step, int n, int edgeStride, int margin)
@@ -91,13 +93,13 @@ GroundGrid::GroundGrid(const terrain::Island& island, glm::dvec2 origin, double 
 
 void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
                      int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
-                     TerrainSurface* surface, int edgeStride) {
+                     TerrainSurface* surface, int edgeStride, bool mountain) {
     const double step = size / n;
     if (surface) {
         surface->n = n;
         surface->step = step;
     }
-    const GroundGrid H(island, origin, step, n, edgeStride, 1);
+    const GroundGrid H(island, origin, step, n, edgeStride, mountain ? 2 : 1);
     if (H.top < -kTerrainSkipDepth) return;
     std::vector<Vertex> verts(std::size_t(n + 1) * (n + 1));
     for (int j = 0; j <= n; ++j)
@@ -119,6 +121,26 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
             verts[std::size_t(j) * (n + 1) + i] = {pos, normal, {fine, paved}, glm::vec3(1.0f),
                                                   std::uint32_t(Material::Ground), 0};
         }
+    // Each fine point lies on a parent vertex or the midpoint of a parent
+    // triangle edge. Pack that target in the spare ground attribute. The
+    // outer edge already follows the common 8 m border and must stay put.
+    if (mountain) {
+        const auto parentNormal = [&](int i,int j) {
+            return glm::normalize(glm::vec3(float(H(i-2,j)-H(i+2,j)),float(4.*step),float(H(i,j-2)-H(i,j+2))));
+        };
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+            auto& v=verts[std::size_t(j)*(n+1)+i];
+            const int dx=i&1, dz=j&1;
+            const int x=i-dx, y=j+dz, u=i+dx, w=j-dz;
+            const double height=.5*(H(x,y)+H(u,w));
+            const bool edge=!i || !j || i==n || j==n;
+            const int delta=edge ? 0 : int(std::round((height-v.pos.y)*32.));
+            const auto normal=glm::normalize(parentNormal(x,y)+parentNormal(u,w));
+            const auto encode=[&](float a){return std::uint32_t(std::round(127.f*a/(1.f+normal.y)+128.f));};
+            v.windowId=0x60000000u | (std::uint32_t(std::clamp(delta,-2048,2047)+2048)<<16) |
+                       (encode(normal.x)<<8) | encode(normal.z);
+        }
+    }
     const auto at = [&](int i, int j) -> const Vertex& {
         return verts[std::size_t(j) * (n + 1) + std::size_t(i)];
     };

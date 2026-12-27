@@ -114,6 +114,13 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
         deferred = 0;
         const auto pos = grid::cellOrigin(item.cell);
         MeshDraw ready{{pos.x, 0, pos.y}, cull::bounds(item.mesh.vertices), std::move(item.gpu), item.lod};
+        if (item.mesh.groundIndices && item.lod>=0 && item.lod<=2) {
+            const auto id=item.mesh.vertices[item.mesh.indices.front()].windowId;
+            // A cultivated corner may use the same attribute for a field
+            // backdrop. Only animate grids with a complete parent target.
+            ready.mountain=(id>>28)==6u && std::none_of(item.mesh.vertices.begin(),item.mesh.vertices.end(),
+                [](const auto& v){ return (v.normalMaterial>>24)==0u && (v.windowId>>28)!=6u; });
+        }
         if (previous != b.cells.end()) {
             ready.fadeStart = now;
             previous->second.fadeStart = now;
