@@ -1,4 +1,5 @@
 #include "vehicle_test.hpp"
+#include "gen/motorcycle.hpp"
 #include "steering_scenarios.hpp"
 #include <doctest.h>
 TEST_CASE("vehicle resistance is quadratic and box vans have more drag than coupes") {
@@ -122,4 +123,38 @@ TEST_CASE("Saetta delivers 500 hp with speed-dependent downforce on the runway")
     CHECK(twoHundred>hundred);
     CHECK(car.forwardSpeed()*3.6f>250.f);
     CHECK(car.wheelsOnGround()==4);
+}
+
+TEST_CASE("motorcycles accelerate and bank with two centred tyres and paired punctures") {
+    for (const auto m : {gen::Model::CafeBike, gen::Model::CruiserBike}) {
+        CAPTURE(int(m));
+        phys::World w;
+        vehicle_test::floor(w);
+        phys::Vehicle bike(w, gen::carSpec(m), {0,.25f,0}, 0);
+        vehicle_test::run(w, bike, {}, 1.f);
+        const auto wheels = bike.wheels();
+        for (int axle : {0,2}) {
+            CHECK(wheels[axle][3].x == 0.f);
+            CHECK(std::abs(wheels[axle][3].z) == doctest::Approx(bike.spec().wheelbase * .5f));
+            CHECK(std::abs(wheels[axle][3].y - bike.spec().wheelR) < .1f);
+        }
+        vehicle_test::run(w, bike, {1}, 4.f);
+        CHECK(bike.forwardSpeed() > 8.f);
+        vehicle_test::run(w, bike, {.35f,.48f,false}, .7f);
+        CHECK(bike.renderSway().y > 0.f);
+        CHECK(bike.body(1.f)[1].y > .85f);
+        bike.puncture(1);
+        CHECK((bike.flat(0) && bike.flat(1)));
+        CHECK_FALSE((bike.flat(2) || bike.flat(3)));
+        const auto rider = gen::bike::rider(m);
+        REQUIRE_FALSE(rider.empty());
+        const auto hasVertexNear = [&](glm::vec3 point, float radius) {
+            return std::any_of(rider.begin(),rider.end(),[&](const auto& v) {
+                return glm::distance(v.pos,point) < radius;
+            });
+        };
+        CHECK(hasVertexNear(gen::carEye(m), .17f));
+        CHECK(hasVertexNear(gen::carCabin(m).seat, .13f));
+        CHECK(hasVertexNear({.374f, m == gen::Model::CafeBike ? 1.05f : 1.234f, .25f}, .11f));
+    }
 }

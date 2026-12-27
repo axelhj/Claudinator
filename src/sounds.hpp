@@ -28,7 +28,7 @@ public:
 private:
     void car(const Play& play, audio::Mixer& m);
     void pilotEngine(const Play& play, audio::Mixer& m);
-    void traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
+    void traffic(const Play& play, const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m);
     void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
     void steps(const Play& play, audio::Mixer& m);
     void trains(const Play& play, glm::vec3 near, audio::Mixer& m);

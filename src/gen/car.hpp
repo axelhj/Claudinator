@@ -18,7 +18,8 @@
 
 namespace gen {
 
-inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi; }
+inline bool isBike(Model m) { return m == Model::CafeBike || m == Model::CruiserBike; }
+inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || isBike(m); }
 inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};           
 std::vector<Vertex> carMesh(Model m, int lod);
                                                                                       

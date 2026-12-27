@@ -1,0 +1,137 @@
+#pragma once
+
+#include "gen/car.hpp"
+#include "gen/motorcycle_study.hpp"
+
+namespace gen::bike {
+
+inline CarSpec spec(Model model) {
+    const bool low = model == Model::CruiserBike;
+    const float base = low ? 1.59f : 1.44f;
+    const float length = base + .67f;
+    // The paired suspension rays are a narrow virtual track for low-speed balance.
+    return {length, .88f, .335f, base, .25f, .07f, low ? 355.f : 288.f,
+            {.44f, .69f, length * .5f}, low ? 89.f : 65.f, low ? 6700.f : 8200.f,
+            low ? .56f : .45f, .012f, true, model};
+}
+
+inline std::array<std::vector<glm::vec3>, 3> hull(Model model, float bottom) {
+    std::array<std::vector<glm::vec3>, 3> parts;
+    const float end = spec(model).half.z - .03f;
+    for (float sign : {-1.f,1.f}) for (float dir : {-1.f,1.f}) {
+        parts[0].push_back({sign*.12f, bottom, dir*end});
+        parts[0].push_back({sign*.24f, bottom, dir*.51f});
+        parts[0].push_back({sign*.28f, .91f, dir*.50f});
+        parts[0].push_back({sign*.12f, .56f, dir*end});
+    }
+    return parts;
+}
+
+inline glm::vec3 saddle(Model model) {
+    return model == Model::CruiserBike ? glm::vec3(0,.71f,-.345f) : glm::vec3(0,.844f,-.27f);
+}
+inline glm::vec3 eye(Model model) {
+    return model == Model::CruiserBike ? glm::vec3(0,1.55f,-.055f) : glm::vec3(0,1.62f,.104f);
+}
+
+inline Out mesh(Model model, bool wheels) {
+    const bool low = model == Model::CruiserBike;
+    auto out = study::motorcycle(low ? 1 : 0, wheels);
+    for (auto& v : out) {
+        if (low) v.pos.z -= .075f; // Align the raked fork and rear axle symmetrically around the origin.
+        if (v.material == std::uint32_t(Material::CarPaint)) {
+            v.color = glm::vec3(1.f);
+            v.windowId = 0x4D455441u;
+        }
+    }
+    return out;
+}
+
+inline Out wheel(Model model, bool rear = false) {
+    Out out;
+    const float width = rear ? (model == Model::CruiserBike ? .091f : .079f) : .064f;
+    study::bikeWheel(out, {}, .335f, width, true, false, false,
+                     model == Model::CruiserBike ? study::steel : study::dark);
+    return out;
+}
+
+// A rig fixed to the pegs, saddle and grips. The bike and rider bank as one.
+inline Out rider(Model model, bool cockpit = false) {
+    const bool low = model == Model::CruiserBike;
+    const Surface jacket{Material::Cloth,low ? glm::vec3(.205f,.09f,.048f) : glm::vec3(.047f,.066f,.084f)};
+    const Surface jeans{Material::Cloth,{.09f,.118f,.164f}};
+    const Surface boot{Material::Rubber,{.048f,.041f,.039f}};
+    const Surface stripe{Material::Cloth,{.86f,.77f,.58f}};
+    const Surface enamel{Material::TrimPaint, low ? glm::vec3(.09f,.084f,.078f) : glm::vec3(.91f,.87f,.73f)};
+    const Surface visor{Material::TrimPaint, low ? glm::vec3(.39f,.245f,.108f) : glm::vec3(.058f,.113f,.147f)};
+    Out out;
+    // Revolve tapered sleeves and trousers around the actual line between joints.
+    const auto limb = [&](glm::vec3 a, glm::vec3 b, float r, float end, Surface finish, float depth=1.f) {
+        const auto first = out.size();
+        const auto z = glm::normalize(b-a);
+        const auto y = glm::normalize(glm::cross(z,glm::vec3(1,0,0)));
+        const glm::mat3 frame(glm::cross(y,z),y,z);
+        const float h = glm::distance(a,b);
+        tube(out,{{-.38f*r,0,.68f*r,.68f*r*depth},{0,0,r,r*depth},
+                  {h,0,end,end*depth},{h+.36f*end,0,.74f*end,.74f*end*depth}},finish,9);
+        for (auto i=first;i<out.size();++i) {
+            out[i].pos = a+frame*out[i].pos;
+            out[i].normal = frame*out[i].normal;
+        }
+    };
+    const auto seat = saddle(model);
+    const auto head = eye(model) - glm::vec3(0,.037f,.043f);
+    const auto neck = head - glm::vec3(0,.167f,.062f);
+    const auto hips = seat + glm::vec3(0,.103f,0);
+    limb(hips-glm::vec3(0,.035f,0),hips+glm::vec3(0,.07f,.02f),.157f,.15f,jeans,.84f);
+    limb(hips+glm::vec3(0,.051f,0),neck,.158f,.21f,jacket,.72f);
+    if (!cockpit) limb(neck,head,.105f,.091f,boot);
+    for (float s : {-1.f,1.f}) {
+        const glm::vec3 knee(s*.262f, low ? .693f : .72f, low ? .076f : .094f);
+        const glm::vec3 ankle(s*.264f,.447f,low ? -.167f : -.232f);
+        limb(hips+glm::vec3(s*.088f,0,0),knee,.111f,.081f,jeans);
+        limb(knee,ankle,.083f,.057f,jeans);
+        limb(knee-glm::vec3(0,0,.042f),knee+glm::vec3(0,0,.048f),.088f,.071f,jeans);
+        limb(ankle+glm::vec3(0,.095f,0),ankle,.069f,.065f,boot);
+        limb(ankle+glm::vec3(0,-.015f,-.047f),ankle+glm::vec3(0,-.039f,.174f),.072f,.058f,boot,.77f);
+
+        const glm::vec3 grip(s*.374f,low ? 1.234f : 1.05f,low ? .211f : .288f);
+        const auto shoulder = neck + glm::vec3(s*.175f,-.037f,0);
+        const auto elbow = shoulder+glm::vec3(s*.147f,low ? -.186f : -.225f,.074f);
+        limb(shoulder,elbow,.089f,.069f,jacket);
+        limb(glm::mix(shoulder,elbow,.25f),glm::mix(shoulder,elbow,.33f),.086f,.085f,stripe);
+        limb(elbow,grip,.073f,.048f,jacket);
+        limb(glm::mix(elbow,grip,.76f),grip+glm::vec3(0,.01f,.019f),.058f,.06f,boot);
+    }
+    if (cockpit) return out;
+    // Continuous full-face shell. Horizontal rings let the tinted visor wrap
+    // around both temples without a second intersecting lens.
+    const auto start = out.size();
+    tube(out,{{-.157f,-.062f,.073f,.09f},{-.125f,-.044f,.122f,.142f},
+              {-.052f,-.018f,.14f,.155f},{-.026f,-.013f,.146f,.158f},
+              {.032f,-.008f,.146f,.167f},{.079f,.0f,.139f,.15f},
+              {.113f,.012f,.119f,.13f},{.147f,.017f,.081f,.098f},
+              {.163f,.021f,.034f,.046f}},enamel,24);
+    for (auto i=start;i<out.size();++i) {
+        auto& v=out[i];
+        v.pos = head+glm::vec3(v.pos.x,v.pos.z,-v.pos.y);
+        v.normal = {v.normal.x,v.normal.z,-v.normal.y};
+    }
+    for (auto i=start;i<out.size();i+=3) {
+        const auto mid=(out[i].pos+out[i+1].pos+out[i+2].pos)/3.f-head;
+        const bool glass=mid.z>.021f && mid.y>-.026f && mid.y<.079f;
+        const bool trim=(mid.z>.152f && mid.y<-.062f && std::abs(mid.x)<.064f) || mid.y<-.125f;
+        if (glass || trim) for (int j=0;j<3;++j) {
+            auto& v=out[i+j];
+            v.color=glass ? visor.tint * (1.f+3.1f*(v.pos.y-head.y)) : boot.tint;
+        }
+    }
+    for (float s : {-1.f,1.f}) {
+        const auto pivot=head+glm::vec3(s*.142f,.018f,.016f);
+        study::axle(out,pivot,.028f,.007f,study::dark);
+        study::axle(out,pivot,.013f,.009f,study::steel);
+    }
+    return out;
+}
+
+} // namespace gen::bike

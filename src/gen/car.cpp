@@ -1,6 +1,7 @@
 #include "gen/car.hpp"
 #include "gen/car_design.hpp"
 #include "gen/freight.hpp"
+#include "gen/motorcycle.hpp"
 #include "mesh.hpp"
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
@@ -156,6 +157,7 @@ void addBox(MeshBuilder& m, const Shape& s, int lod) {
 std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, const DoorSplit* doors = nullptr, bool detailed = false, int study = 1);
 }              
 CarSpec carSpec(Model m) {
+    if (isBike(m)) return bike::spec(m);
     const Shape s = shapeOf(m);
     const auto spec = [&](float mass, float torque, float rpm, float drag, bool broad = false) {
         return CarSpec{s.length,s.width,s.wheelR,s.wheelbase,s.width*.5f-kWheelInset,kWheelHalfWidth,
@@ -177,6 +179,7 @@ CarSpec carSpec(Model m) {
     }
 }
 std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom) {
+    if (isBike(model)) return bike::hull(model, bottom);
     const Shape s = shapeOf(model);
     std::array<std::vector<glm::vec3>, 3> parts;
     const auto rectangle = [](auto& part, float halfWidth, float y, float z) {
@@ -211,12 +214,13 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
                 rectangle(parts[2], (s.width + s.boxWiden) * 0.5f - 0.02f, y, z);
     return parts;
 }
-std::vector<Vertex> carMesh(Model model, int lod) { return build(model, lod, true, lod == 0); }
+std::vector<Vertex> carMesh(Model model, int lod) { return isBike(model) ? bike::mesh(model, true) : build(model, lod, true, lod == 0); }
 std::vector<Vertex> car_detail::preview(Model model, int option) {
     return build(model,0,true,true,nullptr,false,option);
 }
 CarParts carParts(Model model, bool interior, bool detailed) {
     CarParts p;
+    if (isBike(model)) { p.body = bike::mesh(model, false); return p; }
     const DoorSplit split{{&p.doors[0], &p.doors[1]}};
     p.body = build(model, 0, false, interior, &split, detailed);
     if (interior && model!=Model::FreightTrailer) {
@@ -226,6 +230,7 @@ CarParts carParts(Model model, bool interior, bool detailed) {
     return p;
 }
 glm::vec3 carEye(Model model) {
+    if (isBike(model)) return bike::eye(model);
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
     const float z = c.frontBack + 0.19f;
@@ -233,6 +238,7 @@ glm::vec3 carEye(Model model) {
     return {c.seatX - .055f, std::min(std::max(c.seatTop + .72f, c.wheel.y + kSteeringRim + .09f), ceiling), z};
 }
 CarCabin carCabin(Model model) {
+    if (isBike(model)) return {bike::saddle(model), {.43f,0,.3f}, -.4f, 1.1f};
     const Shape s = shapeOf(model);
     const Cabin c = cabinOf(s);
     const DoorSpan d = doorSpan(s);
@@ -255,6 +261,7 @@ glm::mat4 carDoorFrame(Model model, int side, float open) {
            glm::translate(glm::mat4(1.0f), -h);
 }
 std::vector<Vertex> carWheel(Model model) {
+    if (isBike(model)) return bike::wheel(model);
     std::vector<Vertex> v;
     MeshBuilder m(v);
     addWheel(m, shapeOf(model), {0.0f, 0.0f, 0.0f}, true);
@@ -267,8 +274,9 @@ static float heightOf(Model m, const Shape& s) {
     if (m == Model::Taxi) top = s.roof + 0.21f;             
     return top;
 }
-float carInertiaHeight(Model m) { return heightOf(m, bodyDimensions(m)); }
+float carInertiaHeight(Model m) { return isBike(m) ? 1.4f : heightOf(m, bodyDimensions(m)); }
 glm::vec3 carHalfExtents(Model m) {
+    if (isBike(m)) return bike::spec(m).half;
     const Shape s = shapeOf(m);
     const float top = heightOf(m, s);
     return {(s.width + (s.box() ? s.boxWiden : 0.0f)) * 0.5f, top * 0.5f, s.length * 0.5f};

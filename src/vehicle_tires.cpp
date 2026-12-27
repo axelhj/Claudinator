@@ -57,6 +57,7 @@ void Vehicle::setGrip(int wheel, float scale, bool surfaceChanged) {
 void Vehicle::puncture(int wheel) {
     if (wheel < 0 || wheel > 3 || flat_[std::size_t(wheel)]) return;
     flat_[std::size_t(wheel)] = true;
+    if (gen::isBike(spec_.model)) puncture(wheel ^ 1); // Both contacts support the same tyre.
 
     JPH::WheelSettingsWV& s = *wheelSettings_[std::size_t(wheel)];
     s.mRadius = spec_.wheelR * kFlatRadius;

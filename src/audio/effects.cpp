@@ -128,16 +128,27 @@ float Knock::sample(float t) {
 Engine::Engine(std::uint64_t seed) : noise_(rng::hash(seed, 0xE461)) { detune_ = noise_.uniform(0.94f, 1.06f); }
 
 void Engine::render(float* out, int n) {
+    const bool v8 = layout_ == Layout::V8;
+    const bool twin = layout_ == Layout::CafeTwin || layout_ == Layout::CruiserTwin;
+    const double perRev = twin ? 1.0 : v8 ? 4.0 : 2.0;
     for (int i = 0; i < n; ++i) {
         rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
         loadNow_ += (load_ - loadNow_) * 0.0004f;
-        const double f = rpmNow_ / 60.0 * (v8_ ? 4.0 : 2.0) * detune_;
+        const double f = rpmNow_ / 60.0 * perRev * detune_;
         phase_ += kTwoPi * f * kDt;
         if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
         const double p = phase_;
-                                                                                  
-        const float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
-                              (v8_ ? .72 + .52*loadNow_ : .3 + .35*loadNow_) * std::sin(.5*p));
+        float s;
+        if (twin) {
+            // Two exhaust pulses per 720 crank degrees, with unequal intervals.
+            const double offset = kTwoPi * (layout_ == Layout::CafeTwin ? 270.0 : 315.0) / 720.0;
+            const auto pulse = [](double q) { return std::sin(q) / (1.12 - std::cos(q)); };
+            const double throb = pulse(.5*p) + .91*pulse(.5*p-offset);
+            s = float(.86*throb + .25*std::sin(3*p) + .14*std::abs(throb)*noise_.uniform(-1.f,1.f));
+        } else {
+            s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
+                      (v8 ? .72 + .52*loadNow_ : .3 + .35*loadNow_) * std::sin(.5*p));
+        }
         const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
         out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);
     }

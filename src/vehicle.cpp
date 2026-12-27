@@ -61,12 +61,13 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     : world_(world), spec_(spec) {
                                                                                
     const bool trailer = spec.model==gen::Model::FreightTrailer;
+    const bool bike = gen::isBike(spec.model);
     const auto placed = carCollisionShape(spec, spec.wheelR);
     const auto withCom = [&](float com) {
         return JPH::RefConst<JPH::Shape>(
             JPH::OffsetCenterOfMassShapeSettings(JPH::Vec3(0.0f, com, 0.0f) - placed->GetCenterOfMass(), placed).Create().Get());
     };
-    JPH::BodyCreationSettings body(withCom(kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
+    JPH::BodyCreationSettings body(withCom(bike ? .19f : kComHeight), JPH::RVec3(pos.x, pos.y, pos.z),
                                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw),
                                    JPH::EMotionType::Dynamic, layers::kMoving);
     const float lower = spec.wheelR, upper = gen::carInertiaHeight(spec.model);
@@ -80,7 +81,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     body_ = bi.CreateAndAddBody(body, JPH::EActivation::Activate);
 
     JPH::VehicleConstraintSettings vehicle;
-    vehicle.mMaxPitchRollAngle = JPH::JPH_PI;                                                     
+    vehicle.mMaxPitchRollAngle = bike ? .54f : JPH::JPH_PI;
     const float fz = spec.wheelbase * 0.5f;
     const JPH::Vec3 at[4] = {{spec.track, 0.0f, fz}, {-spec.track, 0.0f, fz},
                              {spec.track, 0.0f, -fz}, {-spec.track, 0.0f, -fz}};
@@ -132,7 +133,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     for (int d = 0; d < 2; ++d) {
         controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
         controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
-        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = v8 ? (d ? .72f : .28f) : .5f;
+        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = bike ? float(d) : v8 ? (d ? .72f : .28f) : .5f;
     }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
@@ -289,6 +290,10 @@ glm::mat4 Vehicle::body(float alpha, glm::dvec3 origin) const {
 }
 
 glm::vec2 Vehicle::renderSway() const {
+    if (gen::isBike(spec_.model)) {
+        const float v = forwardSpeed();
+        return {0.f, std::clamp(steer_ * v * v * .022f, -.42f, .42f)};
+    }
     const auto& s = suspension_;
     const float pitch = 0.35f * (s[2] + s[3] - s[0] - s[1]) / spec_.wheelbase;
     const float roll = 0.22f * (s[0] + s[2] - s[1] - s[3]) / spec_.track;
@@ -310,19 +315,26 @@ std::array<glm::mat4, 4> Vehicle::wheels() const {
             for (int r = 0; r < 4; ++r) g[c][r] = m(JPH::uint(r), JPH::uint(c));
         out[std::size_t(i)] = g;
     }
+    // Draw and ray-test one centred tyre per axle, averaging the two contact heights.
+    if (gen::isBike(spec_.model)) for (auto i : {0, 2}) {
+        out[i][3].x = 0;
+        out[i][3].y = .5f * (out[i][3].y + out[i+1][3].y);
+        out[i+1] = out[i];
+    }
     return out;
 }
 
 void Vehicle::wheelJoints(const glm::mat4& body, glm::mat4* out) const {
+    const auto frame = gen::isBike(spec_.model) ? sprungBody(body, renderSway()) : body;
     const std::array<glm::mat4, 4> w = wheels();
     for (std::size_t i = 0; i < 4; ++i) {
-        out[i] = body * w[i];
+        out[i] = frame * w[i];
         if (flat_[i]) setFlat(out[i], spec_.wheelR * (1.0f - kFlatRadius), spec_.wheelR * kFlatRadius);
     }
 }
 
 int Vehicle::wheelOnRay(glm::vec3 from, glm::vec3 dir, float maxDist) const {
-    const glm::mat4 b = body(1.0f);
+    const glm::mat4 b = gen::isBike(spec_.model) ? visualBody(1.f) : body(1.f);
     const std::array<glm::mat4, 4> w = wheels();
     int best = -1;
     float bestT = maxDist;

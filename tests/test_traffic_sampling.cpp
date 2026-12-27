@@ -1,4 +1,5 @@
 #include "traffic/lane_sampling.hpp"
+#include "gen/parking.hpp"
 #include "traffic/traffic.hpp"
 #include "spawn_view.hpp"
 #include "shared_plan.hpp"
@@ -324,4 +325,56 @@ TEST_CASE("motorway passing: generated highways offer usable passing lanes away 
     }
     MESSAGE(stretches," motorway lanes with a passing opportunity");
     CHECK(stretches>0);
+}
+
+TEST_CASE("traffic mix includes road bikes, all car classes and more coastal Saettas") {
+    Rng r(481);
+    std::array<int,gen::kModelCount> seen{};
+    int inlandV8 = 0;
+    for (int i = 0; i < 10000; ++i) {
+        ++seen[int(gen::pickTrafficModel(r,true))];
+        inlandV8 += gen::pickTrafficModel(r,false) == gen::Model::Saetta;
+    }
+    CHECK(inlandV8 == 0);
+    CHECK(seen[int(gen::Model::Saetta)] > 600);
+    CHECK(seen[int(gen::Model::Saetta)] < 900);
+    CHECK(seen[int(gen::Model::CafeBike)] > 500);
+    CHECK(seen[int(gen::Model::CruiserBike)] > 400);
+    for (int i=int(gen::Model::Sedan); i<=int(gen::Model::CoupeShort); ++i)
+        if (i != int(gen::Model::Taxi)) CHECK(seen[i] > 100);
+}
+
+TEST_CASE("traffic motorcycles carry one rider, use the lane graph and can be taken over") {
+    phys::World world;
+    road(world);
+    const auto lanes = graph();
+    Camera camera;
+    camera.place({0, 3, 0});
+    camera.lookAt({100, 0, 0});
+    const SpawnView view(camera, 1.77f, SpawnView::Mode::Arrival);
+    int bikes = 0, autos = 0;
+    for (unsigned seed=0; seed<16; ++seed) {
+        traffic::Traffic flow(world, seed);
+        flow.setLanes(lanes);
+        flow.populate({0,0,0}, [](glm::dvec2) { return true; }, {}, view, 48);
+        std::vector<VehicleDraw> draws;
+        std::vector<traffic::Traffic::Seat> seats;
+        flow.draws(1.f, draws);
+        flow.seats(1.f, seats);
+        int riders = 0;
+        for (const auto& d : draws) {
+            CHECK(d.rider == gen::isBike(d.model));
+            if (!d.rider) { ++autos; continue; }
+            ++riders;
+            auto taken = flow.takeCar(glm::vec3(d.origin), 1.f);
+            REQUIRE(taken);
+            CHECK(taken->model == d.model);
+            CHECK(taken->vehicle->spec().model == d.model);
+            CHECK(taken->paint == d.paint);
+        }
+        CHECK(seats.size() + riders == draws.size());
+        bikes += riders;
+    }
+    CHECK(bikes > 0);
+    CHECK(autos > 50);
 }

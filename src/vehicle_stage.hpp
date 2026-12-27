@@ -172,6 +172,81 @@ inline bool streetscape(StudyCapture& lab) {
     return sample(Type::HighRise,47,"tower");
 }
 
+// --garage-stage DIR --view riders. Use the same articulated actor and paint
+// path as gameplay, including a rider beyond the normal car interior range.
+inline bool riders(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t seed) {
+    StudyCapture lab;
+    if (!lab.init(window,path,shaders)) return false;
+    using M=gen::Model;
+    using B=gen::BuildingType;
+    std::vector<Vertex> street;
+    MeshBuilder m(street);
+    m.surface={Material::Asphalt};
+    m.box({0,-.08f,0},{5.45f,.08f,90},kTop);
+    for (float side : {-1.f,1.f}) {
+        m.surface={Material::Paving};
+        m.box({side*14.f,0,0},{8.5f,.14f,90},kNoBottom);
+        m.surface={Material::Kerb};
+        m.box({side*5.45f,0,0},{.09f,.154f,90},kNoBottom);
+        m.surface={Material::TrimPaint,{.84f,.84f,.78f}};
+        m.box({side*5.04f,0,0},{.061f,.005f,90},kTop);
+        for (int i=-11;i<11;++i) {
+            if (side<0) m.surface={Material::TrimPaint,{.85f,.57f,.093f}};
+            m.box({side*1.68f,0,i*8.f},{.069f,.006f,side<0 ? 4.f : 1.75f},kTop);
+        }
+        for (int i=-3;i<=2;++i) {
+            const float x=side*20.f,z=i*25.f;
+            const auto type=i==-2 ? B::HighRise : (i%2 ? B::Loft : B::Office);
+            const gen::Footprint lot{{x-10.8f,z-12.1f},{x+10.8f,z+12.1f}};
+            MeshBuilder facade(street);
+            gen::generateBuilding(facade,gen::randomBuilding(type,seed++,lot,side<0?1:3,true,true),
+                                  i>=-1 && i<=1 ? 0 : 1);
+            for (float dz : {-7.f,5.f}) {
+                auto palm=gen::plantMesh(i%2 ? M::PalmA : M::PalmB,0);
+                for (auto v : palm) {
+                    v.pos=v.pos*.71f+glm::vec3(side*6.67f,.14f,z+dz);
+                    street.push_back(v);
+                }
+            }
+        }
+    }
+    platform(lab,std::move(street),false,true);
+    std::vector<VehicleDraw> flow;
+    const auto actor=[&](M model, float x, float z, glm::vec3 color, float bank=0.f) {
+        auto& d=flow.emplace_back();
+        d.model=model;
+        d.origin=centre+glm::vec3(x,0,z);
+        d.paint=color;
+        d.rider=gen::isBike(model);
+        d.sway.y=bank;
+        const auto spec=gen::carSpec(model);
+        d.joints[0]=glm::rotate(glm::mat4(1),x<0 ? 3.14159265f : 0.f,glm::vec3(0,1,0));
+        for (int k=1;k<=4;++k) {
+            const float track=d.rider ? 0.f : (k%2?1.f:-1.f)*spec.track;
+            d.joints[k]=glm::translate(sprungBody(d.joints[0],d.sway),{track,spec.wheelR,(k<=2?.5f:-.5f)*spec.wheelbase});
+            if (!(k%2)) d.joints[k]=glm::rotate(d.joints[k],3.14159265f,glm::vec3(0,1,0));
+        }
+    };
+    actor(M::CafeBike,0,0,{.064f,.32f,.24f},-.087f);
+    actor(M::CruiserBike,3.3f,-1.3f,{.6f,.078f,.032f});
+    actor(M::Saetta,0,-8,{.87f,.035f,.023f});
+    actor(M::HatchUpright,3.3f,-12,{.71f,.73f,.78f});
+    actor(M::Estate,-3.3f,-6,{.21f,.27f,.32f});
+    actor(M::Van,-3.3f,-19,{.85f,.85f,.86f});
+    actor(M::Sedan,0,-19,{.071f,.087f,.142f});
+    const auto shot=[&](glm::vec3 p, glm::vec3 target, float fov, const char* name) {
+        lab.renderer.setVehicles(flow,{},{},{},{},{},centre+p);
+        return lab.capture(view(p,target,fov),name,lab.now);
+    };
+    if (!shot({-1.1f,1.3f,5.1f},{1.34f,.93f,-.79f},34,"riders") ||
+        !shot({-2.9f,1.33f,1.32f},{0,.91f,0},42,"cafe") ||
+        !shot({5.32f,1.23f,1.32f},{3.3f,.89f,-1.3f},40,"cruiser") ||
+        !shot({0,3.8f,gen::kPlantNear+5.f},{1.6f,.91f,0},1.7f,"rider-range")) return false;
+    flow[1].cockpit=true;
+    const auto eye=glm::vec3(flow[1].origin)-centre+gen::carEye(M::CruiserBike);
+    return shot(eye,eye+glm::vec3(0,-.47f,1),76,"handlebars");
+}
+
 inline bool garage(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t) {
     StudyCapture lab;
     if (!lab.init(window,path,shaders) || !streetscape(lab) || !cabins(lab,true)) return false;

@@ -4,6 +4,7 @@
 #include "gen/aircraft.hpp"
 #include "gen/boat.hpp"
 #include "gen/car.hpp"
+#include "gen/motorcycle.hpp"
 #include "gen/fence.hpp"
 #include "gen/train.hpp"
 #include "gen/weapon.hpp"
@@ -34,7 +35,8 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         if (mesh && mesh->count()) b.actors.push_back({mesh.get(), origin, cleanJoint(matrix), tint, carPaintOnly, cabinGlass});
     };
     for (const auto& car : vehicles) {
-        const bool cabin = !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
+        const bool bike = gen::isBike(car.model);
+        const bool cabin = !bike && !car.burnt && glm::distance(car.origin, eye) < double(gen::kPlantNear);
         auto [it, created] = b.carModels.try_emplace({car.model, cabin, car.burnt, car.cockpit});
         auto& meshes = it->second;
         if (created) {
@@ -54,25 +56,37 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
             };
             meshes[0] = uploadPart(std::move(parts.body));
             meshes[1] = uploadPart(gen::carWheel(car.model));
-            for (int side = 0; side < 2; ++side) meshes[2 + side] = uploadPart(std::move(parts.doors[side]));
-            meshes[4] = uploadPart(std::move(parts.steering));
+            if (bike) {
+                // Use the two door slots for the rider and wider rear tyre.
+                if (!car.burnt) meshes[2] = uploadPart(gen::bike::rider(car.model,car.cockpit));
+                meshes[3] = uploadPart(gen::bike::wheel(car.model, true));
+            } else {
+                for (int side = 0; side < 2; ++side) meshes[2 + side] = uploadPart(std::move(parts.doors[side]));
+                meshes[4] = uploadPart(std::move(parts.steering));
+            }
         }
         const auto body = sprungBody(car.joints[0], car.sway);
         const double distance = glm::distance(car.origin, eye);
         const bool freight=car.model==gen::Model::FreightTrailer;
         if (!freight && !car.burnt && distance < 125.0) {
             const auto half = gen::carHalfExtents(car.model);
-            const glm::dvec3 lamps(body * glm::vec4(0.0f, half.y * .83f, half.z - .05f, 1.0f));
-            b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), half.x * .72f, distance});
+            const glm::dvec3 lamps(body * glm::vec4(0.0f, bike ? .94f : half.y * .83f, bike ? .65f : half.z - .05f, 1.0f));
+            b.headlights.push_back({car.origin + lamps, glm::vec3(body[2]), bike ? 0.f : half.x * .72f, distance});
         }
         const glm::vec3 paint = car.burnt ? glm::vec3(1.0f) : car.paint;
         const auto first = b.actors.size();
         add(meshes[0], car.origin, body, paint, true, car.cockpit);
-        if (!freight) add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
-        for (int i = 1; i < 5; ++i)
-            add(meshes[1], car.origin, wheelTransform(car.joints[i]));
-        if (!freight) for (int side = 0; side < 2; ++side)
-            add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
+        if (bike) {
+            if (car.rider && !car.burnt) add(meshes[2], car.origin, body);
+            add(meshes[1], car.origin, wheelTransform(car.joints[1]));
+            add(meshes[3], car.origin, wheelTransform(car.joints[3]));
+        } else {
+            if (!freight) add(meshes[4], car.origin, body * gen::carSteeringFrame(car.model, car.steer));
+            for (int i = 1; i < 5; ++i)
+                add(meshes[1], car.origin, wheelTransform(car.joints[i]));
+            if (!freight) for (int side = 0; side < 2; ++side)
+                add(meshes[2 + side], car.origin, body * gen::carDoorFrame(car.model, side, car.doors[side]), paint, true, car.cockpit);
+        }
         // Include open doors, suspension travel and body sway in the shared car bound.
         const float radius = glm::length(gen::carHalfExtents(car.model)) + 2.5f;
         for (auto j = first; j < b.actors.size(); ++j) b.actors[j].radius = radius;

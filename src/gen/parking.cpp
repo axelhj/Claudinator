@@ -17,21 +17,28 @@
 namespace gen {
 
 Model pickModel(Rng& r, bool work, float supercarShare) {
-    const float u = r.uniform();
+    float u = r.uniform();
     if (work) return u < .29f ? Model::Van : u < .53f ? Model::BoxVan : u < .77f ? Model::Pickup :
                      u < .9f ? Model::Suv : Model::Estate;
     if (u < supercarShare) return Model::Saetta;
+    u = (u - supercarShare) / (1.f - supercarShare); // Keep the relative mix of the other cars.
     return u < .24f ? Model::Sedan : u < .315f ? Model::Hatchback : u < .39f ? Model::HatchUpright :
            u < .465f ? Model::Coupe : u < .54f ? Model::CoupeShort :
            u < .67f ? Model::Estate : u < .82f ? Model::Suv : u < .89f ? Model::Executive :
            u < .94f ? Model::Pickup : u < .98f ? Model::Van : Model::BoxVan;
 }
 
+Model pickTrafficModel(Rng& r, bool coast) {
+    if (r.chance(.20f)) return pickModel(r, true);
+    if (r.chance(.15f)) return r.chance(.57f) ? Model::CafeBike : Model::CruiserBike;
+    return pickModel(r, false, coast ? kCoastalV8Share : 0.f);
+}
+
 glm::vec3 pickPaint(Rng& r, Model m) {
     static constexpr glm::vec3 kVivid[] = {                    
         {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
         {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
-    if (m == Model::Saetta) {
+    if (m == Model::Saetta || isBike(m)) {
         constexpr glm::vec3 lacquer[] = {{.82f,.028f,.014f},{.93f,.52f,.018f},{.027f,.18f,.31f},
                                        {.055f,.064f,.078f},{.89f,.85f,.81f},{.64f,.016f,.008f}};
         return r.pick(lacquer);
@@ -177,7 +184,7 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
         if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
             const auto& d = b.drive;
             if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;
-            const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false,estateDrive(b) ? .18f : 0.f);
+            const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false,estateDrive(b) ? kEstateV8Share : 0.f);
             const auto half = carHalfExtents(model);
             // Reserve room behind the bumper and keep the whole car inside the fence.
             const float length = d.gate.y - d.start.y;

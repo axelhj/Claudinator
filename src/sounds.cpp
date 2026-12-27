@@ -9,6 +9,13 @@
 
 namespace {
 
+audio::Engine::Layout engineLayout(gen::Model model) {
+    using Layout = audio::Engine::Layout;
+    if (model == gen::Model::CafeBike) return Layout::CafeTwin;
+    if (model == gen::Model::CruiserBike) return Layout::CruiserTwin;
+    return model == gen::Model::Saetta ? Layout::V8 : Layout::Four;
+}
+
 template <class T>
 T* as(audio::Mixer& m, int id) {
     return static_cast<T*>(m.source(id));
@@ -59,7 +66,7 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
     pilotEngine(play, m);
     std::vector<traffic::Obstacle> cars;
     play.traffic().obstacles(cars);
-    traffic(cars, camera.pos, m);
+    traffic(play, cars, camera.pos, m);
     if (const phys::Vehicle* v = play.car()) {
         const glm::vec3 vel = v->velocity(), p = v->position();
         cars.push_back({{p.x, p.z}, {0.0f, 1.0f}, {vel.x, vel.z}, 2.0f, 1.0f, p.y});
@@ -108,7 +115,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
     m.move(engine_, front);
     m.move(squeal_, v->position());
-    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), v->spec().model==gen::Model::Saetta);
+    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), engineLayout(v->spec().model));
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));
@@ -156,7 +163,7 @@ void Sounds::pilotEngine(const Play& play, audio::Mixer& m) {
     if (auto* engine = as<audio::Engine>(m, pilotEngine_)) engine->set(rpm, load);
 }
 
-void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m) {
+void Sounds::traffic(const Play& play, const std::vector<traffic::Obstacle>& cars, glm::vec3 near, audio::Mixer& m) {
     constexpr float kHear = 70.0f;
     std::vector<bool> taken(cars.size(), false);
     const auto nearestTo = [&](glm::vec2 p, float within) {
@@ -179,9 +186,8 @@ void Sounds::traffic(const std::vector<traffic::Obstacle>& cars, glm::vec3 near,
         const glm::vec3 at(c.pos.x, c.y + 0.6f, c.pos.y);
         if (!m.playing(s.voice)) s.voice = m.play(std::make_unique<audio::Engine>(seed()), at, 0.55f, kHear * 1.3f);
         m.move(s.voice, at);
-        const float speed = glm::length(c.vel);
-        const float gear = std::min(std::floor(speed / 8.0f), 4.0f);
-        as<audio::Engine>(m, s.voice)->set(900.0f + (speed - gear * 8.0f) / 8.0f * 2600.0f + gear * 300.0f, 0.35f);
+        const auto& vehicle = play.traffic().vehicle(i);
+        as<audio::Engine>(m, s.voice)->set(vehicle.rpm(), vehicle.load(), engineLayout(vehicle.spec().model));
         s.at = c.pos;
     }
 }

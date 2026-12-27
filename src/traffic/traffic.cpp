@@ -231,7 +231,7 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
         }
         const glm::dvec2 d = l.dir(s);
         const bool coast = lanes_->plan && gen::coastalTraffic(lanes_->plan->island().shore(p));
-        gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f),coast ? .035f : 0.f);
+        gen::Model model = chaser ? gen::Model::Sedan : gen::pickTrafficModel(r, coast);
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);
         if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
             model = gen::Model::Taxi, paint = gen::kTaxiPaint;
@@ -291,7 +291,7 @@ const Traffic::Car* Traffic::chaseCandidate(glm::vec3 from) const {
     float best = 31.0f;
     const Car* pick = nullptr;
     for (const Car& c : cars_) {
-        if (c.chaser || c.burning > 0.0f || glm::length(c.vehicle->velocity()) > 4.0f) continue;
+        if (c.chaser || gen::isBike(c.model) || c.burning > 0.0f || glm::length(c.vehicle->velocity()) > 4.0f) continue;
         const glm::vec3 at = door(c);
         const float gap = glm::distance(at, from);
         if (std::abs(from.y - at.y) < 1.5f && gap < best) best = gap, pick = &c;
@@ -347,6 +347,7 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
         d.model = c.model;
         d.paint = c.paint;
         d.burnt = c.burning >= 8.0f;
+        d.rider = gen::isBike(c.model) && !d.burnt;
         d.origin = c.vehicle->precisePosition(alpha);
         glm::mat4 body = c.vehicle->body(alpha, d.origin);
         body[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -367,7 +368,8 @@ void Traffic::draws(float alpha, std::vector<VehicleDraw>& out) const {
 }
 
 void Traffic::seats(float alpha, std::vector<Seat>& out) const {
-    for (const Car& c : cars_) out.push_back({c.model, c.vehicle->visualBody(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
+    for (const Car& c : cars_) if (!gen::isBike(c.model))
+        out.push_back({c.model, c.vehicle->visualBody(alpha), c.id, c.vehicle->steering(), c.hostileDriver});
 }
 
 void Traffic::obstacles(std::vector<Obstacle>& out) const {

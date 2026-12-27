@@ -55,7 +55,7 @@ bool Play::toggleCar(float reach) {
     if (cars_.driving()) {
         const auto& car = *cars_.driven();
         const glm::vec3 velocity = car.velocity();
-        if (glm::length(velocity) >= 1.0f) {
+        if (glm::length(velocity) >= 1.0f || gen::isBike(cars_.drivenModel())) {
             const glm::mat4 body = car.body(1.0f);
             const glm::vec3 feet(body * glm::vec4(car.spec().half.x + 0.8f, 0.35f, 0.4f, 1.0f));
             cars_.leave();
@@ -72,13 +72,25 @@ bool Play::toggleCar(float reach) {
         auto taken = traffic_.takeCar(player_->feet(), reach);
         if (!taken) return false;
         jacked_ = driverLook(taken->id);
-        if (people_) {
+        if (people_ && !gen::isBike(taken->model)) {
             jackedAnim_.emplace(people_->rig(jacked_));
             jackedAnim_->update({.act = anim::Act::Sit}, 0.15f);
         }
         cars_.adopt(std::move(taken->vehicle), taken->model, taken->paint);
     }
     const glm::mat4 body = cars_.driven()->body(1.0f);
+    if (gen::isBike(cars_.drivenModel())) {
+        if (jacked_ >= 0 && crowd_) {
+            const glm::vec3 dir(body[0]);
+            const auto at = glm::vec3(body[3]) + dir * 1.3f;
+            const float floor = world_.groundBelow(at.x, at.z, at.y + .5f, at.y - 2.f);
+            crowd_->stepOut({at.x, floor, at.z}, std::atan2(dir.x, -dir.z), jacked_);
+        }
+        clearBoarding();
+        board_ = boarding::Sequence::seated(cars_.drivenModel());
+        aiming_ = false;
+        return true;
+    }
     const glm::vec3 local = glm::transpose(glm::mat3(body)) * (player_->feet() - glm::vec3(body[3]));
     board_ = boarding::Sequence::in(cars_.drivenModel(), local, jacked_ >= 0);
     aiming_ = false;
@@ -297,6 +309,8 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
     cars_.draws(world_.alpha(), out);
     if (driving() && carCam_.view == CarCamera::View::FirstPerson)
         out[start + std::size_t(cars_.drivingIndex())].cockpit = true;
+    if (driving() && gen::isBike(cars_.drivenModel()))
+        out[start + std::size_t(cars_.drivingIndex())].rider = true;
     if (board_) out[start + std::size_t(cars_.drivingIndex())].doors[0] = board_->door();
     if (const auto* assault = carAssault()) out[start + std::size_t(cars_.drivingIndex())].doors[0] = assault->door;
     traffic_.draws(world_.alpha(), out);
@@ -305,6 +319,7 @@ void Play::vehicles(std::vector<VehicleDraw>& out) const {
 bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
     if (!player_ || !animator_ || planes_.flying() || riding_ >= 0 || firstPerson()) return false;
     joints.clear();
+    if (driving() && gen::isBike(cars_.drivenModel())) return false;
     if (boating()) return boatHelm(feet, joints);
     if (const auto* assault = carAssault(); assault && assault->driver) {
         std::vector<glm::mat4> pose;

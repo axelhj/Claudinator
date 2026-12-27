@@ -121,12 +121,13 @@ class Engine : public Source {
 public:
     explicit Engine(std::uint64_t seed);
                                                                   
-    void set(float rpm, float load, bool v8=false) { rpm_ = rpm, load_ = load, v8_ = v8; }
+    enum class Layout { Four, V8, CafeTwin, CruiserTwin };
+    void set(float rpm, float load, Layout layout=Layout::Four) { rpm_ = rpm, load_ = load, layout_ = layout; }
     void render(float* out, int n) override;
 
 private:
     Rng noise_;
-    bool v8_ = false;
+    Layout layout_ = Layout::Four;
     float rpm_ = 800.0f, load_ = 0.0f, rpmNow_ = 800.0f, loadNow_ = 0.0f;
     double phase_ = 0.0;
     float detune_;

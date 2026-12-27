@@ -2,8 +2,22 @@
 #include "gen/sport_bike.hpp"
 
 namespace gen::study {
-// Four independent silhouettes on two wheelbases. These are review meshes only.
-inline Out motorcycle(int version) {
+// Shared by the review stage and the articulated road bikes.
+inline void bikeWheel(Out& out, glm::vec3 hub, float r, float rubber, bool classic, bool trail,
+                      bool race, Surface trim) {
+    hoop(out,hub,r-rubber,rubber,tire);
+    hoop(out,hub,r-2.f*rubber+.013f,.02f,trail?gold:trim);
+    axle(out,hub,.056f,.124f,steel);
+    axle(out,hub+glm::vec3(.065f,0,0),.132f,.007f,steel);
+    const int spokes=classic||trail?28:7;
+    for (int i=0;i<spokes;++i) {
+        const float a=i*2*pi/spokes;
+        rod(out,hub+glm::vec3((i%2?.037f:-.037f),0,0),
+            hub+glm::vec3(0,std::cos(a),std::sin(a))*(r-2.f*rubber),race?.014f:.004f,classic?steel:dark);
+    }
+}
+
+inline Out motorcycle(int version, bool wheels = true) {
     const bool cafe=version==0, cruiser=version==1, race=version==2||version>=4, trail=version==3;
     const bool classic=cafe||cruiser;
     const float rake=cruiser?.87f:trail?.785f:.72f;
@@ -19,16 +33,7 @@ inline Out motorcycle(int version) {
         const float r=front&&trail?.382f:.335f;
         const glm::vec3 hub(0,r,front?rake:-.72f);
         const float rubber=front?.064f:cruiser?.091f:.079f;
-        hoop(out,hub,r-rubber,rubber,tire);
-        hoop(out,hub,r-2.f*rubber+.013f,.02f,trail?gold:trim);
-        axle(out,hub,.056f,.124f,steel);
-        axle(out,hub+glm::vec3(.065f,0,0),.132f,.007f,steel);
-        const int spokes=classic||trail?28:7;
-        for (int i=0;i<spokes;++i) {
-            const float a=i*2*pi/spokes;
-            bar(hub+glm::vec3((i%2?.037f:-.037f),0,0),
-                hub+glm::vec3(0,std::cos(a),std::sin(a))*(r-2.f*rubber),race?.014f:.004f,classic?steel:dark);
-        }
+        if (wheels) bikeWheel(out,hub,r,rubber,classic,trail,race,trim);
         // Crown of the mudguard follows the tyre.
         for (int i=0;i<16;++i) {
             const auto edge=[&](int k) {
@@ -84,7 +89,8 @@ inline Out motorcycle(int version) {
         const float mirrorY=cruiser?1.346f:trail?1.32f:1.168f;
         bar({s*.298f,mirrorY-.14f,.316f},{s*.368f,mirrorY,.42f},.009f,trim);
         tube(out,{{.39f,mirrorY,.063f,.041f,s*.38f},{.434f,mirrorY,.056f,.032f,s*.38f}},trim,10);
-        bar({s*.17f,.362f,-.19f},{s*.31f,.362f,-.19f},.017f,tire);
+        const float peg = cruiser ? -.05f : -.19f;
+        bar({s*.17f,.362f,peg},{s*.31f,.362f,peg},.017f,tire);
         if (cruiser||trail) {
             m.surface=trail?steel:saddle;
             m.box({s*.238f,.625f,-.657f},{.113f,.147f,.236f});

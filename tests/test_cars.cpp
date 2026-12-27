@@ -383,9 +383,9 @@ TEST_CASE("Saetta spawning is opt-in for coastal traffic and large private villa
     int seen=0;
     for (int i=0;i<1000;++i) {
         CHECK(gen::pickModel(r,false)!=Model::Saetta);
-        seen+=gen::pickModel(r,false,.035f)==Model::Saetta;
+        seen+=gen::pickModel(r,false,gen::kEstateV8Share)==Model::Saetta;
     }
-    CHECK(seen>0);
+    CHECK((seen > 240 && seen < 360));
     CHECK(gen::coastalTraffic(350));
     CHECK_FALSE(gen::coastalTraffic(1200));
     gen::Placement home;

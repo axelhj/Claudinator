@@ -35,7 +35,7 @@ namespace traffic {
 
 class Traffic {
 public:
-    static constexpr int kCars = 20;
+    static constexpr int kCars = 24;
     static constexpr float kSpawnNear = 70.0f, kSpawnFar = 200.0f, kDespawn = 260.0f;
     static constexpr float kJunctionPatience = 6.0f;                                  
     static constexpr float kCaughtReach = 7.0f, kCaughtTime = 2.0f, kChaserRespawn = 12.0f;
@@ -93,6 +93,7 @@ public:
         for (Car& c : cars_) out.push_back(c.vehicle.get());
     }
     int count() const { return int(cars_.size()); }
+    const phys::Vehicle& vehicle(int i) const { return *cars_[std::size_t(i)].vehicle; }
     const Driver* driver(int i) const { return &cars_[std::size_t(i)].driver; }
 
 private:

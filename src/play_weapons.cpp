@@ -237,7 +237,7 @@ void Play::updateCrowd(glm::vec3 focus, glm::vec2 aim, const std::vector<traffic
                 break;
             }
     std::optional<crowd::CarTarget> target;
-    if (const auto* car = cars_.driven(); car && !boarding() && health_ > 0)
+    if (const auto* car = cars_.driven(); car && !gen::isBike(cars_.drivenModel()) && !boarding() && health_ > 0)
         target = crowd::CarTarget{cars_.drivenId(), cars_.drivenModel(), car->body(1.0f), car->velocity()};
     crowd_->update(focus, motion, aim, isLoaded, cars, dt, true, driving() ? &traffic_ : nullptr,
                    target ? &*target : nullptr);
