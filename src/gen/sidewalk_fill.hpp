@@ -73,22 +73,25 @@ inline void fillWalk(Ctx& c, const Near& near, const town::Road& self, glm::dvec
             circle.push_back(tip + bulbRadius(*bulb)*glm::dvec2(std::cos(i*kPi/8),std::sin(i*kPi/8)));
         subtractWalk(faces,circle);
     }
-    const auto& mesh = c.m.vertices();
-    for (std::size_t i=c.cornerStart; i<c.cornerEnd && !faces.empty(); i+=3) {
-        const auto& v = mesh[i];
-        if (v.normal.y < .5f || (v.material != unsigned(Material::Paving) &&
-                                  v.material != unsigned(Material::Asphalt))) continue;
-        const auto point = [&](int j) { return c.origin+glm::dvec2(mesh[i+j].pos.x,mesh[i+j].pos.z); };
-        const auto a=point(0), b=point(1), d=point(2);
+    for (const auto& [a,b,d] : c.cornerCuts) {
         if (glm::any(glm::greaterThan(glm::min(a,glm::min(b,d)),centre+extent)) ||
             glm::any(glm::lessThan(glm::max(a,glm::max(b,d)),centre-extent))) continue;
-        subtractWalk(faces,{a,d,b});
+        const double turn = (b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x);
+        if (std::abs(turn)<1e-10) continue;
+        subtractWalk(faces,turn>0 ? WalkPolygon{a,b,d} : WalkPolygon{a,d,b});
+        if (faces.empty()) return;
     }
     const auto top = [&](glm::dvec2 p) { return c.local(p,c.street(p)+kKerbHeight-.004); };
     const auto uv = [&](glm::dvec2 p) {
         return glm::vec2(std::max(0.,glm::dot(p-kerb,across)),glm::dot(p-kerb,along));
     };
     for (const auto& face : faces) {
+        double area=0;
+        for (std::size_t i=2; i<face.size(); ++i) {
+            const auto e=face[i-1]-face[0], f=face[i]-face[0];
+            area+=std::abs(e.x*f.y-e.y*f.x);
+        }
+        if (area<1e-7) continue;
         c.m.surface = kWalk;
         for (std::size_t i=2; i<face.size(); ++i) {
             auto a=face[0], b=face[i-1], d=face[i];

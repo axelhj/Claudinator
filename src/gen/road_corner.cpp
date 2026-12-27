@@ -171,6 +171,12 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
                 blocked((outer + cb.outer) * .5)) return;
         }
     }
+    // Keep the entire footprint in double precision. Subtracting the rendered
+    // fan triangle by triangle left thin slivers with upright walls on each ray.
+    for (const auto& cut : {ca,cb}) {
+        c.cornerCuts.push_back({kerbCorner,cut.kerb,cut.outer});
+        c.cornerCuts.push_back({kerbCorner,cut.outer,outer});
+    }
     const KerbUv walk(kerb);
     const auto fill = [&](glm::dvec2 p) { return uv(p) + glm::vec2(kJunctionUv, 0.0f); };                   
     const glm::vec2 apex(walk(outer).x, float(walk.along.back() * 0.5));                        
@@ -206,7 +212,7 @@ void corner(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) 
                                                                                                 
                                                                                              
                                                      
-void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
+void outside(Ctx& c, const Near& near, glm::dvec2 j, const Arm& A, const Arm& B) {
     // Continue from the actual strip ends. A sharp bend of a single road
     // has already used up a width of mitre on each side of the gap.
     const bool bend = A.road == B.road;
@@ -225,6 +231,19 @@ void outside(Ctx& c, glm::dvec2 j, const Arm& A, const Arm& B) {
         const auto u = glm::length(nA) * glm::dvec2(std::cos(a), std::sin(a));
         in.push_back(j + u * hw);
         out.push_back(j + u * (hw + sw));
+    }
+    // A shared endpoint can be inside an unrelated through street. The clipped
+    // bands already cover the junction in that case, including the outer kerb.
+    for (const auto* other : near.roads) {
+        if (other == A.road || other == B.road) continue;
+        for (std::size_t i=1; i<other->pts.size(); ++i) {
+            const auto a=other->pts[i-1], b=other->pts[i];
+            const double half=other->width*.5;
+            if (town::segmentDistance(j,a,b) > half+glm::length(nA)*std::max(A.road->halfCorridor(), B.road->halfCorridor())+kBank ||
+                near.raisedAt(other,j)) continue;
+            for (int k=0;k<=segs;++k)
+                if (town::segmentDistance(in[k],a,b) < half || town::segmentDistance(out[k],a,b) < half) return;
+        }
     }
     c.m.surface = kAsphalt;
     const auto base = [&](glm::dvec2 p) { return c.local(p, road(p) - .005); };
@@ -263,6 +282,8 @@ void squareEnd(Ctx& c, const Near& near, glm::dvec2 j, const Arm& X, bool left, 
     const auto top = [&](glm::dvec2 p) { return c.street(p) + kKerbHeight; };
     const auto road = [&](glm::dvec2 p) { return c.street(p, liftOf(Y.road->kind)); };
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(std::abs(glm::dot(p - kerbCut, n)), glm::dot(p - kerbCut, d)); };
+    c.cornerCuts.push_back({kerbCut,outerCut,outerEnd});
+    c.cornerCuts.push_back({kerbCut,outerEnd,kerbEnd});
     c.m.surface = kWalk;
     upTri(c, c.local(kerbCut, top(kerbCut)), c.local(outerCut, top(outerCut)), c.local(outerEnd, top(outerEnd)), uv(kerbCut),
           uv(outerCut), uv(outerEnd));
@@ -323,10 +344,10 @@ void addCorners(Ctx& c, const Near& near) {
             if (a.road->sidewalk <= 0.0 && b.road->sidewalk <= 0.0) continue;
             const bool both = a.road->sidewalk > 0.0 && b.road->sidewalk > 0.0;
             if (a.road == b.road) {
-                if (turn > 1.5*kPi && arms.size() == 2) outside(c, j, a, b);
+                if (turn > 1.5*kPi && arms.size() == 2) outside(c, near, j, a, b);
                 continue;
             }
-            if (both && turn > kPi && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, j, a, b);
+            if (both && turn > kPi && endsAt(*a.road, j) && endsAt(*b.road, j)) outside(c, near, j, a, b);
             // Rounding is optional. Clipped sidewalk bands cover every angle.
             if (turn < 0.35 || turn > 2.8) continue;              
             const glm::dvec2 na(-a.d.y, a.d.x), nb(b.d.y, -b.d.x);                       

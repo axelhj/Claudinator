@@ -76,3 +76,30 @@ TEST_CASE("outside pavement follows both street ends even at shallow bends and s
         }
     }
 }
+
+TEST_CASE("the screenshot junction keeps the road clear of kerbs and verges") {
+    const auto& plan=plan42();
+    const glm::dvec2 at(-816.8,802.7);
+    const auto view=plan.roadsNear(at-40.,at+40.);
+    const auto cell = grid::cellAt(at.x,at.y);
+    const auto origin = grid::cellOrigin(cell);
+    std::vector<Vertex> v;
+    addRoads(v,plan,cell,0);
+    int bad=0;
+    for(std::size_t i=0;i<v.size();i+=3) {
+        const auto mid=(v[i].pos+v[i+1].pos+v[i+2].pos)/3.f;
+        const auto p=origin+glm::dvec2(mid.x,mid.z);
+        if(glm::distance(p,at)>19. || (v[i].material!=unsigned(Material::Paving) && v[i].material!=unsigned(Material::Kerb))) continue;
+        for (const auto& ref:view.roads) {
+            const auto& r=*ref.road;
+            bool blocked=false;
+            for(std::size_t j=1;j<r.pts.size();++j)
+                blocked |= town::segmentDistance(p,r.pts[j-1],r.pts[j])<r.width*.5-.12;
+            if(blocked) {
+                if(++bad<=8) MESSAGE("in road ",ref.seedId," at ",p.x,",",p.y," mat ",v[i].material);
+                break;
+            }
+        }
+    }
+    CHECK(bad==0);
+}

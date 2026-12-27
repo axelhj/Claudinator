@@ -115,7 +115,7 @@ struct Ctx {
     std::function<bool(glm::dvec2)> hideLine = nullptr;                                         
     const CityGround* city = nullptr;                                   
     bool markings = true;
-    std::size_t cornerStart = 0, cornerEnd = 0;
+    std::vector<std::array<glm::dvec2,3>> cornerCuts{};
     Surface asphalt = kAsphalt;                                                           
 
     glm::vec3 local(glm::dvec2 p, double y) const {

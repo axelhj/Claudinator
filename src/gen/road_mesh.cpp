@@ -376,9 +376,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
         c.surface = &surface;
     }
     near.collectBulbs();
-    c.cornerStart = out.size();
     if (lod < 2) addCorners(c, near);
-    c.cornerEnd = out.size();
     const auto terminals = terminalJunctions(c, near);
     for (const town::Road* r : near.roads) {
         c.lod = r->highwayRoute() ? 0 : lod;

@@ -8,7 +8,6 @@
 #include "terrain.hpp"
 #include "weapons.hpp"
 #include <glm/glm.hpp>
-
 #include <algorithm>
 #include <string_view>
 #include <vector>
@@ -119,6 +118,7 @@ constexpr View kViews[] = {
     {"junction-city", {-24443.7f, 3.65f, 9536.2f}, {-24420.f, 3.2f, 9568.f}, 62.f},
     {"civic-garden", {-24956.5f, 3.5f, 9385.f}, {-24959.f, 9.0f, 9450.f}, 65.f},
     {"bank-garden", {-28177.f, 85.f, -2601.f}, {-28260.f, 3.f, -2662.f}, 68.f},
+    {"kerb-check", {-816.8f, 35.f, 803.f}, {-816.8f, 0.f, 802.7f}, 65.f},
     {"junction-yards", {-12260.f, 127.f, 15270.f}, {-12283.f, 0.f, 15234.f}, 69.f},
     {"junction-plan", {-24444.f, 115.f, 9550.f}, {-24454.f, 0.f, 9525.f}, 65.f},
     {"crossing", {-220.0f, 9.0f, -131.0f}, {-238.0f, 0.0f, -158.0f}},                                    
