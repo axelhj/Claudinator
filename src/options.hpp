@@ -48,7 +48,7 @@ struct Options {
     std::uint32_t seed = 42;
     std::optional<unsigned> region;
     town::Showcase showcase = town::Showcase::None;
-    std::string view = "default", treeStage;
+    std::string view = "default", treeStage, treeStudy;
     std::string shot, map;                                        
     std::string act;                                                                              
     long frames = -1;                          
@@ -66,7 +66,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
@@ -124,7 +124,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
-        else if (a == "--tree-stage" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
+        else if (a == "--tree-stage" || a == "--tree-study" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
                  a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time" || a == "--render-scale") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
@@ -149,6 +149,10 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--time") ok = number(v, o.time);
             else if (a == "--render-scale") ok = number(v, o.renderScale) && o.renderScale >= 25 && o.renderScale <= 100;
             else if (a == "--view") o.view = v;
+            else if (a == "--tree-study") {
+                o.treeStudy=v;
+                ok=o.treeStudy=="portraits" || o.treeStudy=="shadows";
+            }
             else if (a == "--tree-stage") o.treeStage = v;
             else if (a == "--shot") o.shot = v;
             else if (a == "--map") o.map = v;
@@ -170,6 +174,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         (o.shot.empty() || !o.map.empty() || o.play || !o.act.empty() || o.flyover || o.lineup ||
          o.streetBenchmark || o.frames >= 0 || o.region || o.mission >= 0))
         return bad("requires a standalone --shot", "--showcase");
+    if (!o.treeStudy.empty() && o.treeStage.empty()) return bad("requires --tree-stage", "--tree-study");
     if (o.watersheds && o.map.empty()) return bad("requires --map", "--watersheds");
     if (o.captureFades && (!o.flyover || o.shot.empty()))
         return bad("requires a flyover and --shot", "--capture-fades");

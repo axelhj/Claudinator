@@ -14,7 +14,8 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
             group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
 }
 
-void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline) {
+void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline, bool roots) {
+    backend_->stageRoots = roots;
     backend_->stageLod = lod;
     backend_->stageQuery = query;
     backend_->stagePipeline = pipeline;
@@ -47,7 +48,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
             // packPlants sorts by model, so all tree roots are one instance range.
             // Reuse the unit UVs of the first side quad once per cell, across LODs.
-            if (phase == 0 && visibility > 0 && !plant.groups.empty() && gen::hasImpostor(plant.groups.front().model)) {
+            if (stageRoots && phase == 0 && visibility > 0 && !plant.groups.empty() && gen::hasImpostor(plant.groups.front().model)) {
                 std::uint32_t count = 0, regular = 0;
                 for (const auto& group : plant.groups) {
                     if (!gen::hasImpostor(group.model)) break;

@@ -72,7 +72,7 @@ inline std::vector<gen::Plant> grove(int model, int side) {
 }
 }
 
-inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders) {
+inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study) {
     using namespace tree_lab;
     namespace fs = std::filesystem;
     fs::create_directories(path);
@@ -97,6 +97,57 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         r.stream(100000000,t+=1.,{128,128});
         r.stream(100000000,t+=1.,{128,128});
     };
+    if (study=="shadows") {
+        std::ofstream times(fs::path(path)/"shadow.csv");
+        times << "metres,lap,roots,frame,scene_ms,alpha_ms\n";
+        // Same receiver, camera and instance buffer. Alternate block order and
+        // flush in-flight timestamps before timing. No readbacks during a lap.
+        auto frame=[&](Camera cam,bool roots,bool capture) {
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) if (e.type==SDL_EVENT_QUIT) return false;
+            beginUiFrame();
+            ImGui::Render();
+            r.stageTrees(-1,VK_NULL_HANDLE,false,roots);
+            r.draw(cam,w,h,false,t+=.16,0.);
+            if (capture) requestFrameCapture();
+            presentWindow(window);
+            r.collectGpuTimes();
+            return true;
+        };
+        auto overhead=[](float metres, float field) {
+            Camera c;
+            c.fovY=field;
+            c.place({128,20+.8f*metres,128+.6f*metres});
+            c.lookAt({128,20,128});
+            return c;
+        };
+        load(-1,32);
+        for (int d : {600,1000,1600,2400,3300}) {
+            auto cam=overhead(float(d),glm::radians(46.f));
+            for (int lap=0;lap<4;++lap) for (int k=0;k<2;++k) {
+                bool roots=(lap+k)%2!=0;
+                for (int i=-6;i<16;++i) {
+                    if (!frame(cam,roots,false)) return false;
+                    auto& ms=r.stats().gpuMs;
+                    if (i>=0) times << d << ',' << lap << ',' << roots << ',' << i << ','
+                                    << ms[Renderer::kGpuScene] << ',' << ms[Renderer::kGpuAlphaLayers] << '\n';
+                }
+            }
+        }
+        load(-1,8);
+        for (int d : {160,270,296,320,360,600,1000,1600,2400,3300,3900}) {
+            // Fixed framing at the crown centre. Telephoto views are for
+            // inspecting shadows only and never enter the timing sample.
+            auto cam=overhead(float(d),2.f*std::atan(57.f/d));
+            for (bool roots : {false,true}) {
+                for (int k=0;k<3;++k) if (!frame(cam,roots,k==2)) return false;
+                const auto rgb=readFramePixels(w,h);
+                auto file=fs::path(path)/(std::to_string(d)+(roots ? "-on.png" : "-off.png"));
+                if (rgb.empty() || !writeRgbPng(file.string(),w,h,rgb.data())) return false;
+            }
+        }
+        return bool(times);
+    }
     auto record = [&](int model,int lod,int angle,int side,float size,bool photo) {
         const auto cam = camera(size,angle,photo ? 0.f : 11.f*side);
         const auto name = std::to_string(model)+"-"+std::to_string(lod)+"-"+std::to_string(angle)+".png";
@@ -138,8 +189,9 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         load(model,1,grand);
         const float size = grand ? 32.f : model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
         for (int lod=0;lod<gen::kPlantLods;++lod)
-            for (int a=0;a<int(std::size(azimuth));++a) if (!record(model,lod,a,1,size,true)) return false;
+            for (int a=0;a<(study=="portraits" ? 3 : int(std::size(azimuth)));++a) if (!record(model,lod,a,1,size,true)) return false;
     }
+    if (study=="portraits") return bool(out);
     // Normal LOD selection with a fixed field of view, then a telephoto
     // inspection of the same distant grove beyond the directional cascades.
     load(-1,8);

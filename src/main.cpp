@@ -52,7 +52,7 @@ bool run(const Options& opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
     startUi(window);
-    if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR);
+    if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR, opt.treeStudy);
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;
