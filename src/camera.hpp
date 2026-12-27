@@ -3,6 +3,7 @@
 #pragma once
 
 #include "terrain.hpp"
+#include "grid.hpp"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -92,6 +93,26 @@ struct Camera {
         next.z = std::clamp(next.z, -travelHalf.y + 1.0, travelHalf.y - 1.0);
         if (walk) next.y = groundAt(next.x, next.z) + kEyeHeight;
         place(next);
+    }
+
+    void keepAboveGround(const terrain::Island& land) {
+        const auto eye = precisePosition();
+        const glm::dvec2 p(eye.x, eye.z);
+        constexpr double clearance = .36;
+        const double sampled = land.ground(p);
+        if (eye.y > sampled + 16.) return;
+        // Match the near terrain triangle, which can span a dip in the
+        // continuous height field. Work in doubles even in remote cities.
+        const auto origin = grid::tileOrigin(grid::tileAt(p.x, p.y));
+        constexpr double step = grid::kTileSize;
+        const auto f = (p - origin) / step;
+        const double b = land.ground(origin + glm::dvec2(step, 0));
+        const double d = land.ground(origin + glm::dvec2(0, step));
+        const double triangle = f.x + f.y <= 1.
+            ? (1.-f.x-f.y) * land.ground(origin) + f.x*b + f.y*d
+            : (f.x+f.y-1.) * land.ground(origin + step) + (1.-f.y)*b + (1.-f.x)*d;
+        const double floor = std::max(sampled, triangle) + clearance;
+        if (eye.y < floor) place({eye.x, floor, eye.z});
     }
 
     float groundAt(double x, double z) const {

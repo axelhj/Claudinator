@@ -253,14 +253,7 @@ bool run(const Options& opt) {
             if (opt.act == "shoot" && acted > 0.3f * float(play.shotsFired() + 1) && play.shotsFired() < 5) play.shootNearest();
             if (opt.act == "knock" && acted > 0.2f && !play.down() && acted < 1.0f)
                 demoCarHit(play, camera.yaw);
-            phys::DriveInput drive = readDriveInput();
-            const int carView = opt.act == "roadside" ? 0 : opt.act == "cockpit" ? 1 : opt.act == "side" ? 3 : -1;
-            if (opt.carAction() || opt.act == "boat") {
-                if (!play.driving() && !play.boating() && play.settled() && play.toggleCar(40.0f) && carView >= 0)
-                    play.setCarView(CarCamera::View(carView));
-                drive.throttle = 1.0f;
-            }
-            play.setDrive(drive);
+            setDriveControls(play, opt);
             setFlightControls(play, opt);
             play.update(in, looking ? mouseDelta : glm::vec2(0.0f), dt, camera);
             game->updateMissions(dt, camera);
@@ -303,12 +296,13 @@ bool run(const Options& opt) {
         }
         mapLoading = false;
         const bool shotPhase = fly == Fly::Off || (fly == Fly::Done && frame >= shotFrom);
-        acted = playing && (play.settled() || play.flying()) ? acted + dt : 0.0f;                                  
+        const bool seated = !opt.carAction() || play.driving() || play.boating();
+        acted = playing && seated && (play.settled() || play.flying()) ? acted + dt : 0.f;
         mapScript.update(*game, opt, acted);
         settled = shotPhase && world.idle() && !renderer.busy() && (!playing || play.settled() || play.flying()) &&
                           (opt.act.empty() || acted > (opt.act == "watch" ? 25.0f : opt.act.starts_with("fly") ? 30.0f : opt.act == "boat" ? 9.0f : 2.0f)) &&
                           (opt.act != "train" || rode > 25.0f) && (opt.act != "boat" || play.boating()) && (opt.act != "enter" || play.insideBuilding()) &&
-                          (!opt.carAction() || play.driving() || play.boating()) && (!opt.act.starts_with("fly") || play.flying())
+                          (!opt.act.starts_with("fly") || play.flying())
                       ? settled + 1 : 0;
         if (playing && play.aiming() && !menu.open) drawCrosshair();
         if (playing && !menu.open) game->overlay(camera);
@@ -367,6 +361,8 @@ bool run(const Options& opt) {
             else if (report.flown > .70f * path.length()) fadeCapture.sample(now, w, h, renderer);
         }
         if (takeShot) {
+            if (opt.carAction() && play.driving())
+                std::printf("eye to car %.2f m\n", glm::distance(camera.precisePosition(), glm::dvec3(play.focus())));
             if (!street && settled < kShotSettleFrames) std::printf("streaming not idle, shooting anyway\n");
             shotOk = captureScene(opt.shot, w, h, frame, world, renderer, playing ? &play : nullptr)
                      && mapScript.verify(*game, opt) && (!opt.captureFades || fadeCapture.save(opt.shot));

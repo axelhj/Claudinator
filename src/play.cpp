@@ -257,7 +257,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     follow_.maxPitch = car ? 0.0f : FollowCamera::kMaxPitch;
     follow_.aiming = aiming_;
     follow_.manual = firstPerson();
-    follow_.range = boat ? (boat->kind() == gen::BoatKind::Sail ? 19.0f : 13.0f) : car ? kCarRange : FollowCamera::kDistance;
+    follow_.range = boat ? (boat->kind() == gen::BoatKind::Sail ? 19.0f : 13.0f) : car ? carCam_.range() : FollowCamera::kDistance;
     follow_.height = boat ? 2.5f : car ? car->spec().half.y * 2.0f + kCarHeight : FollowCamera::kFocusHeight;
     if (car) follow_.update(glm::vec3(cameraTarget - localOrigin), car->velocity(), car->heading(), look, dt, cast);
     else if (boat) follow_.update(glm::vec3(walkPose - localOrigin), boat->velocity(), boat->heading(), look, dt, cast);
@@ -297,6 +297,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
     camera.pitch = follow_.pitch + (aiming_ ? inventory_.kick() * 0.25f : 0.0f);
     if (firstPerson()) camera.place(walkPose + glm::dvec3(std::sin(follow_.yaw) * 0.12f, kEyeHeight, -std::cos(follow_.yaw) * 0.12f));
     vehicleCamera(look, dt, cast, camera);
+    if (!insideBuilding()) camera.keepAboveGround(plan_.island());
 }
 
 void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, Camera& camera) {
@@ -328,7 +329,7 @@ void Play::vehicleCamera(glm::vec2 look, float dt, const CarCamera::Cast& cast, 
         carCam_.roadside.reset();
         return;
     }
-    if (carCam_.view == CarCamera::View::Behind) {
+    if (carCam_.behind()) {
         if (planes_.flying()) planes_.camera(alpha, look, dt, camera);
         if (riding_ >= 0) trainCamera(look, dt, camera);
         return;

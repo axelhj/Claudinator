@@ -81,3 +81,18 @@ inline void setFlightControls(Play& play, const Options& opt) {
     }
     play.setFlight(flight);
 }
+
+inline void setDriveControls(Play& play, const Options& opt) {
+    auto drive = readDriveInput();
+    if (opt.carAction() || opt.act == "boat") {
+        if (!play.driving() && !play.boating() && play.settled() && play.toggleCar(40.0f)) {
+            using View = CarCamera::View;
+            if (opt.act == "drive-far") play.setCarView(View::BehindFar);
+            if (opt.act == "roadside") play.setCarView(View::Roadside);
+            if (opt.act == "cockpit") play.setCarView(View::FirstPerson);
+            if (opt.act == "side") play.setCarView(View::Side);
+        }
+        drive.throttle = 1.0f;
+    }
+    play.setDrive(drive);
+}

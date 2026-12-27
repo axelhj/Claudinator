@@ -17,7 +17,14 @@
 #include <optional>
 
 struct CarCamera {
-    enum class View { Roadside, FirstPerson, Behind, Side };
+    enum class View { Roadside, FirstPerson, Behind, Side, BehindFar };
+    static constexpr float kNearRange = 7.5f, kFarRange = 12.5f;
+    bool behind() const { return view == View::Behind || view == View::BehindFar; }
+    float range() const { return view == View::BehindFar ? kFarRange : kNearRange; }
+
+    void press(View requested, bool driving) {
+        select(driving && requested == View::Behind && view == View::Behind ? View::BehindFar : requested);
+    }
     static constexpr float kAhead = 14.0f, kAheadPerSpeed = 1.6f;                                           
     static constexpr float kAside = 7.0f, kHeight = 1.4f;                                    
     static constexpr float kPast = 35.0f, kLost = 80.0f;                                     
@@ -46,6 +53,7 @@ struct CarCamera {
                 std::optional<glm::vec3> eye = std::nullopt) {
         const glm::vec3 at(body[3]), right(body[0]), up(body[1]), ahead(body[2]);
         switch (view) {
+            case View::BehindFar:
             case View::Behind: return;
             case View::FirstPerson: {
                 if (look != glm::vec2(0.0f)) {
@@ -85,7 +93,7 @@ struct CarCamera {
                     const float len = glm::length(want - from);
                     const glm::vec3 dir = (want - from) / len;
                     const float free = cast ? cast(from, dir, len) : len;
-                    roadside = from + dir * std::max(free - 0.3f, 1.0f);
+                    roadside = from + dir * std::max(free - 0.3f, 0.0f);
                 }
                 pos = *roadside;
                 aim(at + up * 0.8f - pos);

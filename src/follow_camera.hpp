@@ -108,6 +108,8 @@ struct FollowCamera {
         const float free = cast ? cast(focus, -forward(), reach) : reach;
         if (free < distance) distance = free;                    
         else distance += (free - distance) * ease(kPullOutRate, dt);
-        distance = std::max(distance, 0.4f);
+        // The swept sphere already includes the near plane. A minimum arm
+        // length would push the eye past very close hits on slopes and walls.
+        distance = std::max(distance, 0.f);
     }
 };

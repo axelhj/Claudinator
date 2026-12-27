@@ -334,6 +334,9 @@ bool Play::body(glm::dvec3& feet, std::vector<glm::mat4>& joints) const {
         return true;
     }
     feet = player_->drawnPosition(world_.alpha());
+    // A fully compressed spring arm can put the eye inside the player's head.
+    const auto offset = followOrigin_ + glm::dvec3(follow_.eye()) - feet;
+    if (follow_.placed && offset.y < 2. && glm::length(glm::dvec2(offset.x, offset.z)) < .36) return false;
     animator_->skin(player_->yaw(), joints);
     return true;
 }

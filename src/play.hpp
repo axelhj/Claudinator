@@ -50,7 +50,7 @@ class Play {
 public:
     static constexpr int kColliderRing = 1;                                         
     static constexpr int kDropRing = 2;                                           
-    static constexpr float kCarRange = 7.5f, kCarHeight = 0.5f;                                           
+    static constexpr float kCarRange = CarCamera::kNearRange, kCarHeight = 0.5f;
     static constexpr float kKnockSpeed = 3.0f;                                         
     static constexpr float kShotRange = 150.0f;      
     static constexpr float kShotImpulse = 45.0f;                                            
@@ -117,6 +117,7 @@ public:
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
+    void carViewKey(CarCamera::View v) { carCam_.press(v, driving()); }
     void setCarView(CarCamera::View v) { carCam_.select(v); }                                           
                                                                                                  
     bool firstPerson() const {

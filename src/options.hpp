@@ -61,7 +61,7 @@ struct Options {
     gen::TreeLook treeLook{};
     unsigned debugOff = 0;                            
                                                                      
-    bool carAction() const { return act == "drive" || act == "side" || act == "roadside" || act == "cockpit"; }
+    bool carAction() const { return act == "drive" || act == "drive-far" || act == "side" || act == "roadside" || act == "cockpit"; }
     bool menu() const { return !noMenu && shot.empty() && !flyover && frames < 0; }
 };
 
@@ -72,7 +72,7 @@ inline constexpr const char* kUsage =
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
-    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
+    "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|drive-far|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
                                                                        
@@ -178,7 +178,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--map") o.map = v;
             else if (a == "--act") {
                 o.act = v;
-                ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "shoot" ||
+                ok = o.act == "run" || o.act == "aim" || o.act == "drive" || o.act == "drive-far" || o.act == "shoot" ||
                      o.act == "knock" || o.act == "enter" || o.act == "watch" || o.act == "talk" || o.act == "map" || o.act == "map-travel" ||
                      o.act == "roadside" || o.act == "cockpit" || o.act == "side" || o.act == "fly" || o.act == "train" ||                                     
                      o.act == "boat" || o.act == "eyes" || o.act == "fly-cockpit" || o.act == "tickets" || o.act == "travel" ||

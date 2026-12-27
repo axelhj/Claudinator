@@ -203,3 +203,52 @@ TEST_CASE("aircraft pass the fly-by camera and the same view key starts a fresh 
     c.updateFlyBy(body, 5, velocity, 0, {});
     CHECK(c.pos.z > body[3].z + 600);
 }
+
+TEST_CASE("pressing the chase key cycles car distances and preserves other vehicle views") {
+    CarCamera c;
+    using View = CarCamera::View;
+    CHECK(c.range() == 7.5f);
+    c.press(View::Behind, true);
+    CHECK(c.behind());
+    CHECK(c.range() == 12.5f);
+    c.press(View::Behind, true);
+    CHECK(c.range() == 7.5f);
+    c.press(View::Side, true);
+    CHECK_FALSE(c.behind());
+    c.press(View::Behind, true);
+    CHECK(c.view == View::Behind);
+    c.press(View::Behind, false);
+    CHECK(c.view == View::Behind);
+}
+
+TEST_CASE("a compressed follow arm never moves beyond the swept sphere hit") {
+    FollowCamera c;
+    c.snap({},0);
+    for (float limit : {.19f, .02f, 0.f}) {
+        c.update({}, {}, 0, {}, .016f, [=](glm::vec3,glm::vec3,float) { return limit; });
+        CHECK(c.distance == doctest::Approx(limit));
+        CHECK(glm::length(c.eye() - c.focus) <= limit + .00001f);
+    }
+    c.range = CarCamera::kFarRange;
+    for (int i=0; i<480; ++i) c.update({}, {}, 0, {}, .016f, {});
+    CHECK(c.distance == doctest::Approx(12.5f).epsilon(.001));
+}
+
+TEST_CASE("an outdoor eye clears the near terrain triangle above a dip at large coordinates") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t, glm::dvec2 p) {
+        const auto f = glm::fract(p / grid::kTileSize);
+        return 12. - 6.*f.x*(1.-f.x);
+    });
+    Camera c;
+    const glm::dvec3 eye(900004.012,11.6,-730001.257);
+    c.place(eye);
+    CHECK(land.ground({eye.x,eye.z}) < eye.y);
+    c.keepAboveGround(land);
+    CHECK(c.precisePosition().x == eye.x);
+    CHECK(c.precisePosition().z == eye.z);
+    CHECK(c.pos.y > 12.3f);
+    c.place({eye.x,15.,eye.z});
+    c.keepAboveGround(land);
+    CHECK(c.pos.y == 15.f);
+}
