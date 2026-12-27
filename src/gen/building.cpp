@@ -215,7 +215,7 @@ static void residentialDetails(MeshBuilder& m,const BuildingParams& p,int lod) {
     if (p.type==BuildingType::Villa) {
         const auto& v=p.villa;
         if (v.pitch>0.f)
-            roofDrainage(m,v.box,facadeHeight(v.facade),.5f,v.front,v.hip,false,v.seed,lod);
+            roofDrainage(m,v.box,facadeHeight(v.facade),.5f,v.front,v.hip,v.cottage,v.seed,lod);
         porchLight(m,footprintWalls(v.box.min,v.box.max,0)[v.front],v.facade,lod);
     } else if (p.type==BuildingType::Victorian) {
         const auto& v=p.victorian;

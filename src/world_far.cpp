@@ -267,6 +267,7 @@ std::vector<Vertex> farTerrain(const town::Plan& plan, const FarTile& t) {
                     const auto origin = grid::cellOrigin(cell);
                     const bool roadside = country && country->byCell.contains(grid::key(cell));
                     if (!plan.bounds().contains(cell) || (!roadside && !urban && plan.plotsIn(cell).empty() &&
+                        !gen::lakeBorderCell(plan,cell) &&
                         (t.level != 0 || !plan.farmland(origin + grid::kCellSize * .5)))) continue;
                     buildings.clear();
                     gen::addCellBuildings(buildings, plan, cell, gen::kLodCount - 1, urban || t.level > 0, t.level > 0);

@@ -1,8 +1,37 @@
 #pragma once
 #include "views.hpp"
 #include "plan.hpp"
+#include "gen/cell.hpp"
 
 namespace views {
+inline View lakeCottageView(View view, const town::Plan& plan) {
+    const auto& lake = plan.lake();
+    if (!lake) return ridgeCountryView(view,plan.island());
+    const auto lo = lake->lo-gen::kBankReach, hi = lake->hi+gen::kBankReach;
+    const auto first = grid::cellAt(lo.x,lo.y), last = grid::cellAt(hi.x,hi.y);
+    for (int z=first.z; z<=last.z; ++z) for (int x=first.x; x<=last.x; ++x) {
+        const grid::CellCoord cell{x,z};
+        for (const auto& p : gen::planCell(plan,cell)) {
+            if (!p.cottage) continue;
+            const auto at = grid::cellOrigin(cell)+glm::dvec2(p.centre);
+            const glm::dvec2 front(p.forward), right(p.walk.right());
+            const auto above = [&](glm::dvec2 q, double h) {
+                return glm::vec3(float(q.x),float(h-plan.island().ground(q)),float(q.y));
+            };
+            if (std::string_view(view.name) == "lake-cottage-high") {
+                const double shore = p.walk.gate.y;
+                view.pos = above(at+front*(shore+20.)-right*5.,p.base+17.+shore*.72);
+                view.target = above(at+front*(shore*.58),p.base);
+            } else {
+                view.pos = above(at+front*16.+right*3.,p.base+2.6);
+                view.target = above(at,p.base+2.4);
+            }
+            return view;
+        }
+    }
+    return lakeCountryView(view,plan.island(),lake);
+}
+
 inline View interchange(View v, const town::Plan& plan) {
     const auto& net=plan.roads();
     for (const auto& deck : net.viaducts) {

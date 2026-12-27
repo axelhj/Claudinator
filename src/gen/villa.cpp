@@ -3,6 +3,7 @@
                                                                                              
                                                                                       
 #include "gen/building.hpp"
+#include "gen/cottage.hpp"
 
 #include <algorithm>
 #include <array>
@@ -98,6 +99,14 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 }
 
 }              
+
+BuildingParams Placement::model() const {
+    if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
+    BuildingParams b;
+    b.type = BuildingType::Villa;
+    b.villa = lakeHouse(seed);
+    return b;
+}
 
 VillaParams randomVilla(Rng& r, Footprint lot, int front, std::uint64_t seed) {
     VillaParams p;
@@ -212,7 +221,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         m.roofTrim = trim;
     }
     m.surface = p.roof;
-    const float rise = p.pitch * ((p.hip ? std::min(hw, hd) : hd) + kOverhang);
+    const float rise = p.pitch * ((p.hip ? std::min(hw, hd) : p.cottage ? hw : hd) + kOverhang);
     if (p.pitch == 0) {
         flatRoof(m,house,H,.36f,trim,lod);
         if (lod < 2) {
@@ -221,7 +230,7 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
             if (f.floors > 1) m.trimBand(house.min,house.max,f.groundHeight-.1f,f.groundHeight,.23f);
         }
     } else if (p.hip) m.hipRoof(house.min, house.max, H, rise, kOverhang);
-    else m.gableRoof(house.min, house.max, H, rise, true, kOverhang, &f.wall);
+    else m.gableRoof(house.min, house.max, H, rise, !p.cottage, kOverhang, &f.wall);
     if (p.garageWidth <= 0.0f) m.roofTrim.reset();
 
     if (p.garageWidth > 0.0f) {
@@ -264,12 +273,13 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
             }
         }
     }
-    if (p.chimney) {                                                     
+    if (p.cottage) cottageDetails(m, p, H, rise, lod);
+    else if (p.chimney) {
         const float x = -float(p.garageSide) * (hw - 0.7f);
         m.surface = {Material::Brick, {0.7f, 0.45f, 0.38f}};
         m.box({x, (H - 0.5f + H + rise + 0.9f) * 0.5f, -hd * 0.3f}, {0.45f, (rise + 1.4f) * 0.5f, 0.35f}, kNoBottom);
     }
-    if (lod < 2 || p.grand) {
+    if (!p.cottage && (lod < 2 || p.grand)) {
         const Repeat rep = repeatAlong(s.w - 2.0f * f.corner, f.bay);
         const float x = -hw + f.corner + rep.centre(rep.count / 2);
         m.surface = {Material::Concrete, {0.75f, 0.74f, 0.72f}};
@@ -310,6 +320,7 @@ Footprint villaFootprint(const VillaParams& p) {
 }
 
 std::vector<LocalBox> villaBoxes(const VillaParams& p) {
+    if (p.cottage) return cottageBoxes(p);
     if (p.garageWidth <= 0.0f) return {};
     const Garage g = garageOf(p);
     std::vector<LocalBox> boxes{placed(p, {g.x0, 0.0f, g.z0}, {g.x1, kGarageHeight + garageRise(p), g.z1})};

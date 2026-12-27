@@ -149,6 +149,7 @@ constexpr View kViews[] = {
     {"motorway-bend", {-3353.f, 20.f, 4523.f}, {-3403.f, 5.f, 4545.f}, 65.f},
     {"motorway-grade", {-3391.f, 24.f, 4530.f}, {-3431.f, 4.f, 4484.f}, 60.f},
     {"lake-country", {}, {}, 58.0f},
+    {"lake-cottage", {}, {}, 49.0f}, {"lake-cottage-high", {}, {}, 55.0f},
     {"woods", {-1360.0f, 12.6f, -1030.0f}, {-1345.0f, 11.5f, -985.0f}},                              
     {"square", {-800.0f, 40.0f, -530.0f}, {-828.0f, 10.0f, -625.0f}},                                                  
     {"lofts", {-250.0f, 40.0f, -70.0f}, {-370.0f, 8.0f, -185.0f}},                                             
@@ -358,7 +359,6 @@ inline View riverView(View view, const town::Plan& plan) {
     view.target = {float(focus.x), 0.0f, float(focus.y)};
     return view;
 }
-
 inline View lakeCountryView(View view, const terrain::Island& land, const std::optional<town::Lake>& lake) {
     if (!lake) return ridgeCountryView(view, land);
     const auto centre = (lake->lo + lake->hi) * 0.5;

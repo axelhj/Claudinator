@@ -65,7 +65,7 @@ std::vector<ColliderBox> buildingBoxes(const Placement& p) {
         });
         return boxes;
     }
-    const BuildingParams params = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
+    const BuildingParams params = p.model();
     if (p.type == BuildingType::HighRise) {
         std::vector<ColliderBox> out;
         const auto sections = highRiseSections(params.highRise);

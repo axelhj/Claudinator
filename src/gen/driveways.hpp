@@ -37,6 +37,8 @@ class Driveways {
 public:
     Driveways(const town::Plan& plan, grid::CellCoord cell, const std::vector<Placement>& nearby) {
         for (const auto& b : nearby) {
+            // Preserve a sightline from the verandah down the path to the lake.
+            if (b.cottage) add(b.centre+b.forward*b.walk.gate.y,b.forward,4.f,b.walk.gate.y+5.f,5.6f);
             const auto& d = b.drive;
             if (d.width>0 && !b.worksParking()) add(b.centre+d.at(1), d.front, d.mouth, d.gate.y-d.start.y,
                                std::max(d.mouth,d.width+std::abs(d.start.x-d.gate.x)));

@@ -1,4 +1,7 @@
 #include "gen/forest.hpp"
+#include "gen/cell.hpp"
+#include "gen/interior.hpp"
+#include "gen/colliders.hpp"
 #include "gen/tree_habitat.hpp"
 #include "gen/trails.hpp"
 #include "gen/grass_style.hpp"
@@ -56,6 +59,63 @@ TEST_CASE("seed 42 has a natural upland lake with matching surface and depth que
         CHECK(v.pos.y == lake.surface);
         CHECK(v.uv.x >= 0.0f);
     }
+}
+
+TEST_CASE("lake cottages face open water from dry forest banks and retain accessible porches") {
+    const auto& plan = plan42();
+    REQUIRE(plan.lake());
+    const auto& lake = *plan.lake();
+    const auto lo = lake.lo-gen::kBankReach, hi = lake.hi+gen::kBankReach;
+    const auto first = grid::cellAt(lo.x,lo.y), last = grid::cellAt(hi.x,hi.y);
+    std::vector<glm::dvec2> sites;
+    for (int z=first.z; z<=last.z; ++z) for (int x=first.x; x<=last.x; ++x) {
+        const grid::CellCoord cell{x,z};
+        const auto origin = grid::cellOrigin(cell);
+        for (const auto& p : gen::planCell(plan,cell)) {
+            if (!p.cottage) continue;
+            const auto at = origin+glm::dvec2(p.centre);
+            CAPTURE(at.x);
+            CAPTURE(at.y);
+            CHECK(gen::lakeBorderCell(plan,cell));
+            CHECK(p.footing >= lake.surface);
+            CHECK(lake.depth(at) == 0.);
+            CHECK(lake.depth(at+glm::dvec2(p.forward)*gen::kBankReach) > 0.);
+            CHECK(gen::forestDensity(plan,at) > .15f);
+            CHECK_FALSE(plan.farmland(at));
+            CHECK(p.walk.gate.y > p.walk.start.y);
+            CHECK(p.walk.gate.y <= gen::kBankReach);
+            const auto beach = at+glm::dvec2(p.walk.at(1.f));
+            CHECK(lake.depth(beach) == 0.);
+            const auto beyond = at+glm::dvec2(p.forward)*(p.walk.gate.y+1.5);
+            const glm::dvec2 right(p.walk.right());
+            CHECK(std::max({lake.depth(beyond),lake.depth(beyond+right*(p.walk.gate.x+.5)),
+                            lake.depth(beyond+right*(p.walk.gate.x-.5))}) > 0.);
+            CHECK(p.entry.start.z == doctest::Approx(p.footprint.max.y));
+            CHECK(p.entry.rise <= .31f);
+            const auto interior = gen::interiorPlan(p,origin);
+            REQUIRE(interior);
+            const auto model = p.model();
+            CHECK(interior->door.z == doctest::Approx(model.villa.box.max.y));
+            CHECK(interior->door.x == doctest::Approx(0.).epsilon(.0001));
+            const auto boxes = gen::buildingBoxes(p);
+            REQUIRE(boxes.size() >= 4);
+            for (const auto q : sites) CHECK(glm::distance(q,at) >= 60.);
+            sites.push_back(at);
+            float peak = -1;
+            for (int lod=0; lod<gen::kLodCount; ++lod) {
+                std::vector<Vertex> mesh;
+                MeshBuilder builder(mesh);
+                gen::generateBuilding(builder,model,lod);
+                REQUIRE_FALSE(mesh.empty());
+                float top = 0;
+                for (const auto& v : mesh) top = std::max(top,v.pos.y);
+                if (!lod) peak = top;
+                CHECK(top == doctest::Approx(peak));
+                CHECK(top > 6.f);
+            }
+        }
+    }
+    REQUIRE_FALSE(sites.empty());
 }
 
 TEST_CASE("wild land: farmed round the town, wild (forest and heath) beyond" * doctest::test_suite("full")) {

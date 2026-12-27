@@ -3,6 +3,7 @@
 #include "gen/building_mix.hpp"
 #include "gen/front_walk.hpp"
 #include "gen/cell.hpp"
+#include "gen/cottage_sites.hpp"
 #include "gen/hillside.hpp"
 #include "gen/forecourt.hpp"
 #include "gen/distant_building.hpp"
@@ -38,7 +39,7 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
     const glm::vec2 right(p.forward.y, -p.forward.x);
     const glm::vec2 span = f.size();
     if (!(span.x > 0.0f && span.y > 0.0f)) return false;
-    const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / float(grid::kTileSize))));
+    const glm::ivec2 n = glm::max(glm::ivec2(1), glm::ivec2(glm::ceil(span / (p.cottage ? 2.f : float(grid::kTileSize)))));
     float lo = 1e9f, hi = -1e9f;
     for (int j = 0; j <= n.y; ++j)
         for (int i = 0; i <= n.x; ++i) {
@@ -54,7 +55,8 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
     return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
 void addFoundation(std::vector<Vertex>& v, std::size_t first, const Placement& p) {
-    const Surface side{Material::Concrete, {0.72f, 0.68f, 0.62f}};
+    const Surface side = p.cottage ? Surface{Material::Brick,{.46f,.34f,.28f}}
+                                   : Surface{Material::Concrete,{.72f,.68f,.62f}};
     const float half = (p.footing - p.base) * 0.5f, mid = (p.footing + p.base) * 0.5f;
     const std::size_t end = v.size();
     for (std::size_t i = first; i + 2 < end; i += 3) {
@@ -238,7 +240,7 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         p.lot = nb.oldTown ? Footprint{-half,half} : buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
         if (plot.tight && p.type == BuildingType::Victorian) p.lot.max.y += kTightPull;
-        const auto model = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
+        const auto model = p.model();
         p.footprint = footprintOf(model);
         p.centre = glm::vec2(plot.centre - origin);
         p.forward = glm::vec2(plot.front);
@@ -302,6 +304,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             }
         }
     }
+    if (lakeBorderCell(plan,cell))
+        if (auto house = lakeCottage(plan,cell,plots,fitPad)) out.push_back(*house);
     return out;
 }
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
@@ -367,12 +371,12 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         if (p.fuel) drawForecourt(m, p, lod);
         else if (simplified) addDistantBuilding(m, p);
         else if (plan.showcase() == town::Showcase::Industry) {
-            auto building = randomBuilding(p.type, p.seed, p.lot, 0, p.mediterranean,p.avenue);
+            auto building = p.model();
             if (p.type == BuildingType::Warehouse)
                 building.warehouse.cladding = {Material::Brick, {0.72f, 0.47f, 0.38f}};
             if (p.type == BuildingType::Loft) building.office.shops = true;
             generateBuilding(m, building, lod);
-        } else generateBuilding(m,randomBuilding(p.type,p.seed,p.lot,0,p.mediterranean,p.avenue),lod);
+        } else generateBuilding(m,p.model(),lod);
         const std::size_t end = v.size();
         if (!p.fuel) addFoundation(v, first, p);
         if (lod < 2 && !simplified) drawApproach(m,p);

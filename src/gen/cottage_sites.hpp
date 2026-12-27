@@ -1,0 +1,100 @@
+#pragma once
+
+#include "gen/cell.hpp"
+#include "gen/forest.hpp"
+#include "gen/embankment.hpp"
+#include "parking_sites.hpp"
+
+#include <algorithm>
+#include <optional>
+
+namespace gen {
+
+// Only probe the lake's cached depth mesh until we have a shore-facing site.
+// The deepest visible water within reach usually lies normal to the bank.
+inline std::optional<glm::dvec2> lakeFacing(const town::Lake& lake, glm::dvec2 p) {
+    if (lake.depth(p) > 0.) return {};
+    constexpr double d = .7071067811865475;
+    constexpr glm::dvec2 spokes[] = {{1,0},{d,d},{0,1},{-d,d},{-1,0},{-d,-d},{0,-1},{d,-d}};
+    double best = .35;
+    std::optional<glm::dvec2> front;
+    for (const auto dir : spokes) {
+        const double depth = lake.depth(p+dir*kBankReach);
+        if (depth > best) {
+            best = depth;
+            front = dir;
+        }
+    }
+    return front;
+}
+
+inline bool cottageClear(const town::Plan& plan, glm::dvec2 p, glm::dvec2 front) {
+    const auto mid = p+front*20.;
+    if (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural ||
+        plan.farmland(p) || plan.waterReserved(p,24.) || plan.onAirfield(mid,38.) || plan.nearRail(mid,38.) ||
+        town::trackDistance(plan.tracks(),mid,38.) < 38.) return false;
+    const auto roads = plan.roadsNear(mid-112.,mid+112.);
+    for (const auto& ref : roads.roads)
+        if (!town::footprintClearOfRoad(mid,front,{16.,36.},*ref.road)) return false;
+    if (Banks(plan,grid::cellAt(p.x,p.y),roads).covers(mid,36.)) return false;
+    for (const auto& stop : plan.stops())
+        if (glm::distance(mid,stop.centre) < 90.) return false;
+    return true;
+}
+
+// One cottage at most per cell. Setbacks guarantee separation without
+// consulting a neighbour's placement cache. Paths can cross cell edges.
+template<class Fit>
+std::optional<Placement> lakeCottage(const town::Plan& plan, grid::CellCoord cell,
+                                     const town::PlotView& plots, Fit fitPad) {
+    const auto& lake = *plan.lake();
+    const auto origin = grid::cellOrigin(cell);
+    const auto seed = rng::hash(plan.seed(),0xCA81,cell.x,cell.z);
+    Rng r(seed);
+    constexpr int n = 13;
+    constexpr double margin = 30., spacing = (grid::kCellSize-2.*margin)/n;
+    for (int j=0; j<n; ++j) for (int i=0; i<n; ++i) {
+        const double x = i+r.uniform(), z = j+r.uniform();
+        const auto local = margin + glm::dvec2(x,z)*spacing;
+        const auto at = origin+local;
+        const auto front = lakeFacing(lake,at);
+        if (!front) continue;
+        const double height = plan.island().ground(at)-lake.surface;
+        if (height < 1. || height > 14. || forestDensity(plan,at) < .16f || !cottageClear(plan,at,*front)) continue;
+        if (std::any_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
+            return glm::distance(ref.plot->centre,at) < 26. + .5*glm::length(ref.plot->size);
+        })) continue;
+
+        Placement p;
+        p.type = BuildingType::Villa;
+        p.cottage = true;
+        p.seed = seed;
+        p.centre = glm::vec2(local);
+        p.forward = glm::vec2(*front);
+        p.lot = {{-7,-7},{7,12}};
+        p.footprint = villaFootprint(p.model().villa);
+        if (!fitPad(plan.island(),origin,p,12.f) || p.base-p.footing > 2.8f || p.footing < lake.surface) continue;
+
+        auto& w = p.walk;
+        w.front = p.forward;
+        w.start = {p.entry.start.x,p.entry.start.z+.3f*p.entry.count};
+        w.width = .68f;
+        w.mouth = .48f;
+        w.gate.x = r.uniform(-1.5f,1.5f);
+        w.gate.y = w.start.y;
+        // Walk from the stairs to the last dry landing before the water.
+        const glm::dvec2 right(w.right());
+        for (float distance = w.start.y+1; distance <= kBankReach; distance += .5f) {
+            const auto q = at+*front*(distance+.85);
+            if (lake.depth(q) > 0. || lake.depth(q+right*(w.gate.x+.5)) > 0. ||
+                lake.depth(q+right*(w.gate.x-.5)) > 0.) break;
+            w.gate.y = distance;
+        }
+        if (w.gate.y < w.start.y+3.f) continue;
+        p.lot.max.y = w.gate.y;
+        return p;
+    }
+    return {};
+}
+
+}

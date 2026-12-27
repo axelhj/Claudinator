@@ -192,7 +192,7 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
             pad(farm.side,farm.site+18.*farm.front-19.*farm.side,35.,1.95f);
             pad(farm.front,farm.site,16.05f,1.85f);
         }
-        if (farms.empty() && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
+        if (farms.empty() && !lakeBorderCell(plan,other) && std::none_of(plots.plots.begin(),plots.plots.end(),[&](const auto& ref) {
             return close(ref.plot->centre-origin);
         })) continue;
         if (const auto* studio = plan.studioAt(other)) {
