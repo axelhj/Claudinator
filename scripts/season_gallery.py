@@ -33,6 +33,12 @@ scenes = [
         view("clear", "crossing", "Dry"),
         view("rain", "crossing", "Summer rain", "summer", "rain"),
     ], caption="Compare tire paths, asphalt sheen, the rooflines and the palm fronds."),
+    dict(label="Drive", title="A block through downtown", frames=[
+        dict(name="drive-snow", label="Snowfall",
+             args=["--street-benchmark", "--tree-season", "winter", "--weather", "snow"]),
+        dict(name="drive-dry", label="Dry", args=["--street-benchmark", "--weather", "clear"]),
+        dict(name="drive-rain", label="Rain", args=["--street-benchmark", "--weather", "rain"]),
+    ], caption="The end of the same 180 m benchmark with live traffic and pedestrians. Vehicles may move between frames."),
     dict(label="High country", title="From the lane to the peaks", frames=[
         view("lane", "country-lane", "Mountain road", "winter"),
         view("hill", "mountain-face", "Snow squall", "winter", "snow"),
