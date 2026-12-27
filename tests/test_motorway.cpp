@@ -1,5 +1,6 @@
 #include "gen/colliders.hpp"
 #include "motorway.hpp"
+#include "interchange_coverage.hpp"
 #include "village_access.hpp"
 #include "gen/embankment.hpp"
 #include "road_demo.hpp"
@@ -169,6 +170,7 @@ TEST_CASE("motorway: through crossings have separate levels and directional diam
     const auto& plan=plan42();
     const auto& net=plan.roads();
     const auto graph=traffic::buildLanes(plan);
+    motorway_test::coverage(net,graph);
     int spans=0,under=0,slips=0;
     for (const auto& v : net.viaducts) {
         if (!v.crossing) continue;
@@ -214,8 +216,13 @@ TEST_CASE("motorway: through crossings have separate levels and directional diam
             CHECK(joined);
         }
         REQUIRE(ramp.pts.size()>=16);
-        const auto mid=ramp.pts[ramp.pts.size()/2];
-        const auto nearby=plan.roadsNear(mid-350.,mid+350.);
+        const auto& bounds=net.bounds[j];
+        const auto nearby=plan.roadsNear(bounds.lo-1.,bounds.hi+1.);
+        for (const auto& track:plan.tracks()) {
+            if (glm::any(glm::lessThan(bounds.hi,track.lo)) || glm::any(glm::lessThan(track.hi,bounds.lo))) continue;
+            for (std::size_t k=1;k<track.pts.size();++k) for (std::size_t n=1;n<ramp.pts.size();++n)
+                REQUIRE_FALSE(town::segmentCross(track.pts[k-1],track.pts[k],ramp.pts[n-1],ramp.pts[n]));
+        }
         for (const auto& ref : nearby.roads) {
             if (ref.seedId<net.roads.size()) continue;
             const auto& pts=ref.road->pts;
@@ -234,7 +241,7 @@ TEST_CASE("motorway: through crossings have separate levels and directional diam
         CHECK(lanes==1);
     }
     MESSAGE(spans," new viaducts carrying highways over ",under," crossings, ",slips," slip roads");
-    CHECK(spans>0);
+    CHECK(spans>=140);
     CHECK(under>=spans);
     CHECK(slips>=4);
     CHECK(slips%4==0);

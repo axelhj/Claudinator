@@ -21,7 +21,7 @@ std::vector<glm::dvec2> nearestRoads(const RoadNet& net, glm::dvec2 p) {
     for (std::size_t i = 0; i < net.roads.size(); ++i) {
         const RoadNet::Box b = i < net.bounds.size() ? net.bounds[i] : RoadNet::Box{glm::dvec2(-1e18), glm::dvec2(1e18)};
         const double bound = glm::length(glm::max(glm::max(b.lo - p, p - b.hi), 0.0));
-        if (bound <= 3.0 * kFarmReach) order.push_back({bound, i});                           
+        if (!net.roads[i].slip && bound <= 3.0 * kFarmReach) order.push_back({bound, i});
     }
     std::sort(order.begin(), order.end());
     std::vector<double> found;                                                                
@@ -93,6 +93,23 @@ void endAtRoad(const RoadNet& net, std::vector<glm::dvec2>& pts) {
 
                                                                                          
                             
+// A route aimed at a public street may have been shortened by endAtRoad,
+// or its rounded corner may now graze a slip lane. Try the next street.
+bool clearOfRamps(const RoadNet& net, const Track& track) {
+    for (auto i=net.roads.size(); i && net.roads[i-1].slip; --i) {
+        const auto& road=net.roads[i-1];
+        const double gap=road.halfCorridor()+kTrackHalf+2.;
+        if (i<=net.bounds.size() && (glm::any(glm::lessThan(net.bounds[i-1].hi,track.lo-gap)) ||
+                                    glm::any(glm::lessThan(track.hi+gap,net.bounds[i-1].lo)))) continue;
+        for (std::size_t k=1;k<track.pts.size();++k) for (std::size_t j=1;j<road.pts.size();++j) {
+            const auto a=track.pts[k-1], b=track.pts[k], p=road.pts[j-1], q=road.pts[j];
+            if (segmentCross(a,b,p,q) || segmentDistance(a,p,q)<gap || segmentDistance(b,p,q)<gap ||
+                segmentDistance(p,a,b)<gap || segmentDistance(q,a,b)<gap) return false;
+        }
+    }
+    return true;
+}
+
 bool fits(const HoodCoverage& coverage, const terrain::Island& island, const std::vector<Neighbourhood>& hoods, const std::vector<glm::dvec2>& pts) {
     double total = 0.0;
     for (std::size_t i = 1; i < pts.size(); ++i) total += glm::length(pts[i] - pts[i - 1]);
@@ -196,6 +213,7 @@ std::vector<Track> buildTracks(const terrain::Island& island, const std::vector<
                 Track tr{i, j, rounded(pts)};
                 tr.lo = tr.hi = tr.pts[0];
                 for (const glm::dvec2 p : tr.pts) tr.lo = glm::min(tr.lo, p), tr.hi = glm::max(tr.hi, p);
+                if (!clearOfRamps(roads,tr)) continue;
                 out[index] = std::move(tr);
                 done = true;
             }
