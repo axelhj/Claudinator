@@ -25,6 +25,10 @@ struct Hangar {
     double doorHalf = 18.0, doorHeight = 8.5;
 };
 Hangar hangarOf(const town::Airfield& a);
+inline glm::dvec2 aircraftStand(const town::Airfield& a) {
+    const auto h = hangarOf(a);
+    return a.at(h.u,a.military ? h.front-25. : (h.front+h.back)*.5+1.);
+}
 std::array<glm::dvec2, 2> barracksOf(const town::Airfield& a);
 
 struct TerrainSurface;

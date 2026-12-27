@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <chrono>
 #include <future>
-
 inline bool savePlanMaps(const Options& opt, const town::RegionFrame& frame) {
     constexpr double kTownMapHalf = 8192.0;
     const town::Plan plan(frame);
@@ -49,9 +48,7 @@ inline void streamWorld(World& world, Renderer& renderer, const Camera& camera, 
         renderer.uploadCell(m.cell, m.lod, std::move(m.mesh), std::move(m.plants), m.replacesFar, !warming);
     renderer.stream(budget, double(SDL_GetTicks()) / 1000.0, at);
 }
-
 struct MetroCrossing { glm::dvec2 at, into; };
-
 inline std::optional<MetroCrossing> metroCrossing(const town::Plan& plan, glm::dvec2 centre) {
     const glm::dvec2 anchor = centre + glm::dvec2(4800.0, -4400.0);
     const auto layout = town::layoutAt(anchor);
@@ -142,18 +139,23 @@ inline views::View regionalView(const Game& game, const views::View& view) {
             at.target = pose(at.target);
         }
     }
-    if (name == "business-jet" || name == "base-barracks") {
+    if (name == "pilot" || name == "business-jet" || name == "base-barracks") {
         for (const auto& a : game.world.plan().airfields()) {
-            if (name == "base-barracks" ? !a.military : !a.businessJet) continue;
+            if (name == "business-jet" ? !a.businessJet : !a.military) continue;
             const auto pose = [&](glm::vec3 local) {
                 const auto p = a.at(local.x, local.z);
                 return glm::vec3(float(p.x), float(a.height + local.y - game.world.island().ground(p)), float(p.y));
             };
-            if (a.military) {
+            const auto h = gen::hangarOf(a);
+            if (name == "pilot") {
+                const auto p = gen::aircraftStand(a);
+                const auto d = gen::craftSpec(gen::Craft::Fighter).door;
+                const auto eye = p + glm::dvec2(-a.side.y,a.side.x)*double(d.x) - a.side*double(d.z);
+                return {view.name,{float(eye.x),1.7f,float(eye.y)},{float(p.x),2.f,float(p.y)}};
+            } else if (a.military) {
                 at.pos = pose(at.pos + glm::vec3(0, 0, float(a.apronTo())));
                 at.target = pose(at.target + glm::vec3(0, 0, float(a.apronTo())));
             } else {
-                const auto h = gen::hangarOf(a);
                 const glm::vec3 plane(float(h.u), 0.0f, float((h.front + h.back) * .5 + 1.0));
                 at.pos = pose({float(h.u + 4.0), 2.15f, float(h.front - 1.8)});
                 at.target = pose(plane + glm::vec3(0, 1.75f, -1.5f));
@@ -217,7 +219,6 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         at.pos += offset;
         at.target += offset;
         if (name == "megacity-wide") {
-                                                                                         
             const glm::dvec2 base(view.pos.x, view.pos.z);
             const double elevation = plan.island().ground(centre);
             double best = -1e18;
@@ -387,8 +388,6 @@ inline void populateScene(Play& play, const Camera& camera, float dt, bool loadi
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     if (size.y > 0.0f) play.populate(camera, size.x / size.y, dt, loading);
 }
-
-                                                                                    
 inline bool trainHere(const Play& play) {
     for (const Trains::Train& t : play.trains().trains())
         if (t.stopped >= 0 && glm::length(glm::vec2(play.trains().car(t, 4).pos.x, play.trains().car(t, 4).pos.z) -
@@ -396,4 +395,3 @@ inline bool trainHere(const Play& play) {
             return true;
     return false;
 }
-

@@ -17,10 +17,9 @@ float wrap(float a) { return std::remainder(a, 2.0f * kPi); }
 
 Planes::Planes(phys::World& world, const town::Plan& plan) : world_(world), plan_(plan) {
     for (const town::Airfield& a : plan.airfields()) {
-        const gen::Hangar h = gen::hangarOf(a);
         Slot s;
         s.yaw = std::atan2(float(-a.side.x), float(-a.side.y));                      
-        const glm::dvec2 at = a.military ? a.at(h.u, h.front - 25.0) : a.at(h.u, (h.front + h.back) * 0.5 + 1.0);
+        const glm::dvec2 at = gen::aircraftStand(a);
         s.pos = {at.x, a.height + 0.025, at.y};
         s.craft = a.military ? gen::Craft::Fighter : a.businessJet ? gen::Craft::Jet : gen::Craft::Cessna;
         slots_.push_back(s);
