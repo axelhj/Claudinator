@@ -25,7 +25,10 @@ public:
     VkImageView depthSnapshot() const { return snapshot_.view; }
     void recordOverlay(VkCommandBuffer commands, const std::function<void(VkCommandBuffer)>& draw,
                        const std::function<void(VkCommandBuffer)>& prepare) const;
+    // Only the active rectangle changes during FPS tuning. Its origin is (0, 0).
+    VkExtent2D capacity() const { return capacity_; }
     VkExtent2D extent() const { return extent_; }
+    void setExtent(VkExtent2D extent);
     void record(VkCommandBuffer commands, VkClearColorValue clear,
                 const std::function<void(VkCommandBuffer)>& draw) const;
 
@@ -36,7 +39,7 @@ private:
         VkImageView view = VK_NULL_HANDLE;
     };
 
-    SceneTarget(VkDevice device, VkExtent2D extent) : device_(device), extent_(extent) {}
+    SceneTarget(VkDevice device, VkExtent2D extent) : device_(device), capacity_(extent), extent_(extent) {}
     void initialize(const Context& context, bool captureDepth, VkFormat preferredColor);
     void recordPass(VkCommandBuffer commands, VkRenderPass pass, VkClearColorValue clear,
                     const std::function<void(VkCommandBuffer)>& draw) const;
@@ -44,6 +47,7 @@ private:
                           VkImageUsageFlags usage, VkImageAspectFlags aspect, Attachment& target);
 
     VkDevice device_;
+    const VkExtent2D capacity_;
     VkExtent2D extent_;
     Attachment color_;
     Attachment depth_, snapshot_;

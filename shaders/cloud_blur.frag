@@ -10,7 +10,7 @@ layout(binding = 11) uniform sampler2D uLimit;
 layout(location = 0) out vec4 oColor;
 
 void main() {
-    ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(uClouds, 0) - 1;
+    ivec2 p = ivec2(gl_FragCoord.xy), top = ((uSceneSize + 1) / 2) - 1;
     float limit = texelFetch(uLimit, p, 0).r;
     vec4 sum = vec4(0.0);
     float weights = 0.0;

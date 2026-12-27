@@ -56,7 +56,7 @@ void SceneTarget::createAttachment(VkPhysicalDevice physicalDevice, VkFormat for
     image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     image.imageType = VK_IMAGE_TYPE_2D;
     image.format = format;
-    image.extent = {extent_.width, extent_.height, 1};
+    image.extent = {capacity_.width, capacity_.height, 1};
     image.mipLevels = 1;
     image.arrayLayers = 1;
     image.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -156,8 +156,8 @@ void SceneTarget::initialize(const Context& context, bool captureDepth, VkFormat
     frame.renderPass = renderPass_;
     frame.attachmentCount = static_cast<std::uint32_t>(views.size());
     frame.pAttachments = views.data();
-    frame.width = extent_.width;
-    frame.height = extent_.height;
+    frame.width = capacity_.width;
+    frame.height = capacity_.height;
     frame.layers = 1;
     require(vkCreateFramebuffer(device_, &frame, nullptr, &framebuffer_), "vkCreateFramebuffer");
 }
@@ -165,6 +165,12 @@ void SceneTarget::initialize(const Context& context, bool captureDepth, VkFormat
 void SceneTarget::record(VkCommandBuffer commands, VkClearColorValue clear,
                          const std::function<void(VkCommandBuffer)>& draw) const {
     recordPass(commands, renderPass_, clear, draw);
+}
+
+void SceneTarget::setExtent(VkExtent2D extent) {
+    if (!extent.width || !extent.height || extent.width > capacity_.width || extent.height > capacity_.height)
+        throw std::invalid_argument("Scene viewport exceeds attachment bounds");
+    extent_ = extent;
 }
 
 void SceneTarget::recordOverlay(VkCommandBuffer commands,

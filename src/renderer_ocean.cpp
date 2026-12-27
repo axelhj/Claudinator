@@ -55,6 +55,7 @@ void Renderer::Backend::initOcean(const ShaderLoader& load) {
 void Renderer::Backend::drawOcean(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 eye,
                                   glm::dvec2 origin, double seconds, double cloudSeconds) {
     vk::DrawUniforms uniforms{};
+    uniforms.uSceneSize = size;
     uniforms.uViewProj = viewProj;
     uniforms.uInvViewProj = glm::inverse(viewProj);
     uniforms.uCameraPos = eye;

@@ -11,6 +11,7 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     for (float pass : b.stats.gpuMs) gpuMs += pass;
     b.trees.sample(std::min(cpuMs + gpuMs, 250.0f), std::min(seconds, .25f));
 
+    tuneSceneResolution(seconds, gpuMs > 0 ? cpuMs + gpuMs : 0.f);
     b.drawDistance.sample(seconds);
 
     const float step = std::min(seconds, .1f) * .085f;

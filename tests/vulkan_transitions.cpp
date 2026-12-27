@@ -196,12 +196,13 @@ void main() {
     const auto shader = compile(shaders, "fullscreen.vert", "window_interior_test.frag");
     const auto pipeline = vk::GraphicsPipeline::create(context.device(), {target->renderPass(), bindings->layout(),
         shader.vertex, shader.fragment, {}, {}});
-    const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f) {
+    const auto render = [&](glm::vec3 view, unsigned flags, float uvScale = 1.0f, float glow = 0.0f,
+                            VkExtent2D viewport = {}) {
         bindings->reset();
         bindings->setDaylight({1, 0, glow, 0});
         vk::submitImmediate(context, [&](VkCommandBuffer commands) {
             target->record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
-                pipeline->bind(cmd, size);
+                pipeline->bind(cmd, viewport.width ? viewport : size);
                 vk::DrawUniforms uniforms{};
                 uniforms.uTint = view;
                 uniforms.uDebugOff = flags;
@@ -220,20 +221,25 @@ void main() {
     const auto disabled = render({.25f, .15f, 1}, 4);
     const auto distantDay = render({.25f, .15f, 1}, 0, 32);
     const auto distantNight = render({.25f, .15f, 1}, 0, 32, 1);
-    float brightest = 0, parallax = 0, disabledLight = 0, dayProxy = 0, nightProxy = 0;
+    constexpr VkExtent2D reduced{23, 23};
+    const auto smaller = render({.25f, .15f, 1}, 0, 32, 1, reduced);
+    float brightest = 0, parallax = 0, disabledLight = 0;
     for (std::size_t i = 0; i < first.size(); ++i) {
         const auto a = glm::vec3(glm::unpackHalf4x16(first[i]));
         const auto b = glm::vec3(glm::unpackHalf4x16(second[i]));
         brightest = std::max(brightest, glm::length(a));
         parallax = std::max(parallax, glm::length(a - b));
         disabledLight = std::max(disabledLight, glm::length(glm::vec3(glm::unpackHalf4x16(disabled[i]))));
-        dayProxy = std::max(dayProxy, glm::length(glm::vec3(glm::unpackHalf4x16(distantDay[i]))));
-        nightProxy = std::max(nightProxy, glm::length(glm::vec3(glm::unpackHalf4x16(distantNight[i]))));
+        // The shop lamps stay on. Only the ambient term drops from .027 to .004.
+        const auto day = glm::vec3(glm::unpackHalf4x16(distantDay[i]));
+        const auto night = glm::vec3(glm::unpackHalf4x16(distantNight[i]));
+        if (glm::length(night) < .05f || glm::length(day - night - glm::vec3(.023f)) > .001f)
+            throw std::runtime_error("Distant shop lost its lamps or ambient lighting");
+        if (i % size.width < reduced.width && i / size.width < reduced.height && smaller[i] != distantNight[i])
+            throw std::runtime_error("Reduced viewport changed distant shop lighting");
     }
     if (brightest < .05f || parallax < .03f || disabledLight > .001f)
         throw std::runtime_error("Window interior radiance or view-dependent parallax is missing");
-    if (dayProxy > .001f || nightProxy < .05f)
-        throw std::runtime_error("Unresolved window lighting did not switch to the distant city proxy");
 }
 }
 

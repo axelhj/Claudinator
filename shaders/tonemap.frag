@@ -10,7 +10,6 @@ layout(location = 0) in vec2 vNdc;
 layout(location = 0) out vec4 oColor;
 
 layout(constant_id = 0) const bool kSrgbAttachment = false;
-layout(constant_id = 1) const bool kScaled = false;
 
                                                           
 vec3 acesFitted(vec3 c) {
@@ -57,8 +56,8 @@ vec3 linearToSrgb(vec3 c) {
 }
 
 vec3 sceneColour(vec2 uv) {
-    if (!kScaled) return texelFetch(uHdr, ivec2(gl_FragCoord.xy), 0).rgb;
-    ivec2 size = textureSize(uHdr, 0);
+    if (uSceneSize.x == 0) return texelFetch(uHdr, ivec2(gl_FragCoord.xy), 0).rgb;
+    ivec2 size = uSceneSize;
     vec2 sampleAt = uv * vec2(size) - .5;
     ivec2 lo = ivec2(floor(sampleAt)), hi = lo + 1;
     vec2 f = fract(sampleAt);

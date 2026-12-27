@@ -51,6 +51,11 @@ public:
 
     void advance(float dt, bool ready, const Renderer& renderer, const World& world, const Play& play,
                  float workMs, std::array<float, 2> presentationMs) {
+        const auto size = renderer.sceneSize();
+        if (size.x && size != lastSize_) {
+            if (lastSize_.x) ++changes_;
+            lastSize_ = size;
+        }
         if (warmup_ < kWarmup) {
             if (ready) warmup_ += dt;
             return;
@@ -75,6 +80,8 @@ public:
                     double(cars_) / frames, double(pedestrians_) / frames);
         std::printf("                    slowest frame %.2f ms at (%.1f, %.1f)\n",
                     worstDt_ * 1000.0f, worstAt_.x, worstAt_.y);
+        std::printf("                    final scene %dx%d, %d viewport changes including warmup\n",
+                    lastSize_.x, lastSize_.y, changes_);
         report_.print("street-benchmark");
     }
 
@@ -84,6 +91,8 @@ private:
     traffic::Lane route_;
     int road_ = -1;
     double start_ = 0.0, direction_ = 1.0, warmup_ = 0.0, elapsed_ = 0.0;
+    glm::ivec2 lastSize_{};
+    int changes_ = 0;
     float worstDt_ = 0.0f;
     glm::dvec2 worstAt_{0.0};
     long long cars_ = 0, pedestrians_ = 0;

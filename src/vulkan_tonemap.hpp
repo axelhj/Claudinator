@@ -24,7 +24,7 @@ public:
     TonemapPass(const TonemapPass&) = delete;
     TonemapPass& operator=(const TonemapPass&) = delete;
 
-    void record(VkCommandBuffer commands, VkExtent2D extent, float health, float fade);
+    void record(VkCommandBuffer commands, VkExtent2D extent, VkExtent2D source, float health, float fade);
 
 private:
     explicit TonemapPass(VkDevice device);

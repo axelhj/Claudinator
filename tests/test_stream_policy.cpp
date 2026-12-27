@@ -1,5 +1,60 @@
 #include "stream_fixture.hpp"
 #include "tree_detail.hpp"
+#include "resolution.hpp"
+
+TEST_CASE("resolution: small frame steps, bounded floor and gradual restoration") {
+    ResolutionScale scale;
+    CHECK(scale.pixelFraction() == 1.f);
+    for (int i = 0; i < 400; ++i) {
+        const auto before = scale.pixelFraction();
+        scale.sample(.02f);
+        CHECK(scale.pixelFraction() <= before);
+        CHECK(before - scale.pixelFraction() < .0012f);
+    }
+    CHECK(scale.pixelFraction() == .7f);
+    CHECK(scale.dimension(1920) == 1607);
+    CHECK(scale.dimension(1080) == 904);
+    CHECK(scale.dimension(1) == 1);
+    for (unsigned w : {1280u, 1425u, 1920u, 2560u, 3840u}) {
+        const auto h = w * 9 / 16;
+        const double ratio = double(scale.dimension(w) * scale.dimension(h)) / (w * h);
+        CHECK(ratio >= .7);
+        CHECK(ratio < .703);
+    }
+    for (int i = 0; i < 1800; ++i) {
+        const float before = scale.pixelFraction();
+        scale.sample(.008f);
+        CHECK(scale.pixelFraction() >= before);
+        CHECK(scale.pixelFraction() - before < .0003f);
+    }
+    CHECK(scale.pixelFraction() == 1.f);
+}
+
+TEST_CASE("resolution: a jump to 100 FPS eases out and then holds") {
+    ResolutionScale scale;
+    for (int i = 0; i < 100; ++i) scale.sample(.02f);
+    const auto slow = scale.pixelFraction();
+    REQUIRE(slow < .95f);
+    scale.sample(.01f);
+    CHECK(scale.pixelFraction() < slow);
+    for (int i = 0; i < 250; ++i) scale.sample(.01f);
+    const float steady = scale.pixelFraction();
+    CHECK(steady > slow - .04f);
+    for (int i = 0; i < 500; ++i) scale.sample(i % 2 ? .009f : .011f);
+    CHECK(scale.pixelFraction() == steady);
+}
+
+TEST_CASE("resolution: display wait, invalid samples and pauses do not sacrifice detail") {
+    ResolutionScale scale;
+    scale.sample(-1);
+    scale.sample(2.f);
+    scale.sample(std::nanf(""));
+    for (int i = 0; i < 500; ++i) scale.sample(1.f / 60.f, 8.f);
+    for (int i = 0; i < 500; ++i) scale.sample(.010f, 16.f);
+    CHECK(scale.pixelFraction() == 1.f);
+    for (int i = 0; i < 120; ++i) scale.sample(1.f / 60.f, 13.f);
+    CHECK(scale.pixelFraction() < .99f);
+}
 
 TEST_CASE("draw distance responds to sustained frame times and recovers with headroom") {
     DrawDistance distance;

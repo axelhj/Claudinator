@@ -2,6 +2,7 @@
 
 #include "map_tiles.hpp"
 #include "options.hpp"
+#include "resolution.hpp"
 #include "vulkan_context.hpp"
 #include "vulkan_scene_target.hpp"
 #include "vulkan_swapchain.hpp"
@@ -44,7 +45,8 @@ struct Graphics {
     bool captureRequested = false;
     bool rebuild = false;
     bool uncapped = false;
-    unsigned renderScale = 100;
+    unsigned renderScale = 0;
+    ResolutionScale resolution;
     VkExtent2D requestedExtent{};
     std::array<float, 2> presentationMs{};
 };
@@ -85,10 +87,11 @@ void resize(SDL_Window* window) {
     g.swapchain = vk::Swapchain::create(*g.context, {unsigned(w), unsigned(h)}, g.uncapped);
     const auto drawable = g.swapchain->extent();
     const auto scaled = [&](std::uint32_t size) {
+        if (!g.renderScale) return size;
         return std::max(1u, std::uint32_t(std::uint64_t(size) * g.renderScale / 100));
     };
     const VkExtent2D sceneExtent{scaled(drawable.width), scaled(drawable.height)};
-    if (!g.scene || g.scene->extent().width != sceneExtent.width || g.scene->extent().height != sceneExtent.height)
+    if (!g.scene || g.scene->capacity().width != sceneExtent.width || g.scene->capacity().height != sceneExtent.height)
         g.scene = vk::SceneTarget::create(*g.context, sceneExtent, true);
     g.tonemap = vk::TonemapPass::create(*g.context, *g.scene, *g.swapchain, appShaderLoader(TOWN_SHADER_DIR));
     g.requestedExtent = {unsigned(w), unsigned(h)};
@@ -208,6 +211,8 @@ void presentWindow(SDL_Window* window) {
             return std::chrono::duration<float, std::milli>(Clock::now() - start).count();
         };
         resize(window);
+        const auto capacity = g.scene->capacity();
+        g.scene->setExtent({g.resolution.dimension(capacity.width), g.resolution.dimension(capacity.height)});
         const auto offscreen = [&](VkCommandBuffer commands) {
             const auto recording = Clock::now();
             if (g.prepareScene) g.prepareScene(commands);
@@ -221,7 +226,7 @@ void presentWindow(SDL_Window* window) {
         const auto onscreen = [&](VkCommandBuffer commands) {
             const auto recording = Clock::now();
             if (g.timeOutput) g.timeOutput(commands, false);
-            if (g.drawScene) g.tonemap->record(commands, g.swapchain->extent(), g.health, g.fade);
+            if (g.drawScene) g.tonemap->record(commands, g.swapchain->extent(), g.scene->extent(), g.health, g.fade);
             g.ui->draw(commands);
             if (g.timeOutput) g.timeOutput(commands, true);
             g.presentationMs[0] += elapsed(recording);
@@ -241,6 +246,11 @@ void presentWindow(SDL_Window* window) {
 }
 
 std::array<float, 2> presentationTiming() { return graphics->presentationMs; }
+
+void tuneSceneResolution(float seconds, float workMs) {
+    auto& g = *graphics;
+    if (!g.renderScale) g.resolution.sample(seconds, g.uncapped ? 0.f : workMs);
+}
 
 void requestFrameCapture() { graphics->captureRequested = true; }
 

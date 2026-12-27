@@ -59,7 +59,7 @@ struct Options {
     bool help = false, shortDrawDistance = false;
     int mission = -1;                              
     long time = 60;                                                                               
-    unsigned renderScale = 100;
+    unsigned renderScale = 0; // Automatic unless --render-scale fixes a percentage.
     gen::TreeLook treeLook{};
     unsigned debugOff = 0;                            
                                                                      

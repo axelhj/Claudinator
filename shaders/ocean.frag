@@ -104,7 +104,7 @@ vec3 scenePosition() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     float d = texelFetch(uSceneDepth, px, 0).r;
     if (d <= 0.0) return vWorldPos - normalize(uCameraPos - vWorldPos) * 1e4;             
-    vec2 uv = (vec2(px) + 0.5) / vec2(textureSize(uSceneDepth, 0));
+    vec2 uv = (vec2(px) + 0.5) / vec2(uSceneSize);
     vec4 h = uInvViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);                                 
     return h.xyz / h.w;
 }

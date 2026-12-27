@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 void Renderer::Backend::prepareCloudTargets() {
-    const auto extent = appSceneTarget().extent();
+    const auto extent = appSceneTarget().capacity();
     const VkExtent2D half{(extent.width + 1) / 2, (extent.height + 1) / 2};
     if (marchPipeline && cloudMarch->extent().width == half.width && cloudMarch->extent().height == half.height)
         return;
@@ -45,6 +45,7 @@ void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::
                                             glm::vec3 eye, glm::vec2 origin, float time) {
     timestamp(commands, Renderer::kGpuClouds, false);
     vk::DrawUniforms uniforms{};
+    uniforms.uSceneSize = size;
     uniforms.uInvViewProj = invViewProj;
     uniforms.uCameraPos = eye;
     uniforms.uRenderOrigin = origin;
@@ -52,7 +53,7 @@ void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::
     const auto bake = [&](const vk::BakeTarget& target, const vk::GraphicsPipeline& pipeline, VkDescriptorSet set) {
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(), 0, 1, &set, 0, nullptr);
         target.record(commands, [&](VkCommandBuffer cmd, std::uint32_t) {
-            pipeline.bind(cmd, target.extent());
+            pipeline.bind(cmd, {unsigned(size.x + 1) / 2, unsigned(size.y + 1) / 2});
             bindings->bind(cmd, uniforms);
             vkCmdDraw(cmd, 3, 1, 0, 0);
         });
@@ -65,6 +66,7 @@ void Renderer::Backend::renderCloudTargets(VkCommandBuffer commands, const glm::
 
 void Renderer::Backend::drawClouds(VkCommandBuffer commands, const glm::mat4& invViewProj, glm::vec3 eye) {
     vk::DrawUniforms uniforms{};
+    uniforms.uSceneSize = size;
     uniforms.uInvViewProj = invViewProj;
     uniforms.uModel = glm::inverse(invViewProj);
     uniforms.uCameraPos = eye;

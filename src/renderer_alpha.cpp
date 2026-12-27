@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 void Renderer::Backend::prepareAlphaTargets() {
-    const auto extent = appSceneTarget().extent();
+    const auto extent = appSceneTarget().capacity();
     if (alphaTargets[0] && alphaTargets[0]->extent().width == extent.width &&
         alphaTargets[0]->extent().height == extent.height) return;
 

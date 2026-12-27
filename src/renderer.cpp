@@ -214,6 +214,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
         b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun});
         vk::DrawUniforms uniforms{};
+        uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
         uniforms.uCameraPos = localEye;
         if (!alpha && !backup) b.timestamp(commands, Renderer::kGpuScene, false);

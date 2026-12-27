@@ -82,25 +82,22 @@ void TonemapPass::initialize(const Context& context, const SceneTarget& scene, c
     if (!fragment) throw std::runtime_error(log);
     const auto shaders = compileProgram(*vertex, *fragment, log);
     if (!shaders) throw std::runtime_error(log);
-    const VkBool32 scaled = scene.extent().width != swapchain.extent().width
-                         || scene.extent().height != swapchain.extent().height;
     const VkBool32 srgb = swapchain.format() == VK_FORMAT_B8G8R8A8_SRGB
                         || swapchain.format() == VK_FORMAT_R8G8B8A8_SRGB;
-    constexpr std::array<VkSpecializationMapEntry, 2> entries{{
-        {0, 0, sizeof(VkBool32)}, {1, sizeof(VkBool32), sizeof(VkBool32)}
-    }};
-    const std::array flags{srgb, scaled};
-    const VkSpecializationInfo specialization{std::uint32_t(entries.size()), entries.data(), sizeof(flags), flags.data()};
+    constexpr VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
+    const VkSpecializationInfo specialization{1, &entry, sizeof(srgb), &srgb};
     pipeline_ = GraphicsPipeline::create(device_, {
         swapchain.renderPass(), draws_->layout(), shaders.vertex, shaders.fragment, {}, {}, false, &specialization
     });
 }
 
-void TonemapPass::record(VkCommandBuffer commands, VkExtent2D extent, float health, float fade) {
+void TonemapPass::record(VkCommandBuffer commands, VkExtent2D extent, VkExtent2D source, float health, float fade) {
     pipeline_->bind(commands, extent);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, draws_->layout(),
                             0, 1, &textures_, 0, nullptr);
     DrawUniforms uniforms{};
+    if (source.width != extent.width || source.height != extent.height)
+        uniforms.uSceneSize = {int(source.width), int(source.height)};
     uniforms.uHealth = {health, fade};
     draws_->reset();
     draws_->bind(commands, uniforms);

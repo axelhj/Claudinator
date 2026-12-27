@@ -31,8 +31,9 @@ void main() {
         limit = min(length(p.xyz - uCameraPos * p.w) / p.w, kSkyLimit);
     }
     if (limit <= layer.x) discard;
-    vec2 h = (0.5 * vNdc + 0.5) * vec2(textureSize(uClouds, 0)) - 0.5;
-    ivec2 base = ivec2(floor(h)), top = textureSize(uClouds, 0) - 1;
+    ivec2 halfSize = (uSceneSize + 1) / 2;
+    vec2 h = (0.5 * vNdc + 0.5) * vec2(halfSize) - 0.5;
+    ivec2 base = ivec2(floor(h)), top = halfSize - 1;
     vec2 f = h - vec2(base);
     vec4 sum = vec4(0.0);
     float weights = 0.0;

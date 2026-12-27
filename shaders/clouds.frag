@@ -33,7 +33,7 @@ void main() {
 
     vec4 farPoint = uInvViewProj * vec4(vNdc, 0.0, 1.0);
     vec3 dir = normalize(farPoint.xyz - uCameraPos * farPoint.w);
-    ivec2 fullSize = textureSize(uSceneDepth, 0);
+    ivec2 fullSize = uSceneSize;
     ivec2 full = clamp(ivec2((0.5 * vNdc + 0.5) * vec2(fullSize)), ivec2(0), fullSize - 1);
     float d = texelFetch(uSceneDepth, full, 0).r;
     float maxT = 1e9;

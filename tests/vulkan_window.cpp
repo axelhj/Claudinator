@@ -153,33 +153,35 @@ void main() { color = vec4(uTint, 1.0); }
             scene->record(commands, {{0.12f, 0.25f, 0.45f, 1.0f}}, draw);
         };
         const auto compose = [&](VkCommandBuffer commands) {
-            tonemap->record(commands, swapchain->extent(), 1.0f, 0.0f);
+            tonemap->record(commands, swapchain->extent(), scene->extent(), 1.0f, 0.0f);
             ui->draw(commands);
         };
         std::vector<unsigned char> screenshot;
         for (int frame = 0; frame < 3; ++frame) {
             SDL_PumpEvents();
+            // Exercise a different, odd active size and then restore the same attachments.
+            scene->setExtent(frame == 1 ? VkExtent2D{extent.width * 7 / 10 + 1, extent.height * 7 / 10 + 1} : extent);
             if (frame == 1) texture->upload(std::as_bytes(std::span(green)));
             ui->newFrame();
             ImGui::GetForegroundDrawList()->AddText({12.0f, 12.0f}, IM_COL32_WHITE, "Preparing the town...");
             ImGui::GetForegroundDrawList()->AddImage(iconId, {6.0f, 36.0f}, {20.0f, 50.0f});
             ImGui::Render();
             if (!swapchain->present({{0.0f, 0.0f, 0.0f, 1.0f}}, compose, renderScene,
-                                    frame == 2 ? &screenshot : nullptr))
+                                    frame >= 1 ? &screenshot : nullptr))
                 throw std::runtime_error("Vulkan swapchain changed during smoke test");
+            if (frame == 0) continue;
+            const auto size = swapchain->extent();
+            const std::size_t center = 3 * (std::size_t(size.height / 2) * size.width + size.width / 2);
+            const auto scale = ImGui::GetIO().DisplayFramebufferScale;
+            const std::size_t iconPixel = 3 * (std::size_t(40 * scale.y) * size.width + std::size_t(10 * scale.x));
+            if (screenshot.size() != std::size_t(size.width) * size.height * 3
+                || screenshot[center] <= screenshot[center + 2]
+                || screenshot[0] >= screenshot[2] || screenshot[screenshot.size()-3] >= screenshot.back()
+                || iconPixel + 2 >= screenshot.size()
+                || screenshot[iconPixel + 1] < 240 || screenshot[iconPixel] > 15) {
+                throw std::runtime_error("Vulkan screenshot is missing the triangle, background or uploaded UI texture colors");
+            }
         }
-
-        const auto size = swapchain->extent();
-        const std::size_t center = 3 * (std::size_t(size.height / 2) * size.width + size.width / 2);
-        const auto scale = ImGui::GetIO().DisplayFramebufferScale;
-        const std::size_t iconPixel = 3 * (std::size_t(40 * scale.y) * size.width + std::size_t(10 * scale.x));
-        if (screenshot.size() != std::size_t(size.width) * size.height * 3
-            || screenshot[center] <= screenshot[center + 2]
-            || screenshot[0] >= screenshot[2] || iconPixel + 2 >= screenshot.size()
-            || screenshot[iconPixel + 1] < 240 || screenshot[iconPixel] > 15) {
-            throw std::runtime_error("Vulkan screenshot is missing the triangle, background or uploaded UI texture colors");
-        }
-
 
         struct RecordingFailed {};
         bool propagated = false;

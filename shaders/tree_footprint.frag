@@ -10,7 +10,7 @@ layout(location = 1) out uint oIdentity;
 float rootShadow(vec3 root,vec2 size,vec3 projected) {
     float depth = texelFetch(uOccupiedDepth,ivec2(gl_FragCoord.xy),0).r;
     if (depth <= 0. || gl_FragCoord.z < depth) discard;
-    vec2 ndc = gl_FragCoord.xy * 2. / vec2(textureSize(uOccupiedDepth,0)) - 1.;
+    vec2 ndc = gl_FragCoord.xy * 2. / vec2(uSceneSize) - 1.;
     vec4 p = uInvViewProj * vec4(ndc,depth,1.);
     vec3 delta = p.xyz / p.w - root;
     float radius=size.x, blend=size.y;
