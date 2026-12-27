@@ -339,7 +339,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     const auto first=uniforms.uTerrainMorph < -1.f ? item.mesh->groundCount() : 0u;
                     const auto end=oldGround ? item.mesh->groundCount() : item.mesh->count();
                     if (first>=end) continue;
-                    bindings->bind(cmd, uniforms);
+                    bindings->bindScene(cmd, uniforms);
                     item.mesh->draw(cmd, first, end-first);
                     ++stats.meshes[1 + i];
                     stats.triangles[1 + i] += (end-first) / 3;
@@ -357,7 +357,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     if (glm::distance(uniforms.uOffset, localEye) > shadow::kSplits[i+1] + 30.0f) continue;
                     if (!actor.visibleIn(frustum, uniforms.uOffset)) continue;
                     uniforms.uModel = actor.transform;
-                    bindings->bind(cmd, uniforms);
+                    bindings->bindScene(cmd, uniforms);
                     actor.mesh->draw(cmd, 0, actor.mesh->count());
                 }
             };
@@ -387,7 +387,7 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     const auto& mesh = *model.mesh;
                     if (!mesh.count() || !cull::visible(frustum, model.instanceBounds(group).offset(uniforms.uOffset)))
                         continue;
-                    bindings->bind(cmd, uniforms);
+                    bindings->bindScene(cmd, uniforms);
                     mesh.draw(cmd, 0, mesh.count(), group.count, group.first);
                     stats.plants[1 + i] += group.count;
                 }

@@ -168,3 +168,16 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         CHECK_MESSAGE(static_cast<bool>(result), log);
     }
 }
+
+TEST_CASE("scene draws upload all active arrays and omit unused ocean uniforms") {
+    vk::DrawUniforms u;
+    MESSAGE("default scene draw ",vk::sceneDrawBytes(u)," bytes of ",sizeof(u));
+    CHECK(vk::sceneDrawBytes(u) < sizeof(u)/2);
+    u.uHiddenSlotCount=1;
+    CHECK(vk::sceneDrawBytes(u) >= offsetof(vk::DrawUniforms,uHiddenSlots)+sizeof(u.uHiddenSlots));
+    u.uOpeningCount=1;
+    CHECK(vk::sceneDrawBytes(u) >= offsetof(vk::DrawUniforms,uOpenings)+sizeof(u.uOpenings));
+    u.uFenceHoleCount=1;
+    CHECK(vk::sceneDrawBytes(u) >= offsetof(vk::DrawUniforms,uFenceHoles)+sizeof(u.uFenceHoles));
+    CHECK(vk::sceneDrawBytes(u) < sizeof(u));
+}

@@ -59,6 +59,16 @@ struct alignas(16) DrawUniforms {
 #undef DRAW_VALUE
 };
 
+// The optional arrays are read only up to the corresponding count.
+// Keep the full descriptor range and alignment, but skip untouched suffixes
+// in the per-draw upload. Ocean shaders always use the full block.
+inline std::size_t sceneDrawBytes(const DrawUniforms& draw) {
+    if (draw.uFenceHoleCount) return offsetof(DrawUniforms, uSwellPhase);
+    if (draw.uOpeningCount) return offsetof(DrawUniforms, uFenceHoles);
+    if (draw.uHiddenSlotCount) return offsetof(DrawUniforms, uOpenings);
+    return offsetof(DrawUniforms, uHiddenSlots);
+}
+
 static_assert(sizeof(glm::vec3) == 12);
 static_assert(sizeof(glm::mat4) == 64);
 static_assert(sizeof(DrawUniforms::Std140_mat3) == 48);

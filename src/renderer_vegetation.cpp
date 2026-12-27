@@ -100,7 +100,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (!size) return;
                     float width=treeLook.young() ? .55f : treeLook.old() ? 1.09f : 1.f;
                     uniforms.uFadeRange = {radius*width,opacity};
-                    bindings->bind(commands,uniforms);
+                    bindings->bindScene(commands,uniforms);
                     begin();
                     use(alphaRoots);
                     ++stats.rootDraws;
@@ -126,7 +126,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uFadeRange = draw.mode ? glm::vec2(draw.edge-band,draw.edge+band) : glm::vec2(0);
                     if (draw.lod==tree_batch::kCloseMesh)
                         uniforms.uFadeRange={tree_batch::kCloseFull,tree_batch::kCloseEnd};
-                    bindings->bind(commands,uniforms);
+                    bindings->bindScene(commands,uniforms);
                     bound = draw;
                 }
                 begin();
@@ -228,7 +228,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         uniforms.uMidTree = false;
                         uniforms.uFadeMode = mode;
                         uniforms.uFadeRange = mode ? glm::vec2(edge-16.f,edge+16.f) : glm::vec2(0);
-                        bindings->bind(commands, uniforms);
+                        bindings->bindScene(commands, uniforms);
                         begin();
                         use(alpha ? alphaPlant : plantPipeline);
                         mesh.draw(commands, first, count, group.count, group.first);

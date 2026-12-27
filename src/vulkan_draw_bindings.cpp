@@ -156,11 +156,19 @@ void DrawBindings::setDaylight(const std::array<float, 4>& values) {
 }
 
 void DrawBindings::bind(VkCommandBuffer commands, const DrawUniforms& draw) {
+    bindBytes(commands, draw, sizeof(draw));
+}
+
+void DrawBindings::bindScene(VkCommandBuffer commands, const DrawUniforms& draw) {
+    bindBytes(commands, draw, sceneDrawBytes(draw));
+}
+
+void DrawBindings::bindBytes(VkCommandBuffer commands, const DrawUniforms& draw, std::size_t bytes) {
     const auto index = nextDraw_ / maxDraws_;
     if (index == pages_.size()) addPage();
     const auto& page = *pages_[index];
     const auto offset = static_cast<std::uint32_t>(nextDraw_++ % maxDraws_) * stride_;
-    page.buffer->write(std::as_bytes(std::span(&draw, 1)), offset);
+    page.buffer->write(std::as_bytes(std::span(&draw, 1)).first(bytes), offset);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_,
                             kDrawSet, 1, &page.draws, 1, &offset);
 }

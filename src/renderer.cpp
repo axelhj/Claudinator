@@ -289,7 +289,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                 uniforms.uFieldProxyWeight = !distant && !pair && item.retiring ? weight :
                     item.replacesFar && transitionSide == 0 && !pair ? 1.0f - weight : 0.0f;
                 uniforms.uCellOpacity = distant ? 1.0f : transitionSide == 1 ? 1.0f - weight : weight;
-                b.bindings->bind(commands, uniforms);
+                b.bindings->bindScene(commands, uniforms);
                 begin();
                 item.mesh->draw(commands, first, end - first);
                 if (!alpha && !backup) {
@@ -325,7 +325,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uTint = actor.tint;
             uniforms.uTintCarPaintOnly = actor.carPaintOnly;
             uniforms.uCabinGlass = actor.cabinGlass;
-            b.bindings->bind(commands, uniforms);
+            b.bindings->bindScene(commands, uniforms);
             begin();
             actor.mesh->draw(commands, first, actor.mesh->count() - first);
             if (!alpha) b.stats.triangles[0] += actor.mesh->count() / 3;
@@ -352,7 +352,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         b.drawVegetation(commands, visible, localEye, origin, uniforms, phase, begin);
         if (!alpha) {
             b.skyPipeline->bind(commands, appSceneTarget().extent());
-            b.bindings->bind(commands, uniforms);
+            b.bindings->bindScene(commands, uniforms);
             vkCmdDraw(commands, 3, 1, 0, 0);
             b.timestamp(commands, Renderer::kGpuScene, true);
         }

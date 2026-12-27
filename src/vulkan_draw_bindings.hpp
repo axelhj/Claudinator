@@ -31,7 +31,10 @@ public:
     void setDaylight(const std::array<float, 4>& values);
     void bind(VkCommandBuffer commands, const DrawUniforms& draw);
 
+    void bindScene(VkCommandBuffer commands, const DrawUniforms& draw);
+
 private:
+    void bindBytes(VkCommandBuffer commands, const DrawUniforms& draw, std::size_t bytes);
     explicit DrawBindings(const Context& context);
     struct Page;
     void addPage();

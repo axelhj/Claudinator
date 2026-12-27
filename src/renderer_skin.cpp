@@ -92,7 +92,7 @@ void Renderer::Backend::drawCharacters(VkCommandBuffer commands, const cull::Fru
         const cull::Aabb bounds{uniforms.uOffset - glm::vec3(4.0f), uniforms.uOffset + glm::vec3(4.0f)};
         if (!cull::visible(frustum, bounds)) continue;
         uniforms.uSkinBase = character.jointBase;
-        bindings->bind(commands, uniforms);
+        bindings->bindScene(commands, uniforms);
         const auto buffer = character.model->influences->handle();
         constexpr VkDeviceSize offset = 0;
         vkCmdBindVertexBuffers(commands, kSkinBinding.binding, 1, &buffer, &offset);
