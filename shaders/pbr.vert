@@ -94,7 +94,7 @@ void main() {
             vec2 shift=-uFacing.xz/uFacing.y*(1.68*radius);
             vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
             vUv=vec2(radius,blend);
-            vColor=vec3(shift,strength);
+            vColor=vec3(shift,strength*uFadeRange.y);
             vec2 centre=blend>0. ? .62*shift : vec2(0.);
             vec4 p = uViewProj * vec4(vWorldPos+vec3(centre.x,0.,centre.y),1.);
             mat4 rows = transpose(uViewProj);

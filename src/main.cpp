@@ -52,7 +52,7 @@ bool run(const Options& opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
     startUi(window);
-    if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR, opt.treeStudy);
+    if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR, opt.treeStudy, opt.treeLook);
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);
     Menu& menu = boot.menu;
@@ -66,7 +66,7 @@ bool run(const Options& opt) {
     };
     auto pending = startGame(region, *view, opt.act == "tickets" || opt.act == "travel");
     Renderer renderer;
-    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
+    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
     std::unique_ptr<Game> game = finishGame(pending, loading); Camera camera;
     const auto setUp = [&](const View& pose) { prepareView(*game, renderer, camera, pose, loading); };
     setUp(*view);
@@ -199,7 +199,7 @@ bool run(const Options& opt) {
                 next->play.inheritInventory(play);
                 game = std::move(next);
                 renderer = Renderer();
-                if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
+                if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                 setUp(*view);
                 game->arrive(game->mainStation(), camera);
                 speaker.with([](audio::Mixer& m) { m.stopAll(); });
@@ -325,7 +325,7 @@ bool run(const Options& opt) {
                     game.reset();
                     renderer = Renderer();
                     auto next = startGame(town::catalogue(menu.seed())[regionId], *view);
-                    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale)) return false;
+                    if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;
                     game = finishGame(next, loading);
                     std::printf("new game, seed %u, region %u\n", unsigned(menu.seed()), regionId);
                     setUp(*view);

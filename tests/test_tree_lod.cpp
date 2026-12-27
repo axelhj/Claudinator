@@ -121,3 +121,56 @@ TEST_CASE("tree quality ignores stalls and holds its hysteresis band") {
     for (int i = 0; i < 600; ++i) detail.sample(10, 1.f / 60);
     CHECK(detail.farDistance() == gen::kTreeFar);
 }
+
+TEST_CASE("tree ages grow different branches and share their frame across seasons and LODs") {
+    using namespace gen;
+    for (int model=0;model<kFirstBush;++model) {
+        const auto m=Model(model);
+        const auto normal=plantMesh(m,0);
+        CAPTURE(model);
+        for (auto age : {TreeAge::Mature,TreeAge::Young,TreeAge::Old}) {
+            const auto green=plantMesh(m,0,{age,TreeSeason::Summer});
+            if (age==TreeAge::Young) {
+                CHECK(impostorFrame(green).top < .82f*impostorFrame(normal).top);
+                CHECK(green.size()<normal.size());
+            }
+            if (age==TreeAge::Old) CHECK(green.size()!=normal.size());
+            for (auto season : {TreeSeason::Summer,TreeSeason::Spring,TreeSeason::Autumn,TreeSeason::Winter}) {
+                CAPTURE(int(age));
+                CAPTURE(int(season));
+                const TreeLook look{age,season};
+                const auto mesh=plantMesh(m,0,look);
+                const auto frame=impostorFrame(mesh);
+                CHECK(frame.bottom<0.f);
+                CHECK(frame.radius>0.f);
+                const bool bare=season==TreeSeason::Winter && (m<=Model::BroadleafC || m==Model::GrandHardwood);
+                int leaves=0;
+                bool finite=true,changed=false;
+                for (std::size_t i=0;i<mesh.size();++i) {
+                    const auto& x=mesh[i];
+                    finite &= std::isfinite(glm::length(x.pos)+glm::length(x.normal)+glm::length(x.color));
+                    leaves+=x.material==std::uint32_t(Material::Leaves);
+                    if (i<green.size()) changed |= green[i].color!=x.color;
+                }
+                CHECK(finite);
+                CHECK((leaves==0)==bare);
+                if (season!=TreeSeason::Summer && !bare) CHECK(changed);
+                if (bare) CHECK(mesh.size()!=green.size());
+                for (int lod : {1,2}) {
+                    const auto card=plantMesh(m,lod,look);
+                    REQUIRE(card.size()==12);
+                    CHECK(card.front().pos.y==frame.bottom);
+                    CHECK(card[2].pos.y==doctest::Approx(frame.top));
+                    CHECK(card[6].pos.x==doctest::Approx(-frame.radius));
+                    float error=0;
+                    for (const auto& x:mesh) {
+                        float t=(x.pos.y-frame.bottom)/(frame.top-frame.bottom);
+                        float reach=glm::mix(card[1].pos.x,card[2].pos.x,t);
+                        error=std::max(error,glm::length(glm::vec2(x.pos.x,x.pos.z))-reach);
+                    }
+                    CHECK(error<.0001f);
+                }
+            }
+        }
+    }
+}

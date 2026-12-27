@@ -31,7 +31,8 @@ public:
     Renderer(Renderer&&) noexcept;
     Renderer& operator=(Renderer&&) noexcept;
 
-    bool init(const std::string& shaderDir, std::function<void()> pump = {}, unsigned renderFlags = 0, float drawDistanceScale = 1.0f);
+    bool init(const std::string& shaderDir, std::function<void()> pump = {}, unsigned renderFlags = 0, float drawDistanceScale = 1.0f,
+              gen::TreeLook look = {});
 
     void reloadShaders();
     void setLandscape(const town::Plan& plan);
@@ -73,7 +74,7 @@ public:
     float drawDistanceScale() const;
     void updateTreeDetail(float cpuMs, float seconds);
 
-    enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16 };
+    enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32 };
 
     void setDaylight(const dayclock::Light& light);
 

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "scene.hpp"
+#include "gen/tree_look.hpp"
 
 #include <glm/glm.hpp>
 
@@ -49,7 +50,7 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
                                                                                  
                                                                                              
                                                                             
-std::vector<Vertex> plantMesh(Model m, int lod);
+std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look = {});
 inline bool shrub(Model m) { return m >= Model::BushA && m <= Model::PalmettoB; }
 inline bool smallProp(Model m) { return m >= Model::Mailbox; }
 inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }

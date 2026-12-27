@@ -41,6 +41,13 @@ inline View countryLane(View v, const town::Plan& plan) {
             const auto& plot = tile->plots[tile->plots.size() / 2];
             const auto gate = plot.centre + plot.front * (0.5 * plot.size.y + plot.verge + 3.0);
             const auto eye = gate - plot.right() * 53.0;
+            if (std::string_view(v.name)=="forest-flight") {
+                const auto offset=glm::normalize(eye-gate);
+                const auto camera=gate+offset*3050.0;
+                v.pos={float(camera.x),820.f,float(camera.y)};
+                v.target={float(gate.x),0.f,float(gate.y)};
+                return v;
+            }
             v.pos = {float(eye.x), 16.0f, float(eye.y)};
             v.target = {float(gate.x), 2.0f, float(gate.y)};
             return v;

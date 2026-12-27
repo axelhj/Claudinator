@@ -149,7 +149,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                 for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
                     const auto modelKey = std::pair(group.model, detail);
                     if (!b.plantModels.contains(modelKey)) {
-                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail));
+                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail, b.treeLook));
                         b.plantModels.emplace(modelKey, Backend::PlantModel{
                             vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
                     }

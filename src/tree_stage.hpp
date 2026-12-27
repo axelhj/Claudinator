@@ -72,7 +72,7 @@ inline std::vector<gen::Plant> grove(int model, int side) {
 }
 }
 
-inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study) {
+inline bool treeStage(SDL_Window* window, const std::string& path, const char* shaders, const std::string& study, gen::TreeLook look) {
     using namespace tree_lab;
     namespace fs = std::filesystem;
     fs::create_directories(path);
@@ -80,7 +80,7 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     Counter counter;
     Renderer r;
     const auto start = SDL_GetTicks();
-    if (!r.init(shaders, {}, Renderer::kNoCloudShadows)) return false;
+    if (!r.init(shaders, {}, Renderer::kNoCloudShadows,1.f,look)) return false;
     std::ofstream(fs::path(path)/"startup-ms.txt") << SDL_GetTicks()-start;
     int w,h;
     SDL_GetWindowSizeInPixels(window,&w,&h);

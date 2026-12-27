@@ -22,7 +22,8 @@ Renderer::~Renderer() = default;
 Renderer::Renderer(Renderer&&) noexcept = default;
 Renderer& Renderer::operator=(Renderer&&) noexcept = default;
 
-bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, unsigned renderFlags, float drawDistanceScale) {
+bool Renderer::init(const std::string& shaderDir, std::function<void()> pump, unsigned renderFlags, float drawDistanceScale, gen::TreeLook look) {
+    backend_->treeLook=look;
     backend_->drawDistance.reset(drawDistanceScale);
     backend_->distanceScale = backend_->vegetationScale = drawDistanceScale;
     backend_->debugOff = renderFlags;
@@ -154,7 +155,6 @@ void Renderer::reloadShaders() {
     b.pipeline = std::move(pipeline);
     b.shadowSamples = {};
 }
-
 void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, double seconds, double cloudSeconds) {
     auto& b = *backend_;
     if (width <= 0 || height <= 0) return;
@@ -237,6 +237,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uShadowFar[i].value = shadow::kSplits[i + 1];
         }
         uniforms.uCameraForward = forward;
+        uniforms.uForestTone = b.forestTone();
         uniforms.uRenderOrigin = {float(origin.x), float(origin.z)};
         uniforms.uDrawDistanceScale = b.vegetationScale;
         uniforms.uParkAtlasLayers = b.parkLayers;
@@ -394,5 +395,4 @@ int Renderer::uploadsQueued() const { return int(backend_->pending.size()); }
 bool Renderer::fadingCells() const { return backend_->nearFading || !backend_->leaving.empty(); }
 void Renderer::setHealthGrade(float health, float fade) { backend_->health = health; backend_->fade = fade; }
 void Renderer::setDaylight(const dayclock::Light& light) { backend_->light = light; }
-
 void Renderer::setPlazaHeight(double) {}

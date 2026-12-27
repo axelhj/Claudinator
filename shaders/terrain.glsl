@@ -347,7 +347,9 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         // Filtered forest density replaces the subpixel footprints. Use
         // existing terrain samples so even distant tiles need no extra draws.
         float pooled = max(handoff, smoothstep(1800.,2800.,length(uCameraPos-pos)));
-        float shade = weight * pooled;
+        canopy *= uForestTone.rgb;
+        weight *= uForestTone.w;
+        float shade = (uDebugOff & 32u)==0u ? weight * pooled : 0.;
         float gaps = smoothstep(.3,.73,.68*crowns+.32*n3);
         t.albedo = mix(t.albedo, canopy, weight * handoff);
         t.albedo *= 1. - shade * mix(.39, mix(.52,.21,gaps),handoff);

@@ -110,7 +110,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     std::array<gen::ImpostorFrame, gen::kFirstBush> frames{};
     std::array<std::unique_ptr<vk::PackedMesh>, gen::kFirstBush> trees;
     for (int model = 0; model < gen::kFirstBush; ++model) {
-        const auto vertices = gen::plantMesh(gen::Model(model), 0);
+        const auto vertices = gen::plantMesh(gen::Model(model), 0, treeLook);
         frames[model] = gen::impostorFrame(vertices);
         trees[model] = vk::PackedMesh::create(context, pack::indexed(vertices));
     }

@@ -14,6 +14,17 @@ cull::Aabb Renderer::Backend::PlantModel::instanceBounds(const gen::InstanceGrou
             group.hi + glm::vec3(radius + bend.x, high, radius + bend.x)};
 }
 
+glm::vec4 Renderer::Backend::forestTone() const {
+    glm::vec4 forest(1.f);
+    switch (treeLook.season) {
+        case gen::TreeSeason::Spring: forest={1.31f,1.15f,.89f,.92f}; break;
+        case gen::TreeSeason::Autumn: forest={1.82f,.81f,.59f,1.f}; break;
+        case gen::TreeSeason::Winter: forest={.88f,.76f,.95f,.71f}; break;
+        case gen::TreeSeason::Summer: break;
+    }
+    return glm::vec4(glm::vec3(forest),forest.w*(treeLook.young() ? .65f : 1.f));
+}
+
 void Renderer::stageTrees(int lod, VkQueryPool query, bool pipeline, bool roots) {
     backend_->stageRoots = roots;
     backend_->stageLod = lod;
@@ -52,25 +63,31 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 gen::hasImpostor(plant.groups.front().model) &&
                 glm::distance(eye,glm::clamp(eye,bounds.min,bounds.max)) < std::min(2800.f,gen::kTreeCanopyEnd*vegetationScale)) {
                 uniforms.uFacing = shadow::kSunDir;
-                std::uint32_t count = 0, regular = 0;
+                std::uint32_t count = 0, regular = 0, bare = 0, grandBare = 0;
+                const bool winter = treeLook.season==gen::TreeSeason::Winter;
                 for (const auto& group : plant.groups) {
                     if (!gen::hasImpostor(group.model)) break;
                     count += group.count;
                     if (group.model < gen::Model::GrandHardwood) regular = count;
+                    if (winter && group.model <= gen::Model::BroadleafC) bare = count;
+                    if (winter && group.model == gen::Model::GrandHardwood) grandBare += group.count;
                 }
                 uniforms.uFadeMode = 6;
                 uniforms.uHiddenSlotCount = 0;
                 uniforms.uTreeStream = cell.fadeStart ? glm::vec2(incoming, outgoing ? -1.f : 1.f) : glm::vec2(0);
                 const auto& quad = plantModels.at({plant.groups.front().model,1}).mesh;
-                auto roots = [&](std::uint32_t first,std::uint32_t size,float radius) {
+                auto roots = [&](std::uint32_t first,std::uint32_t size,float radius,float opacity) {
                     if (!size) return;
-                    uniforms.uFadeRange = {radius,0};
+                    float width=treeLook.young() ? .55f : treeLook.old() ? 1.09f : 1.f;
+                    uniforms.uFadeRange = {radius*width,opacity};
                     bindings->bind(commands,uniforms);
                     begin();
                     quad->draw(commands,0,6,size,first);
                 };
-                roots(0,regular,3.65f);
-                roots(regular,count-regular,7.7f);
+                roots(0,bare,3.65f,.26f);
+                roots(bare,regular-bare,3.65f,1.f);
+                roots(regular,grandBare,7.7f,.26f);
+                roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
             }
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);

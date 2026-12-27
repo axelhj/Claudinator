@@ -58,6 +58,7 @@ struct Options {
     int mission = -1;                              
     long time = 60;                                                                               
     unsigned renderScale = 100;
+    gen::TreeLook treeLook{};
     unsigned debugOff = 0;                            
                                                                      
     bool carAction() const { return act == "drive" || act == "side" || act == "roadside" || act == "cockpit"; }
@@ -66,10 +67,11 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
+    "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --tree-stage DIRECTORY [--tree-study portraits|shadows]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
-    "  --off shadows,cloud-shadows,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
+    "  --off shadows,cloud-shadows,forest-shade,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
     "  --flyover  --flyover-descent  --flyover-fast  --capture-fades  --street-benchmark  --lineup  --play  --act run|aim|flame|drive|shoot|knock|enter|watch|talk|fly|fly-cockpit|train|boat|eyes|knife|knife-third|tickets|travel|map|map-travel  --mission N  --time S  --no-menu  --help\n"
     "(details at the top of src/options.hpp)\n";
 
@@ -80,6 +82,7 @@ inline std::optional<unsigned> parseDebugOff(std::string_view list) {
         const std::size_t comma = list.find(',');
         const std::string_view item = list.substr(0, comma);
         if (item == "shadows") mask |= Renderer::kNoShadows;
+        else if (item == "forest-shade") mask |= Renderer::kNoForestShade;
         else if (item == "cloud-shadows") mask |= Renderer::kNoCloudShadows;
         else if (item == "mullions") mask |= Renderer::kNoMullions;
         else if (item == "interior") mask |= Renderer::kNoInterior;
@@ -124,7 +127,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
-        else if (a == "--tree-stage" || a == "--tree-study" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
+        else if (a == "--tree-stage" || a == "--tree-study" || a == "--tree-age" || a == "--tree-season" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
                  a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time" || a == "--render-scale") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
@@ -149,6 +152,21 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             else if (a == "--time") ok = number(v, o.time);
             else if (a == "--render-scale") ok = number(v, o.renderScale) && o.renderScale >= 25 && o.renderScale <= 100;
             else if (a == "--view") o.view = v;
+            else if (a == "--tree-age") {
+                const std::string_view age=v;
+                if (age=="young") o.treeLook.age=gen::TreeAge::Young;
+                else if (age=="mature") o.treeLook.age=gen::TreeAge::Mature;
+                else if (age=="old") o.treeLook.age=gen::TreeAge::Old;
+                else ok=false;
+            }
+            else if (a == "--tree-season") {
+                const std::string_view season=v;
+                if (season=="spring") o.treeLook.season=gen::TreeSeason::Spring;
+                else if (season=="summer") o.treeLook.season=gen::TreeSeason::Summer;
+                else if (season=="autumn") o.treeLook.season=gen::TreeSeason::Autumn;
+                else if (season=="winter") o.treeLook.season=gen::TreeSeason::Winter;
+                else ok=false;
+            }
             else if (a == "--tree-study") {
                 o.treeStudy=v;
                 ok=o.treeStudy=="portraits" || o.treeStudy=="shadows";
