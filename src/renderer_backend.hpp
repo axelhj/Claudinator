@@ -210,6 +210,7 @@ struct Renderer::Backend {
     std::unique_ptr<vk::GraphicsPipeline> skinPipeline, skinShadowPipeline;
     std::unique_ptr<vk::PackedMesh> interiorMesh;
     std::optional<ActorDraw> interior;
+    float lobbyVisibility=0.f;
     std::optional<gen::InteriorPlan> interiorPlan;
     glm::vec4 reception{};
     int interiorDetail = 0;

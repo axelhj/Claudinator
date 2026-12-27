@@ -48,7 +48,7 @@ void addBay(MeshBuilder& m, const Frame& f, Rect cell, const WindowSpec& spec,
     const Frame top{f.at(0, cell.max.y, 0), f.right, -f.out, f.up};
     m.polygon(top, {{pts[0].x, -pts[0].y}, {pts[1].x, -pts[1].y}, {pts[2].x, -pts[2].y},
                     {pts[3].x, -pts[3].y}});
-    if (cell.min.y > 0.05f) {
+    { // Frames can start above street level even when the local sill is zero.
         m.surface = wall;
         const Frame bottom{f.at(0, cell.min.y, 0), f.right, f.out, -f.up};
         m.polygon(bottom, {pts[3], pts[2], pts[1], pts[0]});

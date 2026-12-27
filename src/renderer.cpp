@@ -299,7 +299,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             }
         };
         if (!backup && !glass) {
-            if (b.interiorPlan) interiorOpenings(uniforms, *b.interiorPlan, origin, b.reception);
+            if (b.interiorPlan) interiorOpenings(uniforms, *b.interiorPlan, origin, b.reception, b.interiorDetail, b.lobbyVisibility);
             drawMeshes(b.cells, 0);
             drawMeshes(b.leaving, 1);
             uniforms.uOpeningCount = 0;

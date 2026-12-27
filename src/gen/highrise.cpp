@@ -221,7 +221,22 @@ void generateHighRise(MeshBuilder& m, const HighRiseParams& p, int lod) {
     const auto sections = highRiseSections(p);
     for (std::size_t i = 0; i < sections.size(); ++i) {
         const auto& section = sections[i];
+        auto& vertices=m.vertices();
+        const auto start=vertices.size();
         facadeAround(m, section.box, section.facade, p.front, lod, section.base);
+        if (!i && !lod) {
+            // Tag only actual panes in the street storey. The selected
+            // tower shares its entrance, floor plan and desk with play.
+            for (auto j=start;j+2<vertices.size();j+=3) {
+                if (vertices[j].material!=std::uint32_t(Material::Glass) || !vertices[j].windowId) continue;
+                if (std::max({vertices[j].pos.y,vertices[j+1].pos.y,vertices[j+2].pos.y})>
+                    section.facade.groundHeight+.001f) continue;
+                for (auto k=j;k<j+3;++k) {
+                    vertices[k].material=std::uint32_t(Material::CarGlass);
+                    vertices[k].windowId=0x57000000u | (p.seed&0xffffffu);
+                }
+            }
+        }
         const float top = section.base + facadeHeight(section.facade);
         if (lod < 2 && rng::hash(p.seed,0xA110)%3 == 0) {
             m.surface = {Material::Aluminum,{.48f,.5f,.55f}};

@@ -377,7 +377,7 @@ void generateVictorian(MeshBuilder& m, const VictorianParams& p, int lod) {
         const glm::vec3 tc = corner + diag * (kTurretR * 0.55f);
         const float th = top + 0.6f;
         m.surface = f.wall;
-        m.cylinder(tc, kTurretR, th, segments(lod), false);
+        m.cylinder(tc, kTurretR, th, segments(lod), true);
         for (int floor = 0; floor < f.floors && lod <= 1; ++floor) {
             const float y0 = kFoundation + (floor == 0 ? 0.0f : f.groundHeight + float(floor - 1) * f.floorHeight);
             for (int k = -1; k <= 1; ++k) {

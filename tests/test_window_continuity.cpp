@@ -95,3 +95,20 @@ TEST_CASE("distant tower keeps the exact painted facade and crown across the til
         }
     }
 }
+
+TEST_CASE("tower street glass selects the matching lobby only at close range") {
+    const gen::Footprint lot{{-17,-17},{17,17}};
+    const auto model=gen::randomBuilding(gen::BuildingType::HighRise,47,lot,0);
+    for(int lod : {0,1,2}) {
+        std::vector<Vertex> vertices;
+        MeshBuilder m(vertices);
+        gen::generateBuilding(m,model,lod);
+        int panes=0;
+        for(const auto& v:vertices) if(v.windowId==0x5700002fu) {
+            CHECK(v.material==unsigned(Material::CarGlass));
+            CHECK(v.pos.y<8.f);
+            ++panes;
+        }
+        CHECK((panes>0)==(lod==0));
+    }
+}

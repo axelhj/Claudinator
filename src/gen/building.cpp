@@ -185,7 +185,26 @@ Footprint footprintOf(const BuildingParams& p) {
     }
 }
 
+static void exteriorFinish(std::vector<Vertex>& vertices,std::size_t start, std::uint64_t seed,int lod) {
+    // Keep facade identifiers (windows, signs, painted distant walls)
+    // intact. Individual houses share one condition across all elevations.
+    const auto h=rng::hash(seed,0x7EA4);
+    const auto condition=h%100;
+    const auto wear=condition<38 ? 0u : condition<80 ? 88u : condition<96 ? 172u : 246u;
+    const float saturation=.68f+float((h>>16)%19)*.01f;
+    const float exposure=.96f-float(wear)*.00031f;
+    for (auto k=start;k<vertices.size();++k) {
+        auto& v=vertices[k];
+        if (v.material<std::uint32_t(Material::Concrete) || v.material>std::uint32_t(Material::StandingSeam)) continue;
+        const float value=glm::dot(v.color,glm::vec3(.26f,.64f,.10f));
+        v.color=glm::mix(glm::vec3(value),v.color,saturation)*exposure;
+        if (v.windowId || !wear || lod>=2) continue;
+        v.windowId=0x59000000u | (std::uint32_t(h)&0xffff00u) | wear;
+    }
+}
+
 void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
+    const auto first=m.vertices().size();
     switch (p.type) {
         case BuildingType::Victorian: generateVictorian(m, p.victorian, lod); break;
         case BuildingType::Warehouse: generateWarehouse(m, p.warehouse, lod); break;
@@ -197,6 +216,16 @@ void generateBuilding(MeshBuilder& m, const BuildingParams& p, int lod) {
         case BuildingType::Villa: generateVilla(m, p.villa, lod); break;
         case BuildingType::Flex: generateFlex(m, p.flex, lod); break;
         default: generateOffice(m, p.office, lod); break;
+    }
+    switch (p.type) {
+        case BuildingType::Villa: exteriorFinish(m.vertices(),first,p.villa.seed,lod); break;
+        case BuildingType::Victorian: exteriorFinish(m.vertices(),first,p.victorian.seed,lod); break;
+        case BuildingType::Barn: exteriorFinish(m.vertices(),first,p.barn.seed,lod); break;
+        case BuildingType::Shed: exteriorFinish(m.vertices(),first,p.shed.seed,lod); break;
+        case BuildingType::Loft: case BuildingType::Office: exteriorFinish(m.vertices(),first,p.office.seed,lod); break;
+        case BuildingType::Warehouse: exteriorFinish(m.vertices(),first,p.warehouse.seed,lod); break;
+        case BuildingType::Flex: exteriorFinish(m.vertices(),first,p.flex.seed,lod); break;
+        default: break;
     }
 }
 

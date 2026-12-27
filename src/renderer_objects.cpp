@@ -135,8 +135,9 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
         add(b.tableModel, table.base, glm::rotate(glm::mat4(1), table.yaw, glm::vec3(0, 1, 0)));
 }
 
-void Renderer::setInterior(const gen::InteriorPlan* plan, int detail) {
+void Renderer::setInterior(const gen::InteriorPlan* plan, int detail,float visibility) {
     auto& b = *backend_;
+    b.lobbyVisibility=visibility;
     if (!plan) {
         b.interior.reset();
         b.interiorPlan.reset();

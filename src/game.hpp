@@ -223,7 +223,11 @@ inline void feedRenderer(Renderer& r, const Game& g, bool playing, const Camera&
     g.play.weaponDraws(camera, weapons, playing);
     r.setVehicles(cars, planes, trains, boats, weapons, g.play.weaponTables(), camera.precisePosition());
     r.setBoatWake(g.play.wake());
-    r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
+    float visible=0.f;
+    if (playing && !g.play.interior()) {
+        auto lobby=g.play.lobby(camera.precisePosition(),visible);
+        r.setInterior(lobby,-1,visible);
+    } else r.setInterior(playing ? g.play.interior() : nullptr, g.play.interiorFloor());
     r.setHealthGrade(playing ? g.play.health() : 1.0f, playing ? g.play.deathFade() : 0.0f);
     r.setHiddenCars(g.play.hiddenCars());
     r.setBends(playing ? g.play.bends() : std::vector<phys::BushBend>{});

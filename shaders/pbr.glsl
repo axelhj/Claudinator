@@ -51,6 +51,7 @@ mat3 cotangentFrame(vec3 n, vec3 p, vec2 uv) {
     return mat3(t * invMax, b * invMax, n);
 }
 #include "terrain.glsl"
+#include "weathering.glsl"
 #include "alpha.glsl"
 void uvTangents(vec3 p, vec2 uv, out vec3 dpdu, out vec3 dpdv) {
     vec3 dp1 = dFdx(p), dp2 = dFdy(p);
@@ -155,7 +156,10 @@ void shadeMain() {
     if (vMaterial == kCarGlassMaterial) {
         // Front safety glass and canopies stay clear except at grazing angles.
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
-        fragmentAlpha *= vWindowId == 1u ? .045 + .24 * pow(1.-min(facing,1.),4.) : .5;
+        if ((vWindowId>>24u)==0x57u) {
+            float openLobby = float(vWindowId&0xffffffu)==uLobbyWindow.x ? uLobbyWindow.y : 0.;
+            fragmentAlpha *= mix(1.,.16+.62*pow(1.-min(facing,1.),3.),openLobby);
+        } else fragmentAlpha *= vWindowId == 1u ? .045 + .24 * pow(1.-min(facing,1.),4.) : .5;
     }
     for (int i = 0; i < uOpeningCount; ++i) {
         vec4 hole = uOpenings[2*i], plane = uOpenings[2*i+1];
@@ -245,6 +249,8 @@ void shadeMain() {
         metallic = detail.a;
         occlusion = detail.b;
         base = vColor * albedoRough.rgb * leafShade;
+        if ((vWindowId>>24u)==0x59u && vMaterial>=2u && vMaterial<=8u)
+            weatherFacade(vWindowId,vWorldPos-uOffset,geomN,length(uCameraPos-vWorldPos),base,roughness,n);
         if (moss) base = vColor * leafShade;
         if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);
         if (leaf && (vWindowId & 15u) == 7u) base = vColor * leafShade;

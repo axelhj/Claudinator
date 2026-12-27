@@ -150,3 +150,33 @@ bool Play::atTicketMachine() const {
         }
     return false;
 }
+
+// Only draw the nearest real ground floor. Looking through the glass must
+// never change the external colliders, unlock a door or select a lift.
+const gen::InteriorPlan* Play::lobby(glm::dvec3 eye,float& visibility) const {
+    visibility=0.f;
+    if (interior_ || flying() || riding() || boating()) return nullptr;
+    const auto here=grid::cellAt(eye.x,eye.z);
+    const float range=glm::mix(32.f,13.f,glm::smoothstep(3.f,19.f,speed()));
+    float best=range;
+    const gen::Placement* selected=nullptr;
+    glm::dvec2 origin{};
+    for (int z=here.z-1;z<=here.z+1;++z) for (int x=here.x-1;x<=here.x+1;++x) {
+        const auto it=cells_.find(grid::key(grid::CellCoord{x,z}));
+        if (it==cells_.end() || !it->second.loaded) continue;
+        const auto o=grid::cellOrigin({x,z});
+        for (const auto& b:it->second.buildings) {
+            if (b.type!=gen::BuildingType::HighRise || eye.y<b.base-1. || eye.y>b.base+9.) continue;
+            const glm::vec2 d(glm::dvec2(eye.x,eye.z)-o-glm::dvec2(b.centre));
+            const glm::vec2 q(glm::dot(d,glm::vec2(b.forward.y,-b.forward.x)),glm::dot(d,b.forward));
+            const float distance=glm::distance(q,glm::clamp(q,b.footprint.min,b.footprint.max));
+            if (distance<best) best=distance,selected=&b,origin=o;
+        }
+    }
+    if (!selected) return nullptr;
+    const auto centre=origin+glm::dvec2(selected->centre);
+    if (!lobby_ || lobby_->seed!=selected->seed || glm::dvec2(lobby_->origin.x,lobby_->origin.z)!=centre)
+        lobby_=gen::interiorPlan(*selected,origin);
+    visibility=1.f-glm::smoothstep(.46f*range,range,best);
+    return lobby_ ? &*lobby_ : nullptr;
+}

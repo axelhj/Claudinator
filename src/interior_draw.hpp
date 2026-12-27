@@ -3,7 +3,7 @@
 #include "gen/interior.hpp"
 #include "vulkan_draw.hpp"
 
-inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin, glm::vec4 reception) {
+inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin, glm::vec4 reception, int detail, float visibility) {
     const auto& ground = p.floors.front();
     const float span = ground.bounds.size().x - .62f;
     const int tracks = std::clamp(int(span / 2.55f), 4, 18);
@@ -22,6 +22,8 @@ inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, gl
         u.uOpenings[2*i].value = {glm::vec3(p.world(at)-origin),halfWidth};
         u.uOpenings[2*i+1].value = {normal,height,depth};
     };
+    if (p.use==gen::InteriorUse::Tower) u.uLobbyWindow={float(p.seed&0xffffffu),visibility};
+    if (detail<0) return;
     add(p.door,p.front,p.aperture.x,p.aperture.y,p.aperture.z);
     const glm::vec2 right(p.front.y,-p.front.x);
     if (p.hall && p.hall->officeFace >= 0)

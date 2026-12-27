@@ -115,6 +115,22 @@ BarnParams randomBarn(Rng& r, Footprint lot, int front, std::uint64_t seed) {
                             : Surface{Material::Shingles};
     p.sideWindows = r.range(1, 4);
     p.cupola = r.chance(0.4f);
+    const auto form=rng::hash(seed,0xFAE0)%5;
+    if (form==1 || form==2) {
+        // Low, long steel machinery halls with sliding doors.
+        p.pitch=form==1 ? .24f : .38f;
+        p.gambrel=p.cupola=false;
+        p.wall={Material::CorrugatedSteel,form==1 ? glm::vec3(.29f,.355f,.31f) : glm::vec3(.61f,.58f,.52f)};
+        p.trim={Material::TrimPaint,{.22f,.24f,.235f}};
+        p.roof={Material::StandingSeam,{.29f,.32f,.34f}};
+        p.sideWindows=2;
+    } else if (form==3) {
+        p.gambrel=p.cupola=false;
+        p.pitch=.62f;
+        p.wall={Material::Clapboard,{.325f,.24f,.175f}};
+        p.trim={Material::TrimPaint,{.205f,.154f,.111f}};
+        p.roof={Material::StandingSeam,{.425f,.288f,.199f}};
+    }
     return p;
 }
 
@@ -135,7 +151,8 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
     win.trimSurface = p.trim;
     win.sillTrim = true;
     const auto walls = footprintWalls(b.min, b.max, 0.0f);
-    const float doorW = std::min(4.2f, hw * 0.8f), doorH = std::min(p.eave - 0.8f, 3.8f);
+    const bool steel=p.wall.material==Material::CorrugatedSteel;
+    const float doorW = std::min(steel ? 5.2f : 4.2f, hw * .8f), doorH = std::min(p.eave-.8f,steel ? 4.45f : 3.8f);
     for (int i = 0; i < 4; ++i) {
         const int face = (i - p.front + 4) % 4;
         const Wall& w = walls[std::size_t(i)];
@@ -151,6 +168,18 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
                 openings.push_back({{{x - 0.7f, 1.3f}, {x + 0.7f, 2.9f}}, win,
                                     windowId(rng::hash(p.seed, face, int(x * 10.0f)), Glass::Home)});
         wallWithOpenings(m, w, p.eave, openings, p.wall, lod);
+        if (steel && lod<2) {
+            m.surface={Material::Concrete,{.58f,.57f,.51f}};
+            m.block(w.frame,{{0.f,.25f},{w.width,.92f}},.001f,.067f);
+            m.surface=p.trim;
+            m.block(w.frame,{{0.f,p.eave-.19f},{w.width,p.eave}},0,.16f);
+            if (face%2 && !lod) {
+                for (int j=1;j<=3;++j) {
+                    const float x=.25f*w.width*j;
+                    m.block(w.frame,{{x-.06f,.92f},{x+.06f,p.eave}},0,.112f);
+                }
+            }
+        }
         if (lod == 0) {                  
             m.surface = p.trim;
             m.block(w.frame, {{0, 0}, {0.18f, p.eave}}, 0.0f, 0.03f, kFront | kRight);
@@ -179,8 +208,19 @@ void generateBarn(MeshBuilder& m, const BarnParams& p, int lod) {
         m.face(f, {{mid - doorW * 0.5f, 0.05f}, {mid + doorW * 0.5f, doorH}}, 0.05f);
         return;
     }
-    bracedPanel(m, f, {{mid - doorW * 0.5f, 0.05f}, {mid, doorH}}, p.wall, p.trim);
-    bracedPanel(m, f, {{mid, 0.05f}, {mid + doorW * 0.5f, doorH}}, p.wall, p.trim);
+    if (steel) {
+        for (float side:{-1.f,1.f}) {
+            const float edge=mid+side*doorW*.25f;
+            m.surface={Material::CorrugatedSteel,p.trim.tint*.73f};
+            m.block(f,{{edge-doorW*.25f,.04f},{edge+doorW*.25f,doorH}},.08f,.165f);
+            m.surface={Material::Aluminum,{.36f,.38f,.37f}};
+            m.block(f,{{edge-.25f*doorW+.02f,doorH-.12f},{edge+.25f*doorW-.02f,doorH}},.165f,.215f);
+            m.block(f,{{mid+side*.17f-.035f,1.f},{mid+side*.17f+.035f,1.56f}},.165f,.242f);
+        }
+    } else {
+        bracedPanel(m, f, {{mid - doorW * 0.5f, 0.05f}, {mid, doorH}}, p.wall, p.trim);
+        bracedPanel(m, f, {{mid, 0.05f}, {mid + doorW * 0.5f, doorH}}, p.wall, p.trim);
+    }
     m.surface = {Material::Aluminum, {0.25f, 0.25f, 0.27f}};          
     m.block(f, {{mid - doorW - 0.2f, doorH + 0.05f}, {mid + doorW + 0.2f, doorH + 0.2f}}, 0.0f, 0.15f);
     if (roofRise(p, hw, 0.95f) > 2.6f) {

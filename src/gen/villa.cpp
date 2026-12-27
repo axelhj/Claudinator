@@ -229,7 +229,15 @@ void generateVilla(MeshBuilder& m, const VillaParams& p, int lod) {
         const float gx = (g.x0 + g.x1) * 0.5f, gz = (g.z0 + g.z1) * 0.5f;
         m.surface = f.wall;
         m.box({gx, kGarageHeight * 0.5f, gz}, {(g.x1 - g.x0) * 0.5f, kGarageHeight * 0.5f, (g.z1 - g.z0) * 0.5f},
-              kNoBottom & ~kTop & ~(p.garageSide > 0 ? kLeft : kRight));
+              kAllFaces & ~kTop & ~(p.garageSide > 0 ? kLeft : kRight));
+        // A projecting garage exposes part of the normally shared wall.
+        const float side = p.garageSide>0 ? g.x0 : g.x1;
+        const float depth = s.d*.5f;
+        for (const auto range : {glm::vec2(g.z0,std::min(-depth,g.z1)),glm::vec2(std::max(depth,g.z0),g.z1)}) {
+            if (range.y <= range.x) continue;
+            m.box({side+p.garageSide*.02f,kGarageHeight*.5f,(range.x+range.y)*.5f},
+                  {.02f,kGarageHeight*.5f,(range.y-range.x)*.5f},p.garageSide>0?kLeft:kRight);
+        }
         m.surface = p.roof;
         m.gableRoof({g.x0, g.z0}, {g.x1, g.z1}, kGarageHeight, garageRise(p), false, 0.f, &f.wall);
         m.roofTrim.reset();

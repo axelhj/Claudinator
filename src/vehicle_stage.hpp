@@ -1,6 +1,7 @@
 #pragma once
 #include "gen/car_study.hpp"
 #include "study_capture.hpp"
+#include "gen/interior.hpp"
 
 namespace vehicle_lab {
 
@@ -103,9 +104,49 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
     return true;
 }
 
+inline bool streetscape(StudyCapture& lab) {
+    using Type=gen::BuildingType;
+    const auto sample=[&](Type type,int seed,std::string name) {
+        const float span=type==Type::HighRise?17.f:12.f;
+        const gen::Footprint lot{{-span,-span},{span,span}};
+        auto params=gen::randomBuilding(type,seed,lot,0);
+        std::vector<Vertex> mesh;
+        MeshBuilder m(mesh);
+        gen::generateBuilding(m,params,0);
+        platform(lab,std::move(mesh));
+        const auto bounds=gen::footprintOf(params);
+        const auto mid=bounds.centre();
+        if (type==Type::HighRise) {
+            gen::Placement b;
+            b.type=type; b.seed=seed; b.lot=lot; b.footprint=bounds;
+            b.centre={centre.x,centre.z}; b.base=centre.y;
+            const auto plan=gen::interiorPlan(b,{0,0});
+            if (!plan) return false;
+            const auto z=bounds.max.y;
+            const auto c=view({6,1.63f,z+8.f},{0,2.52f,z-2.f},52);
+            if (!lab.capture(c,"tower-closed",lab.now)) return false;
+            lab.renderer.setInterior(&*plan,-1,1.f);
+            if (!lab.capture(c,"tower-open",lab.now)) return false;
+            lab.renderer.setInterior(nullptr,0);
+            return true;
+        }
+        const float h=type==Type::Barn?4.6f:3.58f;
+        const auto target=glm::vec3(mid.x,h,mid.y);
+        return lab.capture(view(target+glm::vec3(15,4,23),target,38),name,lab.now);
+    };
+    for (int i=0;i<5;++i) {
+        int seed=1;
+        while (rng::hash(std::uint64_t(seed),0xFAE0)%5!=unsigned(i)) ++seed;
+        if (!sample(Type::Barn,seed,"barn-"+std::to_string(i))) return false;
+    }
+    for (int i=0;i<5;++i)
+        if (!sample(i%2?Type::Victorian:Type::Villa,41+i,"home-"+std::to_string(i))) return false;
+    return sample(Type::HighRise,47,"tower");
+}
+
 inline bool garage(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t) {
     StudyCapture lab;
-    if (!lab.init(window,path,shaders) || !cabins(lab,true)) return false;
+    if (!lab.init(window,path,shaders) || !streetscape(lab) || !cabins(lab,true)) return false;
     using M=gen::Model;
     platform(lab);
     std::vector<VehicleDraw> rig;

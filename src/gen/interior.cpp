@@ -180,6 +180,7 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
         if (p.hall->officeFace == -1) return out;
     }
     for (std::size_t i = 0; i < p.floors.size(); ++i) {
+        if (detail<0 && i>=std::size_t(std::max(1,p.atriumStoreys))) break;
         const auto& f = p.floors[i];
         const float x0 = f.bounds.min.x + .05f, x1 = f.bounds.max.x - .05f;
         const float z0 = f.bounds.min.y + .05f, z1 = f.bounds.max.y - .05f;

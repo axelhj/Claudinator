@@ -50,7 +50,7 @@ public:
     void initCharacters(const std::vector<anim::Rig>& variants, const std::vector<std::vector<anim::SkinVertex>>& close,
                         const std::vector<anim::SkinVertex>& extra, int joints, const std::function<void()>& pump = {});
 
-    void setInterior(const gen::InteriorPlan* plan, int detail);
+    void setInterior(const gen::InteriorPlan* plan, int detail,float visibility=1.f);
     void setHealthGrade(float health, float fade);
     void setBoatWake(const std::vector<BoatWake>& wake);
     void setVehicles(const std::vector<VehicleDraw>& vehicles, const std::vector<AircraftDraw>& aircraft = {},
