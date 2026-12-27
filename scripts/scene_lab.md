@@ -3,7 +3,7 @@
 Open `docs/transition-lab/index.html` for six terrain comparisons and
 `docs/vehicle-lab/index.html` for seven design choices and ten optional
 inspection shots. Each directory also contains a self-contained `review.zip`.
-Extract the whole archive before opening its index. Captures and the two
+Extract the whole archive before opening its index. Captures and the
 reports are local output and are ignored by Git.
 
 The follow-up review in `docs/surface-lab/index.html` compares the shadow
@@ -13,6 +13,24 @@ first six-scene key, `L1.0a6f6ab7.BANNBX`, favoured the new summit and field
 arrival, the old slope arrival, neither middle nor close slope, and flagged
 the crop-row view. The follow-up replaces that distant view with a close
 capture of an actual crop upload.
+
+## Results and second garage review
+
+`V1.3bccede0.CBBABBXXXAAAAAAXX` selected Meridian, Ember, Grove,
+the original saloon, Ochre and the Copper cruiser. The second round
+keeps the lower Ember roof with a distinct boot. It revisits the modern
+bikes, both flight decks and the boat crews. The motorcycles are still
+design studies.
+
+`L2.fa27cc47.NBBBAAAAA` preferred the moving terrain on approach
+at close range and on departure, approved the updated wheat and
+accepted all five grass types. Neither medium-distance transition
+worked. That distance remains open for tuning.
+
+Open `docs/garage-lab/index.html` to compare the hatch and coupé from
+three angles. A is the original silhouette, B is the new production car,
+and C is a second proposal. The Saetta V8 has its own inspection page.
+The last three pages each have a separate crew view.
 
 ## Taking part
 
@@ -24,7 +42,7 @@ instantaneous swap on the old build has already happened. A frame's
 triangle count covers the scene submitted to the colour pass, including
 overlapping meshes. It does not measure fragments or GPU time.
 
-For cars, A is the regular model. B and C are alternatives with the same
+In V1, A is the regular car. B and C are alternatives with the same
 wheelbase and tyre radius. The two motorcycle comparisons each have two
 new options. Switch angles before voting. Click any shot to enlarge it and
 use the left and right arrows to switch between matching views.
@@ -58,6 +76,14 @@ current executable for the grass frames.
 ```bash
 ./build/release/town --seed 42 --tree-study grass --tree-stage docs/surface-lab/rooted
 python3 scripts/scene_lab.py surface docs/surface-lab
+```
+
+Generate the second garage review with the production bodywork and
+the alternate shapes. The cockpit and boat images use the vehicle renderer.
+
+```bash
+./build/release/town --seed 42 --garage-stage docs/garage-lab/final
+python3 scripts/scene_lab.py garage docs/garage-lab
 ```
 
 Append the result key as the third argument to the appropriate Python

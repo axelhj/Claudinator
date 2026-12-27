@@ -54,7 +54,7 @@ bool run(const Options& opt) {
     SDL_Window* window = openWindow(opt, teardown);
     if (!window) return false;
     startUi(window);
-    if (!opt.hillStage.empty()) return (opt.vehicles ? vehicle_lab::run : opt.transitions ? transition_lab::run : hill_lab::run)(window, opt.hillStage, TOWN_SHADER_DIR, opt.seed);
+    if (!opt.hillStage.empty()) return (opt.garage ? vehicle_lab::garage : opt.vehicles ? vehicle_lab::run : opt.transitions ? transition_lab::run : hill_lab::run)(window, opt.hillStage, TOWN_SHADER_DIR, opt.seed);
     if (!opt.treeStage.empty()) return treeStage(window, opt.treeStage, TOWN_SHADER_DIR, opt.treeStudy, opt.treeLook, opt.debugOff, opt.shortDrawDistance);
     bool quitAsked = false;
     BootMenu boot(opt.menu() && !opt.play, opt.play, opt.seed);

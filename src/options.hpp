@@ -48,7 +48,7 @@ struct Options {
     std::uint32_t seed = 42;
     std::optional<unsigned> region;
     town::Showcase showcase = town::Showcase::None;
-    bool transitions = false, vehicles = false;
+    bool transitions = false, vehicles = false, garage = false;
     std::string view = "default", treeStage, treeStudy, hillStage;
     std::string shot, map;                                        
     std::string act;                                                                              
@@ -69,7 +69,7 @@ struct Options {
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
-    "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
+    "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
     "  --off shadows,cloud-shadows,forest-shade,forest-view,tree-close,mullions,interior,painted  --short-draw-distance  --render-scale 60\n"
@@ -130,7 +130,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
-        else if (a == "--vehicle-stage" || a == "--transition-stage" || a == "--hill-stage" || a == "--tree-stage" || a == "--tree-study" || a == "--tree-age" || a == "--tree-season" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
+        else if (a == "--garage-stage" || a == "--vehicle-stage" || a == "--transition-stage" || a == "--hill-stage" || a == "--tree-stage" || a == "--tree-study" || a == "--tree-age" || a == "--tree-season" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
                  a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time" || a == "--render-scale") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
@@ -175,6 +175,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 ok=o.treeStudy=="portraits" || o.treeStudy=="shadows" || o.treeStudy=="distance" || o.treeStudy=="forest" || o.treeStudy=="close" || o.treeStudy=="grass";
             }
             else if (a == "--tree-stage") o.treeStage = v;
+            else if (a == "--garage-stage") o.hillStage = v, o.garage = true;
             else if (a == "--vehicle-stage") o.hillStage = v, o.vehicles = true;
             else if (a == "--hill-stage" || a == "--transition-stage") o.hillStage = v, o.transitions = a == "--transition-stage";
             else if (a == "--shot") o.shot = v;

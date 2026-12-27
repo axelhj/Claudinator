@@ -1,47 +1,14 @@
 #pragma once
-#include "gen/shapes.hpp"
-#include "mesh.hpp"
-#include <numbers>
-#include <cmath>
+#include "gen/sport_bike.hpp"
 
 namespace gen::study {
-
-constexpr Surface steel{Material::Aluminum,{.82f,.81f,.78f}}, dark{Material::TrimPaint,{.054f,.062f,.072f}};
-constexpr Surface tire{Material::Rubber,{.13f,.13f,.14f}}, stop{Material::Lamp,{1.14f,.014f,.009f}};
-constexpr Surface white{Material::Lamp,{1.03f,1.12f,1.17f}}, gold{Material::TrimPaint,{.83f,.52f,.18f}};
-constexpr float pi = std::numbers::pi_v<float>;
-
-inline void axle(Out& out, glm::vec3 hub, float radius, float width, Surface material) {
-    const auto start=out.size();
-    tube(out,{{-width,0,radius,radius},{width,0,radius,radius}},material,24);
-    for (auto k=start;k<out.size();++k) {
-        auto& v=out[k];
-        v.pos=hub+glm::vec3(v.pos.z,v.pos.y,-v.pos.x);
-        v.normal={v.normal.z,v.normal.y,-v.normal.x};
-    }
-}
-
-inline void hoop(Out& out, glm::vec3 hub, float radius, float thickness, Surface finish,
-                 float from=0.f, float arc=2*pi) {
-    const auto point = [&](int i,int j) {
-        const float a=from+arc*i/36.f, b=2*pi*j/10.f;
-        const glm::vec3 r(0,std::cos(a),std::sin(a));
-        const auto n=r*std::cos(b)+glm::vec3(std::sin(b),0,0);
-        return Vertex{hub+radius*r+thickness*n,n,{float(i)/36,float(j)/10},finish.tint,std::uint32_t(finish.material),0};
-    };
-    for (int i=0;i<36;++i) for (int j=0;j<10;++j) {
-        const auto a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
-        out.insert(out.end(),{a,b,c,a,c,d});
-    }
-}
-
 // Four independent silhouettes on two wheelbases. These are review meshes only.
 inline Out motorcycle(int version) {
-    const bool cafe=version==0, cruiser=version==1, race=version==2, trail=version==3;
+    const bool cafe=version==0, cruiser=version==1, race=version==2||version>=4, trail=version==3;
     const bool classic=cafe||cruiser;
     const float rake=cruiser?.87f:trail?.785f:.72f;
     const auto paint=Surface{Material::CarPaint,cafe?glm::vec3(.07f,.32f,.25f):cruiser?glm::vec3(.48f,.085f,.035f):
-                             race?glm::vec3(.83f,.072f,.043f):glm::vec3(.91f,.56f,.075f)};
+                             version==5?glm::vec3(.11f,.27f,.345f):race?glm::vec3(.77f,.043f,.018f):glm::vec3(.91f,.56f,.075f)};
     const Surface saddle{Material::Cloth,classic?glm::vec3(.34f,.15f,.073f):glm::vec3(.09f,.1f,.12f)};
     const auto trim=classic?steel:dark;
     Out out;
@@ -90,6 +57,10 @@ inline Out motorcycle(int version) {
                 bar({x,.74f,-.62f},{x,.39f,.02f},.036f,dark);
             }
         }
+    }
+    if (version>=4) {
+        sportBody(out,version==5);
+        return out;
     }
     const float seat=cruiser?.663f:trail?.91f:.795f;
     tube(out,{{-.81f,.833f,.046f,.044f},{-.58f,.817f,.173f,.086f},{-.33f,seat,.179f,.05f},

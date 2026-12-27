@@ -83,6 +83,40 @@ def vehicle():
     return 'V1','Design garage',scenes
 
 
+def garage():
+    scenes=[]
+    for i,(title,labels,note) in enumerate([
+            ('Hatchback',['Original','Sloping hatch','Upright hatch'],
+             'Compare the height of the doors and side glass. B is in traffic.'),
+            ('Coupé',['Original','Ember with boot','Shorter rear glass'],
+             'B pairs the lower roof with a separate boot. Check the rear quarter and side profile.'),
+            ('Saetta V8',['500 hp • mid-engine'],'Check the front splitter, side intakes and vented engine cover.'),
+            ('Meridian',['Executive fastback'],'Check the production version of your V1 fastback choice.'),
+            ('Grove',['Crossover'],'Check the higher doors and shorter glass.'),
+            ('Ochre',['Family estate'],'Check the light roof and round lamps on the production wagon.'),
+            ('Modern bikes',['Full fairing','Street bike'],'Both are new styling studies. Pick one, both or neither.'),
+            ('Copper',['Cruiser'],'This is your V1 cruiser choice. All bikes are still design studies.')]):
+        angles=['Front quarter','Profile','Rear quarter']
+        views=[dict(label=angles[k],shots=[[f'final/{i}-{j}-{k}'] for j in range(len(labels))])
+               for k in ([1,2,0] if i<2 else [0,1,2])]
+        scenes.append(dict(title=title,labels=labels,views=views,study=len(labels)>1,
+                           note=note+' Switch angles above. Click any frame to enlarge it.'))
+    for stem,names,group,note in [
+            ('flight',['Propeller plane','Jet'],'Pilot view',
+             'Check the nose and the sides of the console. The propeller is stationary for this shot.'),
+            ('glass',['Hatchback glass','Coupé glass','Saetta glass'],'Driver view',
+             'Check the seal along the windscreen, the dashboard and the pillars.'),
+            ('river',['Fishing boat','Cargo launch','Rowboat'],'River traffic',
+             'Switch between the whole boat and a close view of the crew. Check the hands and seating.')]:
+        for i,title in enumerate(names):
+            n=i+3 if stem=='glass' else i
+            views=[dict(label=group,shots=[[f'final/{stem}-{n}']])]
+            if stem=='river':
+                views.append(dict(label='Crew',shots=[[f'final/crew-{n}']]))
+            scenes.append(dict(title=title,labels=[title],views=views,note=note))
+    return 'V2','Garage and cockpit review',scenes
+
+
 def write(folder, code, name, scenes):
     records = {}
     for file in sorted(folder.rglob('frames.csv')):
@@ -127,4 +161,4 @@ def write(folder, code, name, scenes):
 
 
 if __name__ == '__main__':
-    write(Path(sys.argv[2]), *{'transition':transition, 'surface':surface, 'vehicle':vehicle}[sys.argv[1]]())
+    write(Path(sys.argv[2]), *{'transition':transition, 'surface':surface, 'vehicle':vehicle, 'garage':garage}[sys.argv[1]]())

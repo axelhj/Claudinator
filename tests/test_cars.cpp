@@ -50,7 +50,7 @@ TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
-                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi}) {
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < 2; ++lod) {                  
@@ -75,7 +75,7 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
 
 TEST_CASE("car interiors: near by behind see-through glass, inside the body; the eye in the cabin") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
-                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi}) {
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta}) {
         CAPTURE(int(m));
         const auto count = [](const std::vector<Vertex>& v, Material mat) {
             return std::count_if(v.begin(), v.end(), [&](const Vertex& x) { return x.material == std::uint32_t(mat); });
@@ -355,7 +355,7 @@ TEST_CASE("appearance studies have finite geometry, wheel contact and different 
         }
         CHECK(std::abs(bottom)<.02f);
     };
-    for (int i=0;i<4;++i) {
+    for (int i=0;i<6;++i) {
         CAPTURE(i);
         const auto v=gen::study::motorcycle(i);
         check(v);
@@ -371,4 +371,24 @@ TEST_CASE("appearance studies have finite geometry, wheel contact and different 
         })>300);
         mesh_checks::checkValid(v,.28f);
     }
+}
+
+TEST_CASE("Saetta spawning is opt-in for coastal traffic and large private villa drives") {
+    Rng r(42);
+    int seen=0;
+    for (int i=0;i<1000;++i) {
+        CHECK(gen::pickModel(r,false)!=Model::Saetta);
+        seen+=gen::pickModel(r,false,.035f)==Model::Saetta;
+    }
+    CHECK(seen>0);
+    CHECK(gen::coastalTraffic(350));
+    CHECK_FALSE(gen::coastalTraffic(1200));
+    gen::Placement home;
+    home.type=gen::BuildingType::Villa;
+    home.lot={{-18,-18},{18,18}};
+    CHECK_FALSE(gen::estateDrive(home));
+    home.drive.width=2;
+    CHECK(gen::estateDrive(home));
+    home.type=gen::BuildingType::Warehouse;
+    CHECK_FALSE(gen::estateDrive(home));
 }
