@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town · A year by the lake</title>
+<style>
+:root {color-scheme:dark; --paper:#f0f3ec; --green:#b0d7b3; --mute:#b5c3c4; --rule:#364449}
+* {box-sizing:border-box}
+body {margin:0; color:var(--paper); background:#101a1f; font:15px/1.45 system-ui,sans-serif}
+main {max-width:1328px; padding:24px; margin:auto}
+header,nav,footer,.row {display:flex; align-items:center; flex-wrap:wrap; gap:9px}
+header,footer,.row {justify-content:space-between}
+header {padding-bottom:14px; border-bottom:1px solid var(--rule)}
+b,small {font:600 11px/1.3 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.13em; color:var(--green)}
+small {color:var(--mute)}
+h1 {margin:18px 0 16px; font:400 clamp(24px,3.8vw,48px)/1.08 Georgia,serif; letter-spacing:-.025em}
+button {border:1px solid var(--rule); border-radius:20px; font:inherit; font-size:14px;
+ background:#17252b; color:var(--paper); padding:7px 14px; cursor:pointer}
+button:hover {border-color:var(--green)}
+button[aria-pressed=true] {color:#142221; background:var(--green); border-color:var(--green)}
+nav button {border:none; background:none; padding:6px 12px}
+button:focus-visible, input:focus-visible {outline:3px solid #ffc568; outline-offset:3px}
+#stage {position:relative; isolation:isolate; overflow:hidden; background:#0b1318;
+ aspect-ratio:16/9; width:100%; margin-top:10px; border-radius:6px; --split:50%}
+#stage img {position:absolute; width:100%; height:100%; object-fit:contain; pointer-events:none}
+#past {clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+input {position:absolute; left:0; top:0; width:100%; height:100%; margin:0; cursor:ew-resize; opacity:0}
+#stage:has(input:focus-visible) {outline:2px solid #ffc568}
+#divider {left:var(--split); position:absolute; width:2px; top:0; bottom:0; background:#fff; pointer-events:none}
+#divider::after {content:"‹  ›"; white-space:pre; font:600 21px/38px system-ui; text-align:center;
+ position:absolute; left:-18px; top:47%; width:38px; border-radius:50%; color:#122; background:white}
+.tag {position:absolute; bottom:12px; padding:5px 12px; background:#0c1a21da; border-radius:5px; font-size:13px}
+#left {left:12px}
+#right {right:12px}
+#toggle {color:var(--green)}
+#toggle[aria-pressed=true] {color:#112524}
+#choices {margin-bottom:4px}
+p,footer {color:var(--mute)}
+footer {border-top:1px solid var(--rule); font-size:13px; padding-top:14px}
+kbd {font:inherit; font-weight:600; color:var(--paper)}
+code {font:12px/1.55 ui-monospace,monospace}
+@media (max-width:760px){main{padding:14px}nav{gap:2px}button{padding:6px 10px}#toggle{margin-bottom:4px}}
+</style>
+<main>
+<header><b>Town &nbsp; / &nbsp; A year by the lake</b><nav aria-label="Scenes"></nav></header>
+<div class="row"><h1></h1><small>Vulkan &nbsp; / &nbsp; Seed 42</small></div>
+<div class="row">
+<div class="row" id="choices" role="group" aria-label="Views"></div>
+<button id="toggle" type="button" aria-pressed="false">Compare</button>
+</div>
+<div id="stage">
+<img id="now" alt="">
+<div id="split" hidden>
+<img id="past" alt="">
+<span id="divider"></span><span id="left" class="tag"></span><span id="right" class="tag"></span>
+<input id="slider" type="range" min="0" max="100" value="50" aria-label="Reveal comparison">
+</div>
+</div>
+<p id="caption" aria-live="polite"></p>
+<footer><span><kbd>←</kbd> <kbd>→</kbd> switch views &nbsp; · &nbsp; <kbd>C</kbd> compare &nbsp; · &nbsp; <kbd>O</kbd> cycles seasons in the game</span>
+<code></code></footer>
+</main>
+<script>
+const scenes = /*SCENES*/[];
+const el = selector => document.querySelector(selector);
+let scene = 0, index = 0, comparing = false;
+function buttons(container, items, pick) {
+    container.replaceChildren(...items.map((item, i) => {
+        const b = document.createElement('button');
+        b.textContent = item.label;
+        b.onclick = () => pick(i);
+        return b;
+    }));
+}
+function mark(container, active) {
+    [...container.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)));
+}
+function setView(i) {
+    const s = scenes[scene], f = s.frames;
+    index = (i + f.length) % f.length;
+    const frame = f[index], other = f[index === 1 ? 0 : 1];
+    mark(el('#choices'), index);
+    el('#now').src = frame.src;
+    el('#now').alt = s.title + ' · ' + frame.label;
+    el('#split').hidden = !comparing;
+    el('#toggle').hidden = !!s.independent;
+    el('#toggle').setAttribute('aria-pressed', String(comparing));
+    if (comparing) {
+        el('#past').src = other.src;
+        el('#past').alt = s.title + ' · ' + other.label;
+        el('#left').textContent = other.label;
+        el('#right').textContent = frame.label;
+    }
+    el('#caption').textContent = (comparing ? 'Drag the divider. ' : '') + s.caption;
+    el('code').textContent = (frame.args.length === 2 ? '--garage-stage DIR ' : '') + frame.args.join(' ');
+}
+function select(i) {
+    scene = i;
+    comparing = false;
+    mark(el('nav'), i);
+    el('h1').textContent = scenes[i].title;
+    buttons(el('#choices'), scenes[i].frames, setView);
+    setView(0);
+}
+function toggle() {
+    if (scenes[scene].independent) return;
+    comparing = !comparing;
+    setView(index);
+}
+el('#slider').oninput = e => el('#stage').style.setProperty('--split', e.target.value + '%');
+el('#toggle').onclick = toggle;
+window.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key.toLowerCase() === 'c') toggle();
+    if (e.target === el('#slider')) return;
+    if (e.key === 'ArrowLeft') setView(index - 1);
+    if (e.key === 'ArrowRight') setView(index + 1);
+});
+buttons(el('nav'), scenes, select);
+select(0);
+</script>
+</html>

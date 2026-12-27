@@ -21,6 +21,22 @@ Cars and boats travel with you and stop. Aircraft arrive in level flight.
 On foot or by car, a click on open water seeks dry land. A bridge remains a valid
 destination. Travelling from a train leaves you on foot.
 
+## Seasons and traffic
+
+Press **O** to cycle summer, autumn, winter and spring. Rain can move through
+in any season. Winter keeps its snow cover between showers. Waterways remain
+navigable. For repeatable views use `--tree-season winter` and choose
+`--weather auto`, `clear`, `rain` or `snow`. Clear stops precipitation while
+keeping the seasonal light and ground cover.
+
+Use `--view lake-cottage` for the porch and `--view lake-cottage-high` for
+the shoreline on seed 42. Press **E** near slow traffic to take a car or bike.
+Look for the Saetta V8 in coastal traffic and upscale driveways.
+
+Run `python3 scripts/season_gallery.py --game ./build/release/town` to capture
+the seasons, streets and rider lineup. Open `docs/season-gallery.html` and
+press **C** to compare matching views, then drag the divider.
+
 ## Tech stack
 - Vulkan, SDL3, GLM, ImGui, doctest, Jolt; MSYS2 Clang and
   Ninja
