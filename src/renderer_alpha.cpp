@@ -105,6 +105,12 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
         mesh.vertex, mesh.fragment, std::span(&vk::kPackedBinding, 1), attributes, true, nullptr, vk::Blend::opaque, 2});
     alphaPlant = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
         plant.vertex, plant.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
+    const auto roots = expandIncludes("tree_footprint.frag", load, log);
+    if (!roots) throw std::runtime_error(log);
+    const auto footprint = vk::compileProgram(instanced, *roots, log);
+    if (!footprint) throw std::runtime_error(log);
+    alphaRoots = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
+        footprint.vertex, footprint.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
     const auto compositeVertex = expandIncludes("fullscreen.vert", load, log);
     if (!compositeVertex) throw std::runtime_error(log);
     const auto compositeFragment = expandIncludes("alpha_composite.frag", load, log);

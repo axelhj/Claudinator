@@ -139,18 +139,6 @@ vec3 headlightGlow(vec3 normal, vec3 albedo) {
 }
 #include "tree_shadow.glsl"
 void shadeMain() {
-#ifdef PBR_ALPHA_TARGET
-    gl_FragDepth=gl_FragCoord.z;
-    if (uFadeMode == 6) {
-        fragmentPhase = 2;
-        fragmentAlpha = rootShadow(vWorldPos,vUv,vColor);
-        // Reversed depth keeps the darkest overlapping footprint. Test
-        // occupied geometry with the original quad depth in rootShadow.
-        gl_FragDepth=fragmentAlpha*1.e-9;
-        oColor = vec4(0.,0.,0.,1.);
-        return;
-    }
-#endif
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) {

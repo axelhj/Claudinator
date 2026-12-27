@@ -54,7 +54,12 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
     const float far = trees.farDistance() * vegetationScale;
     uniforms.uNearTreeFade = {near - band, near + band};
     uniforms.uInstanced = 1;
-    (alpha ? alphaPlant : plantPipeline)->bind(commands, appSceneTarget().extent());
+    const vk::GraphicsPipeline* boundPipeline=nullptr;
+    const auto use=[&](const auto& pipeline) {
+        if(boundPipeline==pipeline.get()) return;
+        pipeline->bind(commands,appSceneTarget().extent());
+        boundPipeline=pipeline.get();
+    };
     const auto drawSet = [&](const auto& batches, const auto& geometry, bool outgoing) {
         for (const auto& [key, plant] : batches) {
             const auto offsetToEye = glm::vec3(plant.origin - origin);
@@ -97,6 +102,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uFadeRange = {radius*width,opacity};
                     bindings->bind(commands,uniforms);
                     begin();
+                    use(alphaRoots);
                     ++stats.rootDraws;
                     quad->draw(commands,0,6,size,first);
                 };
@@ -124,6 +130,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     bound = draw;
                 }
                 begin();
+                use(alpha ? alphaPlant : plantPipeline);
                 ++stats.treeDraws;
                 const auto& mesh = *plantModels.at({draw.model,draw.lod}).mesh;
                 mesh.draw(commands,draw.first,draw.indices,count,start);
@@ -222,6 +229,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                         uniforms.uFadeRange = mode ? glm::vec2(edge-16.f,edge+16.f) : glm::vec2(0);
                         bindings->bind(commands, uniforms);
                         begin();
+                        use(alpha ? alphaPlant : plantPipeline);
                         mesh.draw(commands, first, count, group.count, group.first);
                     }
                     if (!alpha) {

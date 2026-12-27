@@ -140,7 +140,7 @@ TEST_CASE("CPU draw members match the Vulkan shader's std140 offsets") {
 TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
     struct Files { const char* vertex; const char* fragment; };
     constexpr Files programs[] = {
-        {"pbr.vert", "pbr.frag"}, {"tile_bounds.vert", "tile_bounds.frag"},
+        {"pbr.vert", "pbr.frag"}, {"pbr.vert", "tree_footprint.frag"}, {"tile_bounds.vert", "tile_bounds.frag"},
         {"pbr.vert", "tile_bounds.frag"}, {"fullscreen.vert", "alpha_composite.frag"},
         {"pbr.vert", "pbr_solid.frag"}, {"pbr.vert", "pbr_depth.frag"},
         {"fullscreen.vert", "sky.frag"}, {"fullscreen.vert", "clouds.frag"},

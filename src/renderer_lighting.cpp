@@ -22,6 +22,7 @@ Renderer::Backend::~Backend() {
     skinPipeline.reset();
     skinShadowPipeline.reset();
     alphaComposite.reset();
+    alphaRoots.reset();
     alphaPlant.reset();
     alphaMesh.reset();
     if (alphaPipelineLayout) vkDestroyPipelineLayout(shadowDevice, alphaPipelineLayout, nullptr);
