@@ -38,6 +38,14 @@ struct MetroPark {
     glm::dvec2 radius;
     std::size_t metro;
     std::vector<glm::dvec2> promenade{};
+    std::optional<glm::dvec2> pitch{};
+    static constexpr glm::dvec2 pitchHalf{24., 14.};
+    bool onPitch(glm::dvec2 p, double room = 0.) const {
+        if (!pitch) return false;
+        const auto d = p - *pitch;
+        return std::abs(glm::dot(d, along)) <= pitchHalf.x + room &&
+               std::abs(glm::dot(d, glm::dvec2(-along.y, along.x))) <= pitchHalf.y + room;
+    }
     float coverage(glm::dvec2 p) const;
 };
 

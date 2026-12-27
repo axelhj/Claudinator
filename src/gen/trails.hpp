@@ -82,6 +82,38 @@ inline void addTrails(std::vector<Vertex>& out, const town::Plan& plan, grid::Ce
     if (!park) return;
     constexpr int steps = 400;
     const glm::dvec2 side(-park->along.y, park->along.x);
+    if (park->pitch && park->onPitch(origin + grid::kCellSize * .5, grid::kCellSize * .71)) {
+        const auto centre = *park->pitch - origin;
+        const auto half = town::MetroPark::pitchHalf;
+        const auto strip = [&](glm::dvec2 a, glm::dvec2 b, double width, bool grass = false, float tone = 1.f) {
+            const auto v = glm::normalize(b - a);
+            const auto n = glm::dvec2(-v.y, v.x) * width;
+            const auto local = [&](glm::dvec2 q) { return centre + q.x * park->along + q.y * side; };
+            drape::polygon(out, surface, {local(a-n), local(b-n), local(b+n), local(a+n)},
+                grass ? .009 : .034, [&](glm::dvec2 q, double y, glm::vec3 normal) {
+                    return Vertex{{float(q.x), float(y), float(q.y)}, normal, {0,0},
+                        grass ? glm::vec3(.83f,1.14f,.95f)*tone : glm::vec3(1.35f),
+                        std::uint32_t(grass ? Material::Ground : Material::TrimPaint), 0};
+                });
+        };
+        for (int i = -7; i < 7; ++i)
+            strip({std::max(-half.x-2., i*4.),0}, {std::min(half.x+2., i*4.+4.),0},
+                  half.y + 2., true, (i & 1) ? 1.18f : .89f);
+        for (double s : {-1.,1.}) {
+            const double x = s*half.x, y = s*half.y;
+            strip({x,-half.y}, {x,half.y}, .085);
+            strip({-half.x,y}, {half.x,y}, .085);
+            strip({x,-7}, {x-6*s,-7}, .08);
+            strip({x,7}, {x-6*s,7}, .08);
+            strip({x-6*s,-7}, {x-6*s,7}, .08);
+        }
+        strip({0,-half.y}, {0,half.y}, .085);
+        const auto circle = [](int i) {
+            const double a = i * std::numbers::pi / 16.;
+            return 4.5 * glm::dvec2(std::cos(a), std::sin(a));
+        };
+        for (int i = 0; i < 32; ++i) strip(circle(i), circle(i+1), .08);
+    }
     const auto point = [&](int i) {
         const double a = 2. * std::numbers::pi * i / steps;
         return park->centre - origin + pathRadius(a) *

@@ -175,6 +175,8 @@ void main() {
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }
+        // Grass height varies independently of the tuft footprint.
+        if (grassCard) { pos.y *= scale; scale = 1.; }
         if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));

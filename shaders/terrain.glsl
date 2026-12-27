@@ -212,6 +212,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     grass = mix(grass, aerialPark, park * smoothstep(5.0, 40.0, span));
     float bare = (1.-.8*mountain) * smoothstep(0.69, 0.74, 0.4 * n1 + 0.3 * n5 + 0.15 * n2 + 0.15 * n0) * smoothstep(0.45, 0.65, n3) * (1.0 - dune);
     vec3 earth = luma(sA.rgb) * vec3(0.42, 0.34, 0.22) * (0.8 + 0.4 * n0) * mix(1.0, c7, 0.5 * faded);
+    // Replace fading blades with a softly backlit nap. Reuse filtered
+    // world-space tufts and tussocks so the finest pattern dies out first.
+    vec3 toEye = uCameraPos - pos;
+    float nap = smoothstep(31.,49.,length(toEye.xz)) * (1.-smoothstep(2.,11.,noiseSpan))
+              * (1.-smoothstep(.04,.48,abs(paved))) * (1.-smoothstep(.09,.26,slope))
+              * (1.-smoothstep(950.,1150.,h));
+    float graze = 1.-clamp(dot(geomN,normalize(toEye+vec3(0.,.001,0.))),0.,1.);
+    float tips = .46*(tufts-.5) + .47*(n2-.5) + .36*(tussock-.5);
+    grass *= 1. + nap*(tips*(.61+.39*graze) + .13*graze*graze - .058);
     grass = mix(grass, earth, bare * (1.0 - park));
     sandC *= 1.0 + m * (0.05 + 0.06 * faded);
 

@@ -1,4 +1,8 @@
 #include "gen/forest.hpp"
+#include "gen/tree_habitat.hpp"
+#include "gen/trails.hpp"
+#include "gen/grass_style.hpp"
+#include "gen/grass.hpp"
 #include "drainage.hpp"
 #include "metro_land.hpp"
 #include "gen/lake_surface.hpp"
@@ -115,7 +119,7 @@ TEST_CASE("ancient trees: now and then one very tall tree, alone on gentle open 
             const gen::Instances in = gen::plantCell(plan, {cx, cz}, 1);
             for (const gen::InstanceGroup& g : in.groups)
                 for (std::uint32_t i = g.first; i < g.first + g.count; ++i) {
-                    if (in.data[i].scale < 2.3f) continue;
+                    if (g.model > gen::Model::LiveOakB || in.data[i].scale < 2.3f) continue;
                     ++found;
                     const glm::dvec2 p = o + glm::dvec2(in.data[i].pos.x, in.data[i].pos.z);
                     CHECK(glm::length(p - c) < 0.01);
@@ -183,4 +187,69 @@ TEST_CASE("open-land corridors remain continuous and protect river banks") {
     const auto midpoint = (reach.from.position + reach.to.position) * 0.5;
     const town::Metro remote{0, 100000, midpoint - normal * 1e6, 4000.0, {}, {}};
     CHECK(town::reserveUse(land, remote, midpoint, 0.0, 0.0) == town::ReserveUse::River);
+}
+
+TEST_CASE("streets and gardens share a palette, with conifers concentrated in selected cities") {
+    Rng r(211);
+    int conifers = 0, palms = 0, coastal = 0, pineCity = 0;
+    for (int i = 0; i < 1000; ++i) {
+        const auto m = gen::urbanTree(r, false, false);
+        conifers += gen::isPineModel(m);
+        palms += gen::isPalmModel(m);
+        coastal += gen::isPalmModel(gen::urbanTree(r, false, true));
+        pineCity += gen::isPineModel(gen::urbanTree(r, true, true));
+        CHECK(gen::leafyTree(r) <= gen::Model::LiveOakB);
+    }
+    CHECK(conifers < 50);
+    CHECK(palms > 200);
+    CHECK(coastal > palms + 120);
+    CHECK(pineCity > 600);
+    CHECK(pineCity < 800);
+}
+
+TEST_CASE("grass height and coverage vary without changing the model or card count") {
+    using G = gen::GrassStyle;
+    Rng r(555);
+    CHECK(gen::grassStyle(false, true, false, 1, 0) == G::Park);
+    CHECK(gen::grassStyle(false, false, false, .8f, 0) == G::Dry);
+    CHECK(gen::grassStyle(false, false, false, .2f, .8f) == G::Tall);
+    CHECK(gen::grassStyle(false, false, true, .2f, .8f) == G::Medium);
+    for (auto style : {G::Pitch, G::Park, G::Tall, G::Dry, G::Medium}) {
+        CHECK(gen::grassCoverage(style, 0) > .6f);
+        const auto p = gen::grassPlant(style, r, {1,1,1}, 0);
+        CHECK(gen::plantMesh(p.model,0).size() == 12);
+        if (style == G::Pitch) CHECK(p.scale < .2f);
+        if (style == G::Tall) CHECK(p.scale > 1.7f);
+        if (style == G::Dry) CHECK(p.tint.r > p.tint.g * 1.5f);
+        CHECK(gen::packPlants({p}).groups.front().maxScale >= 1.f);
+    }
+}
+
+TEST_CASE("park pitches have a clear apron, mown grass and no trees" * doctest::test_suite("full")) {
+    const auto& plan = plan42();
+    int sites = 0;
+    for (const auto& park : plan.parks()) if (park.pitch) {
+        const auto c = *park.pitch;
+        CHECK(gen::forestDensity(plan,c) == 0.f);
+        for (double i : {-1.,1.}) for (double j : {-1.,1.}) {
+            const auto corner = c + 26.*i*park.along + 16.*j*glm::dvec2(-park.along.y,park.along.x);
+            CHECK_FALSE(gen::onTrail(&park,corner,5.));
+        }
+        if (++sites != 1) continue;
+        const auto cell = grid::cellAt(c.x,c.y);
+        const auto origin = grid::cellOrigin(cell);
+        const auto plants = gen::plantCell(plan, cell, 0);
+        int tufts = 0;
+        for (const auto& group : plants.groups)
+            for (auto i = group.first; i < group.first + group.count; ++i) {
+                const auto& p = plants.data[i];
+                if (!park.onPitch(origin + glm::dvec2(p.pos.x,p.pos.z))) continue;
+                CHECK(gen::isGrass(group.model));
+                CHECK(p.scale < .2f);
+                ++tufts;
+            }
+        CHECK(tufts > 400);
+    }
+    MESSAGE(sites << " marked pitches");
+    CHECK(sites > 0);
 }

@@ -111,7 +111,7 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
         const float turn = angle + float(card) * r.uniform(1.25f, 1.87f);
         const glm::vec3 axis(std::cos(turn), 0, std::sin(turn));
         const glm::vec3 offset(r.uniform(-.13f, .13f), -.045f, r.uniform(-.13f, .13f));
-        const auto side = axis * r.uniform(.44f, .66f);
+        const auto side = axis * r.uniform(.52f, .76f);
         const glm::vec3 tip = offset + glm::vec3(0, h * r.uniform(.9f, 1.14f), 0) +
             glm::vec3(-axis.z, 0, axis.x) * r.uniform(.03f, .12f);
         const Brush brush{Material::Leaves, {1.47f, 1.40f, 1.30f},

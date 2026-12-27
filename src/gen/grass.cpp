@@ -1,5 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/grass_style.hpp"
+#include "terrain_outer.hpp"
 #include "gen/river_surface.hpp"
 #include "gen/city_ground.hpp"
 
@@ -74,6 +76,8 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (std::any_of(tracks.begin(), tracks.end(), [&](const auto& segment) {
                     return town::segmentDistance(p, segment.first, segment.second) < reach + town::kTrackHalf + kGrassPitch * 0.6;
                 })) m |= 4;
+            if (city.parkPlot(p) || (trail && trail->coverage(p) > .48f)) { m |= 8; continue; }
+            if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0) m |= 16;
             if (!plan.farmland(p, false)) continue;
             const town::Farm f = plan.farmAt(p);
             const auto field = f.fieldOf(p);
@@ -82,6 +86,13 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 
     const std::uint64_t seed = plan.seed();
     const int n = 320;
+    // The slow moisture field is shared by adjacent tufts, including across chunk seams.
+    std::array<float, (kBlocks + 1) * (kBlocks + 1)> wet{};
+    const auto at = [&](int x, int z) -> float& { return wet[std::size_t(z * (kBlocks + 1) + x)]; };
+    for (int j = 0; j <= kBlocks; ++j) for (int i = 0; i <= kBlocks; ++i) {
+        const auto p = origin + glm::dvec2(i, j) * block;
+        at(i,j) = float(noise::fbm(seed + 0x6B, p / 88., 2) + .75 * terrain::outer::province(seed, p));
+    }
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
@@ -97,11 +108,12 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (slope > 0.32f || y < 3.4f || y >= terrain::kAlpineGrassLimit) continue;
                                                  
             const double patch = noise::fbm(seed + 0x6A, p / 23.0, 2);
-            const float meadow = float(noise::fbm(seed + 0x6B, p / 88.0, 2));
+            const glm::ivec2 k(q / block);
+            const glm::vec2 t(glm::fract(q / block));
+            const float meadow = glm::mix(glm::mix(at(k.x,k.y), at(k.x+1,k.y), t.x),
+                                          glm::mix(at(k.x,k.y+1), at(k.x+1,k.y+1), t.x), t.y);
             const float worn = (m & 2) != 0 ? 0.12f : 0.0f;
             const float clumps = float(noise::gradient(seed + 0x6C, p / 4.5));
-            if (r.uniform() > std::clamp(.53f + .27f * clumps + float(.23 * patch) + .1f * meadow - worn, .16f, .79f))
-                continue;
             if ((m & 2) != 0) {
                 bool clear = true;
                 for (const town::Road* road : roads)
@@ -125,7 +137,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (inside) continue;
             const auto river = island.watershed().sample(p);
             const float damp = river ? riverMoisture(*river, y) : 0.0f;
-            if (river && m == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 8.0 &&
+            if (river && (m & 15) == 1 && river->signedBankDistance >= 0.0 && river->signedBankDistance < 8.0 &&
                 damp > 0.65f && r.chance(std::clamp(float(patch) * 1.6f - 0.03f, 0.0f, 0.63f))) {
                 out.push_back({Model::Reeds, {f.x, y, f.y}, r.uniform(0.0f, 2.0f * kPi),
                                r.uniform(0.85f, 1.35f), {1.0f, 1.0f, 1.0f}});
@@ -134,10 +146,11 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (river && river->signedBankDistance < 6. && damp > .72f && patch < .43) continue;
             const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
-            out.push_back({r.chance(0.5f) ? Model::GrassA : Model::GrassB, {f.x, y, f.y},
-                           r.uniform(0.0f, 2.0f * kPi), r.uniform(0.72f, 1.4f) * (1.15f - 0.38f * dry - worn),
-                           glm::mix(glm::vec3(0.83f, 1.05f, 0.73f), glm::vec3(1.27f, 1.08f, 0.76f), dry) *
-                               r.uniform(0.9f, 1.1f)});
+            const bool pitch = trail && trail->onPitch(p, 2.);
+            const auto style = grassStyle(pitch, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
+            if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn))) continue;
+            const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
+            out.push_back(grassPlant(style, r, {f.x, y, f.y}, clumps, stripe));
         }
 }
 

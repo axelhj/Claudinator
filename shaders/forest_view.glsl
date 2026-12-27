@@ -26,8 +26,8 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     float path = inversesqrt(.055 + .945*down*down);
     // Coarse estimate of the generator's lowland and upland pine fractions.
     // Reuse the terrain's filtered 70 m stand noise and the two crown scales.
-    float pine = clamp(.20 + .32*smoothstep(65.,130.,pos.y)
-                     + .36*smoothstep(100.,600.,pos.y) + .64*(stand-.5), .04, .94);
+    float pine = clamp(.14 + .55*smoothstep(60.,120.,pos.y)
+                     + .24*smoothstep(100.,260.,pos.y) + .64*(stand-.5), .04, .94);
     float age = uPineTone.w;
     float deciduous = mix(.38,1.,smoothstep(.71,1.,uForestTone.a));
     float size = mix(deciduous, .85, pine) * age;

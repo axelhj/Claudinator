@@ -1,6 +1,7 @@
 #include "gen/trails.hpp"
 #include "gen/park_trees.hpp"
 #include "gen/forest.hpp"
+#include "gen/grass_style.hpp"
 
 #include "gen/city_ground.hpp"
 #include "gen/river_surface.hpp"
@@ -23,34 +24,24 @@ Model pick(Rng& r, Model first, int count) { return Model(int(first) + int(r.bel
                                                                                 
 Model forestTree(const town::Plan& plan, glm::dvec2 p, double height, Rng& r) {
     const terrain::Island& island = plan.island();
-    const double shore = island.shore(p);
-    if (shore < 220.0 && height < 12.0) {
-        const float u = r.uniform();
-        return u < 0.55f ? pick(r, Model::PalmA, 3) : u < 0.85f ? pick(r, Model::LiveOakA, 2)
-                                                                : pick(r, Model::BroadleafA, 3);
-    }
-    const double mountain = island.sample(p).weight[std::size_t(terrain::Landscape::Mountains)];
+    if (plan.metro().district(p) != town::District::Rural || plan.region(p).hood >= 0)
+        return townTree(r, plan, p);
+    const auto reserve = plan.metro().reserveAt(town::layoutAt(p));
+    if (reserve == town::ReserveUse::Fields || (height < 130. && plan.land(p).cultivation > .32))
+        return leafyTree(r);
     const float damp = riverMoisture(island.watershed(), p, height);
-    if (height > 90.0 || mountain > 0.5) {
-        const float conifers = 0.50f + 0.38f * glm::smoothstep(100.0f, 600.0f, float(height)) - 0.44f * damp;
-        return r.chance(conifers) ? pick(r, Model::PineA, 3) : pick(r, Model::BroadleafA, 3);
-    }
-                                                                                     
-    const double n = noise::fbm(rng::hash(plan.seed(), 0xF0E5), p / 350.0, 2);
-    const float pine = float(std::clamp(0.2 + n - 0.36 * damp, 0.05, 0.7));
-    const float oak = float(std::clamp(0.15 - n + 0.20 * damp, 0.05, 0.4));
-    const float u = r.uniform();
-    return u < pine ? pick(r, Model::PineA, 3) : u < pine + oak ? pick(r, Model::LiveOakA, 2)
-                                                                : pick(r, Model::BroadleafA, 3);
+    const double mountain = island.sample(p).weight[std::size_t(terrain::Landscape::Mountains)];
+    const float upland = glm::smoothstep(65.f, 245.f, float(height));
+    const bool wild = reserve == town::ReserveUse::Woodland || mountain > .45 || height > 90.;
+    const float pine = wild ? .73f + .23f * upland - .36f * damp : .13f * (1.f - damp);
+    return r.chance(pine) ? pick(r, Model::PineA, 3) : leafyTree(r);
 }
 
-                                                                                              
-                                                             
 struct Stand {
     Model lead;
     float age;                     
 };
-constexpr double kStand = 70.0;      
+constexpr double kStand = 104.0;
 
 double lakeBank(const town::Plan& plan, glm::dvec2 p, double height) {
     const auto& lake = plan.lake();
@@ -65,7 +56,8 @@ double lakeBank(const town::Plan& plan, glm::dvec2 p, double height) {
            (1.0 - glm::smoothstep(23.0, 70.0, rise));
 }
 
-Stand standAt(const town::Plan& plan, glm::dvec2 p) {
+using Stands = std::unordered_map<std::uint64_t, Stand>;
+Stand standAt(Stands& stands, const town::Plan& plan, glm::dvec2 p) {
     const glm::ivec2 g(glm::floor(p / kStand));
     double best = 1e18;
     glm::ivec2 pick = g;
@@ -77,9 +69,11 @@ Stand standAt(const town::Plan& plan, glm::dvec2 p) {
             const glm::dvec2 c = (glm::dvec2(q) + glm::dvec2(j.uniform(0.15f, 0.85f), j.uniform(0.15f, 0.85f))) * kStand;
             if (const double d = glm::length(c - p); d < best) best = d, pick = q, centre = c;
         }
+    const auto key = grid::pack(pick.x, pick.y);
+    if (const auto it = stands.find(key); it != stands.end()) return it->second;
     Rng r(rng::hash(plan.seed(), 0x57B, pick.x, pick.y));
     const Model lead = forestTree(plan, centre, plan.island().ground(centre), r);
-    return {lead, r.uniform()};
+    return stands.emplace(key, Stand{lead, r.uniform()}).first->second;
 }
 
 }              
@@ -92,7 +86,9 @@ glm::vec3 regionalTint(const town::Plan& plan, glm::dvec2 p) {
 
 float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     const auto district = plan.metro().district(p);
-    const float park = plan.parkCoverage(p);
+    const auto* garden = plan.metroPark(town::layoutAt(p));
+    if (garden && garden->onPitch(p, 7.)) return 0.f;
+    const float park = garden ? garden->coverage(p) : 0.f;
     const bool outskirts = district == town::District::Suburb || district == town::District::Upscale ||
                            district == town::District::Industrial;
     if (park <= 0.0f && !outskirts && district != town::District::Rural) return 0.0f;
@@ -106,7 +102,7 @@ float forestDensity(const town::Plan& plan, glm::dvec2 p) {
     if (h < 2.5 || plan.waterReserved(p)) return 0.0f;
     const double bank = std::max(lakeBank(plan, p, h),
                                  1.0 * riverMoisture(island.watershed(), p, h));
-    const double treeline = 1.0 - glm::smoothstep(440.0, 670.0, h);
+    const double treeline = 1.0 - glm::smoothstep(540.0, 810.0, h);
     if (h >= terrain::kAlpineGrassLimit || (treeline <= 0.0 && bank <= 0.0)) return 0.0f;
     if (town::slopeAt(island, p) > 0.8) return 0.0f;           
     const town::Region r = plan.region(p);
@@ -182,15 +178,26 @@ void tintGroundCover(std::vector<Vertex>& vertices, const town::Plan& plan, grid
         return c;
     };
     const auto climate = regionalTint(plan,origin+grid::kCellSize*.5);
-    std::unordered_map<std::uint64_t, float> seen;
+    struct Cover { float heath; glm::vec3 litter; };
+    std::unordered_map<std::uint64_t, Cover> seen;
+    const auto* park = plan.metroPark(town::layoutAt(origin + grid::kCellSize * .5));
     for (Vertex& v : vertices) {
         if (v.material != std::uint32_t(Material::Ground)) continue;
         const glm::dvec2 local(v.pos.x, v.pos.z), p = origin + local;
         if (heath) {
             const std::uint64_t key = grid::pack(int(std::lround(p.x * 2.0)), int(std::lround(p.y * 2.0)));
             auto it = seen.find(key);
-            if (it == seen.end()) it = seen.emplace(key, float(plan.land(p).heath)).first;
-            v.color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second);
+            if (it == seen.end()) {
+                Cover data{float(plan.land(p).heath), glm::vec3(1.f)};
+                if (v.uv.y <= 0.f && v.pos.y > 3.4f && v.pos.y < terrain::kAlpineGrassLimit &&
+                    (!park || park->coverage(p) < .48f)) {
+                    const float dry = float(.5 - noise::fbm(plan.seed()+0x6A, p/23., 2)
+                                             - .55 * noise::fbm(plan.seed()+0x6B, p/88., 2));
+                    data.litter = grassLitter(dry - .7f * riverMoisture(plan.island().watershed(), p, v.pos.y));
+                }
+                it = seen.emplace(key, data).first;
+            }
+            v.color *= glm::mix(glm::vec3(1.0f), kHeathTint, it->second.heath) * it->second.litter;
         }
         v.color *= climate * riverbankTint(plan.island().watershed(), p, v.pos.y);
         if (v.uv.y > 0.0f || v.pos.y < 2.5f) continue;
@@ -225,7 +232,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             tracks.emplace_back(track.pts[k-1],track.pts[k]);
     }
     const auto clear = [&](glm::dvec2 p, double room = 3.0) {
-        if (onTrail(park, p, 2.75)) return false;
+        if (onTrail(park, p, 2.75) || (park && park->onPitch(p, room + 3.))) return false;
         for (const auto& [road, id] : roadView.roads)
             for (std::size_t k = 1; k < road->pts.size(); ++k)
                 if (town::segmentDistance(p, road->pts[k - 1], road->pts[k]) < road->halfCorridor() + room)
@@ -241,6 +248,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
         return true;
     };
 
+    Stands stands;
     const int n = int(grid::kCellSize / kForestPitch);
     const glm::ivec2 base = glm::ivec2(cell.x, cell.z) * n;
     for (int j = 0; j < n; ++j)
@@ -252,7 +260,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const glm::dvec2 p = (glm::dvec2(g) + glm::dvec2(r.uniform(0.1f, 0.9f), r.uniform(0.1f, 0.9f))) * kForestPitch;
             const float density = forestDensity(plan, p);
             const auto bush = [&](glm::dvec2 q, Model tree, float scale, float tone) {
-                const bool palmetto = tree >= Model::PalmA && tree <= Model::PineC && r.chance(0.6f);
+                const bool palmetto = isPalmModel(tree) && r.chance(0.6f);
                 const Model b = palmetto ? pick(r, Model::PalmettoA, 2) : pick(r, Model::BushA, 3);
                 out.push_back({b, {float(q.x - origin.x), float(plan.island().ground(q)), float(q.y - origin.y)},
                                r.uniform(0.0f, 2.0f * kPi), scale, glm::vec3(tone)});
@@ -260,12 +268,15 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             if (u > density) {                                                                       
                 if (lod < 2 && density > 0.03f && u < density + 0.39f && clear(p))
                 {
-                    const auto lead=standAt(plan,p).lead;
-                    bush(p,lead,r.uniform(1.f,1.6f),r.uniform(.85f,1.1f));
-                    if (riverMoisture(plan.island().watershed(),p,plan.island().ground(p))>.28f)
-                        for (int k=0;k<4;++k) {
+                    const auto lead=standAt(stands, plan, p).lead;
+                    const bool scrub = (!park || park->coverage(p) < .1f) &&
+                        plan.metro().district(p) == town::District::Rural && plan.region(p).hood < 0 &&
+                        noise::gradient(plan.seed() + 711, p / 33.) > .13;
+                    bush(p, lead, scrub ? r.uniform(1.7f, 2.7f) : r.uniform(1.f, 1.6f), r.uniform(.85f, 1.1f));
+                    if (scrub || riverMoisture(plan.island().watershed(),p,plan.island().ground(p))>.28f)
+                        for (int k=0;k<(scrub ? 2 : 4);++k) {
                             const auto q=p+glm::dvec2(r.uniform(-3.f,3.f),r.uniform(-3.f,3.f));
-                            if (grid::cellAt(q.x,q.y)==cell && !plan.waterReserved(q) && clear(q))
+                            if (grid::cellAt(q.x,q.y)==cell && clear(q) && forestDensity(plan, q) > .02f)
                                 bush(q,lead,r.uniform(.79f,1.55f),r.uniform(.87f,1.12f));
                         }
                 }
@@ -273,8 +284,8 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             }
             if (!clear(p)) continue;
             const double h = plan.island().ground(p);
-            const Stand st = standAt(plan, p);
-            Model m = r.chance(0.8f) ? st.lead : forestTree(plan, p, h, r);
+            const Stand st = standAt(stands, plan, p);
+            Model m = r.chance(.89f) ? st.lead : forestTree(plan, p, h, r);
             if ((m == Model::LiveOakA || m == Model::LiveOakB) &&
                 (plan.region(p).hood >= 0 || plan.metro().district(p) != town::District::Rural) && r.chance(.38f))
                 m = pick(r, Model::BroadleafA, 3);
@@ -283,8 +294,9 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             float scale = glm::mix(0.55f, 1.75f, st.age) * r.uniform(0.75f, 1.16f);
             const auto age = rng::hash(plan.seed(), 0xC208, g.x, g.y);
             const bool garden = park && park->coverage(p) > .6f;
-            if (age % 100 < (garden ? 16u : 4u) && h < 450.) {
-                m = (age & 256) ? Model::GrandHardwood : Model::GrandPine;
+            if (isPineModel(m)) scale *= 1.f + .18f * glm::smoothstep(60.f, 240.f, float(h));
+            if (!isPalmModel(m) && age % 100 < (garden ? 16u : 4u) && h < 570.) {
+                m = matureTree(m);
                 scale = matureScale(m, 28.f + float((age >> 12) % 8));
             }
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));

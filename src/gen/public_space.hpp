@@ -1,4 +1,5 @@
 #pragma once
+#include "gen/tree_habitat.hpp"
 
 #include "gen/square.hpp"
 #include "gen/plants.hpp"
@@ -25,7 +26,7 @@ void plantPublicSpace(Context& c,const town::Plot& p) {
         for (double x=5.;x<h.x-2.;x+=7.) for (double z=5.;z<h.y-2.;z+=7.)
             for (double a : {-1.,1.}) for (double b : {-1.,1.}) {
                 const double u=x*a+r.uniform(-1,1),v=z*b+r.uniform(-1,1);
-                if (r.chance(.76f)) plant(r.chance(.45f) ? Model::PineA : Model::BroadleafC,u,v,.95f);
+                if (r.chance(.76f)) plant(townTree(r, c.plan, p.centre),u,v,.95f);
                 if (c.bushes) plant(Model::BushB,u+1,v+1,1.3f);
             }
     } else if (p.site==Site::Paseo || p.site==Site::Plaza) {
@@ -56,7 +57,7 @@ void avenueGroves(Context& c) {
         if (c.onSquare(p,4.) || !c.clear(p,17.,4.f) || c.plan.waterReserved(p,6.) ||
             c.plan.nearRail(p,8.) || c.plan.onAirfield(p,20.) || c.plan.onHarbour(p,10.) ||
             c.plan.parkCoverage(p)>.1f || c.plan.island().ground(p)<2.) continue;
-        c.put(r.chance(.3f) ? Model::PineC : Model::BroadleafB,p,r,1.12f);
+        c.put(townTree(r, c.plan, p),p,r,1.12f);
     }
 }
 

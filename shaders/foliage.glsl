@@ -141,13 +141,14 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
     for (int k = -1; k <= 1; ++k) {
         float c = col + float(k);
         uint h = foliageHash(seed * 31u + uint(c + 32.0));
-        if (dense && foliageRand(h, 5u) < 0.12) continue;
-        float height = mix(dense ? 0.25 : 0.45, 1.0, foliageRand(h, 1u)) * dome;
+        if (dense && foliageRand(h, 5u) < 0.055) continue;
+        float height = mix(dense ? 0.49 : 0.45, 1.0, foliageRand(h, 1u)) * dome;
         float y = uv.y / height;
         if (y > 1.0) continue;
         float lean = (foliageRand(h, 2u) - 0.5) * 2.0;                       
         float x = uv.x * n - (c + 0.5 + (foliageRand(h, 3u) - 0.5) * 0.6) - lean * y * y;
-        if (abs(x) < 0.42 * (1.0 - y)) best = max(best, (0.75 + 0.4 * foliageRand(h, 4u)) * (0.55 + 0.45 * y));
+        float width = dense ? (.31 + .15*smoothstep(.04,.31,y)) * (1. - y*y) : .42 * (1. - y);
+        if (abs(x) < width) best = max(best, (0.75 + 0.4 * foliageRand(h, 4u)) * (0.55 + 0.45 * y));
     }
     return best;
 }
@@ -204,7 +205,8 @@ float foliageLeaf(uint id, vec2 uv) {
     if (kind == 4u || kind == 11u) {
         if ((seed & 4u) != 0u) uv.x = 1.0 - uv.x;
         vec2 blade = texture(uLeaves, vec3(uv, float(2 + (kind == 11u ? 6 : 4) * kLeafVariants + int(seed & 3u)))).rg;
-        foliageAlpha *= smoothstep(0.12, 0.55, blade.g);
+        float ends = kind == 11u ? smoothstep(0., .14, min(uv.x,1.-uv.x)) : 1.;
+        foliageAlpha *= smoothstep(0.12, 0.55, ends * blade.g);
         return 1.5 * blade.r / max(blade.g, 1e-3);
     }
     if (kind == 5u) {

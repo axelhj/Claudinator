@@ -44,6 +44,14 @@ CityGround::CityGround(const town::Plan& plan, grid::CellCoord cell)
     }
 }
 
+bool CityGround::parkPlot(glm::dvec2 p) const {
+    for (const town::Plot* park : parks_) {
+        const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;
+        if (std::abs(glm::dot(d, park->right())) < h.x && std::abs(glm::dot(d, park->front)) < h.y) return true;
+    }
+    return false;
+}
+
 float CityGround::paved(glm::dvec2 p) const {
     const float park = plan_.parkCoverage(p);
     if (park > 0.99f || plan_.waterReserved(p, 18.0)) return 0.0f;
@@ -56,10 +64,7 @@ float CityGround::paved(glm::dvec2 p) const {
     const town::Region r = plan_.region(p);
     if (!town::cityAt(plan_.hoods(), r, p) && !pavedDistrict(plan_.metro().district(p))) return 0.0f;
     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) return 0.0f;
-    for (const town::Plot* park : parks_) {
-        const glm::dvec2 d = p - park->centre, h = park->size * 0.5 + 0.5;
-        if (std::abs(glm::dot(d, park->right())) < h.x && std::abs(glm::dot(d, park->front)) < h.y) return 0.0f;
-    }
+    if (parkPlot(p)) return 0.f;
     double d = 1e9;
     for (const town::Road* road : streets_)
         for (std::size_t k = 1; k < road->pts.size(); ++k)

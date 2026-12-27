@@ -94,8 +94,8 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     out << "model,lod,angle,count,triangles," << (counter.pipeline ? "invocations" : "samples")
         << ",scene_ms,p90_ms,alpha_ms,shadow_ms\n";
     double t = 0;
-    if (study=="forest" || study=="close")
-        return treeTrials(window,r,path,w,h,study=="forest",floorMesh());
+    if (study=="forest" || study=="close" || study=="grass")
+        return treeTrials(window,r,path,w,h,study,floorMesh());
     auto load = [&](int model, int side, bool mature=false) {
         auto plants = grove(model,side);
         if (mature) for (auto& plant:plants) plant.scale = gen::matureScale(plant.model,30.f);

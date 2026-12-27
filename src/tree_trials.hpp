@@ -1,9 +1,12 @@
 #pragma once
 #include "app_window.hpp"
 #include "gen/vegetation.hpp"
+#include "gen/grass_style.hpp"
+#include "gen/grass.hpp"
 #include "png.hpp"
 #include "renderer.hpp"
 #include "rng.hpp"
+#include "noise.hpp"
 #include <imgui.h>
 #include <filesystem>
 #include <fstream>
@@ -32,7 +35,7 @@ inline gen::Instances stands(pack::Mesh& floor) {
     return gen::packPlants(std::move(plants));
 }
 
-inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::path& path,int w,int h,bool forest,pack::Mesh floor) {
+inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::path& path,int w,int h,const std::string& study,pack::Mesh floor) {
     double now=0;
     std::ofstream out(path/"trial.csv");
     out<<"view,frame,tree_draws,opaque_triangles,scene_ms,alpha_ms\n";
@@ -59,7 +62,32 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
         const auto pixels=readFramePixels(w,h);
         return !pixels.empty() && writeRgbPng((path/(name+".png")).string(),w,h,pixels.data());
     };
-    if (forest) {
+    if (study == "grass") {
+        std::vector<Vertex> ground;
+        addQuad(ground,{128,20,128},{350,0,0},{0,0,-350},{Material::Ground,glm::vec3(1)});
+        for (auto& v : ground) v.uv = {0,0};
+        int index = 0;
+        for (const auto name : {"pitch", "park", "tall", "dry", "medium"}) {
+            const auto style = gen::GrassStyle(index++);
+            std::vector<gen::Plant> plants;
+            for (int j = -65; j < 5; ++j) for (int i = -65; i < 65; ++i) {
+                Rng random(rng::hash(42,0x6A55,i,j));
+                const auto p = glm::dvec2(128.) + gen::kGrassPitch *
+                    (glm::dvec2(i,j) + glm::dvec2(random.uniform(.01f,.99f),random.uniform(.01f,.99f)));
+                const float patch = float(noise::gradient(42 + 0x6C, p/4.5));
+                if (random.chance(gen::grassCoverage(style, .23f*patch)))
+                    plants.push_back(gen::grassPlant(style,random,{float(p.x),20,float(p.y)},patch,int(p.y/4)&1));
+            }
+            for (auto& vertex : ground) vertex.color = gen::grassLitter(style == gen::GrassStyle::Dry ? 1.f : 0.f);
+            floor = pack::indexedCell(ground);
+            load(gen::packPlants(std::move(plants)));
+            Camera c;
+            c.fovY=glm::radians(59.f);
+            c.place({128,21.42,128});
+            c.lookAt({128,20,123.8});
+            if (!record(c,name)) return false;
+        }
+    } else if (study == "forest") {
         load(stands(floor));
         for (int angle : {15,40,75}) {
             Camera c;

@@ -79,18 +79,6 @@ Model gardenBush(Rng& r, float palmetto) {
     return Model(int(Model::BushA) + int(r.below(3)));
 }
 
-Model townTree(Rng& r, double shore, bool garden) {
-    const float u = r.uniform();
-    if (shore < 300.0) {
-        return u < 0.45f ? Model(int(Model::PalmA) + int(r.below(3)))
-               : u < 0.48f ? Model(int(Model::LiveOakA) + int(r.below(2)))
-                           : Model(int(Model::BroadleafA) + int(r.below(3)));
-    }
-    if (garden && u < 0.1f) return Model(int(Model::PineA) + int(r.below(3)));
-    return u < 0.96f ? Model(int(Model::BroadleafA) + int(r.below(3)))
-                     : Model(int(Model::LiveOakA) + int(r.below(2)));
-}
-
 void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
     std::optional<roadparts::Near> near;
     const town::Plan& plan = c.plan;
@@ -106,9 +94,7 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
         Rng avenue(rng::hash(plan.seed(),0xA7E,district.x,district.z));
         const float density = avenue.uniform(.43f,1.76f);
         const double pitch = (pits ? 11.0 : ring ? 16.0 : 17.0) / std::sqrt(density);
-        constexpr std::array species{Model::LiveOakA,Model::PineA,Model::BroadleafC,
-                                                  Model::BroadleafA,Model::PineC,Model::LiveOakB};
-        const Model lead = avenue.pick(species);
+        const Model lead = townTree(avenue, plan, road->pts.front());
         const double off = pits ? road->width * 0.5 + 1.0
                          : ring ? road->halfCorridor() + 1.0
                                 : road->halfCorridor() + 2.4;                      
@@ -127,11 +113,10 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
                     if (ring && plan.region(p).hood < 0) continue;
                     if (glm::length(p - grid::kTownCentre) < town::kPlazaClear) continue;
                     if (!c.clear(p, 7.0, 2.0f, road) || plan.island().ground(p) < kMinPadGround || c.onSquare(p, 2.0)) continue;
-                    Model m = r.chance(.55f) ? lead : townTree(r, plan.island().shore(p), false);
-                    if ((zone == grid::Zone::Office || (pits && town::mediterraneanSun(plan,p)>.5f)) && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
+                    Model m = r.chance(.73f) ? lead : townTree(r, plan, p);
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
-                    const bool mature = rng::hash(plan.seed(), ri, k, step, int(s), 0xBA7) % 8 == 0;
-                    if (mature) m = pits ? Model::GrandPine : Model::GrandHardwood;
+                    const bool mature = !pits && !isPalmModel(m) && rng::hash(plan.seed(), ri, k, step, int(s), 0xBA7) % 8 == 0;
+                    if (mature) m = matureTree(m);
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
                     if (mature) c.out.back().scale = matureScale(m, 27.f + float(step % 7));
                 }
@@ -155,12 +140,11 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
 
 void park(Ctx& c, const town::Plot& plot) {
     const glm::dvec2 h = plot.size * 0.5 - 3.5, right = plot.right();
-    const double shore = c.plan.island().shore(plot.centre);
     Rng t(rng::hash(plot.seed, 0x9A4D));
     for (double y = -h.y; y <= h.y; y += 10.0)
         for (double x = -h.x; x <= h.x; x += 10.0) {
             const glm::dvec2 p = plot.centre + right * (x + t.uniform(-2.5f, 2.5f)) + plot.front * (y + t.uniform(-2.5f, 2.5f));
-            if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, shore, false), p, t, 0.95f);
+            if (t.chance(0.7f) && c.owns(p)) c.put(townTree(t, c.plan, p), p, t, 0.95f);
         }
     if (!c.bushes) return;
     Rng b(rng::hash(plot.seed, 0x9A4B));
@@ -185,7 +169,7 @@ void park(Ctx& c, const town::Plot& plot) {
 void squareTrees(Ctx& c, const town::Plot& plot) {
     const SquareLayout l = squareLayout(plot);
     Rng t(rng::hash(plot.seed, 0x5A7E));
-    const Model m = townTree(t, c.plan.island().shore(plot.centre), false);
+    const Model m = townTree(t, c.plan, plot.centre);
     for (const double y : l.treeY)
         for (const double s : {-1.0, 1.0}) {
             const glm::dvec2 p = onPlot(plot, {s * l.rowX, y});
@@ -228,7 +212,7 @@ void gardens(Ctx& c) {
             const double y = k < 2 ? 1.7 - h.y : t.uniform(float(1.5 - h.y), 1.0f);
             const auto p = at(x, y);
             if (!c.clear(p, 1.6, 2.2f) || !c.clearOfTrees(p, 3.1)) continue;
-            const auto tree = townTree(t, coast, true);
+            const auto tree = townTree(t, plan, p);
             c.put(tree, p, t, k == 0 ? (wooded ? 1.65f : 1.33f) : .93f);
         }
         if (plot.size.x>=84. && plot.size.y>=64.) {
@@ -384,7 +368,8 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     if (const auto* park = plan.metroPark(town::layoutAt(c.origin + grid::kCellSize * .5))) {
         std::erase_if(c.out, [&](const Plant& t) {
-            return t.model <= Model::PalmettoB && onTrail(park, c.origin + glm::dvec2(t.pos.x, t.pos.z), 2.45);
+            const auto p = c.origin + glm::dvec2(t.pos.x, t.pos.z);
+            return t.model <= Model::PalmettoB && (onTrail(park, p, 2.45) || park->onPitch(p, 6.));
         });
     }
     Driveways(plan,cell,nearby).clear(c.out);

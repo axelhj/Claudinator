@@ -204,6 +204,11 @@ inline views::View regionalView(const Game& game, const views::View& view) {
                 best = distance;
             }
     }
+    if (name == "sports-pitch" || name == "grass-park") for (const auto& park : plan.parks()) if (park.pitch) {
+            const auto eye = *park.pitch - park.along * (name == "grass-park" ? 29. : 35.) + glm::dvec2(-park.along.y, park.along.x) * 16.;
+            return {at.name, {float(eye.x), name == "grass-park" ? 1.45f : 42.f, float(eye.y)},
+                    {float(park.pitch->x), 0.f, float(park.pitch->y)}, at.fov};
+        }
     if (const auto parkView = views::metroParkView(at, plan)) return *parkView;
     const auto& metros = plan.metro().metros();
     if ((views::isMegacity(name) || name == "regional-city-street") && !metros.empty()) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "gen/tree_habitat.hpp"
 
 #include "gen/trails.hpp"
 #include "gen/vegetation.hpp"
@@ -21,7 +22,7 @@ void parkTrees(Context& c) {
             const auto p = park->centre + park->along * (i * 23.) + side * (sign * 10.);
             if (!open(p, 5.) || onTrail(park, p, 3.)) continue;
             Rng r(rng::hash(c.plan.seed(), 0x7A11, int(park->centre.x), int(sign), i));
-            const auto m = r.chance(.73f) ? Model::GrandHardwood : Model::GrandPine;
+            const auto m = matureTree(townTree(r, c.plan, p));
             const float scale = matureScale(m, r.uniform(28.f, 34.f));
             const glm::vec2 local(p - c.origin);
             c.out.push_back({m, {local.x, float(land.ground(p)), local.y}, r.uniform(0.f, 6.28f),
@@ -39,7 +40,7 @@ void parkTrees(Context& c) {
         const auto p = path[k] + side * 8.5;
         if (!open(p, 5.) || onTrail(park, p, 3.)) continue;
         Rng r(rng::hash(c.plan.seed(), 0x7A12, int(park->centre.x), k));
-        const auto model = r.chance(.65f) ? Model::GrandHardwood : Model::GrandPine;
+        const auto model = matureTree(townTree(r, c.plan, p));
         const glm::vec2 local(p - c.origin);
         c.out.push_back({model, {local.x, float(land.ground(p)), local.y}, r.uniform(0.f, 6.28f),
                          matureScale(model, r.uniform(22.f, 32.f)), {.92f, 1.03f, .89f}});
