@@ -9,7 +9,7 @@ const float PI = 3.14159265;
                             
 const vec3 kSunDir = normalize(vec3(0.45, 0.8, 0.3));
 const vec3 kSunColor = vec3(1.0, 0.95, 0.85);
-const float kSunIlluminance = 7.0;                                           
+#define kSunIlluminance (7.0 * (1.0 - .78 * uWeather.z))
 
                                                                           
 const float kTurbidity = 3.0;
@@ -64,7 +64,9 @@ vec3 skyRadiance(vec3 dir) {
     vec3 rgb = max(toRgb * XYZ, vec3(0.0));
                                                                            
     float haze = 1.0 - smoothstep(0.0, 0.3, cosTheta);
-    return mix(rgb, vec3(Y), 0.60 * haze);
+    vec3 clearSky = mix(rgb, vec3(Y), 0.60 * haze);
+    vec3 slate = mix(vec3(.82, .88, .97), vec3(.30, .36, .44), sqrt(cosTheta));
+    return mix(clearSky, slate, uWeather.z);
 }
 
                                                                             
@@ -83,12 +85,16 @@ float fogAmount(vec3 camPos, vec3 worldPos) {
     float mean = dy < 1e-4 ? 1.0 - 0.5 * dy : (1.0 - exp(-dy)) / dy;
     float low = kFogDensity * exp(-kFogFalloff * min(camPos.y, worldPos.y)) * mean;
     float high = 7.3e-5 * exp(-max(0.5 * (camPos.y + worldPos.y), 0.0) / 1700.0);
-    float optical = (low + high) * max(dist - 220.0, 0.0);
+    // A passing rain curtain closes in below cloud base. Ease it away
+    // above the cloud deck so a pilot can still see the distant horizon.
+    float storm = max(uWeather.y, uWeather.w);
+    float veil = (uWeather.z * .65 + storm * 2.8) * (1. - smoothstep(1200., 3300., camPos.y));
+    float optical = (low + high) * (1. + veil) * max(dist - mix(220., 42., storm), 0.);
     return 1.0 - exp(-optical);
 }
 
 vec3 fogRadiance(vec3 dir, float distance) {
     const vec3 blue = vec3(0.73, 0.94, 1.26);
     float tint = smoothstep(450.0, 3300.0, distance) * (1.0 - smoothstep(18000.0, 65000.0, distance));
-    return skyRadiance(dir) * mix(vec3(1.0), blue, tint);
+    return skyRadiance(dir) * mix(vec3(1.0), blue, tint * (1. - uWeather.z));
 }

@@ -31,6 +31,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "weather.hpp"
 #include "regions.hpp"
 #include "views.hpp"
 
@@ -61,6 +62,7 @@ struct Options {
     long time = 60;                                                                               
     unsigned renderScale = 0; // Automatic unless --render-scale fixes a percentage.
     gen::TreeLook treeLook{};
+    weather::Mode weatherMode = weather::Mode::Auto;
     unsigned debugOff = 0;                            
                                                                      
     bool carAction() const { return act == "drive" || act == "drive-far" || act == "side" || act == "roadside" || act == "cockpit"; }
@@ -71,7 +73,7 @@ inline constexpr const char* kUsage =
     "usage: town [flags]\n"
     "  --profile-view --shot PATH  measure 180 settled frames at the selected fixed view\n"
     "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
-    "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
+    "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter  --weather auto|clear|rain|snow\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --building-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
     "  --watersheds (with --map, preview drainage on the mainland)\n"
@@ -135,7 +137,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
         else if (a == "--play") o.play = true;
         else if (a == "--lineup") o.lineup = true;
         else if (a == "--no-menu") o.noMenu = true;
-        else if (a == "--building-stage" || a == "--garage-stage" || a == "--vehicle-stage" || a == "--transition-stage" || a == "--hill-stage" || a == "--tree-stage" || a == "--tree-study" || a == "--tree-age" || a == "--tree-season" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
+        else if (a == "--building-stage" || a == "--garage-stage" || a == "--vehicle-stage" || a == "--transition-stage" || a == "--hill-stage" || a == "--tree-stage" || a == "--tree-study" || a == "--tree-age" || a == "--tree-season" || a == "--weather" || a == "--seed" || a == "--view" || a == "--shot" || a == "--act" || a == "--map" ||
                  a == "--showcase" || a == "--frames" || a == "--region" || a == "--off" || a == "--mission" || a == "--time" || a == "--render-scale") {
             if (i + 1 >= argc) return bad("missing value for", argv[i]);
             const char* v = argv[++i];
@@ -171,9 +173,17 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
                 const std::string_view season=v;
                 if (season=="spring") o.treeLook.season=gen::TreeSeason::Spring;
                 else if (season=="summer") o.treeLook.season=gen::TreeSeason::Summer;
-                else if (season=="autumn") o.treeLook.season=gen::TreeSeason::Autumn;
+                else if (season=="autumn" || season=="fall") o.treeLook.season=gen::TreeSeason::Autumn;
                 else if (season=="winter") o.treeLook.season=gen::TreeSeason::Winter;
                 else ok=false;
+            }
+            else if (a == "--weather") {
+                const std::string_view mode = v;
+                if (mode == "auto") o.weatherMode = weather::Mode::Auto;
+                else if (mode == "clear") o.weatherMode = weather::Mode::Clear;
+                else if (mode == "rain") o.weatherMode = weather::Mode::Rain;
+                else if (mode == "snow") o.weatherMode = weather::Mode::Snow;
+                else ok = false;
             }
             else if (a == "--tree-study") {
                 o.treeStudy=v;

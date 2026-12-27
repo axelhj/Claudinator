@@ -4,6 +4,8 @@
                                                         
 #pragma once
 
+#include <glm/vec4.hpp>
+
 #include <algorithm>
 #include <cmath>
 
@@ -30,6 +32,9 @@ struct Light {
     float night = 0.0f;                                     
     float glow = 0.0f;                                                                       
     float clearSun = 0.0f;
+    glm::vec4 weather{}; // Snow cover, rainfall, overcast, snowfall.
+    float precipitationNear = .85f;
+    float precipitationDensity = 1.f;
 };
 
                                                               

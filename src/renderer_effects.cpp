@@ -32,6 +32,15 @@ void Renderer::Backend::initEffects(const ShaderLoader& load) {
         renderPass, bindings->layout(), shaders.vertex, shaders.fragment, std::span(&binding, 1),
         attributes, true, nullptr, vk::Blend::additive
     });
+    const auto wetVertex = expandIncludes("precipitation.vert", load, log);
+    const auto wetFragment = expandIncludes("precipitation.frag", load, log);
+    if (!wetVertex || !wetFragment) throw std::runtime_error(log);
+    const auto wetShaders = vk::compileProgram(*wetVertex, *wetFragment, log);
+    if (!wetShaders) throw std::runtime_error(log);
+    precipitationPipeline = vk::GraphicsPipeline::create(device, {
+        renderPass, bindings->layout(), wetShaders.vertex, wetShaders.fragment, {}, {}, true, nullptr,
+        vk::Blend::premultiplied
+    });
     const auto particleVertex = expandIncludes("particle.vert", load, log);
     const auto particleFragment = expandIncludes("particle.frag", load, log);
     if (!particleVertex || !particleFragment) throw std::runtime_error(log);
@@ -123,4 +132,23 @@ void Renderer::Backend::drawEffects(VkCommandBuffer commands, const glm::mat4& v
         particlePipeline->bind(commands, appSceneTarget().extent());
         vkCmdDraw(commands, 6, particleCount, 0, 0);
     }
+}
+
+void Renderer::Backend::drawPrecipitation(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 right,
+                                           glm::vec3 up, glm::dvec3 eye, double seconds) {
+    const float intensity = (light.weather.y + light.weather.w) * light.precipitationDensity;
+    if (intensity < .002f) return;
+    vk::DrawUniforms u{};
+    u.uViewProj = viewProj;
+    u.uRight = right;
+    u.uUp = up;
+    u.uSceneSize = size;
+    // Keep the particle lattice anchored in world coordinates even kilometres
+    // from the origin. Wrap the camera in double precision before upload.
+    u.uCameraPos = glm::vec3(glm::mod(eye, 36.0));
+    u.uTime = float(std::fmod(seconds, 256.));
+    u.uNearFar = {light.precipitationNear, intensity};
+    precipitationPipeline->bind(commands, appSceneTarget().extent());
+    bindings->bindScene(commands, u);
+    vkCmdDraw(commands, 6, std::uint32_t(std::ceil(18000.f * intensity)), 0, 0);
 }

@@ -16,7 +16,7 @@ T* as(audio::Mixer& m, int id) {
 
 }              
 
-void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, audio::Mixer& m) {
+void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, audio::Mixer& m) {
     if (&game != game_) {
         m.stopAll();
         *this = Sounds();
@@ -67,21 +67,24 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bo
     crashes(cars, dt, m);
     steps(play, m);
     trains(play, camera.pos, m);
-    ambience(game, camera.pos, night, m);
+    ambience(game, camera.pos, night, rain, m);
 }
 
-void Sounds::ambience(const Game& game, glm::vec3 at, bool night, audio::Mixer& m) {
+void Sounds::ambience(const Game& game, glm::vec3 at, bool night, float rain, audio::Mixer& m) {
     if (!m.playing(ambience_[0])) {
         ambience_ = {m.play(std::make_unique<audio::Wind>(seed())), m.play(std::make_unique<audio::Surf>(seed())),
-                     m.play(std::make_unique<audio::Birds>(seed())), m.play(std::make_unique<audio::Hum>(seed()))};
+                     m.play(std::make_unique<audio::Birds>(seed())), m.play(std::make_unique<audio::Hum>(seed())),
+                     m.play(std::make_unique<audio::Rain>(game.seed))};
     }
     if (auto* birds = as<audio::Birds>(m, ambience_[2])) birds->setNight(night);
     const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
     const auto* aircraft = game.play.plane();
     const float speedKph = aircraft ? glm::length(aircraft->velocity()) * 3.6f : 0.0f;
     const float turbulence = glm::smoothstep(1000.0f, 1250.0f, speedKph);
-    const float levels[4] = {l.wind * (1.0f + 2.5f * turbulence), l.surf, l.birds, l.hum};
-    for (std::size_t k = 0; k < 4; ++k)
+    const float levels[] = {l.wind * (1.0f + 2.5f * turbulence), l.surf,
+                            l.birds * (1.f - .92f * rain), l.hum, rain};
+    static_assert(std::size(levels) == std::tuple_size_v<decltype(ambience_)>);
+    for (std::size_t k = 0; k < ambience_.size(); ++k)
         if (auto* a = static_cast<audio::Ambient*>(m.source(ambience_[k]))) a->set(levels[k]);
 }
 

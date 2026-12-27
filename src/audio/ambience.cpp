@@ -40,6 +40,28 @@ void Wind::render(float* out, int n) {
     }
 }
 
+void Rain::render(float* out, int n) {
+    for (int i = 0; i < n; ++i) {
+        const float amount = level();
+        if (amount < .0001f) {
+            out[i] = 0.f;
+            continue;
+        }
+        // Broad wash under individual, short splashes on nearby surfaces.
+        if (--nextDrop_ <= 0) {
+            nextDrop_ = int(noise_.uniform(.006f, .058f) * kRate / (.25f + amount));
+            drop_ = noise_.uniform(.08f, .32f);
+            pitch_ = noise_.uniform(1100.f, 4100.f);
+            decay_ = noise_.uniform(.990f, .997f);
+        }
+        const float broad = mist_(noise(), 5600.f);
+        const float wash = broad - bed_(broad, 320.f);
+        const float patter = patter_(noise(), pitch_) * drop_;
+        drop_ *= decay_;
+        out[i] = amount * (.115f * wash + patter);
+    }
+}
+
 void Surf::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
         if (t_ >= next_) {

@@ -2,11 +2,16 @@
                                                                                               
 layout(BUFFER_SET std140, binding = 7) uniform Daylight {
     vec4 uDaylight;
+    vec4 uWeather; // snow cover, rainfall, overcast, snowfall
 };
 
                                                                                              
                                                                                            
 vec3 nightLight(vec3 c) {
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    return mix(c, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * uDaylight.x;
+    // Cool the skylight and soften colour in the storm. This same grade
+    // reaches distant terrain, tree impostors, water and near geometry.
+    vec3 dull = mix(c, vec3(lum), .23) * vec3(.67, .74, .82);
+    vec3 sky = mix(c, dull, uWeather.z);
+    return mix(sky, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * uDaylight.x;
 }

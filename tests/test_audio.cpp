@@ -290,6 +290,19 @@ TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal 
     CHECK(rmsOf(take(slide, 4800)) > 0.05f);
 }
 
+TEST_CASE("ambience: rain ramps up and fades to silence under cover") {
+    audio::Rain a(42), b(42);
+    CHECK(rmsOf(take(a, 4800)) == 0.f);
+    a.set(1.f); b.set(1.f);
+    const auto wet = take(a, 2 * audio::kRate);
+    CHECK(wet == take(b, int(wet.size())));
+    CHECK(rms(wet, audio::kRate, audio::kRate) > .02);
+    CHECK(rms(wet, 0, 4800) < .01);
+    a.set(0.f);
+    take(a, 5 * audio::kRate);
+    CHECK(rmsOf(take(a, 4800)) == 0.f);
+}
+
 TEST_CASE("ambience: dusk cancels birds, night calls are spaced out and dawn restores birds") {
     audio::Birds voice(42);
     voice.set(1.f);

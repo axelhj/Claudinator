@@ -1,4 +1,5 @@
 #include "daylight.hpp"
+#include "weather.hpp"
 #include "shadow.hpp"
 
 #include <doctest.h>
@@ -118,4 +119,65 @@ TEST_CASE("shadow cascades age independently and invalidate on motion or origin 
     next = initial;
     next.lens.y *= .7f;
     CHECK(initial.stale(1, next));
+}
+
+TEST_CASE("weather: fronts approach gradually in every season and leave winter snow on the ground") {
+    using gen::TreeSeason;
+    using weather::Mode;
+    for (auto season : {TreeSeason::Summer, TreeSeason::Spring, TreeSeason::Autumn, TreeSeason::Winter}) {
+        const auto dry = weather::forecast(season, Mode::Clear, 42, 60.);
+        CHECK(dry.y == 0.f);
+        CHECK(dry.w == 0.f);
+        CHECK((dry.z > .4f) == (season == TreeSeason::Autumn || season == TreeSeason::Winter));
+        const auto wet = weather::forecast(season, Mode::Rain, 42, 60.);
+        CHECK(wet.y == 1.f);
+        CHECK(wet.z > dry.z);
+        CHECK(wet.w == 0.f);
+        CHECK(wet.x == dry.x);
+        float rain = 0, snow = 0, step = 0;
+        auto prev = weather::forecast(season, Mode::Auto, 42, 0.);
+        bool grounded = true, mixed = false;
+        for (int i = 1; i < 6300; ++i) {
+            const auto v = weather::forecast(season, Mode::Auto, 42, i * .1);
+            grounded &= v.x == (season == TreeSeason::Winter ? 1.f : 0.f);
+            mixed |= v.y * v.w > 0;
+            rain = std::max(rain, v.y);
+            snow = std::max(snow, v.w);
+            const auto d = glm::abs(v-prev);
+            step = std::max({step, d.y, d.z, d.w});
+            prev = v;
+        }
+        CHECK(grounded);
+        CHECK_FALSE(mixed);
+        CHECK(rain > .5f);
+        CHECK((snow > .5f) == (season == TreeSeason::Winter));
+        CHECK(step < .02f);
+    }
+    CHECK(weather::forecast(TreeSeason::Summer, Mode::Auto, 42, 60.) == glm::vec4(0.f));
+    CHECK(weather::forecast(TreeSeason::Winter, Mode::Auto, 42, 60.).w > .5f);
+}
+
+TEST_CASE("weather: manual switches ease and shelter excludes nearby precipitation") {
+    using gen::TreeSeason;
+    using weather::Mode;
+    weather::Current state;
+    auto light = dayclock::at(20.);
+    const auto rain = weather::forecast(TreeSeason::Spring, Mode::Rain, 42, 20.);
+    state.update(light, rain, .016f, 50.f, false, false);
+    CHECK(light.weather == rain);
+    CHECK(weather::audibility(light) == 1.f);
+    state.update(light, rain, .016f, 50.f, false, true);
+    CHECK(weather::audibility(light) < 1.f);
+    CHECK(light.precipitationNear > 3.f);
+    state.update(light, rain, .016f, 50.f, true, false);
+    CHECK(weather::audibility(light) == 0.f);
+    state.update(light, rain, .016f, 3200.f, false, false);
+    CHECK(weather::audibility(light) == 0.f);
+    const auto snow = weather::forecast(TreeSeason::Winter, Mode::Snow, 42, 20.);
+    state.update(light, snow, .016f, 50.f, false, false);
+    CHECK(light.weather.y > .9f);
+    CHECK(light.weather.w < .1f);
+    for (int i = 0; i < 300; ++i) state.update(light, snow, .016f, 50.f, false, false);
+    CHECK(light.weather.y == 0.f);
+    CHECK(light.weather.w == 1.f);
 }

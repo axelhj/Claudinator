@@ -51,6 +51,17 @@ private:
     LowPass a_, b_;
 };
 
+class Rain : public Ambient {
+public:
+    explicit Rain(std::uint64_t seed) : Ambient(rng::hash(seed, 0x5241494e)) {}
+    void render(float* out, int n) override;
+
+private:
+    LowPass mist_, bed_, patter_;
+    float drop_ = 0.f, decay_ = 0.f, pitch_ = 0.f;
+    int nextDrop_ = 0;
+};
+
 class Surf : public Ambient {
 public:
     explicit Surf(std::uint64_t seed) : Ambient(rng::hash(seed, 0x5F2F)) {}

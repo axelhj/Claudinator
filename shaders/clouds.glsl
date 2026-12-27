@@ -31,7 +31,12 @@ float cloudDensity(vec3 p, float seconds, bool lumpy, float footprint, out float
     float texels = footprint * float(textureSize(uCloudMap, 0).x);
     float mip = log2(max(1.0, texels / kCloudTile));
     vec3 c = textureLod(uCloudMap, (p.xz - kCloudWind * seconds) / kCloudTile, mip).rgb;
-    dark = c.g;
+    // Thicken the existing bank before rainfall. A thin rolling lower
+    // deck fills its gaps during a storm without a second march.
+    float cover = smoothstep(.24, .93, uWeather.z);
+    c.r = mix(c.r, max(c.r, .26 * (1. - c.g)), cover);
+    c.b = max(c.b, .47 * cover);
+    dark = mix(c.g, .35 + .6 * c.g, cover);
     if (c.r <= 0.0) return 0.0;
                                                                                                 
                                                                                                 
@@ -64,7 +69,8 @@ float cloudShadow(vec3 p, float seconds) {
     vec2 sampleAt = p.xz + kSunDir.xz * t - kCloudWind * seconds;
 
     vec3 c = textureLod(uCloudMap, sampleAt / kCloudTile, 0.0).rgb;
-    return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - 0.84 * uDaylight.w) * smoothstep(0.12, 0.54, c.r));
+    return mix(1.0, mix(0.43, 0.26, c.g), (1.0 - 0.84 * uDaylight.w) *
+               (1.0 - 0.54 * uWeather.z) * smoothstep(0.12, 0.54, c.r));
 }
 
                                                                                               

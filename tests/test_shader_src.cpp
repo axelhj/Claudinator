@@ -147,6 +147,7 @@ TEST_CASE("the game's graphics shader pairs link under Vulkan rules") {
         {"fullscreen.vert", "cloud_blur.frag"}, {"fullscreen.vert", "cloud_up.frag"},
         {"fullscreen.vert", "tonemap.frag"}, {"shadow.vert", "shadow.frag"},
         {"ocean.vert", "ocean.frag"}, {"ocean.vert", "ocean_single.frag"}, {"marker.vert", "marker.frag"},
+        {"precipitation.vert", "precipitation.frag"},
         {"particle.vert", "particle.frag"}, {"fullscreen.vert", "bake_leaves.frag"},
         {"fullscreen.vert", "bake_material.frag"}, {"fullscreen.vert", "bake_clouds.frag"},
         {"fullscreen.vert", "bake_sky.frag"}, {"pbr.vert", "bake_impostor.frag"}

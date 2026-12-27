@@ -23,7 +23,7 @@ class Play;
 
 class Sounds {
 public:
-    void update(Game& game, bool playing, const Camera& camera, float dt, bool night, audio::Mixer& m);
+    void update(Game& game, bool playing, const Camera& camera, float dt, bool night, float rain, audio::Mixer& m);
 
 private:
     void car(const Play& play, audio::Mixer& m);
@@ -32,7 +32,7 @@ private:
     void crashes(const std::vector<traffic::Obstacle>& cars, float dt, audio::Mixer& m);
     void steps(const Play& play, audio::Mixer& m);
     void trains(const Play& play, glm::vec3 near, audio::Mixer& m);
-    void ambience(const Game& game, glm::vec3 at, bool night, audio::Mixer& m);
+    void ambience(const Game& game, glm::vec3 at, bool night, float rain, audio::Mixer& m);
     void quiet(audio::Mixer& m);                              
     std::uint64_t seed() { return rng::hash(0x50D5, n_++); }
 
@@ -43,7 +43,7 @@ private:
     int engine_ = 0, squeal_ = 0;                     
     int pilotEngine_ = 0, jet_ = 0;
     int train_ = 0;                                      
-    std::array<int, 4> ambience_{};                           
+    std::array<int, 5> ambience_{};
     struct Slot {
         int voice = 0;
         glm::vec2 at{1e9f};

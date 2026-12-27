@@ -227,7 +227,9 @@ struct Renderer::Backend {
     std::vector<glm::dvec3> hiddenCars;
     struct EffectVertex { glm::vec4 position, color; };
     std::unique_ptr<vk::UploadBuffer> effects;
-    std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline;
+    std::unique_ptr<vk::GraphicsPipeline> additiveEffects, particlePipeline, precipitationPipeline;
+    void drawPrecipitation(VkCommandBuffer commands, const glm::mat4& viewProj, glm::vec3 right,
+                           glm::vec3 up, glm::dvec3 eye, double seconds);
     std::uint32_t markerVertices = 0, particleCount = 0;
     void initEffects(const ShaderLoader& load);
     void updateEffects(const Camera& camera, double seconds);

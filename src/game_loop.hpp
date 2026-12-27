@@ -65,6 +65,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
     const Camera viewCamera = camera;
     Speaker speaker(opt.shot.empty() && !opt.flyover && !street && opt.frames < 0);
     double dayClock = double(opt.time);
+    weather::Current climate;
     Sounds sounds;
     TicketMenu tickets;
     const bool ticketAct = opt.act == "tickets" || opt.act == "travel";
@@ -317,8 +318,11 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
+        auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
+        const bool cabin = playing && (play.driving() || play.flying() || play.riding()) && play.vehicleView() == CarCamera::View::FirstPerson;
+        climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock), dt, camera.pos.y, playing && play.insideBuilding(), cabin);
         speaker.pause(menu.open || tickets.open());
-        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), m); });
+        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), m); });
         speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
         const auto action=boot.action();
@@ -361,7 +365,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        renderer.setDaylight(town::regionalLight(world.plan(),camera.precisePosition(),dayClock));
+        renderer.setDaylight(light);
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
         const bool shotTimeout = shotPhase && frame >= shotFrom + kShotTimeoutFrames * (opt.act == "train" ? 3 : 1);

@@ -157,10 +157,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     if (width <= 0 || height <= 0) return;
     b.updateEffects(camera, seconds);
     b.size = {width, height};
-    b.stats.meshes.fill(0);
-    b.stats.triangles.fill(0);
-    b.stats.plants.fill(0);
-    b.stats.treeDraws = b.stats.rootDraws = 0;
+    b.stats.meshes.fill(0); b.stats.triangles.fill(0);
+    b.stats.plants.fill(0); b.stats.treeDraws = b.stats.rootDraws = 0;
     b.stats.total = int(b.cells.size() + b.far.size());
     const auto eye = camera.precisePosition();
     const auto cell = grid::cellAt(eye.x, eye.z);
@@ -212,7 +210,8 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
                          forward = camera.forward(), lodTint, cloudSeconds](VkCommandBuffer commands, int phase,
                                                            const std::function<void()>& begin = [] {}) {
         const bool alpha = phase >= 0, backup = phase == kGroundBackup, glass = phase == Backend::kCabinGlassPhase;
-        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun});
+        const auto w = b.light.weather;
+        b.bindings->setDaylight({b.light.light, b.light.night, b.light.glow, b.light.clearSun, w.x, w.y, w.z, w.w});
         vk::DrawUniforms uniforms{};
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
@@ -246,8 +245,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             uniforms.uSkySH[i].value = b.irradiance[i];
         uniforms.uDebugOff = b.debugOff;
         uniforms.uModel = glm::mat4(1.0f);
-        uniforms.uTime = b.light.light;
-        uniforms.uCloudTime = float(cloudSeconds);
+        uniforms.uTime = b.light.light; uniforms.uCloudTime = float(cloudSeconds);
         uniforms.uEye = localEye;
         uniforms.uMaterial = -1;
         uniforms.uFenceHoleCount = int(std::min(b.fenceHoles.size(), kFenceHoles));
@@ -331,9 +329,11 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
             actor.mesh->draw(commands, first, actor.mesh->count() - first);
             if (!alpha) b.stats.triangles[0] += actor.mesh->count() / 3;
         };
+        uniforms.uMoving = true;
         for (const auto& actor : b.actors)
             if (phase <= 0 || (glass && actor.cabinGlass)) drawActor(actor);
         if (glass) return;
+        uniforms.uMoving = false;
         if (phase <= 0) {
             for (const auto& actor : b.fences) drawActor(actor);
             if (b.interior) drawActor(*b.interior);
@@ -372,6 +372,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
            b.drawEffects(commands, effectsViewProj, right, up, far, false);
            b.drawClouds(commands, glm::inverse(viewProj), localEye);
            b.drawEffects(commands, effectsViewProj, right, up, far, true);
+           b.drawPrecipitation(commands, effectsViewProj, right, up, origin + glm::dvec3(localEye), cloudSeconds);
            b.timestamp(commands, Renderer::kGpuOverlay, true);
        },
        [&b, drawGeometry, viewProj, localEye, origin, cloudSeconds](VkCommandBuffer commands) {
