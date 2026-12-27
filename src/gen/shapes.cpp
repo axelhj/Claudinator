@@ -102,6 +102,22 @@ void tube(Out& out, const std::vector<Ring>& rings, const Surface& s, int seg, c
             const Surface cowl{Material::TrimPaint,s.tint*.47f};
             for (int i=0; i<seg; ++i)
                 tri(out,centre,point(r,i),point(r,i+1),centre+glm::vec3(0,0,1),cowl);
+            // Sloping anti-glare shroud from the instrument brow to the
+            // curved windscreen sill. Its far edge uses the exact shell ring.
+            const auto brow = [&](int i) {
+                const auto p = canopy->panel;
+                const float x = std::cos(kTwoPi*float(i)/seg);
+                return glm::vec3(p.x*x,p.y-.047f*x*x,p.z);
+            };
+            for (int i=0; i<seg/2 && canopy->panel.x>0; ++i) {
+                const auto a=brow(i), b=brow(i+1), c=point(r,i+1), d=point(r,i);
+                const Surface hood{Material::TrimPaint,{.12f,.135f,.15f}};
+                const auto under = centre-glm::vec3(0,1,0);
+                tri(out,a,b,c,under,hood);
+                tri(out,c,d,a,under,hood);
+                rod(out,c,d,.012f,hood);
+                if (i==1 || i==seg/2-2) rod(out,a,d,.012f,cowl);
+            }
         }
     }
     for (const std::size_t k : {std::size_t(0), rings.size() - 1}) {
