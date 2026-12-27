@@ -285,3 +285,44 @@ TEST_CASE("generated high forest favours pine and low farm groves favour hardwoo
         } else CHECK(pine < .24 * trees);
     }
 }
+
+TEST_CASE("short turf follows a villa across cell edges and clears its patio and drive" * doctest::test_suite("full")) {
+    gen::Placement b;
+    b.type = gen::BuildingType::Villa;
+    int mown = 0;
+    for (b.seed = 0; b.seed < 1000; ++b.seed) mown += b.mownLawn();
+    CHECK(mown > 180);
+    CHECK(mown < 320);
+    while (!b.mownLawn()) ++b.seed;
+    b.type = gen::BuildingType::Victorian;
+    CHECK_FALSE(b.mownLawn());
+    b.type = gen::BuildingType::Villa;
+    const auto& plan = plan42();
+    const auto cell = grid::cellAt(-1610., -804.);
+    std::vector<gen::Plant> grass;
+    const auto view = plan.roadsNear(cell, 32.);
+    std::vector<const town::Road*> roads;
+    for (const auto& ref : view.roads) roads.push_back(ref.road);
+    // Stand in for a house owned by the adjoining cell.
+    b.centre = {-3,128};
+    b.lot = {{-50,-110},{50,110}};
+    b.footprint = {{-8,-10},{8,10}};
+    b.patio.bounds = {{4,-22},{14,-10}};
+    b.drive.start = {13,10};
+    b.drive.gate = {13,110};
+    b.drive.width = b.drive.mouth = 2;
+    gen::addGrass(grass,plan,cell,roads,{b});
+    int cut = 0, uncut = 0;
+    for (const auto& p : grass) {
+        if (p.model != gen::Model::GrassA && p.model != gen::Model::GrassB) continue;
+        const auto d = glm::vec2(p.pos.x,p.pos.z) - b.centre;
+        if (glm::all(glm::lessThan(glm::abs(d),b.lawnHalf()))) {
+            CHECK(p.scale < .2f);
+            CHECK_FALSE(b.drive.covers(d, .2f));
+            CHECK(b.patio.distance(d) >= .25f);
+            ++cut;
+        } else if (p.scale >= .2f) ++uncut;
+    }
+    CHECK(cut > 100);
+    CHECK(uncut > 100);
+}

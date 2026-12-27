@@ -84,6 +84,22 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             if (town::cropOf(f, field) != town::Crop::Pasture && f.contains(field, p)) m = 0;
         }
 
+    // Include neighbouring yards crossing a cell seam. Bin once so each
+    // tuft checks only buildings and paths that could reach it.
+    struct Yard { const Placement* placement; bool mown; };
+    constexpr int bins = 16;
+    constexpr float width = float(grid::kCellSize / bins);
+    std::array<std::vector<Yard>, bins * bins> yards;
+    for (const auto& b : buildings) {
+        const auto half = glm::max(glm::abs(b.lot.min),glm::abs(b.lot.max));
+        const auto foot = glm::max(glm::abs(b.footprint.min),glm::abs(b.footprint.max));
+        const float reach = glm::length(glm::max(half,foot)) + std::max(b.walk.verge,b.drive.verge) + 5.f;
+        const glm::ivec2 lo(glm::max(glm::floor((b.centre-reach)/width),glm::vec2(0)));
+        const glm::ivec2 hi(glm::min(glm::floor((b.centre+reach)/width),glm::vec2(bins-1)));
+        const Yard yard{&b,b.mownLawn()};
+        for (int j=lo.y; j<=hi.y; ++j) for (int i=lo.x; i<=hi.x; ++i)
+            yards[std::size_t(j*bins+i)].push_back(yard);
+    }
     const std::uint64_t seed = plan.seed();
     const int n = 320;
     // The slow moisture field is shared by adjacent tufts, including across chunk seams.
@@ -127,12 +143,19 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
                 if (d > 0.54 && d < 1.22) continue;                                                               
             }
             const glm::vec2 f(q);
-            bool inside = false;
-            for (const Placement& b : buildings) {
+            bool inside = false, lawn = false;
+            const auto bin = std::size_t((j / (n/bins))*bins + i / (n/bins));
+            for (const auto& yard : yards[bin]) {
+                const auto& b = *yard.placement;
                 const glm::vec2 d = f - b.centre, right(b.forward.y, -b.forward.x);
                 const glm::vec2 l(glm::dot(d, right), glm::dot(d, b.forward));
-                inside = inside || b.walk.covers(d,.20f) || b.drive.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
+                if (yard.mown) {
+                    const glm::vec2 offset(glm::dot(d,b.walk.right()), glm::dot(d,b.walk.front));
+                    lawn |= glm::all(glm::lessThan(glm::abs(offset), b.lawnHalf()));
+                }
+                inside = (b.patio.present() && b.patio.distance(l) < .25f) || b.walk.covers(d,.20f) || b.drive.covers(d,.20f) || (glm::all(glm::greaterThan(l, b.footprint.min - 0.3f)) &&
                                     glm::all(glm::lessThan(l, b.footprint.max + 0.3f)));
+                if (inside) break;
             }
             if (inside) continue;
             const auto river = island.watershed().sample(p);
@@ -147,7 +170,7 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
             const float dry = std::clamp(float(0.50 - 1.0 * patch) - 0.55f * meadow - 0.70f * damp +
                                          0.7f * slope + r.uniform(-0.15f, 0.15f), 0.0f, 1.0f);
             const bool pitch = trail && trail->onPitch(p, 2.);
-            const auto style = grassStyle(pitch, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
+            const auto style = grassStyle(pitch || lawn, m & 8, (m & 22) != 0 || y > 670.f, dry, damp);
             if (!r.chance(grassCoverage(style, .23f * clumps + .12f * float(patch) - worn))) continue;
             const bool stripe = pitch && (int(std::floor(glm::dot(p - *trail->pitch, trail->along) / 4.)) & 1);
             out.push_back(grassPlant(style, r, {f.x, y, f.y}, clumps, stripe));

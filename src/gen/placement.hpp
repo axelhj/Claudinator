@@ -68,6 +68,10 @@ struct Placement {
     bool fuel = false;
     Patio patio{};
     bool mediterranean=false, avenue=false;
+    bool mownLawn() const { return type == BuildingType::Villa && rng::hash(seed, 0x7A4F) % 4 == 0; }
+    // Houses can move laterally by 80 cm. Leave a border inside the plot
+    // and align the lawn with the street, independent of the house rotation.
+    glm::vec2 lawnHalf() const { return lot.size() * .5f - 1.25f; }
     int plot = -1;                                                     
 };
 

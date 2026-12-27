@@ -148,6 +148,15 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
         }
         for (const auto& p : planCell(plan,other)) {
             const auto c = shift + glm::dvec2(p.centre);
+            if (p.mownLawn()) {
+                const auto half = p.lawnHalf();
+                const glm::dvec2 x(p.walk.right()*half.x), z(p.walk.front*half.y);
+                drape::polygon(out,surface,{c-x-z,c+x-z,c+x+z,c-x+z},.009,
+                    [](glm::dvec2 q, double y, glm::vec3 normal) {
+                        return Vertex{{float(q.x),float(y),float(q.y)}, normal, {0,0},
+                                      {.76f,1.10f,.86f}, std::uint32_t(Material::Ground),0};
+                    });
+            }
             if (!close(c)) continue;
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
             if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,p.base+.025f);

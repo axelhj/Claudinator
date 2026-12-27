@@ -374,7 +374,7 @@ Instances plantCell(const town::Plan& plan, grid::CellCoord cell, int lod) {
     }
     Driveways(plan,cell,nearby).clear(c.out);
     if (lod == 0) {
-        addGrass(c.out, plan, cell, c.roads, c.buildings);
+        addGrass(c.out, plan, cell, c.roads, nearby);
     }
     if (lod < 2) addCropPlants(c.out, plan, cell, c.roads);
     return packPlants(std::move(c.out));

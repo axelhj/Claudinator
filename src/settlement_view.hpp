@@ -252,7 +252,7 @@ inline View settlementView(View v, const town::Plan& plan) {
         for (const auto& a : plan.airfields()) farther(a.centre);
         return frame(p+glm::dvec2(520,540),p,220.f,5.f);
     }
-    if (name=="estate" || name=="grand-estate" || name=="grand-hall" || name.starts_with("landmark")) {
+    if (name=="villa-lawn" || name=="estate" || name=="grand-estate" || name=="grand-hall" || name.starts_with("landmark")) {
         const bool grand = name=="grand-estate" || name=="grand-hall";
         const bool tower = name.starts_with("landmark");
         for (const auto& plot : plan.plots()) {
@@ -264,6 +264,10 @@ inline View settlementView(View v, const town::Plan& plan) {
                 const auto size = b.footprint.size();
                 if (size.x*size.y < (tower ? 1100.f : 300.f)) continue;
                 if (!tower && grand != (size.x*size.y >= 1900.f)) continue;
+                if (name=="villa-lawn") {
+                    if (!b.mownLawn()) continue;
+                    return frame(plot.centre+plot.front*(plot.size.y*.5+2.)+plot.right()*6.,plot.centre,3.8f,1.f);
+                }
                 if (name=="grand-hall") {
                     const auto hall = gen::interiorPlan(b,grid::cellOrigin(cell));
                     if (!hall) continue;
