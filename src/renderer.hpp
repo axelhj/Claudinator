@@ -85,6 +85,7 @@ public:
     static constexpr int kPasses = 1 + shadow::kCascades;
 
     void collectGpuTimes();
+    void stageHills(unsigned material);
     void stageTrees(int lod, struct VkQueryPool_T* query, bool pipeline, bool roots = true);
     enum GpuSection { kGpuShadows, kGpuScene, kGpuGroundBackup, kGpuAlphaLayers, kGpuClouds, kGpuOverlay, kGpuOutput, kGpuSections };
     static constexpr const char* kGpuNames[kGpuSections] = {"shadows", "opaque scene", "terrain backup", "alpha layers",

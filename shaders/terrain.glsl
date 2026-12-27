@@ -109,6 +109,11 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         return pavedSlab(world, pos.xz / kMaterialTile, cotangentFrame(geomN, pos, pos.xz));
     float noiseSpan = max(length(dFdx(world)), length(dFdy(world)));
     float heightSpan = max(abs(dFdx(pos.y)), abs(dFdy(pos.y)));
+    if (((uDebugOff>>8u)&15u)==4u) {
+        vec3 facet = normalize(cross(dFdx(pos),dFdy(pos)));
+        if (dot(facet,geomN)<0.) facet=-facet;
+        geomN = normalize(mix(geomN,facet,.58*(1.-smoothstep(90.,260.,length(uCameraPos-pos)))));
+    }
                                                                                             
                                                                               
     const mat2 r1 = mat2(0.8, 0.6, -0.6, 0.8), r2 = mat2(0.28, 0.96, -0.96, 0.28);
@@ -305,7 +310,7 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                        
                                                                            
     if (h>70. && (geomN.y<.98 || rock>.05) && paved<=0.)
-        mountainSurface(t,world,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble);
+        mountainSurface(t,world,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble,length(uCameraPos-pos));
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
         float rolls = terrainNoise(r3 * world / 240.0, noiseSpan / 240.0);

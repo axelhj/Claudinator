@@ -1,7 +1,88 @@
+// Rock volume in metres. The last component is value and xyz its analytic
+// gradient. A cliff and its horizontal shelf sample the same continuous field.
+vec4 rockVolume(vec3 p) {
+    ivec3 cell = ivec3(floor(p));
+    ivec2 c = cell.xy + ivec2(317,157)*cell.z;
+    vec3 f = fract(p), u = f*f*(3.-2.*f);
+    vec4 lo = vec4(terrainHash(c), terrainHash(c+ivec2(1,0)),
+                   terrainHash(c+ivec2(0,1)), terrainHash(c+1));
+    c += ivec2(317,157);
+    vec4 hi = vec4(terrainHash(c), terrainHash(c+ivec2(1,0)),
+                   terrainHash(c+ivec2(0,1)), terrainHash(c+1));
+    vec4 v = mix(lo,hi,u.z);
+    vec2 h = mix(v.xz,v.yw,u.x);
+    vec4 dz = hi-lo;
+    vec3 d = vec3(mix(v.y-v.x,v.w-v.z,u.y), h.y-h.x,
+                  mix(mix(dz.x,dz.y,u.x),mix(dz.z,dz.w,u.x),u.y));
+    return vec4(6.*f*(1.-f)*d,mix(h.x,h.y,u.y)-.5);
+}
+
+// Linear interpolation inside the six tetrahedra of a cube gives the
+// broken stone alternative continuous colour and sharp plane changes.
+float rockCorner(ivec3 cell) {
+    return terrainHash(cell.xy + ivec2(317,157)*cell.z);
+}
+vec4 rockPlanes(vec3 p) {
+    ivec3 cell = ivec3(floor(p));
+    vec3 f = fract(p);
+    vec3 first = f.x>=f.y && f.x>=f.z ? vec3(1,0,0) : f.y>=f.z ? vec3(0,1,0) : vec3(0,0,1);
+    vec3 last = f.z<=f.y && f.z<=f.x ? vec3(0,0,1) : f.y<=f.x ? vec3(0,1,0) : vec3(1,0,0);
+    float a = rockCorner(cell), b = rockCorner(cell+ivec3(first));
+    float c = rockCorner(cell+1-ivec3(last)), d = rockCorner(cell+1);
+    vec3 g = first*(b-a) + (1.-first-last)*(c-b) + last*(d-c);
+    return vec4(g, a+dot(f,g)-.5);
+}
+
+void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
+               float amount, float rubble, uint style) {
+    // Orthogonal projections rotate the lattice away from the world axes.
+    const mat3 turn = mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
+    vec3 p = turn*point;
+    bool broken = style==5u;
+    vec4 body = broken ? rockPlanes(p/4.7) : rockVolume(p/3.7);
+    vec4 chips = broken ? rockPlanes(turn*p/1.26) : rockVolume(turn*p/.91);
+    float crisp = 1.-smoothstep(.16,.76,span);
+    float fine = 1.-smoothstep(.028,.16,span);
+    float seam = body.w + .29*crisp*chips.w;
+    float cut = 1.-smoothstep(.009,.064+.13*span,abs(seam));
+    vec3 slope = transpose(turn)*(body.xyz + crisp*.68*transpose(turn)*chips.xyz);
+    float grain = 0.;
+    if (fine>0.) {
+        vec4 grit = broken ? rockPlanes(transpose(turn)*point/.28) : rockVolume(point/.19);
+        if (broken) grit.xyz = turn*grit.xyz;
+        grain = grit.w*fine;
+        slope += (.43+.46*rubble)*fine*grit.xyz;
+    }
+    float dust = 1.-smoothstep(.009,.058,span);
+    if (dust>0.) {
+        vec4 grit = rockPlanes(p/.068);
+        slope += dust*.65*transpose(turn)*grit.xyz;
+        grain += dust*grit.w;
+    }
+    float vein = 0.;
+    if (style==2u) {
+        vec3 axis = normalize(vec3(.32,1.,-.16));
+        float depth = dot(point,axis)*.32 + .65*body.w + .16*chips.w;
+        float bed = abs(fract(depth)-.5);
+        vein = (1.-smoothstep(.012,.14,bed))*crisp*smoothstep(-.4,.15,body.w+.2*chips.w);
+        slope += axis * sign(fract(depth)-.5)*vein;
+    }
+    float joint = cut * (1.-smoothstep(.38,1.8,span));
+    float tone = .94 + .42*body.w + .46*crisp*chips.w + .52*grain - .19*joint - .34*vein;
+    if (broken) tone *= .92 + .42*body.w + .38*chips.w*crisp;
+    tone = max(.14,tone);
+    vec3 stone = t.albedo * (style==2u ? vec3(1.13,1.,.86) : vec3(.96,.985,1.015));
+    t.albedo = mix(t.albedo,stone*tone,amount);
+    t.occlusion *= 1.-amount*(.17*joint+.12*vein);
+    vec3 tangent = slope - normal*dot(normal,slope);
+    float rough = style==3u ? .64 : broken ? .56 : .29;
+    t.n = normalize(t.n - tangent * amount * (rough+.15*joint)*(.55+.45*crisp));
+}
+
 // Large exposed beds break up into fluted faces. Two vertical projections
 // avoid stretching on cliffs. Retire each octave once it is subpixel.
 void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
-                     float span,float stand,float patchTone,float rock,float warp) {
+                     float span,float stand,float patchTone,float rock,float warp,float distanceToEye) {
     float upland=smoothstep(70.,310.,h);
     float slope=1.-normal.y;
     float face=upland*smoothstep(.04,.31,slope);
@@ -39,7 +120,9 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
     vec3 moss=mix(vec3(.043,.081,.017),vec3(.175,.213,.049),clamp(.53+warp,0.,1.));
     t.albedo=mix(t.albedo,moss,ledge*.77);
     float scree=max(rubble,.55*upland*rock)*smoothstep(.24,.63,.73*stand+.27*(warp+.5));
-    if (scree>.01 && span<3.5) {
+    uint style = (uDebugOff >> 8u) & 15u;
+    float nearWeight = style==1u ? 0. : 1.-smoothstep(680.,1450.,distanceToEye);
+    if (scree>.01 && span<3.5 && nearWeight<1.) {
         vec3 block=reliefNoise(world/2.4+vec2(warp,stand));
         float rocks=smoothstep(.04,.29,block.z);
         vec2 tilt=block.xy;
@@ -49,9 +132,11 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
             rocks=max(rocks,small*smoothstep(.07,.24,gravel.z));
             tilt+=small*gravel.xy;
         }
-        float strength=scree*(1.-smoothstep(.75,3.5,span));
+        float strength=scree*(1.-smoothstep(.75,3.5,span))*(1.-nearWeight);
         t.albedo=mix(t.albedo,mix(vec3(.06,.053,.045),vec3(.34,.32,.28),rocks),strength*.82);
         t.n=normalize(t.n-strength*vec3(tilt.x,0.,tilt.y)*.86);
         t.occlusion*=1.-.26*strength*(1.-rocks);
     }
+    float amount = nearWeight * max(face, max(scree, .72*upland*rock)) * (1.-smoothstep(.65,2.4,span));
+    if (amount>.001) nearStone(t,vec3(world.x,h,world.y),normal,span,amount,rubble,style);
 }

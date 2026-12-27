@@ -42,6 +42,33 @@ TEST_CASE("refined mountain edges follow the adjacent coarse tile") {
     }
 }
 
+TEST_CASE("hillside study: finer meshes meet the regular cell along all four edges") {
+    terrain::Island island(42);
+    island.placeMassif();
+    const auto o = island.massif().summit;
+    constexpr int size = int(grid::kCellSize);
+    for (int step : {8, 4, 2}) {
+        std::vector<Vertex> patch;
+        addTerrainPatch(patch, island, o, size, size / step, 3, 0, nullptr, true, nullptr, 8 / step);
+        const int n = size / step;
+        REQUIRE(patch.size() == std::size_t(n * n * 6 + n * 24));
+        for (int side : {0, 1}) {
+            for (float x : {0.f, float(size)}) {
+                const auto edge = edgeHeights(patch, x);
+                REQUIRE(edge.size() == std::size_t(n + 1));
+                const auto height = [&](double z) {
+                    return island.ground(o + (side ? glm::dvec2(z, x) : glm::dvec2(x, z)));
+                };
+                for (auto [z, y] : edge) {
+                    const double a = std::min(double(size - 8), 8. * std::floor(z / 8.));
+                    CHECK(y == doctest::Approx(glm::mix(height(a), height(a + 8.), (z - a) / 8.)));
+                }
+            }
+            for (auto& vertex : patch) std::swap(vertex.pos.x, vertex.pos.z);
+        }
+    }
+}
+
 TEST_CASE("terrain mesh: overlays follow the actual terrain triangles on a stitched quad") {
     const terrain::Island island(42);
     std::vector<Vertex> v;
