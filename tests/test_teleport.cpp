@@ -95,3 +95,46 @@ TEST_CASE("map teleport: a driver arrives in the same car facing the same way") 
     CHECK(std::cos(car->heading() - heading) > 0.999f);
     CHECK(glm::length(car->velocity()) < 1.0f);
 }
+
+TEST_CASE("camera keys preserve independent walking and vehicle choices across boarding and travel") {
+    using View = CarCamera::View;
+    const auto& plan = plan42();
+    Play play(plan, nullptr);
+    Camera camera;
+    float yaw = 0.f;
+    const auto at = Play::onSidewalk(plan, {0., 0.}, yaw);
+    play.spawn(at, yaw);
+    REQUIRE(settleAfterTravel(play, camera));
+    play.cameraKey(View::FirstPerson);
+    REQUIRE(play.firstPerson());
+    CHECK(play.vehicleView() == View::Behind);
+
+    const auto changeSeat = [&](bool driving) {
+        REQUIRE(play.toggleCar(85.f));
+        for (int i = 0; i < 900 && (driving ? !play.driving() : !play.onFoot()); ++i)
+            play.update({}, {}, 1.f/60.f, camera);
+        REQUIRE(play.driving() == driving);
+        REQUIRE(play.onFoot() != driving);
+    };
+    changeSeat(true);
+    CHECK_FALSE(play.firstPerson());
+    play.cameraKey(View::Behind);
+    CHECK(play.vehicleView() == View::BehindFar);
+    changeSeat(false);
+    CHECK(play.firstPerson());
+    play.cameraKey(View::Behind);
+    CHECK_FALSE(play.firstPerson());
+    changeSeat(true);
+    CHECK(play.vehicleView() == View::BehindFar);
+    play.cameraKey(View::FirstPerson);
+    changeSeat(false);
+    CHECK_FALSE(play.firstPerson());
+    CHECK(play.vehicleView() == View::FirstPerson);
+    play.cameraKey(View::FirstPerson);
+    Play next(plan, nullptr);
+    next.inheritCameraModes(play);
+    next.spawn(at,yaw);
+    REQUIRE(settleAfterTravel(next,camera));
+    CHECK(next.firstPerson());
+    CHECK(next.vehicleView() == View::FirstPerson);
+}

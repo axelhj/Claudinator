@@ -69,7 +69,8 @@ inline phys::FlightInput readFlightInput() {
 
 inline void setFlightControls(Play& play, const Options& opt) {
     auto flight = readFlightInput();
-    if (opt.act == "eyes" || opt.act == "fly-cockpit" || opt.act == "knife") play.setCarView(CarCamera::View::FirstPerson);
+    if (opt.act == "eyes" || opt.act == "knife") play.cameraKey(CarCamera::View::FirstPerson);
+    if (opt.act == "fly-cockpit") play.setCarView(CarCamera::View::FirstPerson);
     if (opt.act.starts_with("knife")) play.selectWeapon(1);
     if (opt.act == "fly" || opt.act == "fly-cockpit") {
         if (!play.flying() && play.settled()) play.toggleCar();

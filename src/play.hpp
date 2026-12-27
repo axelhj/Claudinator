@@ -117,12 +117,17 @@ public:
     const phys::Aircraft* plane() const { return planes_.flown(); }                           
     void planes(std::vector<AircraftDraw>& out) const { planes_.draws(world_.alpha(), out, carCam_.view == CarCamera::View::FirstPerson); }
     bool flipCar() { return cars_.flip(); }                                               
-    void carViewKey(CarCamera::View v) { carCam_.press(v, driving()); }
-    void setCarView(CarCamera::View v) { carCam_.select(v); }                                           
-                                                                                                 
-    bool firstPerson() const {
-        return (carCam_.view == CarCamera::View::FirstPerson || insideBuilding()) && player_ && !down() && !cars_.driving() && !planes_.flying() && !boating() && riding_ < 0;
+    void cameraKey(CarCamera::View v) {
+        if (onFoot()) footFirstPerson_ = v == CarCamera::View::FirstPerson;
+        else if (cars_.driving() || flying() || boating() || riding()) carCam_.press(v, driving());
     }
+    void setCarView(CarCamera::View v) { carCam_.select(v); }
+    CarCamera::View vehicleView() const { return carCam_.view; }
+    void inheritCameraModes(const Play& from) {
+        footFirstPerson_ = from.footFirstPerson_;
+        carCam_.select(from.vehicleView());
+    }
+    bool firstPerson() const { return onFoot() && (footFirstPerson_ || insideBuilding()); }
     static constexpr float kEyeHeight = 1.62f;                    
     bool inTaxi() const { return cars_.drivenModel() == gen::Model::Taxi; }
     std::uint64_t carId() const { return cars_.drivenId(); }                        
@@ -286,6 +291,7 @@ private:
     phys::DriveInput drive_;
     FollowCamera follow_;
     glm::dvec3 followOrigin_{0.0};
+    bool footFirstPerson_ = false;
     CarCamera carCam_;
     bool spawnPending_ = false, mapArrival_ = false, debugLanding_ = false;
     bool arrivalReady(glm::dvec2 at) const;

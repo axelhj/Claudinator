@@ -197,6 +197,7 @@ bool run(const Options& opt) {
                 if (next->mainStation() < 0) { tickets.unavailable(); continue; }
                 game->missions.quit();
                 next->play.inheritInventory(play);
+                next->play.inheritCameraModes(play);
                 game = std::move(next);
                 renderer = Renderer();
                 if (!renderer.init(TOWN_SHADER_DIR, loading, opt.debugOff, drawDistanceScale, opt.treeLook)) return false;

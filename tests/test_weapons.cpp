@@ -195,7 +195,7 @@ TEST_CASE("military table pickups reach both held weapon views with live spin" *
         play.selectWeapon(5);
         REQUIRE(play.inventory().selected() == id);
         for (const auto view : {CarCamera::View::Behind, CarCamera::View::FirstPerson}) {
-            play.setCarView(view);
+            play.cameraKey(view);
             play.setAiming(true);
             play.trigger(id == Id::Rotary);
             advance();
