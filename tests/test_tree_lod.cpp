@@ -214,3 +214,25 @@ TEST_CASE("tree batching keeps culling gaps, LOD transitions and top slices sepa
     CHECK(calls[5].draw.sameUniforms(calls[4].draw));
     CHECK_FALSE(calls[6].draw.sameUniforms(calls[5].draw));
 }
+
+TEST_CASE("tree cells skip only passes outside both fade bands and all prop distances") {
+    const auto needs=[](int phase,float run,float rise=0.f) {
+        return tree_batch::needsGroups(phase,{0,rise,0},{run,0,-12},{run+256,40,12},551,3250,4200);
+    };
+    CHECK(needs(-1,600));
+    CHECK(needs(0,540));
+    CHECK(needs(1,540));
+    CHECK(needs(2,540));
+    CHECK_FALSE(needs(0,600));
+    CHECK_FALSE(needs(1,600));
+    CHECK_FALSE(needs(2,600));
+    CHECK(needs(0,600,400));
+    CHECK(needs(1,600,400));
+    CHECK_FALSE(needs(2,600,400));
+    CHECK(needs(0,3020));
+    CHECK_FALSE(needs(1,3020));
+    CHECK(needs(0,4100));
+    CHECK_FALSE(needs(-1,4300));
+    CHECK_FALSE(needs(0,4300));
+    CHECK(needs(0,200,5000));
+}

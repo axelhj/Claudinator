@@ -49,6 +49,9 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const auto offsetToEye = glm::vec3(plant.origin - origin);
             const auto bounds = plant.bounds.offset(offsetToEye);
             if (!cull::visible(frustum, {bounds.min - 4.f, bounds.max + 4.f})) continue;
+            const bool groups = tree_batch::needsGroups(phase,eye,bounds.min,bounds.max,far+band,
+                gen::kTreeCanopyStart*vegetationScale,gen::kTreeCanopyEnd*vegetationScale);
+            if (!groups && phase!=2) continue;
             const auto& cell = geometry.at(key);
             const float incoming = cell.fadeStart ? float(std::clamp((now - *cell.fadeStart) / kFadeSeconds, 0.0, 1.0)) : 1.0f;
             const float visibility = outgoing ? 1.0f - incoming : incoming;
@@ -91,6 +94,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 roots(regular,grandBare,7.7f,.26f);
                 roots(regular+grandBare,count-regular-grandBare,7.7f,1.f);
             }
+            if (!groups) continue;
             // All trees precede the other instances. Preserve the culling
             // and fade decisions of every 64 m chunk, then merge submissions.
             tree_batch::Batch batch;
@@ -111,7 +115,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);
                 if (!tree) batch.flush(emit);
-                if (visibility <= 0.0f || (!tree && phase > 1)) continue;
+                if (!tree && phase > 1) break;
+                if (visibility <= 0.0f) continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);
                 uniforms.uTreeStream = tree && cell.fadeStart
