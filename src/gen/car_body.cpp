@@ -288,6 +288,15 @@ void loftBody(MeshBuilder& m, const Shape& s, int lod, Surface paint, Surface gl
                     };
                     lip(b,a,inner(i).first);
                     lip(b,inner(i).first,inner(next).first);
+                    // Continue the seal over the inside of the front pane. Keep both
+                    // faces visible where the inset folds around a rounded header.
+                    if (part==Part::Roof && i==2 && zm<s.roofFront+.018f && zm>s.roofRear) {
+                        const auto ia=inner(i).first, ib=inner(next).first;
+                        const glm::vec3 overlap(0,-.013f,.024f);
+                        lip(a,b,ib); lip(a,ib,ia);
+                        lip(ia,ib,ib+overlap); lip(ia,ib+overlap,ia+overlap);
+                        lip(ia,ib+overlap,ib); lip(ia,ia+overlap,ib+overlap);
+                    }
                 }
                 for (const auto& t : {std::array<int, 3>{0, 2, 1}, std::array<int, 3>{0, 3, 2}}) {
                     const auto [a, na] = inner(t[0]);

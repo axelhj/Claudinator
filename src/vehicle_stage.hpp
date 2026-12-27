@@ -61,8 +61,9 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
         if (!lab.capture(view(eye,eye+glm::vec3(0,-.14f,1),66),"flight-"+std::to_string(i),lab.now)) return false;
     }
     constexpr gen::Model cabins[]{gen::Model::Sedan,gen::Model::Executive,gen::Model::Suv,
-                                  gen::Model::Hatchback,gen::Model::Coupe,gen::Model::Saetta};
-    for (int i=0; i<(extra?6:3); ++i) {
+                                  gen::Model::Hatchback,gen::Model::Coupe,gen::Model::Saetta,
+                                  gen::Model::HatchUpright,gen::Model::CoupeShort};
+    for (int i=0; i<(extra?8:3); ++i) {
         VehicleDraw car;
         car.model = cabins[i];
         car.origin=centre;
@@ -75,6 +76,10 @@ inline bool cabins(StudyCapture& lab, bool extra=false) {
         const auto eye=gen::carEye(car.model);
         lab.renderer.setVehicles({car},{},{},{},{},{},centre+eye);
         if (!lab.capture(view(eye,eye+glm::vec3(0,-.12f,1),72),"glass-"+std::to_string(i),lab.now)) return false;
+        if (extra) {
+            if (!lab.capture(view(eye,eye+glm::vec3(0,.35f,1),78),"header-"+std::to_string(i),lab.now)) return false;
+            if (!lab.capture(view(eye,eye+glm::vec3(.73f,-.41f,1),75),"dash-"+std::to_string(i),lab.now)) return false;
+        }
     }
     platform(lab,{},true);
     for (int i=0;i<3;++i) {

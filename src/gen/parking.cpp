@@ -20,7 +20,8 @@ Model pickModel(Rng& r, bool work, float supercarShare) {
     if (work) return u < .29f ? Model::Van : u < .53f ? Model::BoxVan : u < .77f ? Model::Pickup :
                      u < .9f ? Model::Suv : Model::Estate;
     if (u < supercarShare) return Model::Saetta;
-    return u < .24f ? Model::Sedan : u < .39f ? Model::Hatchback : u < .54f ? Model::Coupe :
+    return u < .24f ? Model::Sedan : u < .315f ? Model::Hatchback : u < .39f ? Model::HatchUpright :
+           u < .465f ? Model::Coupe : u < .54f ? Model::CoupeShort :
            u < .67f ? Model::Estate : u < .82f ? Model::Suv : u < .89f ? Model::Executive :
            u < .94f ? Model::Pickup : u < .98f ? Model::Van : Model::BoxVan;
 }

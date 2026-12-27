@@ -3,10 +3,17 @@
 
 namespace gen::car_detail {
 
+inline Model family(Model m) {
+    if (m == Model::HatchUpright) return Model::Hatchback;
+    if (m == Model::CoupeShort) return Model::Coupe;
+    return m;
+}
+
 // The chosen bodywork changes the cabin and the collision envelope together.
 // Axle spacing, track, tyre size and the dimensions used for inertia stay fixed.
 inline Shape coachwork(Shape s, Model model, bool alternate = false) {
-    switch (model) {
+    alternate = alternate || model != family(model);
+    switch (family(model)) {
         case Model::Executive: // Meridian
             s.nose=.78f; s.roof=1.435f; s.endRound=.474f;
             s.wsBase=1.42f; s.roofFront=.29f; s.roofRear=-.946f;

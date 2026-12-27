@@ -15,7 +15,7 @@ namespace car_detail {
 
 static Shape bodyDimensions(Model m) {
     Shape s{};
-    switch (m) {
+    switch (family(m)) {
         case Model::Saetta:
             s = {4.59f,1.975f,.353f,2.69f,.25f,.646f,.885f,.888f,1.188f,.22f,-.622f,-1.34f,1.246f};
             s.midEngine=true; s.tumble=.156f;
@@ -68,7 +68,7 @@ static Shape original(Model m) {
     else if (m == Model::Van) s.roof = s.belt + .76f;
     else if (m == Model::Pickup) s.roof = s.belt + .68f;
     else if (m == Model::Suv) s.roof = s.belt + .61f;
-    else if (m!=Model::Saetta) s.roof += m == Model::Coupe ? .105f : .065f;
+    else if (m!=Model::Saetta) s.roof += family(m) == Model::Coupe ? .105f : .065f;
     s.tumble *= .78f;
     return s;
 }
@@ -180,7 +180,7 @@ CarSpec carSpec(Model m) {
         return CarSpec{s.length,s.width,s.wheelR,s.wheelbase,s.width*.5f-kWheelInset,kWheelHalfWidth,
                        mass,carHalfExtents(m),torque,rpm,drag,.012f,broad,m};
     };
-    switch (m) {
+    switch (family(m)) {
         case Model::Saetta: return spec(1435,525,8000,.635f);
         case Model::Hatchback: return spec(1090,195,6900,.61f);
         case Model::Estate: return spec(1630,352,6200,.78f,true);
@@ -300,6 +300,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = study ? coachwork(original(model),model,study==2) : original(model);
+    model = family(model);
     const bool styled = study && metallic(model);
     const float hw = s.width * 0.5f, half = s.length * 0.5f;
     const Surface paint = s.box() ? kCab : kPaint;

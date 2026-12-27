@@ -115,11 +115,18 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
 
                                                        
     m.surface = kCarpet;
+    float lastFloor = 0.f;
     const float floorTo = std::min(s.wsBase, frontArch + 0.6f);
     for (float z = c.liningFrom; z < floorTo - 1e-3f; z += 0.25f) {
         const float z1 = std::min(z + 0.25f, floorTo);
         const float y = std::max(c.floor, underOver(s, z, z1) + 0.03f);
-        m.box({0.0f, y - 0.02f, (z + z1) * 0.5f}, {inner, 0.02f, (z1 - z) * 0.5f}, kTop | kFront | kBack);
+        m.box({0.0f, y - 0.02f, (z + z1) * 0.5f}, {inner, 0.02f, (z1 - z) * 0.5f}, kTop);
+        // The floor steps over the wheel wells. Cover the full riser, including
+        // steep steps where a fixed thickness left sky between the panels.
+        if (lastFloor && std::abs(y-lastFloor)>.0001f)
+            m.box({0,(y+lastFloor)*.5f,z+(y>lastFloor?.003f:-.003f)},
+                  {inner,std::abs(y-lastFloor)*.5f,.003f},y>lastFloor?kBack:kFront);
+        lastFloor=y;
     }
 
                                                                   
@@ -146,9 +153,14 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     const float dashLow = s.belt - 0.32f;
     const float dashTop = s.belt - 0.025f;
     const float dashFront = s.wsBase;
-    if (s.midEngine) {
-        const float z=c.dash+.13f;
-        m.box({0,(c.floor+dashTop)*.5f,z},{inner-.02f,(dashTop-c.floor)*.5f,.046f});
+    // The footwell and the ends of the dash tuck inside the door lining.
+    const float z=c.dash+.08f;
+    const float wall = sectionAt(s,z).halfWidth-.048f;
+    const float base = std::max(c.floor,underOver(s,z-.02f,z+.02f)+.008f);
+    m.box({0,(base+dashTop)*.5f,z},{wall,(dashTop-base)*.5f,.02f});
+    for (float side : {-1.f,1.f}) {
+        m.box({side*(wall-.071f),dashTop-.122f,c.dash+.093f},{.071f,.121f,.091f});
+        m.box({side*(wall-.079f),dashTop-.021f,c.dash+.25f},{.079f,.027f,.247f});
     }
     const float dashWidth = std::min({sectionAt(s, c.dash).halfWidth,
                                       sectionAt(s, (c.dash + dashFront) * 0.5f).halfWidth,

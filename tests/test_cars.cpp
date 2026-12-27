@@ -49,7 +49,7 @@ TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
 }
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::HatchUpright, Model::CoupeShort, Model::Estate,
                     Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
@@ -74,7 +74,7 @@ TEST_CASE("car meshes: valid, on the ground, the size of their box") {
 }
 
 TEST_CASE("car interiors: near by behind see-through glass, inside the body; the eye in the cabin") {
-    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::Estate,
+    for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::HatchUpright, Model::CoupeShort, Model::Estate,
                     Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta}) {
         CAPTURE(int(m));
         const auto count = [](const std::vector<Vertex>& v, Material mat) {

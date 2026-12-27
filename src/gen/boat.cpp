@@ -181,11 +181,28 @@ void addBoat(MeshBuilder& m, BoatKind kind, std::uint64_t seed, int lod, bool de
             m.surface = metal;
             m.cylinder({.38f,top,seat.z},.036f,barge?.6f:1.55f,8);
             if (barge) {
-                for (int i=0;i<3;++i) for (float x : {-1.f,1.f}) {
-                    m.surface = {Material::TrimPaint,colours[(i+(x>0))%5]};
-                    m.box({x*.68f,1.49f,i*1.75f-.7f},{.65f,.51f,.82f});
-                    m.surface = metal;
-                    for (float z : {-.6f,.6f}) m.box({x*.68f,1.5f,i*1.75f-.7f+z},{.66f,.52f,.033f});
+                // A low timber load on bearers with ratchet straps and a clear side deck.
+                m.surface = wood;
+                for (float z : {-1.f,.85f,2.7f}) m.box({0,1.04f,z},{1.23f,.06f,.078f});
+                for (int layer=0;layer<4;++layer) {
+                    const float y=1.167f+.138f*layer, width=layer==3?.76f:1.04f;
+                    m.surface = {Material::FloorBoards,glm::vec3(.69f,.49f,.297f)*(.83f+.07f*layer)};
+                    if (lod) m.box({0,y,.93f},{width,.067f,2.28f});
+                    else {
+                        const int count=layer==3?6:8;
+                        for (int j=0;j<count;++j) {
+                            const float x=width*((2.f*j+1)/count-1);
+                            m.box({x,y,.93f+r.uniform(-.061f,.061f)},{width/count-.004f,.067f,2.28f});
+                        }
+                    }
+                }
+                for (float z : {-.77f,2.46f}) {
+                    m.surface = {Material::Rubber,{.184f,.149f,.088f}};
+                    m.box({0,1.66f,z},{.78f,.012f,.04f});
+                    for (float x : {-1.f,1.f}) {
+                        m.beam({x*.77f,1.66f,z},{x*1.065f,1.52f,z},{.005f,.011f,0},{0,0,.04f});
+                        m.beam({x*1.065f,1.52f,z},{x*1.14f,.98f,z},{.011f,.002f,0},{0,0,.04f});
+                    }
                 }
             } else {
                 m.box({.38f,top+1.25f,seat.z},{.53f,.033f,.033f});
