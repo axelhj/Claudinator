@@ -76,6 +76,7 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 #include "forest_view.glsl"
+#include "mountain.glsl"
 
 float treeCanopyBlend(float distanceToCamera) {
     return smoothstep(3250.0 * uDrawDistanceScale, 4200.0 * uDrawDistanceScale, distanceToCamera);
@@ -294,33 +295,8 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     }
                                                                        
                                                                            
-    if (h > 50. && geomN.y < .97) {
-
-
-        float face = smoothstep(.032,.27,1.-geomN.y) * smoothstep(50.,230.,h);
-        float span = max(noiseSpan, heightSpan);
-        vec2 axis = geomN.xz * geomN.xz;
-        float weight = axis.x / max(.001, axis.x+axis.y);
-        vec2 bend = vec2(12.*(n3-.5) + .115*h, h);
-        vec2 a = (vec2(world.y,0.)+bend)/vec2(34.,175.);
-        vec2 b = (vec2(world.x,0.)+bend)/vec2(34.,175.);
-        float folds = mix(terrainNoise(b, span/34.),terrainNoise(a, span/34.),weight);
-        float split = mix(terrainNoise(4.6*b+.8*folds,span/7.4),terrainNoise(4.6*a+.8*folds,span/7.4),weight);
-        float fine = 1.-smoothstep(2.,9.,span);
-        float flutes = smoothstep(.18,.84,folds);
-        float crack = smoothstep(.56,.93,.8*split+.2*folds) * fine;
-
-
-        vec3 contour = normalize(vec3(-geomN.z, 0., geomN.x));
-        float facet = .28*(folds-.5) + .43*(split-.5)*fine;
-        t.n = normalize(t.n + contour*facet*face);
-        float seam = terrainNoise(vec2(h*.075+1.5*(n3-.5), belt*4.),span/13.);
-        float patina = smoothstep(.25,.78,.62*belt+.38*meadowPatch);
-        vec3 granite = mix(vec3(.129,.147,.179), vec3(.282,.251,.217),patina);
-        granite *= (.78 + .23*flutes + .28*seam) * (1.-.31*crack);
-        t.albedo = mix(t.albedo, granite, .64*face);
-        t.occlusion *= 1.-.15*face*crack;
-    }
+    if (h>70. && (geomN.y<.98 || rock>.05) && paved<=0.)
+        mountainSurface(t,world,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble);
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
         float rolls = terrainNoise(r3 * world / 240.0, noiseSpan / 240.0);

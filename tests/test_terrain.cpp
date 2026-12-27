@@ -299,3 +299,22 @@ TEST_CASE("runoff cuts continuous branching channels into the upper massif") {
         CHECK(std::abs(m.cutAt({x-.001,420.})-m.cutAt({x+.001,420.})) < .01);
     }
 }
+
+TEST_CASE("exposed massif beds have local relief without steps at the lips of rifts") {
+    terrain::Massif mountain;
+    mountain.placed=true;
+    int broken=0, gentle=0;
+    for (double z=-1500.;z<1500.;z+=87.) {
+        for (double x=-1250.;x<1250.;x+=59.) {
+            const auto height=[&](double delta){ return mountain.rise(42,{x+delta,z}); };
+            const auto h=height(0.);
+            REQUIRE(std::isfinite(h));
+            CHECK(std::abs(height(.001)-h)<.10);
+            const auto bend=std::abs(height(-28.)+height(28.)-2.*h);
+            broken+=bend>20.;
+            gentle+=bend<8.;
+        }
+    }
+    CHECK(broken>150);
+    CHECK(gentle>100);
+}

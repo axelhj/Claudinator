@@ -69,6 +69,20 @@ struct Massif {
             }
             const double ledge = glm::smoothstep(80., 340., rock) * (1. - glm::smoothstep(370., 520., rock));
             rock += ledge * 95. * glm::smoothstep(.2, .8, spur);
+
+            // Fractured beds form irregular shelves. A second fault family
+            // incises steep slots across the shelves before runoff is routed.
+            const double mask = glm::smoothstep(185.,460.,rock)*glm::smoothstep(70.,280.,radius)
+                              * (1.-glm::smoothstep(2950.,4020.,radius));
+            if (mask>0.) {
+                const double bend=noise::gradient(rng::hash(seed,0xA13C),p/535.);
+                const glm::dvec2 fault(p.x+.24*p.y,p.y-.26*p.x+65.*bend);
+                const double joint=noise::gradient(rng::hash(seed,0xA13D),fault/glm::dvec2(410.,145.));
+                const double rift=1.-glm::smoothstep(.0,.24,std::abs(joint));
+                const double beds=glm::fract((rock+.16*p.x+47.*bend)/115.);
+                const double step=glm::smoothstep(.24,.74,beds)-beds;
+                rock+=mask*(69.*step+36.*bend-(36.+57.*spur)*rift);
+            }
         }
         return rock + skirt * (150.0 - 150.0 * erosion * gullies) - cutAt(p);
     }
