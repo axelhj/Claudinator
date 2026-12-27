@@ -261,9 +261,12 @@ TEST_CASE("play: a pending spawn loads its destination while an aircraft is at a
         play.update({}, {}, phys::World::kStep, camera);
         bodies.SetLinearVelocity(aircraft->id(), JPH::Vec3::sZero());
         play.update({}, {}, phys::World::kStep, camera);
-        CHECK_FALSE(play.flying());
+        REQUIRE(play.plane() == aircraft);
         CHECK(play.health() == 0.0f);
         CHECK(play.deaths() == 1);
+        for (int i = 0; i < 15; ++i) play.update({}, {}, 1.f / 60.f, camera);
+        CHECK(play.deathFade() > 0.f);
+        CHECK(play.plane() == aircraft);
     }
     SUBCASE("a new spawn loads its colliders and releases the aircraft") {
         const glm::dvec2 destination(-1612.02, -823.04);
