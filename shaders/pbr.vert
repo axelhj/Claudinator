@@ -114,6 +114,12 @@ void main() {
                 return;
             }
         }
+        // Bark IDs use only the low byte. Pass the same per-tree blend to
+        // every limb without allocating a new varying or another draw.
+        if (aMaterial==17u && uTransitionSide<0 && (uDebugOff&128u)==0u) {
+            float amount=1.-smoothstep(5.,10.,length(uEye-iPosYaw.xyz-uOffset));
+            vWindowId |= uint(round(255.*amount))<<8u;
+        }
         uvec3 key = floatBitsToUint(iPosYaw.xyz + uOffset);
         uint id = key.x * 0x9e3779b9u ^ key.z * 0x85ebca6bu ^ key.y;
         vTransitionId = (id & 0x7fffffffu) | 1u;

@@ -250,3 +250,40 @@ TEST_CASE("evergreen proxy preserves age and season independently") {
         if (season==TreeSeason::Winter) CHECK(mature.b>mature.r);
     }
 }
+
+TEST_CASE("personal tree detail preserves the scaffold and only enters the close passes") {
+    using namespace gen;
+    for (float d : {0.f,4.9f,5.f,5.04f,5.10f,6.f,9.98f,10.f,11.f}) {
+        const float opacity=1.f-glm::smoothstep(5.f,10.f,d);
+        for (int phase : {-1,0,1,2}) {
+            bool visible=tree_batch::closeVisible({0,d,0},{0,0,0},phase);
+            if (phase<0 && opacity>=.999f) CHECK(visible);
+            if (phase==0 && opacity>.001f && opacity<.999f) CHECK(visible);
+            if (d>=10 || phase>0 || (phase==0 && d<5)) CHECK_FALSE(visible);
+        }
+    }
+    for (int m=0;m<kFirstBush;++m) for (auto age : {TreeAge::Mature,TreeAge::Young,TreeAge::Old})
+        for (auto season : {TreeSeason::Summer,TreeSeason::Winter}) {
+            CAPTURE(m);
+            TreeLook look{age,season};
+            auto base=plantMesh(Model(m),0,look);
+            std::vector<Vertex> detail;
+            auto same=plantMesh(Model(m),0,look,&detail);
+            REQUIRE(base.size()==same.size());
+            CHECK(std::equal(base.begin(),base.end(),same.begin(),[](const Vertex& a,const Vertex& b){
+                return a.pos==b.pos && a.color==b.color && a.normal==b.normal &&
+                       a.uv==b.uv && a.material==b.material && a.windowId==b.windowId;
+            }));
+            REQUIRE(!detail.empty());
+            CHECK(detail.size()%3==0);
+            CHECK(detail.size()/3<30000);
+            bool leaves=false, valid=true;
+            for (auto& v:detail) {
+                leaves |= v.material==std::uint32_t(Material::Leaves);
+                valid &= std::abs(glm::length(v.normal)-1.f)<.001f && glm::length(v.pos)<60.f;
+            }
+            CHECK(valid);
+            const bool bare=season==TreeSeason::Winter && (Model(m)<=Model::BroadleafC || Model(m)==Model::GrandHardwood);
+            CHECK(leaves==!bare);
+        }
+}

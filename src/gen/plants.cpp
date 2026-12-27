@@ -113,7 +113,8 @@ std::vector<Vertex> treeFinish(std::vector<Vertex> mesh, Model model) {
     }
     return mesh;
 }
-std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look) {
+std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look, std::vector<Vertex>* close) {
+    if (close) close->clear();
     if (hasImpostor(m) && lod > 0) return billboard(m,lod,look);
     if (lod == 2) return {};
     if (isCar(m)) return carMesh(m, lod);
@@ -124,20 +125,24 @@ std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look) {
         bench(b, glm::vec3(0.0f), {0.0f, 1.0f}, lod);
         return out;
     }
+    auto finish = [&](std::vector<Vertex> mesh) {
+        if (close) *close=treeFinish(std::move(*close),m);
+        return treeFinish(std::move(mesh),m);
+    };
     switch (m) {
-        case Model::BroadleafA: return treeFinish(broadleafTree(11,false,look), m);
-        case Model::BroadleafB: return treeFinish(broadleafTree(12,false,look), m);
-        case Model::BroadleafC: return treeFinish(broadleafTree(13,false,look), m);
-        case Model::LiveOakA: return treeFinish(liveOak(21,look), m);
-        case Model::LiveOakB: return treeFinish(liveOak(22,look), m);
-        case Model::PalmA: return treeFinish(palmTree(31,look), m);
-        case Model::PalmB: return treeFinish(palmTree(32,look), m);
-        case Model::PalmC: return treeFinish(palmTree(33,look), m);
-        case Model::PineA: return treeFinish(pineTree(41,false,look), m);
-        case Model::PineB: return treeFinish(pineTree(42,false,look), m);
-        case Model::PineC: return treeFinish(pineTree(43,false,look), m);
-        case Model::GrandHardwood: return treeFinish(broadleafTree(61,true,look),m);
-        case Model::GrandPine: return treeFinish(pineTree(62,true,look),m);
+        case Model::BroadleafA: return finish(broadleafTree(11,false,look,close));
+        case Model::BroadleafB: return finish(broadleafTree(12,false,look,close));
+        case Model::BroadleafC: return finish(broadleafTree(13,false,look,close));
+        case Model::LiveOakA: return finish(liveOak(21,look,close));
+        case Model::LiveOakB: return finish(liveOak(22,look,close));
+        case Model::PalmA: return finish(palmTree(31,look,close));
+        case Model::PalmB: return finish(palmTree(32,look,close));
+        case Model::PalmC: return finish(palmTree(33,look,close));
+        case Model::PineA: return finish(pineTree(41,false,look,close));
+        case Model::PineB: return finish(pineTree(42,false,look,close));
+        case Model::PineC: return finish(pineTree(43,false,look,close));
+        case Model::GrandHardwood: return finish(broadleafTree(61,true,look,close));
+        case Model::GrandPine: return finish(pineTree(62,true,look,close));
         case Model::BushA: return roundBush(51, lod);
         case Model::BushB: return roundBush(52, lod);
         case Model::BushC: return roundBush(53, lod);

@@ -1,15 +1,13 @@
 // A filtered crown height and its analytic gradient in local XZ. Reuse
 // four lattice values for both colour and slope without texture fetches.
-vec3 crownRelief(vec2 world, float span) {
-    if (span >= 5.) return vec3(0.);
-    vec2 p = world / 4.3;
+vec3 reliefNoise(vec2 p) {
     ivec2 c = ivec2(floor(p));
     float a=terrainHash(c), b=terrainHash(c+ivec2(1,0));
     float d=terrainHash(c+ivec2(0,1)), e=terrainHash(c+ivec2(1));
     vec2 f=fract(p), t=f*f*(3.-2.*f);
     vec2 slope=6.*f*(1.-f)*vec2(mix(b-a,e-d,t.y),mix(d-a,e-b,t.x));
     float h=mix(mix(a,b,t.x),mix(d,e,t.x),t.y);
-    return vec3(slope,h-.5)*(1.-smoothstep(.8,5.,span));
+    return vec3(slope,h-.5);
 }
 
 // The density channel is the probability of a tree in each 8 m planting
@@ -22,7 +20,9 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     vec3 view = normalize(uCameraPos - pos);
     float down = clamp(dot(normal, view), 0., 1.);
     mask *= smoothstep(.08,mix(.12,.48,down),density);
-    vec3 relief = crownRelief(pos.xz+uRenderOrigin+vec2(crowns,cluster)*5.,span);
+    vec3 relief = vec3(0.);
+    if (span<5.) relief=reliefNoise((pos.xz+uRenderOrigin+vec2(crowns,cluster)*5.)/4.3)
+                      *(1.-smoothstep(.8,5.,span));
     float path = inversesqrt(.055 + .945*down*down);
     // Coarse estimate of the generator's lowland and upland pine fractions.
     // Reuse the terrain's filtered 70 m stand noise and the two crown scales.

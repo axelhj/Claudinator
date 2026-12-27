@@ -2,6 +2,17 @@
 #include "gen/plants.hpp"
 
 namespace tree_batch {
+// The additive mesh has its own cache slot. It never replaces a tree LOD.
+inline constexpr int kCloseMesh = -1;
+inline constexpr float kCloseFull = 5.f, kCloseEnd = 10.f;
+inline bool closeVisible(glm::vec3 eye, glm::vec3 root, int phase) {
+    const auto d = eye-root;
+    const float d2 = glm::dot(d,d);
+    // Let the shader partition the .999 opacity boundary of smoothstep.
+    // The overlap avoids rounding gaps between CPU and GPU eye positions.
+    constexpr float opaqueLimit=kCloseFull+.025f*(kCloseEnd-kCloseFull);
+    return phase<0 ? d2<opaqueLimit*opaqueLimit : phase==0 && d2>=kCloseFull*kCloseFull && d2<kCloseEnd*kCloseEnd;
+}
 // The cell bounds include all tree cards and the roots. Beyond the last
 // mesh fade, phase 2 can only contain footprints. Below the elevation fade,
 // phase 1 has no overhead view and phase 0 only fades into terrain.
@@ -31,7 +42,8 @@ struct Draw {
     std::uint32_t first = 0, indices = 0;
     bool operator==(const Draw&) const = default;
     bool sameUniforms(const Draw& other) const {
-        return (lod==1)==(other.lod==1) && mode==other.mode && edge==other.edge;
+        return (lod==1)==(other.lod==1) && (lod==kCloseMesh)==(other.lod==kCloseMesh)
+            && mode==other.mode && edge==other.edge;
     }
 };
 

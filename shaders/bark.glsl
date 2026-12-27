@@ -15,10 +15,24 @@ float barkHeight(vec2 p, uint kind) {
 }
 void barkLook(uint kind, vec2 uv, vec3 position, vec3 normal,
               inout vec3 base, inout vec3 n, inout float ao) {
+    float close = float((kind>>8u)&255u)/255.;
+    kind &= 255u;
     float h = barkHeight(uv, kind), e = .0015;
     vec2 slope = vec2(barkHeight(uv + vec2(e, 0), kind) - barkHeight(uv - vec2(e, 0), kind),
                       barkHeight(uv + vec2(0, e), kind) - barkHeight(uv - vec2(0, e), kind)) / (2*e);
     float detail = 1 - smoothstep(.015, .08, max(length(dFdx(uv)), length(dFdy(uv))));
+    // Long broken furrows on broadleaf trunks, shorter plates on pines.
+    // Attenuate fine grain as it becomes subpixel. Keep the palm rings.
+    if (close>0. && kind!=2u) {
+        vec2 p=uv*vec2(kind==1u ? 14. : 23.,kind==1u ? 6. : 3.);
+        p.x+=1.2*terrainNoise(p*.47)+.32*terrainNoise(p*1.14);
+        vec3 ridge=reliefNoise(p);
+        float grain=terrainNoise(p*vec2(4.,5.));
+        float crevice=1.-smoothstep(.18,.48,.5+ridge.z+.22*(grain-.5));
+        float plate=.008+.005*ridge.z+.010*(grain-.5)-.006*crevice;
+        h=mix(h,plate,.91*close*detail);
+        slope=mix(slope,vec2(.91,.42)*ridge.xy,.82*close*detail);
+    }
     n = normalize(cotangentFrame(normal, position, uv) * normalize(vec3(-slope * detail * .65, 1)));
     vec3 dark = kind == 2u ? vec3(.16,.12,.075) : kind == 1u ? vec3(.10,.065,.035) : vec3(.18,.14,.10);
     vec3 light = kind == 2u ? vec3(.40,.31,.19) : kind == 1u ? vec3(.32,.23,.14) : vec3(.45,.35,.23);

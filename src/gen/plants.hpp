@@ -50,7 +50,7 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
                                                                                  
                                                                                              
                                                                             
-std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look = {});
+std::vector<Vertex> plantMesh(Model m, int lod, TreeLook look = {}, std::vector<Vertex>* close = nullptr);
 inline bool shrub(Model m) { return m >= Model::BushA && m <= Model::PalmettoB; }
 inline bool smallProp(Model m) { return m >= Model::Mailbox; }
 inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }

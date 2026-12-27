@@ -111,6 +111,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     uniforms.uMidTree = draw.lod == 1;
                     uniforms.uFadeMode = draw.mode;
                     uniforms.uFadeRange = draw.mode ? glm::vec2(draw.edge-band,draw.edge+band) : glm::vec2(0);
+                    if (draw.lod==tree_batch::kCloseMesh)
+                        uniforms.uFadeRange={tree_batch::kCloseFull,tree_batch::kCloseEnd};
                     bindings->bind(commands,uniforms);
                     bound = draw;
                 }
@@ -245,6 +247,17 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const bool medium = treeEnd > near - band && treeDistance < far + band;
                 const bool coarse = treeEnd > far - band;
                 if (detailed) draw(0, medium ? 1 : 0, near);
+                if (treeDistance<tree_batch::kCloseEnd && !plant.treeRoots.empty() && phase<=0) {
+                    const auto& model=plantModels.at({group.model,tree_batch::kCloseMesh});
+                    if (cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) {
+                        for (auto i=group.first;i<group.first+group.count;++i) {
+                            if (!tree_batch::closeVisible(localEye,plant.treeRoots[i],phase)) continue;
+                            const auto n=model.mesh->count();
+                            batch.append({group.model,tree_batch::kCloseMesh,1,tree_batch::kCloseEnd,0,n},i,1,emit);
+                            if (!alpha) stats.triangles[0]+=n/3;
+                        }
+                    }
+                }
                 if (medium) draw(1, detailed && coarse ? 5 : detailed ? 2 : coarse ? 1 : 0, coarse ? far : near);
                 if (coarse) draw(2, medium ? 2 : 0, far);
             }

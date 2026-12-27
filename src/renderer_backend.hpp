@@ -34,6 +34,7 @@ struct Renderer::Backend {
         glm::dvec3 origin;
         cull::Aabb bounds;
         std::vector<gen::InstanceGroup> groups;
+        std::vector<glm::vec3> treeRoots;
         std::unique_ptr<vk::UploadBuffer> instances;
         int lod;
     };

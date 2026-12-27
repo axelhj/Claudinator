@@ -1,6 +1,7 @@
 #include "renderer_backend.hpp"
 
 #include "app_window.hpp"
+#include "tree_batch.hpp"
 
 void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     if (!std::isfinite(seconds) || seconds <= 0.0f) return;
@@ -142,14 +143,25 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                                                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             instances->write(std::as_bytes(std::span(item.plants.data)));
             cull::Aabb plantBounds;
+            std::vector<glm::vec3> roots;
+            const bool closeEnabled = !(b.debugOff & kNoTreeClose);
             for (const auto& group : item.plants.groups) {
                 const bool tree = gen::hasImpostor(group.model);
+                if (tree && closeEnabled && lod==0)
+                    for (auto i=group.first;i<group.first+group.count;++i) roots.push_back(item.plants.data[i].pos);
                 const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
                 const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
                 for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
                     const auto modelKey = std::pair(group.model, detail);
                     if (!b.plantModels.contains(modelKey)) {
-                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail, b.treeLook));
+                        std::vector<Vertex> extra;
+                        const auto mesh = pack::indexedCell(gen::plantMesh(group.model, detail, b.treeLook,
+                            tree && detail==0 && closeEnabled ? &extra : nullptr));
+                        if (!extra.empty()) {
+                            const auto close=pack::indexedCell(extra);
+                            b.plantModels.emplace(std::pair(group.model,tree_batch::kCloseMesh), Backend::PlantModel{
+                                vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)});
+                        }
                         b.plantModels.emplace(modelKey, Backend::PlantModel{
                             vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
                     }
@@ -161,7 +173,7 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                 }
             }
             b.plants.insert_or_assign(key, Backend::PlantDraw{{pos.x, 0.0, pos.y}, plantBounds,
-                item.plants.groups, std::move(instances), lod});
+                item.plants.groups, std::move(roots), std::move(instances), lod});
         } else {
             b.plants.erase(key);
         }

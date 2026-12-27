@@ -72,11 +72,14 @@ inline bool treeTrials(SDL_Window* window,Renderer& r,const std::filesystem::pat
     } else {
         for (int m=0;m<gen::kFirstBush;++m) {
             load(gen::packPlants({{gen::Model(m),{128,20,128},0.f}}));
-            for (int d : {3,7,11}) {
+            for (int d : {3,4,7,11}) {
                 Camera c;
-                c.fovY=glm::radians(59.f);
+                // Inspect the crown from below as well as standing at trunk height.
+                c.fovY=glm::radians(d==4 ? 39.f : 59.f);
                 c.place({128,21.65f,128.f+d});
-                c.lookAt({128,20.f+(d==3 ? 2.45f : 4.2f),128});
+                const bool tall=m>=int(gen::Model::GrandHardwood);
+                const float crown=tall ? 10.f : m>=int(gen::Model::PalmA) && m<=int(gen::Model::PalmC) ? 8.f : 5.2f;
+                c.lookAt({128,20.f+(d==4 ? crown : d==3 ? 2.45f : 4.2f),128});
                 if (!record(c,std::to_string(m)+"-"+std::to_string(d))) return false;
             }
         }
