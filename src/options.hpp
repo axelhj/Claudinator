@@ -55,6 +55,7 @@ struct Options {
     long frames = -1;                          
     bool lodTint = false, flyover = false, play = false, lineup = false, noMenu = false;
     bool streetBenchmark = false, descent = false, fastFlyover = false, captureFades = false, watersheds = false;
+    bool roadDemo=false;
     bool help = false, shortDrawDistance = false;
     int mission = -1;                              
     long time = 60;                                                                               
@@ -68,6 +69,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
+    "  --road-demo  tour the road network from the selected view (F9 to toggle)\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"
@@ -120,6 +122,7 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
             return o;
         }
         if (a == "--lod-tint") o.lodTint = true;
+        else if (a == "--road-demo") o.roadDemo=true;
         else if (a == "--flyover") o.flyover = true;
         else if (a == "--capture-fades") o.captureFades = true;
         else if (a == "--watersheds") o.watersheds = true;
@@ -202,6 +205,9 @@ inline std::optional<Options> parseArgs(int argc, char** argv) {
     if (o.watersheds && o.map.empty()) return bad("requires --map", "--watersheds");
     if (o.captureFades && (!o.flyover || o.shot.empty()))
         return bad("requires a flyover and --shot", "--capture-fades");
+    if(o.roadDemo && (o.streetBenchmark || o.play || !o.act.empty() || o.flyover || o.lineup ||
+                       !o.map.empty() || o.mission>=0 || o.showcase!=town::Showcase::None))
+        return bad("incompatible options for","--road-demo");
     if (o.streetBenchmark) {
         if (o.flyover || o.lineup || !o.map.empty() || !o.act.empty() || o.frames >= 0 ||
             o.mission >= 0 || o.view != "default" || o.region.value_or(0u) != 0u)

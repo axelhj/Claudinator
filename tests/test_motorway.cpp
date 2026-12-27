@@ -1,5 +1,12 @@
 #include "gen/colliders.hpp"
 #include "motorway.hpp"
+#include "village_access.hpp"
+#include "gen/embankment.hpp"
+#include "road_demo.hpp"
+#include "gen/road_stop.hpp"
+#include "gen/cell.hpp"
+#include "gen/parking.hpp"
+#include "service_sites.hpp"
 #include "physics.hpp"
 #include "road_mesh_samples.hpp"
 #include "traffic/driver.hpp"
@@ -246,4 +253,133 @@ TEST_CASE("motorway: retain the only road link when a bridge has no room for exi
     CHECK(net.viaducts.empty());
     CHECK(net.roads.size()==2);
     CHECK(net.roads[0].pts[1]==net.roads[1].pts[1]);
+}
+
+TEST_CASE("motorway: village strip near the December driving capture") {
+    const auto& plan=plan42();
+    const glm::dvec2 eye(-19190.1,6368.8);
+    const auto c=grid::cellAt(eye.x,eye.y);
+    road_mesh_test::RoadMeshes mesh;
+    int hits=0, walks=0, lanes=0;
+    for(int z=c.z-3;z<=c.z+3;++z) for(int x=c.x-3;x<=c.x+3;++x) {
+        const auto nearby=plan.roadsNear(grid::CellCoord{x,z},45.);
+        const auto& v=mesh.cell({x,z}).v;
+        for(std::size_t i=0;i<v.size();i+=3) {
+            if(v[i].material!=unsigned(Material::Paving) || v[i].normal.y<.5f) continue;
+            const auto m=(v[i].pos+v[i+1].pos+v[i+2].pos)/3.f;
+            const auto q=grid::cellOrigin({x,z})+glm::dvec2(m.x,m.z);
+            ++walks;
+            if(mesh.covered(q,Material::Asphalt) && m.y>mesh.top && m.y-mesh.top<.5f) {
+                ++hits;
+                double depth=-10.;
+                for(const auto& ref:nearby.roads) {
+                    const auto& r=*ref.road;
+                    for(std::size_t k=1;k<r.pts.size();++k) {
+                        auto a=r.pts[k-1],b=r.pts[k];
+                        if(glm::dot(b-a,q-a)<=0. || glm::dot(a-b,q-b)<=0.) continue;
+                        depth=std::max(depth,r.width*.5-town::segmentDistance(q,a,b));
+                    }
+                }
+                if(depth>.2 && ++lanes<12) MESSAGE("paving ",q.x," ",q.y," depth ",depth);
+            }
+        }
+    }
+    MESSAGE(walks," sidewalk triangles ",hits," overlaps ",lanes," in lanes");
+    CHECK(walks>0);
+    CHECK(lanes==0);
+    const town::RuralNetwork graph(plan);
+    const auto costs=graph.motorwayDistance();
+    double total=0.,worst=0.;
+    int n=0,m=0;
+    for(int k:graph.villages) if(glm::distance(eye,graph.nodes[k].p)<30000. && costs[k]<1e19) {
+        total+=costs[k]; worst=std::max(worst,costs[k]); ++n;
+        if(costs[k]>10000.) ++m;
+    }
+    REQUIRE(n>0);
+    CHECK(total/n<7000.);
+    CHECK(worst<20000.);
+    MESSAGE(graph.villages.size()," villages total, ",n," local, mean motorway access ",total/n,", worst ",worst,", above 10km ",m);
+}
+
+TEST_CASE("railway: high fill stops outside the train envelope") {
+    town::Railway r;
+    r.pts={{100,100},{120,100},{120,120},{100,120}};
+    r.height.assign(4,5.f); r.bridge.assign(4,0);
+    r.index[grid::key({0,0})]={0,1,2,3};
+    CHECK(gen::railLimit(r,{110,80},{0,1},18.,34.)<14.);
+    CHECK(gen::railLimit(r,{110,80},{0,1},3.,34.)==34.);
+}
+
+TEST_CASE("village services: shared forecourts have drivable approaches, marked bays and parked cars") {
+    const auto& plan=plan42();
+    town::RuralNetwork g(plan);
+    std::vector<town::RuralNetwork::Cost> sources;
+    std::vector<double> distance(g.nodes.size(),1e20);
+    REQUIRE_FALSE(plan.stops().empty());
+    int built=0;
+    for(const auto& site:plan.stops()) {
+        if(!gen::stopClear(plan,site,grid::cellAt(site.centre.x,site.centre.y))) continue;
+        ++built;
+        const auto& road=plan.roads().roads[site.road];
+        const auto a=road.pts[site.segment-1],b=road.pts[site.segment];
+        for(auto q:{a,b}) sources.emplace_back(.5*glm::distance(a,b),g.ids.at(town::JunctionKey(q)));
+        CHECK(road.kind==town::RoadKind::Arterial);
+        CHECK_FALSE(plan.nearRail(site.centre,40.));
+        for(auto h:site.joins) CHECK(std::abs(h)<1.11f);
+    }
+    const auto selected=std::find_if(plan.stops().begin(),plan.stops().end(),[&](const auto& stop){
+        return gen::stopClear(plan,stop,grid::cellAt(stop.centre.x,stop.centre.y));
+    });
+    REQUIRE(selected!=plan.stops().end());
+    const auto& site=*selected;
+    const auto c=grid::cellAt(site.centre.x,site.centre.y);
+    const auto lots=gen::planCell(plan,c);
+    const auto it=std::find_if(lots.begin(),lots.end(),[](auto& p){return p.services;});
+    REQUIRE(it!=lots.end());
+    CHECK(gen::buildingBoxes(*it).size()>30);
+    int bays=0;
+    gen::stopBays([&](float,float){++bays;});
+    CHECK(bays==51);
+    CHECK(gen::parkCars(plan,c,lots).size()>5);
+    g.relax(distance,sources);
+    int clusters=0,served=0;
+    for(int id:g.villages) {
+        if(std::none_of(g.villages.begin(),g.villages.end(),[&](int j){
+            return id!=j && glm::distance(g.nodes[j].p,g.nodes[id].p)<16000.;
+        })) continue;
+        ++clusters;
+        served+=distance[id]<=town::kServiceDrive;
+    }
+    const auto proposed=std::count_if(plan.stops().begin(),plan.stops().end(),[](auto& s){return s.fallbackFor<0;});
+    CHECK(built<=proposed);
+    MESSAGE(built," of ",proposed," stops, ",served," of ",clusters," clustered villages within 18 km by road");
+    CHECK(served>clusters*.93);
+}
+
+TEST_CASE("road demo: follows lane joins and eases off on empty country straights") {
+    const auto& plan=plan42();
+    RoadDemo demo(plan,{0.,0.});
+    REQUIRE(demo.ready());
+    Camera camera;
+    demo.advance(camera,0.);
+    double peak=0.,rise=0.;
+    for(int i=0;i<2400;++i) {
+        const auto before=camera.precisePosition();
+        demo.advance(camera,.05);
+        const auto after=camera.precisePosition();
+        REQUIRE(glm::distance(glm::dvec2(before.x,before.z),glm::dvec2(after.x,after.z))<2.22);
+        REQUIRE(after.y>=plan.island().ground({after.x,after.z})+1.6);
+        REQUIRE(std::isfinite(camera.pitch+camera.yaw));
+        peak=std::max(peak,demo.speed());
+        rise=std::max(rise,std::abs(after.y-before.y));
+    }
+    MESSAGE("demo ",demo.distance()," m in 120 seconds, max speed ",peak," m/s, largest vertical step ",rise);
+    CHECK(peak>16.);
+    CHECK(demo.distance()>1000.);
+    traffic::Lane empty;
+    empty.speed=24.f;
+    empty.pts={{0,0},{1000,0}};
+    traffic::measure(empty);
+    CHECK(RoadDemo::cruising(empty,500.)==9.);
+    CHECK(RoadDemo::cruising(empty,50.)>35.);
 }

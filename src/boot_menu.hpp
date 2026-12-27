@@ -21,7 +21,8 @@ public:
             loadingFrame(window, quit, streaming, [&] {
                 const auto action = menu.draw(SDL_GetPerformanceCounter());
                 if (action == MenuAction::Quit) quit = true;
-                if (action == MenuAction::NewGame) {
+                if (action == MenuAction::NewGame || action==MenuAction::Demo) {
+                    queuedAction_=action;
                     queued_ = menu.seed();
                     started_ = std::chrono::steady_clock::now();
                 }
@@ -41,7 +42,7 @@ public:
         if (queued_) {
             menu.setSeed(*queued_);
             queued_.reset();
-            return MenuAction::NewGame;
+            return queuedAction_;
         }
         const auto choice = menu.draw(SDL_GetPerformanceCounter());
         if (choice == MenuAction::NewGame) started_ = std::chrono::steady_clock::now();
@@ -78,6 +79,7 @@ private:
         started_.reset();
     }
 
+    MenuAction queuedAction_=MenuAction::None;
     bool shown_ = false;
     bool idle_ = false;
     std::optional<std::uint32_t> queued_;

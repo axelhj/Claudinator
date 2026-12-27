@@ -13,9 +13,10 @@
 #include <cstdio>
 #include <cstdlib>
 
-enum class MenuAction { None, NewGame, Resume, Quit };
+enum class MenuAction { None, NewGame, Resume, Demo, Quit };
 
 struct Menu {
+    bool touring=false;
     bool open = false;
     float grassRange = 1.f, treeRange = 1.f;
     bool inGame = false;                                      
@@ -52,6 +53,7 @@ struct Menu {
             const ImVec2 wide(-1.0f, 34.0f);
             if (inGame && ImGui::Button("Resume", wide)) action = MenuAction::Resume;
             ImGui::TextUnformatted("Foliage distance");
+            ImGui::TextDisabled("Tree range scales automatic detail");
             ImGui::SliderFloat("Grass", &grassRange, .25f, 1.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
             ImGui::SliderFloat("Tree detail", &treeRange, .35f, 1.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TextUnformatted("Seed");
@@ -60,6 +62,7 @@ struct Menu {
             ImGui::SameLine();
             if (ImGui::Button("Random")) setSeed(std::uint32_t(rng::hash(ticks, 0x5EED) % 1000000u));
             if (ImGui::Button(inGame ? "New game" : "Start", wide)) action = MenuAction::NewGame;
+            if (ImGui::Button(touring?"Leave road demo  F9":"Road demo  F9",wide)) action=MenuAction::Demo;
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
             ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
             ImGui::TextDisabled("M     Map      O     Season");
