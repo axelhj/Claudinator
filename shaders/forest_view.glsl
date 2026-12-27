@@ -44,6 +44,10 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     groundShade += (1.-groundShade)*sides*.29*min(1.,age)*mask*pooled*shades;
     float canopyShade = shades * (.38-.28*crowns+.13*density+.08*sides);
     vec3 oak = vec3(.115,.185,.034)*uForestTone.rgb;
+    if (uForestTone.r>1.6) {
+        float late=smoothstep(.21,.79,.64*cluster+.36*stand);
+        oak*=mix(vec3(1.14,1.47,.84),vec3(.68,.62,.81),late);
+    }
     vec3 conifer = vec3(.051,.117,.052)*uPineTone.rgb;
     vec3 leaves = mix(oak,conifer,pine);
     leaves *= max(.23,.47+.96*crowns+1.14*relief.z+.17*smoothstep(.55,1.,down)) * (1.-canopyShade);

@@ -215,6 +215,17 @@ void main() {
                                                                        
         if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u && aMaterial < 27u)
             color *= iTintScale.rgb;
+        if (uAutumnCrown && (aMaterial==16u || aMaterial==18u)) {
+            // Fixed roots give all view angles and LODs the same leaf stage.
+            uvec2 seed=floatBitsToUint(iPosYaw.xz);
+            uint id=(seed.x*0x85ebca77u)^(seed.y*0xc2b2ae3du)^floatBitsToUint(iPosYaw.w);
+            float stage=float((id^(id>>16u))&65535u)/65535.;
+            vec3 gold=vec3(1.11,1.96,.79);
+            vec3 red=vec3(1.23,.56,.63);
+            vec3 russet=vec3(.46,.51,.73);
+            vec3 hue=mix(gold,red,smoothstep(.15,.55,stage));
+            color*=mix(hue,russet,smoothstep(.56,.91,stage));
+        }
         if (aMaterial == 27u) {                                                           
             uvec3 b = floatBitsToUint(iPosYaw.xyz);
             vWindowId ^= ((b.x * 0x9E3779B1u) ^ (b.z * 0x85EBCA77u) ^ b.y) & ~15u;

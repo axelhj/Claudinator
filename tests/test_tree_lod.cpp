@@ -247,7 +247,10 @@ TEST_CASE("evergreen proxy preserves age and season independently") {
         CHECK(old.a>mature.a);
         CHECK(glm::vec3(mature)==glm::vec3(young));
         CHECK(glm::vec3(mature)==glm::vec3(old));
-        if (season==TreeSeason::Winter) CHECK(mature.b>mature.r);
+        if (season==TreeSeason::Winter) {
+            CHECK(mature.b<=mature.g);
+            CHECK(std::abs(mature.b-mature.r)<.05f);
+        }
     }
 }
 

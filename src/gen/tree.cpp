@@ -59,18 +59,22 @@ void seasonalColour(std::vector<Vertex>& v,TreeLook look,Habit habit,float heigh
                 break;
             case TreeSeason::Autumn:
                 if (habit==Habit::Deciduous) {
-                    const auto gold=glm::vec3(2.68f,1.07f,.17f);
-                    const auto scarlet=glm::vec3(2.36f,.18f,.19f);
+                    const auto gold=glm::vec3(2.32f,1.13f,.26f);
+                    const auto scarlet=glm::vec3(2.22f,.53f,.25f);
                     const float late=glm::smoothstep(.13f,.87f,.52f*sky+.34f*patch+.16f*float(seed%3));
                     tint=glm::mix(glm::vec3(1.49f,.89f,.32f),glm::mix(gold,scarlet,late),
                                   glm::smoothstep(.04f,.6f,sky+.25f*patch));
                 } else tint=glm::mix(glm::vec3(1.55f,.81f,.58f),glm::vec3(.95f,.97f,.92f),sky);
                 break;
             case TreeSeason::Winter:
-                tint=habit==Habit::Pine ? glm::vec3(.72f,.81f,1.14f) : glm::vec3(.96f,.75f,.91f);
+                tint=glm::vec3(.91f,.86f,.79f);
                 if (habit==Habit::Pine) {
                     const float frost=glm::smoothstep(.56f,1.14f,patch*.51f+.64f*x.normal.y);
-                    tint=glm::mix(tint,glm::vec3(2.41f,2.24f,4.35f),frost);
+                    // A thin grey rime scatters light independently of the needle pigment.
+                    const float value=glm::dot(x.color,glm::vec3(.21f,.72f,.07f));
+                    const glm::vec3 rime=glm::vec3(.96f,1.f,.965f)*value*1.85f;
+                    x.color=glm::mix(x.color*glm::vec3(.82f,.89f,.78f),rime,.64f*frost);
+                    continue;
                 }
                 break;
             case TreeSeason::Summer: break;

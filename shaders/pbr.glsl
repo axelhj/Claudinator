@@ -158,7 +158,7 @@ void shadeMain() {
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
         if ((vWindowId>>24u)==0x57u) {
             float openLobby = float(vWindowId&0xffffffu)==uLobbyWindow.x ? uLobbyWindow.y : 0.;
-            fragmentAlpha *= mix(1.,.16+.62*pow(1.-min(facing,1.),3.),openLobby);
+            fragmentAlpha *= mix(1.,.54+.42*pow(1.-min(facing,1.),2.),openLobby);
         } else fragmentAlpha *= vWindowId == 1u ? .045 + .24 * pow(1.-min(facing,1.),4.) : .5;
     }
     for (int i = 0; i < uOpeningCount; ++i) {
@@ -345,6 +345,13 @@ void shadeMain() {
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
+    if ((vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
+        (vMaterial==kGlassMaterial && vWindowId==0x58000000u)) {
+        // Keep the same sky and street reflection throughout the lobby fade.
+        float horizon=smoothstep(-.19,.25,r.y);
+        vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
+        color=.24*color+.27*envSpec+tint*skyIrradiance(n);
+    }
     if (hair) {
         vec3 t2 = normalize(strand - n * 0.15);
         float d2 = dot(t2, h), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 12.0);

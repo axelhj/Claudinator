@@ -27,8 +27,8 @@ glm::vec4 Renderer::Backend::forestTone() const {
         if (treeLook.young()) forest.w*=.65f;
     } else {
         // Deciduous foliage only. The terrain blends evergreens separately.
-        if (treeLook.season==gen::TreeSeason::Autumn) forest={1.96f,.47f,.31f,1.f};
-        if (treeLook.season==gen::TreeSeason::Winter) forest={.69f,.48f,1.29f,.71f};
+        if (treeLook.season==gen::TreeSeason::Autumn) forest={1.78f,.62f,.35f,1.f};
+        if (treeLook.season==gen::TreeSeason::Winter) forest={.74f,.62f,.72f,.71f};
     }
     return forest;
 }
@@ -111,7 +111,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             tree_batch::Batch batch;
             std::optional<tree_batch::Draw> bound;
             const auto emit = [&](tree_batch::Draw draw, std::uint32_t start, std::uint32_t count) {
-                if (!bound || !bound->sameUniforms(draw)) {
+                const bool autumn=treeLook.season==gen::TreeSeason::Autumn &&
+                    (draw.model<=gen::Model::BroadleafC || draw.model==gen::Model::GrandHardwood);
+                if (!bound || !bound->sameUniforms(draw) || bool(uniforms.uAutumnCrown)!=autumn) {
+                    uniforms.uAutumnCrown=autumn;
                     uniforms.uMidTree = draw.lod == 1;
                     uniforms.uFadeMode = draw.mode;
                     uniforms.uFadeRange = draw.mode ? glm::vec2(draw.edge-band,draw.edge+band) : glm::vec2(0);
@@ -213,6 +216,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (tree) {
                         batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
                     } else {
+                        uniforms.uAutumnCrown = false;
                         uniforms.uMidTree = false;
                         uniforms.uFadeMode = mode;
                         uniforms.uFadeRange = mode ? glm::vec2(edge-16.f,edge+16.f) : glm::vec2(0);

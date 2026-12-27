@@ -23,7 +23,7 @@ struct TreeLook {
         switch (season) {
             case TreeSeason::Spring: return {1.33f,1.19f,.89f,area};
             case TreeSeason::Autumn: return {1.14f,.93f,.83f,area};
-            case TreeSeason::Winter: return {.88f,.94f,1.31f,area};
+            case TreeSeason::Winter: return {.92f,.96f,.93f,area};
             default: return {1,1,1,area};
         }
     }
