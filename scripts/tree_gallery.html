@@ -40,6 +40,13 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 th{font-size:10px;letter-spacing:1px}tr:nth-child(even){background:#ebeee6}tr.selected{background:#cfdfc8}
 details{margin:14px 0}summary{cursor:pointer;font-weight:600;margin-bottom:9px}footer{padding:24px 0 54px}
 @media(max-width:750px){#shelf{grid-template-columns:repeat(2,minmax(0,1fr))}button,select{font-size:13px;padding:8px}.pair{gap:5px}.votes .pick,.votes button{min-width:0}.tools{gap:10px}figure b{font-size:12px}figcaption{font-size:11px}.row,.votes{gap:6px}.card{font-size:12px}nav{gap:11px}}
+#sweep{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:auto;max-width:min(100%,112vh)}
+#sweep[hidden],#motion[hidden]{display:none}
+#yaw{padding:0;accent-color:#164a35;min-width:120px;flex:1}
+#degrees{font:600 14px ui-monospace,monospace;width:60px;text-align:right}
+#motion p{max-width:85ch;margin-bottom:12px}
+#photos a{display:block;background:#b8c2bc;border-radius:13px}
+#sweep button{padding:6px 12px}
 </style>
 <main>
 <header><div class="brand"><b>♧</b>Claudinator &nbsp; / &nbsp; Tree trials</div>
@@ -50,8 +57,15 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;margin-bottom:9px}f
 <div class="row"><button id="prev" title="Previous pair">←</button><span class="small" id="number"></span>
 <button id="next" title="Next pair">→</button><button id="openPair">Next unvoted</button></div></div>
 <div class="tools"><div class="row" id="angles"><button>Front</button><button>Side</button><button>Above</button></div>
-<span class="muted">One vote per tree and LOD · Check all three angles before choosing.</span>
+<span class="muted">One vote per tree and LOD · Compare from several angles.</span>
 <label><input type="checkbox" id="reveal"> Reveal both versions</label></div>
+<div id="sweep" hidden>
+<span class="small">Camera turn</span>
+<button id="back" aria-label="Previous camera angle">−</button>
+<input type="range" min="0" max="11" step="1" value="0" id="yaw" aria-label="Camera turn">
+<button id="forward" aria-label="Next camera angle">+</button>
+<span id="degrees"></span><button id="swing">Play turn</button>
+</div>
 <div class="pair" id="photos"></div>
 <div class="votes" id="choices"><button class="pick">Prefer A</button><button class="pick">Prefer B</button><button>Tie</button><button>Neither</button>
 <select id="issue" aria-label="Optional feedback"></select><button id="undo">Clear vote</button></div>
@@ -74,6 +88,16 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;margin-bottom:9px}f
 <p>These four captures use normal distance selection for the same 64 trees. Look at the bases in the last picture to see the soft footprints beyond the sun shadow range. The last two pictures share a camera position.</p>
 <div class="grid" id="distances"></div>
 </section>
+<section id="motion" hidden>
+<h2>How much does turning cost?</h2>
+<p>Three full laps around 1,024 trees at each distance setting. Each lap has 90 timed frames with a 4° camera step. Times add the opaque scene and alpha GPU passes for each frame, including the floor. The shadow refresh is separate. Lower is faster.</p>
+<div style="overflow:auto"><table><thead><tr><th>LOD</th><th>Version</th><th>Lap 1</th><th>Lap 2</th><th>Lap 3</th><th>Median ms</th><th>P90 ms</th></tr></thead><tbody id="laps"></tbody></table></div>
+<p id="changes" style="margin-top:15px"></p>
+<p>The reference uses eight side views spaced 45° apart. The candidate blends two neighbouring views from a 16-view cache, with a separate overhead view. It aligns the curved palm trunks before sampling. Where the outlines differ, small patches change at slightly different angles. Watch for changes in thin branches and palm fronds.</p>
+<p>The candidate stores lighting variation with the colour and uses a simpler directional adjustment at middle distance. The tree atlas uses about 73.7 MiB versus 78 MiB in the reference, counting colour, normals where present and mipmaps. Two new twig masks add about 5.3 MiB separately.</p>
+<p id="startup"></p>
+<a href="original/orbit.csv">Reference laps</a> · <a href="candidate/orbit.csv">Candidate laps</a>
+</section>
 <section id="budget">
 <h2>How much forest fits?</h2>
 <p id="machine"></p>
@@ -91,17 +115,19 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;margin-bottom:9px}f
 <p>Each run uses a square grid, 11 m spacing and the original eleven model slots in rotation. The camera moves back with grid width. Four warm-up frames precede 17 timed frames. Scene, alpha and shadow columns are separate GPU medians. P90 covers the opaque scene. The blank floor is measured at each distance.</p>
 <p>Net time adds scene and alpha medians, optionally a refreshed shadow pass, and subtracts matching blank passes. The estimate divides the frame share in milliseconds by this local per-tree cost and scales by the ratio of reference pass rates. It assumes similar coverage and a GPU bottleneck. Camera movement, overlap, fixed costs and clock changes can dominate. It is an estimate around one sample, not a town FPS prediction.</p>
 <p id="measurement"></p>
-<p>Near trees use forked branches, folded foliage and curved fronds. The new cache holds eight side views and one overhead view per tree. A turn selects the nearest side at 45° intervals. A small silhouette change is possible at the boundary. Middle distance uses baked normals for sunlight. Far distance drops that read and uses a tapered mesh fitted to all the branches. Both render the trunk and crown together. The distance handoff still fades into terrain canopy coverage.</p></details>
-<a href="original/metrics.csv">Original measurements</a> · <a href="candidate/metrics.csv">New measurements</a>
+<p id="method">Near trees use forked branches, folded foliage and curved fronds. The new cache holds eight side views and one overhead view per tree. A turn selects the nearest side at 45° intervals. A small silhouette change is possible at the boundary. Middle distance uses baked normals for sunlight. Far distance drops that read and uses a tapered mesh fitted to all the branches. Both render the trunk and crown together. The distance handoff still fades into terrain canopy coverage.</p></details>
+<a href="original/metrics.csv">Reference measurements</a> · <a href="candidate/metrics.csv">New measurements</a>
 </section>
 <section id="town" hidden>
 <h2>Street checks</h2>
 <p>Seed 42 · Live traffic and pedestrians · <a href="street.txt">Downtown timing log</a> · <a href="flyover.txt">Streaming log</a></p>
 <figure><a href="street.png" target="_blank"><img loading="lazy" src="street.png" alt="Trees along the downtown benchmark route"></a></figure>
+<!--JUNCTION-->
 <h3 style="margin-top:20px">The junction at −816.8, 802.7</h3>
 <p>Check the middle of the road, the inside corner at right and the radial edges of the rounded kerbs.</p>
 <div class="pair"><figure><a href="junction-before.png" target="_blank"><img loading="lazy" src="junction-before.png" alt="Before the junction fix"></a><b>Before</b></figure>
 <figure><a href="junction-after.png" target="_blank"><img loading="lazy" src="junction-after.png" alt="After the junction fix"></a><b>After</b></figure></div>
+<!--JUNCTION-->
 </section>
 <footer class="muted" id="footer"></footer>
 </main>
@@ -109,11 +135,12 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;margin-bottom:9px}f
 const data=/*DATA*/null;
 const $=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US"), ms=n=>n.toFixed(3);
+const turning=data.orbit.length>0;
 const size=data.pairs.length, storeKey="tree-votes-"+data.version;
 let current=0, angle=0, votes=Array(size).fill(null), notes=Array(size).fill(0);
 const names=data.names, levels=data.levels;
 // Stable within a pair so navigation and revisits preserve the ballot.
-const which=i=>(Math.floor(i/3)+i%3+Math.floor(i/7))%2;
+const which=i=>turning?Number("101100100011010011101000110110010100101"[i]):(Math.floor(i/3)+i%3+Math.floor(i/7))%2;
 const counter=data.counter==="samples"?"passing samples":"fragment invocations";
 const concerns=[
  ["Round the upper outline with smaller outward shoots.","Cull sprays buried in the centre of the crown."],
@@ -130,19 +157,25 @@ const concerns=[
  ["Add curvature and asymmetry to the primary forks.","Simplify paired shoots deep inside the canopy."],
  ["Introduce more irregular droop along the lower tiers.","Remove occluded inner needles from the double-jointed boughs."]
 ];
-function reference(m){return m<11||!data.controls?"Original":"Scaled control"}
+function reference(m){return turning?"Reference":m<11||!data.controls?"Original":"Scaled control"}
 function version(i,side){return side^which(i)}
 function label(i){return names[Math.floor(i/3)]+" · "+levels[i%3]}
 function advice(m,l){
  let [look,cost]=concerns[m];
  if(l===1){
   look=["Inspect the fork against the sky at oblique angles.","Preserve wisps of hanging moss in the bake.","Keep a continuous rib and slender leaflets as the view rotates.","Retain the silhouette of the leading shoot in side views."][m<3||m===11?0:m<5?1:m<8?2:3];
-  cost="Try dropping the normal sample earlier for "+names[m]+" when its crown is under 30 pixels wide.";
+  cost=turning?"Compare the two-view blend against a single lookup when the camera is close to a baked angle.":"Try dropping the normal sample earlier for "+names[m]+" when its crown is under 30 pixels wide.";
  }else if(l===2){
   look=m>=5&&m<8?"Check the leaning trunk at the coarsest mip and retain fine coverage near the boot.":m>=8&&m!==11?"Keep the narrow leader visible against pale skies.":"Preserve dark branch openings when the crown shrinks to a few pixels.";
   cost=m>=8&&m!==11?"Measure whether an even tighter top edge saves more pixels than an extra vertex costs.":"Measure a narrower base against the current two-triangle silhouette at the side angle.";
  }
- return '<h3>Next test for '+names[m]+' · '+levels[l]+'</h3><p><strong>Appearance</strong> &nbsp;'+look+'</p><p><strong>Speed</strong> &nbsp;'+cost+'</p>';
+ if(turning){
+  if(l===0 && (m===3||m===4)) look="Check whether the elbow bends and flatter spreading crown read as a mature live oak.";
+  if(l===0 && m>=5 && m<=7) look="Check the colour progression from fresh upright fronds to bronze lower leaves.";
+  if(l===0 && (m===11||m===12)) look="Check the density of the large crown against its trunk thickness.";
+  if(l===2) cost="Measure the cost of switching to a single lookup when the whole canopy is under four pixels wide.";
+ }
+ return '<h3>Next test for ' +names[m]+' · '+levels[l]+'</h3><p><strong>Appearance</strong> &nbsp;'+look+'</p><p><strong>Speed</strong> &nbsp;'+cost+'</p>';
 }
 function readLocal(){
  try{
@@ -151,7 +184,7 @@ function readLocal(){
  }catch{}
 }
 function ballot(){
- const v=votes.map(x=>x===null?"-":"ABCDEFGHIJKL"[x]).join("");
+ const v=votes.map(x=>x===null?"-":data.symbols[x]).join("");
  $("key").value=data.version+"."+v+"."+notes.join("");
  $("copied").textContent="";
  const done=votes.filter(x=>x!==null).length;
@@ -159,8 +192,30 @@ function ballot(){
  try{localStorage.setItem(storeKey,JSON.stringify({votes,notes}));$("saved").textContent="Saved in this browser"}
  catch{$("saved").textContent="Storage unavailable · Copy your key before closing"}
 }
+function peakStep(){
+ const frames=[0,...Array.from({length:11},(_,i)=>i+3)];
+ const row=document.createElement("div");row.className="row";
+ row.textContent="Largest change in passing samples";
+ for(const variant of [0,1]){
+  const counts=frames.map(i=>data.pairs[current][i][variant][2]);
+  if(counts.some(x=>x<=0))return;
+  const delta=counts.slice(1).map((x,i)=>Math.abs(x-counts[i]));
+  const peak=Math.max(...delta),i=delta.indexOf(peak),from=frames[i],to=frames[i+1];
+  const button=document.createElement("button");
+  button.textContent=(variant?"Candidate":"Reference")+" · "+(from?data.angles[from]:"0°")+" ↔ "+data.angles[to]+" · "+fmt(peak);
+  button.onclick=()=>{setAngle(angle===from?to:from);$("photos").scrollIntoView({block:"center"})};
+  row.append(button);
+ }
+ const note=document.createElement("p");note.className="muted";
+ note.textContent="Click twice to compare the two frames. Steps vary in size. This measures a change in total coverage and can miss branches moving within the outline.";
+ $("inspect").append(row,note);
+}
 function show(){
  const m=Math.floor(current/3),l=current%3,selected=votes[current],open=selected!==null||$("reveal").checked;
+ if(turning){
+  $("yaw").value=Math.max(0,angle-2);
+  $("degrees").textContent=angle===0?"0°":angle===1?"73°":angle===2?"Top":data.angles[angle];
+ }
  $("name").textContent=names[m];$("level").textContent="LOD "+l+" · "+levels[l];
  $("number").textContent=(current+1)+" / "+size;
  $("photos").innerHTML=[0,1].map(side=>{
@@ -173,7 +228,13 @@ function show(){
  [...$("choices").querySelectorAll("button")].forEach((el,i)=>el.setAttribute("aria-pressed",selected!==null&&selected%4===(i<2?version(current,i):i)));
  $("issue").value=notes[current];
  $("inspect").hidden=!open;
- $("inspect").innerHTML=advice(m,l)+'<p class="muted">'+(m<11||!data.controls?"Original game capture versus the new renderer.":"Both trees are 30 m high. The control uses the new renderer with an enlarged "+(m===11?"Broadleaf C":"Pine B")+". The candidate has its own branch structure.")+(selected===null?"":" Vote recorded from "+data.angles[Math.floor(selected/4)].toLowerCase()+".")+'</p>';
+ $("inspect").innerHTML=advice(m,l)+'<p class="muted">'+(m<11||!data.controls?"The reference and candidate use the same camera.":"Both trees are 30 m high. The control uses the new renderer with an enlarged "+(m===11?"Broadleaf C":"Pine B")+". The candidate has its own branch structure.")+(selected===null?"":" Vote recorded from "+data.angles[Math.floor(selected/4)].toLowerCase()+".")+'</p>';
+ const previous=data.history?.[current];
+ if(open && previous){
+  const [view,pick,reason]=previous;
+  $("inspect").innerHTML+='<p><strong>Previous ballot</strong> &nbsp;'+pick+' · '+view+(reason?' · '+reason:'')+'</p>';
+ }
+ if(open&&turning&&l>0&&data.counter==="samples")peakStep();
 }
 function shelf(){
  const grid=$("shelf"); grid.replaceChildren();
@@ -186,9 +247,38 @@ function shelf(){
  }
  if(!grid.children.length)grid.textContent="No pairs remain in this selection.";
 }
-function move(i){current=(i+size)%size;show();shelf();if($("compare").getBoundingClientRect().top<0)$("compare").scrollIntoView()}
-function vote(pick){votes[current]=pick<0?null:4*angle+(pick<2?version(current,pick):pick);if(pick<0)notes[current]=0;ballot();show();shelf()}
-function setAngle(i){angle=i;show()}
+function move(i){stopTurn();current=(i+size)%size;show();shelf();if($("compare").getBoundingClientRect().top<0)$("compare").scrollIntoView()}
+function vote(pick){stopTurn();votes[current]=pick<0?null:4*angle+(pick<2?version(current,pick):pick);if(pick<0)notes[current]=0;ballot();show();shelf()}
+let timer=null;
+function stopTurn(){clearInterval(timer);timer=null;$("swing").textContent="Play turn"}
+function setAngle(i){stopTurn();angle=i;show()}
+function scrub(step){step=Math.max(0,Math.min(11,step));angle=step?step+2:0;show()}
+if(turning){
+ document.querySelector(".brand").lastChild.textContent="Tree trials  /  Round 02";
+ $("method").textContent="The near mesh has a branching scaffold, paired leaflets, palm fronds and whorls of needles. Middle and far views use the same whole-tree bakes. The far silhouette narrows to fit each crown. The slider follows a 45° arc and samples more densely around the old and new view boundaries.";
+ $("motion").hidden=$("sweep").hidden=false;
+ $("gallery").querySelector("p").textContent="The reference is the previous round’s candidate for all 39 pairs. The new candidate changes the tree itself and its cached views. Both are rendered with the same camera. Try the 10°, 11.25° and 12.5° frames to check the blend. The versions change sides between pairs.";
+ const link=document.createElement("a");link.href="#motion";link.textContent="Turn cost";document.querySelector("nav").prepend(link);
+ $("yaw").oninput=()=>{stopTurn();scrub(+$("yaw").value)};
+ $("back").onclick=()=>{stopTurn();scrub(+$("yaw").value-1)};
+ $("forward").onclick=()=>{stopTurn();scrub(+$("yaw").value+1)};
+ $("swing").onclick=()=>{
+  if(timer!==null)return stopTurn();
+  let step=+$("yaw").value,dir=step===11?-1:1;
+  for(const pair of data.pairs[current])for(const [path] of pair){const photo=new Image();photo.src=path}
+  $("swing").textContent="Pause";
+  timer=setInterval(()=>{step+=dir;scrub(step);if(!step||step===11)dir*=-1},270);
+ };
+ $("laps").innerHTML=[0,1].map(l=>data.orbit.map((run,i)=>{
+  const t=run.levels[l];
+  return '<tr>'+[levels[l+1],i?"Candidate":"Reference",...t.laps.map(ms),ms(t.median),ms(t.p90)].map(x=>'<td>'+x+'</td>').join("")+'</tr>';
+ }).join("")).join("");
+ $("changes").textContent=[0,1].map(l=>{
+  const delta=data.orbit[1].levels[l].median-data.orbit[0].levels[l].median;
+  return levels[l+1]+" distance changed by "+(delta>0?"+":"")+ms(delta)+" ms.";
+ }).join(" ")+" Device load and GPU clocks vary between runs.";
+ $("startup").textContent="Renderer startup took "+data.orbit.map(r=>(r.startup/1000).toFixed(2)+" s").join(" and ")+" respectively. This includes shader compilation and all bakes. A single launch cannot isolate the cache cost.";
+}
 $("prev").onclick=()=>move(current-1);$("next").onclick=()=>move(current+1);
 $("openPair").onclick=()=>{for(let k=1;k<=size;k++)if(votes[(current+k)%size]===null)return move(current+k);$("ballot").scrollIntoView()};
 [...$("angles").children].forEach((el,i)=>el.onclick=()=>setAngle(i));
@@ -203,7 +293,8 @@ $("copy").onclick=async()=>{
  catch{$("copied").textContent=document.execCommand("copy")?"Copied":"Selected · Press ⌘C or Ctrl+C"}
 };
 document.addEventListener("keydown",e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$("compare").getBoundingClientRect().bottom<0)return;
+ if(e.altKey||e.ctrlKey||e.metaKey||(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target!==$("yaw"))||$("compare").getBoundingClientRect().bottom<0)return;
+ if(e.target===$("yaw")&&e.key.startsWith("Arrow"))return;
  const key=e.key.toLowerCase(),v="abtn".indexOf(key);
  if(v>=0)vote(v);else if(["1","2","3"].includes(key))setAngle(+key-1);
  else if(key==="arrowleft"||key==="arrowright")move(current+(key==="arrowleft"?-1:1));else return;
@@ -228,12 +319,20 @@ function budget(reset){
  $("result").textContent=fps<1||share<1||share>100||userRate<1?"Enter positive rates and a share from 1 to 100%.":cost<=0?"The difference falls within measurement noise. Choose a larger grove.":ms(budget)+" ms available · about "+fmt(n)+" candidate trees at this density"+(n>2*row.count||n<.5*row.count?" · outside the local sample range":"");
  $("times").innerHTML=ids.map(x=>data.timing.map((t,i)=>{
   const r=t[x],value=r[data.counter];
-  return '<tr class="'+(x===id?'selected':'')+'">'+[title(x),i?"Candidate":"Original",fmt(r.triangles),value<0?"—":fmt(value),ms(r.scene_ms),ms(r.p90_ms),ms(r.alpha_ms),ms(r.shadow_ms),ms(net(i,x))].map(s=>'<td>'+s+'</td>').join("")+'</tr>';
+  return '<tr class="'+(x===id?'selected':'')+'">'+[title(x),i?"Candidate":"Reference",fmt(r.triangles),value<0?"—":fmt(value),ms(r.scene_ms),ms(r.p90_ms),ms(r.alpha_ms),ms(r.shadow_ms),ms(net(i,x))].map(s=>'<td>'+s+'</td>').join("")+'</tr>';
  }).join("")).join("");
 }
 $("grove").onchange=$("shadow").onchange=()=>budget(true);
 ["fps","share","rate"].forEach(x=>$(x).oninput=()=>budget(false));
 $("footer").textContent=data.version+" · Local captures · No uploads";
+if(turning){
+ $("range").querySelector("p").textContent="Normal level selection, 64 trees, same camera in each pair. The last two pairs are from the same position beyond the directional shadow range. Select any picture to inspect the full-size frame.";
+ $("distances").innerHTML=[95,240,850,851].map(n=>'<div><h3>'+Math.min(850,n)+' m · '+(n===851?'7° telephoto':'46° vertical')+'</h3><div class="pair">'+["original","candidate"].map((folder,i)=>{
+  const path=folder+"/range-"+n+".png";
+  return '<figure><a target="_blank" href="'+path+'"><img loading="lazy" src="'+path+'" alt="Grove at '+Math.min(850,n)+' metres"></a><figcaption>'+(i?'Candidate':'Reference')+'</figcaption></figure>';
+ }).join("")+'</div></div>').join("");
+ $("distances").style.gridTemplateColumns="repeat(auto-fit,minmax(min(465px,100%),1fr))";
+}
 if(data.town){
  $("town").hidden=false;
  const link=document.createElement("a");link.href="#town";link.textContent="Street checks";document.querySelector("nav").append(link);
