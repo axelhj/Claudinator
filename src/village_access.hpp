@@ -1,6 +1,7 @@
 #pragma once
 #include "plan.hpp"
 #include "junction.hpp"
+#include "intercity.hpp"
 #include <queue>
 
 namespace town {
@@ -148,7 +149,7 @@ inline void villageAccess(const Plan& plan,RoadNet& net) {
             }
             if(path.back()!=b) continue;
             const bool highway=len>5500.;
-            Road road{highway?RoadKind::Highway:RoadKind::Arterial,highway?kHighwayWidth:10.,0.,-1,false,
+            Road road{highway?RoadKind::Highway:RoadKind::Arterial,highway?kHighwayWidth:kIntercityArterialWidth,0.,-1,false,
                       std::move(path),0,-1};
             road.continental=road.intercity=true;
             net.roads.push_back(std::move(road));

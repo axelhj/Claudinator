@@ -166,7 +166,7 @@ void connectRemoteCities(const Plan& plan, RoadNet& net) {
         if (!road.continental || road.town >= 0 || road.kind != RoadKind::Arterial || road.dirt) continue;
         if (glm::distance(road.pts.front(), road.pts.back()) < 1000.0) continue;
         road.intercity = true;
-        road.width = 12.0;
+        road.width = kIntercityArterialWidth;
         if (glm::distance(road.pts.front(),road.pts.back())>8000. && road.pts.size()>=8) {
             road.kind = RoadKind::Highway;
             road.width = kHighwayWidth;
