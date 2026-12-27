@@ -246,6 +246,8 @@ void main() {
 }
 }
 
+#include "vulkan_weather.hpp"
+
 void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load) {
     const ShaderLoader shaders = [&](const std::string& name) -> std::optional<std::string> {
         if (name == "transition.vert") return vertexSource;
@@ -392,4 +394,5 @@ void checkVulkanTransitions(const vk::Context& context, const ShaderLoader& load
                                {{0, 0, 1}, .5f, .5f, 7, 1}}, {.5f, .5f, 0});
     if (!passed) throw std::runtime_error("Vulkan transition pixels differ from expected colors");
     checkWindowInteriors(context, load);
+    checkWeatherSurfaces(context, load);
 }

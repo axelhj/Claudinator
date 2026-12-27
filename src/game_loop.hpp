@@ -319,7 +319,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
         if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         auto light = town::regionalLight(world.plan(), camera.precisePosition(), dayClock);
-        const bool cabin = playing && (play.driving() || play.flying() || play.riding()) && play.vehicleView() == CarCamera::View::FirstPerson;
+        const bool cabin = playing && play.cameraInCabin();
         climate.update(light, weather::forecast(opt.treeLook.season, opt.weatherMode, game->seed, dayClock), dt, camera.pos.y, playing && play.insideBuilding(), cabin);
         speaker.pause(menu.open || tickets.open());
         speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), light.weather.y * weather::audibility(light), m); });

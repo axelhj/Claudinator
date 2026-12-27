@@ -140,6 +140,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const bool tree = gen::hasImpostor(group.model);
                 if (!tree) batch.flush(emit);
                 if (!tree && phase > 1) break;
+                // The grass cards and field stalks have sunk completely below
+                // the snow by this point. Keep the standing reeds at the shore.
+                if (light.weather.x >= .86f && gen::isGrass(group.model) && group.model != gen::Model::Reeds)
+                    continue;
                 if (visibility <= 0.0f) continue;
                 uniforms.uCellOpacity = tree ? 1.0f : visibility;
                 uniforms.uTransitionSide = tree ? -1 : int(outgoing);

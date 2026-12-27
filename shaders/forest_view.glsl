@@ -37,7 +37,7 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
 
     // Ground receives shadows even through gaps. Fade these in as projected
     // individual shadows retire. Crown self-shading only affects proxy leaves.
-    float shades = (uDebugOff & 32u)==0u ? 1. : 0.;
+    float shades = (uDebugOff & 32u)==0u ? (1. - .30*uWeather.z)*(1. - .25*uWeather.x) : 0.;
     float groundShade = shades * mask * pooled * (1.-exp2(-1.65*depth));
     // At low elevations shaded sides of trees obscure sunlit gaps.
     float sides = (1.-smoothstep(.20,.75,down))*(1.-smoothstep(.35,.8,density));
@@ -50,6 +50,10 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     }
     vec3 conifer = vec3(.051,.117,.052)*uPineTone.rgb;
     vec3 leaves = mix(oak,conifer,pine);
+    if (uWeather.x > .001) {
+        float boughs = mix(.29, .59, pine) + .15 * down;
+        leaves = mix(leaves, vec3(.53,.57,.60), uWeather.x * boughs);
+    }
     leaves *= max(.23,.47+.96*crowns+1.14*relief.z+.17*smoothstep(.55,1.,down)) * (1.-canopyShade);
     // Transfer the wider individual shadows to pooled ground shade and
     // darken the proxy crowns too, including when draw distance contracts.

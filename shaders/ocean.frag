@@ -6,6 +6,7 @@
                                                                                            
                                                                               
 #include "common.glsl"
+#include "rain_rings.glsl"
 #include "clouds.glsl"
 #include "sea_swell.glsl"
 #include "foreground_alpha.glsl"
@@ -120,6 +121,7 @@ void main() {
     vec2 dx = dFdx(vWorldPos.xz), dy = dFdy(vWorldPos.xz);
     vec2 s = waveSlope(vWorldPos.xz, dx, dy, footprint, lost) + swellSlope(vWorldPos.xz, toCam.xz);
     vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+    if (uWeather.y > 0.) s += .13 * rainSlope(world, footprint, uTime);
     float roughness = clamp(0.06 + 0.6 * lost, 0.06, 0.45);
 
                                                                                       

@@ -93,6 +93,10 @@ TerrainSurface pavedSlab(vec2 world, vec2 uv, mat3 frame) {
     float tone = 0.88 + 0.22 * terrainHash(ivec2(floor(world / 4.0)) + 7919);
     TerrainSurface slab;
     slab.albedo = cA.rgb * 0.72 * tone * (1.0 - 0.5 * joint);
+    if (uWeather.x > 0.) {
+        float dust = uWeather.x * (.38 + .47 * terrainNoise(world * .87));
+        slab.albedo = mix(slab.albedo, vec3(.57,.62,.65) * (1. - .18 * joint), dust);
+    }
     slab.roughness = cA.a;
     slab.occlusion = cD.b;
     slab.n = normalize(frame * tangentNormal(cD));
@@ -332,6 +336,22 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
     }
                                                                                  
                                                                             
+    if (uWeather.x > .001) {
+        // Wind-exposed ridges and steep rock retain less. Reuse the same
+        // filtered terrain bands from boot height to the last horizon tile.
+        float shelter = .5 - .5 * dot(geomN.xz, vec2(.55,-.83));
+        float hold = geomN.y + .24 * (shelter - .5) + .21 * wobble + .10 * (n4 - .5);
+        float depth = smoothstep(.30,.78,hold) * smoothstep(.08,.75,h + .19 * wobble);
+        float cleared = .39 * smoothstep(.22,.74,abs(paved));
+        float coverSnow = uWeather.x * depth * (1. - cleared);
+        float drift = .84 + .13 * n3 + .095 * n5 + .035 * n0;
+        vec3 powder = vec3(.71,.76,.81) * drift;
+        // Keep relief on snowfields as well as exposed stone.
+        powder *= .93 + .22 * clamp(luma(t.albedo), .02, .62);
+        t.albedo = mix(t.albedo, powder, coverSnow);
+        t.n = normalize(mix(t.n, geomN, .68 * coverSnow));
+        t.roughness = mix(t.roughness, .86, coverSnow);
+    }
     if (forest > 0.08 && sand < 1.0) {
         float distanceToEye = length(uCameraPos-pos);
         float handoff = farTile ? 1.0 : max(uFieldProxyWeight, treeCanopyBlend(distanceToEye));

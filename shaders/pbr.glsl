@@ -80,6 +80,7 @@ vec3 weave(vec3 n, vec3 p, vec2 uv) {
 }
 #include "paving.glsl"
 #include "asphalt.glsl"
+#include "surface_weather.glsl"
 void stripMullions(uint id, vec2 uv, vec2 metres, vec3 t, vec3 b, vec3 geomN, vec3 tint,
                    inout vec3 base, inout float roughness, inout float metallic, inout vec3 f0,
                    inout float occlusion, inout vec3 n, inout vec3 emissive) {
@@ -221,6 +222,7 @@ void shadeMain() {
     if (impostor) {
 
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
+        if (uWeather.x > .001) colour = frostedCrown(colour, impostorAlbedo.rgb);
         colour *= crownLight(vWindowId,vUv,geomN,v);
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
@@ -287,6 +289,7 @@ void shadeMain() {
         roughness = metallicFinish ? .225 : .42;
         metallic = metallicFinish ? .81 : .12;
     }
+    surfaceWeather(geomN, base, roughness, metallic, n);
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);
@@ -345,6 +348,10 @@ void shadeMain() {
     vec3 r = reflect(-v, n);
     vec3 envSpec = textureLod(uEnvMap, r, roughness * kEnvMaxLod).rgb;
     vec3 envF = envBRDF(f0, roughness, NdotV);
+    if (road && uWeather.y > .001) {
+        float film = uWeather.y * (1. - smoothstep(.12, .39, roughness));
+        envSpec = mix(envSpec, vec3(.38,.43,.48), film * smoothstep(-.07,.2,r.y));
+    }
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
     if (lobbyProxy || (vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
         (vMaterial==kGlassMaterial && vWindowId==0x58000000u)) {

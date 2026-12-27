@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "daylight.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vColor;
@@ -27,7 +28,9 @@ float rootShadow(vec3 root,vec2 size,vec3 projected) {
     float farWeight=smoothstep(320.,680.,length(root-uCameraPos));
     float cover=1.-smoothstep(.32+.20*farWeight,1.66+.48*farWeight,length(edge));
     float receive=1.-smoothstep(.28,.92,height);
-    float canopy=.82*blend*cover*receive;
+    // Diffuse light in overcast skies, plus bounce from surrounding snow.
+    float soft = (1. - .43*uWeather.z) * (1. - .33*uWeather.x);
+    float canopy=.82*soft*blend*cover*receive;
     return projected.z*(contact+(1.-contact)*canopy);
 }
 

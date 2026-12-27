@@ -124,6 +124,10 @@ public:
     }
     void setCarView(CarCamera::View v) { carCam_.select(v); }
     CarCamera::View vehicleView() const { return carCam_.view; }
+    bool cameraInCabin() const {
+        return vehicleView() == CarCamera::View::FirstPerson &&
+               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel())));
+    }
     void inheritCameraModes(const Play& from) {
         footFirstPerson_ = from.footFirstPerson_;
         carCam_.select(from.vehicleView());

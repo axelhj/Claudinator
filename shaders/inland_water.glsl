@@ -11,6 +11,10 @@
         float a = terrainNoise(q / 2.4 + 1.4 * warp + vec2(0.04, 0.13) * uCloudTime, fp / 2.4) - 0.5;
         float b = terrainNoise(vec2(q.y, -q.x) / 3.8 - warp + vec2(-0.09, 0.05) * uCloudTime, fp / 3.8) - 0.5;
         vec3 n = normalize(vec3(0.11 * a * ripples, 1.0, 0.14 * b * ripples));
+        if (uWeather.y > 0.) {
+            vec2 splash = rainSlope(p, fp, uCloudTime);
+            n = normalize(n + vec3(splash.x, 0., splash.y) * .19);
+        }
         float fresnel = 0.023 + 0.977 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         vec3 shallow = river > 0.5 ? vec3(0.12, 0.24, 0.19) : vec3(0.085, 0.23, 0.19), deep = vec3(0.019, 0.078, 0.105);
         float path = vUv.x / max(0.38, dot(n, v));

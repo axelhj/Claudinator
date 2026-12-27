@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "daylight.glsl"
 #include "tree_view.glsl"
                                                               
 
@@ -198,12 +199,15 @@ void main() {
         if (grassCard) {
             vec2 band = uPlantVisibility.y > 0. ? uPlantVisibility : vec2(32.,49.);
             float fade = 1. - smoothstep(band.x,band.y,length((uEye-iPosYaw.xyz-uOffset).xz));
-            pos.y *= scale * fade;
+            pos.y *= scale * (1. - smoothstep(.08,.86,uWeather.x)) * fade;
             scale = 1.;
         }
         if (!grassCard && uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
-        if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
+        if (crop) {
+            scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
+            pos.y *= 1. - smoothstep(.08,.86,uWeather.x);
+        }
         if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);

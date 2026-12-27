@@ -13,5 +13,7 @@ vec3 nightLight(vec3 c) {
     // reaches distant terrain, tree impostors, water and near geometry.
     vec3 dull = mix(c, vec3(lum), .23) * vec3(.67, .74, .82);
     vec3 sky = mix(c, dull, uWeather.z);
-    return mix(sky, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * uDaylight.x;
+    // Snow bounces diffuse skylight back up into the forest at night.
+    float ambient = uDaylight.x + .112 * uWeather.x * uDaylight.y * uDaylight.y;
+    return mix(sky, lum * vec3(0.5, 0.65, 1.0), 0.75 * uDaylight.y) * ambient;
 }
