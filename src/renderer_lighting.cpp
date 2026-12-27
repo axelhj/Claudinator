@@ -22,6 +22,8 @@ Renderer::Backend::~Backend() {
     skinPipeline.reset();
     skinShadowPipeline.reset();
     alphaComposite.reset();
+    atlasOpaque.reset();
+    atlasAlpha.reset();
     alphaRoots.reset();
     alphaPlant.reset();
     alphaMesh.reset();

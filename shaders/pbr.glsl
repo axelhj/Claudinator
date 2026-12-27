@@ -19,7 +19,11 @@ layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in vec3 vNormal;
 layout(location = 2) in vec2 vUv;
 layout(location = 3) in vec3 vColor;
+#ifdef PBR_TREE_ATLAS
+const uint vMaterial = kImpostorMaterial;
+#else
 layout(location = 4) flat in uint vMaterial;
+#endif
 layout(location = 5) flat in uint vWindowId;
 layout(location = 6) flat in float vFade;
 layout(location = 7) flat in int vMiddlePhase;
@@ -170,7 +174,14 @@ void shadeMain() {
         return;
     }
 #endif
+#ifdef PBR_TREE_ATLAS
+    // Atlas trees use the per-root stream selection in pbr.vert. They are
+    // never terrain tiles, building openings or cell-opacity transitions.
+    fragmentPhase = uFadeMode == 5 ? vMiddlePhase : transitionPhase();
+    fragmentAlpha = lodOpacity(vFade);
+#else
     applyCoverage();
+#endif
     if (vMaterial == kCarGlassMaterial && uCabinGlass) fragmentPhase = kCabinGlassPhase;
     if (vMaterial == kFenceMaterial) {
         if (fenceHole(vWindowId, vWorldPos)) discard;

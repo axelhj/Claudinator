@@ -130,7 +130,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     bound = draw;
                 }
                 begin();
-                use(alpha ? alphaPlant : plantPipeline);
+                if(draw.lod>0) use(alpha ? atlasAlpha : atlasOpaque);
+                else use(alpha ? alphaPlant : plantPipeline);
                 ++stats.treeDraws;
                 const auto& mesh = *plantModels.at({draw.model,draw.lod}).mesh;
                 mesh.draw(commands,draw.first,draw.indices,count,start);

@@ -85,6 +85,11 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
                                std::span<const VkVertexInputAttributeDescription> attributes,
                                std::span<const VkVertexInputAttributeDescription> plantAttributes) {
     const ShaderLoader alphaLoad = [&](const std::string& name) -> std::optional<std::string> {
+        if (name=="atlas.frag" || name=="atlas_alpha.frag") {
+            std::string source="#version 460 core\n#define PBR_TREE_ATLAS\n#define PBR_VULKAN_CASCADES\n";
+            if(name=="atlas_alpha.frag") source+="#define PBR_ALPHA_TARGET\n";
+            return source+"#include \"pbr.frag\"\n";
+        }
         if (name == "pbr_alpha.frag") {
             std::string source = "#version 460 core\n#define PBR_ALPHA_TARGET\n#define PBR_VULKAN_CASCADES\n";
             return source + "#include \"pbr.frag\"\n";
@@ -105,6 +110,15 @@ void Renderer::Backend::initAlpha(const ShaderLoader& load, const ShaderSource& 
         mesh.vertex, mesh.fragment, std::span(&vk::kPackedBinding, 1), attributes, true, nullptr, vk::Blend::opaque, 2});
     alphaPlant = vk::GraphicsPipeline::create(shadowDevice, {pass, bindings->layout(),
         plant.vertex, plant.fragment, plantBindings, plantAttributes, true, nullptr, vk::Blend::opaque, 2});
+    for(bool alpha:{false,true}) {
+        const auto src=expandIncludes(alpha ? "atlas_alpha.frag" : "atlas.frag",alphaLoad,log);
+        if(!src) throw std::runtime_error(log);
+        const auto atlas=vk::compileProgram(instanced,*src,log);
+        if(!atlas) throw std::runtime_error(log);
+        (alpha ? atlasAlpha : atlasOpaque)=vk::GraphicsPipeline::create(shadowDevice,{
+            alpha ? pass : scene,bindings->layout(),atlas.vertex,atlas.fragment,
+            plantBindings,plantAttributes,true,nullptr,vk::Blend::opaque,alpha ? 2u : 1u});
+    }
     const auto roots = expandIncludes("tree_footprint.frag", load, log);
     if (!roots) throw std::runtime_error(log);
     const auto footprint = vk::compileProgram(instanced, *roots, log);
