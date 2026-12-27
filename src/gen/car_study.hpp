@@ -174,6 +174,8 @@ inline Out coach(int group, int option) {
             }
         }
     }
+    for (auto& v : out)
+        if (v.material==std::uint32_t(Material::CarPaint)) v.windowId=0x4D455441u;
     return out;
 }
 }

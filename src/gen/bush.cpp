@@ -103,11 +103,11 @@ std::vector<Vertex> grassTuft(std::uint64_t seed, int lod) {
     if (lod > 1) return {};
     Rng r(seed);
     std::vector<Vertex> v;
-    // The vertex shader faces these parallel layers toward the eye as a unit.
-    const bool billboard = lod == 1;
+    // All parallel layers share the fixed azimuth assigned at planting.
+    const bool singleLayer = lod == 1;
     const float h = r.uniform(0.23f, 0.32f), w = r.uniform(0.78f, 0.96f);
     const glm::vec2 t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    const int layers = billboard ? 1 : 3;
+    const int layers = singleLayer ? 1 : 3;
     for (int k = 0; k < layers; ++k) {
         const float z = (float(k) - 0.5f * float(layers - 1)) * 0.18f;
         const float x = r.uniform(-0.09f, 0.09f);

@@ -59,6 +59,10 @@ void main() {
         }
         float c = cos(yaw), s = sin(yaw);
         float scale = iTintScale.w;
+        if (aMaterial == 16u && (aWindowId & 15u) == 11u) {
+            pos.y *= scale * (1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz)));
+            scale = 1.;
+        }
         if (uParkedCar) {
             float cp = cos(scale), sp = sin(scale);
             pos.yz = mat2(cp, sp, -sp, cp) * pos.yz;

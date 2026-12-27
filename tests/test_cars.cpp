@@ -366,6 +366,9 @@ TEST_CASE("appearance studies have finite geometry, wheel contact and different 
         CAPTURE(j);
         const auto v=gen::study::coach(i,j);
         check(v);
+        CHECK(std::count_if(v.begin(),v.end(),[](const auto& x) {
+            return x.material==std::uint32_t(Material::CarPaint) && x.windowId==0x4D455441u;
+        })>300);
         mesh_checks::checkValid(v,.28f);
     }
 }

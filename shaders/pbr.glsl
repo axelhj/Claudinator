@@ -275,7 +275,11 @@ void shadeMain() {
     else if (vMaterial == kDirtTrackMaterial) dirtFinish(vWorldPos.xz + uRenderOrigin, vColor, base, roughness);
     else if (vMaterial == kSignMaterial) base = signAlbedo(vWindowId, vUv, vColor);
     bool paint = vMaterial == kCarPaintMaterial;
-    if (paint) roughness = 0.42, metallic = 0.12;
+    if (paint) {
+        bool metallicFinish = vWindowId == 0x4D455441u;
+        roughness = metallicFinish ? .225 : .42;
+        metallic = metallicFinish ? .81 : .12;
+    }
     vec3 f0 = mix(vec3(0.04), base, metallic);
     vec3 emissive = vec3(0.0);
     if (uDaylight.z > .001 && uFarMask.z >= 2 && vMaterial == kGroundMaterial) emissive = distantCityGlow(vWorldPos);

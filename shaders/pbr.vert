@@ -171,13 +171,11 @@ void main() {
                 return;
             }
         }
-        if (grassCard || (aMaterial == 18u && (aWindowId & 1u) == 0u)) {
+        if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
             vec2 eye = (uEye - iPosYaw.xyz - uOffset).zx;
             axis = dot(eye,eye) > 1e-10 ? normalize(eye) : vec2(1.,0.);
-            if (!grassCard) {
-                vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
-                color = vec3(1);
-            }
+            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w,aColor);
+            color = vec3(1);
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);
@@ -189,14 +187,16 @@ void main() {
             normal.yz = pitch * normal.yz;
             scale = 1.0;
         }
-        // Grass height varies independently of the tuft footprint.
-        if (grassCard) { pos.y *= scale; scale = 1.; }
-        if (uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
+        // Preserve the planted yaw and every strand's XZ, including during fade.
+        if (grassCard) {
+            float fade = 1. - smoothstep(32.,49.,length((uEye-iPosYaw.xyz-uOffset).xz));
+            pos.y *= scale * fade;
+            scale = 1.;
+        }
+        if (!grassCard && uPlantVisibility.y > 0) scale *= 1 - smoothstep(uPlantVisibility.x, uPlantVisibility.y, length(uEye - iPosYaw.xyz - uOffset));
         bool crop = aMaterial == 16u && (aWindowId & 32u) != 0u;
         if (crop) scale *= 1.0 - smoothstep(160.0, 250.0, length(uEye - iPosYaw.xyz - uOffset));
-        if (grassCard)
-            scale *= 1.0 - smoothstep(32.0, 49.0, length((uEye - iPosYaw.xyz - uOffset).xz));
-        else if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
+        if (aMaterial == 16u && !crop && ((aWindowId & 15u) == 4u || (aWindowId & 128u) != 0u))
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
