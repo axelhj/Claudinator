@@ -368,7 +368,7 @@ TEST_CASE("road demo: follows lane joins and eases off on empty country straight
         demo.advance(camera,.05);
         const auto after=camera.precisePosition();
         REQUIRE(glm::distance(glm::dvec2(before.x,before.z),glm::dvec2(after.x,after.z))<2.22);
-        REQUIRE(after.y>=plan.island().ground({after.x,after.z})+1.6);
+        REQUIRE(after.y>=plan.island().ground({after.x,after.z})+3.1);
         REQUIRE(std::isfinite(camera.pitch+camera.yaw));
         peak=std::max(peak,demo.speed());
         rise=std::max(rise,std::abs(after.y-before.y));

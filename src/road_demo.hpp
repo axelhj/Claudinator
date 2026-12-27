@@ -150,6 +150,7 @@ public:
         std::sort(order.begin(),order.end());
         for(auto pair:order) targets_.push_back(pair.second);
     }
+    static constexpr double kEyeHeight=3.38;
     double distance() const { return distance_; }
     double speed() const { return speed_*multiplier_; }
     double multiplier() const { return multiplier_; }
@@ -189,9 +190,9 @@ public:
         // Keep the aim local even when a frame covers several junctions.
         const double follow=dt*multiplier_;
         const auto eye=ahead(0.),near=ahead(3.+speed_*.14),far=ahead(6.+speed_*.42);
-        const double y=std::max(height(eye)+1.88,graph_.plan->island().ground(eye.p)+1.65);
+        const double y=std::max(height(eye)+kEyeHeight,graph_.plan->island().ground(eye.p)+kEyeHeight-.23);
         const auto target=glm::mix(near.p,far.p,.42);
-        const double lookY=glm::mix(height(near),height(far),.42)+1.66;
+        const double lookY=glm::mix(height(near),height(far),.42)+kEyeHeight-.22;
         const bool start=distance_==0.;
         camera.place({eye.p.x,y,eye.p.y});
         const float yaw=camera.yaw,pitch=camera.pitch;

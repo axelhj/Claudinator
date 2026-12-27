@@ -18,7 +18,6 @@ enum class MenuAction { None, NewGame, Resume, Demo, Quit };
 struct Menu {
     bool touring=false;
     bool open = false;
-    float grassRange = 1.f, treeRange = 1.f;
     bool inGame = false;                                      
     bool trophy = false;                                                         
     char seedText[16] = "42";
@@ -52,10 +51,6 @@ struct Menu {
             ImGui::Separator();
             const ImVec2 wide(-1.0f, 34.0f);
             if (inGame && ImGui::Button("Resume", wide)) action = MenuAction::Resume;
-            ImGui::TextUnformatted("Foliage distance");
-            ImGui::TextDisabled("Tree range scales automatic detail");
-            ImGui::SliderFloat("Grass", &grassRange, .25f, 1.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SliderFloat("Tree detail", &treeRange, .35f, 1.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TextUnformatted("Seed");
             ImGui::SetNextItemWidth(200.0f);
             ImGui::InputText("##seed", seedText, sizeof seedText, ImGuiInputTextFlags_CharsDecimal);

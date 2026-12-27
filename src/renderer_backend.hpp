@@ -149,7 +149,6 @@ struct Renderer::Backend {
     void recordCoverage(VkCommandBuffer commands);
     unsigned debugOff = 0;
     DrawDistance drawDistance;
-    float grassRange = 1.f, treeRange = 1.f;
     float distanceScale = 1.0f, vegetationScale = 1.0f;
     void initShadow();
     std::array<shadow::Cascade, shadow::kCascades> cachedCascades{};

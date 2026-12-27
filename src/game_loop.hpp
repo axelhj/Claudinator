@@ -230,7 +230,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const double now = double(SDL_GetTicks()) / 1000.0;
         play.setWaterTime(float(now));
         if (sceneVisible) stats.add(dt * 1000.0f);
-        if (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible)
+        if (opt.profileView && settled==30) gameplay=FrameTimeReport{};
+        if ((opt.profileView && settled>=30) || (opt.frames > 0 && frame >= opt.frames / 2 && sceneVisible))
             gameplay.add(dt * 1000, renderer.stats(), world.stats(), previousWorkMs, presentationTiming());
         if (street) street->advance(dt, sceneVisible && play.settled() && world.idle() && !renderer.busy(),
                                     renderer, world, play, previousWorkMs, presentationTiming());
@@ -286,7 +287,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         renderer.setCharacters(variants, feetOf, joints, camera.precisePosition());
         feedRenderer(renderer, *game, playing, camera, float(now));
         const bool loadingInitialFrame = !sceneVisible;
-        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt, menu.grassRange, menu.treeRange);
+        if (sceneVisible && !menu.open && (opt.shot.empty() || street)) renderer.updateTreeDetail(previousWorkMs + presentationTiming()[0], dt);
         streamWorld(world, renderer, camera, !sceneVisible);
         if (!sceneVisible) {
             if (loadingInitialFrame) reportFarCoverage(world, loggedFar, initialStreaming);
@@ -367,7 +368,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         const bool streetDone = street && street->done();
         const bool mapReady = mapScript.ready(*game, opt) || shotTimeout;
         const bool takeShot = !opt.shot.empty() && mapReady
-                           && (street ? streetDone : demo ? frame>=100 : settled >= kShotSettleFrames || shotTimeout);
+                           && (street ? streetDone : demo ? frame>=100 : opt.profileView ? settled>=210 : settled >= kShotSettleFrames || shotTimeout);
+        if (opt.profileView && shotTimeout && !takeShot) { std::fprintf(stderr,"view did not settle\n"); return false; }
         if (takeShot || (opt.captureFades && fly == Fly::Flying)) requestFrameCapture();
         presentWindow(window);
         renderer.collectGpuTimes();
@@ -387,13 +389,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (!showImmediately && world.idle() && !renderer.busy()) boot.streamingIdle(launched);
         if (streetDone) { street->print(w, h); break; }
     }
-    if (opt.frames > 0) {
-        const auto size = renderer.sceneSize();
-        std::printf("final scene %dx%d%c", size.x, size.y, 10);
-        std::printf("draw-distance budget %.0f%%, trees %.0f / %.0f m, canopy end %.0f m%c", renderer.drawDistanceScale() * 100.0f, renderer.treeDetail().nearDistance() * renderer.drawDistanceScale(),
-                    renderer.treeDetail().farDistance() * renderer.drawDistanceScale(), gen::kTreeCanopyEnd * renderer.drawDistanceScale(), 10);
-        gameplay.print(opt.play ? "gameplay second half" : "view second half");
-    }
+    reportFrames(opt,renderer,gameplay);
     return shotOk && (!street || street->done());
 }
 }

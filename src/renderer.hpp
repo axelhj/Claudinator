@@ -73,7 +73,7 @@ public:
     void setPlazaHeight(double y);
     const TreeDetail& treeDetail() const;
     float drawDistanceScale() const;
-    void updateTreeDetail(float cpuMs, float seconds, float grass=1.f, float trees=1.f);
+    void updateTreeDetail(float cpuMs, float seconds);
 
     enum DebugOff : unsigned { kNoShadows = 1, kNoMullions = 2, kNoInterior = 4, kNoPainted = 8, kNoCloudShadows = 16, kNoForestShade = 32,
                                kNoForestView = 64, kNoTreeClose = 128 };

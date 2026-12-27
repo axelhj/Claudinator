@@ -3,6 +3,7 @@
 
 #include "flyover.hpp"
 #include "play.hpp"
+#include "options.hpp"
 
 #include <utility>
 
@@ -88,3 +89,13 @@ private:
     long long cars_ = 0, pedestrians_ = 0;
     FrameTimeReport report_;
 };
+
+inline void reportFrames(const Options& opt,const Renderer& renderer,FrameTimeReport& gameplay) {
+    if (opt.frames > 0 || opt.profileView) {
+        const auto size = renderer.sceneSize();
+        std::printf("final scene %dx%d%c", size.x, size.y, 10);
+        std::printf("draw-distance budget %.0f%%, trees %.0f / %.0f m, canopy end %.0f m%c", renderer.drawDistanceScale() * 100.0f, renderer.treeDetail().nearDistance() * renderer.drawDistanceScale(),
+                    renderer.treeDetail().farDistance() * renderer.drawDistanceScale(), gen::kTreeCanopyEnd * renderer.drawDistanceScale(), 10);
+        gameplay.print(opt.profileView ? "settled view" : opt.play ? "gameplay second half" : "view second half");
+    }
+}

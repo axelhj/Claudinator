@@ -4,7 +4,7 @@
 #include "tree_batch.hpp"
 #include "vulkan_context.hpp"
 
-void Renderer::updateTreeDetail(float cpuMs, float seconds, float grass, float trees) {
+void Renderer::updateTreeDetail(float cpuMs, float seconds) {
     if (!std::isfinite(seconds) || seconds <= 0.0f) return;
     auto& b = *backend_;
     float gpuMs = 0.0f;
@@ -13,9 +13,6 @@ void Renderer::updateTreeDetail(float cpuMs, float seconds, float grass, float t
 
     b.drawDistance.sample(seconds);
 
-    const float change = std::min(seconds,.1f) * .45f;
-    b.grassRange += std::clamp(grass-b.grassRange,-change,change);
-    b.treeRange += std::clamp(trees-b.treeRange,-change,change);
     const float step = std::min(seconds, .1f) * .085f;
     b.distanceScale += std::clamp(b.drawDistance.scale() - b.distanceScale, -step, step);
     b.vegetationScale += std::clamp(b.distanceScale - b.vegetationScale, -step, step);
