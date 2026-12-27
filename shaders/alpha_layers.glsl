@@ -1,5 +1,8 @@
 vec4 compositeAlphaLayers(vec4 colour[4], float depth[4], uint id[4], float minDepth) {
 
+    // The projected shadow quad bounds a volume. Its front depth is for
+    // rejecting occlusion only. Fading crowns must composite above the floor.
+    if (id[2]==0x80000002u) depth[2]=min(depth[2],1.e-12);
     float weight[4];
     for (int i = 0; i < 4; ++i) {
         float total = 0.0;

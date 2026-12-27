@@ -177,7 +177,8 @@ vec3 headlightGlow(vec3 normal, vec3 albedo) {
 void shadeMain() {
 #ifdef PBR_ALPHA_TARGET
     if (uFadeMode == 6) {
-        fragmentAlpha = rootShadow(vWorldPos,vUv.x);
+        fragmentPhase = 2;
+        fragmentAlpha = rootShadow(vWorldPos,vUv,vColor);
         oColor = vec4(0.,0.,0.,1.);
         return;
     }

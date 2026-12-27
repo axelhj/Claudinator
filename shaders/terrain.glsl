@@ -344,7 +344,15 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
         float crowns = mix(0.60 * n1 + 0.40 * n4, meadowPatch, smoothstep(2.0, 14.0, span));
         vec3 canopy = mix(vec3(0.032, 0.057, 0.031), vec3(0.074, 0.111, 0.054), crowns);
         weight *= (1.0 - smoothstep(980.0, 1260.0, h)) * smoothstep(0.39, 0.77, geomN.y);
+        // Filtered forest density replaces the subpixel footprints. Use
+        // existing terrain samples so even distant tiles need no extra draws.
+        float pooled = max(handoff, smoothstep(1800.,2800.,length(uCameraPos-pos)));
+        float shade = weight * pooled;
+        float gaps = smoothstep(.3,.73,.68*crowns+.32*n3);
         t.albedo = mix(t.albedo, canopy, weight * handoff);
+        t.albedo *= 1. - shade * mix(.39, mix(.52,.21,gaps),handoff);
+        t.occlusion *= 1. - .18*shade;
+        t.roughness = mix(t.roughness,.96,shade);
     }
     return t;
 }

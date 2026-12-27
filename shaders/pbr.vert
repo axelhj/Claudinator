@@ -79,11 +79,27 @@ void main() {
             vWorldPos = iPosYaw.xyz + uOffset;
             vMaterial = 18u;
             float radius = uFadeRange.x * iTintScale.w;
-            vUv = vec2(radius,0.);
-            vec4 p = uViewProj * vec4(vWorldPos,1.);
+            vec3 ray = vWorldPos-uEye;
+            float dist = length(ray);
+            float strength = 1.-max(smoothstep(1800.,2800.,dist),
+                smoothstep(3250.*uDrawDistanceScale,4200.*uDrawDistanceScale,dist));
+            if (strength<=.001) {
+                gl_Position=vec4(2.,0.,0.,1.);
+                return;
+            }
+            // Match the angular extent of the last light cascade, including
+            // trees viewed off axis. Reuse a single quad for both shadows.
+            float limit=uShadowFar[kCascades-1];
+            float blend=smoothstep(.85*limit,limit,dot(ray,uCameraForward));
+            vec2 shift=-uFacing.xz/uFacing.y*(1.68*radius);
+            vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
+            vUv=vec2(radius,blend);
+            vColor=vec3(shift,strength);
+            vec2 centre=blend>0. ? .62*shift : vec2(0.);
+            vec4 p = uViewProj * vec4(vWorldPos+vec3(centre.x,0.,centre.y),1.);
             mat4 rows = transpose(uViewProj);
             vec2 lens = vec2(length(rows[0].xyz),length(rows[1].xyz));
-            float extent = radius * 1.1;
+            float extent = radius * (blend>0. ? 1.94 : 1.1);
             float nearW = max(.08,p.w-extent);
             vec2 corner = aUv*2.-1.;
             vec2 bounds = p.xy + corner * extent * lens;

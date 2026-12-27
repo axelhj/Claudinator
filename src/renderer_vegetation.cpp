@@ -48,7 +48,10 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
             const glm::vec2 eyeXZ(localEye.x, localEye.z);
             // packPlants sorts by model, so all tree roots are one instance range.
             // Reuse the unit UVs of the first side quad once per cell, across LODs.
-            if (stageRoots && phase == 0 && visibility > 0 && !plant.groups.empty() && gen::hasImpostor(plant.groups.front().model)) {
+            if (stageRoots && phase == 2 && visibility > 0 && !plant.groups.empty() &&
+                gen::hasImpostor(plant.groups.front().model) &&
+                glm::distance(eye,glm::clamp(eye,bounds.min,bounds.max)) < std::min(2800.f,gen::kTreeCanopyEnd*vegetationScale)) {
+                uniforms.uFacing = shadow::kSunDir;
                 std::uint32_t count = 0, regular = 0;
                 for (const auto& group : plant.groups) {
                     if (!gen::hasImpostor(group.model)) break;
