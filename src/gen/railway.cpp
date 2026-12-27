@@ -33,7 +33,10 @@ const Surface kRoof{Material::TrimPaint, {0.3f, 0.32f, 0.34f}};
 constexpr float kBallastTop = 0.1f;                                
 constexpr float kRailTop = 0.16f;                  
 constexpr float kRailGauge = 1.435f;
-constexpr float kDeckDepth = 2.2f;
+constexpr float kFloor = -float(kRailFloor);
+constexpr float kSoffit = kFloor - 2.2f;
+constexpr double kSoffitHalf = kRailHalf * .8;
+constexpr double kParapetIn = kRailHalf - .25;
 constexpr float kWireHeight = 5.6f;
 constexpr int kMastEvery = 3;                          
 
@@ -92,42 +95,101 @@ void boxAt(const Ctx& c, std::size_t i, glm::vec3 centre, glm::vec3 half, unsign
     for (std::size_t k = first; k + 2 < v.size(); k += 3) std::swap(v[k + 1], v[k + 2]);
 }
 
+// A rail section belongs to the centreline sample, independent of which
+// neighbouring segment, cell or LOD emits the faces that meet there.
+struct Bank {
+    glm::vec3 edge[2], toe[2], base[2];
+};
+
+Bank bankAt(const Ctx& c, std::size_t i) {
+    Bank b;
+    const double h = c.rail.height[i];
+    double low = std::min(h + kSoffit, c.groundAt(i, 0.));
+    for (int k = 0; k < 2; ++k) {
+        const double side = k ? 1. : -1.;
+        const double drop = std::max(0., h + kFloor - c.groundAt(i, side * kRailHalf));
+        const double off = side * (kRailHalf + 1.5 * drop + .4);
+        const double y = std::min(h + kFloor, c.groundAt(i, off)) - .3;
+        b.edge[k] = c.at(i, side * kRailHalf, kFloor);
+        b.toe[k] = c.at(i, off, y - h);
+        low = std::min(low, y);
+    }
+    // The ground triangles can dip below either toe between samples.
+    for (int k = 0; k < 2; ++k) b.base[k] = {b.toe[k].x, float(low - 2.), b.toe[k].z};
+    return b;
+}
+
+glm::vec3 endDirection(const Ctx& c, std::size_t i, float sign) {
+    const auto n = c.normal(i);
+    return sign * glm::vec3(float(n.y), 0.f, -float(n.x));
+}
+
+void bankEnd(const Ctx& c, std::size_t i, const Bank& b, float sign, bool meetsBridge) {
+    const glm::vec3 out = endDirection(c, i, sign);
+    c.m.surface = kPier;
+    // The opening follows the deck's bevel exactly. There is no overlapping
+    // pair of end faces inside the joint, even with asymmetric earthworks.
+    const auto left = c.at(i, -kSoffitHalf, kSoffit), right = c.at(i, kSoffitHalf, kSoffit);
+    face(c.m, b.base[0], b.toe[0], b.edge[0], left, out);
+    face(c.m, b.base[1], b.toe[1], b.edge[1], right, out);
+    face(c.m, left, right, b.base[1], b.base[0], out);
+    if (!meetsBridge) face(c.m, b.edge[0], b.edge[1], right, left, out);
+}
+
+void bridgeEnd(const Ctx& c, std::size_t i, float sign, bool terminal) {
+    const auto out = endDirection(c, i, sign);
+    if (terminal)
+        face(c.m, c.at(i, -kRailHalf, kFloor), c.at(i, kRailHalf, kFloor),
+             c.at(i, kSoffitHalf, kSoffit), c.at(i, -kSoffitHalf, kSoffit), out);
+    for (const double side : {-1., 1.}) {
+        const double inner = side * kParapetIn, outer = side * kRailHalf;
+        face(c.m, c.at(i, inner, kFloor), c.at(i, outer, kFloor),
+             c.at(i, outer, kFloor + 1.), c.at(i, inner, kFloor + 1.), out);
+    }
+}
+
+void foundation(const Ctx& c, std::size_t i, std::size_t j) {
+    const auto& r = c.rail;
+    const auto prev = (i + r.pts.size() - 1) % r.pts.size();
+    const bool start = r.tunnel[prev], end = r.tunnel[r.next(j)];
+    if (!r.bridge[i]) {
+        const auto a = bankAt(c, i), b = bankAt(c, j);
+        c.m.surface = kBank;
+        for (int k = 0; k < 2; ++k) {
+            const auto o = glm::vec2(c.normal(i)) * (k ? 1.f : -1.f);
+            face(c.m, a.edge[k], b.edge[k], b.toe[k], a.toe[k], {o.x, .6f, o.y});
+            face(c.m, a.toe[k], b.toe[k], b.base[k], a.base[k], {o.x, 0.f, o.y});
+        }
+        face(c.m, a.base[0], b.base[0], b.base[1], a.base[1], {0.f, -1.f, 0.f});
+        if (start || r.bridge[prev]) bankEnd(c, i, a, -1.f, !start);
+        if (end || r.bridge[j]) bankEnd(c, j, b, 1.f, !end);
+        return;
+    }
+    c.m.surface = kDeck;
+    for (const double side : {-1., 1.}) {
+        const double outer = side * kRailHalf, inner = side * kParapetIn;
+        strip(c, i, j, {outer, kFloor}, {side * kSoffitHalf, kSoffit}, {side, 0.});
+        strip(c, i, j, {outer, kFloor}, {outer, kFloor + 1.}, {side, 0.});
+        strip(c, i, j, {inner, kFloor}, {inner, kFloor + 1.}, {-side, 0.});
+        strip(c, i, j, {outer, kFloor + 1.}, {inner, kFloor + 1.}, {0., 1.});
+    }
+    strip(c, i, j, {-kSoffitHalf, kSoffit}, {kSoffitHalf, kSoffit}, {0., -1.});
+    if (start || !r.bridge[prev]) bridgeEnd(c, i, -1.f, start);
+    if (end || !r.bridge[j]) bridgeEnd(c, j, 1.f, end);
+}
+
 void segment(const Ctx& c, std::size_t i) {
     const town::Railway& r = c.rail;
     const std::size_t j = r.next(i);
-    const float floor = -float(kRailFloor);
-    const bool bridge = r.bridge[i] != 0;
-                                                                          
-    c.m.surface = bridge ? kDeck : kFormation;
-    strip(c, i, j, {-kRailHalf, floor}, {kRailHalf, floor}, {0.0, 1.0});
-    if (!bridge) {
-        c.m.surface = kBank;
-        for (const double side : {-1.0, 1.0}) {
-            double dropI = 0.0, dropJ = 0.0;
-            const auto foot = [&](std::size_t k, double& drop) {
-                drop = std::max(0.0, double(r.height[k]) + floor - c.groundAt(k, side * kRailHalf));
-                const double off = side * (kRailHalf + 1.5 * drop + 0.4);
-                return glm::dvec2(off, c.groundAt(k, off) - 0.3 - double(r.height[k]));
-            };
-            const glm::dvec2 fi = foot(i, dropI), fj = foot(j, dropJ);
-            if (dropI < 0.05 && dropJ < 0.05) continue;                 
-            const glm::dvec2 ni = c.normal(i), nj = c.normal(j);
-            const glm::vec3 o(float(ni.x * side), 0.6f, float(ni.y * side));
-            const glm::vec3 a = c.at(i, side * kRailHalf, floor), b = c.at(j, side * kRailHalf, floor);
-            const glm::dvec2 pi = r.pts[i] + ni * fi.x - c.origin, pj = r.pts[j] + nj * fj.x - c.origin;
-            face(c.m, a, b, {float(pj.x), float(double(r.height[j]) + fj.y), float(pj.y)}, {float(pi.x), float(double(r.height[i]) + fi.y), float(pi.y)}, o);
-        }
-    } else if (!c.collide) {
-        c.m.surface = kDeck;                                                
-        for (const double side : {-1.0, 1.0}) {
-            strip(c, i, j, {side * kRailHalf, floor}, {side * kRailHalf * 0.8, floor - kDeckDepth}, {side, 0.0});
-            strip(c, i, j, {side * kRailHalf, floor}, {side * kRailHalf, floor + 1.0}, {side, 0.0});
-            strip(c, i, j, {side * (kRailHalf - 0.25), floor}, {side * (kRailHalf - 0.25), floor + 1.0}, {-side, 0.0});
-            strip(c, i, j, {side * kRailHalf, floor + 1.0}, {side * (kRailHalf - 0.25), floor + 1.0}, {0.0, 1.0});
-        }
-        strip(c, i, j, {-kRailHalf * 0.8, floor - kDeckDepth}, {kRailHalf * 0.8, floor - kDeckDepth}, {0.0, -1.0});
-    }
-                                    
+    const float floor = kFloor;
+    c.m.surface = r.bridge[i] ? kDeck : kFormation;
+    // Keep the exposed deck between the parapets. The two strips on the
+    // approach meet their foot edges without buried deck faces or T-joints.
+    strip(c, i, j, {-kParapetIn, floor}, {kParapetIn, floor}, {0., 1.});
+    if (!r.bridge[i])
+        for (const double side : {-1., 1.})
+            strip(c, i, j, {side * kParapetIn, floor}, {side * kRailHalf, floor}, {0., 1.});
+    foundation(c, i, j);
     c.m.surface = kBallast;
     for (const double t : {-kRailTrack, kRailTrack}) {
         strip(c, i, j, {t - 1.45, -kBallastTop}, {t + 1.45, -kBallastTop}, {0.0, 1.0});
@@ -169,17 +231,32 @@ void segment(const Ctx& c, std::size_t i) {
 
                                                                                                    
                                                                                           
-void platforms(const Ctx& c, std::size_t i) {
+void platforms(const Ctx& c, std::size_t i, bool first, bool last) {
     const std::size_t j = c.rail.next(i);
-    const float top = town::kPlatformUp, floor = -float(kRailFloor);
-    for (const double side : {-1.0, 1.0}) {
+    const float top = town::kPlatformUp, floor = kFloor - .1f;
+    for (const double side : {-1., 1.}) {
         const double in = side * town::kPlatformIn, out = side * town::kPlatformOut;
         c.m.surface = kPlatformTop;
-        strip(c, i, j, {in, top}, {out, top}, {0.0, 1.0});
+        strip(c, i, j, {in, top}, {out, top}, {0., 1.});
         c.m.surface = kPlatformEdge;
-        strip(c, i, j, {in, top}, {in, floor}, {-side, 0.0});
-        const double drop = std::min(c.groundAt(i, out), c.groundAt(j, out)) - 0.3 - double(c.rail.height[i]);
-        strip(c, i, j, {out, top}, {out, std::min(double(floor), drop)}, {side, 0.0});
+        strip(c, i, j, {in, top}, {in, floor}, {-side, 0.});
+        // Cantilever above an underpass. On land the same end section is
+        // shared by both neighbours, even where the terrain drops suddenly.
+        const auto base = [&](std::size_t k) {
+            const auto prev = (k + c.rail.pts.size() - 1) % c.rail.pts.size();
+            if (c.rail.bridge[prev] || c.rail.bridge[k]) return c.at(k, out, floor);
+            const double drop = c.groundAt(k, out) - .3 - c.rail.height[k];
+            return c.at(k, out, std::min(double(floor), drop));
+        };
+        const auto a = base(i), b = base(j);
+        const auto o = glm::vec2(c.normal(i) * side);
+        face(c.m, c.at(i, out, top), c.at(j, out, top), b, a, {o.x, 0.f, o.y});
+        face(c.m, c.at(i, in, floor), c.at(j, in, floor), b, a, {0.f, -1.f, 0.f});
+        const auto cap = [&](std::size_t k, glm::vec3 foot, float sign) {
+            face(c.m, c.at(k, in, top), c.at(k, out, top), foot, c.at(k, in, floor), endDirection(c, k, sign));
+        };
+        if (first) cap(i, a, -1.f);
+        if (last) cap(j, b, 1.f);
         if (c.collide) continue;
         c.m.surface = kYellow;
         strip(c, i, j, {in + side * 0.35, top + 0.005}, {in + side * 0.6, top + 0.005}, {0.0, 1.0});
@@ -251,11 +328,13 @@ void pier(const Ctx& c, std::size_t i) {
         for (std::size_t k=1;k<road.pts.size();++k)
             if (town::segmentDistance(p,road.pts[k-1],road.pts[k])<road.halfCorridor()+4.5) return;
     }
-    const double g = c.groundAt(i, 0.0);
-    const float top = -float(kRailFloor) - kDeckDepth, bottom = float(std::min(g, 0.0) - 1.0 - double(r.height[i]));
-    if (top - bottom < 1.0f) return;
+    // Seat both ends inside their supports. Even on a grade break, the
+    // 3.5% deck rises less than 13 cm over the pier's half-diagonal.
+    const double g = std::min({c.groundAt(i, 0.), c.groundAt(i, -3.5), c.groundAt(i, 3.5)});
+    const float top = kSoffit + .2f, bottom = float(g - 2. - double(r.height[i]));
+    if (top - bottom < 1.f) return;
     c.m.surface = kPier;
-    boxAt(c, i, {0.0f, (top + bottom) * 0.5f, 0.0f}, {3.2f, (top - bottom) * 0.5f, 1.1f}, kAllFaces & ~kBottom & ~kTop);
+    boxAt(c, i, {0.f, (top + bottom) * .5f, 0.f}, {3.2f, (top - bottom) * .5f, 1.1f});
 }
 
                                                                                              
@@ -281,7 +360,7 @@ void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         const std::size_t i0 = std::size_t(std::lround(st.s / rail.step)) % n;
         for (int k = -half; k < half; ++k) {
             const std::size_t i = std::size_t((int(i0) + k + int(n)) % int(n));
-            if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) == cell) platforms(c, i);
+            if (grid::cellAt(rail.pts[i].x, rail.pts[i].y) == cell) platforms(c, i, k == -half, k == half - 1);
         }
         if (grid::cellAt(rail.pts[i0].x, rail.pts[i0].y) == cell) stationBuildings(c, i0, st.side);
         if (lod < 2)
@@ -298,7 +377,7 @@ void addRailway(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoor
         if (!collide && rail.tunnel[i] && !rail.tunnel[j]) portal(c, j, 1.0f);
         if (rail.tunnel[i] || rail.tunnel[j]) continue;
         segment(c, i);
-        if (!collide && rail.bridge[i] == 1 && rail.bridge[(i + n - 1) % n] == 1 && i % 2 == 0) pier(c, i);
+        if (rail.bridge[i] == 1 && rail.bridge[(i + n - 1) % n] == 1 && i % 2 == 0) pier(c, i);
     }
 }
 
