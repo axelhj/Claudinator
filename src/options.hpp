@@ -69,7 +69,7 @@ struct Options {
 
 inline constexpr const char* kUsage =
     "usage: town [flags]\n"
-    "  --road-demo  tour the road network from the selected view (F9 to toggle)\n"
+    "  --road-demo  tour the road network from the selected view (F9 to toggle, +/- for speed)\n"
     "  --tree-age young|mature|old  --tree-season spring|summer|autumn|winter\n"
     "  --seed N  --region N  --view NAME  --shot PATH  --hill-stage DIRECTORY  --transition-stage DIRECTORY  --vehicle-stage DIRECTORY  --garage-stage DIRECTORY  --tree-stage DIRECTORY [--tree-study portraits|seasons|shadows|distance|forest|close|grass]  --frames N  --map PATH  --lod-tint\n"
     "  --showcase highways|farms|industry|airports|dirt (requires --shot)\n"

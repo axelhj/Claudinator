@@ -13,6 +13,23 @@
 
 #include <cmath>
 
+inline int roadDemoSpeedStep(SDL_Keycode key) {
+    switch(key) {
+        case SDLK_PLUS: case SDLK_EQUALS: case SDLK_KP_PLUS: return 1;
+        case SDLK_MINUS: case SDLK_KP_MINUS: return -1;
+        default: return 0;
+    }
+}
+
+inline void spawnWatcher(Play& play,const Camera& camera,const Options& opt) {
+    const auto eye=camera.precisePosition();
+    const auto ray=camera.forward();
+    const glm::dvec2 back(-ray.x,-ray.z);
+    const auto at=glm::dvec2(eye.x,eye.z) + (glm::length(back)>.01 ? glm::normalize(back) : glm::dvec2(0,1))
+                     * (opt.view=="costa-paseo" ? 3. : 50.);
+    play.spawn(at,camera.yaw);
+}
+
 inline CameraInput readCameraInput(bool looking, glm::vec2 mouseDelta) {
     CameraInput in;
     if (ImGui::GetIO().WantCaptureKeyboard) return in;

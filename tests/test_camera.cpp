@@ -1,4 +1,6 @@
 #include "camera.hpp"
+#include "road_demo.hpp"
+#include "shared_plan.hpp"
 
 #include <doctest.h>
 
@@ -251,4 +253,52 @@ TEST_CASE("an outdoor eye clears the near terrain triangle above a dip at large 
     c.place({eye.x,15.,eye.z});
     c.keepAboveGround(land);
     CHECK(c.pos.y == 15.f);
+}
+
+TEST_CASE("road demo: speed steps are reversible through slow motion and fast forward") {
+    RoadDemo demo(plan42(),{0.,0.});
+    REQUIRE(demo.ready());
+    Camera camera;
+    demo.advance(camera,0.);
+    for(int i=0;i<60;++i) demo.advance(camera,.05);
+    const double normal=demo.speed();
+    REQUIRE(normal>0.);
+    for(int i=0;i<4;++i) demo.changeSpeed(1);
+    CHECK(demo.speed()==2.*normal);
+    for(int i=0;i<44;++i) demo.changeSpeed(-1);
+    CHECK(demo.speed()==normal/1024.);
+    const double start=demo.distance();
+    demo.advance(camera,.05);
+    CHECK(demo.distance()-start==doctest::Approx(.05*demo.speed()));
+    for(int i=0;i<40;++i) demo.changeSpeed(1);
+    CHECK(demo.multiplier()==1.);
+
+    for(int i=0;i<80;++i) demo.changeSpeed(1);
+    const double fast=demo.distance();
+    demo.advance(camera,.05);
+    CHECK(demo.distance()-fast==doctest::Approx(.05*demo.speed()));
+    CHECK(std::isfinite(camera.pitch+camera.yaw));
+    const auto at=camera.precisePosition();
+    for(int i=0;i<80;++i) demo.changeSpeed(-1);
+    demo.advance(camera,.05);
+    const auto next=camera.precisePosition();
+    CHECK(glm::distance(glm::dvec2(at.x,at.z),glm::dvec2(next.x,next.z))<2.22);
+    demo.changeSpeed(-1);
+    const auto factor=demo.multiplier();
+    demo.restart({0.,0.});
+    CHECK(demo.multiplier()==factor);
+    CHECK(demo.distance()==0.);
+
+    // Far beyond one map length per frame, then straight back to slow motion.
+    for(int i=0;i<256;++i) demo.changeSpeed(1);
+    demo.advance(camera,.05);
+    CHECK(demo.distance()>1.e15);
+    CHECK(std::isfinite(glm::length(camera.precisePosition())));
+    CHECK(std::isfinite(camera.pitch+camera.yaw));
+    for(int i=0;i<256;++i) demo.changeSpeed(-1);
+    CHECK(demo.multiplier()==factor);
+    const auto here=camera.precisePosition();
+    demo.advance(camera,.05);
+    const auto there=camera.precisePosition();
+    CHECK(glm::distance(glm::dvec2(here.x,here.z),glm::dvec2(there.x,there.z))<.03);
 }

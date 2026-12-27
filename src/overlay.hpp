@@ -32,6 +32,16 @@ inline void drawCrosshair() {
 
                                                                                           
                                                                                        
+inline void drawDemoSpeed(double multiplier) {
+    char text[48];
+    std::snprintf(text,sizeof text,"Road demo   %.3gx",multiplier);
+    const ImVec2 size=ImGui::CalcTextSize(text);
+    const float x=(ImGui::GetIO().DisplaySize.x-size.x)*.5f;
+    auto* draw=ImGui::GetForegroundDrawList();
+    draw->AddRectFilled({x-12,16},{x+size.x+12,32+size.y},IM_COL32(10,14,20,190),6.f);
+    draw->AddText({x,24},IM_COL32(245,245,245,255),text);
+}
+
 inline void drawFps(const FrameStats& stats, std::optional<float> kmh, bool fps, std::optional<glm::dvec3> position) {
     float sum = 0.0f;
     int n = 0;

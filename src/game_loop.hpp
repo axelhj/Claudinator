@@ -76,14 +76,8 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         float yaw = camera.yaw;
         const auto at = Play::onSidewalk(game->world.plan(), street->focus(), yaw);
         game->play.spawn(at, yaw);
-    } else if (playing && opt.act == "watch") {
-        const auto eye=camera.precisePosition();
-        const auto ray=camera.forward();
-        const glm::dvec2 back(-ray.x,-ray.z);
-        const auto at=glm::dvec2(eye.x,eye.z) + (glm::length(back)>.01 ? glm::normalize(back) : glm::dvec2(0,1))
-                         * (opt.view=="costa-paseo" ? 3. : 50.);
-        game->play.spawn(at,camera.yaw);
-    } else if (playing && !(opt.mission >= 0 && game->begin(opt.mission)) &&
+    } else if (playing && opt.act == "watch") spawnWatcher(game->play,camera,opt);
+    else if (playing && !(opt.mission >= 0 && game->begin(opt.mission)) &&
                !(opt.view == "default" && game->play.spawnStarter())) {
         glm::dvec2 at(camera.precisePosition().x, camera.precisePosition().z);
         float yaw = camera.yaw;
@@ -91,6 +85,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         game->play.spawn(at, yaw);
     }
     std::optional<RoadDemo> demo;
+    Uint64 demoSpeedUntil=0;
     Camera savedCamera;
     bool savedPlay=false;
     const auto toggleDemo=[&] {
@@ -150,6 +145,10 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (event.key.key == SDLK_M && !event.key.repeat && (playing || fly == Fly::Off))
                         game->toggleMap(playing ? game->at() : glm::dvec2(camera.precisePosition().x, camera.precisePosition().z), !playing), captured = false;
                     if (game->map.open() || event.key.key == SDLK_M) break;
+                    if (const int step=roadDemoSpeedStep(event.key.key); demo && step) {
+                        demo->changeSpeed(step);
+                        demoSpeedUntil=SDL_GetTicks()+1400;
+                    }
                     if (event.key.key == SDLK_O && !event.key.repeat)
                         renderer.setSeason(opt.treeLook.nextSeason());
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
@@ -216,7 +215,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         }
         if (const auto point = game->map.takeTeleport()) {
             game->teleport(*point, camera, !playing);
-            if(demo) { demo.emplace(world.plan(),*point); demo->advance(camera,0.); }
+            if(demo) { demo->restart(*point); demo->advance(camera,0.); }
             rightHeld = aimOn = false;
             captured = playing;
             sceneVisible = false;
@@ -354,6 +353,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             case MenuAction::None: break;
         }
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
+        if(demo && !menu.open && SDL_GetTicks()<demoSpeedUntil) drawDemoSpeed(demo->multiplier());
         if ((!demo && opt.shot.empty()) || kmh || showCoordinates)
             drawFps(stats, kmh, opt.shot.empty(), showCoordinates ? std::optional(camera.precisePosition()) : std::nullopt);
         ImGui::Render();

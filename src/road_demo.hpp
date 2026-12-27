@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <deque>
 #include <queue>
+#include <cmath>
+#include <limits>
+#include <unordered_map>
 
 class RoadDemo {
     traffic::Lanes graph_;
@@ -12,7 +15,8 @@ class RoadDemo {
     std::vector<int> targets_;
     double s_=0.,speed_=0.,distance_=0.;
     std::size_t next_=0;
-    int previous_=-1;
+    int previous_=-1, speedSteps_=0;
+    double multiplier_=1.;
     const traffic::Lane& lane(int i) const { return graph_.lanes[i]; }
 
     // Route to successive towns with the same directed turns, bridges and
@@ -81,8 +85,47 @@ class RoadDemo {
         if(before<0) return y(a.id,a.p);
         return glm::mix(y(before,l.pts.front()),y(l.next.front(),l.pts.back()),a.s/std::max(.001,l.length()));
     }
+    void travel(double metres) {
+        // At extreme rates a single frame can cross the same directed lane
+        // repeatedly. Skip whole laps without subtracting tiny lengths from
+        // an enormous number or leaving a backlog for the next frame.
+        std::unordered_map<int,double> seen;
+        double crossed=0.;
+        const double end=s_+metres;
+        s_=end;
+        while(s_>=lane(path_.front()).length()) {
+            if(path_.size()==1) extend();
+            const int id=path_.front();
+            const double length=lane(id).length();
+            if(path_.size()==1) { s_=length; break; }
+            previous_=id;
+            ++visits_[id];
+            crossed+=length;
+            s_-=length;
+            path_.pop_front();
+            if(metres<1000.) continue;
+            const auto [it,first]=seen.emplace(path_.front(),crossed);
+            if(first) continue;
+            const double lap=crossed-it->second;
+            if(lap<=0.) { s_=0.; break; }
+            if(s_>=lap) {
+                s_=std::fmod(std::fmod(end,lap)-std::fmod(crossed,lap)+lap,lap);
+                metres=0.;
+            }
+        }
+    }
+
 public:
     explicit RoadDemo(const town::Plan& plan,glm::dvec2 at):graph_(traffic::buildLanes(plan)),visits_(graph_.lanes.size()) {
+        restart(at);
+    }
+    void restart(glm::dvec2 at) {
+        const auto& plan=*graph_.plan;
+        path_.clear();
+        targets_.clear();
+        next_=0;
+        previous_=-1;
+        s_=speed_=distance_=0.;
         int start=graph_.nearest(at,{},500.,s_);
         if(start<0) {
             double best=1.e30;
@@ -108,7 +151,16 @@ public:
         for(auto pair:order) targets_.push_back(pair.second);
     }
     double distance() const { return distance_; }
-    double speed() const { return speed_; }
+    double speed() const { return speed_*multiplier_; }
+    double multiplier() const { return multiplier_; }
+    void changeSpeed(int direction) {
+        // Integer steps make + and - exact inverses, even after long holds.
+        const int steps=speedSteps_+direction;
+        const double factor=std::exp2(steps*.25);
+        if(!std::isnormal(factor) || factor>std::numeric_limits<double>::max()/44.) return;
+        speedSteps_=steps;
+        multiplier_=factor;
+    }
     bool ready() const { return !path_.empty(); }
     static double cruising(const traffic::Lane& l,double s) {
         if(l.link) return std::min(34.,l.speed*1.65);
@@ -131,15 +183,11 @@ public:
             wish=std::min(wish,std::sqrt(limit*limit+14.*std::max(0.,dist-6.)));
         }
         speed_+=std::clamp(wish-speed_,-10.*dt,5.*dt);
-        s_+=dt*speed_; distance_+=dt*speed_;
-        for(int i=0;i<64 && s_>=lane(path_.front()).length();++i) {
-            if(path_.size()==1) extend();
-            if(path_.size()==1) break;
-            previous_=path_.front();
-            ++visits_[previous_];
-            s_-=lane(previous_).length();
-            path_.pop_front();
-        }
+        const double step=dt*speed();
+        travel(step);
+        distance_=std::min(std::numeric_limits<double>::max(),distance_+step);
+        // Keep the aim local even when a frame covers several junctions.
+        const double follow=dt*multiplier_;
         const auto eye=ahead(0.),near=ahead(3.+speed_*.14),far=ahead(6.+speed_*.42);
         const double y=std::max(height(eye)+1.88,graph_.plan->island().ground(eye.p)+1.65);
         const auto target=glm::mix(near.p,far.p,.42);
@@ -149,8 +197,8 @@ public:
         const float yaw=camera.yaw,pitch=camera.pitch;
         camera.lookAt({target.x,lookY,target.y});
         if(!start) {
-            camera.yaw=yaw+std::remainder(camera.yaw-yaw,6.2831853f)*float(1.-std::exp(-dt*12.));
-            camera.pitch=glm::mix(pitch,camera.pitch,float(1.-std::exp(-dt*6.)));
+            camera.yaw=yaw+std::remainder(camera.yaw-yaw,6.2831853f)*float(1.-std::exp(-follow*12.));
+            camera.pitch=glm::mix(pitch,camera.pitch,float(1.-std::exp(-follow*6.)));
         }
     }
 };
