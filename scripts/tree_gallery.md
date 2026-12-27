@@ -55,3 +55,33 @@ Run `"$NEW" --tree-stage docs/tree-lab-04/distance --tree-study distance` to see
 Each range has eight warmup frames, 24 timed frames in `distance.csv` and a separate PNG and coverage query. Tree draws include both opaque and blended tree submissions. Ground footprints are counted separately. Opaque triangles and instances include overlapping detail levels and submissions discarded by the shader. The scene and alpha timings cover their whole passes.
 
 Check the header in `coverage.csv`. The pipeline query reports opaque fragment invocations when available. The fallback counts opaque samples passing depth, which excludes discarded fragments and blended coverage. A fading tree can remain visible with zero opaque samples.
+
+## Forest colour and personal distance
+
+The forest stage fixes the camera distance at 1,050 m. Each of three stands has a different planting probability at 8 m spacing. The reference keeps individual trees. On this stage only, `--short-draw-distance` scales the range to 18% to move the entire plot beyond the terrain handoff while keeping the camera below the clouds. Use `--off forest-view` to restore the previous terrain shading. The colour error compares the mean RGB of the same sampled rectangle on each side.
+
+The close stage uses a single tree and normal detail selection. Use `--off tree-close` for the control. The report checks all 13 views beyond the outer fade for exact image equality. The flight and street logs are separate game runs.
+
+```bash
+D=docs/tree-lab-05
+mkdir -p "$D"
+for look in summer spring autumn winter young old; do
+  suffix="-$look"
+  args=(--tree-season "$look")
+  case "$look" in
+    summer) suffix="" ;;
+    young|old) args=(--tree-age "$look") ;;
+  esac
+  "$NEW" --tree-study forest --tree-stage "$D/real$suffix" "${args[@]}"
+  "$NEW" --tree-study forest --tree-stage "$D/new$suffix" "${args[@]}" --short-draw-distance
+done
+"$NEW" --tree-study forest --tree-stage "$D/old" --short-draw-distance --off forest-view
+"$NEW" --tree-study close --tree-stage "$D/standard" --off tree-close
+"$NEW" --tree-study close --tree-stage "$D/detail"
+"$NEW" --seed 42 --view forest-flight --short-draw-distance --off cloud-shadows,forest-view --shot "$D/alt-old.png"
+"$NEW" --seed 42 --view forest-flight --short-draw-distance --off cloud-shadows --shot "$D/alt-new.png"
+"$NEW" --seed 42 --view country-lane --flyover --off forest-view,tree-close --shot "$D/flight-off.png" > "$D/flight-off.log"
+"$NEW" --seed 42 --view country-lane --flyover --shot "$D/flight-on.png" > "$D/flight-on.log"
+"$NEW" --seed 42 --street-benchmark --shot "$D/street-on.png" > "$D/street-on.log"
+python3 -B scripts/tree_trials.py "$D"
+```

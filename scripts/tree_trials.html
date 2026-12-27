@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree lab 05 · Crown and ground</title>
+<style>
+*{box-sizing:border-box}body{max-width:1340px;margin:auto;padding:28px;color:#1b3529;background:#f7f6ef;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}
+small{font-weight:700;letter-spacing:2px;color:#55715e}h1,h2{font:normal clamp(40px,6vw,67px)/1.07 Georgia;margin:12px 0}
+h2{font-size:30px}a{color:#17563c;text-underline-offset:3px}p{max-width:90ch;margin:12px 0}
+nav,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:15px 0}
+button,select{background:transparent;border:1px solid #acbaa8;border-radius:6px;padding:8px 13px;font:inherit;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#19452e;color:white}button:hover,select:hover{border-color:#183c2b}
+select{text-transform:capitalize}nav{border-bottom:1px solid #b5c5b7;padding-bottom:18px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0}img{display:block;width:100%;border-radius:5px}
+figcaption{font-weight:600;margin:8px 0}article{padding:10px 0}footer{border-top:1px solid #acbaa8;margin-top:24px;padding-top:16px}
+td,th{text-align:left;padding:7px 14px;border-bottom:1px solid #ccd5c8}table{border-collapse:collapse;white-space:nowrap;margin:8px 0;width:100%}
+[hidden]{display:none!important}.scroll{overflow:auto}i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:8px;vertical-align:-2px}
+@media(max-width:750px){body{padding:14px}.pair{grid-template-columns:1fr}td,th{padding:6px;font-size:13px}}
+</style>
+<small>TREE LAB &nbsp; / &nbsp; 05 &nbsp; &nbsp; IN-ENGINE COMPARISONS</small>
+<h1>Crown and ground</h1>
+<nav id="tabs"></nav>
+<section id="forest">
+<h2>How much ground shows through?</h2>
+<p>From left to right, each 8 m planting square has a 20%, 50% or 80% chance of holding a tree. The camera stays 1,050 m from the centre. Both sides use the same light, slope and planted positions.</p>
+<div class="bar"><select id="look" aria-label="Forest age or season"></select><span id="angles"></span>
+<button id="old" aria-pressed="false">Compare original terrain</button></div>
+<div class="pair" id="stands"></div>
+<article id="metrics"></article>
+<p>The terrain view forces the complete handoff below the clouds. A shallow view hides more soil behind overlapping crowns. Light on the exposed soil and light on the foliage are estimated separately. The relief affects lighting only, so a flat patch still has a flat silhouette.</p>
+<p>The table samples the same central areas of each stand every other pixel. Error is the mean absolute difference between the two average RGB colours on a 0–255 scale. Similar averages can hide differences in texture and contrast.</p>
+</section>
+<section id="land" hidden>
+<h2>From the aircraft</h2>
+<p>The same hillside with the original shading and the new shading. Look at where the individual trees in the foreground give way to the valley floor.</p>
+<div id="landMode" class="bar"></div><a id="valley"><img alt="Forest across the valley"></a>
+<p>The game uses a shortened draw distance here to keep both sides of the transition visible. Cloud shadows are disabled.</p>
+</section>
+<section id="near" hidden>
+<h2>At walking distance</h2>
+<div class="bar"><select id="model" aria-label="Tree model"></select><span id="distance"></span></div>
+<div class="pair" id="closeups"></div>
+<article id="stats"></article>
+<p>The camera is at 1.65 m. Distances are horizontal offsets from the trunk. At 4 m the camera looks up through the crown. The extra geometry fades by eye-to-root distance between 5 and 10 m. At 11 m all 13 before and after images matched byte for byte.</p>
+<p>Counts include the stage floor. At 7 m, extra triangles move to the blended pass and drop out of the opaque count. GPU times are medians of the combined scene and alpha passes over 16 frames after eight warmups. These single-tree measurements vary with GPU clock speed.</p>
+<a href="standard/trial.csv">Original timings</a> &nbsp; <a href="detail/trial.csv">Close detail timings</a>
+</section>
+<footer>Open any image at its native resolution. &nbsp; <a href="flight-off.log">Flight before</a> · <a href="flight-on.log">Flight after</a> · <a href="street-on.log">Street run</a></footer>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+function menu(id,labels,initial,choose){
+ const box=el(id);
+ if(box.tagName==="SELECT"){
+  labels.forEach(label=>box.add(new Option(label,label)));
+  box.selectedIndex=initial;box.onchange=()=>choose(box.selectedIndex);choose(initial);return;
+ }
+ function select(i){[...box.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));choose(i)}
+ labels.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>select(i);box.append(b,document.createTextNode(" "))});
+ select(initial);
+}
+function pair(id,items){
+ el(id).innerHTML=items.map(([name,file])=>'<figure><figcaption>'+name+'</figcaption><a href="'+file+'"><img alt="'+name+'" src="'+file+'"></a></figure>').join("");
+}
+function table(header,rows){
+ return '<div class="scroll"><table>'+[header,...rows].map((row,i)=>'<tr>'+row.map(x=>i?'<td>'+x+'</td>':'<th>'+x+'</th>').join("")+'</tr>').join("")+'</table></div>';
+}
+let look=0, angle=1, old=false, model=0, dist=3;
+function paint(){
+ const suffix=look?"-"+data.looks[look]:"",left="real"+suffix,right=old?"old":"new"+suffix;
+ el("old").hidden=look!==0;el("old").setAttribute("aria-pressed",old);
+ const file=n=>n+"/"+data.angles[angle]+".png";
+ pair("stands",[["Individual trees",file(left)],[old?"Original terrain":"Angle-dependent terrain",file(right)]]);
+ const swatch=rgb=>'<i style="background:rgb('+rgb.join(",")+')"></i>'+rgb.map(Math.round).join(" · ");
+ el("metrics").innerHTML=table(["Planting chance","Trees RGB","Terrain RGB","Error"],[20,50,80].map((n,i)=>{
+ const a=data.rgb[left][angle][i],b=data.rgb[right][angle][i];
+ return [n+"%",swatch(a),swatch(b),(a.reduce((s,v,j)=>s+Math.abs(v-b[j]),0)/3).toFixed(1)]}));
+}
+function closeView(){
+ const key=model+"-"+dist;
+ pair("closeups",[["Existing model","standard/"+key+".png"],["Extra detail","detail/"+key+".png"]]);
+ el("stats").innerHTML=table(["Version","Tree draws","Opaque triangles","GPU ms"],[["Existing",data.standard],["Extra detail",data.detail]].map(([label,run])=>[label,...run[key]]));
+}
+menu("tabs",["Forest test","Hillside","Walking distance"],0,i=>["forest","land","near"].forEach((id,j)=>el(id).hidden=i!==j));
+menu("look",data.looks,0,i=>{look=i;old=false;paint()});
+menu("angles",data.angles.map(a=>a+"°"),1,i=>{angle=i;paint()});
+el("old").onclick=()=>{old=!old;paint()};
+menu("model",data.names,0,i=>{model=i;closeView()});
+menu("distance",["3 m","4 m · crown","7 m · fade","11 m"],0,i=>{dist=[3,4,7,11][i];closeView()});
+menu("landMode",["Original","Angle-dependent"],1,i=>{el("valley").firstChild.src=el("valley").href="alt-"+(i?"new":"old")+".png"});
+</script></html>
