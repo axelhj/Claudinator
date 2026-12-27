@@ -1,6 +1,7 @@
 #include "boats.hpp"
 #include "road_components.hpp"
 #include "gen/boat.hpp"
+#include "gen/cell.hpp"
 #include "gen/harbour.hpp"
 #include "mesh.hpp"
 #include "shared_plan.hpp"
@@ -11,7 +12,7 @@
 
 TEST_CASE("harbours put road gates inland and berth the boats in navigable water") {
     const auto& plan = plan42();
-    REQUIRE(plan.harbours().size() == 4);
+    REQUIRE(plan.harbours().size() == 5);
     for (const auto& harbour : plan.harbours()) {
         CAPTURE(harbour.terminal());
         CHECK(harbour.roadAccess);
@@ -65,7 +66,9 @@ TEST_CASE("boat models sit across their waterline and give the bow room") {
 TEST_CASE("the coastal routes stay at sea and the vessels follow the same fixed swell") {
     const auto& plan = plan42();
     const sea::Shipping shipping(plan);
-    REQUIRE(shipping.routes().size() == plan.harbours().size()+1);
+    const auto marinas=std::count_if(plan.harbours().begin(),plan.harbours().end(),[](const auto& port){return !port.terminal();});
+    REQUIRE(marinas==2);
+    REQUIRE(shipping.routes().size() == plan.harbours().size()+marinas);
     for (const auto& route : shipping.routes()) {
         REQUIRE(route.arc.size() == route.path.size());
         REQUIRE(route.arc.back() > 200.0);
@@ -152,4 +155,78 @@ TEST_CASE("both continents have a city connected to a deep water port and a long
     }
     CHECK(east==1);
     CHECK(west==1);
+}
+
+TEST_CASE("archipelago streets and buildings stand on dry islands connected by driveable bridges") {
+    const auto& plan=plan42();
+    const auto& land=plan.island();
+    const auto& net=plan.roads();
+    const auto& hoods=plan.hoods();
+    const auto first=std::find_if(hoods.begin(),hoods.end(),[](auto& h) { return h.archipelago; });
+    REQUIRE(first!=hoods.end());
+    const int id=first->town;
+    const auto& city=plan.towns().at(id);
+    REQUIRE(city.city);
+    REQUIRE(city.hoods>=3);
+    int lots=0, buildings=0, waterfront=0, bridges=0;
+    for (int i=0; i<city.hoods; ++i) {
+        const auto& hood=hoods.at(city.firstHood+i);
+        CHECK(hood.archipelago);
+        CHECK(land.ground(hood.centre)>2.);
+        const auto lo=grid::cellAt(hood.centre.x-162.,hood.centre.y-162.);
+        const auto hi=grid::cellAt(hood.centre.x+162.,hood.centre.y+162.);
+        int count=0;
+        for (int z=lo.z; z<=hi.z; ++z) for (int x=lo.x; x<=hi.x; ++x) {
+            const grid::CellCoord cell{x,z};
+            for (const auto& building : gen::planCell(plan,cell)) {
+                const auto p=grid::cellOrigin(cell)+glm::dvec2(building.centre);
+                if (glm::distance(p,hood.centre)>162.) continue;
+                CHECK(land.ground(p)>1.);
+                if (land.shore(p)<80.) ++waterfront;
+                ++count;
+            }
+        }
+        CAPTURE(i);
+        CHECK(count>=10);
+        buildings+=count;
+    }
+    for (const auto& p : plan.plots()) if (hoods.at(p.hood).archipelago) {
+        for (int i=0; i<4; ++i) CHECK(land.ground(p.corner(i))>1.);
+        ++lots;
+    }
+    for (std::size_t i=0; i<net.roads.size(); ++i)
+        if (net.roads[i].town==id) CHECK(plan.roadHasAccess(i));
+    for (const auto& span : net.viaducts) {
+        const auto& r=net.roads[span.road];
+        const int to=plan.region(r.pts.back()).hood;
+        if (to<0 || hoods.at(to).town!=id) continue;
+        CHECK(plan.roadHasAccess(span.road));
+        ++bridges;
+        REQUIRE(r.grade);
+        const auto a=r.pts.front(), b=r.pts.back(), mid=(a+b)*.5;
+        CHECK(land.ground(a)>0.);
+        CHECK(land.ground(b)>0.);
+        CHECK(land.shore(mid)<-12.);
+        CHECK(land.ground(mid)<-1.);
+        CHECK(town::surfaceHeight(land,net,int(span.road),mid)>7.);
+        const double length=glm::distance(a,b);
+        for (double s=4.; s<length; s+=4.) CHECK(std::abs(r.gradeAt(s)-r.gradeAt(s-4.))<.5);
+    }
+    MESSAGE("Archipelago at " << city.centre.x << ", " << city.centre.y << " with " << lots << " lots, "
+            << buildings << " buildings (" << waterfront << " by water), " << bridges << " bridges");
+    const auto& marina=plan.harbours().back();
+    REQUIRE_FALSE(marina.terminal());
+    town::RoadComponents network(net);
+    const auto gate=network.rootAt(marina.gate());
+    REQUIRE(gate);
+    CHECK(network.rootAt(city.centre)==gate);
+    for (const float pier : town::kMarinaPiers)
+        for (double z=32.; z<130.; z+=2.) CHECK(land.ground(marina.at(pier,z))<-1.);
+    phys::World world;
+    sea::Boats boats(world,plan);
+    const auto dock=marina.at(-19.,80.);
+    REQUIRE(boats.enter({float(dock.x),.88f,float(dock.y)},0.f));
+    CHECK(boats.driven()->kind()==gen::BoatKind::Motor);
+    CHECK(waterfront>=15);
+    CHECK(bridges>=3);
 }

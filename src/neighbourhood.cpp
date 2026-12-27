@@ -217,7 +217,8 @@ Region hoodAt(const terrain::Island& island, const std::vector<Neighbourhood>& h
     }
     Region out;
     out.hood = edge >= 0.0 ? int(near) : -1;
-    out.edge = std::min(std::abs(edge), island.shore(p) - kBeachBelt);
+    const bool waterfront = out.hood >= 0 && hoods[near].archipelago;
+    out.edge = std::min(std::abs(edge), island.shore(p) - (waterfront ? 0.0 : kBeachBelt));
     out.green = out.edge < kGreenbelt;
     return out;
 }

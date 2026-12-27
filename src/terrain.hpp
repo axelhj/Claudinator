@@ -17,6 +17,7 @@
 #include "terrain_cut.hpp"
 #include "terrain_massif.hpp"
 #include "terrain_relief.hpp"
+#include "terrain_islets.hpp"
 
 #include <memory>
 #include "watershed.hpp"
@@ -70,7 +71,12 @@ class Island {
 public:
     explicit Island(std::uint64_t seed, grid::Bounds bounds = {}, double mainlandRadius = kMainlandRadius, bool variedPlains = true);
 
-    Sample sample(glm::dvec2 xz) const;
+    void setIslets(IsletGroup islets) { islets_=std::move(islets); }
+    Sample sample(glm::dvec2 xz) const {
+        auto base=sampleBase(xz);
+        if (islets_.near(xz)) islets_.shape(xz,base);
+        return base;
+    }
     double height(glm::dvec2 xz) const { return sample(xz).height; }
     double shore(glm::dvec2 xz) const;
     double homeShore(glm::dvec2 xz) const;                            
@@ -158,6 +164,8 @@ private:
                                                                     
     Sample part(const Weighted& w, double shore, Shared& s, double minWidth, bool coastalFoothills) const;
 
+    Sample sampleBase(glm::dvec2 xz) const;
+    IsletGroup islets_;
     double outerShore(glm::dvec2 at) const;
     std::uint64_t seed_;
     GroundProfile groundProfile_ = nullptr;

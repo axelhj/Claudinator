@@ -56,15 +56,6 @@ std::optional<Harbour> candidate(const terrain::Island& land, grid::Bounds bound
     return h;
 }
 
-void levelHarbour(terrain::Island& land, const Harbour& h) {
-    land.level({h.at(0.0, -0.5 * (h.yardDepth - 4.0)), h.along(), {h.halfWidth, 0.5 * (h.yardDepth + 4.0)},
-                h.deck - 0.12, 45.0});
-    if (h.terminal())
-        land.level({h.at(0.0, 87.0), h.along(), {h.halfWidth + 18.0, 40.0}, -12.0, 32.0});
-    else
-        land.level({h.at(0.0, 61.0), h.along(), {h.halfWidth, 27.0}, -3.2, 20.0});
-}
-
 double approachDistance(const std::vector<Town>& towns, glm::dvec2 p) {
     double nearest = 1e5;
     for (const Town& t : towns) {
@@ -76,6 +67,15 @@ double approachDistance(const std::vector<Town>& towns, glm::dvec2 p) {
 }
 
 }              
+
+void levelHarbour(terrain::Island& land, const Harbour& h) {
+    land.level({h.at(0.0, -0.5 * (h.yardDepth - 4.0)), h.along(), {h.halfWidth, 0.5 * (h.yardDepth + 4.0)},
+                h.deck - 0.12, 45.0});
+    if (h.terminal())
+        land.level({h.at(0.0, 87.0), h.along(), {h.halfWidth + 18.0, 40.0}, -12.0, 32.0});
+    else
+        land.level({h.at(0.0, 61.0), h.along(), {h.halfWidth, 27.0}, -3.2, 20.0});
+}
 
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,

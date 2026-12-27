@@ -42,6 +42,7 @@ struct Harbour {
     }
 };
 
+void levelHarbour(terrain::Island& land, const Harbour& h);
 std::vector<Harbour> placeHarbours(terrain::Island& land, grid::Bounds bounds, const std::vector<Neighbourhood>& hoods,
                                   const std::vector<Airfield>& airfields, const std::vector<Town>& towns,
                                   const MetroLayout& metro);

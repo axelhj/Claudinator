@@ -2,6 +2,7 @@
 #include "parking_sites.hpp"
 #include "beach_villages.hpp"
 #include "regional_cities.hpp"
+#include "archipelago.hpp"
 #include "intercity.hpp"
 #include "service_sites.hpp"
 #include "road_finalize.hpp"
@@ -140,6 +141,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     villageAccess(*this,roads_);
     nodeCrossings(roads_);
     if (frame.home()) { settleDeadEnds(roads_); nodeCrossings(roads_); }
+    if (frame.home()) archipelago::add(*this,island_,roads_,hoods_,towns_,plots_,harbours_);
     finalizeRoads(roads_, island_, towns_.size(), true);
     addRiverBridges(roads_, island_);
     addInterchanges(roads_, *this);
@@ -254,7 +256,6 @@ PlotView Plan::plotsAt(grid::CellCoord cell) const {
     }
     return view;
 }
-
 RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
     RoadView view;
     const auto intersects = [&](const Road& road) {
@@ -285,7 +286,6 @@ RoadView Plan::roadsNear(glm::dvec2 lo, glm::dvec2 hi) const {
         }
     return view;
 }
-
 grid::Zone Plan::zoneAt(glm::dvec2 p) const {
     const Region r = hoodAt(island_, hoods_, p);
     if (r.hood < 0) return districtZone(metro_.district(p));

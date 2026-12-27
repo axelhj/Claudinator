@@ -153,7 +153,8 @@ double Island::shore(glm::dvec2 xz) const {
     if (groundProfile_) return 1000.0;
     double t = 0.0;
     const double core = smax(smax(homeShore(xz), mainShore(xz), 200.0, t), farShore(xz), 200.0, t);
-    return std::max(core, outerShore(xz));
+    const double mainland = std::max(core, outerShore(xz));
+    return islets_.near(xz) ? std::max(mainland,islets_.shore(xz)) : mainland;
 }
 double Island::ground(glm::dvec2 xz) const { return sampleGround(xz, true); }
 double Island::groundBeforeRoadCuts(glm::dvec2 xz) const { return sampleGround(xz, false); }
@@ -307,7 +308,7 @@ Sample Island::part(const Weighted& w, double shore, Shared& shared, double minW
     s.height = slope * std::min(s.shore, width) + land * glm::smoothstep(0.0, reliefWidth, s.shore);
     return s;
 }
-Sample Island::sample(glm::dvec2 xz) const {
+Sample Island::sampleBase(glm::dvec2 xz) const {
     if (groundProfile_) return {groundProfile_(seed_, xz), shore(xz), {0.0, 1.0, 0.0}};
     const bool remote = glm::dot(xz, xz) >= outer::kCore * outer::kCore;
     const double coast = connectedWorld_ || remote ? outerShore(xz) : -1e9;
