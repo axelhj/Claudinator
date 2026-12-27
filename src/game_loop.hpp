@@ -86,7 +86,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         game->play.spawn(at, yaw);
     }
     std::optional<RoadDemo> demo;
-    Uint64 demoSpeedUntil=0;
+    ControlNotice notice;
     Camera savedCamera;
     bool savedPlay=false;
     const auto toggleDemo=[&] {
@@ -148,10 +148,10 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     if (game->map.open() || event.key.key == SDLK_M) break;
                     if (const int step=roadDemoSpeedStep(event.key.key); demo && step) {
                         demo->changeSpeed(step);
-                        demoSpeedUntil=SDL_GetTicks()+1400;
+                        notice.demoSpeed(demo->multiplier());
                     }
-                    if (event.key.key == SDLK_O && !event.key.repeat)
-                        renderer.setSeason(opt.treeLook.nextSeason());
+                    if (event.key.key == SDLK_O && !event.key.repeat) renderer.setSeason(opt.treeLook.nextSeason());
+                    if (event.key.key == SDLK_P && !event.key.repeat) notice.show(cycleWeather(opt.weatherMode));
                     if (event.key.key == SDLK_F && playing) play.toggleHolster();
                     if (event.key.key == SDLK_E && playing && !game->map.open() && !event.key.repeat) {
                         if (play.boating() && (event.key.mod & SDL_KMOD_SHIFT)) play.hijackBoat();
@@ -160,7 +160,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
                     }
                     if (event.key.key == SDLK_BACKSPACE && playing) game->missions.quit();
                     if (event.key.key == SDLK_I && !event.key.repeat)
-                        dayClock = skipNightOrFlip(play, playing, dayClock);
+                        dayClock = toggleDayNightOrFlip(play, playing, dayClock);
                     if (event.key.key == SDLK_Q && playing) play.toggleGear();
                     if (playing && !event.key.repeat && !game->map.open()) playerNumberKey(play, event.key.key);
                     if (playing && captured && !event.key.repeat && !game->map.open() &&
@@ -359,7 +359,7 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
             case MenuAction::None: break;
         }
         const std::optional<float> kmh = playing && !menu.open ? std::optional(play.speed() * 3.6f) : std::nullopt;
-        if(demo && !menu.open && SDL_GetTicks()<demoSpeedUntil) drawDemoSpeed(demo->multiplier());
+        if (!menu.open && !game->map.open() && !tickets.open()) notice.draw();
         if ((!demo && opt.shot.empty()) || kmh || showCoordinates)
             drawFps(stats, kmh, opt.shot.empty(), showCoordinates ? std::optional(camera.precisePosition()) : std::nullopt);
         ImGui::Render();

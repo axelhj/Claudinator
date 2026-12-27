@@ -10,6 +10,13 @@ namespace weather {
 
 enum class Mode { Auto, Clear, Rain, Snow };
 
+// Clear is a dry capture override. The normal in-game setting follows the forecast.
+constexpr Mode nextMode(Mode mode) {
+    if (mode == Mode::Rain) return Mode::Snow;
+    if (mode == Mode::Snow) return Mode::Auto;
+    return Mode::Rain;
+}
+
 // A front first covers the sun, then brings showers. Timings are attached to
 // world time so waiting through the night and changing regions stay coherent.
 inline glm::vec4 forecast(gen::TreeSeason season, Mode mode, std::uint64_t seed, double seconds) {

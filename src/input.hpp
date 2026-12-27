@@ -4,6 +4,7 @@
 #include "aircraft.hpp"
 #include "play.hpp"
 #include "options.hpp"
+#include "weather.hpp"
 #include "camera.hpp"
 #include "player.hpp"
 #include "vehicle.hpp"
@@ -12,6 +13,13 @@
 #include <imgui.h>
 
 #include <cmath>
+
+inline const char* cycleWeather(weather::Mode& mode) {
+    mode = weather::nextMode(mode);
+    if (mode == weather::Mode::Rain) return "Weather   Rain";
+    if (mode == weather::Mode::Snow) return "Weather   Snow";
+    return "Weather   Automatic";
+}
 
 inline int roadDemoSpeedStep(SDL_Keycode key) {
     switch(key) {

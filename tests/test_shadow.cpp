@@ -121,6 +121,41 @@ TEST_CASE("shadow cascades age independently and invalidate on motion or origin 
     CHECK(initial.stale(1, next));
 }
 
+TEST_CASE("I switches to full night or morning without rewinding the clock") {
+    using namespace dayclock;
+    for (double start : {0., 60., kDay - .01, kCycle * 7. + 300.}) {
+        const double dark = toggleDayNight(start);
+        CHECK(dark > start);
+        CHECK(isNight(dark));
+        CHECK(at(dark).night == 1.f);
+        const double day = toggleDayNight(dark);
+        CHECK(day == morning(start));
+        CHECK_FALSE(isNight(day));
+        CHECK(at(day).night == 0.f);
+    }
+    CHECK(toggleDayNight(kDay) == kCycle);
+    CHECK(toggleDayNight(kCycle - 1.) == kCycle);
+}
+
+TEST_CASE("P cycles normal weather, rain and snow in every season") {
+    using weather::Mode;
+    using gen::TreeSeason;
+    CHECK(weather::nextMode(Mode::Clear) == Mode::Rain);
+    for (auto season : {TreeSeason::Summer, TreeSeason::Spring, TreeSeason::Autumn, TreeSeason::Winter}) {
+        Mode mode = Mode::Auto;
+        const auto initial = weather::forecast(season, mode, 42, 140.);
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Rain);
+        CHECK(weather::forecast(season, mode, 42, 445.).y == 1.f);
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Snow);
+        CHECK(weather::forecast(season, mode, 42, 60.).w == 1.f);
+        mode = weather::nextMode(mode);
+        CHECK(mode == Mode::Auto);
+        CHECK(weather::forecast(season, mode, 42, 140.) == initial);
+    }
+}
+
 TEST_CASE("weather: fronts approach gradually in every season and leave winter snow on the ground") {
     using gen::TreeSeason;
     using weather::Mode;

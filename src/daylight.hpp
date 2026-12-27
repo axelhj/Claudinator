@@ -22,6 +22,11 @@ inline bool isNight(double seconds) {
     return seconds - (morning(seconds) - kCycle) >= kDay;
 }
 
+inline double toggleDayNight(double seconds) {
+    // Jump past dusk so the first press visibly changes the light.
+    return isNight(seconds) ? morning(seconds) : morning(seconds) - kNight + kFade;
+}
+
 inline double advance(double seconds, double dt) {
     return seconds + std::max(0.0, dt);
 }

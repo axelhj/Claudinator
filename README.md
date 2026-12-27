@@ -23,9 +23,13 @@ destination. Travelling from a train leaves you on foot.
 
 ## Seasons and traffic
 
-Press **O** to cycle summer, autumn, winter and spring. Rain can move through
-in any season. Winter keeps its snow cover between showers. Waterways remain
-navigable. For repeatable views use `--tree-season winter` and choose
+Press **O** to cycle summer, autumn, winter and spring. **P** cycles automatic
+weather, rain and snow. **I** switches between day and night. In an overturned
+car, **I** first rights the car and leaves the clock alone.
+
+With automatic weather, rain can move through in any season. Winter keeps its
+snow cover between showers. Waterways remain navigable. For repeatable views
+use `--tree-season winter` and choose
 `--weather auto`, `clear`, `rain` or `snow`. Clear stops precipitation while
 keeping the seasonal light and ground cover.
 

@@ -62,6 +62,7 @@ struct Menu {
             if (ImGui::Button("Quit", wide)) action = MenuAction::Quit;
             ImGui::TextDisabled("Esc   Menu     Tab   Walk / fly");
             ImGui::TextDisabled("M     Map      O     Season");
+            ImGui::TextDisabled("I     Day/night    P   Weather");
         }
         ImGui::End();
         return action;
