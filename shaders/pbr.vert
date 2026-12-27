@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "tree_view.glsl"
                                                               
 
 layout(location = 0) in vec3 aPos;
@@ -72,6 +73,25 @@ void main() {
                 return;
             }
         }
+        if (uFadeMode == 6) {
+            // Bound the projected root even on slopes. Depth reconstruction in
+            // the alpha pass makes the footprint follow the receiving surface.
+            vWorldPos = iPosYaw.xyz + uOffset;
+            vMaterial = 18u;
+            float radius = uFadeRange.x * iTintScale.w;
+            vUv = vec2(radius,0.);
+            vec4 p = uViewProj * vec4(vWorldPos,1.);
+            mat4 rows = transpose(uViewProj);
+            vec2 lens = vec2(length(rows[0].xyz),length(rows[1].xyz));
+            float extent = radius * 1.1;
+            float nearW = max(.08,p.w-extent);
+            vec2 corner = aUv*2.-1.;
+            vec2 bounds = p.xy + corner * extent * lens;
+            vec2 denom = mix(vec2(max(.08,p.w+extent)),vec2(nearW),greaterThan(corner*bounds,vec2(0)));
+            gl_Position = vec4(bounds/denom,clamp(p.z/nearW,0.,1.),1.);
+            if (p.w < -extent) gl_Position = vec4(2.,0.,0.,1.);
+            return;
+        }
         for (int i = 0; i < uHiddenSlotCount; ++i) {
             if (distance(iPosYaw.xyz + uOffset, uHiddenSlots[i].xyz) < 0.4) {
                 gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
@@ -107,6 +127,7 @@ void main() {
         bool grassCard = aMaterial == 16u && (aWindowId & 15u) == 11u;
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {
             axis = normalize((uEye - iPosYaw.xyz - uOffset).zx + vec2(0.0, 1e-6));
+            vWindowId |= treeView(atan(axis.y,axis.x) - iPosYaw.w);
         } else axis = vec2(cos(iPosYaw.w), sin(iPosYaw.w));
         if (grassCard) vWindowId ^= (floatBitsToUint(iPosYaw.w) * 0x9E3779B1u) & 0x0FFFFF00u;
         mat2 turn = mat2(axis.x, -axis.y, axis.y, axis.x);

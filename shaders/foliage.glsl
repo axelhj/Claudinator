@@ -92,14 +92,14 @@ float leafShell(uint seed, vec2 q, float pixel, float len, float wide, uint per,
                                                          
 float frondCard(vec2 uv, float pixel) {
     float s = abs(uv.y - 0.5) * 2.0;                                
-    float reach = pow(sin(3.14159 * clamp(uv.x * 1.1, 0.0, 1.0)), 0.6);
-    if (s > reach) return 0.0;
-    if (s < 0.05) return 0.8;        
-    float n = 34.0, along = uv.x * n + s * 3.0;
-    if (pixel * n > 0.9) return 0.8;
-    float f = fract(along);
-    float leaflet = 0.6 * (1.0 - 0.5 * s);                                       
-    return f < leaflet ? 0.8 + 0.4 * foliageRand(uint(floor(along)) + 7u, 5u) : 0.0;
+    float reach = .07 + .93*pow(max(0.,sin(3.14159 * uv.x)),.68);
+    if (s < .047) return .85;
+    float along = uv.x * 26. - s * 2.6;
+    float strand = foliageRand(uint(floor(along)+4.),5u);
+    if (s > reach*(.75+.25*strand)) return 0.;
+    float leaflet = .86 - .38*s;
+    if (fwidth(uv.x)*26. > 1.6) return .68+.25*strand;
+    return fract(along) < leaflet ? .73+.46*strand : 0.;
 }
 
                                                                                      
@@ -155,14 +155,10 @@ float bladesCard(uint seed, vec2 uv, float pixel, bool dense) {
                                                                                
 float bakedLeaf(int layer, vec2 t, float far, float cover, float disc) {
 
-    vec2 sampleUv = uMidTree && layer >= 2 ? 0.5 + (t - 0.5) * 0.8 : t;
-    vec2 s = texture(uLeaves, vec3(sampleUv, float(layer)), uMidTree ? -0.65 : 0.0).rg;
-    bool middleShell = uMidTree && layer < 2;
-    float threshold = mix(middleShell ? 0.26 : uMidTree ? 0.45 : 0.5, max(0.08, cover * 0.4), far);
+    vec2 s = texture(uLeaves, vec3(t, float(layer))).rg;
+    float threshold = mix(0.5, max(0.08, cover * 0.4), far);
     float coverage = s.g * disc;
-    float distant = middleShell ? smoothstep(0.04, 0.40, coverage) :
-                    uMidTree ? smoothstep(0.08, 0.56, coverage) : coverage;
-    foliageAlpha *= mix(coverage > threshold ? 1.0 : 0.0, distant, far);
+    foliageAlpha *= mix(coverage > threshold ? 1.0 : 0.0, coverage, far);
     return 1.5 * s.r / max(s.g, 1e-3);
 }
 

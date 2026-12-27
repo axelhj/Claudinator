@@ -173,7 +173,15 @@ vec3 headlightGlow(vec3 normal, vec3 albedo) {
     }
     return albedo * amount * uDaylight.z * vec3(1.0, 0.91, 0.74);
 }
+#include "tree_shadow.glsl"
 void shadeMain() {
+#ifdef PBR_ALPHA_TARGET
+    if (uFadeMode == 6) {
+        fragmentAlpha = rootShadow(vWorldPos,vUv.x);
+        oColor = vec4(0.,0.,0.,1.);
+        return;
+    }
+#endif
     if ((uGroundOnly && vMaterial != kGroundMaterial) || (uSkipGround && vMaterial == kGroundMaterial)) discard;
 #ifndef EARLY_DEPTH
     if (vMaterial == kCarGlassMaterial) fragmentAlpha *= 0.5;
@@ -225,30 +233,23 @@ void shadeMain() {
     if (leafShade <= 0.0) discard;
 
     if (leaf && foliageAlpha < 0.5) discard;
-    if (leaf && uMidTree) {
-
-        leafShade = clamp(0.85 + (leafShade - 0.85) * 1.25, 0.4, 1.4);
-    }
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
 #ifdef DEPTH_ONLY
     oColor = vec4(0.0);
     return;
 #endif
     float cloud = surfaceCloudShadow(vWorldPos);
-    if (uMidTree) {
-        vec3 pigment = moss ? vec3(0.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
-        vec3 colour = vColor * pigment * leafShade * mix(1.0, cloud, 0.50);
-        vec3 ray = vWorldPos - uCameraPos;
-        float fog = fogAmount(uCameraPos, vWorldPos);
-        oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(normalize(ray), length(ray)), fog) : colour), 1.0);
-        return;
-    }
     vec3 geomN = normalize(vNormal);
     if (!gl_FrontFacing && vMaterial != kLeavesMaterial) geomN = -geomN;
     vec3 v = normalize(uCameraPos - vWorldPos);
     if (impostor) {
 
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
+        if (uMidTree) {
+            vec3 n = texture(uImpostorNormal,vec3(vUv,treeLayer(vWindowId))).rgb / max(impostorAlbedo.a,.001)*2.-1.;
+            vec3 worldN = (vWindowId & 1u) == 0u ? mat3(cross(vec3(0,1,0),geomN),vec3(0,1,0),geomN)*n : n.xzy*vec3(1,1,-1);
+            colour *= .69 + .51 * max(0.,dot(worldN,kSunDir));
+        }
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);
@@ -350,6 +351,8 @@ void shadeMain() {
     float shadow = (uDebugOff & 1u) != 0u ? 1.0 :
         (leaf || skin || fabric || dot(geomN, l) > 0.0 ? sunShadow(vWorldPos, geomN) : 0.0);
     bool road = vMaterial == kAsphaltMaterial || vMaterial == kDirtTrackMaterial;
+    // A cached light-facing crown must not cut a dark plane through its own leaves.
+    if (leaf) shadow = mix(.45,1.,shadow);
     shadow *= road ? 1.0 : cloud;
     vec3 color = (diffuse * diffuseL + spec * NdotL) * kSunColor * kSunIlluminance * shadow;
     color *= mix(vec3(1.0), vec3(1.36, 1.28, 1.14), uDaylight.w);

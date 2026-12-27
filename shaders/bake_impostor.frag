@@ -19,11 +19,11 @@ layout(location = 1) out vec4 oNormal;
 
 void main() {
     bool leaf = vMaterial == kLeavesMaterial;
-    if (leaf && (vWindowId & 15u) == 5u) discard;
+    bool moss = leaf && (vWindowId & 15u) == 5u;
     float shade = leaf ? foliageLeaf(vWindowId, vUv) : 1.0;
     if (shade <= 0.0 || foliageAlpha < 0.5) discard;
 
-    vec3 pigment = leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
+    vec3 pigment = moss ? vec3(.61) : leaf ? kCanopyPigment : vec3(0.24, 0.18, 0.12);
     float canopy = leaf ? mix(0.65, 1.0, smoothstep(-0.4, 0.6, vNormal.y)) : 1.0;
     vec3 base = vColor * pigment * shade * canopy;
     vec3 n = normalize(uBakeView * normalize(vNormal));

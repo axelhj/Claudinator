@@ -131,7 +131,7 @@ void streetTrees(Ctx& c, const town::RoadView& view, int lod) {
                     if ((zone == grid::Zone::Office || (pits && town::mediterraneanSun(plan,p)>.5f)) && r.chance(0.5f)) m = Model(int(Model::PalmA) + int(r.below(3)));
                     const bool oak = m == Model::LiveOakA || m == Model::LiveOakB;
                     const bool mature = rng::hash(plan.seed(), ri, k, step, int(s), 0xBA7) % 8 == 0;
-                    if (mature) m = pits ? Model::PineC : Model::BroadleafC;
+                    if (mature) m = pits ? Model::GrandPine : Model::GrandHardwood;
                     c.put(m, p, r, pits ? (oak ? .78f : 1.03f) : (oak ? 1.1f : 1.36f));
                     if (mature) c.out.back().scale = matureScale(m, 27.f + float(step % 7));
                 }

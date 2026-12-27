@@ -117,7 +117,8 @@ TEST_CASE("mid-distance trees retain the baked side and overhead silhouettes") {
         for (const Vertex& x : v) {
             CHECK(gen::isCutout(x));
             CHECK(x.material == std::uint32_t(Material::Impostor));
-            CHECK(std::max(std::abs(x.pos.x), std::abs(x.pos.z)) <= f.radius + 0.01f);
+            if (x.windowId & 1u) CHECK(std::max(std::abs(x.pos.x), std::abs(x.pos.z)) <= f.radius + 0.01f);
+            else CHECK(std::abs(x.pos.x) <= f.radius * 1.6f);
             CHECK(x.pos.y <= f.top + 0.01f);
             lo = std::min(lo, x.pos.y);
         }
@@ -323,7 +324,7 @@ TEST_CASE("trees: detailed trunks near and sparse textured crowns at middle dist
             for (const Vertex& v : gen::plantMesh(m, lod)) (gen::isCutout(v) ? cards : solid) += 1;
             CHECK(cards > 0);
             if (lod == 0) CHECK(solid > 0);
-            else { CHECK(solid > 0); CHECK(cards > 12); }
+            else { CHECK(solid == 0); CHECK(cards == 12); }
         }
     for (int m = int(Model::Sedan); m < gen::kModelCount; ++m)
         for (const Vertex& v : gen::plantMesh(Model(m), 0)) CHECK_FALSE(gen::isCutout(v));
@@ -372,7 +373,7 @@ TEST_CASE("pine bark stays inside its terminal foliage") {
 
 TEST_CASE("live oak crowns have half their original horizontal radius") {
     for (const int seed : {21, 22}) {
-        const auto original = gen::impostorFrame(gen::liveOak(seed, 0));
+        const auto original = gen::impostorFrame(gen::liveOak(seed));
         const auto narrowed = gen::impostorFrame(gen::plantMesh(seed == 21 ? Model::LiveOakA : Model::LiveOakB, 0));
         CHECK(narrowed.radius == doctest::Approx(original.radius * .5f));
         CHECK(narrowed.top == doctest::Approx(original.top));

@@ -284,7 +284,7 @@ void addForest(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord 
             const auto age = rng::hash(plan.seed(), 0xC208, g.x, g.y);
             const bool garden = park && park->coverage(p) > .6f;
             if (age % 100 < (garden ? 16u : 4u) && h < 450.) {
-                m = (age & 256) ? Model::BroadleafC : Model::PineB;
+                m = (age & 256) ? Model::GrandHardwood : Model::GrandPine;
                 scale = matureScale(m, 28.f + float((age >> 12) % 8));
             }
             const float wet = glm::smoothstep(.15f,.48f,float(terrain::outer::province(plan.seed(),p)));

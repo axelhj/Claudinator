@@ -18,7 +18,7 @@ enum class Model : std::uint8_t {
     BroadleafA, BroadleafB, BroadleafC,
     LiveOakA, LiveOakB,
     PalmA, PalmB, PalmC,
-    PineA, PineB, PineC,
+    PineA, PineB, PineC, GrandHardwood, GrandPine,
                                                         
     BushA, BushB, BushC,
     AzaleaA, AzaleaB,
@@ -39,7 +39,7 @@ inline constexpr int kPlantLods = 3;
 inline constexpr double kPlantChunk = 64.0;                                                   
                                                                                     
 inline constexpr float kPlantNear = 120.0f;                         
-inline constexpr float kTreeNear = 145.0f, kTreeFar = 535.0f;
+inline constexpr float kTreeNear = 95.0f, kTreeFar = 535.0f;
 inline constexpr float kTreeCanopyStart = 3250.0f, kTreeCanopyEnd = 4200.0f;
                                                                                    
 inline constexpr float kShadowNear = 40.0f;
@@ -52,6 +52,7 @@ inline constexpr float kPlantFade = 10.0f, kShadowFade = 4.0f;
 std::vector<Vertex> plantMesh(Model m, int lod);
 inline bool shrub(Model m) { return m >= Model::BushA && m <= Model::PalmettoB; }
 inline bool smallProp(Model m) { return m >= Model::Mailbox; }
+inline bool pine(Model m) { return (m>=Model::PineA && m<=Model::PineC) || m==Model::GrandPine; }
 inline bool hasImpostor(Model m) { return int(m) < kFirstBush; }
                                                                                             
                                                                                      

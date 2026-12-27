@@ -93,7 +93,9 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
     writeTexture(9, linearSampler, leaves->view());
     writeTexture(13, clampSampler, parks ? parks->view() : emptyArray->view(0));
 
-    auto atlas = vk::BakeTarget::create(context, 256, 2 * gen::kFirstBush, 9,
+    // Eight azimuths and one overhead layer per specimen, resident across camera turns.
+    constexpr int views = 9;
+    auto atlas = vk::BakeTarget::create(context, 256, views * gen::kFirstBush, 9,
                                        materialFormats, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_FORMAT_D16_UNORM);
     const auto treeVertex = expandIncludes("pbr.vert", load, log);
     const auto treeFragment = expandIncludes("bake_impostor.frag", load, log);
@@ -115,15 +117,16 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bindings->layout(),
                                 0, 1, &shadowSet, 0, nullptr);
         atlas->record(commands, [&](VkCommandBuffer cmd, std::uint32_t layer) {
-            const auto model = layer / 2;
+            const auto model = layer / views;
             const auto& frame = frames[model];
-            const bool top = (layer & 1u) != 0;
+            const bool top = layer % views == views-1;
+            const float a = float(layer % views) * 6.2831853f / (views-1);
             const float r = frame.radius;
             const float h = frame.top - frame.bottom;
             const float mid = 0.5f * (frame.top + frame.bottom);
             const auto view = top ? glm::lookAtRH(glm::vec3(0, frame.top + 10, 0),
                                                    glm::vec3(0, frame.bottom, 0), glm::vec3(0, 0, -1))
-                                  : glm::lookAtRH(glm::vec3(0, mid, r + 10),
+                                  : glm::lookAtRH(glm::vec3(std::sin(a)*(r+10), mid, std::cos(a)*(r+10)),
                                                    glm::vec3(0, mid, 0), glm::vec3(0, 1, 0));
             const float vertical = top ? r : h * .5f;
             const float far = top ? h + 20.0f : 2.0f * r + 20.0f;
@@ -131,7 +134,7 @@ void Renderer::Backend::bakeMaterials(const ShaderLoader& load) {
             draw.uViewProj = glm::orthoRH_ZO(-r, r, -vertical, vertical, far, .1f) * view;
             draw.uModel = glm::mat4(1);
             draw.uTint = glm::vec3(1);
-            const auto basis = top ? glm::mat3({1, 0, 0}, {0, 0, 1}, {0, -1, 0}) : glm::mat3(1);
+            const auto basis = top ? glm::mat3({1, 0, 0}, {0, 0, 1}, {0, -1, 0}) : glm::mat3(view);
             for (int column = 0; column < 3; ++column) draw.uBakeView[column].value = basis[column];
             treePipeline->bind(cmd, atlas->extent());
             bindings->bind(cmd, draw);

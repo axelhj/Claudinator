@@ -2,6 +2,7 @@
 #include "app_window.hpp"
 #include "renderer.hpp"
 #include "mesh.hpp"
+#include "gen/vegetation.hpp"
 #include "png.hpp"
 #include "vulkan_context.hpp"
 #include <imgui.h>
@@ -61,7 +62,7 @@ inline std::vector<gen::Plant> grove(int model, int side) {
     for (int j=0; j<side; ++j) for (int i=0; i<side; ++i) {
         const float h = (side - 1)*.5f;
         const int id = i+j*side;
-        trees.push_back({gen::Model(model >= 0 ? model : id%gen::kFirstBush),
+        trees.push_back({gen::Model(model >= 0 ? model : id%int(gen::Model::GrandHardwood)),
             {128+(i-h)*11,20,128+(j-h)*11}, id*2.3999632f});
     }
     return trees;
@@ -84,8 +85,10 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
     out << "model,lod,angle,count,triangles," << (counter.pipeline ? "invocations" : "samples")
         << ",scene_ms,p90_ms,alpha_ms,shadow_ms\n";
     double t = 0;
-    auto load = [&](int model, int side) {
-        r.uploadCell({0,0},0,floorMesh(),gen::packPlants(grove(model,side)),false,false);
+    auto load = [&](int model, int side, bool mature=false) {
+        auto plants = grove(model,side);
+        if (mature) for (auto& plant:plants) plant.scale = gen::matureScale(plant.model,30.f);
+        r.uploadCell({0,0},0,floorMesh(),gen::packPlants(std::move(plants)),false,false);
         r.stream(100000000,t+=1.,{128,128});
         r.stream(100000000,t+=1.,{128,128});
     };
@@ -126,10 +129,38 @@ inline bool treeStage(SDL_Window* window, const std::string& path, const char* s
         return bool(out);
     };
     for (int model=0;model<gen::kFirstBush;++model) {
-        load(model,1);
-        const float size = model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
+        const bool grand = model>=int(gen::Model::GrandHardwood);
+        if (grand) {
+            load(int(model==int(gen::Model::GrandPine) ? gen::Model::PineB : gen::Model::BroadleafC),1,true);
+            for (int lod=0;lod<gen::kPlantLods;++lod)
+                for (int a=0;a<3;++a) if (!record(100+model,lod,a,1,32.f,true)) return false;
+        }
+        load(model,1,grand);
+        const float size = grand ? 32.f : model>=int(gen::Model::PineA) ? 18.f : model>=int(gen::Model::PalmA) ? 14.f : 12.5f;
         for (int lod=0;lod<gen::kPlantLods;++lod)
             for (int a=0;a<3;++a) if (!record(model,lod,a,1,size,true)) return false;
+    }
+    // Normal LOD selection with a fixed field of view, then a telephoto
+    // inspection of the same distant grove beyond the directional cascades.
+    load(-1,8);
+    for (int distance : {95,240,850,851}) {
+        auto cam = camera(12.f,0);
+        const float range = float(std::min(850,distance));
+        cam.place({128,24.f+.28f*range,128+range});
+        cam.lookAt({128,24,128});
+        cam.fovY = glm::radians(distance==851 ? 7.f : 46.f);
+        r.stageTrees(-1,VK_NULL_HANDLE,false);
+        for (int i=0;i<3;++i) {
+            beginUiFrame();
+            ImGui::Render();
+            r.draw(cam,w,h,false,t+=.16,0.);
+            if (i==2) requestFrameCapture();
+            presentWindow(window);
+            r.collectGpuTimes();
+        }
+        auto rgb = readFramePixels(w,h);
+        auto file = fs::path(path)/("range-"+std::to_string(distance)+".png");
+        if (rgb.empty() || !writeRgbPng(file.string(),w,h,rgb.data())) return false;
     }
     for (int side : {8,16,32,64}) {
         load(-1,0);

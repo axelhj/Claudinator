@@ -1,5 +1,6 @@
 #version 460 core
 #include "draw.glsl"
+#include "tree_view.glsl"
                                                                                            
                                                                    
 
@@ -54,6 +55,7 @@ void main() {
         if (aMaterial == 18u && (aWindowId & 1u) == 0u) {                                  
             vec2 d = normalize(uFacing.xz + vec2(1e-6, 0.0));
             yaw = atan(d.x, d.y);
+            vWindowId |= treeView(yaw-iPosYaw.w);
         }
         float c = cos(yaw), s = sin(yaw);
         float scale = iTintScale.w;

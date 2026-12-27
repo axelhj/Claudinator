@@ -6,70 +6,56 @@
 #include <utility>
 #include <vector>
 
-TEST_CASE("middle tree cards keep continuous crowns and darken their lower edges") {
-    for (int model = 0; model < gen::kFirstBush; ++model) {
+TEST_CASE("whole tree bakes include every branch, root and leaf at every azimuth") {
+    for (int model=0;model<gen::kFirstBush;++model) {
         CAPTURE(model);
-        const auto middle = gen::plantMesh(gen::Model(model), 1);
-        CHECK(std::none_of(middle.begin(), middle.end(), [](const Vertex& v) {
-            return v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == gen::plant::kSolid;
-        }));
-        std::vector<std::pair<float, float>> spans;
-        for (std::size_t i = 0; i + 5 < middle.size(); i += 6) {
-            if (middle[i].material != std::uint32_t(Material::Leaves)) continue;
-            const auto pattern = middle[i].windowId & 15u;
-            if (pattern == 0u || pattern == 5u) continue;
-            const Vertex* low = &middle[i];
-            const Vertex* high = &middle[i];
-            for (std::size_t j = 1; j < 6; ++j) {
-                if (middle[i + j].pos.y < low->pos.y) low = &middle[i + j];
-                if (middle[i + j].pos.y > high->pos.y) high = &middle[i + j];
+        auto m = gen::Model(model);
+        auto source = gen::plantMesh(m,0);
+        auto frame = gen::impostorFrame(source);
+        for (int lod : {1,2}) {
+            auto v = gen::plantMesh(m,lod);
+            REQUIRE(v.size()==12);
+            for (int i=0;i<12;++i) {
+                CHECK(v[i].material==std::uint32_t(Material::Impostor));
+                CHECK(v[i].windowId==std::uint32_t(2*model+(i>=6)));
+                if (i<6) {
+                    CHECK(v[i].pos.x==doctest::Approx((2*v[i].uv.x-1)*frame.radius).epsilon(.0001));
+                    CHECK(v[i].pos.y==doctest::Approx(glm::mix(frame.bottom,frame.top,v[i].uv.y)));
+                }
             }
-            spans.emplace_back(low->pos.y, high->pos.y);
-            if (high->pos.y - low->pos.y > 0.02f)
-                CHECK(glm::length(low->color) < glm::length(high->color) * .4f);
+            float area = .5f*(v[1].pos.x+v[2].pos.x)/frame.radius;
+            CHECK(area<=1.00001f);
+            if (lod==2 && m>=gen::Model::PalmA && m<=gen::Model::PalmC) CHECK(area<.95f);
+            float clipped = 0.f;
+            for (const auto& x:source) {
+                const auto t = (x.pos.y-frame.bottom)/(frame.top-frame.bottom);
+                auto w = glm::mix(v[1].pos.x,v[2].pos.x,t);
+                clipped = std::max(clipped,glm::length(glm::vec2(x.pos.x,x.pos.z))-w);
+            }
+            CHECK(clipped<.0001f);
         }
-        REQUIRE(spans.size() > 20);
-        CHECK(spans.size() <= 39);
-        if (model < int(gen::Model::PalmA) || model >= int(gen::Model::PineA)) {
-            REQUIRE(spans.size() >= 3);
-            // The core spans most of the canopy from three different directions.
-            float lo = spans.front().first, hi = spans.front().second;
-            for (auto [a,b] : spans) { lo = std::min(lo,a); hi = std::max(hi,b); }
-            for (int i=0; i<3; ++i) CHECK(spans[i].second-spans[i].first > .45f*(hi-lo));
-        }
-        std::sort(spans.begin(), spans.end());
-        float top = spans.front().second, largestGap = 0;
-        for (const auto& [low, high] : spans) {
-            largestGap = std::max(largestGap, low - top);
-            top = std::max(top, high);
-        }
-        CAPTURE(largestGap);
-        CHECK(largestGap < 0.25f);
     }
 }
 
-TEST_CASE("middle tree trunks taper directly above their roots") {
-    for (int model = 0; model < gen::kFirstBush; ++model) {
+TEST_CASE("trees grow lateral limbs and the trunk extends into the leafy crown") {
+    for (int model=0;model<gen::kFirstBush;++model) {
         CAPTURE(model);
-        const auto mesh = gen::plantMesh(gen::Model(model), 1);
-        int tips = 0;
-        for (const auto& v : mesh) {
-            if (v.material != std::uint32_t(Material::Bark) || v.pos.y <= 0.0f) continue;
-            ++tips;
-            CHECK(glm::length(glm::vec2(v.pos.x, v.pos.z)) <= 0.051f);
+        float highestWood = 0, lowestLeaf = 100, lateral = 0;
+        int moss = 0;
+        for (const auto& v : gen::plantMesh(gen::Model(model),0)) {
+            if (v.material==std::uint32_t(Material::Bark)) {
+                highestWood=std::max(highestWood,v.pos.y);
+                if (v.pos.y>1.f) lateral=std::max(lateral,glm::length(glm::vec2(v.pos.x,v.pos.z)));
+            } else {
+                const auto kind=v.windowId & 15u;
+                CHECK(kind!=gen::plant::kSolid);
+                if (kind==gen::plant::kMoss) ++moss;
+                else lowestLeaf=std::min(lowestLeaf,v.pos.y);
+            }
         }
-        CHECK(tips > 0);
-    }
-}
-
-TEST_CASE("middle live oaks keep the close tree's hanging moss") {
-    for (auto model : {gen::Model::LiveOakA, gen::Model::LiveOakB}) {
-        const auto near = gen::plantMesh(model, 0), middle = gen::plantMesh(model, 1);
-        const auto moss = [](const Vertex& v) {
-            return v.material == std::uint32_t(Material::Leaves) && (v.windowId & 15u) == gen::plant::kMoss;
-        };
-        REQUIRE(std::count_if(near.begin(), near.end(), moss) > 0);
-        CHECK(std::count_if(near.begin(), near.end(), moss) == std::count_if(middle.begin(), middle.end(), moss));
+        CHECK(highestWood>lowestLeaf);
+        if (model<int(gen::Model::PalmA) || model>=int(gen::Model::PineA)) CHECK(lateral>1.3f);
+        if (model==int(gen::Model::LiveOakA) || model==int(gen::Model::LiveOakB)) CHECK(moss>0);
     }
 }
 
