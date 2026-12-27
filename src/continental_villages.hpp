@@ -140,8 +140,12 @@ inline std::vector<glm::dvec2> distributeSettlementAnchors(const terrain::Island
     return ordered;
 }
 
+enum class VillageSite { Inland, River, Beach };
+
 inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neighbourhood>& hoods,
-                               std::vector<Town>& towns, glm::dvec2 anchor, glm::dvec2 site, bool bank = false) {
+                               std::vector<Town>& towns, glm::dvec2 anchor, glm::dvec2 site,
+                               VillageSite setting = VillageSite::Inland) {
+    const bool bank = setting == VillageSite::River, beach = setting == VillageSite::Beach;
     const auto& land = plan.island();
     const auto clear = [&](glm::dvec2 p, double margin) { return continentalRoadClear(plan, p, margin); };
     const int hood = int(hoods.size()), town = int(towns.size());
@@ -151,7 +155,9 @@ inline bool connectVillageSite(const Plan& plan, RoadNet& net, std::vector<Neigh
     Neighbourhood neighbourhood;
     neighbourhood.centre = site;
     neighbourhood.zone = grid::Zone::Residential;
-    neighbourhood.reach = bank ? 218. : random.uniform(270.0f, 406.0f);
+    neighbourhood.reach = beach ? 255. : bank ? 218. : random.uniform(270.0f, 406.0f);
+    neighbourhood.seaside = beach;
+    neighbourhood.mediterranean = beach;
     neighbourhood.angle = std::atan2(anchor.y - site.y, anchor.x - site.x);
     neighbourhood.density = 0.76;
     neighbourhood.town = town;
@@ -220,7 +226,7 @@ inline void addRiverVillages(const Plan& plan, RoadNet& net, std::vector<Neighbo
             }
             if (best >= 12500.) continue;
             if (++attempts > 210) return;
-            if (connectVillageSite(plan,net,hoods,towns,anchor,p,true)) {
+            if (connectVillageSite(plan,net,hoods,towns,anchor,p,VillageSite::River)) {
                 if (++added >= 16) return;
                 break;
             }

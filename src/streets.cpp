@@ -1,4 +1,5 @@
 #include "terrace_roads.hpp"
+#include "coast_connections.hpp"
 #include "rng.hpp"
 #include <algorithm>
 #include <cmath>
@@ -135,7 +136,6 @@ Road grow(Ctx& c, glm::dvec2 start, double heading, double maxLen, const Style& 
     if (len + (joined ? kStep : 0.0) < 40.0) road.pts.clear();
     return road;
 }
-
 void branchOff(Ctx& c, std::size_t i, int gen, const Style& st) {
     const std::vector<glm::dvec2> pts = c.streets[i].pts;                                
     double arc = 0.0, next = c.r.uniform(0.4f, 0.9f) * st.spacing0;
@@ -393,7 +393,7 @@ std::vector<Road> buildStreets(const terrain::Island& island, const std::vector<
     if (squared) square = squareOnCollector(c, st);
     if (terrace) terraceRoads(c,st,branchOff);
     else branchOff(c, 0, 0, st);
+    joinCoastalStreets(c);
     return std::move(c.streets);
 }
-
 }                   

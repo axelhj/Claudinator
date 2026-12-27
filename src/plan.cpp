@@ -1,6 +1,6 @@
 #include "plan.hpp"
 #include "parking_sites.hpp"
-#include "continental_villages.hpp"
+#include "beach_villages.hpp"
 #include "regional_cities.hpp"
 #include "intercity.hpp"
 #include "service_sites.hpp"
@@ -92,7 +92,6 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
           terrain::Island land(frame.terrainSeed, frame.coreBounds(),
                                frame.population >= 3000000 ? 48000.0 : terrain::kMainlandRadius, frame.home());
           if (frame.home()) land.placeMassif();
-
           auto basin = land;
           if (frame.home()) basin.extendMainland();
           land.setWatershed(terrain::buildWatershed(basin));
@@ -136,6 +135,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     } else addRegionalCities(metro_, roads_, island_, towns_, frame.bounds, airfields_);
     addAirportVillages(*this, roads_, hoods_, towns_);
     addRiverVillages(*this, roads_, hoods_, towns_);
+    addBeachVillages(*this, roads_, hoods_, towns_);
     if (frame.home()) connectRemoteCities(*this, roads_);
     villageAccess(*this,roads_);
     nodeCrossings(roads_);
