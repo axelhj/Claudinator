@@ -3,6 +3,7 @@
 #include "airfields.hpp"
 #include "street_layouts.hpp"
 #include "road_finalize.hpp"
+#include "route.hpp"
 
 #include "grid.hpp"
 #include "rng.hpp"
@@ -257,6 +258,7 @@ void linkTowns(RoadNet& net, const terrain::Island& island, const std::vector<Ne
         const glm::dvec2 end = nearestPoint(at[t], to.route[e]);
         if (glm::length(end - r.pts.back()) <= 5.0) r.pts.back() = end;
         else r.pts.push_back(end);
+        if (r.kind == RoadKind::Highway) fitMotorwayEnds(r.pts, island, r.width, clearsAirfields);
         if (r.pts.size() < 2) continue;
         glm::dvec2 lo = r.pts.front(), hi = lo;
         for (const glm::dvec2 p : r.pts) lo = glm::min(lo, p), hi = glm::max(hi, p);

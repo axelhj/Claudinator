@@ -139,7 +139,8 @@ struct Ctx {
     }
 };
 
-inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::dvec2 qa, glm::dvec2 qb) {
+inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::dvec2 qa, glm::dvec2 qb,
+                 bool graded = false) {
     const auto uv = [&](glm::dvec2 p) { return glm::vec2(0, c.city ? c.city->paved(p) : 0.0f); };
     const double sink = 0.08 + c.lodLift();
     c.m.surface = kBankSurface;
@@ -147,11 +148,26 @@ inline void bank(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb, glm::
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
     const glm::vec3 up(0, 1, 0);
 
+    const auto start = c.m.size();
     const double first = glm::cross(vb - va, footB - va).y, second = glm::cross(footB - va, footA - va).y;
     if (first * second < 0.0)
         c.quad(vb, footB, footA, va, uv(b), uv(qb), uv(qa), uv(a), up);
     else
         c.quad(va, vb, footB, footA, uv(a), uv(b), uv(qb), uv(qa), up);
+    if (!graded) return;
+    // A curved bank narrows towards the inside foot. Its skinny triangles
+    // can individually trigger the rock material. Shade by the cross-slope
+    // shared by adjoining sections, preserving the actual collision faces.
+    const auto normal = [&](glm::vec3 top, glm::vec3 foot) {
+        const auto d = foot - top;
+        const float run2 = d.x * d.x + d.z * d.z;
+        return run2 < 1e-8f ? up : glm::normalize(glm::vec3(-d.x * d.y, run2, -d.z * d.y));
+    };
+    const auto na = normal(va, footA), nb = normal(vb, footB);
+    for (auto k = start; k < c.m.size(); ++k) {
+        auto& vertex = c.m.vertices()[k];
+        vertex.normal = vertex.pos == va || vertex.pos == footA ? na : nb;
+    }
 }
 
 inline double bulbRadius(const town::Road& r) { return r.width * 0.5 + 3.5; }

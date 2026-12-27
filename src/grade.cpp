@@ -1,4 +1,5 @@
 #include "roads.hpp"
+#include "motorway.hpp"
 
 #include "grid.hpp"
 
@@ -113,9 +114,10 @@ static RoadProfile buildProfile(const Road& r, const terrain::Island& island, co
             y = std::max(y, bridge.top(i * kGradeStep, y));
         }
     }
-    const double drop = kMaxGrade * kGradeStep;
-    for (std::size_t i = 1; i < g.size(); ++i) g[i] = std::max(g[i], g[i - 1] - drop);
-    for (std::size_t i = g.size() - 1; i-- > 0;) g[i] = std::max(g[i], g[i + 1] - drop);
+    std::vector<double> drop(g.size(), kMaxGrade * kGradeStep);
+    if (r.kind == RoadKind::Highway) limitMotorwayGrade(r, at, kMaxGrade * kGradeStep, drop);
+    for (std::size_t i = 1; i < g.size(); ++i) g[i] = std::max(g[i], g[i - 1] - drop[i - 1]);
+    for (std::size_t i = g.size() - 1; i-- > 0;) g[i] = std::max(g[i], g[i + 1] - drop[i]);
     RoadProfile profile;
     profile.grade.assign(g.begin(), g.end());
     for (const auto& pin : junctions) {

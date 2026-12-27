@@ -118,7 +118,10 @@ void checkBends(bool exhaustive) {
             for (const double side : {-1.0, 1.0})
                 for (const double along : {-0.05, 0.05}) {
                     const glm::dvec2 q = p + mid * along;
-                    CAPTURE(q);
+                    CAPTURE(q.x);
+                    CAPTURE(q.y);
+                    CAPTURE(i);
+                    CAPTURE(side);
                     CHECK(meshes.covered(q + n * (side * (r.width * 0.5 - 0.05) * stretch), Material::Asphalt));
                     if (r.sidewalk > 0.0)
                         CHECK(meshes.covered(q + n * (side * (r.width * 0.5 + r.sidewalk * 0.5) * stretch),

@@ -86,13 +86,66 @@ void simplify(const terrain::Island& island, const std::vector<glm::dvec2>& p, s
 
                                                                                               
                                   
-std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector<glm::dvec2>& pts) {
+struct Corner {
+    double turn = 0., cut = 0., tangent = 0.;
+    bool circular = false;
+};
+
+std::vector<glm::dvec2> tangentArc(glm::dvec2 pivot, glm::dvec2 a, glm::dvec2 b, double turn, double r) {
+    const double la = glm::length(a), lb = glm::length(b), tangent = std::tan(.5 * turn);
+    const double sign = a.x * b.y > a.y * b.x ? 1. : -1.;
+    const auto start = pivot - (r * tangent / la) * a;
+    const auto radial = glm::dvec2(a.y, -a.x) * (sign * r / la);
+    const int count = std::max(2, int(turn * r / 5.6));
+    std::vector<glm::dvec2> circle{start};
+    for (int k = 1; k < count; ++k) {
+        const double theta = sign * turn * k / count;
+        circle.push_back(start + radial * (std::cos(theta) - 1.)
+                         + glm::dvec2(-radial.y, radial.x) * std::sin(theta));
+    }
+    circle.push_back(pivot + (r * tangent / lb) * b);
+    return circle;
+}
+
+std::vector<glm::dvec2> rounded(const terrain::Island& island, const std::vector<glm::dvec2>& pts, double radius) {
+    std::vector<Corner> bends(pts.size());
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+        const auto a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
+        const double la = glm::length(a), lb = glm::length(b);
+        if (std::min(la, lb) < 1e-6) continue;
+        Corner& c = bends[i];
+        c.turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
+        c.tangent = std::tan(c.turn * .5);
+        c.cut = std::min({kRouteCorner * c.tangent, la * .4, lb * .4});
+        // A quadratic reaches its smallest radius halfway through the bend.
+        c.circular = c.turn > .05 && c.turn < 3.14 && c.cut * std::cos(.5 * c.turn) < radius * c.tangent;
+    }
     std::vector<glm::dvec2> out{pts.front()};
     for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
-        const glm::dvec2 a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
+        const auto a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
         const double la = glm::length(a), lb = glm::length(b);
-        const double turn = std::acos(std::clamp(glm::dot(a / la, b / lb), -1.0, 1.0));
-        double cut = std::min({kRouteCorner * std::tan(turn * 0.5), la * 0.4, lb * 0.4});
+        const auto& c = bends[i];
+        const double turn = c.turn;
+        double cut = c.cut;
+        if (c.circular) {
+            // Share the straight between bends in proportion to tangent demand.
+            // Retain a connector longer than the town linker’s 5 m merge distance.
+            const auto room = [&](double length, const Corner& other) {
+                return other.circular ? (length - 6.) / (c.tangent + other.tangent)
+                                      : (length - 6. - other.cut) / c.tangent;
+            };
+            const double r = std::min({radius, room(la, bends[i - 1]), room(lb, bends[i + 1])});
+            if (r > 0.) cut = std::min(cut, r * c.tangent);
+            if (r >= 16.) {
+                const auto circle = tangentArc(pts[i], a, b, turn, r);
+                if (std::adjacent_find(circle.begin(), circle.end(), [&](auto p, auto q) {
+                        return !clear(island, p, q);
+                    }) == circle.end()) {
+                    out.insert(out.end(), circle.begin(), circle.end());
+                    continue;
+                }
+            }
+        }
         const int steps = std::clamp(int(turn / 0.2), 2, 8);
         std::vector<glm::dvec2> arc;
         for (; turn >= 0.05 && cut >= 2.0 && arc.empty(); cut *= 0.5) {
@@ -139,6 +192,51 @@ std::vector<glm::dvec2> meander(const terrain::Island& island, const std::vector
 }
 
 }              
+
+// Snapping a routed motorway to a town can create a new corner after
+// rounding. Borrow a short run of nearly straight samples for its tangent.
+void fitMotorwayEnds(std::vector<glm::dvec2>& path, const terrain::Island& island, double width,
+                     const std::function<bool(glm::dvec2, glm::dvec2)>& allowed) {
+    const auto fit = [&] {
+        if (path.size() < 4) return;
+        const auto start = path[0];
+        if (glm::distance(start, path[2]) < glm::distance(start, path[1]) &&
+            allowed(start, path[2]) && clear(island, start, path[2])) path.erase(path.begin() + 1);
+        const auto pivot = path[1];
+        const auto a = pivot - start, b = path[2] - pivot;
+        const double la = glm::length(a), lb = glm::length(b);
+        if (std::min(la, lb) < 1e-6) return;
+        const double angle = std::acos(std::clamp(glm::dot(a / la, b / lb), -1., 1.));
+        if (.5 * width * std::tan(.5 * angle) <= .45 * std::min(la, lb)) return;
+        std::size_t end = 2;
+        while (end + 2 < path.size() && glm::distance(path[end], pivot) < 2. * width) {
+            const auto next = path[end + 1] - pivot;
+            const double len = glm::length(next);
+            if (len > 3. * width || len < 1e-6 || glm::dot(next / len, b / lb) < .98) break;
+            ++end;
+        }
+        const auto outgoing = path[end] - pivot;
+        const double run = glm::length(outgoing);
+        const double sweep = std::acos(std::clamp(glm::dot(a / la, outgoing / run), -1., 1.));
+        if (sweep < .05) return;
+        const double tangent = std::tan(sweep * .5);
+        // The last borrowed sample can itself be the tangent point.
+        const double radius = std::min({kHighwayWind.bendRadius, (la - 6.) / tangent, run / tangent});
+        if (radius < width * .7) return;
+        auto curve = tangentArc(pivot, a, outgoing, sweep, radius);
+        curve.insert(curve.begin(), start);
+        if (glm::distance(curve.back(), path[end]) < 5.) curve.back() = path[end];
+        else curve.push_back(path[end]);
+        for (std::size_t k = 1; k < curve.size(); ++k)
+            if (!allowed(curve[k - 1], curve[k]) || !clear(island, curve[k - 1], curve[k])) return;
+        path.erase(path.begin() + 1, path.begin() + std::ptrdiff_t(end));
+        path.insert(path.begin() + 1, curve.begin() + 1, curve.end() - 1);
+    };
+    fit();
+    std::reverse(path.begin(), path.end());
+    fit();
+    std::reverse(path.begin(), path.end());
+}
 
 std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 a, glm::dvec2 b,
                                       const std::function<double(glm::dvec2)>& penalty, double maxSlope, Wind wind, double margin) {
@@ -244,7 +342,7 @@ std::vector<glm::dvec2> routeOverLand(const terrain::Island& island, glm::dvec2 
         if (drop > 0) out.erase(out.begin() + std::ptrdiff_t(drop)), changed = true;
     }
     if (wind.amp > 0.0) out = meander(island, out, wind, penalty);
-    return rounded(island, out);
+    return rounded(island, out, wind.bendRadius);
 }
 
 }                   

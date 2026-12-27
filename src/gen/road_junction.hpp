@@ -150,23 +150,24 @@ void splitRoadEdge(double start, double end, Blocked blocked, Emit emit) {
 
 inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
                      glm::vec3 outward, bool bank, bool walk, bool mouth, bool graded,
-                     bool closeA, bool closeB, glm::dvec2 toeA = {}, glm::dvec2 toeB = {}) {
+                     bool closeA, bool closeB, glm::dvec2 toeA = {}, glm::dvec2 toeB = {},
+                     double limitA = 1e9, double limitB = 1e9) {
     c.m.surface = walk ? kKerb : mouth ? kAsphalt : kRoadEdge;
     const double lowA = std::min(ya - kSkirtDepth, c.island.ground(a) - 0.22);
     const double lowB = std::min(yb - kSkirtDepth, c.island.ground(b) - 0.22);
     c.quad(c.local(a, lowA), c.local(b, lowB), c.local(b, yb), c.local(a, ya),
            {0, 0}, {1, 0}, {1, 1}, {0, 1}, outward);
     if (!bank || mouth) return;
-    const auto foot = [&](glm::dvec2 p, double y, glm::dvec2 toe) {
+    const auto foot = [&](glm::dvec2 p, double y, glm::dvec2 toe, double limit) {
         const double drop = graded ? std::max(0.0, y - c.island.ground(p)) : 0.0;
         if (toe == glm::dvec2(0)) toe = {outward.x, outward.z};
-        return p + toe * (kBank + 1.6 * drop);
+        return p + toe * std::min(limit, kBank + 1.6 * drop);
     };
-    const auto qa = foot(a, ya, toeA), qb = foot(b, yb, toeB);
+    const auto qa = foot(a, ya, toeA, limitA), qb = foot(b, yb, toeB, limitB);
     const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
     const double sink = 0.08 + c.lodLift();
     const auto footA = c.local(qa, c.island.ground(qa) - sink), footB = c.local(qb, c.island.ground(qb) - sink);
-    roadparts::bank(c, a, b, ya, yb, qa, qb);
+    roadparts::bank(c, a, b, ya, yb, qa, qb, graded);
 
     if (closeA) c.m.tri(c.local(a, ya), footA, c.local(a, lowA), {0, paved(a)}, {0, paved(qa)}, {0, paved(a)});
     if (closeB) c.m.tri(c.local(b, yb), c.local(b, lowB), footB, {0, paved(b)}, {0, paved(b)}, {0, paved(qb)});
@@ -188,6 +189,8 @@ struct TerminalJunction {
 
     std::vector<std::pair<glm::dvec2, glm::dvec2>> corners;
 };
+
+inline constexpr double kMaxTerminalTrim = 24.;
 
 inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction& junction) {
     auto& arms = junction.arms;
@@ -232,7 +235,7 @@ inline bool findTerminalMouths(const Ctx& c, const Near& near, TerminalJunction&
     }
     for (TerminalArm& a : arms) {
         a.cut += 1.0;
-        if (a.cut > 24.0 || 2.0 * a.cut >= a.length) return false;
+        if (a.cut > kMaxTerminalTrim || 2.0 * a.cut >= a.length) return false;
         const double arc = town::arcLength(*a.road, node);
         const double mouth = arc + (a.first ? a.cut : -a.cut);
         if (near.deckOf(a.road, std::min(arc, mouth), std::max(arc, mouth))) return false;
