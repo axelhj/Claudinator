@@ -40,10 +40,25 @@ def collect(root):
     expected = tuple(int(i) for i in size.split("x"))
     with (root / "frames.csv").open(newline="") as src:
         rows = list(csv.DictReader(src))
+    # The first ballot used slot zero for weathered stone. Later stages
+    # keep zero for the live material and six for the original reference.
+    looks = dict(LOOKS)
+    if any(r["variant"] == "tuned" for r in rows):
+        looks = {tag: (label, grid, material or 6) for tag, (label, grid, material) in looks.items()}
+        looks["tuned"] = ("Tuned hillside", 4, 0)
+    views = list(VIEWS)
     stats, files, digest = {}, [], 0
-    for view in range(1, len(VIEWS) + 1):
+    if (root / "ranges.csv").exists():
+        names = [name.split(" · ")[0] for name in VIEWS] + ["High approach"]
+        with (root / "ranges.csv").open(newline="") as src:
+            ranges = list(csv.DictReader(src))
+        if [int(r["view"]) for r in ranges] != list(range(1, len(names)+1)):
+            raise ValueError("Incomplete hillside ranges")
+        views = [f"{name} · {float(r['first_ground_m']):.0f} m to terrain" for name, r in zip(names, ranges)]
+        files.append("ranges.csv")
+    for view in range(1, len(views) + 1):
         eyes = set()
-        for tag, (label, grid, material) in LOOKS.items():
+        for tag, (label, grid, material) in looks.items():
             name = f"{view}-{tag}"
             group = [r for r in rows if r["view"] == str(view) and r["variant"] == tag]
             times = [float(r["scene_ms"]) for r in group]
@@ -64,8 +79,13 @@ def collect(root):
         if len(eyes) != 1:
             raise ValueError(f"Camera moved in view {view}")
     pairs = []
-    for topic, left, right, views in TESTS:
-        for v in views:
+    # Preserve the original H1 ballot when rebuilding its archive.
+    # A follow-up isolates only the material on the preferred smooth grid.
+    tests = TESTS
+    if "tuned" in looks:
+        tests = [("Weathering and relief", "four", "tuned", range(1, len(views)+1))]
+    for topic, left, right, cameras in tests:
+        for v in cameras:
             a, b = f"{v}-{left}", f"{v}-{right}"
             if stats[a]["check"] == stats[b]["check"]:
                 raise ValueError(f"Identical images for {a} and {b}")
@@ -73,7 +93,7 @@ def collect(root):
                 a, b = b, a
             pairs.append(dict(topic=topic, view=v, a=a, b=b))
     digest = crc32(json.dumps(pairs).encode(), digest)
-    return dict(id=f"H1.{digest:08x}", pairs=pairs, stats=stats, views=VIEWS,
+    return dict(id=f"H1.{digest:08x}", pairs=pairs, stats=stats, views=views,
                 device=device, size=size, seed=seed), files
 
 

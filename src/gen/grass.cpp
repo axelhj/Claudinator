@@ -1,5 +1,6 @@
 #include "gen/trails.hpp"
 #include "gen/grass.hpp"
+#include "gen/terrain_mesh.hpp"
 #include "gen/grass_style.hpp"
 #include "terrain_outer.hpp"
 #include "gen/river_surface.hpp"
@@ -16,7 +17,6 @@ namespace gen {
 
 namespace {
 constexpr float kPi = 3.14159265f;
-constexpr int kTiles = grid::kCellTiles;                                 
 constexpr int kBlocks = 64;                                         
 static_assert(int(grid::kCellSize / kGrassPitch + 0.5) == 320);
 }              
@@ -25,16 +25,12 @@ void addGrass(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
               const std::vector<const town::Road*>& roads, const std::vector<Placement>& buildings) {
     const terrain::Island& island = plan.island();
     const glm::dvec2 origin = grid::cellOrigin(cell);
-    const double tile = grid::kTileSize, block = grid::kCellSize / kBlocks;
-
-                                                                                           
-    std::vector<float> h((kTiles + 1) * (kTiles + 1));
-    for (int j = 0; j <= kTiles; ++j)
-        for (int i = 0; i <= kTiles; ++i)
-            h[std::size_t(j * (kTiles + 1) + i)] = float(island.ground(origin + glm::dvec2(i, j) * tile));
-    const auto H = [&](int i, int j) { return h[std::size_t(j * (kTiles + 1) + i)]; };
+    const int tiles = cellTerrainQuads(island, cell, 0);
+    const double tile = grid::kCellSize / tiles, block = grid::kCellSize / kBlocks;
+    const GroundGrid gridHeights(island, origin, tile, tiles, tiles / grid::kCellTiles, 0);
+    const auto H = [&](int i, int j) { return float(gridHeights(i, j)); };
     const auto heightAt = [&](glm::dvec2 local, float& slope) {
-        const int i = std::clamp(int(local.x / tile), 0, kTiles - 1), j = std::clamp(int(local.y / tile), 0, kTiles - 1);
+        const int i = std::clamp(int(local.x / tile), 0, tiles - 1), j = std::clamp(int(local.y / tile), 0, tiles - 1);
         const float fx = float(local.x / tile - i), fy = float(local.y / tile - j);
         const float a = H(i, j), b = H(i + 1, j), c = H(i + 1, j + 1), d = H(i, j + 1);
         slope = std::max({std::abs(b - a), std::abs(c - d), std::abs(d - a), std::abs(c - b)}) / float(tile);

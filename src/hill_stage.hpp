@@ -58,8 +58,8 @@ inline Camera camera(Site s, double distance, double side, double up, float fov)
 
 struct Variant { const char* name; int step; unsigned material; };
 inline constexpr Variant variants[] = {
-    {"original",8,1}, {"stone",8,0}, {"beds",8,2}, {"relief",8,3},
-    {"granite",8,5}, {"four",4,0}, {"facets",4,4}, {"two",2,0}, {"combined",2,5}
+    {"original",8,1}, {"stone",8,6}, {"beds",8,2}, {"relief",8,3},
+    {"granite",8,5}, {"four",4,6}, {"tuned",4,0}, {"facets",4,4}, {"two",2,6}, {"combined",2,5}
 };
 
 inline bool run(SDL_Window* window, const std::string& path, const char* shaders, std::uint64_t seed) {
@@ -81,7 +81,25 @@ inline bool run(SDL_Window* window, const std::string& path, const char* shaders
     csv << "view,variant,grid_m,material,frame,scene_ms,triangles,eye_x,eye_y,eye_z\n";
     csv.precision(12);
     const Camera views[] = {camera(s,6.,2.,-1.,63), camera(s,32.,-21.,-4.,61),
-                            camera(s,55.,92.,26.,59), camera(s,280.,36.,-70.,56)};
+                            camera(s,55.,92.,26.,59), camera(s,280.,36.,-70.,56),
+                            camera(s,237.,36.,165.,56)};
+    // A ridge can intercept the centre ray well before the intended
+    // target. Measure the first crossing on the procedural height field.
+    std::ofstream ranges(fs::path(path)/"ranges.csv");
+    ranges << "view,target_m,first_ground_m\n";
+    for (const auto& c : views) {
+        const auto eye = c.precisePosition();
+        const glm::dvec3 target(s.at.x,s.height,s.at.y);
+        const double range = glm::distance(eye,target);
+        double first = range;
+        for (double d = 0.; d < range; d += .25) {
+            const auto p = glm::mix(eye,target,d/range);
+            if (land.ground({p.x,p.z}) >= p.y) { first = d; break; }
+        }
+        ranges << (&c-views)+1 << ',' << range << ',' << first << '\n';
+    }
+    ranges.close();
+    if (!ranges) return false;
     double now = 0;
     for (int step : {8,4,2}) {
         // Only the central nine patches change. Their 8 m edge samples

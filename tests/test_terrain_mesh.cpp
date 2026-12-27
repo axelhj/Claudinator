@@ -42,6 +42,30 @@ TEST_CASE("refined mountain edges follow the adjacent coarse tile") {
     }
 }
 
+TEST_CASE("near steep cells use a smooth 4 metre mesh with the same heights for grass and physics") {
+    terrain::Island island(42);
+    island.placeMassif();
+    const auto summit = island.massif().summit;
+    const auto cell = grid::cellAt(summit.x, summit.y);
+    const int n = cellTerrainQuads(island, cell, 0);
+    REQUIRE(n == 64);
+    CHECK(cellTerrainQuads(island, cell, 1) == terrainQuads(1));
+    CHECK(cellTerrainQuads(island, {0, 0}, 0) == terrainQuads(0));
+    std::vector<Vertex> ground;
+    TerrainSurface surface(ground, terrainQuads(0), grid::kCellSize);
+    addTerrain(ground, island, cell, 0, nullptr, &surface);
+    REQUIRE(surface.n == n);
+    REQUIRE(surface.step == 4.);
+    REQUIRE(surface.quadOffsets.size() == std::size_t(n*n + 1));
+    const GroundGrid roots(island, grid::cellOrigin(cell), surface.step, n, 2, 0);
+    bool match = true;
+    for (std::size_t i = 0; i < surface.quadOffsets.back(); ++i) {
+        const auto p = ground[i].pos;
+        match &= p.y == float(roots(int(p.x / 4.f), int(p.z / 4.f)));
+    }
+    CHECK(match);
+}
+
 TEST_CASE("hillside study: finer meshes meet the regular cell along all four edges") {
     terrain::Island island(42);
     island.placeMassif();

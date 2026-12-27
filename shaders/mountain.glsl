@@ -34,22 +34,28 @@ vec4 rockPlanes(vec3 p) {
 }
 
 void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
-               float amount, float rubble, uint style) {
+               float amount, float rubble, uint style, float range) {
     // Orthogonal projections rotate the lattice away from the world axes.
     const mat3 turn = mat3(.8,-.6,0., .48,.64,-.6, .36,.48,.8);
     vec3 p = turn*point;
+    // Slot zero is the live material. Keep the H1 reference variants
+    // independent so each camera can still be compared against them.
+    bool live = style==0u;
     bool broken = style==5u;
+    float close = live ? 1.-smoothstep(42.,105.,range) : 0.;
+    float layers = live ? smoothstep(46.,109.,range)*(1.-.75*smoothstep(145.,380.,range)) : float(style==2u);
     vec4 body = broken ? rockPlanes(p/4.7) : rockVolume(p/3.7);
-    vec4 chips = broken ? rockPlanes(turn*p/1.26) : rockVolume(turn*p/.91);
+    vec4 chips = broken || live ? rockPlanes(turn*p/1.26) : rockVolume(turn*p/.91);
     float crisp = 1.-smoothstep(.16,.76,span);
     float fine = 1.-smoothstep(.028,.16,span);
+    if (live) crisp *= 1.-.48*smoothstep(110.,360.,range);
     float seam = body.w + .29*crisp*chips.w;
     float cut = 1.-smoothstep(.009,.064+.13*span,abs(seam));
     vec3 slope = transpose(turn)*(body.xyz + crisp*.68*transpose(turn)*chips.xyz);
     float grain = 0.;
     if (fine>0.) {
-        vec4 grit = broken ? rockPlanes(transpose(turn)*point/.28) : rockVolume(point/.19);
-        if (broken) grit.xyz = turn*grit.xyz;
+        vec4 grit = broken || live ? rockPlanes(transpose(turn)*point/.28) : rockVolume(point/.19);
+        if (broken || live) grit.xyz = turn*grit.xyz;
         grain = grit.w*fine;
         slope += (.43+.46*rubble)*fine*grit.xyz;
     }
@@ -60,22 +66,25 @@ void nearStone(inout TerrainSurface t, vec3 point, vec3 normal, float span,
         grain += dust*grit.w;
     }
     float vein = 0.;
-    if (style==2u) {
+    if (layers>0.) {
         vec3 axis = normalize(vec3(.32,1.,-.16));
         float depth = dot(point,axis)*.32 + .65*body.w + .16*chips.w;
         float bed = abs(fract(depth)-.5);
-        vein = (1.-smoothstep(.012,.14,bed))*crisp*smoothstep(-.4,.15,body.w+.2*chips.w);
+        vein = (1.-smoothstep(.012,.14,bed))*layers*crisp*smoothstep(-.4,.15,body.w+.2*chips.w);
         slope += axis * sign(fract(depth)-.5)*vein;
     }
     float joint = cut * (1.-smoothstep(.38,1.8,span));
+    // The tight network of joints reads as spots on a whole mountain.
+    // Hand off to much larger relief as the individual cracks disappear.
+    if (live) joint *= 1.-.64*smoothstep(52.,158.,range);
     float tone = .94 + .42*body.w + .46*crisp*chips.w + .52*grain - .19*joint - .34*vein;
-    if (broken) tone *= .92 + .42*body.w + .38*chips.w*crisp;
+    tone *= mix(1.,.92 + .42*body.w + .38*chips.w*crisp,broken ? 1. : .78*close);
     tone = max(.14,tone);
-    vec3 stone = t.albedo * (style==2u ? vec3(1.13,1.,.86) : vec3(.96,.985,1.015));
+    vec3 stone = t.albedo * mix(vec3(.96,.985,1.015),vec3(1.13,1.,.86),live ? .70*layers : layers);
     t.albedo = mix(t.albedo,stone*tone,amount);
     t.occlusion *= 1.-amount*(.17*joint+.12*vein);
     vec3 tangent = slope - normal*dot(normal,slope);
-    float rough = style==3u ? .64 : broken ? .56 : .29;
+    float rough = style==3u ? .64 : broken ? .56 : .29+.29*close;
     t.n = normalize(t.n - tangent * amount * (rough+.15*joint)*(.55+.45*crisp));
 }
 
@@ -87,6 +96,9 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
     float slope=1.-normal.y;
     float face=upland*smoothstep(.04,.31,slope);
     float rubble=upland*smoothstep(.02,.18,slope)*(1.-smoothstep(.26,.55,slope));
+    uint style = (uDebugOff >> 8u) & 15u;
+    float nearWeight = style==1u ? 0. : 1.-smoothstep(680.,1450.,distanceToEye);
+    float broad = style==0u ? .53*smoothstep(60.,245.,distanceToEye)*nearWeight : 0.;
     if (face>0.) {
         vec2 axis=normal.xz*normal.xz;
         float weight=axis.x/max(.001,axis.x+axis.y);
@@ -109,8 +121,23 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
         stone*=(.63+.52*exposed+.28*lip+.42*(split-.5))*(1.-.48*fissure);
         vec3 contour=normalize(vec3(-normal.z,0.,normal.x));
         float facet=.48*(folds-.5)+.64*(split-.5)*fine-.17*fissure;
+        // Long, tilted beds interrupted by vertical runnels. Their
+        // lighting follows the wall and uses the same folds as the peaks.
+        if (broad>0.) {
+            float ledge = smoothstep(.34,.61,beds+.24*(folds-.5));
+            float cleft = 1.-smoothstep(.20,.44,.72*split+.28*folds);
+            vec3 run = vec3(world.x+.18*h, h+6.*folds, world.y-.26*h);
+            vec4 bedding = rockPlanes(run/vec3(13.,29.,17.));
+            float brokenBed = bedding.w + .18*(beds-.5) + .09*warp;
+            float stepEdge = smoothstep(.018,.19+.035*span,abs(brokenBed));
+            stone *= mix(1.,(.72+.56*ledge)*(1.-.54*cleft)*(.55+.55*stepEdge+.33*bedding.w),broad);
+            vec3 shear = vec3(bedding.x,.45*bedding.y,bedding.z)*sign(brokenBed);
+            t.n -= broad*face*(.45-.18*stepEdge)*(shear-normal*dot(shear,normal));
+            facet += broad*(.94*(split-.5)-.28*cleft);
+            t.n += vec3(0.,broad*face*.40*(ledge-.5),0.);
+        }
         t.n=normalize(t.n+face*(contour*facet+vec3(0.,.23*(beds-.5),0.)));
-        t.albedo=mix(t.albedo,stone,face*.67);
+        t.albedo=mix(t.albedo,stone,face*(.67+.22*broad));
         t.occlusion*=1.-face*(.39*fissure+.15*(1.-exposed));
     }
     // Grass survives on shelves between the rock bands. Patchy talus
@@ -120,8 +147,6 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
     vec3 moss=mix(vec3(.043,.081,.017),vec3(.175,.213,.049),clamp(.53+warp,0.,1.));
     t.albedo=mix(t.albedo,moss,ledge*.77);
     float scree=max(rubble,.55*upland*rock)*smoothstep(.24,.63,.73*stand+.27*(warp+.5));
-    uint style = (uDebugOff >> 8u) & 15u;
-    float nearWeight = style==1u ? 0. : 1.-smoothstep(680.,1450.,distanceToEye);
     if (scree>.01 && span<3.5 && nearWeight<1.) {
         vec3 block=reliefNoise(world/2.4+vec2(warp,stand));
         float rocks=smoothstep(.04,.29,block.z);
@@ -138,5 +163,6 @@ void mountainSurface(inout TerrainSurface t,vec2 world,float h,vec3 normal,
         t.occlusion*=1.-.26*strength*(1.-rocks);
     }
     float amount = nearWeight * max(face, max(scree, .72*upland*rock)) * (1.-smoothstep(.65,2.4,span));
-    if (amount>.001) nearStone(t,vec3(world.x,h,world.y),normal,span,amount,rubble,style);
+    if (style==0u) amount *= 1.-.22*smoothstep(130.,330.,distanceToEye);
+    if (amount>.001) nearStone(t,vec3(world.x,h,world.y),normal,span,amount,rubble,style,distanceToEye);
 }

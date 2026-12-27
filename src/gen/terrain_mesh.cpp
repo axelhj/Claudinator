@@ -26,10 +26,7 @@ void tri(std::vector<Vertex>& out, const Vertex& a, Vertex b, Vertex c, glm::vec
 int terrainQuads(int lod) { return kQuads[std::size_t(std::clamp(lod, 0, 2))]; }
 float skirtDepth(int lod) { return kSkirt[std::size_t(std::clamp(lod, 0, 2))]; }
 
-void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
-                int lod, const CityGround* city, TerrainSurface* surface) {
-                                                                                              
-                                                                 
+int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lod) {
     const auto origin = grid::cellOrigin(cell);
     const auto& water = island.watershed();
     const double size = grid::kCellSize;
@@ -41,38 +38,47 @@ void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::C
         return glm::all(glm::greaterThan(glm::max(r.from.position, r.to.position) + reach, origin)) &&
                glm::all(glm::lessThan(glm::min(r.from.position, r.to.position) - reach, origin + size));
     });
+    if (riverBank) return lod <= 1 ? 64 : 32;
 
-
-    const int groundLod = city && city->nearHighway() ? 0 : lod;
-    const int quads = riverBank ? (groundLod <= 1 ? 64 : 32) : terrainQuads(groundLod);
-    addTerrainPatch(out, island, origin, size, quads, skirtDepth(lod), lod > 0 ? 4.0 : 0.0, city, true,
-                    surface, quads == 64 ? 2 : 1);
+    // H1 favoured the smooth 4 m grid. Only refine the closest level
+    // where the cell has appreciable relief above the lowland fields.
+    if (lod == 0) {
+        const double centre = island.ground(origin + size * .5);
+        if (centre >= 160.) {
+            double low = centre, high = centre;
+            for (int j : {0, 1}) for (int i : {0, 1}) {
+                const double y = island.ground(origin + glm::dvec2(i, j) * size);
+                low = std::min(low, y);
+                high = std::max(high, y);
+            }
+            if (high - low >= 40.) return 64;
+        }
+    }
+    return terrainQuads(lod);
 }
 
-void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
-                     int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
-                     TerrainSurface* surface, int edgeStride) {
-    const int m = n + 3;                                            
-    const double step = size / n;
-    if (surface) {
-        surface->n = n;
-        surface->step = step;
-    }
-    std::vector<double> h(std::size_t(m) * m);
-    double top = -std::numeric_limits<double>::infinity();
-    for (int j = 0; j < m; ++j)
-        for (int i = 0; i < m; ++i) {
-            const double g = island.ground(origin + glm::dvec2(i - 1, j - 1) * step);
-            h[std::size_t(j) * m + i] = g;
-            if (i >= 1 && j >= 1 && i <= n + 1 && j <= n + 1) top = std::max(top, g);
-        }
-    if (top < -kTerrainSkipDepth) return;
+void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
+                int lod, const CityGround* city, TerrainSurface* surface) {
+    const int groundLod = city && city->nearHighway() ? 0 : lod;
+    const int quads = cellTerrainQuads(island, cell, groundLod);
+    addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
+                    lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles));
+}
 
+GroundGrid::GroundGrid(const terrain::Island& island, glm::dvec2 origin, double step, int n, int edgeStride, int margin)
+    : top(-std::numeric_limits<double>::infinity()), border(margin), width(n + 1 + 2 * margin),
+      heights(std::size_t(width) * width) {
+    for (int j = -border; j <= n + border; ++j)
+        for (int i = -border; i <= n + border; ++i) {
+            const double g = island.ground(origin + glm::dvec2(i, j) * step);
+            heights[index(i, j)] = g;
+            if (i >= 0 && j >= 0 && i <= n && j <= n) top = std::max(top, g);
+        }
     if (edgeStride > 1) {
         const auto edge = [&](int side, int k) -> double& {
             const int i = side < 2 ? k : (side == 2 ? 0 : n);
             const int j = side >= 2 ? k : (side == 0 ? 0 : n);
-            return h[std::size_t(j + 1) * m + i + 1];
+            return heights[index(i, j)];
         };
         for (int side = 0; side < 4; ++side)
             for (int k = 1; k < n; ++k) {
@@ -81,9 +87,18 @@ void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, gl
                                                          double(k - start) / edgeStride);
             }
     }
+}
 
-                           
-    const auto H = [&](int i, int j) { return h[std::size_t(j + 1) * m + std::size_t(i + 1)]; };
+void addTerrainPatch(std::vector<Vertex>& out, const terrain::Island& island, glm::dvec2 origin, double size,
+                     int n, float skirtDown, double fineStep, const CityGround* city, bool stitchCells,
+                     TerrainSurface* surface, int edgeStride) {
+    const double step = size / n;
+    if (surface) {
+        surface->n = n;
+        surface->step = step;
+    }
+    const GroundGrid H(island, origin, step, n, edgeStride, 1);
+    if (H.top < -kTerrainSkipDepth) return;
     std::vector<Vertex> verts(std::size_t(n + 1) * (n + 1));
     for (int j = 0; j <= n; ++j)
         for (int i = 0; i <= n; ++i) {
