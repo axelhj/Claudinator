@@ -290,6 +290,32 @@ TEST_CASE("effects: the engine rises with the revs, louder under load; a squeal 
     CHECK(rmsOf(take(slide, 4800)) > 0.05f);
 }
 
+TEST_CASE("ambience: dusk cancels birds, night calls are spaced out and dawn restores birds") {
+    audio::Birds voice(42);
+    voice.set(1.f);
+    take(voice, audio::kRate * 53 / 100);
+    voice.setNight(true);
+    int last = 0, calls = 0, quiet = 0;
+    for (int block = 0; block < 1200; ++block) {
+        voice.setNight(true);
+        const auto samples = take(voice, audio::kRate / 10);
+        if (!block) CHECK(rms(samples, 1200, samples.size() - 1200) == 0.);
+        if (block && rmsOf(samples) > .0001f) {
+            if (quiet >= 5) {
+                CHECK(block - last >= 99);
+                CHECK(block - last <= 201);
+                last = block;
+                ++calls;
+            }
+            quiet = 0;
+        } else ++quiet;
+    }
+    CHECK(calls >= 5);
+    CHECK(calls <= 12);
+    voice.setNight(false);
+    CHECK(rmsOf(take(voice, audio::kRate)) > .01f);
+}
+
 TEST_CASE("ambience: surf by the beach, birds in the country, a hum downtown, wind up high") {
     const town::Plan& plan = plan42();
     const auto at = [&](float x, float z, float up) {

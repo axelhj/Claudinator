@@ -58,6 +58,29 @@ void Surf::render(float* out, int n) {
     }
 }
 
+void Birds::setNight(bool night) {
+    if (night == night_) return;
+    night_ = night;
+    chirps_.clear();
+    tail_ = last_; // Release the last sample without playing any queued notes.
+    next_ = t_ + (night ? noise_.uniform(10.f, 20.f) : .5f);
+}
+
+void Birds::nightCall() {
+    if (noise_.below(2)) {
+        // Two low, falling hoots, with a longer, gently quavering reply.
+        const float pitch = noise_.uniform(330.f, 440.f);
+        chirps_.push_back({t_, .29f, pitch * 1.12f, pitch, 0.f});
+        chirps_.push_back({t_ + .49, .63f, pitch, pitch * .86f, 4.f});
+    } else {
+        const float pitch = noise_.uniform(3850.f, 4650.f);
+        const float period = noise_.uniform(.17f, .24f);
+        for (int i = 0; i < 4; ++i)
+            chirps_.push_back({t_ + period * i, .105f, pitch, pitch * .99f, 32.f});
+    }
+    next_ = t_ + noise_.uniform(10.f, 20.f);
+}
+
 void Birds::song(double from) {
     const int n = 3 + int(noise_.below(6));
     const float base = noise_.uniform(2200.0f, 4200.0f);
@@ -73,7 +96,10 @@ void Birds::song(double from) {
 
 void Birds::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
-        if (t_ >= next_) song(t_);
+        if (t_ >= next_) {
+            if (night_) nightCall();
+            else song(t_);
+        }
         float s = 0.0f;
         for (const Chirp& c : chirps_) {
             const double u = t_ - c.at;
@@ -85,7 +111,9 @@ void Birds::render(float* out, int n) {
             s += float(std::sin(phase_)) * env * env * trill;
         }
         std::erase_if(chirps_, [&](const Chirp& c) { return t_ - c.at > c.length; });
-        out[i] = s * 0.25f * level();
+        last_ = tail_ + s * (night_ ? .105f : .25f) * level();
+        tail_ = std::abs(tail_) < 1e-6f ? 0.f : tail_ * .975f;
+        out[i] = last_;
         t_ += kDt;
     }
 }

@@ -16,7 +16,7 @@ T* as(audio::Mixer& m, int id) {
 
 }              
 
-void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, audio::Mixer& m) {
+void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, bool night, audio::Mixer& m) {
     if (&game != game_) {
         m.stopAll();
         *this = Sounds();
@@ -67,14 +67,15 @@ void Sounds::update(Game& game, bool playing, const Camera& camera, float dt, au
     crashes(cars, dt, m);
     steps(play, m);
     trains(play, camera.pos, m);
-    ambience(game, camera.pos, m);
+    ambience(game, camera.pos, night, m);
 }
 
-void Sounds::ambience(const Game& game, glm::vec3 at, audio::Mixer& m) {
+void Sounds::ambience(const Game& game, glm::vec3 at, bool night, audio::Mixer& m) {
     if (!m.playing(ambience_[0])) {
         ambience_ = {m.play(std::make_unique<audio::Wind>(seed())), m.play(std::make_unique<audio::Surf>(seed())),
                      m.play(std::make_unique<audio::Birds>(seed())), m.play(std::make_unique<audio::Hum>(seed()))};
     }
+    if (auto* birds = as<audio::Birds>(m, ambience_[2])) birds->setNight(night);
     const audio::AmbienceLevels l = audio::ambienceLevels(game.world.plan(), at);
     const auto* aircraft = game.play.plane();
     const float speedKph = aircraft ? glm::length(aircraft->velocity()) * 3.6f : 0.0f;

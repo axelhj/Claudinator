@@ -64,7 +64,8 @@ private:
 
 class Birds : public Ambient {
 public:
-    explicit Birds(std::uint64_t seed) : Ambient(rng::hash(seed, 0xB12D)) {}
+    explicit Birds(std::uint64_t seed) : Ambient(rng::hash(seed, 0xB12D)) { chirps_.reserve(8); }
+    void setNight(bool night);
     void render(float* out, int n) override;
 
 private:
@@ -73,6 +74,9 @@ private:
         float length, from, to, trill;
     };
     void song(double from);
+    void nightCall();
+    bool night_ = false;
+    float last_ = 0.f, tail_ = 0.f;
     double t_ = 0.0, next_ = 0.5;
     std::vector<Chirp> chirps_;
     double phase_ = 0.0;

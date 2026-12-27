@@ -316,8 +316,9 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         if (playing && !menu.open) game->overlay(camera);
         else if ((!demo || game->map.open()) && fly == Fly::Off && !menu.open && (opt.shot.empty() || game->map.open())) game->overlay(camera, true);
         if (playing && !menu.open && !game->map.open()) tickets.draw(play.atTicketMachine(), game->mainStation());
+        if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         speaker.pause(menu.open || tickets.open());
-        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, m); });
+        speaker.with([&](audio::Mixer& m) { sounds.update(*game, playing, camera, dt, dayclock::isNight(dayClock), m); });
         speaker.pump(dt);
         menu.trophy = game->missions.progress().trophy(game->seed);
         const auto action=boot.action();
@@ -360,7 +361,6 @@ bool runLoop(Options opt,SDL_Window* window,const View* view,const town::RegionF
         ImGui::Render();
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
-        if (opt.shot.empty() || street) dayClock = dayclock::advance(dayClock, dt);
         renderer.setDaylight(town::regionalLight(world.plan(),camera.precisePosition(),dayClock));
         renderer.draw(camera, w, h, opt.lodTint, now, opt.shot.empty() || street ? now : 0.0);
         previousWorkMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - workStarted).count();
