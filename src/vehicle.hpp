@@ -20,6 +20,13 @@
 
 namespace phys {
 
+enum class BikePitch { Neutral, Lift, Lower };
+
+inline BikePitch bikePitch(bool up, bool down) {
+    // Down pulls back. Keep the two-arrow gesture explicit when both are held.
+    return down ? BikePitch::Lift : up ? BikePitch::Lower : BikePitch::Neutral;
+}
+
 struct DriveInput {
     float throttle = 0.0f;                            
     float steer = 0.0f;                          
@@ -27,6 +34,7 @@ struct DriveInput {
     bool keys = false;                                                                        
     bool brake = false;
     bool asphalt = true;                                                                                         
+    BikePitch pitch = BikePitch::Neutral;
 };
 
                                                                                        
@@ -136,6 +144,14 @@ private:
     int trips_ = 0, impactJ_ = 0;
     float steer_ = 0.0f, load_ = 0.0f, braking_ = 0.0f;
     bool serviceBrake_ = false, paved_ = true;
+    struct Riding {
+        float pressure = 0.f, rate = 0.f, lean = 0.f;
+        float wheelie = 0.f, startPitch = 0.f;
+        bool latched = false;
+    } rider_;
+    void steerCar(const DriveInput& input, float speed, float dt);
+    void steerBike(const DriveInput& input, float speed, float dt);
+    void balanceBike(const DriveInput& input, float speed, float dt);
     KeyboardSteering roadKeys_;
     float held_ = 0.0f, heldSide_ = 0.0f;
     SteeringAuthority steeringAuthority_;

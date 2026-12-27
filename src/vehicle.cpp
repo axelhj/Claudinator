@@ -190,53 +190,10 @@ void Vehicle::drive(const DriveInput& in, float dt) {
         serviceBrake_ = brake > 0.0f;
         for (int i = 0; i < int(wheelSettings_.size()); ++i) setLongitudinalGrip(i);
     }
-                                                                             
-                                           
-    float limit = 1.0f / (1.0f + std::abs(speed) * 0.025f);
-    float want = std::clamp(in.steer, -1.0f, 1.0f);
-    float response = std::min(dt * 9.2f, 1.0f);
-    if (in.keys) {
-        const float side = want > 0.0f ? 1.0f : want < 0.0f ? -1.0f : 0.0f;
-        const bool sameSide = side == heldSide_;
-        const float previousHold = sameSide ? held_ : 0.0f;
-        const bool countersteering = !sameSide && side * steer_ < -0.10f;
-        held_ = side == 0.0f ? 0.0f : countersteering ? kLightHold : previousHold + dt;
-        heldSide_ = side;
-        const bool held = held_ >= kLightHold;
-        if (!in.asphalt && held && previousHold < kLightHold && !countersteering)
-            response = glm::mix(response, 1.0f, keyPrecision(speed));
-        want *= keyGain(speed, held);
-    } else {
-        held_ = heldSide_ = 0.0f;
-    }
-    if (!in.keys && in.asphalt) {
-        limit = roadSteeringLimit(speed, spec_.wheelbase);
-        want = std::clamp(in.steer, -1.0f, 1.0f);
-        response = 1 - std::exp(-(want == 0 ? 10.5f : 8.0f) * dt);
-    }
-    if (in.keys) {
-        constexpr float slowUnpaved = 10.0f / 3.6f;
-        const bool belowGripSpeed = std::abs(speed) < (in.asphalt ? 1.0f : slowUnpaved);
-        const auto rollingAngle = !belowGripSpeed && !steeringAuthority_.unlocked
-            ? frontRollingAngle(speed) : std::nullopt;
-        if (belowGripSpeed && wheelsOnGround() > 0) steeringGrip_ = {};
-        steeringGrip_ = estimateSteeringGrip(steeringGrip_, rollingAngle, dt);
-        const float precision = tapSteering(speed, spec_.wheelbase, kMaxSteer);
-        const float ordinaryLimit = belowGripSpeed ? 1.0f : steeringGripLimit(steeringGrip_, in.steer, kMaxSteer, precision);
-        steeringAuthority_ = steeringAuthority(steeringAuthority_, in.steer, ordinaryLimit, dt);
-        const float keyLock = steeringAuthority_.limit;
-        const float roadSteer = roadKeys_.update(in.steer, speed, spec_.wheelbase, kMaxSteer, dt, steer_, keyLock);
-        if (in.asphalt || steeringAuthority_.unlocked) steer_ = roadSteer;
-        else {
-            const float change = (in.steer == 0.0f ? 20.0f : 10.0f) * dt;
-            steer_ += std::clamp((std::clamp(want, -keyLock, keyLock) - steer_) * response, -change, change);
-        }
-    } else {
-        steeringAuthority_ = {};
-        steeringGrip_ = {};
-        roadKeys_.reset();
-        steer_ += (want * limit - steer_) * response;
-    }
+    if (gen::isBike(spec_.model)) {
+        steerBike(in, speed, dt);
+        balanceBike(in, speed, dt);
+    } else steerCar(in, speed, dt);
     auto* c = static_cast<JPH::WheeledVehicleController*>(constraint_->GetController());
                                                                                               
     c->SetDriverInput(forward, steer_, brake, in.handbrake ? 1.0f : 0.0f);
@@ -290,10 +247,7 @@ glm::mat4 Vehicle::body(float alpha, glm::dvec3 origin) const {
 }
 
 glm::vec2 Vehicle::renderSway() const {
-    if (gen::isBike(spec_.model)) {
-        const float v = forwardSpeed();
-        return {0.f, std::clamp(steer_ * v * v * .022f, -.42f, .42f)};
-    }
+    if (gen::isBike(spec_.model)) return {0.f, rider_.lean};
     const auto& s = suspension_;
     const float pitch = 0.35f * (s[2] + s[3] - s[0] - s[1]) / spec_.wheelbase;
     const float roll = 0.22f * (s[0] + s[2] - s[1] - s[3]) / spec_.track;
@@ -379,6 +333,7 @@ void Vehicle::teleport(glm::dvec3 at) {
     if (trailer_) alignTrailer(at,std::atan2(f.x,f.z));
     for (JPH::uint i = 0; i < 4; ++i) constraint_->GetWheel(i)->SetAngularVelocity(0.0f);
     steer_ = load_ = braking_ = held_ = tripped_ = 0.0f;
+    rider_ = {};
     prev_ = cur_ = read();
 }
 

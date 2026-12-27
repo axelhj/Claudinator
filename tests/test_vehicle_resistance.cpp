@@ -158,3 +158,121 @@ TEST_CASE("motorcycles accelerate and bank with two centred tyres and paired pun
         CHECK(hasVertexNear({.374f, m == gen::Model::CafeBike ? 1.05f : 1.234f, .25f}, .11f));
     }
 }
+
+TEST_CASE("motorcycle controls smooth taps and reversals through the transition to lean steering") {
+    float firstLean = 0.f;
+    for (auto model : {gen::Model::CafeBike, gen::Model::CruiserBike}) {
+        for (const float speed : {2.f, 5.55f, 18.f, 30.f}) {
+            CAPTURE(model);
+            CAPTURE(speed);
+            phys::World w;
+            steering_test::runway(w);
+            phys::Vehicle bike(w, gen::carSpec(model), {0,.25f,0}, 0);
+            steering_test::accelerate(w, bike, std::min(speed, 18.f));
+            // The café bike tops out below 30 m/s on this runway. Start
+            // the high-speed coast at the requested speed on settled tyres.
+            if (speed > 18.f) w.bodies().SetLinearVelocity(bike.id(), JPH::Vec3(0, 0, speed));
+            const auto turn = [&](float side) {
+                steering_test::step(w, bike, {.steer = side, .keys = true});
+            };
+            turn(1);
+            CHECK(bike.steering() > 0.f);
+            CHECK(bike.steering() < .05f);
+            for (int i = 1; i < 6; ++i) turn(1);
+            const float tap = bike.steering(), lean = bike.renderSway().y;
+            turn(0);
+            CHECK(bike.steering() > .85f * tap);
+            if (speed == 18.f) {
+                if (model == gen::Model::CafeBike) firstLean = lean;
+                else CHECK(lean < firstLean); // The heavier cruiser takes longer to bank.
+            }
+            float maximum = 0.f;
+            for (int i = 0; i < 75; ++i) {
+                turn(1);
+                maximum = std::max(maximum, bike.steering());
+            }
+            const float held = bike.steering();
+            MESSAGE("motorcycle ", int(model), " at ", speed, " m/s, tap ", tap, " max ", maximum,
+                    " lean ", bike.renderSway().y, " standing ", bike.body(1.f)[1].y);
+            CHECK(held > tap);
+            if (speed <= 2.f) CHECK(held > .6f);
+            if (speed >= 18.f) {
+                CHECK(maximum < .09f);
+                CHECK(bike.renderSway().y > .35f);
+                CHECK(bike.body(1.f)[1].y > .9f);
+            }
+            turn(-1);
+            CHECK(bike.steering() > .6f * held);
+            for (int i = 0; i < 36; ++i) turn(-1);
+            CHECK(bike.steering() < 0.f);
+            for (int i = 0; i < 60; ++i) turn(0);
+            CHECK(std::abs(bike.steering()) < .015f);
+            CHECK(std::abs(bike.renderSway().y) < .02f);
+        }
+    }
+}
+
+TEST_CASE("motorcycle wheelies lift real front contacts and land with automated and manual full throttle") {
+    using phys::BikePitch;
+    CHECK(phys::bikePitch(true, true) == BikePitch::Lift);
+    CHECK(phys::bikePitch(false, true) == BikePitch::Lift);
+    CHECK(phys::bikePitch(true, false) == BikePitch::Lower);
+    CHECK(phys::bikePitch(false, false) == BikePitch::Neutral);
+    for (auto model : {gen::Model::CafeBike, gen::Model::CruiserBike}) {
+        CAPTURE(model);
+        for (bool autoThrottle : {false, true}) {
+            CAPTURE(autoThrottle);
+            phys::World w;
+            vehicle_test::floor(w);
+            phys::Vehicle bike(w, gen::carSpec(model), {0,.25f,0}, 0);
+            steering_test::accelerate(w, bike, autoThrottle ? 3.f : 0.f);
+            float peak = 0.f, highest = 0.f;
+            int lifted = 0, airborne = 0, last = 0;
+            for (int tick = 0; tick < 150; ++tick) {
+                const auto pitch = autoThrottle ? (tick < 2 ? BikePitch::Lift : BikePitch::Neutral)
+                                                : (tick < 38 ? BikePitch::Lift : BikePitch::Lower);
+                steering_test::step(w, bike, {.throttle = 1.f, .keys = !autoThrottle, .pitch = pitch});
+                const auto body = bike.body(1.f);
+                peak = std::max(peak, body[2].y);
+                const auto wheels = bike.wheels();
+                const float front = (body * wheels[0][3]).y - bike.spec().wheelR;
+                const float rear = (body * wheels[2][3]).y - bike.spec().wheelR;
+                highest = std::max(highest, front);
+                if (front > .1f && rear < .08f && bike.wheelsOnGround() == 2) {
+                    ++lifted;
+                    last = tick;
+                }
+                airborne += bike.wheelsOnGround() == 0;
+            }
+            MESSAGE("motorcycle ", int(model), " auto ", autoThrottle, " peak ", peak, " front clearance ",
+                    highest, " m, rear only ", lifted, " ticks, last ", last, ", airborne ", airborne);
+            CHECK(peak > .24f);
+            CHECK(peak < .51f);
+            CHECK(highest > .22f);
+            CHECK(lifted > 10);
+            CHECK(airborne == 0);
+            CHECK(last < (autoThrottle ? 108 : 82));
+            CHECK(bike.wheelsOnGround() == 4);
+            CHECK(std::abs(bike.body(1.f)[2].y) < .09f);
+            CHECK(bike.forwardSpeed() > 4.f);
+        }
+    }
+}
+
+TEST_CASE("motorcycle wheelie assist rejects ordinary starts, partial throttle, braking and high speed") {
+    for (int scenario : {0, 1, 2, 3, 4}) {
+        CAPTURE(scenario);
+        phys::World w;
+        steering_test::runway(w);
+        const auto model = scenario == 4 ? gen::Model::Sedan : gen::Model::CafeBike;
+        phys::Vehicle v(w, gen::carSpec(model), {0,.25f,0}, 0);
+        steering_test::accelerate(w, v, scenario == 3 ? 9.f : 0.f);
+        float pitch = 0;
+        for (int i = 0; i < 95; ++i) {
+            steering_test::step(w, v, {.throttle = scenario == 1 ? .75f : 1.f, .keys = true, .brake = scenario == 2,
+                                       .pitch = scenario == 0 ? phys::BikePitch::Neutral : phys::BikePitch::Lift});
+            pitch = std::max(pitch, v.body(1.f)[2].y);
+        }
+        CHECK(pitch < .14f);
+    }
+}
