@@ -176,9 +176,14 @@ vec3 headlightGlow(vec3 normal, vec3 albedo) {
 #include "tree_shadow.glsl"
 void shadeMain() {
 #ifdef PBR_ALPHA_TARGET
+    gl_FragDepth=gl_FragCoord.z;
     if (uFadeMode == 6) {
         fragmentPhase = 2;
         fragmentAlpha = rootShadow(vWorldPos,vUv,vColor);
+        // The alpha pass keeps one fragment per phase using reversed depth.
+        // Keep the strongest footprint, even if a nearer fringe overlaps it.
+        // Occupied geometry is still tested against the original quad depth.
+        gl_FragDepth=fragmentAlpha*1.e-9;
         oColor = vec4(0.,0.,0.,1.);
         return;
     }
@@ -246,10 +251,7 @@ void shadeMain() {
     if (impostor) {
 
         vec3 colour = vColor * impostorAlbedo.rgb * mix(1.0, cloud, 0.50);
-        if (uMidTree && (vWindowId & 1u)==0u) {
-            float across = dot(cross(vec3(0,1,0),geomN),kSunDir);
-            colour *= .94+.48*across*(vUv.x*2.-1.)+.16*dot(geomN,kSunDir);
-        }
+        colour *= crownLight(vWindowId,vUv,geomN,v);
         float distanceToCamera = length(uCameraPos - vWorldPos);
         float fog = fogAmount(uCameraPos, vWorldPos);
         oColor = vec4(nightLight(fog > 0.0 ? mix(colour, fogRadiance(-v, distanceToCamera), fog) : colour), 1.0);

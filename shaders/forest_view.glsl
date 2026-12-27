@@ -47,7 +47,12 @@ void forestView(inout TerrainSurface t, vec3 pos, vec3 normal, float density,
     vec3 conifer = vec3(.051,.117,.052)*uPineTone.rgb;
     vec3 leaves = mix(oak,conifer,pine);
     leaves *= max(.23,.47+.96*crowns+1.14*relief.z+.17*smoothstep(.55,1.,down)) * (1.-canopyShade);
-    t.albedo = mix(t.albedo * (1.-.48*groundShade), leaves, cover);
+    // Transfer the wider individual shadows to pooled ground shade and
+    // darken the proxy crowns too, including when draw distance contracts.
+    float closure = smoothstep(.10,.82,density*min(1.1,sqrt(age)));
+    float loss = mix(.12+.33*closure,.245+.045*closure,1.-smoothstep(.2,.62,down));
+    vec3 shelter = 1.-shades*pooled*mask*loss*vec3(1.,.98,1.18);
+    t.albedo = mix(t.albedo * (1.-.48*groundShade), leaves, cover)*shelter;
     t.occlusion *= 1.-mix(.18*groundShade,.42*canopyShade,cover);
     t.roughness = mix(t.roughness,.96,cover);
 

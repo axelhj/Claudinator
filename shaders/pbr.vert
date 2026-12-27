@@ -95,11 +95,12 @@ void main() {
             vTransitionId=0x80000002u; // Reserved even ID for projected shadows.
             vUv=vec2(radius,blend);
             vColor=vec3(shift,strength*uFadeRange.y);
-            vec2 centre=blend>0. ? .62*shift : vec2(0.);
+            vec2 centre=blend>0. ? .5*shift : vec2(0.);
             vec4 p = uViewProj * vec4(vWorldPos+vec3(centre.x,0.,centre.y),1.);
             mat4 rows = transpose(uViewProj);
             vec2 lens = vec2(length(rows[0].xyz),length(rows[1].xyz));
-            float extent = radius * (blend>0. ? 1.94 : 1.1);
+            // Enclose both the centred contact and the sun-offset canopy disk.
+            float extent = radius * (blend>0. ? 2.82 : 1.1);
             float nearW = max(.08,p.w-extent);
             vec2 corner = aUv*2.-1.;
             vec2 bounds = p.xy + corner * extent * lens;
@@ -183,6 +184,9 @@ void main() {
             scale *= 1.0 - smoothstep(10.0, 18.0, length((uEye - iPosYaw.xyz - uOffset).xz));
         pos = bend(vec3(turn * pos.xz, pos.y).xzy * scale + iPosYaw.xyz, iPosYaw.xyz);
         normal = vec3(turn * normal.xz, normal.y).xzy;
+        // An overhead atlas view has no geometric lighting normal. Carry its
+        // rotated +U direction so the crown stays lit from the world sun.
+        if (aMaterial==18u && (aWindowId&1u)!=0u) normal=vec3(axis.x,0.,axis.y);
                                                                                               
                                                                        
         if (aMaterial != 5u && aMaterial != 9u && aMaterial != 10u && aMaterial != 20u && aMaterial < 27u)
