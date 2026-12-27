@@ -95,7 +95,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 uniforms.uFadeMode = 6;
                 uniforms.uHiddenSlotCount = 0;
                 uniforms.uTreeStream = cell.fadeStart ? glm::vec2(incoming, outgoing ? -1.f : 1.f) : glm::vec2(0);
-                const auto& quad = plantModels.at({plant.groups.front().model,1}).mesh;
+                const auto& quad = plantModel(plant.groups.front().model,1).mesh;
                 auto roots = [&](std::uint32_t first,std::uint32_t size,float radius,float opacity) {
                     if (!size) return;
                     float width=treeLook.young() ? .55f : treeLook.old() ? 1.09f : 1.f;
@@ -133,7 +133,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if(draw.lod>0) use(alpha ? atlasAlpha : atlasOpaque);
                 else use(alpha ? alphaPlant : plantPipeline);
                 ++stats.treeDraws;
-                const auto& mesh = *plantModels.at({draw.model,draw.lod}).mesh;
+                const auto& mesh = *plantModel(draw.model,draw.lod).mesh;
                 mesh.draw(commands,draw.first,draw.indices,count,start);
             };
             for (const auto& group : plant.groups) {
@@ -184,19 +184,20 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 }
                 const auto draw = [&](int lod, int mode, float edge) {
                     const bool atlas = tree && lod > 0;
-                    const auto& model = plantModels.at({group.model, lod});
+                    if (alpha && !tree && phase != (mode ? int(mode == 2) : int(outgoing))) return;
+                    const int firstPhase = mode == 2 ? 1 : 0;
+                    if (alpha && tree && ((mode == 0 && !atlas) || phase < firstPhase ||
+                        phase > firstPhase + int(atlas) + int(mode == 5))) return;
+                    const auto& model = plantModel(group.model, lod);
                     const auto& mesh = *model.mesh;
                     if (!mesh.count()) return;
                     const auto modelBounds = model.instanceBounds(group, bendMargin);
                     if (!cull::visible(frustum, modelBounds.offset(uniforms.uOffset))) return;
-                    if (alpha && !tree && phase != (mode ? int(mode == 2) : int(outgoing))) return;
                     if (alpha && tree) {
-                        const int first = mode == 2 ? 1 : 0;
-                        if ((mode == 0 && !atlas) || phase < first || phase > first + int(atlas) + int(mode == 5)) return;
                         const float run = std::max(0.0f, distance - 1.42f * (group.lo.x - modelBounds.min.x));
                         const float rise = std::max(0.0f, localEye.y - modelBounds.min.y);
                         if (atlas && 3.0f * rise * rise <= run * run) {
-                            if (phase > first + int(mode == 5)) return;
+                            if (phase > firstPhase + int(mode == 5)) return;
                             if (mode == 0 && glm::length(glm::max(glm::abs(localEye - modelBounds.min),
                                 glm::abs(localEye - modelBounds.max))) < gen::kTreeCanopyStart * vegetationScale) return;
                         }
@@ -211,11 +212,11 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                             // A group spanning both fade bands may have incoming
                             // side views and outgoing top views in the same phase.
                             if (mode != 5 || phase != 1) {
-                                first = phase == (mode == 2 ? 1 : 0) ? 0u : side;
+                                first = phase == firstPhase ? 0u : side;
                                 count = first ? 6u : side;
                             }
                         } else {
-                            const auto run = glm::distance(eyeXZ, glm::clamp(eyeXZ, lo, hi));
+                            const auto run = distance;
                             const auto rise = std::max(0.f, localEye.y - modelBounds.min.y);
                             if (3.f * rise * rise < run * run) count = side;
                         }
@@ -267,8 +268,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const bool coarse = treeEnd > far - band;
                 if (detailed) draw(0, medium ? 1 : 0, near);
                 if (treeDistance<tree_batch::kCloseEnd && !plant.treeRoots.empty() && phase<=0) {
-                    const auto& model=plantModels.at({group.model,tree_batch::kCloseMesh});
-                    if (cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) {
+                    const auto& model=plantModel(group.model,tree_batch::kCloseMesh);
+                    if (model.mesh && cull::visible(frustum,model.instanceBounds(group).offset(uniforms.uOffset))) {
                         for (auto i=group.first;i<group.first+group.count;++i) {
                             if (!tree_batch::closeVisible(localEye,plant.treeRoots[i],phase)) continue;
                             const auto n=model.mesh->count();

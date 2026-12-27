@@ -171,7 +171,7 @@ SDL_Window* openWindow(const Options& opt, Teardown& teardown) {
     graphics = std::make_unique<Graphics>();
     graphics->context = std::move(context);
     graphics->renderScale = opt.renderScale;
-    graphics->uncapped = !opt.hillStage.empty() || !opt.treeStage.empty() || opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
+    graphics->uncapped = opt.profileView || !opt.hillStage.empty() || !opt.treeStage.empty() || opt.flyover || opt.streetBenchmark || (opt.play && opt.frames > 0);
     SDL_PumpEvents();
     resize(teardown.window);
     if (opt.streetBenchmark || opt.frames > 0) {

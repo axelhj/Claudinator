@@ -160,9 +160,8 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
                 const bool small = gen::smallProp(group.model) || gen::shrub(group.model);
                 const int levels = tree ? gen::kPlantLods : small ? 2 : lod+1;
                 for (int detail = tree || small ? 0 : lod; detail < levels; ++detail) {
-                    const auto modelKey = std::pair(group.model, detail);
-                    if (!b.plantModels.contains(modelKey)) b.loadPlant(group.model,detail);
-                    const auto& model = b.plantModels.at(modelKey);
+                    const auto& model = b.plantModel(group.model,detail);
+                    if (!model.mesh) b.loadPlant(group.model,detail);
                     if (!model.mesh->count()) continue;
                     const auto bounds = model.instanceBounds(group);
                     plantBounds.min = glm::min(plantBounds.min, bounds.min);
@@ -181,17 +180,16 @@ void Renderer::stream(std::size_t budget, double now, glm::dvec2) {
 }
 
 void Renderer::Backend::loadPlant(gen::Model model, int detail) {
-    const auto modelKey = std::pair(model,detail);
     std::vector<Vertex> extra;
     const auto mesh = pack::indexedCell(gen::plantMesh(model, detail, treeLook,
         gen::hasImpostor(model) && detail==0 && !(debugOff & kNoTreeClose) ? &extra : nullptr));
     if (!extra.empty()) {
         const auto close=pack::indexedCell(extra);
-        plantModels.insert_or_assign(std::pair(model,tree_batch::kCloseMesh), Backend::PlantModel{
-            vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)});
+        plantModel(model,tree_batch::kCloseMesh) = {
+            vk::PackedMesh::create(appGraphicsContext(),close),cull::bounds(close.vertices)};
     }
-    plantModels.insert_or_assign(modelKey, Backend::PlantModel{
-        vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)});
+    plantModel(model,detail) = {
+        vk::PackedMesh::create(appGraphicsContext(), mesh), cull::bounds(mesh.vertices)};
 }
 
 void Renderer::setSeason(gen::TreeSeason season) {
@@ -202,7 +200,7 @@ void Renderer::setSeason(gen::TreeSeason season) {
     b.bakeTrees(appShaderLoader(b.shaderDir));
     b.shadowSamples = {};
     // Keep roots, batches and streamed cells. Detail zero also replaces the close mesh.
-    for (const auto& [key, mesh] : b.plantModels)
-        if (gen::hasImpostor(key.first) && key.second != tree_batch::kCloseMesh)
-            b.loadPlant(key.first,key.second);
+    for (int i=0;i<gen::kFirstBush;++i)
+        for (int lod=0;lod<gen::kPlantLods;++lod)
+            if (b.plantModel(gen::Model(i),lod).mesh) b.loadPlant(gen::Model(i),lod);
 }

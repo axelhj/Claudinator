@@ -382,8 +382,9 @@ void Renderer::Backend::drawShadows(VkCommandBuffer commands,
                     const auto eye = localEye - uniforms.uOffset;
                     const float distance = glm::distance(eye, glm::clamp(eye, group.lo, group.hi));
                     if (small && distance > (gen::shrub(group.model) ? 210.f : 125.f)) continue;
-                    const int lod = gen::hasImpostor(group.model) || (small && distance > 64.f) ? 1 : cell.lod;
-                    const auto& model = plantModels.at({group.model, lod});
+                    const int ordinary = small ? std::min(cell.lod,1) : cell.lod;
+                    const int lod = gen::hasImpostor(group.model) || (small && distance > 64.f) ? 1 : ordinary;
+                    const auto& model = plantModel(group.model, lod);
                     const auto& mesh = *model.mesh;
                     if (!mesh.count() || !cull::visible(frustum, model.instanceBounds(group).offset(uniforms.uOffset)))
                         continue;

@@ -185,7 +185,11 @@ struct Renderer::Backend {
         cull::Aabb bounds;
         cull::Aabb instanceBounds(const gen::InstanceGroup& group, glm::vec2 bend = {}) const;
     };
-    std::map<std::pair<gen::Model, int>, PlantModel> plantModels;
+    // Dense model IDs, with one extra slot for the additive close mesh at -1.
+    std::array<std::array<PlantModel,gen::kPlantLods+1>,gen::kModelCount> plantModels;
+    PlantModel& plantModel(gen::Model model,int lod) {
+        return plantModels.at(std::size_t(model)).at(std::size_t(lod+1));
+    }
     std::map<std::tuple<gen::Model, bool, bool, bool>, std::array<std::unique_ptr<vk::PackedMesh>, 5>> carModels;
     std::map<std::pair<gen::Craft, bool>, std::vector<std::unique_ptr<vk::PackedMesh>>> aircraftModels;
     std::array<std::unique_ptr<vk::PackedMesh>, 4> trainModels;
