@@ -17,12 +17,14 @@ struct Shape {
     float roof;
     float tumble = 0.12f;                                                            
     float endRound = 0.38f;                                         
+    bool midEngine = false;
     bool rearGlass = true;                                                        
                                                                                                 
     float boxFrom = 0.0f, boxTo = 0.0f, boxBottom = 0.0f, boxTop = 0.0f, boxWiden = 0.0f;
     bool box() const { return boxTo > boxFrom; }
 };
 Shape shapeOf(Model m);
+std::vector<Vertex> preview(Model model, int option);
 
 inline const Surface kPaint{Material::CarPaint}, kGlass{Material::Glass, {0.5f, 0.55f, 0.6f}};
                                                                  

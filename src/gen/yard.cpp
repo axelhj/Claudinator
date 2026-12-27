@@ -141,7 +141,7 @@ void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell,
             gateX = glm::dot(delta,glm::vec2(plot.right()));
         }
         glm::vec2 drive(0);
-        if (b != buildings.end() && b->drive.width>0)
+        if (b != buildings.end() && b->drive.width>0 && !b->worksParking())
             drive = {gateX + b->drive.gate.x-b->walk.gate.x,b->drive.mouth+.40f};
         addPlotFences(m, plan, cell, plot, lod, panels, gateX, drive);
     }

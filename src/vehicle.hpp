@@ -37,6 +37,13 @@ inline float keyPrecision(float speed) {
 inline float keyGain(float speed, bool held) {
     return held ? 1.0f : glm::mix(1.0f, kLightSteer, keyPrecision(speed));
 }
+inline constexpr float kV8PeakRpm = 7500.f;
+inline constexpr float kV8PeakTorqueAtPower = 500.f*745.699872f*60.f/(6.283185307f*kV8PeakRpm);
+inline float wingLoad(float forwardSpeed) {
+    // Effective negative lift area of the floor, splitter and rear wing.
+    const float speed = std::clamp(forwardSpeed,0.f,100.f);
+    return .5f*1.225f*1.05f*speed*speed;
+}
 inline float resistanceForce(const gen::CarSpec& spec, float speed, bool grounded) {
     const float v = std::abs(speed);
     return .5f * 1.225f * spec.dragArea * v * v +

@@ -104,7 +104,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
     m.move(engine_, front);
     m.move(squeal_, v->position());
-    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load());
+    as<audio::Engine>(m, engine_)->set(v->rpm(), v->load(), v->spec().model==gen::Model::Saetta);
                                                             
     const glm::vec2 vel(v->velocity().x, v->velocity().z), fwd = glm::normalize(glm::vec2(b[2].x, b[2].z) + glm::vec2(0.0f, 1e-6f));
     const float across = glm::length(vel - fwd * glm::dot(vel, fwd));

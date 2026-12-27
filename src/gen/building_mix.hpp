@@ -26,6 +26,8 @@ inline Footprint buildingLot(BuildingType t, Footprint plot, Rng& r) {
     }
     if (t == BuildingType::Warehouse) {
 
+        // Preserve the loading hall depth and reserve a forecourt on deeper sites.
+        if (size.x>=18.f && size.y>=29.f && set>4.1f) set=10.6f;
         set = std::min(set, std::max(0.f, size.y - 20.f));
         fd = std::max(fd, 20.f / size.y);
     }

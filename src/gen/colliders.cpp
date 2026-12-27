@@ -1,4 +1,5 @@
 #include "gen/colliders.hpp"
+#include "gen/works.hpp"
 
 #include "gen/square.hpp"
 #include "gen/trails.hpp"
@@ -152,6 +153,11 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
         }
     for (const auto& p : buildings) if (p.patio.present())
         for (const auto& b : patioBoxes(p)) c.boxes.push_back(placeBox(p,b.min,b.max));
+    for (const auto& p : buildings) if (p.gatehouse()) {
+        auto base=gatehouseBase(plan,cell,p);
+        base.y-=p.base;
+        c.boxes.push_back(placeBox(p,base-glm::vec3(1.2f,.45f,1.35f),base+glm::vec3(1.2f,2.77f,1.35f)));
+    }
     airfieldBoxes(c.boxes, plan, cell);
     harbourColliders(c, plan);
     parkingColliders(c, plan);

@@ -123,13 +123,13 @@ void Engine::render(float* out, int n) {
     for (int i = 0; i < n; ++i) {
         rpmNow_ += (rpm_ - rpmNow_) * 0.0004f;
         loadNow_ += (load_ - loadNow_) * 0.0004f;
-        const double f = rpmNow_ / 60.0 * 2.0 * detune_;                                       
+        const double f = rpmNow_ / 60.0 * (v8_ ? 4.0 : 2.0) * detune_;
         phase_ += kTwoPi * f * kDt;
         if (phase_ > kTwoPi * 2.0) phase_ -= kTwoPi * 2.0;
         const double p = phase_;
                                                                                   
         const float s = float(std::sin(p) + 0.6 * std::sin(2.0 * p) + 0.35 * std::sin(3.0 * p) +
-                              (0.3 + 0.35 * loadNow_) * std::sin(0.5 * p));
+                              (v8_ ? .72 + .52*loadNow_ : .3 + .35*loadNow_) * std::sin(.5*p));
         const float bright = 250.0f + 1400.0f * loadNow_ + rpmNow_ * 0.15f;
         out[i] = std::clamp(low_(s, bright) * (0.22f + 0.3f * loadNow_), -1.0f, 1.0f);
     }

@@ -369,3 +369,30 @@ TEST_CASE("narrow lots keep the footpath and drive separate or omit the bay") {
     CHECK(home.drive.gate.x-home.drive.width > -7.8f);
     CHECK(home.drive.start.x+home.drive.width < -4.3f);
 }
+
+TEST_CASE("warehouse forecourts keep a clear gate and cross aisle") {
+    const auto& plan=plan42();
+    int sites=0,pads=0,huts=0,bays=0;
+    for (const auto& plot : plan.plots()) {
+        if (plot.zone!=grid::Zone::Industrial) continue;
+        const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
+        for (const auto& b : gen::planCell(plan,cell)) {
+            if (b.plot!=int(&plot-plan.plots().data()) || b.fuel || b.type!=gen::BuildingType::Warehouse) continue;
+            ++sites;
+            if (!b.worksParking()) continue;
+            ++pads;
+            huts+=b.gatehouse();
+            CHECK(b.driveSurface()==Material::Asphalt);
+            gen::worksBays(b,[&](float x,float z,float,bool) {
+                ++bays;
+                CHECK(std::abs(x)+1.5f<plot.size.x*.5);
+                CHECK(std::abs(x)-1.5f>4.f);
+                CHECK(z-3.15f-b.footprint.max.y>=5.f);
+                CHECK_FALSE((b.gatehouse() && x>0 && x<8.f));
+            });
+        }
+    }
+    MESSAGE(sites << " industrial halls, " << pads << " parking courts, " << huts << " huts, " << bays << " bays");
+    CHECK(pads>0);
+    CHECK(huts>0);
+}

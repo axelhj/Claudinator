@@ -1,5 +1,6 @@
 #include "junction.hpp"
 #include "gen/parking.hpp"
+#include "gen/works.hpp"
 
 #include "gen/car.hpp"
 #include "gen/parking_lots.hpp"
@@ -14,10 +15,11 @@
 
 namespace gen {
 
-Model pickModel(Rng& r, bool work) {
+Model pickModel(Rng& r, bool work, float supercarShare) {
     const float u = r.uniform();
     if (work) return u < .29f ? Model::Van : u < .53f ? Model::BoxVan : u < .77f ? Model::Pickup :
                      u < .9f ? Model::Suv : Model::Estate;
+    if (u < supercarShare) return Model::Saetta;
     return u < .24f ? Model::Sedan : u < .39f ? Model::Hatchback : u < .54f ? Model::Coupe :
            u < .67f ? Model::Estate : u < .82f ? Model::Suv : u < .89f ? Model::Executive :
            u < .94f ? Model::Pickup : u < .98f ? Model::Van : Model::BoxVan;
@@ -27,6 +29,11 @@ glm::vec3 pickPaint(Rng& r, Model m) {
     static constexpr glm::vec3 kVivid[] = {                    
         {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
         {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
+    if (m == Model::Saetta) {
+        constexpr glm::vec3 lacquer[] = {{.82f,.028f,.014f},{.93f,.52f,.018f},{.027f,.18f,.31f},
+                                       {.055f,.064f,.078f},{.89f,.85f,.81f},{.64f,.016f,.008f}};
+        return r.pick(lacquer);
+    }
     if (m == Model::BoxVan) return r.pick(kVivid);
     static constexpr glm::vec3 kPaints[] = {
         {0.85f, 0.85f, 0.83f}, {0.85f, 0.85f, 0.83f}, {0.02f, 0.02f, 0.02f}, {0.02f, 0.02f, 0.025f},
@@ -153,24 +160,22 @@ void kerbside(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord c
 }
 
                                                                                  
-glm::dvec2 lotPoint(const Placement& p, glm::dvec2 origin, float x, float z) {
-    const glm::vec2 r(p.forward.y, -p.forward.x);
-    return origin + glm::dvec2(p.centre + r * x + p.forward * z);
-}
-
 void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoord cell,
                  const std::vector<Placement>& buildings) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto ground = [&](glm::dvec2 p) { return float(plan.island().ground(p)); };
     for (const Placement& b : buildings) {
         Rng r(rng::hash(plan.seed(), kSalt, cell.x, cell.z, std::int64_t(b.seed)));
-        const Footprint& f = b.footprint;
-        const Footprint& l = b.lot;
-        const glm::dvec2 street(b.forward);
+        const auto park=[&](Model model,glm::dvec2 p,glm::dvec2 dir) {
+            const double axle = carSpec(model).wheelbase * .5;
+            const float front = ground(p + dir*axle), rear = ground(p - dir*axle);
+            out.push_back(car(model, p, dir, (front+rear)*.5f, origin, pickPaint(r,model)));
+            out.back().pitch = float(-std::atan2(front-rear,2.*axle));
+        };
         if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
             const auto& d = b.drive;
             if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;
-            const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false);
+            const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false,estateDrive(b) ? .18f : 0.f);
             const auto half = carHalfExtents(model);
             // Reserve room behind the bumper and keep the whole car inside the fence.
             const float length = d.gate.y - d.start.y;
@@ -182,18 +187,14 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
                 std::abs(x-d.start.x)+half.x+.16f > d.width) continue;
             const auto p = origin + glm::dvec2(b.centre+at);
             const glm::dvec2 dir(b.type == BuildingType::Villa ? -d.front : d.front);
-            const double axle = carSpec(model).wheelbase * .5;
-            const float front = ground(p + dir*axle), rear = ground(p - dir*axle);
-            out.push_back(car(model, p, dir, (front+rear)*.5f, origin, pickPaint(r,model)));
-            out.back().pitch = float(-std::atan2(front-rear,2.*axle));
-        } else if (b.type == BuildingType::Warehouse && l.max.y - f.max.y >= 6.0f) {
-                                                         
-            for (float x = f.min.x + 1.5f; x + 1.5f <= f.max.x; x += 3.0f) {
-                if (!r.chance(0.45f) || std::abs(x)<4.f) continue;
-                const glm::dvec2 p = lotPoint(b, origin, x, f.max.y + 3.0f);
-                const Model m = pickModel(r, true);
-                out.push_back(car(m, p, -street, ground(p), origin, pickPaint(r, m)));
-            }
+            park(model,p,dir);
+        } else if (b.worksParking()) {
+            worksBays(b,[&](float x,float z,float,bool) {
+                if (!r.chance(.62f)) return;
+                const auto at=origin+glm::dvec2(b.centre+b.drive.right()*x+b.forward*z);
+                const auto model=pickModel(r,r.chance(.43f));
+                park(model,at,-glm::dvec2(b.forward));
+            });
         }
     }
 }

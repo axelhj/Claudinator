@@ -41,6 +41,12 @@ Profile profileAt(const Shape& s, float z, bool arches) {
     Profile p{};
     p.yt = z > s.wsBase ? lerpAt(z, s.wsBase, s.belt, half, s.nose)
          : z < s.blBase ? lerpAt(z, s.blBase, s.belt, -half, s.tail) : s.belt;
+    if (s.midEngine) {
+        const float axle=(std::abs(z)-.5f*s.wheelbase)/.536f;
+        // The shoulder must meet the bottom of the glass at belt height.
+        const float end=z>0 ? z-s.wsBase : s.blBase-z;
+        p.yt += .054f*std::exp(-axle*axle)*glm::smoothstep(-.01f,.16f,end);
+    }
     p.yt -= rounding(0.12f, d);
     p.yb = s.sill + 0.8f * rounding(0.12f, d);                           
     const float waist = std::clamp(1.0f - z * z / (0.25f * s.wheelbase * s.wheelbase), 0.0f, 1.0f);

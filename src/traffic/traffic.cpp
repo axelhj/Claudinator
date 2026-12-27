@@ -212,7 +212,8 @@ void Traffic::spawn(glm::vec3 player, const std::function<bool(glm::dvec2)>& loa
             }
         }
         const glm::dvec2 d = l.dir(s);
-        gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f));
+        const bool coast = lanes_->plan && gen::coastalTraffic(lanes_->plan->island().shore(p));
+        gen::Model model = chaser ? gen::Model::Sedan : gen::pickModel(r, r.chance(0.2f),coast ? .035f : 0.f);
         glm::vec3 paint = chaser ? glm::vec3(0.02f, 0.02f, 0.025f) : gen::pickPaint(r, model);
         if (!chaser && rng::hash(seed_, 0x7A11, std::int64_t(spawned_)) % kTaxiShare == 0)
             model = gen::Model::Taxi, paint = gen::kTaxiPaint;

@@ -66,7 +66,10 @@ struct Placement {
     Approach entry{};
     FrontWalk walk{}, drive{};
     bool fuel = false, garage = false;
+    bool worksParking() const { return type==BuildingType::Warehouse && drive.width>0; }
+    bool gatehouse() const { return worksParking() && rng::hash(seed,0xCE11)%4==0; }
     Material driveSurface() const {
+        if (worksParking()) return Material::Asphalt;
         const auto choice = rng::hash(seed, 0xD817) % 10;
         if (!garage && (drive.verge == 0.f || type == BuildingType::Barn ||
                         choice < (drive.verge > 1.8f ? 5u : 2u))) return Material::DirtTrack;

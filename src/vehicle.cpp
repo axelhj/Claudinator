@@ -103,7 +103,21 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
     controller->mEngine.mMaxTorque = spec.torqueNm;
     controller->mEngine.mMaxRPM = spec.maxRpm;
-    if (spec.broadTorque) {
+    const bool v8 = spec.model==gen::Model::Saetta;
+    if (v8) {
+        auto& curve = controller->mEngine.mNormalizedTorque;
+        curve.Clear();
+        curve.AddPoint(0.f,.44f);
+        curve.AddPoint(.40f,.81f);
+        curve.AddPoint(.675f,1.f);
+        curve.AddPoint(kV8PeakRpm/spec.maxRpm,kV8PeakTorqueAtPower/spec.torqueNm);
+        curve.AddPoint(1.f,.78f);
+        auto& box = controller->mTransmission;
+        box.mGearRatios = {3.27f,2.16f,1.65f,1.32f,1.08f,.919f,.795f};
+        box.mShiftUpRPM = 7650.f;
+        box.mShiftDownRPM = 3100.f;
+        box.mSwitchTime = .085f;
+    } else if (spec.broadTorque) {
         auto& curve = controller->mEngine.mNormalizedTorque;
         curve.Clear();
         curve.AddPoint(0.0f, .8f);
@@ -117,7 +131,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, float y
     for (int d = 0; d < 2; ++d) {
         controller->mDifferentials[std::size_t(d)].mLeftWheel = 2 * d;
         controller->mDifferentials[std::size_t(d)].mRightWheel = 2 * d + 1;
-        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = 0.5f;
+        controller->mDifferentials[std::size_t(d)].mEngineTorqueRatio = v8 ? (d ? .72f : .28f) : .5f;
     }
     vehicle.mController = controller;
     vehicle.mAntiRollBars.resize(2);
@@ -256,7 +270,8 @@ void Vehicle::afterStep() {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
     }
-    const float push = kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
+    const float push = spec_.model==gen::Model::Saetta ? wingLoad(forwardSpeed())
+        : kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
     const float fall = wheelsOnGround() == 0 ? kAirGravity * 9.81f * spec_.mass : 0.0f;
     if (fall > 0.0f) world_.bodies().AddForce(body_, JPH::Vec3(0.0f, -fall, 0.0f));
     if (push > 1.0f) world_.bodies().AddForce(body_, toJolt(cur_.rot * glm::vec3(0.0f, -push, 0.0f)));

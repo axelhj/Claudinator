@@ -1,7 +1,7 @@
 #pragma once
 #include "gen/cell.hpp"
 #include "gen/rural.hpp"
-#include "gen/terrain_drape.hpp"
+#include "gen/works.hpp"
 
 namespace gen {
 inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
@@ -29,6 +29,17 @@ inline void planWalk(Placement& p, const town::Plot& plot, glm::dvec2 origin) {
         w.width = std::max(2.f, p.footprint.size().x * .5f - .16f);
     w.mouth = w.truck ? std::min(3.55f, w.width) : w.width;
     if (p.fuel) w.mouth = w.width;
+    if (plot.zone==grid::Zone::Industrial && !p.fuel && p.type==BuildingType::Warehouse &&
+        plot.size.x>=18. && w.gate.y-p.footprint.max.y>=12.1f) {
+        auto& pad=p.drive;
+        pad.front=w.front;
+        pad.start={0,p.footprint.max.y-.03f};
+        pad.gate={0,w.gate.y-.8f};
+        pad.truck=true;
+        pad.width=pad.mouth=float(plot.size.x*.5)-.85f;
+        w.start=pad.gate;
+        w.width=w.mouth=3.55f;
+    }
     if (!industrial && !plot.civic) {
         const float bend = .34f * (w.gate.y - w.start.y);
         w.gate.x = glm::clamp(centre, w.start.x - bend, w.start.x + bend);
@@ -206,7 +217,9 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
                     });
             }
             if (!close(c)) continue;
-            drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f);
+            drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
+                     p.worksParking() ? Material::Asphalt : Material::Concrete);
+            if (p.worksParking() && !lod) paintBays(out,surface,c,p);
             if (p.drive.width>0) drawWalk(out,surface,c,p.drive,p.seed,lod,plan.island(),origin,
                                           p.garage ? p.base+.025f : 0.f,p.driveSurface());
         }

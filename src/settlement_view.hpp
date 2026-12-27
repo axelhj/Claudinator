@@ -318,10 +318,10 @@ inline View settlementView(View v, const town::Plan& plan) {
             if (plot.zone!=(loading ? grid::Zone::Industrial : grid::Zone::Residential)) continue;
             const auto cell=grid::cellAt(plot.centre.x,plot.centre.y);
             for (const auto& p : gen::planCell(plan,cell)) {
-                if (p.fuel || p.walk.truck!=loading || p.walk.width<=0 || p.walk.gate.y-p.walk.start.y<3) continue;
+                if (loading ? !p.gatehouse() : p.fuel || p.walk.truck || p.walk.width<=0 || p.walk.gate.y-p.walk.start.y<3) continue;
                 const auto c=grid::cellOrigin(cell)+glm::dvec2(p.centre);
                 const auto eye=c+glm::dvec2(p.walk.at(1)+p.walk.front*(loading ? 12.f : 7.f)+p.walk.right()*5.f);
-                return frame(eye,c,loading ? 6.f : 3.2f,loading ? 2.8f : 2.f);
+                return frame(eye,c,loading ? 11.f : 3.2f,loading ? 2.8f : 2.f);
             }
         }
         return v;

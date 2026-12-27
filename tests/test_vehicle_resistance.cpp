@@ -98,3 +98,28 @@ TEST_CASE("sedan forty percent torque boost improves highway speed with the same
     CHECK(now.top >= 160);
     CHECK(now.top < 260);
 }
+
+TEST_CASE("Saetta delivers 500 hp with speed-dependent downforce on the runway") {
+    const auto spec=gen::carSpec(gen::Model::Saetta);
+    CHECK(phys::kV8PeakTorqueAtPower*phys::kV8PeakRpm*6.283185307f/60.f/745.699872f == doctest::Approx(500.f));
+    CHECK(phys::wingLoad(0)==0);
+    CHECK(phys::wingLoad(-30)==0);
+    CHECK(phys::wingLoad(60)==doctest::Approx(4*phys::wingLoad(30)));
+    phys::World world;
+    steering_test::runway(world);
+    phys::Vehicle car(world,spec,{0,.3f,0},0);
+    vehicle_test::run(world,car,{},1);
+    float hundred=0, twoHundred=0;
+    for (int i=1;i<=450;++i) {
+        vehicle_test::run(world,car,{1},.1f);
+        const float kph=car.forwardSpeed()*3.6f;
+        if (!hundred && kph>=100.f) hundred=i*.1f;
+        if (!twoHundred && kph>=200.f) twoHundred=i*.1f;
+    }
+    MESSAGE("V8 0-100 ",hundred," s, 0-200 ",twoHundred," s, at 45 s ",car.forwardSpeed()*3.6f," km/h");
+    CHECK(hundred>0);
+    CHECK(hundred<6.f);
+    CHECK(twoHundred>hundred);
+    CHECK(car.forwardSpeed()*3.6f>250.f);
+    CHECK(car.wheelsOnGround()==4);
+}

@@ -26,6 +26,7 @@ Surface seatCloth(Model m) {
         case Model::Hatchback: return {Material::Cloth,{.13f,.19f,.26f}};
         case Model::Pickup: return {Material::Cloth,{.22f,.2f,.16f}};
         case Model::Sedan: return {Material::Cloth, {0.42f, 0.36f, 0.29f}};
+        case Model::Saetta: return {Material::Cloth,{.089f,.036f,.027f}};
         case Model::Coupe: return {Material::Cloth, {0.06f, 0.06f, 0.065f}};
         case Model::Suv: return {Material::Cloth, {0.26f, 0.26f, 0.28f}};
         default: return {Material::Cloth, {0.18f, 0.18f, 0.19f}};
@@ -79,11 +80,11 @@ Cabin cabinOf(const Shape& s) {
     c.seatTop = std::max(c.floor + cushion, std::min(s.belt - (tallCab ? .48f : .4f), s.roof - .9f));
     c.seatTop = std::max(c.seatTop, underOver(s, c.frontBack, c.frontBack + 0.5f) + (tallCab ? .13f : .16f));
     const float rearArch = -s.wheelbase * 0.5f + s.wheelR + 0.1f;                          
-    c.rear = s.rearGlass;
+    c.rear = s.rearGlass && !s.midEngine;
     c.rearFront = c.frontBack - 0.22f;
     c.rearBack = std::min(rearArch, c.rearFront - 0.15f);
     c.liningFrom = c.rear ? s.blBase : c.frontBack - 0.3f;
-    c.wheel = {c.seatX, s.belt + 0.02f, c.dash - 0.17f};
+    c.wheel = {c.seatX, std::min(s.belt+.02f,s.roof-.46f), c.dash-.17f};
     return c;
 }
 
@@ -144,7 +145,11 @@ void addInterior(MeshBuilder& m, const Shape& s, Model model, bool wheel, bool d
     m.surface = kDash;
     const float dashLow = s.belt - 0.32f;
     const float dashTop = s.belt - 0.025f;
-    const float dashFront = s.wsBase - 0.04f;
+    const float dashFront = s.wsBase;
+    if (s.midEngine) {
+        const float z=c.dash+.13f;
+        m.box({0,(c.floor+dashTop)*.5f,z},{inner-.02f,(dashTop-c.floor)*.5f,.046f});
+    }
     const float dashWidth = std::min({sectionAt(s, c.dash).halfWidth,
                                       sectionAt(s, (c.dash + dashFront) * 0.5f).halfWidth,
                                       sectionAt(s, dashFront).halfWidth}) - kInset - 0.02f;

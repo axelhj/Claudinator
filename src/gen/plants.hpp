@@ -29,7 +29,7 @@ enum class Model : std::uint8_t {
                                                                                                           
     CropStalks, CropHead,
                                                                                                   
-    Sedan, Coupe, Suv, Van, BoxVan, Hatchback, Estate, Pickup, Executive, Taxi,
+    Sedan, Coupe, Suv, Van, BoxVan, Hatchback, Estate, Pickup, Executive, Taxi, Saetta,
                                                                                                 
     Bench, Mailbox, Hydrant, Bin, Cabinet, Pallet, Barrels, Bales, Trough, Timber, Planter, Transit, Lantern, Chevron,
     Count
