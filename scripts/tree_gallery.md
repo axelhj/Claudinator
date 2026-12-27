@@ -17,3 +17,33 @@ The generator issues T2 ballots for these paired orbits. The decoder also accept
 The result key stores one choice per tree and detail level, the active angle at voting and an optional reason. Decode it with `python3 scripts/tree_gallery.py --decode "$KEY"`. Match the printed album ID to the footer of the saved gallery. The image checksum identifies a set of pictures independently of timing noise. Nothing uploads votes or changes game settings.
 
 Keep the camera, stage dimensions, device and grove layout fixed. Run with the machine idle. Compare multiple runs before drawing conclusions about small timing changes. Use the live street benchmark and flyover to check whole-game performance. The gallery documents which draws each counter includes.
+
+## Age, seasons and ground shading
+
+The game accepts `--tree-age young|mature|old` and `--tree-season spring|summer|autumn|winter`. Defaults are mature and summer. The selection applies to the whole renderer at launch, including the baked views. Tree placement and collisions retain the original layout. Seasons affect tree foliage and distant canopy, with no calendar or weather changes.
+
+Use a new report directory for each round. The reference build for the shadow study is 58437a9c. Set `OLD` and `NEW` to the respective executables with their matching shaders. The following commands capture a complete T3 album on macOS.
+
+```bash
+D=docs/trial-03
+mkdir -p "$D"
+for age in young old; do
+  "$NEW" --tree-stage "$D/$age" --tree-study portraits --tree-age "$age"
+done
+for season in summer spring autumn winter; do
+  "$NEW" --tree-stage "$D/$season" --tree-study portraits --tree-season "$season"
+done
+for version in before after; do
+  game="$OLD"
+  if [[ "$version" = after ]]; then game="$NEW"; fi
+  "$game" --tree-stage "$D/$version" --tree-study shadows
+  "$game" --seed 42 --view ridge-country --off cloud-shadows --shot "$D/ridge-$version.png"
+  "$game" --seed 42 --view country-lane --flyover --shot "$D/flight-$version.png" > "$D/flight-$version.txt"
+done
+"$NEW" --seed 42 --short-draw-distance --view forest-flight --off cloud-shadows,forest-shade --shot "$D/alt-off.png"
+"$NEW" --seed 42 --short-draw-distance --view forest-flight --off cloud-shadows --shot "$D/alt-on.png"
+"$NEW" --seed 42 --street-benchmark --shot "$D/street.png" > "$D/street.txt"
+python3 -B scripts/tree_seasons.py --root "$D"
+```
+
+Open `index.html`. Use Ground shadows and Play approach for the staged 3.9 km to 160 m sequence. The lens changes to keep the grove in frame. The timing runs use a fixed lens and a separate 1,024-tree grove. The last comparison isolates the terrain shading with shorter draw distance. Decode a T3 key with `python3 -B scripts/tree_seasons.py --decode "$KEY"`. Earlier rounds keep their original decoder.

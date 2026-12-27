@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree trials · Age, seasons and light</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:#192f27;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(1210px,95%);margin:auto}header,.row,.tools,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.tools{justify-content:space-between}header{padding:16px 0;border-bottom:1px solid #c5ccbe}
+.brand b{display:inline-block;background:#174937;color:white;border-radius:10px;padding:8px 11px;margin-right:10px;font-size:15px}
+.brand,.small,th{font:600 11px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.55px}
+a{color:#205d47;text-underline-offset:4px}nav{gap:20px}nav a{text-decoration:none;font-weight:600}
+button,input,select{font:inherit;color:inherit;padding:8px 12px;border:1px solid #b8c5b7;border-radius:9px;background:#fffef9;cursor:pointer}
+button:hover,select:hover{border-color:#174937;background:#e6eddf}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c0792f}
+button[aria-pressed=true],.solid{background:#164a35;color:white;border-color:#164a35}
+.solid:hover,button[aria-pressed=true]:hover{background:#24644b}
+h1,h2,h3,p{margin:0}h1,h2{font:normal clamp(27px,3vw,42px)/1.16 Georgia,serif;letter-spacing:-.7px}
+h2{font-size:30px;margin-bottom:12px}h3{font-size:17px;margin:12px 0 5px}
+section{padding:22px 0;border-bottom:1px solid #c5ccbe}
+p{margin:8px 0;max-width:90ch}.muted{color:#53665d;font-size:14px}
+#progress{width:128px;accent-color:#28794d}.tag{border-radius:8px;background:#e8e2cf;color:#644423;padding:6px 11px}
+#tabs{margin:14px 0}#tabs button{flex:1;white-space:nowrap}#tabs button:last-child{flex:1.6}
+#photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px auto;max-width:min(100%,108vh)}
+#photos.wide{max-width:100%}figure{margin:0;position:relative;min-width:0}img{display:block;width:100%;height:auto;border-radius:13px}
+figure b{position:absolute;top:10px;left:10px;background:#fffcf2;padding:5px 13px;border-radius:7px;box-shadow:0 1px 5px #1112}
+figcaption{padding:5px 0;font:13px/1.5 ui-monospace,monospace;text-align:center}
+#votes{justify-content:center}#votes button{min-width:78px;font-weight:600}#votes .pick{min-width:124px}
+#help{text-align:center;margin:10px auto 0}#tip{background:#e8eddf;border-radius:12px;padding:14px;margin:14px 0}
+#tip p{margin:3px 0}#ballot{padding:20px;border-radius:14px;background:#e0e9da;margin:20px 0}
+#key{flex:1;min-width:14em;font:13px ui-monospace,monospace}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.card{text-align:left;padding:8px;min-width:0}.card img{width:50%;display:inline-block;vertical-align:middle;border-radius:5px}
+.card span{display:block;padding:7px 3px 1px;font-weight:550}.card em{float:right;color:#18714d}
+.card.current{outline:2px solid #24644b}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #d5dad0;padding:9px 7px;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{font-size:10px;letter-spacing:1px}tr:nth-child(even){background:#ebeee6}footer{padding:24px 0 54px}
+#stats{overflow-x:auto}#street{max-width:800px}#sub{margin-top:12px}
+[hidden]{display:none!important}input[type=checkbox]{accent-color:#164a35}
+@media(max-width:770px){#grid{grid-template-columns:1fr 1fr}.row,.tools,#photos{gap:6px}button,select{font-size:13px;padding:7px}figure b{font-size:12px;top:5px;left:5px;padding:4px}figcaption{font-size:11px}#votes .pick{min-width:95px}}
+</style>
+<main>
+<header><div class="brand"><b>♧</b>Tree trials &nbsp; / &nbsp; Round 03</div>
+<nav><a href="#gallery">Gallery</a><a href="#bench">Shadow cost</a><a href="#ballot">Result key</a></nav>
+<div class="row"><progress id="progress"></progress><span id="score"></span></div></header>
+<div id="tabs" class="row"></div>
+<section id="compare" style="padding-top:2px">
+<div class="tools"><div class="row"><h1 id="title"></h1><span class="tag" id="tag"></span></div>
+<div class="row"><button id="prev" aria-label="Previous pair">←</button><span id="number" class="small"></span>
+<button id="next" aria-label="Next pair">→</button><button id="pending">Next unvoted</button></div></div>
+<div class="tools" id="sub"><div class="row" id="levels"></div><div class="row" id="angles"></div>
+<label><input type="checkbox" id="reveal"> Reveal both versions</label></div>
+<div id="approach" class="row" hidden style="margin-top:10px">
+<button id="play">Play approach</button><span class="muted">11 fixed-size views · 3,900 to 160 m · The lens changes to keep the grove in frame.</span></div>
+<div id="photos"></div>
+<div class="row" id="votes"><button class="pick">Prefer A</button><button class="pick">Prefer B</button><button>Both</button><button>Neither</button>
+<select id="issue" aria-label="Optional feedback"></select><button>Clear vote</button></div>
+<p class="muted" id="help">A / B / T / N to vote · ← / → for pair · Select a picture for full size</p>
+<div id="tip"></div>
+</section>
+<section id="ballot">
+<div class="tools"><h2>Your result key</h2><span id="saved"></span></div>
+<p>Vote on as many pairs as you like. Copy the key and paste it into chat. It records the active view and optional reason for each vote. Nothing is uploaded.</p>
+<div class="row"><input aria-label="Result key" readonly id="key"><button class="solid" id="copy">Copy result key</button><span id="copied" role="status"></span></div>
+</section>
+<section id="gallery">
+<div class="tools"><h2 id="heading"></h2><div class="row"><select id="group" aria-label="Collection"></select><label><input id="filter" type="checkbox"> Unvoted only</label></div></div>
+<p>Each tree appears opposite its current mature summer form. All nine views share one vote per comparison. Use the same camera to check the height, fork structure and crown through all three levels of detail. A and B keep their positions as you change angles.</p>
+<div id="grid"></div>
+</section>
+<section id="bench">
+<h2>How much does the soft shadow cost?</h2>
+<p id="device"></p>
+<p>These figures measure the change in GPU time when enabling the soft ground shadows on 1,024 trees. Each of four trials compares the median alpha pass time of 16 frames with shadows on against 16 with them off. The order alternates. The first six frames of each block are warmup. Directional shadows stay enabled in both cases.</p>
+<div id="stats"><table><thead><tr><th>Range</th><th>Version</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Trial 4</th><th>Median ms</th></tr></thead><tbody id="times"></tbody></table></div>
+<p>The timings include any extra alpha layer work. Noise can exceed a small difference. A negative delta is inconclusive. The new individual footprints fade out between 1.8 and 2.8 km at full draw distance, so 3.3 km is a noise check. The separate terrain shading uses forest density and existing texture samples. Its cost is outside this floor test.</p>
+<a href="before/shadow.csv">Previous samples</a> · <a href="after/shadow.csv">New samples</a>
+<h3>In the game</h3>
+<p>Seed 42. A countryside flight at 125 m above ground and a separate downtown drive with pedestrians and traffic. Streaming and automatic draw distance vary between runs. The flight captures use 1424 × 801 and 1427 × 803 pixels. The distant forest comparison uses half draw distance to bring the terrain transition into view.</p>
+<div id="logs"></div>
+<a id="street" href="street.png" target="_blank"><img loading="lazy" src="street.png" alt="Downtown benchmark"></a>
+<h3>Reading the tree counts</h3>
+<p id="counts"></p><div id="files" class="row"></div>
+</section>
+<footer id="footer"></footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en-US");
+const groups=["Young","Old","Spring","Autumn","Winter","Ground shadows"];
+const total=data.names.length*5+data.scenes.length,store="tree-votes-"+data.version;
+let votes=Array(total).fill(null),notes=Array(total).fill(0),idx=0,lod=0,angle=0,frame=0;
+const group=i=>Math.floor(i/13),item=i=>i%13,shadow=i=>group(i)===5;
+const which=i=>shadow(i)&&item(i)<3?0:(Math.floor(i/3)+Math.floor(i/7)+i)%2;
+const side=(i,n)=>n<2?n^which(i):n;
+const title=i=>shadow(i)?data.scenes[item(i)][0]:data.names[item(i)];
+const pose=()=>shadow(idx)?frame:lod*3+angle;
+const degrees=(i,p)=>shadow(i)?(item(i)<3?data.scenes[item(i)][1][p]+" m":title(i)):data.levels[Math.floor(p/3)]+" · "+data.angles[p%3];
+function options(box,labels,selected,change){
+ box.replaceChildren();
+ labels.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s;
+ b.setAttribute("aria-pressed",i===selected);b.onclick=()=>change(i);box.append(b)});
+}
+function sources(i,p){
+ if(shadow(i))return data.scenes[item(i)][2][p].map(x=>[x]);
+ return ["summer",data.variants[group(i)]].map(run=>data.photos[run][item(i)+"-"+Math.floor(p/3)+"-"+p%3]);
+}
+function comparison(i){
+ if(!shadow(i))return ["Mature summer",groups[group(i)]];
+ return item(i)===5?["Terrain shade off","Terrain shade on"]:["Previous","New"];
+}
+const notesFor=[
+ "Check how much daylight you can see between the thinner forks and through the smaller crown.",
+ "Look for a heavy trunk, a less even crown and evidence of lost branches. Palms bend more and retain older, hanging fronds.",
+ "Look for new growth at the tips. Deciduous canopies are still filling in.",
+ "Deciduous trees change in patches. Live oaks, palms and pines keep their leaves and show a smaller change.",
+ "Deciduous trees show bare shoots. Pines retain their needles and carry patches of frost. Live oaks and palms stay evergreen."
+];
+const shadowTips=[
+ "Step through 270, 296 and 320 m. Watch whether the ground brightens abruptly when mapped shadows end. This is camera depth, so trees in the back row cross the boundary first.",
+ "Look for soft shade below the crown and a darker patch where the trunk meets the ground. Each circle fades with horizontal Euclidean distance.",
+ "The plain floor isolates individual shadows. The new version hands off to forest density by 2.8 km. This floor has no forest coverage. Check Distant forest to see that part of the transition.",
+ "Check how the shadow sits on the slope as the trees recede. Cloud shadows are disabled.",
+ "Watch the clearing near the foot of the mountains. The camera follows the same route, but streaming can change the number of visible plants.",
+ "Only the extra shade from forest density changes in these terrain views. Look for overly bright clearings or dark patches where individual trees end."
+];
+let timer=null;
+function pause(){clearInterval(timer);timer=null;$("play").textContent="Play approach"}
+$("play").onclick=()=>{
+ if(timer!==null)return pause();
+ const steps=[];
+ for(let i=67;i>=65;i--)for(let p=data.scenes[item(i)][1].length-1;p>=0;p--)steps.push([i,p]);
+ let k=0;
+ function tick(){
+  [idx,frame]=steps[k++];
+  show();shelf();
+  if(k===steps.length)pause();
+ }
+ $("play").textContent="Pause";tick();timer=setInterval(tick,620);
+};
+function show(){
+ const g=group(idx),n=item(idx),air=shadow(idx),open=votes[idx]!==null||$("reveal").checked;
+ $("approach").hidden=!air||n>=3;
+ $("title").textContent=title(idx);
+ $("tag").textContent=groups[g];
+ $("number").textContent=(idx+1)+" / "+total;
+ options($("tabs"),groups,g,k=>go(13*k+(air||k===5?0:n)));
+ if(air){
+  options($("levels"),data.scenes.map(x=>x[0]),n,i=>go(65+i));
+  options($("angles"),n<3?data.scenes[n][1].map(x=>x+" m"):[],frame,i=>{pause();frame=i;show()});
+ }else{
+  options($("levels"),data.levels,lod,i=>{lod=i;show()});
+  options($("angles"),data.angles,angle,i=>{angle=i;show()});
+ }
+ const p=pose(),frames=sources(idx,p);
+ $("photos").classList.toggle("wide",air&&n>=3);
+ $("photos").innerHTML=[0,1].map(k=>{
+  const id=side(idx,k),[file,tri,count]=frames[id];
+  const cap=air||!open?"":"<figcaption>"+fmt(tri)+" triangles · "+(count<0?"unavailable":fmt(count)+" "+data.counter)+"</figcaption>";
+  return '<figure><a target="_blank" rel="noopener" href="'+file+'"><img src="'+file+'" alt="'+title(idx)+' '+"AB"[k]+'"></a><b>'+"AB"[k]+(open?" · "+comparison(idx)[id]:"")+"</b>"+cap+"</figure>";
+ }).join("");
+ [...$("votes").querySelectorAll("button")].forEach((b,k)=>b.setAttribute("aria-pressed",votes[idx]!==null&&votes[idx]%4===side(idx,k)));
+ $("issue").value=notes[idx];
+ let hint=air?shadowTips[n]:notesFor[g];
+ let more=frames[2]?'<p><a target="_blank" href="'+frames[2]+'">Inspect this distance without the simulated shadow</a></p>':"";
+ if(votes[idx]!==null)more+='<p class="muted">Voted from '+degrees(idx,Math.floor(votes[idx]/4))+'</p>';
+ $("tip").innerHTML="<p>"+hint+"</p>"+more;
+}
+function shelf(){
+ const g=+$("group").value;
+ $("heading").textContent=groups[g]+" comparisons";
+ $("grid").replaceChildren();
+ for(let i=13*g;i<Math.min(13*g+13,total);i++){
+  if($("filter").checked&&votes[i]!==null)continue;
+  const b=document.createElement("button"),frames=sources(i,0);
+  b.className="card"+(i===idx?" current":"");
+  b.innerHTML=[0,1].map(s=>'<img alt="" loading="lazy" src="'+frames[side(i,s)][0]+'">').join("")+
+     "<span>"+(votes[i]!==null?"<em>✓</em>":"")+title(i)+"</span>";
+  b.onclick=()=>go(i);$("grid").append(b);
+ }
+ if(!$("grid").childElementCount)$("grid").textContent="Every pair in this group has a vote.";
+}
+function save(){
+ const count=votes.filter(x=>x!==null).length;
+ $("progress").max=total;$("progress").value=count;$("score").textContent=count+" / "+total+" voted";
+ $("key").value=data.version+"."+votes.map(x=>x===null?"-":data.symbols[x]).join("")+"."+notes.map(x=>data.symbols[x]).join("");
+ $("copied").textContent="";
+ try{localStorage.setItem(store,JSON.stringify({votes,notes}));$("saved").textContent="Saved in this browser"}
+ catch{$("saved").textContent="Storage unavailable · Copy your key before closing"}
+}
+function restore(){
+ try{
+  const x=JSON.parse(localStorage.getItem(store));
+  if(x&&x.votes.length===total&&x.notes.length===total){
+   votes=x.votes;notes=x.notes;idx=Math.max(0,votes.indexOf(null));
+  }
+ }catch{}
+}
+function go(i){
+ pause();
+ idx=(i+total)%total;
+ frame=0;
+ if(votes[idx]!==null){
+  const p=Math.floor(votes[idx]/4);
+  if(shadow(idx))frame=p;else{lod=Math.floor(p/3);angle=p%3}
+ }
+ $("group").value=group(idx);show();shelf();
+ if($("tabs").getBoundingClientRect().top<0)$("tabs").scrollIntoView();
+}
+function choose(k){
+ pause();
+ votes[idx]=k===4?null:pose()*4+side(idx,k);
+ if(k===4)notes[idx]=0;
+ show();shelf();save();
+}
+$("pending").onclick=()=>{for(let k=1;k<=total;k++)if(votes[(idx+k)%total]===null)return go(idx+k);$("ballot").scrollIntoView()};
+$("prev").onclick=()=>go(idx-1);$("next").onclick=()=>go(idx+1);
+$("reveal").onchange=show;
+groups.forEach((s,i)=>$("group").add(new Option(s,i)));
+$("group").onchange=$("filter").onchange=shelf;
+data.reasons.forEach((s,i)=>$("issue").add(new Option(s||"Reason (optional)",i)));
+$("issue").onchange=()=>{notes[idx]=+$("issue").value;save()};
+[...$("votes").querySelectorAll("button")].forEach((b,k)=>b.onclick=()=>choose(k));
+$("copy").onclick=async()=>{
+ const input=$("key");input.focus();input.select();
+ try{await navigator.clipboard.writeText(input.value);$("copied").textContent="Copied"}
+ catch{$("copied").textContent=document.execCommand("copy")?"Copied":"Selected · Press ⌘C or Ctrl+C"}
+};
+document.addEventListener("keydown",e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$("compare").getBoundingClientRect().bottom<0)return;
+ const key=e.key.toLowerCase(),k="abtn".indexOf(key);
+ if(k>=0)choose(k);else if(key==="arrowleft"||key==="arrowright")go(idx+(key==="arrowleft"?-1:1));else return;
+ e.preventDefault();
+});
+$("device").textContent=data.device.join(" · ")+" · Release Vulkan · GPU timestamps · 46° field of view";
+$("times").innerHTML=Object.keys(data.timing[0]).map(d=>data.timing.map((run,i)=>{
+ const [median,...delta]=run[d];
+ return "<tr>"+[d+" m",i?"New":"Previous",...delta.map(x=>x.toFixed(3)),median.toFixed(3)].map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+}).join("")).join("");
+$("logs").innerHTML=Object.entries(data.logs).map(([name,value])=>'<p><a href="'+name+'.txt">'+name.replace("-"," ")+"</a> · "+value+"</p>").join("");
+$("counts").textContent="Portrait counts cover the opaque vegetation draw, excluding the floor, shadow maps and soft shadow quad. "+
+ (data.counter==="samples"?"This GPU exposes samples passing the depth test, including overdraw that passed at the time. Rejected fragments and total shader invocations are unavailable.":"The pipeline counter reports fragment shader invocations.");
+$("files").innerHTML=Object.keys(data.photos).map(x=>'<a href="'+x+'/metrics.csv">'+x+' CSV</a>').join("");
+$("footer").textContent=data.version+" · 702 tree portraits · In-engine captures · Local voting";
+restore();save();
+const jump=Number(new URLSearchParams(location.search).get("pair"));
+go(Number.isInteger(jump)&&jump>=1&&jump<=total?jump-1:idx);
+</script>
+</html>
