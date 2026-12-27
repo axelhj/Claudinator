@@ -239,6 +239,8 @@ inline View settlementView(View v, const town::Plan& plan) {
     if (name=="port-city") for (const auto& h : plan.harbours()) {
         if (glm::length(h.shore)>900000.) return frame(h.at(590.,870.),h.at(0.,-2100.),330.f,8.f);
     }
+    if (name=="airport-gate" || name=="base-gate") for (const auto& a : plan.airfields())
+        if (name=="base-gate" ? a.military : town::largeAirport(a)) return frame(a.at(58.,a.apronTo()+19.),a.at(64.,a.apronTo()+8.),2.1f,1.8f);
     if (name=="port-terminal") for (const auto& a : plan.airfields()) {
         if (a.length>=3000.) return frame(a.at(58.,-14.),a.at(-14.,122.),32.f,7.f);
     }

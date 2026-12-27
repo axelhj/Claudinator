@@ -96,7 +96,7 @@ inline views::View regionalView(const Game& game, const views::View& view) {
         return views::equipmentView(view, game.play.weaponTables().front(), game.world.island());
     if (name=="villa-lawn" || name=="pool" || name=="patio" || name=="terrace" || name.starts_with("costa") ||
         name=="bench" || name.starts_with("landmark") || name=="estate" || name=="grand-estate" || name=="grand-hall" ||
-        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
+        name.starts_with("auto-") || name.starts_with("port-") || name=="distant-town" || name=="distant-airport" || name=="hillside" || name=="hillside-road" || name=="hillside-far" || name=="fuel" || name=="parcels" || name=="loading-yard" || name=="front-walk" || name=="waterfront" || name=="outer-suburb" || name=="airport-gate" || name=="base-gate" || name=="airport-city" || name=="inland-city" || name=="inland-suburb")
         return views::settlementView(view,game.world.plan());
     if (name == "intercity-road" || name == "intercity-air") return views::intercityRoad(view, game.world.plan(), name == "intercity-air");
     if (name == "country-lane" || name == "forest-flight" || name == "county-village") return views::countryLane(view, game.world.plan());

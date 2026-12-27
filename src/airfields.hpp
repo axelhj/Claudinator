@@ -56,6 +56,10 @@ struct Airfield {
                                                                                           
                                          
                               
+inline bool largeAirport(const Airfield& field) {
+    return !field.military && field.length > kStripLength;
+}
+
 std::vector<Airfield> placeAirfields(terrain::Island& island, const std::vector<Neighbourhood>& hoods,
                                      const std::vector<Town>& towns);
 std::vector<Airfield> placeContinentalAirfields(terrain::Island& island, grid::Bounds bounds, bool scatteredIslands = false);

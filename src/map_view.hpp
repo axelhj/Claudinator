@@ -183,7 +183,7 @@ public:
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
-            airportMarker(dl, p);
+            airportMarker(dl, p, town::largeAirport(airfields[i]));
         }
         for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
@@ -273,16 +273,17 @@ public:
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
         double nearest = kLandmarkRange;
+        bool nearestLarge = false;
         glm::dvec2 direction{};
         for (const auto& field : plan_.airfields()) {
             if (field.military) continue;
             const auto delta = field.gate() - player;
             const double distance = glm::length(delta);
-            if (distance <= edge) airportMarker(dl, screen(field.gate()));
-            if (distance < nearest) { nearest = distance; direction = delta; }
+            if (distance <= edge) airportMarker(dl, screen(field.gate()), town::largeAirport(field));
+            if (distance < nearest) { nearest = distance; direction = delta; nearestLarge = town::largeAirport(field); }
         }
         if (nearest > edge && nearest < kLandmarkRange)
-            airportMarker(dl, screen(player + direction * (edge / nearest)));
+            airportMarker(dl, screen(player + direction * (edge / nearest)), nearestLarge);
         if (pin_) {
             const auto delta = *pin_ - player;
             const double distance = glm::length(delta);
@@ -311,8 +312,8 @@ private:
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;
-    static void airportMarker(ImDrawList* dl, ImVec2 p) {
-        hud::arrow(dl, p, {0.0f, -1.0f}, 8.0f, mapkey::kAirport);
+    static void airportMarker(ImDrawList* dl, ImVec2 p, bool large) {
+        hud::arrow(dl, p, {0.f,-1.f}, large ? 9.f : 8.f, large ? mapkey::kLargeAirport : mapkey::kAirport);
     }
 
     static bool intersects(glm::dvec2 a, glm::dvec2 b, glm::dvec2 lo, glm::dvec2 hi) {

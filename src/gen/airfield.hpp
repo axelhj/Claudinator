@@ -37,6 +37,8 @@ void addFarAirfields(std::vector<Vertex>& out, const town::Plan& plan, glm::dvec
 void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod,
                   const TerrainSurface* terrain = nullptr);
                                                                              
+void airfieldFence(MeshBuilder& m,const town::Airfield& a,grid::CellCoord cell,int lod,
+                   std::vector<FencePanel>* panels=nullptr);
 void airfieldBoxes(std::vector<ColliderBox>& out, const town::Plan& plan, grid::CellCoord cell);
 
 }                  

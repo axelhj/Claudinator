@@ -216,6 +216,44 @@ Hangar hangarOf(const town::Airfield& a) {
     return h;
 }
 
+// Assign whole spans to the cell containing their midpoint. The same spans
+// produce the wire mesh and the breakable panels, even across a cell seam.
+void airfieldFence(MeshBuilder& m,const town::Airfield& a,grid::CellCoord cell,int lod,
+                   std::vector<FencePanel>* panels) {
+    if (lod>=2 || !(a.military || town::largeAirport(a))) return;
+    const auto origin=grid::cellOrigin(cell);
+    const auto centre=a.local(origin+grid::kCellSize*.5);
+    const double end=a.length*.5+town::kPadEnd-4., front=-a.width*.5-town::kPadSide+4.;
+    const double back=a.apronTo()+town::kPadBack-4.;
+    const double reach=grid::kCellSize*.71+12.;
+    if (std::abs(centre.x)>end+reach || centre.y<front-reach || centre.y>back+reach) return;
+    FenceSpec wire;
+    wire.style=FenceStyle::ChainLink;
+    wire.height=a.military ? 3.2f : 2.85f;
+    wire.barbed=a.military;
+    wire.color={.42f,.47f,.49f};
+    const auto ground=[&](glm::vec2){return float(a.height);};
+    const auto run=[&](glm::dvec2 p,glm::dvec2 q) {
+        const int count=int(std::ceil(glm::distance(p,q)/21.5));
+        const auto point=[&](int i){return glm::mix(p,q,double(i)/count);};
+        int first=-1;
+        for (int i=0;i<=count;++i) {
+            const auto mid=(point(i)+point(std::min(i+1,count)))*.5;
+            if (i<count && grid::cellAt(mid.x,mid.y)==cell) {
+                if (first<0) first=i;
+            } else if (first>=0) {
+                fenceRun(m,{glm::vec2(point(first)-origin),glm::vec2(point(i)-origin)},wire,ground,lod,panels);
+                break;
+            }
+        }
+    };
+    constexpr double gate=9.;
+    run(a.at(-end,back),a.at(town::kGateU-gate,back));
+    run(a.at(town::kGateU+gate,back),a.at(end,back));
+    run(a.at(-end,front),a.at(end,front));
+    for (double u : {-end,end}) run(a.at(u,front),a.at(u,back));
+}
+
 void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, const TerrainSurface* terrain) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     const auto local = plan.showcaseAirfields(origin - 190.0, origin + grid::kCellSize + 190.0);
@@ -223,6 +261,8 @@ void addAirfields(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCo
     for (const town::Airfield& a : airfields) {
         const double reach = a.length * 0.5 + town::kPadEnd + a.apronTo() + grid::kCellSize;
         if (glm::length(origin + grid::kCellSize * 0.5 - a.centre) > reach) continue;
+        MeshBuilder fences(out);
+        airfieldFence(fences,a,cell,lod);
         const Ctx c{a, cell, origin, out};
         const Hangar h = hangarOf(a);
         if (lod >= 2 && terrain) {

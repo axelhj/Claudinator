@@ -115,6 +115,15 @@ TEST_CASE("map places: separate, complete cycles independent of player distance"
     MapPlaces places(plan);
     REQUIRE(places.bases.size() == kMilitaryBases);
     REQUIRE(!places.airports.empty());
+    town::Airfield strip;
+    CHECK_FALSE(town::largeAirport(strip));
+    strip.businessJet = true;
+    CHECK_FALSE(town::largeAirport(strip));
+    strip.businessJet = false;
+    strip.length = town::kBaseLength;
+    CHECK(town::largeAirport(strip));
+    strip.military = true;
+    CHECK_FALSE(town::largeAirport(strip));
     CHECK(places.airports.size() + places.bases.size() == plan.airfields().size());
     bool remote = false;
     for (const auto i : places.airports) {

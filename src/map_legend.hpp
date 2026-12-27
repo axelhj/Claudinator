@@ -8,6 +8,7 @@
 #include <cstdio>
 
 namespace mapkey {
+inline constexpr ImU32 kLargeAirport = IM_COL32(255, 227, 33, 255);
 inline constexpr ImU32 kAirport = IM_COL32(96, 188, 255, 255);
 inline constexpr ImU32 kHarbour = IM_COL32(109, 225, 233, 255);
 inline constexpr ImU32 kCity = IM_COL32(118, 223, 246, 255);
@@ -51,6 +52,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
             const auto p = symbol();
             if (paint) hud::arrow(dl, {p.x, p.y + 2}, {0, -1}, px * 0.52f, kAirport);
             text("Airport A");
+        }
+        if (places.hasLargeAirport) {
+            const auto p = symbol();
+            if (paint) hud::arrow(dl, {p.x, p.y + 2}, {0, -1}, px * .58f, kLargeAirport);
+            text("Large airport");
         }
         if (harbours) {
             const auto p = symbol();

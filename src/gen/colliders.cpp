@@ -171,6 +171,7 @@ CellColliders cellColliders(const town::Plan& plan, grid::CellCoord cell) {
     MeshBuilder m(v);
     addRuralFences(m, plan, cell, 1, &panels);
     addCellFences(m, plan, cell, 1, &panels);
+    for (const auto& field : plan.airfields()) airfieldFence(m,field,cell,1,&panels);
     for (const FencePanel& f : panels)
         if (f.solid) c.boxes.push_back(wallBox(f));
         else c.panels.push_back(f);

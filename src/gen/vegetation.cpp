@@ -288,7 +288,7 @@ void verges(Ctx& c) {
                                             : road.width * 0.5 + r.uniform(0.8f, 2.4f);
                     const glm::dvec2 p = mid + side * (s * off) + dir * double(r.uniform(-2.0f, 2.0f));
                     if (!c.owns(p) || plan.island().ground(p) < kMinPadGround) continue;
-                    if (!c.clear(p, 0.5)) continue;
+                    if (plan.onAirfield(p,4.) || !c.clear(p, 0.5)) continue;
                     const float u = r.uniform();
                     const Model m = u < 0.15f ? Model::PalmettoA : Model(int(Model::BushA) + int(r.below(3)));
                     c.put(m, p, r, town ? 0.63f : 0.94f);

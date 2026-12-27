@@ -16,11 +16,13 @@ struct MapPlaces {
         double radius;
     };
     std::vector<std::size_t> airports, bases;
+    bool hasLargeAirport = false;
     std::vector<City> cities;
     std::vector<std::size_t> overseas;
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
     explicit MapPlaces(const Plan& plan) {
+        hasLargeAirport = std::any_of(plan.airfields().begin(), plan.airfields().end(), largeAirport);
         for (std::size_t i = 0; i < plan.airfields().size(); ++i)
             (plan.airfields()[i].military ? bases : airports).push_back(i);
         for (const auto& metro : plan.metro().metros())

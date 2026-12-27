@@ -1,3 +1,5 @@
+#include "gen/vegetation.hpp"
+#include "gen/airfield.hpp"
 #include "fences.hpp"
 #include "gen/colliders.hpp"
 #include "plan.hpp"
@@ -119,4 +121,51 @@ TEST_CASE("cars can pull out of the dirt and asphalt driveways across the cell s
         }
     }
     CHECK(exits==2);
+}
+
+TEST_CASE("airport wire surrounds the pad but leaves the access road clear") {
+    town::Airfield a;
+    a.along={.6,.8};
+    a.side={.8,-.6};
+    a.centre={112.,-95.};
+    for (int site=0;site<3;++site) {
+        a.military=site==1;
+        a.length=site==2 ? 3200. : town::kStripLength;
+        double length=0;
+        for (int x=-7;x<=7;++x) for (int z=-7;z<=7;++z) {
+            const grid::CellCoord cell{x,z};
+            std::vector<Vertex> v;
+            MeshBuilder m(v);
+            std::vector<gen::FencePanel> panels;
+            gen::airfieldFence(m,a,cell,1,&panels);
+            CHECK(v.size()==12*panels.size());
+            for (const auto& p : panels) {
+                length+=glm::length(p.b-p.a);
+                CHECK(p.height>2.7f);
+                CHECK((p.windowId&15u)==unsigned(gen::FencePattern::ChainLink));
+                const auto mid=a.local(grid::cellOrigin(cell)+glm::dvec2(p.a.x+p.b.x,p.a.z+p.b.z)*.5);
+                CHECK_FALSE(a.paved(a.at(mid.x,mid.y)));
+                CHECK_FALSE((mid.y>a.apronTo() && std::abs(mid.x-town::kGateU)<9.));
+            }
+        }
+        const double perimeter=2*(a.length+112.+a.width+town::kApronDepth+32.)-18.;
+        CHECK(length==doctest::Approx(site==0 ? 0. : perimeter).epsilon(.00001));
+    }
+}
+
+TEST_CASE("roadside shrubs stay off airport entrances and aprons") {
+    const auto& plan=plan42();
+    for (const auto& a : plan.airfields()) {
+        if (!a.military && !town::largeAirport(a)) continue;
+        const auto gate=a.at(town::kGateU,a.apronTo()+11.);
+        const auto cell=grid::cellAt(gate.x,gate.y);
+        const auto plants=gen::plantCell(plan,cell,1);
+        for (const auto& group : plants.groups) {
+            if (group.model<gen::Model::BushA || group.model>gen::Model::PalmettoB) continue;
+            for (auto k=group.first;k<group.first+group.count;++k) {
+                const auto p=plants.data[k].pos;
+                CHECK_FALSE(a.covers(grid::cellOrigin(cell)+glm::dvec2(p.x,p.z)));
+            }
+        }
+    }
 }
