@@ -130,6 +130,13 @@ void Trains::draws(glm::dvec3 near, double reach, std::vector<TrainDraw>& out, i
         for (int c = 0; c < gen::kTrainCars; ++c) {
             const Pose p = car(t, c);
             if (c == 0) d.origin = p.pos;
+            const auto head=t.head-t.dir*c*double(gen::kCarLength+gen::kCarGap);
+            const auto tunnel=[&](double offset) {
+                const auto s=rail_.wrap(head-t.dir*offset);
+                const auto i=std::min(rail_.pts.size()-1,std::size_t(s/rail_.step));
+                return !rail_.tunnel.empty() && (rail_.tunnel[i] || rail_.tunnel[rail_.next(i)]);
+            };
+            d.underground[c]=!d.cockpit && tunnel(0.) && tunnel(.5*gen::kCarLength) && tunnel(gen::kCarLength);
             glm::mat4 m(p.rot);
             m[3] = glm::vec4(glm::vec3(p.pos - d.origin), 1.0f);
             d.joints[std::size_t(c)] = m;

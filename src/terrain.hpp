@@ -88,6 +88,7 @@ public:
         for (int z=lo.y; z<=hi.y; ++z) for (int x=lo.x; x<=hi.x; ++x)
             pads_[grid::pack(x,z)].push_back(pad);
     }
+    bool nearCut(grid::CellCoord cell) const { return cut_.index.contains(grid::key(cell)); }
     void carve(Cut cut) { cut_ = std::move(cut); }                                                   
     void setRoadCuts(Cut cut) { roadCuts_ = std::make_shared<const Cut>(std::move(cut)); }
     void setReliefMask(ReliefMask mask) { reliefMask_ = std::move(mask); }

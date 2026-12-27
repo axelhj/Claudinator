@@ -1,3 +1,4 @@
+#include "gen/embankment.hpp"
 #include "gen/yard.hpp"
 
 #include "gen/cell.hpp"
@@ -122,10 +123,16 @@ void addParkHedge(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, 
 void addCellFences(MeshBuilder& m, const town::Plan& plan, grid::CellCoord cell, int lod,
                    std::vector<FencePanel>* panels) {
     const auto plots = plan.plotsAt(cell);
+    if(plots.plots.empty()) return;
+    const Banks banks(plan,cell,plan.roadsNear(cell,88.));
     const auto buildings = planCell(plan,cell);
     for (const auto& ref : plots.plots) {
         const auto& plot = *ref.plot;
         if (plot.site!=town::PublicSite::None) continue;
+        bool buried=false;
+        for(double a:{-1.,0.,1.}) for(double b:{-1.,0.,1.})
+            buried |= banks.covers(plot.centre+plot.right()*(a*.5*plot.size.x)+plot.front*(b*.5*plot.size.y),.6);
+        if(buried) continue;
         if (isPark(plot)) {
             addParkHedge(m, plan, cell, plot, lod, panels);
             continue;

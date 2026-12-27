@@ -105,7 +105,7 @@ void Renderer::setVehicles(const std::vector<VehicleDraw>& vehicles, const std::
     for (const auto& train : trains) {
         if (train.cockpit && !b.trainModels[3]) b.trainModels[3] = upload(gen::trainHead(true));
         for (int i = 0; i < gen::kTrainCars; ++i)
-            add(b.trainModels[i == 0 && train.cockpit ? 3 : i == 0 || i == gen::kTrainCars - 1 ? 0 :
+            if (!train.underground[i]) add(b.trainModels[i == 0 && train.cockpit ? 3 : i == 0 || i == gen::kTrainCars - 1 ? 0 :
                               (i == 2 || i == 5 ? 2 : 1)], train.origin, train.joints[i], glm::vec3(1), false, i == 0 && train.cockpit);
     }
 

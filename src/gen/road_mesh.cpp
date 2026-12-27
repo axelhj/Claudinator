@@ -2,6 +2,7 @@
 #include "gen/road_paint.hpp"
 #include "gen/road_junction.hpp"
 #include "gen/sidewalk_fill.hpp"
+#include "gen/walk_clearance.hpp"
 #include "mesh.hpp"
 #include "motorway.hpp"
 #include "rng.hpp"
@@ -71,6 +72,8 @@ void emitSection(Ctx& c, const Strip& s, double t0, double t1, const std::vector
         c.quad(top(i, i, t0, h0), top(i, i + 1, t0, h0), top(i, i + 1, t1, h1), top(i, i, t1, h1),
                {s0, u0}, {s1, u0}, {s1, u1}, {s0, u1}, up);
     }
+    if(c.clearance && s.bands.front()==Band::Road)
+        c.clearance->add(top(0,0,t0,h0),top(0,0,t1,h1),top(n-2,n-1,t1,h1),top(n-2,n-1,t0,h0));
     emitMarkings(c, s, t0, t1, h0, h1, lines);
     if (c.lod == 2) return;
     const bool raised = s.deck && s.deck->over(s.s + (t0 + t1) * 0.5);
@@ -139,6 +142,16 @@ void emitStrip(Ctx& c, const Strip& s, const std::vector<Line>& lines = {}) {
             return s.whole || c.owns(s.at(std::min((i + 0.5) * kRoadPiece, s.len), 0.0));
         };
         if (!owned(k)) {
+            if(c.clearance && s.bands.front()==Band::Road) {
+                const double a=std::max(k*kRoadPiece,s.trimStart),b=std::min((k+1)*kRoadPiece,s.len-s.trimEnd);
+                const auto d=glm::abs(s.at((a+b)*.5,0.)-c.origin-grid::kCellSize*.5);
+                if(b>a && std::max(d.x,d.y)<grid::kCellSize*.5+22.) {
+                    const auto h=section(a),j=section(b);
+                    const double l=s.offsets.front(),r=s.offsets.back();
+                    c.clearance->add(c.local(s.at(a,l),h.front()),c.local(s.at(b,l),j.front()),
+                                     c.local(s.at(b,r),j.back()),c.local(s.at(a,r),h.back()));
+                }
+            }
             ++k;
             continue;
         }
@@ -187,6 +200,8 @@ void disc(Ctx& c, glm::dvec2 p, double r, double lift, double level = std::numer
         return glm::vec2(kJunctionUv + float(rr * std::cos(a)), float(rr * std::sin(a)));
     };
     const glm::vec3 centre = c.local(p, height(p));
+    if(c.clearance && !bank && std::isnan(level)) for(int k=0;k<seg;k+=2)
+        c.clearance->add(centre,at(rings,k),at(rings,k+1),at(rings,k+2));
     for (int k = 0; k < seg; ++k) {
         c.m.tri(centre, at(1, k + 1), at(1, k), uv(0, 0), uv(1, k + 1), uv(1, k));
         for (int ring = 1; ring < rings; ++ring) {
@@ -354,6 +369,9 @@ double deckHeight(const terrain::Island& island, const town::Viaduct& v, double 
 void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord cell, int lod, bool markings) {
     Ctx c{plan.island(), cell, grid::cellOrigin(cell), lod, MeshBuilder(out)};
     const CityGround city(plan, cell);
+    const auto first=out.size();
+    WalkClearance clearance;
+    c.rail=&plan.railway();
     c.city = &city;
     c.markings = markings;
     Near near;
@@ -364,6 +382,7 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     if (std::any_of(near.roads.begin(), near.roads.end(), [](const auto* road) { return road->sidewalk > 0.; })) {
         for (const auto* road : near.roads) surface.add(*road);
         c.surface = &surface;
+        if(lod<2) c.clearance=&clearance;
     }
     near.collectBulbs();
     if (lod < 2) addCorners(c, near);
@@ -374,5 +393,6 @@ void addRoads(std::vector<Vertex>& out, const town::Plan& plan, grid::CellCoord 
     }
     c.lod = lod;
     for (const auto& junction : terminals) addTerminalPavement(c, near, junction);
+    if(c.clearance) clearance.apply(out,first);
 }
 }                  

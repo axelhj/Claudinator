@@ -106,6 +106,7 @@ public:
     }
 };
 
+struct WalkClearance;
 struct Ctx {
     const terrain::Island& island;
     grid::CellCoord cell;
@@ -125,6 +126,8 @@ struct Ctx {
                                                                                         
     double lodLift() const { return roadLodLift(lod); }
     const StreetSurface* surface = nullptr;
+    WalkClearance* clearance=nullptr;
+    const town::Railway* rail=nullptr;
     double street(glm::dvec2 p, double lift = 0.) const {
         const double base = roadHeight(island, p);
         return surface ? surface->height(p, base, lift, lodLift()) : base + lift + lodLift();

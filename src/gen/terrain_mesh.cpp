@@ -59,7 +59,7 @@ int cellTerrainQuads(const terrain::Island& island, grid::CellCoord cell, int lo
 
 void addTerrain(std::vector<Vertex>& out, const terrain::Island& island, grid::CellCoord cell,
                 int lod, const CityGround* city, TerrainSurface* surface) {
-    const int groundLod = city && city->nearHighway() ? 0 : lod;
+    const int groundLod = island.nearCut(cell) || (city && city->nearHighway()) ? 0 : lod;
     const int quads = cellTerrainQuads(island, cell, groundLod);
     addTerrainPatch(out, island, grid::cellOrigin(cell), grid::kCellSize, quads, skirtDepth(lod),
                     lod > 0 ? 4.0 : 0.0, city, true, surface, std::max(1, quads / grid::kCellTiles),

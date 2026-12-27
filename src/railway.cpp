@@ -129,7 +129,7 @@ terrain::Cut railCut(const Railway& rail) {
     cut.half = kRailHalf;
     for (std::size_t i = 0; i < rail.pts.size(); ++i)
         cut.floor.push_back(rail.tunnel[i] ? std::numeric_limits<float>::quiet_NaN() : rail.height[i] - float(kRailFloor));
-    cut.widths.assign(rail.pts.size(), float(kRailHalf));
+    cut.widths.assign(rail.pts.size(), 10.5f); // Allow for interpolation across 8 m terrain triangles.
     for (const RailStation& station : rail.stations) {
         const int n = int(rail.pts.size()), mid = int(std::lround(station.s / rail.step));
         const int pieces = int(kPlatform * 0.5 / rail.step) + 1;

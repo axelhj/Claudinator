@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gen/embankment.hpp"
 #include "gen/road_parts.hpp"
 
 #include <algorithm>
@@ -161,7 +162,9 @@ inline void roadEdge(Ctx& c, glm::dvec2 a, glm::dvec2 b, double ya, double yb,
     const auto foot = [&](glm::dvec2 p, double y, glm::dvec2 toe, double limit) {
         const double drop = graded ? std::max(0.0, y - c.island.ground(p)) : 0.0;
         if (toe == glm::dvec2(0)) toe = {outward.x, outward.z};
-        return p + toe * std::min(limit, kBank + 1.6 * drop);
+        double run=std::min(limit,bankRun(drop));
+        if(c.rail && drop>.3) run=railLimit(*c.rail,p,toe,y,run);
+        return p+toe*run;
     };
     const auto qa = foot(a, ya, toeA, limitA), qb = foot(b, yb, toeB, limitB);
     const auto paved = [&](glm::dvec2 p) { return c.city ? c.city->paved(p) : 0.0f; };
