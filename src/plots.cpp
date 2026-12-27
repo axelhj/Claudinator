@@ -126,7 +126,9 @@ struct Builder {
             const auto it = plots.find(key(p.corner(k)));
             if (it == plots.end()) continue;
             for (const std::uint32_t o : it->second)
-                if (overlap(p,out[o],hoods[p.hood].oldTown && p.hood==out[o].hood ? -.19 : .3)) return false;
+                if (overlap(p,out[o],hoods[p.hood].oldTown && p.hood==out[o].hood
+                    ? (!hoods[p.hood].mediterranean && glm::dot(p.front,out[o].front) > .999999
+                       ? -kPlotGap - 1e-6 : -.19) : .3)) return false;
         }
         return true;
     }
@@ -217,7 +219,7 @@ struct Builder {
                 p.seed=rng::hash(island.seed(),0xC057,int(centre.x),int(centre.y),j,side>0.);
                 p.front=side*glm::dvec2(along.y,-along.x);
                 p.verge=.9f;
-                p.size.x=end-offset-.68;
+                p.size.x=end-offset-(hoods[p.hood].mediterranean ? .68 : 0.);
                 for (double depth : {double(r.uniform(14.f,19.f)),11.5,9.5}) {
                     p.size.y=depth;
                     p.centre=centre-p.front*(road.halfCorridor()+p.verge+depth*.5);

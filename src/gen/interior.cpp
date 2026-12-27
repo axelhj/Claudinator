@@ -71,6 +71,7 @@ bool InteriorPlan::breakWindow(glm::dvec3 hit) {
     const auto& floor = floors[std::size_t(level)];
     const auto walls = footprintWalls(floor.bounds.min,floor.bounds.max,floor.base);
     for (int face = 0; face < 4; ++face) {
+        if (partyWalls & (1u << face)) continue;
         if (hall && (hall->officeFace == -1 || hall->officeFace == face)) continue;
         const Wall& wall = walls[std::size_t(face)];
         const auto d = at - wall.frame.origin;
@@ -287,6 +288,10 @@ InteriorGeometry interiorShell(const InteriorPlan& p, int detail) {
                 solid = hole.max.x;
             }
             part(solid,side.width,y0,y1,true);
+            if (p.partyWalls & (1u << face)) {
+                part(0.f, side.width, y0, y1, false);
+                continue;
+            }
             float cursor = 0.0f;
             for (int bay = 0; bay < bays.count; ++bay) {
                 const bool door = i == 0 && face == 0 && bay == bays.count / 2;

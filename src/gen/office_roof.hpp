@@ -19,7 +19,7 @@ inline Footprint stairFootprint(Footprint core, bool house, std::uint64_t seed, 
 }
 
 inline bool accessibleRoof(const OfficeParams& office) {
-    return !(office.facade.frenchBalconies && office.seed % 3 == 0);
+    return office.stone == StoneHouse::None && !(office.facade.frenchBalconies && office.seed % 3 == 0);
 }
 
 inline Footprint annexStairs(Footprint office, bool flex, bool right, float crossAisle) {

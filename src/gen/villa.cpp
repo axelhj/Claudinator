@@ -4,6 +4,7 @@
                                                                                       
 #include "gen/building.hpp"
 #include "gen/cottage.hpp"
+#include "gen/stone_house.hpp"
 
 #include <algorithm>
 #include <array>
@@ -101,6 +102,7 @@ LocalBox placed(const VillaParams& p, glm::vec3 lo, glm::vec3 hi) {
 }              
 
 BuildingParams Placement::model() const {
+    if (stone != StoneHouse::None) return gen::stone::house(*this);
     if (!cottage) return randomBuilding(type, seed, lot, 0, mediterranean, avenue);
     BuildingParams b;
     b.type = BuildingType::Villa;

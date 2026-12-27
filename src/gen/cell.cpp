@@ -21,6 +21,8 @@
 #include "gen/forest.hpp"
 #include "gen/road_mesh.hpp"
 #include "gen/metro_skyline.hpp"
+#include "historic_quarter.hpp"
+#include "gen/stone_house.hpp"
 #include "parking_sites.hpp"
 #include "gen/viaduct.hpp"
 #include "gen/rural.hpp"
@@ -51,7 +53,7 @@ bool fitPad(const terrain::Island& island, glm::dvec2 origin, Placement& p, floa
             lo = std::min(lo, g), hi = std::max(hi, g);
         }
     if (lo < kMinPadGround || hi - lo > kMaxPadDrop) return false;
-    p.base = hi + 0.08f;
+    p.base = hi + (p.stone == StoneHouse::Brownstone ? .61f : p.stone == StoneHouse::Limestone ? .29f : .08f);
     p.footing = lo - 0.5f;
     return fitEntrance(island, origin, p, std::max(p.lot.max.y, plotFront));
 }
@@ -191,7 +193,8 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         }
         const float envelope = ref.index < -1 && plots.tile->use != town::District::Farmstead &&
             plan.metro().tile(town::layoutAt(plot.centre)) ? plan.metro().builtCoverage(plot.centre) : 1.0f;
-        if (isPark(plot) || !r.chance(density * envelope) ||
+        const float row = town::stoneCoverage(nb, plot.centre);
+        if (isPark(plot) || !r.chance(std::max(density * envelope, row)) ||
             std::none_of(mix.weight.begin(), mix.weight.end(), [](float w) { return w > 0.0f; })) continue;
         Placement p;
         p.plot = ref.index;
@@ -215,6 +218,9 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
         if (nb.mediterranean && p.type==BuildingType::Victorian) p.type=BuildingType::Villa;
         p.seed = r.next();
         p.mediterranean=nb.mediterranean;
+        if (row > 0) p.stone = town::stoneStyle(plan.seed(), nb, plot);
+        if (p.stone != StoneHouse::None && ref.index < -1)
+            p.partyWalls = town::partyWalls(plots.tile->plots, -ref.index-2, isPark);
         const glm::vec2 half(plot.size * 0.5);
         p.lot = nb.oldTown ? Footprint{-half,half} : buildingLot(p.type, {-half, half}, r);
         if (p.type == BuildingType::Office && glm::any(glm::lessThan(p.lot.size(), glm::vec2(9.0f)))) continue;
@@ -363,7 +369,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
             foundation(m, p, building, lod, simplified, foundationBottom(p,surface)-p.base);
         }
         const std::size_t end = v.size();
-        if (lod < 2 && !simplified) drawApproach(m,p);
+        if (lod < 2 && !simplified) { drawApproach(m,p); stone::stoop(m,p); }
         if (p.patio.present() && !simplified) drawPatio(m,p,lod);
         if (lod<2 && p.gatehouse() && !simplified) drawGatehouse(m,gatehouseBase(plan,cell,p),lod);
         for (std::size_t i = first; i < end; ++i) v[i].pos.y += p.base;

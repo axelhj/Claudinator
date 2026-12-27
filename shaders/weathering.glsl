@@ -8,7 +8,21 @@ void weatherFacade(uint code, vec3 local, vec3 normal, float distanceToEye,
     vec3 along = vec3(normal.z,0.,-normal.x);
     vec2 plane = roof ? local.xz : vec2(dot(local,along),local.y);
     vec2 p = plane+vec2(float((code>>8u)&255u),float((code>>16u)&127u));
-    if ((code&0x800000u)!=0u) {
+    if ((code>>24u)==0x5Au) {
+        // Stagger the joints of dressed stone. A shallow bevel along each
+        // course catches low sunlight without generating individual blocks.
+        vec2 size = vec2(.86,.384) + .022 * float((code>>8u)&3u);
+        vec2 block = vec2(p.x,plane.y) / size;
+        block.x += .5 * mod(floor(block.y),2.);
+        vec2 f = fract(block);
+        vec2 gap = min(f,1.-f)*size;
+        float width = max(.001,distanceToEye*.00072);
+        vec2 joint = (1.-smoothstep(vec2(.003),vec2(.014+width),gap)) * (.014/(.014+width));
+        float shade = terrainHash(ivec2(floor(block)));
+        base *= 1.+detail*((shade-.5)*.135-.39*max(joint.x,joint.y));
+        vec2 bevel = sign(f-.5)*joint;
+        n = normalize(n+.28*detail*(bevel.x*along+vec3(0,bevel.y,0)));
+    } else if ((code&0x800000u)!=0u) {
         // Formwork joints and small colour differences between concrete pours.
         vec2 bay = vec2(2.4,1.2);
         vec2 q = vUv/bay;

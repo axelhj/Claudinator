@@ -80,6 +80,8 @@ struct Placement {
     Patio patio{};
     bool mediterranean=false, avenue=false;
     bool cottage = false;
+    StoneHouse stone = StoneHouse::None;
+    std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
     BuildingParams model() const;
     bool mownLawn() const { return !cottage && type == BuildingType::Villa && rng::hash(seed, 0x7A4F) % 4 == 0; }
     // Houses can move laterally by 80 cm. Leave a border inside the plot

@@ -2,6 +2,7 @@
 #include "district_junctions.hpp"
 #include "plan.hpp"
 #include "regional_style.hpp"
+#include "historic_quarter.hpp"
 #include "noise.hpp"
 #include "parking_sites.hpp"
 #include "rng.hpp"
@@ -233,6 +234,8 @@ LayoutTile buildTile(const Plan& plan, glm::ivec2 cell) {
                 hood.mediterranean = district && zone!=grid::Zone::Industrial &&
                     mediterraneanSun(plan,metro.metros()[district->metro].centre)>.5f;
                 if (hood.mediterranean) iberianQuarter(hood,metro.metros()[district->metro],cell,x,z,salt);
+                else if (district && zone == grid::Zone::Downtown)
+                    hood.oldTown = historicBlocks(salt, layoutAt(metro.metros()[district->metro].centre) == cell, x, z);
                 if(district && hood.site==PublicSite::None && !hood.oldTown && !hood.mediterranean &&
                    ((zone==grid::Zone::Downtown && x==1 && z==2) ||
                     (zone!=grid::Zone::Industrial && land.shore(p)<1150. && (x+z)%3==0))) {

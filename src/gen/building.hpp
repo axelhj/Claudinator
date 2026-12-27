@@ -30,6 +30,7 @@ struct Footprint {
                                                                                            
                                                                                        
                                                                                               
+enum class StoneHouse : std::uint8_t { None, Limestone, Brownstone };
 enum class OfficeStyle : std::uint8_t { Curtain, Ribbon, Punched, Loft };
 struct OfficeParams {
     Footprint box;                             
@@ -42,6 +43,8 @@ struct OfficeParams {
     bool waterTank = false;         
     bool shops = false;                                                                                 
     std::uint64_t seed = 0;
+    StoneHouse stone = StoneHouse::None;
+    std::uint8_t partyWalls = 0; // One bit per face in footprintWalls order.
 };
 OfficeParams randomOffice(Rng& r, Footprint lot, int front, std::uint64_t seed);
 OfficeParams randomLoft(Rng& r, Footprint lot, int front, std::uint64_t seed);

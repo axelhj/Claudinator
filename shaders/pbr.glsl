@@ -252,7 +252,7 @@ void shadeMain() {
         metallic = detail.a;
         occlusion = detail.b;
         base = vColor * albedoRough.rgb * leafShade;
-        if ((vWindowId>>24u)==0x59u && vMaterial>=2u && vMaterial<=8u)
+        if (((vWindowId>>24u)==0x59u || (vWindowId>>24u)==0x5Au) && vMaterial>=2u && vMaterial<=8u)
             weatherFacade(vWindowId,vWorldPos-uOffset,geomN,length(uCameraPos-vWorldPos),base,roughness,n);
         if (moss) base = vColor * leafShade;
         if (vMaterial == 17u) barkLook(vWindowId, vUv, vWorldPos, geomN, base, n, occlusion);

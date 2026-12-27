@@ -1,6 +1,10 @@
 #include "plan.hpp"
 #include "road_components.hpp"
 #include "shared_plan.hpp"
+#include "gen/cell.hpp"
+#include "gen/interior.hpp"
+#include "historic_quarter.hpp"
+#include "mesh_checks.hpp"
 
 #include <doctest.h>
 
@@ -181,4 +185,136 @@ TEST_CASE("beach villages and street connections on seed 42") {
     CHECK(stats[1].linked==stats[1].villages);
     CHECK(stats[1].blind>=390);
     CHECK(stats[1].blind<=465);
+}
+
+TEST_CASE("historic: the core is continuous, outskirts taper, and the old Mediterranean quarter stays distinct") {
+    Neighbourhood hood;
+    hood.centre = {42,73};
+    hood.reach = 280.;
+    CHECK(stoneCoverage(hood,hood.centre) == 0.f);
+    hood.oldTown = true;
+    CHECK(stoneCoverage(hood,hood.centre) == 1.f);
+    const auto at = [&](double r) { return hood.centre + glm::dvec2(r * hood.reach,0.); };
+    CHECK(stoneCoverage(hood,at(.2)) == 1.f);
+    CHECK(stoneCoverage(hood,at(.61)) > stoneCoverage(hood,at(.84)));
+    CHECK(stoneCoverage(hood,at(.86)) > 0.f);
+    CHECK(stoneCoverage(hood,at(1.)) == 0.f);
+    hood.mediterranean = true;
+    CHECK(stoneCoverage(hood,hood.centre) == 0.f);
+    int satellite = 0;
+    for (int seed = 0; seed<100; ++seed) {
+        std::vector<glm::ivec2> blocks;
+        for (int x=0; x<4; ++x) for (int z=0; z<4; ++z) {
+            if (historicBlocks(seed,true,x,z)) blocks.emplace_back(x,z);
+            if (historicBlocks(seed,false,x,z)) ++satellite;
+        }
+        REQUIRE(blocks.size() == 2);
+        const auto d = glm::abs(blocks.front()-blocks.back());
+        CHECK(d.x+d.y == 1);
+    }
+    CHECK(satellite > 3);
+    CHECK(satellite < 35);
+}
+
+TEST_CASE("historic: house geometry shares party walls, rooms, entrances and roof profile at every detail") {
+    using namespace gen;
+    for (auto style : {StoneHouse::Limestone, StoneHouse::Brownstone})
+        for (unsigned seed : {1u,2u,3u,5u,9u,18u}) {
+            CAPTURE(seed);
+            CAPTURE(style);
+            Placement p;
+            p.stone = style;
+            p.partyWalls = 1u << 1;
+            p.type = BuildingType::Loft;
+            p.lot = {{-5.8f,-7.f},{5.8f,7.f}};
+            p.seed = seed;
+            const auto model = p.model();
+            p.footprint = footprintOf(model);
+            CHECK(p.footprint.size().x == p.lot.size().x);
+            auto interior = interiorPlan(p, {});
+            REQUIRE(interior);
+            REQUIRE(interior->stairs);
+            CHECK(interior->use == InteriorUse::House);
+            CHECK(interior->partyWalls == 1u << 1);
+            CHECK(interior->floors.size() >= 3);
+            CHECK(interior->door.z == doctest::Approx(p.footprint.max.y));
+            const auto& f = model.office.facade;
+            const auto bays = repeatAlong(p.footprint.size().y - 2*f.corner,f.bay);
+            const auto z = p.footprint.min.y + f.corner + bays.centre(0);
+            CHECK_FALSE(interior->breakWindow(interior->world({p.footprint.max.x,1.3f,-z})));
+            CHECK(interior->breakWindow(interior->world({p.footprint.min.x,1.3f,z})));
+            std::size_t last = 0;
+            float peak = 0.f;
+            for (int lod : {0,1,2}) {
+                CAPTURE(lod);
+                std::vector<Vertex> v;
+                MeshBuilder m(v);
+                generateBuilding(m,model,lod);
+                mesh_checks::checkValid(v);
+                CHECK((!lod || last > v.size()));
+                last = v.size();
+                float top = 0.f;
+                int tagged = 0, left = 0, right = 0, lamps = 0;
+                for (const auto& vert : v) {
+                    if ((vert.windowId >> 24) == 0x5Au) ++tagged;
+                    if (vert.material == unsigned(Material::Lamp)) ++lamps;
+                    if (vert.material == unsigned(Material::Glass)) {
+                        if (vert.normal.x > .99f && vert.pos.x > p.footprint.max.x-.25f) ++right;
+                        if (vert.normal.x < -.99f && vert.pos.x < p.footprint.min.x+.25f) ++left;
+                    }
+                    top = std::max(top,vert.pos.y);
+                }
+                CHECK(right == 0);
+                if (lod < 2) {
+                    CHECK(tagged > 0);
+                    CHECK(left > 0);
+                    CHECK(lamps > 0);
+                }
+                if (!lod) peak = top;
+                CHECK(std::abs(top - peak) < .6f);
+            }
+        }
+}
+
+TEST_CASE("historic: the live city has multiple rows of individually enterable attached homes") {
+    const auto& plan = plan42();
+    struct Home { glm::dvec2 front, left, right; unsigned partyWalls; };
+    std::vector<Home> homes;
+    int pairs = 0;
+    for (const auto& city : plan.metro().metros()) {
+        const auto tile = plan.layout(layoutAt(city.centre));
+        if (!tile) continue;
+        std::vector<grid::CellCoord> cells;
+        for (const auto& plot : tile->plots) {
+            if (plot.hood <= 0 || !stoneCoverage(tile->hoods[plot.hood],plot.centre)) continue;
+            const auto cell = grid::cellAt(plot.centre.x,plot.centre.y);
+            if (std::find(cells.begin(),cells.end(),cell) == cells.end()) cells.push_back(cell);
+        }
+        for (const auto cell : cells) {
+            const auto origin = grid::cellOrigin(cell);
+            for (const auto& p : gen::planCell(plan,cell)) {
+                if (p.stone == gen::StoneHouse::None) continue;
+                const auto interior = gen::interiorPlan(p,origin);
+                REQUIRE(interior);
+                REQUIRE(interior->use == gen::InteriorUse::House);
+                const auto& box = p.footprint;
+                const glm::dvec2 f(p.forward), r(f.y,-f.x);
+                const auto face = origin+glm::dvec2(p.centre)+f*double(box.max.y);
+                const Home a{f,face+r*double(box.min.x),face+r*double(box.max.x),p.partyWalls};
+                for (const auto& b : homes) {
+                    if (glm::dot(a.front,b.front) < .9999) continue;
+                    const bool left = glm::distance(a.left,b.right) < .001;
+                    if (!left && glm::distance(b.left,a.right) >= .001) continue;
+                    CHECK((a.partyWalls & (1u << (left ? 3 : 1))) != 0);
+                    CHECK((b.partyWalls & (1u << (left ? 1 : 3))) != 0);
+                    ++pairs;
+                }
+                homes.push_back(a);
+            }
+        }
+        if (pairs >= 4) break;
+    }
+    MESSAGE("stone homes ", homes.size(), ", attached pairs ", pairs);
+    CHECK(homes.size() >= 10);
+    CHECK(pairs >= 4);
 }

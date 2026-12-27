@@ -6,6 +6,7 @@
 #include "gen/shopfront.hpp"
 #include "gen/office_roof.hpp"
 #include "gen/mediterranean.hpp"
+#include "gen/stone_house.hpp"
 
 #include <algorithm>
 #include <array>
@@ -157,6 +158,7 @@ void styleOffice(Rng& r, OfficeParams& p) {
 }
 
 void generateOffice(MeshBuilder& m, const OfficeParams& p, int lod) {
+    if (p.stone != StoneHouse::None) return stone::draw(m,p,lod);
     const FacadeSpec& f = p.facade;
     const float H = facadeHeight(f);
     facadeAround(m, p.box, f, p.front, lod);
