@@ -138,7 +138,7 @@ public:
     CarCamera::View vehicleView() const { return carCam_.view; }
     bool cameraInCabin() const {
         return vehicleView() == CarCamera::View::FirstPerson &&
-               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel())));
+               (flying() || riding() || (driving() && !gen::isBike(cars_.drivenModel()) && cars_.drivenModel()!=gen::Model::Roadster));
     }
     void inheritCameraModes(const Play& from) {
         footFirstPerson_ = from.footFirstPerson_;
@@ -226,6 +226,8 @@ private:
         std::vector<std::vector<JPH::BodyID>> extras{};
         std::vector<gen::ColliderPost> posts{};
         std::vector<JPH::BodyID> postBodies{};
+        int showroom=-1;
+        std::array<JPH::BodyID,2> glass{};
         std::size_t missingTrees=0;
         std::vector<glm::vec3> ground{};
         std::vector<JPH::BodyID> surface{};
@@ -254,6 +256,8 @@ private:
     fire::Scene fires_;
     std::optional<glm::dvec3> debugEye_;
     double nextHeat_=0;
+    void syncGlass(Cell& cell);
+    bool breakGlass(glm::dvec3 at,glm::vec3 direction,JPH::BodyID id={},float blast=0.f,const phys::Vehicle* car=nullptr);
     void applyRuins(Cell& cell);
     void refreshPosts(Cell& cell);
     void loadCombustibles(Cell& cell,gen::CellColliders& colliders);

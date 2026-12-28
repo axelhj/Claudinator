@@ -65,6 +65,7 @@ struct Scorch {
 struct Cell {
     grid::CellCoord coord{};
     std::vector<Structure> buildings;
+    std::uint8_t showroomGlass=0; // One showroom per cell, one bit per broken pane.
     std::vector<Trunk> trees;
     std::vector<glm::vec3> uprooted{};
     std::vector<Scorch> marks{};

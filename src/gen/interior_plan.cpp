@@ -96,7 +96,8 @@ Footprint towerStair(const HighRiseParams& tower, const std::vector<HighRiseSect
 }
 
 std::optional<InteriorPlan> interiorPlan(const Placement& p, glm::dvec2 cellOrigin) {
-    if (p.fuel) return std::nullopt;
+    // The showroom has a permanent walkable shell that stays open while driving.
+    if (p.fuel || p.dealership()) return std::nullopt;
     const auto b = p.model();
     const glm::dvec2 centre = cellOrigin + glm::dvec2(p.centre);
     InteriorPlan out{InteriorUse::House, p.seed, {centre.x, p.base, centre.y}, p.forward, {}, {}, {}, {}, {}, 0};

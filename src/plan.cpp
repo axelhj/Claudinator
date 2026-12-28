@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <array>
 #include <future>
-#include <iterator>
 namespace town {
 namespace {
 void addContinentalRoads(RoadNet& net, const terrain::Island& land, const std::vector<Airfield>& fields, const Railway& rail) {
@@ -207,6 +206,7 @@ Plan::Plan(const RegionFrame& frame, std::shared_ptr<const CityPlan> cityPlan)
     island_.setPonds(placePonds(*this));
     if (frame.home()) archipelago::scatter(*this,island_);
     outposts_=remoteBarracks(*this);
+    planShowrooms();
 }
 Land Plan::land(glm::dvec2 p) const {
     if (showcase_ != Showcase::None) return {.cultivation = 0.0};

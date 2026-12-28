@@ -3,6 +3,7 @@
 #include "flyover.hpp"
 #include "game.hpp"
 #include "battle_view.hpp"
+#include "showroom_view.hpp"
 #include "gen/airfield.hpp"
 #include "terrain_outer.hpp"
 #include "missions/generate.hpp"
@@ -92,6 +93,7 @@ inline glm::vec3 skylineEye(const town::Plan& plan, glm::dvec2 seam, glm::dvec2 
 }
 inline views::View regionalView(const Game& game, const views::View& view, Game* stage=nullptr) {
     const std::string_view name = view.name;
+    if (name.starts_with("showroom")) return views::showroomView(view,game.world.plan(),stage);
     if (name.starts_with("battle-")) return views::battleView(view,game,stage);
     if (name.starts_with("canopy-")) return views::groveView(view,game.world.plan(),nullptr);
     if (name.starts_with("fire-")) return views::fireView(view,game.world.plan(),stage);
@@ -355,7 +357,7 @@ inline void scriptedWalk(const Options& opt, Camera& camera, phys::PlayerInput& 
     if (opt.act == "run" || (opt.act == "enter" && acted > .1f && acted < 1.55f)) input.move = {std::sin(camera.yaw), -std::cos(camera.yaw)};
 }
 inline void scriptedInteriorView(const Options& opt, const Play& play, Camera& camera, float acted) {
-    if (opt.act != "enter" || acted < 1.6f || !play.insideBuilding()) return;
+    if (opt.act != "enter" || acted < 1.6f || !play.interior() || !play.insideBuilding()) return;
     const auto& p = *play.interior();
     if (views::workplaceView(opt.view)) return views::showWorkplace(camera, p);
     if (views::officeView(opt.view) && p.shaft) return views::showOffice(camera, p, opt.view);

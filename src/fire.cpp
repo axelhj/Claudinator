@@ -1,5 +1,6 @@
 #include "fire.hpp"
 #include "gen/colliders.hpp"
+#include "gen/showroom.hpp"
 #include "gen/forecourt.hpp"
 #include "mesh.hpp"
 #include <cmath>
@@ -19,6 +20,13 @@ glm::vec3 rotate(glm::vec2 f,glm::vec3 q) {
 void windows(Building& b,const gen::Placement& p) {
     std::vector<Vertex> mesh;
     MeshBuilder m(mesh);
+    if (p.dealership()) {
+        for (int i:{0,1}) {
+            const auto centre=gen::paneCentre(p,i);
+            b.vents.push_back({centre,{0,0,1},glm::distance(centre,b.view.hit)});
+        }
+        return;
+    }
     if (p.fuel) gen::drawForecourt(m,p,0);
     else gen::generateBuilding(m,p.model(),0);
     std::vector<Pane> panes;
@@ -75,6 +83,10 @@ Building ignite(const gen::Placement& p,grid::CellCoord cell,glm::dvec3 at,doubl
                 b.levels.push_back({f.bounds,f.base,f.top});
         if (plan->hall && plan->hall->officeFace>=0)
             b.levels.push_back({plan->hall->bounds,0.f,plan->hall->height});
+    }
+    if (p.dealership()) {
+        s.bottom=0.f;
+        s.top=b.nextFloor=gen::kShowHeight;
     }
     if (b.levels.empty()) b.levels.push_back({p.footprint,s.bottom,s.top});
     if (p.type==gen::BuildingType::Shed && !p.model().shed.garage && rng::hash(p.seed,0x6A50)%2) {
@@ -149,6 +161,13 @@ std::vector<Snapshot> Scene::takeUpdates() {
     for (auto id:dirty_) out.push_back(std::make_shared<const Cell>(changes_.at(id)));
     dirty_.clear();
     return out;
+}
+
+void Scene::breakDisplay(grid::CellCoord cell,int pane) {
+    const auto bit=1u<<pane;
+    if (const auto* old=changes(cell);old && (old->showroomGlass&bit)) return;
+    edit(cell).showroomGlass|=bit;
+    ++revision_;
 }
 
 void Scene::publish(const Building& b) {

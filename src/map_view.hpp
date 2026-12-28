@@ -80,6 +80,10 @@ public:
         const auto& airfields = plan_.airfields();
         auto& places = *places_;
         const float height = std::max(1.0f, size.y);
+        if (places.showrooms && ImGui::IsKeyPressed(ImGuiKey_S,false)) {
+            centre_=plan_.showrooms()[places.nextShowroom++%places.showrooms].gate();
+            mpp_=480./height;
+        }
         if (!harbours.empty() && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
             centre_ = harbours[places.nextHarbour++ % harbours.size()].gate();
             mpp_ = 1600.0 / height;
@@ -103,8 +107,10 @@ public:
             mpp_=1500./height;
         }
         centre_ = glm::clamp(centre_, -planHalf_, planHalf_);
+        const auto* hover=overMap ? town::closestShowroom(plan_,world(io.MousePos),(mpp_>16. ? 7. : 11.)*mpp_) : nullptr;
         if (overMap && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
             teleport_ = town::mapDestination(world(io.MousePos), plan_.bounds());
+            if (hover) teleport_=hover->gate();
             const auto click=world(io.MousePos)+glm::dvec2(0.,mapkey::frontLift(mpp_)*mpp_);
             double nearest=23.*mpp_;
             for (const auto& site:sites) {
@@ -134,7 +140,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass) && intersects(road.a, road.b, lo, hi))
-                        dl->AddLine(screen(road.a), screen(road.b), roadColour(road.major, road.dirt), roadWidth(road.major));
+                        dl->AddLine(screen(road.a), screen(road.b), mapkey::roadColour(road.major, road.dirt), mapkey::roadWidth(road.major));
         }
 
         const float wide = mpp_ > 250.0 ? 1.7f : 2.5f;
@@ -147,7 +153,6 @@ public:
                 dl->AddLine(a, b, c, w);
                 if (w > 3.0f) dl->AddCircleFilled(b, w * 0.5f, c);
             }
-
         for (const auto& field : airfields) {
             const ImVec2 a = screen(field.at(-field.length * 0.5, 0.0));
             const ImVec2 b = screen(field.at(field.length * 0.5, 0.0));
@@ -187,12 +192,12 @@ public:
         for (const auto& harbour : harbours) {
             const auto p = screen(harbour.gate());
             if (!visible(p)) continue;
-            landmark(dl, p, mapkey::kHarbour);
+            mapkey::landmark(dl, p, mapkey::kHarbour);
         }
         for (const auto i : places.airports) {
             const auto p = screen(airfields[i].gate());
             if (!visible(p)) continue;
-            airportMarker(dl, p, town::largeAirport(airfields[i]));
+            mapkey::airportMarker(dl, p, town::largeAirport(airfields[i]));
         }
         for (const auto& city : places.cities) {
             const auto p = screen(city.centre);
@@ -201,6 +206,11 @@ public:
             dl->AddCircleFilled(p, radius + 1.5f, IM_COL32(23, 27, 35, 245));
             dl->AddCircleFilled(p, radius, mapkey::kCity);
         }
+        for (const auto& shop:plan_.showrooms()) {
+            const auto p=screen(shop.gate());
+            if (visible(p) && hover!=&shop) mapkey::showroom(dl,p,mpp_>16. ? 5.f : 9.f,shop.kind,mpp_<1.65);
+        }
+        if (hover) mapkey::showroom(dl,screen(hover->gate()),9.f,hover->kind,true);
         for (const auto& s:sites) if (visible(screen(s.centre))) mapkey::front(dl,screen(s.centre),mpp_);
         for (const auto& unit:units) {
             const auto p=screen(unit.at);
@@ -269,7 +279,7 @@ public:
             for (int pass = 0; pass < 2; ++pass)
                 for (const LocalRoad& road : localRoads_.segments)
                     if (road.major == bool(pass))
-                        line(road.a, road.b, roadWidth(road.major), roadColour(road.major, road.dirt));
+                        line(road.a, road.b, mapkey::roadWidth(road.major), mapkey::roadColour(road.major, road.dirt));
         for (std::size_t i = 0; i < highwayBounds_.size(); ++i) {
             const auto& box = highwayBounds_[i];
             if (!intersects(box.lo, box.hi, player - range, player + range)) continue;
@@ -282,10 +292,12 @@ public:
 
         const auto mark = [&](glm::dvec2 at, ImU32 colour) {
             if (glm::distance(at, player) <= range * (1.0 - 7.0 / r))
-                landmark(dl, screen(at), colour);
+                mapkey::landmark(dl, screen(at), colour);
         };
         for (const auto& harbour : plan_.harbours()) mark(harbour.gate(), mapkey::kHarbour);
         const double edge = range * (1.0 - 8.0 / r);
+        for (const auto& shop:plan_.showrooms())
+            if (glm::distance(shop.gate(),player)<edge) mapkey::showroom(dl,screen(shop.gate()),6.5f);
         double nearest = kLandmarkRange;
         bool nearestLarge = false;
         glm::dvec2 direction{};
@@ -293,11 +305,11 @@ public:
             if (field.military) continue;
             const auto delta = field.gate() - player;
             const double distance = glm::length(delta);
-            if (distance <= edge) airportMarker(dl, screen(field.gate()), town::largeAirport(field));
+            if (distance <= edge) mapkey::airportMarker(dl, screen(field.gate()), town::largeAirport(field));
             if (distance < nearest) { nearest = distance; direction = delta; nearestLarge = town::largeAirport(field); }
         }
         if (nearest > edge && nearest < kLandmarkRange)
-            airportMarker(dl, screen(player + direction * (edge / nearest)), nearestLarge);
+            mapkey::airportMarker(dl, screen(player + direction * (edge / nearest)), nearestLarge);
         for (const auto& unit:units) if (unit.inRange(player,range))
             mapkey::unit(dl,screen(unit.at),unit.kind,unit.side,range/r);
         if (pin_) {
@@ -329,25 +341,10 @@ private:
     static constexpr double kLandmarkRange = 100000.0;
     static constexpr double kStreetRange = 880.0;
     static constexpr double kMapStreetHalf = 3000.0;
-    static void airportMarker(ImDrawList* dl, ImVec2 p, bool large) {
-        hud::arrow(dl, p, {0.f,-1.f}, large ? 9.f : 8.f, large ? mapkey::kLargeAirport : mapkey::kAirport);
-    }
-
     static bool intersects(glm::dvec2 a, glm::dvec2 b, glm::dvec2 lo, glm::dvec2 hi) {
         return glm::all(glm::lessThanEqual(glm::min(a, b), hi)) &&
                glm::all(glm::greaterThanEqual(glm::max(a, b), lo));
     }
-    static float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
-    static ImU32 roadColour(bool major, bool dirt) {
-        if (dirt) return mapkey::kGravel;
-        return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
-    }
-    static void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
-        dl->AddCircleFilled(p, 6.0f, IM_COL32(15, 23, 30, 250));
-        dl->AddQuadFilled({p.x, p.y - 4.5f}, {p.x + 4.5f, p.y},
-                          {p.x, p.y + 4.5f}, {p.x - 4.5f, p.y}, colour);
-    }
-
     struct LocalRoad {
         glm::dvec2 a, b;
         bool major, dirt;

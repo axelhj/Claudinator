@@ -3,6 +3,21 @@
 #include "gen/interior.hpp"
 #include "gen/office_roof.hpp"
 #include "vulkan_draw.hpp"
+#include "showrooms.hpp"
+
+// Each pair of stores is separated by at least 320 m. A single set of
+// lighting coordinates therefore covers the whole visible display floor.
+inline void showroomLight(vk::DrawUniforms& u,const std::vector<town::ShowroomSite>& shops,glm::dvec3 origin) {
+    for (const auto& shop:shops) {
+        const auto door=shop.door();
+        const glm::vec3 at(glm::dvec3(door.x,shop.base,door.y)-origin);
+        const auto offset=at-glm::vec3(u.uCameraPos);
+        if (glm::dot(offset,offset)>=125.f*125.f) continue;
+        u.uShowroom={at,1.f-glm::smoothstep(80.f,125.f,glm::length(offset))};
+        u.uShopFront=glm::vec2(shop.front);
+        return;
+    }
+}
 
 inline void interiorOpenings(vk::DrawUniforms& u, const gen::InteriorPlan& p, glm::dvec3 origin, glm::vec4 reception, int detail, float visibility) {
     const auto& ground = p.floors.front();

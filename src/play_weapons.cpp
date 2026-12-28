@@ -100,6 +100,7 @@ void Play::strike(glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool
 
 void Play::resolveStrike(JPH::BodyID id, glm::vec3 point, glm::vec3 from, glm::vec3 dir, const weapons::Spec& spec, bool flame) {
     if (flame) igniteNear(point,.82f,false,true);
+    else if (breakGlass(point,dir,id)) return;
     if (interior_ && !flame && !spec.melee() &&
         std::find(interior_->bodies.begin(),interior_->bodies.end(),id) != interior_->bodies.end() &&
         interior_->plan.breakWindow(glm::dvec3(point))) {
@@ -156,6 +157,7 @@ void Play::blastWave(glm::dvec3 centre,Explosion kind) {
     const bool bomb=kind==Explosion::FighterBomb;
     const float radius=bomb ? blast::FighterBomb::radius : kBlastReach;
     reportBlast(centre,kind!=Explosion::Normal);
+    breakGlass(centre,{}, {},radius);
     const auto range=(debugEye_ || player_) ? glm::distance(centre,debugEye_.value_or(focus_)) : 0.;
     if (range<(bomb ? 6000. : 1250.)) particles_.burst(centre,bomb);
     if (range>=1250.) return;

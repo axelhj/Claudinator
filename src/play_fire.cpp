@@ -18,6 +18,11 @@ void Play::loadCombustibles(Cell& c,gen::CellColliders& data) {
         const auto start=std::size_t(first-c.bodies.begin());
         for (auto [owner,index]:data.extras) c.extras.at(owner).push_back(c.bodies.at(start+index));
     }
+    for (std::size_t k=0;k<c.buildings.size();++k) if (c.buildings[k].dealership()) {
+        c.showroom=int(k);
+        const auto& extras=c.extras[k];
+        c.glass={extras.at(extras.size()-2),extras.back()};
+    }
     refreshPosts(c);
     applyRuins(c);
 }
@@ -43,6 +48,7 @@ void Play::applyRuins(Cell& cell) {
     const auto* changes=fires_.changes(cell.cell);
     if (!changes) return;
     if (changes->uprooted.size()!=cell.missingTrees) refreshPosts(cell);
+    if (cell.showroom>=0) syncGlass(cell);
     if (changes->buildings.empty()) return;
     for (std::size_t k=0;k<cell.buildings.size();++k) {
         const auto& p=cell.buildings[k];

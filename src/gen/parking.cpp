@@ -5,6 +5,7 @@
 #include "gen/works.hpp"
 
 #include "gen/car.hpp"
+#include "gen/showroom.hpp"
 #include "gen/parking_lots.hpp"
 #include "parking_sites.hpp"
 #include "gen/road_parts.hpp"
@@ -39,7 +40,7 @@ glm::vec3 pickPaint(Rng& r, Model m) {
     static constexpr glm::vec3 kVivid[] = {                    
         {0.6f, 0.05f, 0.03f}, {0.02f, 0.22f, 0.6f}, {0.75f, 0.42f, 0.02f}, {0.05f, 0.4f, 0.12f},
         {0.42f, 0.05f, 0.35f}, {0.02f, 0.42f, 0.45f}};
-    if (m == Model::Saetta || isBike(m)) {
+    if (isSaetta(m) || isBike(m)) {
         constexpr glm::vec3 lacquer[] = {kScarlet,{.93f,.52f,.018f},{.027f,.18f,.31f},
                                        {.055f,.064f,.078f},{.89f,.85f,.81f},kCrimson};
         return r.pick(lacquer);
@@ -180,7 +181,8 @@ void atBuildings(std::vector<Plant>& out, const town::Plan& plan, grid::CellCoor
                 return ground(p + dir*z + glm::dvec2(dir.y,-dir.x)*x);
             });
         };
-        if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
+        if (b.dealership()) displayVehicles(out,b);
+        else if (b.type == BuildingType::Victorian || b.type == BuildingType::Villa || b.type == BuildingType::Barn) {
             const auto& d = b.drive;
             if (d.width <= 0 || !r.chance(b.type == BuildingType::Victorian ? .6f : .7f)) continue;
             const auto model = b.type == BuildingType::Barn ? Model::Suv : pickModel(r,false,estateDrive(b) ? kEstateV8Share : 0.f);

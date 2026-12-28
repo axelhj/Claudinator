@@ -81,7 +81,7 @@ TEST_CASE("physics: fixed steps and the sphere cast") {
     CHECK(world.groundBelow(-5, 3, 10, -10) == doctest::Approx(-10.0f));
 }
 
-TEST_CASE("cell colliders: ground triangles and one box round each building first") {
+TEST_CASE("cell colliders: ground triangles and the primary box of each building first") {
     const town::Plan& plan = plan42();
     const grid::CellCoord cell{-1, -1};                                
     const gen::CellColliders c = gen::cellColliders(plan, cell);
@@ -103,7 +103,10 @@ TEST_CASE("cell colliders: ground triangles and one box round each building firs
         CHECK(b.half.x > 0.5f);                                           
         CHECK(b.half.z > 0.5f);
         CHECK(b.centre.y - b.half.y == doctest::Approx(placements[i].footing));
-        CHECK(b.centre.y + b.half.y > placements[i].base + 3.0f);
+        if (placements[i].dealership()) {
+            CHECK(b.centre.y + b.half.y == doctest::Approx(placements[i].base));
+            CHECK(std::count_if(c.extras.begin(),c.extras.end(),[&](const auto& pair){ return pair.first==i; })==8);
+        } else CHECK(b.centre.y + b.half.y > placements[i].base + 3.0f);
         CHECK(glm::length(glm::vec2(b.centre.x, b.centre.z) - placements[i].centre) <
               glm::length(placements[i].lot.size()));
     }

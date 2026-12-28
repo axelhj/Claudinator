@@ -64,6 +64,43 @@ inline void front(ImDrawList* dl, ImVec2 street, double mpp) {
     battlefield(dl,badge,20.f);
 }
 
+inline void airportMarker(ImDrawList* dl, ImVec2 p, bool large) {
+    hud::arrow(dl, p, {0.f,-1.f}, large ? 9.f : 8.f, large ? mapkey::kLargeAirport : mapkey::kAirport);
+}
+
+inline float roadWidth(bool major) { return major ? 2.5f : 1.4f; }
+inline ImU32 roadColour(bool major, bool dirt) {
+    if (dirt) return mapkey::kGravel;
+    return major ? IM_COL32(241, 220, 168, 255) : IM_COL32(173, 191, 206, 230);
+}
+inline void landmark(ImDrawList* dl, ImVec2 p, ImU32 colour) {
+    dl->AddCircleFilled(p, 6.0f, IM_COL32(15, 23, 30, 250));
+    dl->AddQuadFilled({p.x, p.y - 4.5f}, {p.x + 4.5f, p.y},
+                      {p.x, p.y + 4.5f}, {p.x - 4.5f, p.y}, colour);
+}
+
+inline void showroom(ImDrawList* dl, ImVec2 p, float r, town::Showroom kind=town::Showroom::None, bool label=false) {
+    constexpr auto dark=IM_COL32(18,30,36,255);
+    constexpr auto mint=IM_COL32(98,255,177,255);
+    const auto xy=[&](float x,float y){return ImVec2(p.x+x*r,p.y+y*r);};
+    dl->AddCircleFilled(p,r+1.5f,dark);
+    dl->AddCircleFilled(p,r,mint);
+    dl->AddRectFilled(xy(-.74f,-.15f),xy(.74f,.35f),dark,.18f*r);
+    dl->AddQuadFilled(xy(-.59f,-.09f),xy(-.39f,-.54f),xy(.39f,-.54f),xy(.59f,-.09f),dark);
+    for (float side:{-.47f,.47f}) {
+        dl->AddCircleFilled(xy(side,.38f),.18f*r,dark);
+        dl->AddCircleFilled(xy(side,.09f),.11f*r,mint);
+    }
+    if (!label) return;
+    using K=town::Showroom;
+    const auto text=kind==K::Motorcycles ? "Motorcycles" : kind==K::Classics ? "Vintage roadsters" :
+                    kind==K::Performance ? "Supercars & coupes" : "Cars & motorcycles";
+    const auto size=ImGui::CalcTextSize(text);
+    const ImVec2 at{p.x-size.x*.5f,p.y+r+4.f};
+    dl->AddRectFilled({at.x-5,at.y-2},{at.x+size.x+5,at.y+size.y+2},dark,4.f);
+    dl->AddText(at,mint,text);
+}
+
 inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces& places, bool harbours, bool battle) {
     auto* font = ImGui::GetFont();
     const float px = std::min(ImGui::GetFontSize() * 0.8f, size.x / 34.0f);
@@ -155,6 +192,11 @@ inline void draw(ImDrawList* dl, ImVec2 size, double mpp, const town::MapPlaces&
         width = std::max(width, x);
         x = left;
         y += row;
+        if (places.showrooms) {
+            const auto p=symbol();
+            if (paint) showroom(dl,p,.54f*px);
+            text("Showroom S");
+        }
         text("M close   Left pin   Right teleport   Drag pan   Wheel zoom", IM_COL32(199, 205, 215, 255));
         const float bar = float(metres / mpp);
         if (paint) dl->AddLine({x, y}, {x + bar, y}, IM_COL32_WHITE, 2.0f);

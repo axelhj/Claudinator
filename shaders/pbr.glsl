@@ -149,7 +149,8 @@ void shadeMain() {
     if (vMaterial == kCarGlassMaterial) {
         // Front safety glass and canopies stay clear except at grazing angles.
         float facing = abs(dot(normalize(vNormal),normalize(uCameraPos-vWorldPos)));
-        if ((vWindowId>>24u)==0x57u) {
+        if (vWindowId==0x58000000u) fragmentAlpha *= .17 + .53*pow(1.-min(facing,1.),3.);
+        else if ((vWindowId>>24u)==0x57u) {
             float openLobby = float(vWindowId&0xffffffu)==uLobbyWindow.x ? uLobbyWindow.y : 0.;
             if (uOpeningCount == 0) openLobby *= officeVisibility(normalize(vNormal));
             fragmentAlpha *= mix(1.,.54+.42*pow(1.-min(facing,1.),2.),openLobby);
@@ -352,7 +353,7 @@ void shadeMain() {
     }
     color += occlusion * (diffuseColor * skyIrradiance(n) + envSpec * envF);
     if (lobbyProxy || (vMaterial==kCarGlassMaterial && (vWindowId>>24u)==0x57u) ||
-        (vMaterial==kGlassMaterial && vWindowId==0x58000000u)) {
+        (glass && vWindowId==0x58000000u)) {
         // Keep the same sky and street reflection throughout the lobby fade.
         float horizon=smoothstep(-.19,.25,r.y);
         vec3 tint=mix(vec3(.067,.080,.086),vec3(.16,.218,.268),horizon);
@@ -383,6 +384,7 @@ void shadeMain() {
                 occlusion * coatF * textureLod(uEnvMap, r, kCoat * kEnvMaxLod).rgb;
     }
     vec3 glow = emissive * (1.0 - envF) * (1.0 + uDaylight.z);
+    if (uShowroom.w>0.) glow += displayLighting(vWorldPos,n,paint ? reflect(-v,geomN) : r,base,roughness,metallic,paint);
     if (vMaterial == kLampMaterial) glow += vColor * (vWindowId == 0x46495245u ? fireLight(vUv,vWorldPos,uCloudTime) : kLampGlow * uDaylight.z);
     vec3 fogRay = vWorldPos - uCameraPos;
     if (road) color *= roadCloudShadow(cloud, fogRay.xz);

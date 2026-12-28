@@ -1,4 +1,5 @@
 #include "gen/colliders.hpp"
+#include "gen/showroom.hpp"
 #include "gen/works.hpp"
 
 #include "gen/square.hpp"
@@ -55,6 +56,11 @@ ColliderBox wallBox(const FencePanel& f) {
 }              
 
 std::vector<ColliderBox> buildingBoxes(const Placement& p) {
+    if (p.dealership()) {
+        std::vector<ColliderBox> boxes;
+        for (const auto& box:showroomBoxes(p)) boxes.push_back(placeBox(p,box.min,box.max));
+        return boxes;
+    }
     if (p.facility == Facility::Newsroom) return stationBoxes(p);
     if (p.fuel) {
         std::vector<ColliderBox> boxes;
@@ -149,10 +155,11 @@ std::vector<glm::vec3> collisionSurface(const town::Plan& plan,grid::CellCoord c
     addRailway(v, plan, cell, 0, true);
     triangles.reserve(v.size());
     for (const Vertex& x : v) triangles.push_back(x.pos);
-    for(const auto& b:buildings) if(b.services) {
+    for(const auto& b:buildings) if(b.services || b.dealership()) {
         v.clear();
         MeshBuilder m(v);
-        stopEntrances(m,b);
+        if (b.dealership()) showroomRamp(m,b);
+        else stopEntrances(m,b);
         for(const auto& vertex:v) {
             const auto q=vertex.pos;
             const auto xz=b.centre+b.forward*q.z+glm::vec2(b.forward.y,-b.forward.x)*q.x;

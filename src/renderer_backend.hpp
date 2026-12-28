@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer.hpp"
+#include "showrooms.hpp"
 #include "gen/military.hpp"
 #include "shader_src.hpp"
 #include "cull.hpp"
@@ -220,6 +221,7 @@ struct Renderer::Backend {
     std::unique_ptr<vk::PackedMesh> interiorMesh;
     std::optional<ActorDraw> interior;
     float lobbyVisibility=0.f;
+    std::vector<town::ShowroomSite> showrooms;
     std::optional<gen::InteriorPlan> interiorPlan;
     glm::vec4 reception{};
     int interiorDetail = 0;

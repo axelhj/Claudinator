@@ -165,8 +165,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
     const auto gridOrigin = grid::cellOrigin(cell);
     const glm::dvec3 origin(gridOrigin.x, 0.0, gridOrigin.y);
     const glm::vec3 localEye(eye - origin);
-    b.updateFarCoverage({eye.x, eye.z});
-    b.updateCoverage(eye);
+    b.updateFarCoverage({eye.x, eye.z}); b.updateCoverage(eye);
     auto projection = camera.proj(float(width) / float(height));
     projection[1][1] *= -1.0f;
     const auto effectsViewProj = projection * camera.viewRotation();
@@ -216,6 +215,7 @@ void Renderer::draw(const Camera& camera, int width, int height, bool lodTint, d
         uniforms.uSceneSize = b.size;
         uniforms.uInvViewProj = glm::inverse(viewProj);
         uniforms.uCameraPos = localEye;
+        showroomLight(uniforms,b.showrooms,origin);
         if (!alpha && !backup) b.timestamp(commands, Renderer::kGpuScene, false);
         if (backup) b.timestamp(commands, Renderer::kGpuGroundBackup, false);
         const auto& pipeline = backup ? b.groundBackupPipeline :

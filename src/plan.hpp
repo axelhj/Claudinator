@@ -18,6 +18,7 @@
 #include "railway.hpp"
 #include "regions.hpp"
 #include "roads.hpp"
+#include "showrooms.hpp"
 #include "terrain.hpp"
 #include "towns.hpp"
 #include "tracks.hpp"
@@ -151,6 +152,11 @@ public:
     const std::vector<RoadStop>& stops() const { return stops_; }
     const std::vector<Plot>& plots() const { return plots_; }
     const auto& outposts() const { return outposts_; }
+    const auto& showrooms() const { return showrooms_; }
+    const ShowroomSite* showroomIn(grid::CellCoord cell) const {
+        const auto it=showroomIndex_.find(grid::key(cell));
+        return it==showroomIndex_.end() ? nullptr : &showrooms_[it->second];
+    }
     const auto& studios() const { return studios_; }
     const Station* studioAt(grid::CellCoord cell) const {
         for (const auto& s : studios_)
@@ -200,6 +206,9 @@ private:
     std::optional<Station> station_;
     std::vector<Outpost> outposts_;
     std::vector<Station> studios_;
+    std::vector<ShowroomSite> showrooms_;
+    std::unordered_map<std::uint64_t,std::size_t> showroomIndex_;
+    void planShowrooms();
     std::unordered_map<std::uint64_t, int> villageIndex_;
     std::unordered_map<std::uint64_t, std::vector<std::uint32_t>> plotIndex_;
     std::unordered_set<std::uint64_t> farmsteads_;

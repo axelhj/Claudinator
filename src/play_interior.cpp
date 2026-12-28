@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "lobby_preview.hpp"
+#include "gen/showroom.hpp"
 
 #include <cmath>
 
@@ -16,7 +17,19 @@ void Play::closeInterior() {
 }
 
 bool Play::insideBuilding() const {
-    if (!interior_ || !player_) return false;
+    if (!player_) return false;
+    if (!interior_) {
+        // While driving, the on-foot body stays at the boarding position.
+        const auto feet=cars_.driving() ? cars_.driven()->precisePosition() : player_->position();
+        for (const auto& [id,c]:cells_) if (c.showroom>=0 && !c.buildingBodies[c.showroom].empty()) {
+            const auto& b=c.buildings[c.showroom];
+            const auto d=glm::vec2(glm::dvec2(feet.x,feet.z)-grid::cellOrigin(c.cell))-b.centre;
+            const glm::vec2 q(glm::dot(b.walk.right(),d),glm::dot(b.forward,d));
+            if (feet.y>=b.base-.3 && feet.y<b.base+gen::kShowHeight &&
+                q==glm::clamp(q,b.footprint.min,b.footprint.max)) return true;
+        }
+        return false;
+    }
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
     if (p.hall && at.y >= -.3f && at.y < p.hall->height + (p.hall->workshop ? 0.f : 4.5f)) {
@@ -106,7 +119,7 @@ bool Play::toggleInterior() {
 }
 
 bool Play::atLift() const {
-    if (!onFoot() || !insideBuilding() || interior_->plan.use != gen::InteriorUse::Tower) return false;
+    if (!interior_ || !onFoot() || !insideBuilding() || interior_->plan.use != gen::InteriorUse::Tower) return false;
     const auto& p = interior_->plan;
     const glm::vec3 at = p.local(player_->position());
     return p.shaft && at.z > p.shaft->max.y && glm::distance(at, p.liftAt(p.floorAt(at.y))) < 1.45f;

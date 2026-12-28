@@ -214,7 +214,7 @@ inline void addFrontWalks(std::vector<Vertex>& out, const town::Plan& plan, grid
                                       {.76f,1.10f,.86f}, std::uint32_t(Material::Ground),0};
                     });
             }
-            if (!close(c)) continue;
+            if (!close(c) || p.dealership()) continue;
             drawWalk(out,surface,c,p.walk,p.seed,lod,plan.island(),origin,p.fuel ? p.base : 0.f,
                      p.worksParking() ? Material::Asphalt : Material::Concrete);
             if (p.worksParking() && !lod) paintBays(out,surface,c,p);

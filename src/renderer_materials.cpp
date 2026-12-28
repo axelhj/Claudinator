@@ -164,6 +164,7 @@ void Renderer::setLandscape(const town::Plan& plan) {
     const auto atlas = plan.parkAtlas();
     auto& b = *backend_;
     const auto& context = appGraphicsContext();
+    b.showrooms=plan.showrooms();
     b.parkLayers = int(atlas.bounds.size());
     if (!b.parkLayers) {
         b.writeTexture(13, b.clampSampler, b.emptyArray->view());

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gen/building.hpp"
+#include "showrooms.hpp"
 
 #include <glm/glm.hpp>
 
@@ -66,6 +67,9 @@ struct Placement {
     float base = 0.0f, footing = 0.0f;
     Approach entry{};
     FrontWalk walk{}, drive{};
+    float apron = 0.f;
+    town::Showroom showroom = town::Showroom::None;
+    bool dealership() const { return showroom != town::Showroom::None; }
     bool fuel = false, garage = false, services=false;
     std::array<float,4> joins{};
     bool worksParking() const { return type==BuildingType::Warehouse && drive.width>0; }

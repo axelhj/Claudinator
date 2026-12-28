@@ -19,9 +19,11 @@ struct MapPlaces {
     bool hasLargeAirport = false;
     std::vector<City> cities;
     std::vector<std::size_t> overseas;
+    std::size_t showrooms = 0, nextShowroom = 0;
     std::size_t nextAirport = 0, nextBase = 0, nextCity = 0, nextOverseas = 0, nextHarbour = 0;
 
     explicit MapPlaces(const Plan& plan) {
+        showrooms=plan.showrooms().size();
         hasLargeAirport = std::any_of(plan.airfields().begin(), plan.airfields().end(), largeAirport);
         for (std::size_t i = 0; i < plan.airfields().size(); ++i)
             (plan.airfields()[i].military ? bases : airports).push_back(i);
@@ -52,6 +54,15 @@ struct MapPlaces {
         return cities[nextCity++ % cities.size()];
     }
 };
+
+inline const ShowroomSite* closestShowroom(const Plan& plan,glm::dvec2 point,double radius) {
+    const ShowroomSite* nearest=nullptr;
+    for (const auto& shop:plan.showrooms()) {
+        const double distance=glm::distance(shop.gate(),point);
+        if (distance<radius) { nearest=&shop; radius=distance; }
+    }
+    return nearest;
+}
 
 inline glm::dvec2 mapDestination(glm::dvec2 point, grid::Bounds bounds) {
     const auto limit = bounds.half() - 2.0;

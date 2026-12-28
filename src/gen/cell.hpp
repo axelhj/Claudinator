@@ -40,12 +40,16 @@ inline bool lakeBorderCell(const town::Plan& plan, grid::CellCoord cell) {
 
 bool lowDowntown(const town::Plan& plan, glm::dvec2 p);
 std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell);
-std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell);
+inline std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
+    return planCell(town::Plan(seed), cell);
+}
 
                                                                                               
                                                                                     
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage = nullptr);
-std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod);
+inline std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
+    return generateCell(town::Plan(seed), cell, lod);
+}
                                                                                            
                                                                     
 struct TerrainSurface;

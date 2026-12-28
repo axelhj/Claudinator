@@ -211,6 +211,7 @@ void Play::update(const phys::PlayerInput& input, glm::vec2 look, float dt, Came
         traffic_.drive(dt);
         planes_.fly(dt);
         for (int i = 0; i < steps; ++i) {
+            if (car) breakGlass(car->precisePosition(),car->velocity(),{},0.f,car);
             cars_.drive(carInput, phys::World::kStep);
             boats_.step(drive_, water);
             if (!car && !plane && !boat && riding_ < 0 && !doll_) stepPlayer(in);

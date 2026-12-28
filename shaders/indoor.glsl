@@ -1,5 +1,31 @@
 
 
+// Limit the strip lights to the open room. Project the reflected ray
+// onto the actual fixtures so highlights move across the displayed cars.
+vec3 displayLighting(vec3 position, vec3 n, vec3 ray, vec3 base, float rough, float metal, bool paint) {
+    vec3 d=position-uShowroom.xyz;
+    vec2 side=vec2(uShopFront.y,-uShopFront.x);
+    vec3 q=vec3(dot(d.xz,side),d.y,dot(d.xz,uShopFront));
+    if (abs(q.x)>9.31 || q.z< -11.88 || q.z>.1 || q.y< -.035 || q.y>4.24) return vec3(0.);
+    if (vMaterial==kLampMaterial && q.y>3.98) return vColor*2.35*uShowroom.w;
+    float toLamps=4.05-q.y;
+    float offset=4.05*round(q.x/4.05)-q.x;
+    vec3 toStrip=vec3(offset*side.x,max(.08,toLamps),offset*side.y);
+    float diffuse=.28+.64*max(0.,dot(n,normalize(toStrip)));
+    float edge=1.-.56*smoothstep(-1.75,.1,q.z);
+    vec3 light=diffuse*base*(1.-.6*metal);
+    if (ray.y>.015 && toLamps>0.) {
+        vec2 at=d.xz+ray.xz*(toLamps/ray.y);
+        float x=dot(at,side);
+        float distanceToLamp=abs(x-4.05*clamp(round(x/4.05),-2.,2.));
+        float blur=paint ? .07 : .06+rough*rough*.64;
+        float strip=(1.-smoothstep(.085,.12+blur,distanceToLamp))*
+            (1.-smoothstep(5.35,5.48+blur,abs(dot(at,uShopFront)+5.9)));
+        light+=strip*(paint ? .76 : mix(.28,1.18,metal)*pow(1.-rough,2.));
+    }
+    return light*vec3(1.,.98,.93)*uShowroom.w*edge;
+}
+
 vec3 lobbyStone(vec2 at, vec3 ray, vec3 base) {
     vec3 r = transpose(mat3(uModel)) * ray;
     float grazing = 1. - clamp(r.y, 0., 1.);

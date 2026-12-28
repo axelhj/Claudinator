@@ -1,4 +1,5 @@
 #include "gen/trails.hpp"
+#include "gen/showroom.hpp"
 #include "gen/patio.hpp"
 #include "gen/building_mix.hpp"
 #include "gen/front_walk.hpp"
@@ -95,9 +96,6 @@ bool lowDowntown(const town::Plan& plan, glm::dvec2 p) {
     const double n = noise::fbm(rng::hash(plan.seed(), 0x10DA), p / 260.0, 2);
     return n + 0.25 * glm::smoothstep(kLowFromCentre, kLowFromCentre + 150.0, out) > 0.36;
 }
-std::vector<Placement> planCell(std::uint64_t seed, grid::CellCoord cell) {
-    return planCell(town::Plan(seed), cell);
-}
 static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::CellCoord cell) {
     const glm::dvec2 origin = grid::cellOrigin(cell);
     std::vector<Placement> out;
@@ -123,8 +121,13 @@ static std::vector<Placement> buildPlacements(const town::Plan& plan, grid::Cell
             return !town::footprintClearOfRoad(centre, glm::dvec2(p.forward), glm::dvec2(p.footprint.size()) * .5, *ref.road);
         });
     };
+    const auto* dealer=plan.showroomIn(cell);
     for (const auto& ref : plots.plots) {
         const town::Plot& plot = *ref.plot;
+        if (dealer && dealer->plot==plot.centre) {
+            out.push_back(showroom(*dealer,ref,origin));
+            continue;
+        }
         Rng r(plot.seed);
         if (plot.site!=town::PublicSite::None || plot.square || plot.news || plot.parking != town::ParkingUse::None) continue;
         if (plot.civic) {                                        
@@ -316,9 +319,6 @@ std::vector<Placement> planCell(const town::Plan& plan, grid::CellCoord cell) {
     std::call_once(entry.ready, [&] { entry.buildings = buildPlacements(plan, cell); });
     return entry.buildings;
 }
-std::vector<Vertex> generateCell(std::uint64_t seed, grid::CellCoord cell, int lod) {
-    return generateCell(town::Plan(seed), cell, lod);
-}
 std::vector<Vertex> generateCell(const town::Plan& plan, grid::CellCoord cell, int lod, const fire::Cell* damage) {
     std::vector<Vertex> v;
     const CityGround city(plan, cell);
@@ -371,6 +371,7 @@ void addCellBuildings(std::vector<Vertex>& v, const town::Plan& plan, grid::Cell
         const auto* burn=damage ? damage->find(p.seed) : nullptr;
         const bool ruin=burn && burn->ruined();
         if (ruin) drawRuin(m,p,*burn,lod);
+        else if (p.dealership()) drawShowroom(m,p,lod,damage);
         else if (p.fuel) drawForecourt(m, p, lod);
         else {
             auto building = p.model();
