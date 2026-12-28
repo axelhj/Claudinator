@@ -5,6 +5,7 @@ namespace gen::car_detail {
 
 inline Model family(Model m) {
     if (m == Model::HatchUpright) return Model::Hatchback;
+    if (m == Model::SaettaSport) return Model::Saetta;
     if (m == Model::CoupeShort) return Model::Coupe;
     return m;
 }

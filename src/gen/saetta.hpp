@@ -4,6 +4,20 @@
 
 namespace gen::car_detail {
 
+// The track package keeps the same wheelbase and cabin as the road car.
+inline void trackTrim(MeshBuilder& m,int lod) {
+    m.surface={Material::TrimPaint,{.023f,.029f,.034f}};
+    m.box({0,1.197f,-2.059f},{.901f,.021f,.139f});
+    for (float side:{-1.f,1.f}) {
+        m.box({side*.48f,1.038f,-2.075f},{.015f,.151f,.054f});
+        m.box({side*.902f,1.19f,-2.059f},{.011f,.069f,.162f});
+        if (!lod) {
+            m.box({side*.938f,.236f,0},{.071f,.016f,.92f});
+            m.box({side*.69f,.223f,2.079f},{.193f,.012f,.114f});
+        }
+    }
+}
+
 // The V8 sits behind the seats. Air enters ahead of each rear arch and
 // exits through the slats between the buttresses and the tail grille.
 inline void saetta(MeshBuilder& m, const Shape& s, int lod, const DoorSplit* doors) {

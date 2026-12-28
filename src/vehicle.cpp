@@ -105,7 +105,7 @@ Vehicle::Vehicle(World& world, const gen::CarSpec& spec, glm::dvec3 pos, JPH::Qu
     JPH::WheeledVehicleControllerSettings* controller = new JPH::WheeledVehicleControllerSettings;
     controller->mEngine.mMaxTorque = spec.torqueNm;
     controller->mEngine.mMaxRPM = spec.maxRpm;
-    const bool v8 = spec.model==gen::Model::Saetta;
+    const bool v8 = gen::isSaetta(spec.model);
     if (v8) {
         auto& curve = controller->mEngine.mNormalizedTorque;
         curve.Clear();
@@ -264,7 +264,8 @@ void Vehicle::afterStep() {
         const float resistance = std::min(resistanceForce(spec_, roadSpeed, wheelsOnGround() > 0), spec_.mass * roadSpeed / World::kStep);
         world_.bodies().AddForce(body_, toJolt(-horizontal * (resistance / roadSpeed)));
     }
-    const float push = gen::isBike(spec_.model) ? 0.f : spec_.model==gen::Model::Saetta ? wingLoad(forwardSpeed())
+    const float push = gen::isBike(spec_.model) ? 0.f : gen::isSaetta(spec_.model)
+        ? wingLoad(forwardSpeed()) * (spec_.model==gen::Model::SaettaSport ? 1.3f : 1.f)
         : kDownforce * 9.81f * spec_.mass * glm::dot(v, v) / (30.0f * 30.0f);
     const float fall = wheelsOnGround() == 0 ? kAirGravity * 9.81f * spec_.mass : 0.0f;
     if (fall > 0.0f) world_.bodies().AddForce(body_, JPH::Vec3(0.0f, -fall, 0.0f));

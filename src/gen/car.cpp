@@ -66,7 +66,7 @@ static Shape original(Model m) {
     else if (m == Model::Van) s.roof=1.84f, s.belt=1.218f, s.nose=1.06f;
     else if (m == Model::Pickup) s.roof = s.belt + .68f;
     else if (m == Model::Suv) s.roof = s.belt + .61f;
-    else if (m!=Model::Saetta) s.roof += family(m) == Model::Coupe ? .105f : .065f;
+    else if (!isSaetta(m)) s.roof += family(m) == Model::Coupe ? .105f : .065f;
     s.tumble *= .78f;
     return s;
 }
@@ -104,7 +104,7 @@ Ring circle(glm::vec2 centre, float r, int n) {
 constexpr float kWheelInset = 0.13f, kWheelHalfWidth = 0.12f;
 void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
     const float x0 = c.x - kWheelHalfWidth, x1 = c.x + kWheelHalfWidth;
-    const Ring tyre = circle({c.z, c.y}, s.wheelR, s.midEngine ? 28 : 16);
+    const Ring tyre = circle({c.z, c.y}, s.wheelR, s.midEngine || s.openTop ? 28 : 16);
     std::vector<glm::vec3> l, r;
     for (const glm::vec2& q : tyre) l.push_back({x0, q.y, q.x}), r.push_back({x1, q.y, q.x});
     m.surface = kRubber;
@@ -116,6 +116,7 @@ void addWheel(MeshBuilder& m, const Shape& s, glm::vec3 c, bool outerPlusX) {
         cap(m, {l[i], l[j], r[j], r[i]}, {0.0f, mid.y, mid.x});
     }
     const float out = outerPlusX ? x1 + 0.005f : x0 - 0.005f;
+    if (s.openTop) return roadsterWheel(m,{out,c.y,c.z},outerPlusX ? 1.f : -1.f);
     std::vector<glm::vec3> hub;
     for (const glm::vec2& q : circle({c.z, c.y}, s.wheelR * (s.midEngine?.803f:.64f), s.midEngine?24:12)) hub.push_back({out, q.y, q.x});
     m.surface = kMetal;
@@ -169,7 +170,7 @@ CarSpec carSpec(Model m, glm::vec3 paint) {
         case Model::Semi: return spec(7300,2940,5100,3.98f,true);
         case Model::FreightTrailer: return spec(6600,1,5100,1.f);
         case Model::Roadster: return spec(985,242,6800,.69f);
-        case Model::Saetta: return spec(1435,525,8000,.635f);
+        case Model::Saetta: return m==Model::SaettaSport ? spec(1340,525,8000,.68f) : spec(1435,525,8000,.635f);
         case Model::Hatchback: return spec(1090,195,6900,.61f);
         case Model::Estate: return spec(1630,352,6200,.78f,true);
         case Model::Pickup: return spec(2310,498,5100,1.22f,true);
@@ -220,7 +221,7 @@ std::array<std::vector<glm::vec3>, 3> carCollisionHull(Model model, float bottom
                 rectangle(parts[2], (s.width + s.boxWiden) * 0.5f - 0.02f, y, z);
     return parts;
 }
-std::vector<Vertex> carMesh(Model model, int lod) { return isBike(model) ? bike::mesh(model, true, lod < 0) : build(model, lod, true, lod == 0); }
+std::vector<Vertex> carMesh(Model model, int lod) { return isBike(model) ? bike::mesh(model, true, lod == kBikeDetailLod) : build(model, lod, true, lod == 0); }
 std::vector<Vertex> car_detail::preview(Model model, int option) {
     return build(model,0,true,true,nullptr,false,option);
 }
@@ -293,6 +294,7 @@ std::vector<Vertex> build(Model model, int lod, bool wheels, bool interior, cons
     std::vector<Vertex> v;
     MeshBuilder m(v);
     const Shape s = study ? coachwork(original(model),model,study==2) : original(model);
+    if (model==Model::SaettaSport) trackTrim(m,lod);
     model = family(model);
     const bool styled = study && metallic(model);
     const float hw = s.width * 0.5f, half = s.length * 0.5f;

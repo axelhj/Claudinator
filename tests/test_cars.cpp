@@ -50,7 +50,7 @@ TEST_CASE("vans allow a seated driver to sit upright ahead of the backrest") {
 
 TEST_CASE("car meshes: valid, on the ground, the size of their box") {
     for (Model m : {Model::Sedan, Model::Coupe, Model::Suv, Model::Hatchback, Model::HatchUpright, Model::CoupeShort, Model::Estate,
-                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta, Model::Roadster}) {
+                    Model::Executive, Model::Pickup, Model::Van, Model::BoxVan, Model::Taxi, Model::Saetta, Model::SaettaSport, Model::Roadster}) {
         CAPTURE(int(m));
         const glm::vec3 h = gen::carHalfExtents(m);
         for (int lod = 0; lod < 2; ++lod) {                  

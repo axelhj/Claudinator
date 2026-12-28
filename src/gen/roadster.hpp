@@ -14,6 +14,30 @@ inline Shape roadsterShape() {
     return s;
 }
 
+// A rolled rim with two crossed sets of wire spokes and a central spinner.
+inline void roadsterWheel(MeshBuilder& m,glm::vec3 c,float side) {
+    constexpr int n=28;
+    const auto at=[&](float i,float radius,float depth) {
+        const float angle=side*i*2.f*std::numbers::pi_v<float>/n;
+        return c+glm::vec3(side*depth,radius*std::cos(angle),radius*std::sin(angle));
+    };
+    m.surface=kMetal;
+    for (int i=0;i<n;++i) {
+        const auto annulus=[&](float r0,float d0,float r1,float d1) {
+            m.quad(at(i,r0,d0),at(i,r1,d1),at(i+1,r1,d1),at(i+1,r0,d0),{0,0},{1,0},{1,1},{0,1});
+        };
+        annulus(.177f,.002f,.191f,.008f);
+        annulus(.191f,.008f,.208f,0.f);
+        annulus(.036f,.013f,.057f,.003f);
+        m.tri(c+glm::vec3(.024f*side,0,0),at(i,.036f,.013f),at(i+1,.036f,.013f),{.5f,.5f},{0,0},{1,0});
+        for (float j:{-1.f,1.f}) {
+            float a=i-.9f*j,b=i+.68f*j;
+            m.quad(at(a-.24f,.05f,.006f),at(b-.076f,.18f,.002f),
+                   at(b+.076f,.18f,.002f),at(a+.24f,.05f,.006f),{0,0},{1,0},{1,1},{0,1});
+        }
+    }
+}
+
 inline void roadsterTrim(MeshBuilder& m,const Shape& s,int lod,const DoorSplit* doors,bool interior) {
     constexpr Surface ivory{Material::Lamp,{1.14f,1.04f,.78f}}, ruby{Material::Lamp,{1.2f,.018f,.006f}};
     constexpr Surface amber{Material::Lamp,{1.15f,.34f,.018f}}, leather{Material::TrimPaint,{.24f,.088f,.032f}};

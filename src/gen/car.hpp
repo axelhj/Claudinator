@@ -21,7 +21,8 @@ namespace gen {
 inline constexpr int kBikeDetailLod = -1;
 inline constexpr float kBikeDetailRange = 7.f;
 inline bool isBike(Model m) { return m == Model::CafeBike || m == Model::CruiserBike || m == Model::SuperBike; }
-inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::Roadster || isBike(m); }
+inline bool isSaetta(Model m) { return m==Model::Saetta || m==Model::SaettaSport; }
+inline bool isCar(Model m) { return (m >= Model::Sedan && m <= Model::Saetta) || m == Model::Semi || m == Model::Roadster || m == Model::SaettaSport || isBike(m); }
 inline constexpr glm::vec3 kTaxiPaint{0.9f, 0.55f, 0.02f};           
 std::vector<Vertex> carMesh(Model m, int lod);
                                                                                       

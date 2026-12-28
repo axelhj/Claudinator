@@ -15,7 +15,7 @@ audio::Engine::Layout engineLayout(gen::Model model) {
     using Layout = audio::Engine::Layout;
     if (model == gen::Model::CafeBike) return Layout::CafeTwin;
     if (model == gen::Model::CruiserBike) return Layout::CruiserTwin;
-    return model == gen::Model::Saetta ? Layout::V8 : Layout::Four;
+    return gen::isSaetta(model) ? Layout::V8 : Layout::Four;
 }
 
 template <class T>
@@ -119,7 +119,7 @@ void Sounds::car(const Play& play, audio::Mixer& m) {
         return;
     }
     const glm::mat4 b = v->body(1.0f);
-    const bool midEngine=v->spec().model==gen::Model::Saetta;
+    const bool midEngine=gen::isSaetta(v->spec().model);
     const glm::vec3 motor=v->position()+glm::vec3(b[2])*(midEngine ? -1.1f : 1.5f)+glm::vec3(0,.6f,0);
     if (!m.playing(engine_)) engine_ = m.play(std::make_unique<audio::Engine>(seed()), motor, 0.9f, 250.0f);
     if (!m.playing(squeal_)) squeal_ = m.play(std::make_unique<audio::Squeal>(seed()), v->position(), 0.9f, 250.0f);
