@@ -40,6 +40,7 @@ enum class Material : std::uint32_t {
     FloorBoards,                                       
     FloorTile,                           
     LakeWater,                                                                         
+    ForestFloor,
     Count
 };
 

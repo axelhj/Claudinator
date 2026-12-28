@@ -15,7 +15,7 @@ const int GROUND = 0, ASPHALT = 1, CONCRETE = 2, BRICK = 3, CLAPBOARD = 4, TRIM_
           ROCK = 12, FENCE = 13, HEDGE = 14, CROP = 15, LEAVES = 16, BARK = 17, IMPOSTOR = 18,
           CAR_PAINT = 19, RUBBER = 20, SKIN = 21, CLOTH = 22, DENIM = 23, PLAID = 24,
           PAVING = 25, KERB = 26, SIGN = 27, LAMP = 28, CAR_GLASS = 29, DIRT_TRACK = 30,
-          FLOOR_BOARDS = 31, FLOOR_TILE = 32;
+          FLOOR_BOARDS = 31, FLOOR_TILE = 32, FOREST_FLOOR = 34;
 
 struct Surface {
     vec3 albedo;
@@ -361,8 +361,14 @@ Surface material(int id, vec2 p) {
     return s;
 }
 
+#include "bake_floor.glsl"
+
 void main() {
     vec2 p = gl_FragCoord.xy / float(uSize) * kMaterialTile;
+    if (uMaterial == FOREST_FLOOR) {
+        bakeFloor(p);
+        return;
+    }
     Surface s = material(uMaterial, p);
 
                                                                             

@@ -76,6 +76,7 @@ vec3 tangentNormal(vec4 detail) {
 }
 
 #include "forest_view.glsl"
+#include "forest_floor.glsl"
 #include "mountain.glsl"
 
 float treeCanopyBlend(float distanceToCamera) {
@@ -319,6 +320,12 @@ TerrainSurface terrainSurface(vec3 pos, vec3 geomN, vec2 ground, vec3 tint, int 
                                                                            
     if (h>70. && (geomN.y<.98 || rock>.05) && paved<=0.)
         mountainSurface(t,world,h,geomN,max(noiseSpan,heightSpan),n3,meadowPatch,rock,wobble,length(uCameraPos-pos));
+    if (!farTile && forest > .18 && paved <= 0. && uWeather.x < .995) {
+        float stand = smoothstep(.18,.67,forest) * (1.-smoothstep(115.,395.,length(toEye)));
+        stand *= (1.-sand)*(1.-rock)*(1.-park)*(1.-smoothstep(.16,.31,slope));
+        float pine = clamp(vPineCover / forest,0.,1.);
+        forestFloor(t,pos.xz,frame,dx,dy,stand,pine,lush,n5,n1,n0);
+    }
     if (h > 1150.0) {
         float shelter = 0.5 - 0.5 * dot(geomN.xz, vec2(0.55, -0.83));
         float rolls = terrainNoise(r3 * world / 240.0, noiseSpan / 240.0);
