@@ -308,8 +308,13 @@ void gradeRoads(RoadNet& net, const terrain::Island& island, bool onlyExisting) 
         for (std::size_t k = 0; k < r.pts.size(); ++k) {
             if (k) arc += glm::distance(r.pts[k], r.pts[k - 1]);
             const auto& spans = r.grade->spans;
-            if (std::any_of(spans.begin(), spans.end(), [&](const Viaduct& v) { return v.over(arc); })) continue;
             const bool endpoint = k == 0 || k + 1 == r.pts.size();
+            // A short approach may use the last millimetre of road. Inserting
+            // bridge vertices can round the recomputed length just below s1.
+            // Always keep both endpoint pins, even at that rounding boundary.
+            if (!endpoint && std::any_of(spans.begin(), spans.end(), [&](const Viaduct& v) {
+                    return v.over(arc);
+                })) continue;
             const auto& at = roadsAt.at(key(r.pts[k]));
 
 

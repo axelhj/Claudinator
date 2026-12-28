@@ -186,6 +186,30 @@ TEST_CASE("route over land: round the sea and cliffs, gentle, exactly from a to 
     CHECK(turns(cw) > turns(hw));
 }
 
+TEST_CASE("graded roads: a river ramp ending within rounding error of a junction keeps its pin") {
+    terrain::Island land(42);
+    land.setGroundProfile([](std::uint64_t,glm::dvec2) { return 12.; });
+    town::RoadNet net;
+    auto& road=net.roads.emplace_back();
+    road.pts={{0.,0.},{26.,0.},{76.,0.},{102.,0.}};
+    auto& span=net.viaducts.emplace_back();
+    span.road=0;
+    span.river=true;
+    span.s0=0.;
+    span.s1=std::nextafter(102.,103.);
+    span.a0=26.;
+    span.a1=76.;
+    span.h0=span.h1=12.;
+    span.ramp=26.;
+    span.rise=3.;
+    town::gradeRoads(net,land);
+    const auto& pins=road.profile().pins;
+    REQUIRE(pins.size()==2);
+    CHECK(pins.back().x==102.);
+    CHECK(road.gradeAt(102.)==doctest::Approx(town::roadHeight(land,road.pts.back())));
+    CHECK(road.gradeAt(51.)>14.9);
+}
+
 TEST_CASE("graded roads: main roads level across, over the ground, smooth along, at the draped height at junctions") {
     const town::Plan& plan = plan42();
     const auto& island = plan.island();
