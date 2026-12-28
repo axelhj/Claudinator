@@ -136,8 +136,28 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const auto& mesh = *plantModel(draw.model,draw.lod).mesh;
                 mesh.draw(commands,draw.first,draw.indices,count,start);
             };
+            // Shrubs share per-cell bindings. Keep the individual culling
+            // and transition tests, then join only consecutive equal draws.
+            tree_batch::Batch shrubs;
+            int shrubMode=-1;
+            const auto emitShrubs=[&](tree_batch::Draw draw,std::uint32_t start,std::uint32_t count) {
+                if (shrubMode!=draw.mode) {
+                    uniforms.uAutumnCrown=false;
+                    uniforms.uMidTree=false;
+                    uniforms.uFadeMode=draw.mode;
+                    uniforms.uFadeRange=draw.mode ? glm::vec2(draw.edge-16.f,draw.edge+16.f) : glm::vec2(0);
+                    bindings->bindScene(commands,uniforms);
+                    shrubMode=draw.mode;
+                }
+                begin();
+                use(alpha ? alphaPlant : plantPipeline);
+                const auto& mesh=*plantModel(draw.model,draw.lod).mesh;
+                mesh.draw(commands,draw.first,draw.indices,count,start);
+            };
             for (const auto& group : plant.groups) {
                 const bool tree = gen::hasImpostor(group.model);
+                const bool shrub = gen::shrub(group.model);
+                if (!shrub && shrubs.count) shrubs.flush(emitShrubs);
                 if (!tree) batch.flush(emit);
                 if (!tree && phase > 1) break;
                 // The grass cards and field stalks have sunk completely below
@@ -154,7 +174,6 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 const glm::vec2 lo(group.lo.x, group.lo.z), hi(group.hi.x, group.hi.z);
                 const float distance = glm::length(eyeXZ - glm::clamp(eyeXZ, lo, hi));
                 const bool crop = group.model == gen::Model::CropStalks || group.model == gen::Model::CropHead;
-                const bool shrub = gen::shrub(group.model);
                 if ((gen::isGrass(group.model) && distance > (crop ? 250.0f : gen::kGrassFar))
                     || (shrub && distance > 450.0f)
                     || (tree && glm::distance(localEye, glm::clamp(localEye, group.lo, group.hi)) >= gen::kTreeCanopyEnd * vegetationScale))
@@ -228,6 +247,8 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                     if (first == mesh.count()) return;
                     if (tree) {
                         batch.append({group.model,lod,mode,mode ? edge : 0.f,first,count},group.first,group.count,emit);
+                    } else if (shrub) {
+                        shrubs.append({group.model,lod,mode,edge,first,count},group.first,group.count,emitShrubs);
                     } else {
                         uniforms.uAutumnCrown = false;
                         uniforms.uMidTree = false;
@@ -286,6 +307,7 @@ void Renderer::Backend::drawVegetation(VkCommandBuffer commands, const cull::Fru
                 if (coarse) draw(2, medium ? 2 : 0, far);
             }
             batch.flush(emit);
+            shrubs.flush(emitShrubs);
         }
     };
     if (stageQuery && !alpha) vkCmdBeginQuery(commands, stageQuery, 0, stagePipeline ? 0 : VK_QUERY_CONTROL_PRECISE_BIT);

@@ -209,7 +209,6 @@ void shadeMain() {
     }
     float leafShade = leaf ? foliageLeaf(vWindowId, leafUv) : 1.0;
     if (leafShade <= 0.0) discard;
-
     if (leaf && foliageAlpha < 0.5) discard;
     if (leaf && (vWindowId & 32u) != 0u) leafShade = max(leafShade, 1.15);
 #ifdef DEPTH_ONLY
